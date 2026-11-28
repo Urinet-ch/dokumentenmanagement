@@ -27,6 +27,7 @@ Mit «Änderungen verwerfen» schliessen Sie das Formular, ohne etwas zu ändern
 - **Pflichtfelder fehlen:** Die Meldung beginnt mit «Bitte ergänzen:» und nennt die Felder. Ergänzen Sie sie im Formular.
 - **Pflichtangaben der Art fehlen:** Die Karte nennt die fehlenden Angaben. Wählen Sie «Zusatzfelder hier ergänzen» oder, wo es diesen Knopf nicht gibt, «In der Dokumentansicht ergänzen».
 - **Gleiche Belegnummer:** «Ein Dokument mit gleicher Belegnummer, gleichem Partner und gleicher Art ist schon im Archiv.» Prüfen Sie mit «Vorhandenes Dokument öffnen», ob es dasselbe Dokument ist. Bestätigen bleibt möglich.
+- **Mögliche Dublette:** Die Karte zeigt die Trefferstufe und vergleicht das Dokument mit dem gefundenen Dokument. Soweit vorhanden, sehen Sie Vorschauen und Angaben zu beiden Dokumenten. Mit «Dokument öffnen» öffnen Sie das gefundene Dokument. Dürfen Sie das Gegenstück nicht sehen, erscheint nur ein allgemeiner Hinweis.
 - **Belegnummer vergeben:** «Diese Belegnummer ist für diese Art schon vergeben. Bitte die Belegnummer prüfen und korrigieren.» Das betrifft Belege, die Ihr Mandant selbst ausstellt.
 - **Inzwischen geändert:** «Das Dokument hat sich inzwischen geändert. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.» Wählen Sie «Neu laden».
 
