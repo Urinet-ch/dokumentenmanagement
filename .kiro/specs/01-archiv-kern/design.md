@@ -1914,6 +1914,8 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 409 | `BENUTZER_EXISTIERT` | Benutzername oder E-Mail vergeben oder Benutzername früher einer anderen Kennung zugeordnet; ohne Angabe von Feld oder Mandant (Spec 06, Req 3.4) |
 | 409 | `REFERENZ_VERGEBEN` | dieselbe Webseiten-Referenz ist bereits an eine andere Datei gebunden (Spec 03, Req 10.3) |
 | 409 | `BELEGNUMMER_VERGEBEN` | eigene Art, Belegnummer reserviert (Req 8.9, 11.3) |
+| 409 | `DUBLETTE_OFFEN` | Bestätigung bei offener sicherer fachlicher Dublette (Spec 09, Req 11.10) |
+| 409 | `DUBLETTE_STATUS` | Dublette wurde bereits entschieden (Spec 09, Req 11.6) |
 | 409 | `FRIST_ABGELAUFEN` | Bestätigung mit Frist in der Vergangenheit (Req 9.8) |
 | 409 | `DOKUMENTART_IN_GEBRAUCH` | Löschen einer benutzten Art (Req 9.4) |
 | 409 | `KONFIGURATION_IN_GEBRAUCH` | Löschen einer Klassifikation oder eines Werts, der noch an einem Dokument hängt (Spec 05, Req 3.3) |

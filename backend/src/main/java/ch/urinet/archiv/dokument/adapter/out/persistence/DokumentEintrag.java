@@ -40,6 +40,12 @@ public class DokumentEintrag extends PanacheEntityBase {
     @Column(name = "quelle", nullable = false)
     public String quelle;
 
+    @Column(name = "hauptfassung", nullable = false)
+    public boolean hauptfassung;
+
+    @Column(name = "text_simhash")
+    public Long textSimhash;
+
     @Column(name = "partner_id")
     public UUID partnerId;
 

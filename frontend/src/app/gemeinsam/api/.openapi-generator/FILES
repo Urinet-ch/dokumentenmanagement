@@ -42,6 +42,8 @@ model/auswirkung.ts
 model/auszug-teil.ts
 model/bearbeitung.ts
 model/befund.ts
+model/belegnummer-alias.ts
+model/belegnummer-alias1.ts
 model/benutzer-aenderung.ts
 model/benutzer-anlage-ergebnis.ts
 model/benutzer-anlage.ts
@@ -74,6 +76,10 @@ model/dokument.ts
 model/dokumentart-aenderung.ts
 model/dokumentart.ts
 model/download-adresse.ts
+model/dublette-aktion.ts
+model/dublette-antwort.ts
+model/dublette-entscheid.ts
+model/dublette-stufe.ts
 model/eingabe.ts
 model/eingangskorb-seite.ts
 model/einstellungen-betrieb.ts

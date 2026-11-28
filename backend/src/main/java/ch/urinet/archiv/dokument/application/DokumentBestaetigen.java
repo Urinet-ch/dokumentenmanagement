@@ -65,6 +65,7 @@ public class DokumentBestaetigen {
     private static final int GESCHAEFTSJAHR_MAX = 2999;
 
     private final DokumentRepository repository;
+    private final DublettenRepository dubletten;
     private final DokumentStatusPort status;
     private final FristKennzeichen frist;
     private final DokumentartVerwaltung arten;
@@ -77,12 +78,14 @@ public class DokumentBestaetigen {
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
 
-    public DokumentBestaetigen(DokumentRepository repository, DokumentStatusPort status, FristKennzeichen frist,
+    public DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
+                               DokumentStatusPort status, FristKennzeichen frist,
                                DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                                MandantEinstellungen einstellungen, AuftragService auftraege,
                                KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
                                RegelPruefung regelPruefung, DokumentEreignisse ereignisse) {
         this.repository = repository;
+        this.dubletten = dubletten;
         this.status = status;
         this.frist = frist;
         this.arten = arten;
@@ -105,6 +108,9 @@ public class DokumentBestaetigen {
         }
         if (dokument.status() != DokumentStatus.EINGANGSKORB) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
+        if (dubletten.sichereDubletteOffen(id)) {
+            throw new FachFehler(Fehlercode.DUBLETTE_OFFEN);
         }
         Stand stand = status.stand(id, false).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (b.art() == null) {

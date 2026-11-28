@@ -356,6 +356,7 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 
 ### 9. Fachliche Dubletten und Hauptfassung (`dokument/`, ADR-019)
 - `DublettenPruefung` als Auftrag `DUBLETTEN_PRUEFUNG` nach `KI_VORSCHLAG` bzw. nach Annahme eines Generator-Dokuments; Kandidaten nur im selben Mandanten, Status nach 11.1.
+  - Die globale Auftrags-Zeitgrenze ist `archiv.auftrag.zeitgrenze.DUBLETTEN_PRUEFUNG` (Startwert 3m).
   - `SICHER`: gleiche Art und gleiche Belegnummer nach Alias-Auflösung, Partner gleich oder auf einer Seite leer.
   - `WAHRSCHEINLICH`: gleicher Partner, gleiches Belegdatum, gleicher Betrag und Währung.
   - `MOEGLICH`: SimHash (64 Bit, Shingles aus 5 Wörtern des normalisierten Volltexts, mindestens 200 Zeichen) mit Hamming-Abstand höchstens 3 (entspricht der Schwelle 90 % in 11.2), nur gegen Dokumente gleicher Art oder gleichen Partners; Spalte `text_simhash` mit Index. `pg_trgm` bleibt für Kontakte.
