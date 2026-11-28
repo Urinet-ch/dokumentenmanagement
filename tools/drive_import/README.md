@@ -29,6 +29,47 @@ Gesucht wird der Reihe nach: `--token-datei <pfad>`, dann der Pfad aus `ARCHIV_T
 `~/.config/urinet-archiv/token`. Das Werkzeug bricht ab, wenn die Datei nicht dem aktuellen Benutzer gehört, ein
 symbolischer Link ist, andere Rechte als 600 oder 400 hat (auch Ausführen) oder kein gültiges Token enthält.
 
+## Mac-Eingangsordner
+
+Der Unterbefehl `eingang` beobachtet standardmässig `~/UriNet-Archiv-Eingang`. Eine Datei wird erst übertragen,
+wenn Grösse und Änderungszeit mindestens 60 Sekunden unverändert sind. Der Name des Unterordners ist der Hinweis;
+der Dateiname wird separat als Multipart-Dateiname gesendet. Unterordner werden über
+`~/.config/urinet-archiv/eingang.properties` einer Quelle zugeordnet; nicht aufgeführte Ordner verwenden
+`mac-ordner`.
+
+### Installation in fünf Schritten
+
+1. Das Werkzeug bauen:
+   ```sh
+   mvn -B -ntp -f tools/drive_import/pom.xml verify
+   ```
+2. Ein API-Token mit Scope `import` in `~/.config/urinet-archiv/token` ablegen und schützen:
+   ```sh
+   chmod 600 ~/.config/urinet-archiv/token
+   ```
+3. Den Eingangsordner und den LaunchAgent einrichten:
+   ```sh
+   java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar eingang einrichten
+   ```
+4. `~/.config/urinet-archiv/eingang.properties` bearbeiten. Beispiel:
+   ```properties
+   stabilitaet-sekunden=60
+   Rechnungen=rechnungen
+   Lohn=lohn
+   ```
+5. Den Agenten jetzt laden und die Einrichtung prüfen; beim nächsten Anmelden startet launchd ihn automatisch:
+   ```sh
+   launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/ch.urinet.archiv-eingang.plist"
+   java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar eingang status
+   ```
+
+`eingang einrichten` erstellt zusätzlich `hochgeladen/`, `fehler/` und die Standard-Konfiguration, überschreibt eine
+bereits vorhandene Zuordnung aber nicht. Angenommene Dateien und Dubletten landen unter
+`hochgeladen/JJJJ-MM/`. Ablehnungen kommen mit einer Datei `<name>.grund.txt` nach `fehler/`. Bei HTTP 429, 5xx oder
+Netzfehlern bleibt die Datei im Eingangsordner und wird später erneut versucht. Versteckte Dateien, `hochgeladen/`,
+`fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
+keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle.
+
 ## Aufruf
 
 ```sh

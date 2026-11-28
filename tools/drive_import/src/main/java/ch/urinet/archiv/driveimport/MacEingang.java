@@ -1,0 +1,350 @@
+package ch.urinet.archiv.driveimport;
+
+import java.io.IOException;
+import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileVisitResult;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+final class MacEingang {
+
+    static final String STANDARD_QUELLE = "mac-ordner";
+    static final String LAUNCH_AGENT = "ch.urinet.archiv-eingang";
+    static final String STANDARD_EINGANG = "UriNet-Archiv-Eingang";
+    static final String STANDARD_KONFIGURATION = "eingang.properties";
+    private static final String HOCHGELADEN = "hochgeladen";
+    private static final String FEHLER = "fehler";
+    private static final long STANDARD_STABILITAET = 60;
+    private static final Duration TAKT = Duration.ofSeconds(5);
+    private static final Pattern QUELLENCODE = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
+    private static final DateTimeFormatter MONAT = DateTimeFormatter.ofPattern("yyyy-MM");
+    private static final String STANDARD_PROPERTIES = "# Unterordner=Quellcode; nicht aufgeführte Ordner verwenden "
+            + STANDARD_QUELLE + ".\n"
+            + "# Beispiel: Rechnungen=rechnungen\n"
+            + "stabilitaet-sekunden=60\n";
+
+    record Einstellungen(Map<String, String> quellen, long stabilitaetSekunden) {
+        Einstellungen {
+            quellen = Map.copyOf(quellen);
+        }
+    }
+
+    private record Datei(Path pfad, long groesse, FileTime geaendert) {
+    }
+
+    private record Beobachtung(long groesse, FileTime geaendert, Instant seit) {
+    }
+
+    private final Path wurzel;
+    private final Einstellungen einstellungen;
+    private final ArchivClient client;
+    private final Clock uhr;
+    private final ArchivClient.Warten warten;
+    private final PrintWriter aus;
+    private final PrintWriter fehler;
+    private final Map<Path, Beobachtung> beobachtet = new HashMap<>();
+    private String letzteWiederholung;
+
+    MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
+               ArchivClient.Warten warten, PrintWriter aus, PrintWriter fehler) {
+        this.wurzel = wurzel.toAbsolutePath().normalize();
+        this.einstellungen = einstellungen;
+        this.client = client;
+        this.uhr = uhr;
+        this.warten = warten;
+        this.aus = aus;
+        this.fehler = fehler;
+    }
+
+    static Einstellungen einstellungenLesen(Path datei) throws IOException {
+        Properties properties = new Properties();
+        if (Files.exists(datei, LinkOption.NOFOLLOW_LINKS)) {
+            if (!Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Die Eingangs-Konfiguration ist keine gewöhnliche Datei.");
+            }
+            try (var leser = Files.newBufferedReader(datei, StandardCharsets.UTF_8)) {
+                properties.load(leser);
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Die Eingangs-Konfiguration enthält ungültige Escape-Zeichen.", e);
+            }
+        }
+        long stabilitaet;
+        try {
+            stabilitaet = Long.parseLong(properties.getProperty("stabilitaet-sekunden",
+                    Long.toString(STANDARD_STABILITAET)).strip());
+        } catch (NumberFormatException e) {
+            throw new IOException("«stabilitaet-sekunden» muss eine positive ganze Zahl sein.", e);
+        }
+        if (stabilitaet < 1) {
+            throw new IOException("«stabilitaet-sekunden» muss mindestens 1 sein.");
+        }
+        Map<String, String> quellen = new HashMap<>();
+        for (String ordner : properties.stringPropertyNames()) {
+            if (ordner.equals("stabilitaet-sekunden")) {
+                continue;
+            }
+            String quelle = properties.getProperty(ordner).strip();
+            if (ordner.isBlank() || ordner.startsWith(".") || ordner.contains("/") || ordner.contains("\\")
+                    || ordner.equals(HOCHGELADEN) || ordner.equals(FEHLER)
+                    || !QUELLENCODE.matcher(quelle).matches()) {
+                throw new IOException("Die Zuordnung in der Eingangs-Konfiguration ist ungültig.");
+            }
+            quellen.put(ordner, quelle);
+        }
+        return new Einstellungen(quellen, stabilitaet);
+    }
+
+    static void einrichten(Path wurzel, Path konfiguration, Path launchAgent, Path protokollOrdner,
+                           Path java, Path jar, Path tokenDatei, String archiv) throws IOException {
+        Files.createDirectories(wurzel.resolve(HOCHGELADEN));
+        Files.createDirectories(wurzel.resolve(FEHLER));
+        Files.createDirectories(konfiguration.toAbsolutePath().normalize().getParent());
+        if (!Files.exists(konfiguration, LinkOption.NOFOLLOW_LINKS)) {
+            Files.writeString(konfiguration, STANDARD_PROPERTIES, StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        } else if (!Files.isRegularFile(konfiguration, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Die Eingangs-Konfiguration ist keine gewöhnliche Datei.");
+        }
+        Files.createDirectories(launchAgent.toAbsolutePath().normalize().getParent());
+        Files.createDirectories(protokollOrdner);
+        if (Files.exists(launchAgent, LinkOption.NOFOLLOW_LINKS)
+                && !Files.isRegularFile(launchAgent, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Die launchd-Datei ist keine gewöhnliche Datei.");
+        }
+        Files.writeString(launchAgent, plist(java, jar, wurzel, tokenDatei, archiv, protokollOrdner),
+                StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+    }
+
+    static void status(Path wurzel, Path konfiguration, Path launchAgent, PrintWriter aus) {
+        boolean installiert = Files.isRegularFile(launchAgent, LinkOption.NOFOLLOW_LINKS);
+        boolean eingangVorhanden = Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS);
+        boolean konfigurationVorhanden = Files.isRegularFile(konfiguration, LinkOption.NOFOLLOW_LINKS);
+        aus.println("Mac-Eingang: " + (installiert && eingangVorhanden ? "eingerichtet" : "nicht eingerichtet"));
+        aus.println("Eingangsordner: " + (eingangVorhanden ? "vorhanden" : "fehlt"));
+        aus.println("Zuordnung: " + (konfigurationVorhanden ? "vorhanden" : "fehlt"));
+        aus.println("LaunchAgent: " + (installiert ? "vorhanden" : "fehlt"));
+    }
+
+    void starten() throws IOException {
+        if (!Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Der Eingangsordner fehlt. Bitte zuerst «eingang einrichten» ausführen.");
+        }
+        aus.println("Mac-Eingang gestartet.");
+        while (!Thread.currentThread().isInterrupted()) {
+            try {
+                scannen(uhr.instant());
+                warten.warten(TAKT);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    void scannen(Instant jetzt) throws IOException, InterruptedException {
+        List<Datei> dateien = dateien();
+        Set<Path> aktuell = new HashSet<>();
+        dateien.forEach(datei -> aktuell.add(datei.pfad()));
+        beobachtet.keySet().retainAll(aktuell);
+        for (Datei datei : dateien) {
+            Beobachtung alte = beobachtet.get(datei.pfad());
+            if (alte == null || alte.groesse() != datei.groesse() || !alte.geaendert().equals(datei.geaendert())
+                    || jetzt.isBefore(alte.seit())) {
+                beobachtet.put(datei.pfad(), new Beobachtung(datei.groesse(), datei.geaendert(), jetzt));
+                continue;
+            }
+            if (Duration.between(alte.seit(), jetzt).getSeconds() < einstellungen.stabilitaetSekunden()) {
+                continue;
+            }
+            uebernehmen(datei.pfad());
+        }
+    }
+
+    private List<Datei> dateien() throws IOException {
+        List<Datei> dateien = new ArrayList<>();
+        Files.walkFileTree(wurzel, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path ordner, BasicFileAttributes attribute) {
+                if (!ordner.equals(wurzel) && ausgeschlossen(ordner)) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) {
+                if (attribute.isRegularFile() && !ausgeschlossen(datei) && !teilweise(datei)) {
+                    dateien.add(new Datei(datei, attribute.size(), attribute.lastModifiedTime()));
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFileFailed(Path datei, IOException ursache) {
+                fehler.println("Mac-Eingang: Eine Datei oder ein Ordner ist nicht lesbar; er bleibt unverändert.");
+                return FileVisitResult.CONTINUE;
+            }
+        });
+        dateien.sort(Comparator.comparing(datei -> datei.pfad().toString()));
+        return dateien;
+    }
+
+    private boolean ausgeschlossen(Path pfad) {
+        Path relativ = wurzel.relativize(pfad);
+        for (Path teil : relativ) {
+            String name = teil.toString();
+            if (name.startsWith(".") || name.equals(HOCHGELADEN) || name.equals(FEHLER)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean teilweise(Path datei) {
+        String name = datei.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+        return name.endsWith(".download") || name.endsWith(".crdownload") || name.endsWith(".part");
+    }
+
+    private void uebernehmen(Path datei) throws IOException, InterruptedException {
+        Path relativ = wurzel.relativize(datei);
+        String ordner = relativ.getNameCount() > 1 ? relativ.getName(0).toString() : "";
+        String quelle = einstellungen.quellen().getOrDefault(ordner, STANDARD_QUELLE);
+        String hinweis = ordner.isEmpty() ? "Mac-Eingang" : "Mac-Eingang; Ordner: " + OrdnerHinweis.sauber(ordner);
+        String dateiname = OrdnerHinweis.sauber(datei.getFileName().toString());
+        ArchivClient.Ergebnis ergebnis = client.sendenMitQuelle(datei, dateiname, hinweis, quelle);
+        switch (ergebnis.status()) {
+            case UEBERTRAGEN, SCHON_VORHANDEN -> {
+                verschieben(datei, wurzel.resolve(HOCHGELADEN).resolve(YearMonth.now(uhr).format(MONAT)));
+                aus.println("Mac-Eingang: Datei übernommen oder bereits vorhanden.");
+                letzteWiederholung = null;
+                beobachtet.remove(datei);
+            }
+            case ABGELEHNT, ABBRUCH -> {
+                nachFehlerVerschieben(datei, ergebnis.grund());
+                aus.println("Mac-Eingang: Datei abgelehnt und nach «fehler» verschoben.");
+                letzteWiederholung = null;
+                beobachtet.remove(datei);
+            }
+            case WIEDERHOLEN -> {
+                if (!ergebnis.grund().equals(letzteWiederholung)) {
+                    fehler.println("Mac-Eingang: Archiv vorübergehend nicht erreichbar; Dateien bleiben liegen.");
+                    letzteWiederholung = ergebnis.grund();
+                }
+            }
+        }
+    }
+
+    private static void verschieben(Path datei, Path ordner) throws IOException {
+        Files.createDirectories(ordner);
+        String name = datei.getFileName().toString();
+        long suffix = 0;
+        while (true) {
+            Path ziel = ordner.resolve(nameMitSuffix(name, suffix));
+            try {
+                Files.move(datei, ziel);
+                return;
+            } catch (FileAlreadyExistsException e) {
+                suffix++;
+            }
+        }
+    }
+
+    private static void nachFehlerVerschieben(Path datei, String grund) throws IOException {
+        Path ordner = datei.getParent().resolve(FEHLER);
+        Files.createDirectories(ordner);
+        String name = datei.getFileName().toString();
+        long suffix = 0;
+        while (true) {
+            String zielName = nameMitSuffix(name, suffix);
+            Path ziel = ordner.resolve(zielName);
+            Path notiz = ordner.resolve(zielName + ".grund.txt");
+            if (Files.exists(ziel, LinkOption.NOFOLLOW_LINKS) || Files.exists(notiz, LinkOption.NOFOLLOW_LINKS)) {
+                suffix++;
+                continue;
+            }
+            try {
+                Files.move(datei, ziel);
+            } catch (FileAlreadyExistsException e) {
+                suffix++;
+                continue;
+            }
+            Files.writeString(notiz, grund + System.lineSeparator(), StandardCharsets.UTF_8,
+                    StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            return;
+        }
+    }
+
+    private static String nameMitSuffix(String name, long suffix) {
+        if (suffix == 0) {
+            return name;
+        }
+        int punkt = name.lastIndexOf('.');
+        if (punkt <= 0) {
+            return name + " (" + suffix + ")";
+        }
+        return name.substring(0, punkt) + " (" + suffix + ")" + name.substring(punkt);
+    }
+
+    private static String plist(Path java, Path jar, Path wurzel, Path tokenDatei, String archiv,
+                                Path protokollOrdner) {
+        List<String> argumente = List.of(java.toString(), "-jar", jar.toString(), "eingang", "starten",
+                "--ordner", wurzel.toString(), "--token-datei", tokenDatei.toString(), "--archiv", archiv);
+        StringBuilder xml = new StringBuilder("""
+                <?xml version="1.0" encoding="UTF-8"?>
+                <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+                <plist version="1.0">
+                <dict>
+                  <key>Label</key>
+                  <string>ch.urinet.archiv-eingang</string>
+                  <key>ProgramArguments</key>
+                  <array>
+                """);
+        argumente.forEach(argument -> xml.append("    <string>").append(xml(argument)).append("</string>\n"));
+        xml.append("""
+                  </array>
+                  <key>RunAtLoad</key>
+                  <true/>
+                  <key>KeepAlive</key>
+                  <true/>
+                  <key>StandardOutPath</key>
+                """);
+        xml.append("  <string>").append(xml(protokollOrdner.resolve("urinet-archiv-eingang.log").toString()))
+                .append("</string>\n");
+        xml.append("""
+                  <key>StandardErrorPath</key>
+                """);
+        xml.append("  <string>").append(xml(protokollOrdner.resolve("urinet-archiv-eingang-fehler.log").toString()))
+                .append("""
+                </string>
+                </dict>
+                </plist>
+                """);
+        return xml.toString();
+    }
+
+    private static String xml(String wert) {
+        return wert.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace("\"", "&quot;").replace("'", "&apos;");
+    }
+}

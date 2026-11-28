@@ -179,7 +179,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 10.7, 10.8_
   - _Abhängig von: 27.6_
 
-- [ ] 29.2 Mac-Eingang [Backend]
+- [x] 29.2 Mac-Eingang [Backend]
   - Unterbefehl `eingang` im Drive-Import-Werkzeug: `einrichten`, `starten`, `status`; launchd-Plist; Token aus der
     Token-Datei; Zuordnung Unterordner → Quelle.
   - Tests mit Temp-Ordner und WireMock (`NEU`, `DUBLETTE`, `ABGELEHNT`, 4xx, 429, 5xx, Netzfehler); Token nie im Log.

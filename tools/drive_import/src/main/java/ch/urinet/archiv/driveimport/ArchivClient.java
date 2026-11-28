@@ -48,7 +48,7 @@ final class ArchivClient {
     static final String NICHT_LESBAR = "Datei nicht lesbar, bitte Leserechte prüfen (bei Google Drive für Desktop "
             + "die Datei offline verfügbar machen)";
 
-    enum Status { UEBERTRAGEN, SCHON_VORHANDEN, ABGELEHNT, ABBRUCH }
+    enum Status { UEBERTRAGEN, SCHON_VORHANDEN, ABGELEHNT, ABBRUCH, WIEDERHOLEN }
 
     record Ergebnis(Status status, String grund) {
     }
@@ -82,16 +82,26 @@ final class ArchivClient {
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of());
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, null, false);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, null);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null, false);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen, String quelllauf) throws InterruptedException {
+        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null, false);
+    }
+
+    Ergebnis sendenMitQuelle(Path datei, String dateiname, String hinweis, String quelle) throws InterruptedException {
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, true);
+    }
+
+    private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
+                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
+                            boolean alleServerfehlerWiederholen) throws InterruptedException {
         if (dateiname.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL)) {
             return abgelehnt("Dateiname enthält Steuerzeichen, bitte umbenennen");
         }
@@ -102,7 +112,7 @@ final class ArchivClient {
         for (int versuch = 1; versuch <= MAX_VERSUCHE; versuch++) {
             HttpResponse<String> antwort;
             try {
-                antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf),
+                antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle),
                         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             } catch (FileNotFoundException e) {
                 return abgelehnt(NICHT_LESBAR);
@@ -114,7 +124,7 @@ final class ArchivClient {
                 continue;
             }
             int status = antwort.statusCode();
-            if (status == 503 || status == 429) {
+            if (status == 503 || status == 429 || alleServerfehlerWiederholen && status >= 500) {
                 grund = beschreiben(antwort) + ", bitte später erneut starten";
                 if (versuch < MAX_VERSUCHE) {
                     warten.warten(wartezeit(antwort));
@@ -123,7 +133,7 @@ final class ArchivClient {
             }
             return auswerten(antwort);
         }
-        return abgelehnt(grund);
+        return new Ergebnis(Status.WIEDERHOLEN, grund);
     }
 
     String quelllaufStarten(String quelle, boolean trockenlauf) {
@@ -204,7 +214,7 @@ final class ArchivClient {
     }
 
     private HttpRequest anfrage(Path datei, String dateiname, String hinweis, String art,
-                                Map<String, List<String>> klassifikationen, String quelllauf)
+                                Map<String, List<String>> klassifikationen, String quelllauf, String quelle)
             throws FileNotFoundException {
         String grenze = "----drive-import-" + HexFormat.of().formatHex(zufall());
         String kopf = "--" + grenze + "\r\n"
@@ -216,6 +226,12 @@ final class ArchivClient {
                     + "Content-Disposition: form-data; name=\"quelllauf\"\r\n"
                     + "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
                     + quelllauf + "\r\n";
+        }
+        if (quelle != null) {
+            kopf += "--" + grenze + "\r\n"
+                    + "Content-Disposition: form-data; name=\"quelle\"\r\n"
+                    + "Content-Type: text/plain; charset=UTF-8\r\n\r\n"
+                    + quelle + "\r\n";
         }
         if (art != null) {
             kopf += "--" + grenze + "\r\n"
