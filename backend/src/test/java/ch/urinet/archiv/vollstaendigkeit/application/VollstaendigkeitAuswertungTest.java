@@ -20,7 +20,7 @@ class VollstaendigkeitAuswertungTest {
     void begruendungenGeltenNurFuerDiePassendeRegelArtGruppeUndLuecke() {
         var bericht = bericht(2, null, null,
                 List.of(reihe(1, "2026-01"), reihe(1, "2026-01")), List.of("gruppe-a", "gruppe-b"));
-        var schluessel = new VollstaendigkeitAuswertung.Schluessel("regel", "ART", "gruppe-a", "2026-01");
+        var schluessel = new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ART", "gruppe-a", "2026-01");
 
         var teilweise = VollstaendigkeitAuswertung.auswerten(bericht, ERFUELLT, Map.of(schluessel, GRUND));
 
@@ -29,17 +29,20 @@ class VollstaendigkeitAuswertungTest {
         assertThat(teilweise.luecken().getFirst().begruendung()).isEqualTo(GRUND);
         assertThat(teilweise.luecken().getLast().begruendung()).isNull();
 
-        var andereGruppe = new VollstaendigkeitAuswertung.Schluessel("regel", "ART", "gruppe-b", "2026-01");
+        var andereGruppe = new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ART", "gruppe-b", "2026-01");
         assertThat(VollstaendigkeitAuswertung.auswerten(bericht, ERFUELLT,
                 Map.of(schluessel, GRUND, andereGruppe, GRUND)).vollstaendig()).isTrue();
-        var andereArt = new VollstaendigkeitAuswertung.Schluessel("regel", "ANDERE_ART", "gruppe-b", "2026-01");
+        var andereArt = new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ANDERE_ART", "gruppe-b", "2026-01");
         assertThat(VollstaendigkeitAuswertung.auswerten(bericht, ERFUELLT,
                 Map.of(schluessel, GRUND, andereArt, GRUND)).vollstaendig()).isFalse();
+        var anderesJahr = new VollstaendigkeitAuswertung.Schluessel("regel", 2025, "ART", "gruppe-b", "2026-01");
+        assertThat(VollstaendigkeitAuswertung.auswerten(bericht, ERFUELLT,
+                Map.of(schluessel, GRUND, anderesJahr, GRUND)).vollstaendig()).isFalse();
     }
 
     @Test
     void abgeschnitteneReihenOderLueckenSindNieVollstaendig() {
-        var grund = Map.of(new VollstaendigkeitAuswertung.Schluessel("regel", "ART", "gruppe", "2026-01"), GRUND);
+        var grund = Map.of(new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ART", "gruppe", "2026-01"), GRUND);
         var zeilenAbgeschnitten = bericht(2, null, null, List.of(reihe(1, "2026-01")), List.of("gruppe"));
         var lueckenAbgeschnitten = bericht(1, null, null, List.of(reihe(2, "2026-01")), List.of("gruppe"));
 
@@ -60,6 +63,8 @@ class VollstaendigkeitAuswertungTest {
                 bericht(0, "Nicht prüfbar", null, List.of(), List.of()), ERFUELLT, Map.of()).vollstaendig()).isFalse();
         assertThat(VollstaendigkeitAuswertung.auswerten(
                 bericht(0, null, 1L, List.of(), List.of()), ERFUELLT, Map.of()).vollstaendig()).isFalse();
+        assertThat(VollstaendigkeitAuswertung.auswerten(
+                new Lueckenbericht.BerichtIntern(2026, List.of(), 0), ERFUELLT, Map.of()).vollstaendig()).isFalse();
     }
 
     private static Lueckenbericht.Reihe reihe(long anzahl, String fehlend) {

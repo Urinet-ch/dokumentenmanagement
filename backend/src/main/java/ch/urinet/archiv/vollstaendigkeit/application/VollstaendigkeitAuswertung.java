@@ -13,7 +13,7 @@ import java.util.Objects;
  */
 final class VollstaendigkeitAuswertung {
 
-    record Schluessel(String regel, String art, String gruppe, String fehlend) {
+    record Schluessel(String regel, int geschaeftsjahr, String art, String gruppe, String fehlend) {
         Schluessel {
             Objects.requireNonNull(regel);
             Objects.requireNonNull(art);
@@ -48,7 +48,7 @@ final class VollstaendigkeitAuswertung {
     static Ergebnis auswerten(Lueckenbericht.BerichtIntern bericht, VollstaendigkeitBestand.Stand bestand,
                                Map<Schluessel, Begruendung> begruendungen) {
         List<Luecke> luecken = new ArrayList<>();
-        boolean nichtVollstaendigGeprueft = false;
+        boolean nichtVollstaendigGeprueft = bericht.kategorien().isEmpty();
         for (Lueckenbericht.KategorieIntern intern : bericht.kategorien()) {
             Lueckenbericht.Kategorie kategorie = intern.kategorie();
             if (kategorie.reihenGesamt() > kategorie.reihen().size() || kategorie.hinweis() != null
@@ -61,7 +61,7 @@ final class VollstaendigkeitAuswertung {
                     nichtVollstaendigGeprueft = true;
                 }
                 for (String fehlend : reihe.fehlend()) {
-                    Schluessel schluessel = new Schluessel(intern.regelCode(), kategorie.art(),
+                    Schluessel schluessel = new Schluessel(intern.regelCode(), bericht.geschaeftsjahr(), kategorie.art(),
                             intern.gruppenSchluessel().get(i), fehlend);
                     luecken.add(new Luecke(schluessel, begruendungen.get(schluessel)));
                 }
