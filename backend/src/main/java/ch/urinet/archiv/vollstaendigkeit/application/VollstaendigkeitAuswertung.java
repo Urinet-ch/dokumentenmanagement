@@ -4,9 +4,12 @@ import ch.urinet.archiv.ki.application.chat.Lueckenbericht;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Interne Auswertung; Gruppenschlüssel können Dokumentdaten enthalten und dürfen nicht als Bericht ausgegeben werden.
@@ -32,6 +35,9 @@ final class VollstaendigkeitAuswertung {
     }
 
     record Luecke(Schluessel schluessel, Begruendung begruendung) {
+    }
+
+    record Gruppe(String regel, String art, String schluessel) {
     }
 
     record Ergebnis(VollstaendigkeitBestand.Stand bestand, List<Luecke> luecken, boolean nichtVollstaendigGeprueft) {
@@ -68,6 +74,35 @@ final class VollstaendigkeitAuswertung {
             }
         }
         return new Ergebnis(bestand, luecken, nichtVollstaendigGeprueft);
+    }
+
+    /** Der Aufrufer liefert für jede interne Gruppe eine dauerhaft gleichbleibende, undurchsichtige ID. */
+    static VollstaendigkeitBerichtDaten bericht(Lueckenbericht.BerichtIntern quelle,
+                                                VollstaendigkeitBestand.Stand bestand,
+                                                Map<Schluessel, Begruendung> begruendungen,
+                                                Function<Gruppe, UUID> gruppenId) {
+        Ergebnis auswertung = auswerten(quelle, bestand, begruendungen);
+        List<VollstaendigkeitBerichtDaten.Kategorie> kategorien = new ArrayList<>();
+        Map<Gruppe, UUID> gruppen = new HashMap<>();
+        for (Lueckenbericht.KategorieIntern intern : quelle.kategorien()) {
+            String regel = intern.regelCode();
+            String art = intern.kategorie().art();
+            List<VollstaendigkeitBerichtDaten.Luecke> luecken = auswertung.luecken().stream()
+                    .filter(l -> l.schluessel().regel().equals(regel) && l.schluessel().art().equals(art))
+                    .map(l -> {
+                        Schluessel schluessel = l.schluessel();
+                        UUID gruppe = schluessel.gruppe().isEmpty() ? null
+                                : gruppen.computeIfAbsent(new Gruppe(regel, art, schluessel.gruppe()),
+                                        g -> Objects.requireNonNull(gruppenId.apply(g)));
+                        Begruendung grund = l.begruendung();
+                        var begruendung = grund == null ? null : new VollstaendigkeitBerichtDaten.Begruendung(
+                                grund.text(), grund.benutzer(), grund.zeit());
+                        return new VollstaendigkeitBerichtDaten.Luecke(gruppe, schluessel.fehlend(), begruendung);
+                    }).toList();
+            kategorien.add(new VollstaendigkeitBerichtDaten.Kategorie(regel, art, luecken));
+        }
+        return new VollstaendigkeitBerichtDaten(quelle.geschaeftsjahr(), auswertung.bestand(),
+                auswertung.vollstaendig(), auswertung.nichtVollstaendigGeprueft(), kategorien);
     }
 
     private VollstaendigkeitAuswertung() {

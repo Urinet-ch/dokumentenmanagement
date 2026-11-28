@@ -1,11 +1,13 @@
 package ch.urinet.archiv.vollstaendigkeit.application;
 
 import ch.urinet.archiv.ki.application.chat.Lueckenbericht;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -65,6 +67,34 @@ class VollstaendigkeitAuswertungTest {
                 bericht(0, null, 1L, List.of(), List.of()), ERFUELLT, Map.of()).vollstaendig()).isFalse();
         assertThat(VollstaendigkeitAuswertung.auswerten(
                 new Lueckenbericht.BerichtIntern(2026, List.of(), 0), ERFUELLT, Map.of()).vollstaendig()).isFalse();
+    }
+
+    @Test
+    void ausgabeEnthaeltNurUndurchsichtigeGruppenIdUndKeineInternenGruppenschluessel() throws Exception {
+        String interneGruppe = "synthetischer-gruppeninhalt";
+        var reihe = new Lueckenbericht.Reihe(null, null, null, 0, 2, List.of("2026-01", "2026-02"));
+        var bericht = bericht(1, null, null, List.of(reihe), List.of(interneGruppe));
+        var schluessel = new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ART", interneGruppe, "2026-01");
+        var zweite = new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ART", interneGruppe, "2026-02");
+        UUID id = UUID.randomUUID();
+        int[] aufrufe = {0};
+
+        var ausgabe = VollstaendigkeitAuswertung.bericht(bericht, ERFUELLT,
+                Map.of(schluessel, GRUND, zweite, GRUND), gruppe -> {
+                    aufrufe[0]++;
+                    assertThat(gruppe).isEqualTo(new VollstaendigkeitAuswertung.Gruppe("regel", "ART", interneGruppe));
+                    return id;
+                });
+
+        assertThat(ausgabe.vollstaendig()).isTrue();
+        assertThat(aufrufe[0]).isEqualTo(1);
+        assertThat(ausgabe.kategorien()).singleElement().satisfies(kategorie ->
+                assertThat(kategorie.luecken()).hasSize(2).allSatisfy(luecke -> {
+                    assertThat(luecke.gruppe()).isEqualTo(id);
+                    assertThat(luecke.begruendung().text()).isEqualTo(GRUND.text());
+                }));
+        String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(ausgabe);
+        assertThat(json).contains(id.toString(), "2026-01").doesNotContain(interneGruppe);
     }
 
     private static Lueckenbericht.Reihe reihe(long anzahl, String fehlend) {
