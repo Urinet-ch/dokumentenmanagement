@@ -7,8 +7,10 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
@@ -177,7 +179,7 @@ final class MacEingang {
             if (Duration.between(alte.seit(), jetzt).getSeconds() < einstellungen.stabilitaetSekunden()) {
                 continue;
             }
-            uebernehmen(datei.pfad());
+            uebernehmen(datei);
         }
     }
 
@@ -226,25 +228,48 @@ final class MacEingang {
         return name.endsWith(".download") || name.endsWith(".crdownload") || name.endsWith(".part");
     }
 
-    private void uebernehmen(Path datei) throws IOException, InterruptedException {
-        Path relativ = wurzel.relativize(datei);
+    private void uebernehmen(Datei datei) throws IOException, InterruptedException {
+        Path kopie = Files.createTempFile("urinet-mac-eingang-", ".upload");
+        try {
+            try {
+                Files.copy(datei.pfad(), kopie, StandardCopyOption.REPLACE_EXISTING);
+            } catch (NoSuchFileException e) {
+                geaendert(datei.pfad());
+                return;
+            }
+            if (!gleicheFassung(datei, kopie)) {
+                geaendert(datei.pfad());
+                return;
+            }
+            uebernehmenKopie(datei, kopie);
+        } finally {
+            Files.deleteIfExists(kopie);
+        }
+    }
+
+    private void uebernehmenKopie(Datei datei, Path kopie) throws IOException, InterruptedException {
+        Path relativ = wurzel.relativize(datei.pfad());
         String ordner = relativ.getNameCount() > 1 ? relativ.getName(0).toString() : "";
         String quelle = einstellungen.quellen().getOrDefault(ordner, STANDARD_QUELLE);
         String hinweis = ordner.isEmpty() ? "Mac-Eingang" : "Mac-Eingang; Ordner: " + OrdnerHinweis.sauber(ordner);
-        String dateiname = OrdnerHinweis.sauber(datei.getFileName().toString());
-        ArchivClient.Ergebnis ergebnis = client.sendenMitQuelle(datei, dateiname, hinweis, quelle);
+        String dateiname = OrdnerHinweis.sauber(datei.pfad().getFileName().toString());
+        ArchivClient.Ergebnis ergebnis = client.sendenMitQuelle(kopie, dateiname, hinweis, quelle);
+        if (!gleicheFassung(datei, kopie)) {
+            geaendert(datei.pfad());
+            return;
+        }
         switch (ergebnis.status()) {
             case UEBERTRAGEN, SCHON_VORHANDEN -> {
-                verschieben(datei, wurzel.resolve(HOCHGELADEN).resolve(YearMonth.now(uhr).format(MONAT)));
+                verschieben(datei.pfad(), wurzel.resolve(HOCHGELADEN).resolve(YearMonth.now(uhr).format(MONAT)));
                 aus.println("Mac-Eingang: Datei übernommen oder bereits vorhanden.");
                 letzteWiederholung = null;
-                beobachtet.remove(datei);
+                beobachtet.remove(datei.pfad());
             }
             case ABGELEHNT, ABBRUCH -> {
-                nachFehlerVerschieben(datei, ergebnis.grund());
+                nachFehlerVerschieben(datei.pfad(), ergebnis.grund());
                 aus.println("Mac-Eingang: Datei abgelehnt und nach «fehler» verschoben.");
                 letzteWiederholung = null;
-                beobachtet.remove(datei);
+                beobachtet.remove(datei.pfad());
             }
             case WIEDERHOLEN -> {
                 if (!ergebnis.grund().equals(letzteWiederholung)) {
@@ -253,6 +278,32 @@ final class MacEingang {
                 }
             }
         }
+    }
+
+    private static boolean gleicheFassung(Datei datei, Path kopie) throws IOException {
+        if (!Files.isRegularFile(datei.pfad(), LinkOption.NOFOLLOW_LINKS)
+                || !Files.isRegularFile(kopie, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+        BasicFileAttributes aktuell;
+        try {
+            aktuell = Files.readAttributes(datei.pfad(), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+        } catch (NoSuchFileException e) {
+            return false;
+        }
+        if (aktuell.size() != datei.groesse() || !aktuell.lastModifiedTime().equals(datei.geaendert())) {
+            return false;
+        }
+        try {
+            return Files.mismatch(datei.pfad(), kopie) == -1;
+        } catch (NoSuchFileException e) {
+            return false;
+        }
+    }
+
+    private void geaendert(Path datei) {
+        beobachtet.remove(datei);
+        fehler.println("Mac-Eingang: Datei änderte sich während der Übertragung; sie bleibt liegen und wird neu geprüft.");
     }
 
     private static void verschieben(Path datei, Path ordner) throws IOException {

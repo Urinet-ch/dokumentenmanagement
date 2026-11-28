@@ -19,6 +19,8 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -227,6 +229,43 @@ class MacEingangTest {
 
         assertThat(wurzel.resolve("hochgeladen/2026-11/Aendernd.pdf")).exists();
         assertThat(teil).exists();
+    }
+
+    @Test
+    void laesstDateiNachAenderungWaerendUploadLiegenUndPrueftDieNeueFassungErneut() throws Exception {
+        Path datei = datei("Rechnungen", "Wird-geaendert.pdf");
+        archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                .willReturn(aResponse().withStatus(202).withFixedDelay(500)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("[{\"datei\":\"Wird-geaendert.pdf\",\"status\":\"NEU\",\"id\":\"d-3\"}]")));
+        MacEingang dienst = dienst(1, Map.of());
+        dienst.scannen(START);
+        CompletableFuture<Void> upload = CompletableFuture.runAsync(() -> {
+            try {
+                dienst.scannen(START.plusSeconds(1));
+            } catch (IOException | InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+        });
+        long frist = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (archiv.getAllServeEvents().isEmpty() && System.nanoTime() < frist) {
+            Thread.sleep(10);
+        }
+        assertThat(archiv.getAllServeEvents()).hasSize(1);
+        Files.writeString(datei, "%PDF-1.4\nneue Fassung\n%%EOF\n", StandardCharsets.UTF_8);
+        upload.get(5, TimeUnit.SECONDS);
+
+        assertThat(datei).exists();
+        assertThat(wurzel.resolve("hochgeladen/2026-11/Wird-geaendert.pdf")).doesNotExist();
+        assertThat(archiv.getAllServeEvents().getFirst().getRequest().getBodyAsString())
+                .contains("synthetisch").doesNotContain("neue Fassung");
+
+        dienst.scannen(START.plusSeconds(61));
+        dienst.scannen(START.plusSeconds(62));
+
+        assertThat(wurzel.resolve("hochgeladen/2026-11/Wird-geaendert.pdf"))
+                .hasContent("%PDF-1.4\nneue Fassung\n%%EOF\n");
+        archiv.verify(2, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
     }
 
     @Test
