@@ -21,7 +21,7 @@ import java.util.Map;
  * {@link TextPdfPort} mit PDFBox (Spec 02, Aufgabe 6.1): A4, Helvetica 10 pt, Kopfzeilen fett, Zeilen am Rand
  * umbrochen. Helvetica kennt nur WinAnsi; jedes andere Zeichen wird «?», damit jede Nachricht ein PDF ergibt. Das PDF ist
  * nur die Quelle der Verarbeitung (OCRmyPDF macht daraus das PDF/A), massgebend bleibt die {@code .eml}. Der Text ist
- * auf {@value #MAX_ZEICHEN} Zeichen begrenzt.
+ * bei {@link #erzeugen} auf {@value #MAX_ZEICHEN} Zeichen begrenzt, bei {@link #erzeugenUngekuerzt} nicht.
  */
 @ApplicationScoped
 public class PdfBoxTextPdf implements TextPdfPort {
@@ -33,6 +33,12 @@ public class PdfBoxTextPdf implements TextPdfPort {
 
     @Override
     public void erzeugen(List<String> kopf, String text, Path ziel) {
+        String inhalt = text.length() > MAX_ZEICHEN ? text.substring(0, MAX_ZEICHEN) + "\n[…]" : text;
+        erzeugenUngekuerzt(kopf, inhalt, ziel);
+    }
+
+    @Override
+    public void erzeugenUngekuerzt(List<String> kopf, String text, Path ziel) {
         PDType1Font normal = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
         PDType1Font fett = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
         float breite = PDRectangle.A4.getWidth() - 2 * RAND;
@@ -45,8 +51,7 @@ public class PdfBoxTextPdf implements TextPdfPort {
         if (!kopf.isEmpty()) {
             zeilen.add(new Zeile("", false));
         }
-        String inhalt = text.length() > MAX_ZEICHEN ? text.substring(0, MAX_ZEICHEN) + "\n[…]" : text;
-        for (String absatz : inhalt.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
+        for (String absatz : text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
             umbrechen(darstellbar(normal, absatz), breitenNormal, breite)
                     .forEach(z -> zeilen.add(new Zeile(z, false)));
         }

@@ -73,15 +73,25 @@ class PdfBoxVollstaendigkeitTest {
     }
 
     @Test
-    void verhindertStilleKuerzungOderErsetzungVonBegruendungen() {
-        for (String text : List.of("x".repeat(200_001), "Nicht angefallen \uD83D\uDE00")) {
-            var grund = new VollstaendigkeitBerichtDaten.Begruendung(text, "test", Instant.EPOCH);
-            var bericht = bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke(null, "2026-01", grund)));
-            Path ziel = verzeichnis.resolve("ungueltig.pdf");
+    void langeBerichteWerdenNichtGekuerzt() throws Exception {
+        var grund = new VollstaendigkeitBerichtDaten.Begruendung("x".repeat(200_001), "test", Instant.EPOCH);
+        Path ziel = verzeichnis.resolve("lang.pdf");
+        pdf.schreiben(bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke(null, "2026-01", grund))), ziel);
 
-            assertThatThrownBy(() -> pdf.schreiben(bericht, ziel)).isInstanceOf(IllegalArgumentException.class);
-            assertThat(ziel).doesNotExist();
+        try (PDDocument dokument = Loader.loadPDF(ziel.toFile())) {
+            long anzahl = new PDFTextStripper().getText(dokument).chars().filter(c -> c == 'x').count();
+            assertThat(anzahl).isEqualTo(200_001);
         }
+    }
+
+    @Test
+    void nichtDarstellbareBegruendungenWerdenNichtStillErsetzt() {
+        var grund = new VollstaendigkeitBerichtDaten.Begruendung("Nicht angefallen \uD83D\uDE00", "test", Instant.EPOCH);
+        var bericht = bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke(null, "2026-01", grund)));
+        Path ziel = verzeichnis.resolve("ungueltig.pdf");
+
+        assertThatThrownBy(() -> pdf.schreiben(bericht, ziel)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(ziel).doesNotExist();
     }
 
     private static VollstaendigkeitBerichtDaten bericht(List<VollstaendigkeitBerichtDaten.Luecke> luecken) {

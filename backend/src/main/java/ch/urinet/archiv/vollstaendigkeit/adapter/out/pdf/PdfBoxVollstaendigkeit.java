@@ -17,7 +17,6 @@ import java.util.List;
 @ApplicationScoped
 public class PdfBoxVollstaendigkeit implements VollstaendigkeitPdfPort {
 
-    private static final int TEXT_MAX = 200_000;
     private static final DateTimeFormatter ZEIT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
             .withZone(ZoneId.of("Europe/Zurich"));
     private final TextPdfPort pdf;
@@ -58,7 +57,7 @@ public class PdfBoxVollstaendigkeit implements VollstaendigkeitPdfPort {
         }
         String kopf = "Vollständigkeitsbericht " + bericht.geschaeftsjahr();
         pruefen(kopf, text);
-        pdf.erzeugen(List.of(kopf), text.toString(), ziel);
+        pdf.erzeugenUngekuerzt(List.of(kopf), text.toString(), ziel);
     }
 
     private static String jaNein(boolean wert) {
@@ -66,9 +65,6 @@ public class PdfBoxVollstaendigkeit implements VollstaendigkeitPdfPort {
     }
 
     private static void pruefen(String kopf, StringBuilder text) {
-        if (text.length() > TEXT_MAX) {
-            throw new IllegalArgumentException("Vollständigkeitsbericht ist für die PDF-Ausgabe zu gross");
-        }
         PDType1Font schrift = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
         String inhalt = kopf + text;
         for (int i = 0; i < inhalt.length(); ) {
