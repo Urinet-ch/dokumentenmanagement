@@ -5,7 +5,8 @@ import { catchError, distinctUntilChanged, forkJoin, map, of, startWith, switchM
 import { Dokument, DokumenteService, DubletteAntwort } from '../gemeinsam/api';
 import { anzeigeTitel, TitelAnzeige } from '../gemeinsam/anzeige-titel';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
-import { datumAnzeige, entwurfAus } from './entwurf';
+import { betragAnzeige, datumAnzeige, entwurfAus } from './entwurf';
+import { DublettenVorschau } from './dubletten-vorschau';
 
 type Treffer = {
   dublette: DubletteAntwort;
@@ -17,7 +18,7 @@ type Zustand = { status: 'laedt' } | { status: 'fehler' } | { status: 'ok'; tref
 
 @Component({
   selector: 'app-dubletten-vergleich',
-  imports: [RouterLink, TitelAnzeige],
+  imports: [RouterLink, TitelAnzeige, DublettenVorschau],
   templateUrl: './dubletten-vergleich.html',
   styleUrl: './dubletten-vergleich.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -25,12 +26,14 @@ type Zustand = { status: 'laedt' } | { status: 'fehler' } | { status: 'ok'; tref
 export class DublettenVergleich {
   private readonly api = inject(DokumenteService);
   readonly dokument = input.required<Dokument>();
+  readonly vorschauUrl = input<string | null>(null);
   protected readonly texte = TEXTE.eingangskorb.dubletten;
   protected readonly felder = TEXTE.eingangskorb.feld;
   protected readonly aktuellerEntwurf = computed(() => entwurfAus(this.dokument()));
   protected readonly titel = anzeigeTitel;
   protected readonly entwurf = entwurfAus;
   protected readonly datum = datumAnzeige;
+  protected readonly betrag = betragAnzeige;
 
   protected readonly zustand = toSignal(
     toObservable(this.dokument).pipe(

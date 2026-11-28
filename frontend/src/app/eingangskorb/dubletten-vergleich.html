@@ -20,6 +20,11 @@
             <app-titel-anzeige
               [anzeige]="titel(dokument().titel, aktuell.titel, dokument().dateiname)"
             />
+            @if (vorschauUrl(); as url) {
+              <img class="vorschau" [src]="url" [alt]="texte.vorschau(aktuell.titel || texte.aktuellesDokument)" />
+            } @else {
+              <p>{{ texte.vorschauFehlt }}</p>
+            }
             <dl>
               <dt>{{ felder['art'] }}</dt>
               <dd>{{ aktuell.art || '–' }}</dd>
@@ -29,12 +34,21 @@
               <dd>{{ aktuell.partnerName || '–' }}</dd>
               <dt>{{ felder['belegnummer'] }}</dt>
               <dd>{{ aktuell.belegnummer || '–' }}</dd>
+              <dt>{{ felder['betrag'] }}</dt>
+              <dd>{{ aktuell.betrag ? betrag(aktuell.betrag, aktuell.waehrung) : '–' }}</dd>
+              <dt>{{ texte.quelle }}</dt>
+              <dd>{{ texte.quellen[dokument().quelle] ?? dokument().quelle }}</dd>
             </dl>
           </div>
           <div class="kachel">
             <h3>{{ texte.gefundenesDokument }}</h3>
             <app-titel-anzeige
               [anzeige]="titel(gegenstueck.titel, anderes.titel, gegenstueck.dateiname)"
+            />
+            <app-dubletten-vorschau
+              [id]="gegenstueck.id"
+              [seiten]="gegenstueck.seiten"
+              [titel]="anderes.titel || texte.gefundenesDokument"
             />
             <dl>
               <dt>{{ felder['art'] }}</dt>
@@ -45,6 +59,10 @@
               <dd>{{ anderes.partnerName || '–' }}</dd>
               <dt>{{ felder['belegnummer'] }}</dt>
               <dd>{{ anderes.belegnummer || '–' }}</dd>
+              <dt>{{ felder['betrag'] }}</dt>
+              <dd>{{ anderes.betrag ? betrag(anderes.betrag, anderes.waehrung) : '–' }}</dd>
+              <dt>{{ texte.quelle }}</dt>
+              <dd>{{ texte.quellen[gegenstueck.quelle] ?? gegenstueck.quelle }}</dd>
             </dl>
             <a [routerLink]="['/dokument', gegenstueck.id]">{{ texte.oeffnen }}</a>
           </div>

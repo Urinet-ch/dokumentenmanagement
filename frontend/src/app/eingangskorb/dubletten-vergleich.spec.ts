@@ -54,12 +54,20 @@ describe('DublettenVergleich', () => {
     http
       .expectOne('/api/v1/dubletten?dokumentId=d1')
       .flush([{ id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' }]);
-    http.expectOne('/api/v1/dokumente/d2').flush({ ...DOKUMENT, id: 'd2', titel: 'Testkopie' });
+    http.expectOne('/api/v1/dokumente/d2').flush({
+      ...DOKUMENT,
+      id: 'd2',
+      titel: 'Testkopie',
+      quelle: 'GENERATOR',
+      finanz: { betrag: 1234.5, waehrung: 'CHF' },
+    });
     await fixture.whenStable();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('sicher');
     expect(text).toContain('Testbeleg');
     expect(text).toContain('Testkopie');
+    expect(text).toContain('Generator');
+    expect(text).toContain("CHF 1'234.50");
     expect((fixture.nativeElement as HTMLElement).querySelector('a')?.getAttribute('href')).toBe(
       '/dokument/d2',
     );
@@ -88,5 +96,34 @@ describe('DublettenVergleich', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[role=alert]')?.textContent).toContain('konnte nicht geladen');
     expect(element.querySelector('a')).toBeNull();
+  });
+
+  it('zeigt die Vorschau des Gegenstücks und gibt ihre Adresse beim Entfernen frei', async () => {
+    const createObjectURL = vi.fn(() => 'blob:test');
+    const revokeObjectURL = vi.fn();
+    const OriginalURL = URL;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends OriginalURL {}, { createObjectURL, revokeObjectURL }),
+    );
+    try {
+      const fixture = await zeigen();
+      http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
+        { id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' },
+      ]);
+      http.expectOne('/api/v1/dokumente/d2').flush({
+        ...DOKUMENT, id: 'd2', titel: 'Testkopie', seiten: 1,
+      });
+      await fixture.whenStable();
+      http.expectOne('/api/v1/dokumente/d2/vorschau?seite=1').flush(new Blob(['bild']));
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector('app-dubletten-vorschau img')
+        ?.getAttribute('src')).toBe('blob:test');
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      fixture.destroy();
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:test');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

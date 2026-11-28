@@ -128,7 +128,7 @@
     }
 
     @if (imKorb()) {
-      <app-dubletten-vergleich [dokument]="d" />
+      <app-dubletten-vergleich [dokument]="d" [vorschauUrl]="vorschauUrl()" />
     }
 
     @if (fehler()) {
