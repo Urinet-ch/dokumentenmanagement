@@ -1,0 +1,55 @@
+@let stand = zustand();
+@if (stand.status === 'fehler') {
+  <p class="hinweis gefahr" role="alert">{{ texte.fehlerLaden }}</p>
+} @else if (stand.status === 'ok') {
+  @for (treffer of stand.treffer; track $index) {
+    <section class="vergleich" [attr.aria-label]="texte.titel">
+      @if (treffer.dublette.hinweis) {
+        <p class="hinweis warnung">{{ texte.unsichtbar }}</p>
+      } @else if (treffer.fehler) {
+        <p class="hinweis gefahr" role="alert">{{ texte.fehlerGegenstueck }}</p>
+      } @else if (treffer.gegenstueck; as gegenstueck) {
+        @let aktuell = aktuellerEntwurf();
+        @let anderes = entwurf(gegenstueck);
+        <p class="hinweis warnung">
+          {{ texte.hinweis(texte.stufe[treffer.dublette.stufe ?? ''] ?? texte.unbekannteStufe) }}
+        </p>
+        <div class="dokumente">
+          <div class="kachel">
+            <h3>{{ texte.aktuellesDokument }}</h3>
+            <app-titel-anzeige
+              [anzeige]="titel(dokument().titel, aktuell.titel, dokument().dateiname)"
+            />
+            <dl>
+              <dt>{{ felder['art'] }}</dt>
+              <dd>{{ aktuell.art || '–' }}</dd>
+              <dt>{{ felder['datum'] }}</dt>
+              <dd>{{ datum(aktuell.datum) || '–' }}</dd>
+              <dt>{{ felder['partner'] }}</dt>
+              <dd>{{ aktuell.partnerName || '–' }}</dd>
+              <dt>{{ felder['belegnummer'] }}</dt>
+              <dd>{{ aktuell.belegnummer || '–' }}</dd>
+            </dl>
+          </div>
+          <div class="kachel">
+            <h3>{{ texte.gefundenesDokument }}</h3>
+            <app-titel-anzeige
+              [anzeige]="titel(gegenstueck.titel, anderes.titel, gegenstueck.dateiname)"
+            />
+            <dl>
+              <dt>{{ felder['art'] }}</dt>
+              <dd>{{ anderes.art || '–' }}</dd>
+              <dt>{{ felder['datum'] }}</dt>
+              <dd>{{ datum(anderes.datum) || '–' }}</dd>
+              <dt>{{ felder['partner'] }}</dt>
+              <dd>{{ anderes.partnerName || '–' }}</dd>
+              <dt>{{ felder['belegnummer'] }}</dt>
+              <dd>{{ anderes.belegnummer || '–' }}</dd>
+            </dl>
+            <a [routerLink]="['/dokument', gegenstueck.id]">{{ texte.oeffnen }}</a>
+          </div>
+        </div>
+      }
+    </section>
+  }
+}

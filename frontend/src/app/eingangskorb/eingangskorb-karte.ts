@@ -43,6 +43,7 @@ import { httpFehlerText } from '../gemeinsam/http-fehler';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
+import { DublettenVergleich } from './dubletten-vergleich';
 import {
   ZusatzFeld,
   anzeigeText,
@@ -96,6 +97,7 @@ const IM_FORMULAR: Record<string, string> = {
     TitelAnzeige,
     Listenfeld,
     KlassifikationenFormular,
+    DublettenVergleich,
     Symbol,
   ],
   templateUrl: './eingangskorb-karte.html',

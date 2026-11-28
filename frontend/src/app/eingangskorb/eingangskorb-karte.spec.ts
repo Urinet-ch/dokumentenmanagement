@@ -229,7 +229,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
+      if (!anfrage.cancelled) anfrage.flush([]);
+    });
+    http.verify();
+  });
 
   const knoepfe = () => [...element.querySelectorAll('button')].map((b) => b.textContent?.trim());
 

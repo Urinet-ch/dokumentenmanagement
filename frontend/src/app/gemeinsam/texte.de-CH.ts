@@ -620,6 +620,18 @@ export const TEXTE = {
     neuLaden: 'Neu laden',
     fehlerLaden:
       'Der Eingangskorb konnte nicht geladen werden. Bitte prüfen Sie die Verbindung und laden Sie neu.',
+    dubletten: {
+      titel: 'Dublettenvergleich',
+      hinweis: (stufe: string) => `Mögliche Dublette (${stufe})`,
+      stufe: { SICHER: 'sicher', WAHRSCHEINLICH: 'wahrscheinlich', MOEGLICH: 'möglich' } as Record<string, string>,
+      unbekannteStufe: 'Stufe unbekannt',
+      unsichtbar: 'Dublette eines Dokuments, das Sie nicht sehen dürfen.',
+      aktuellesDokument: 'Dieses Dokument',
+      gefundenesDokument: 'Gefundenes Dokument',
+      oeffnen: 'Dokument öffnen',
+      fehlerLaden: 'Die Dubletten konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
+      fehlerGegenstueck: 'Das andere Dokument konnte nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
+    },
     vorschau: (titel: string) => `Vorschau der ersten Seite von «${titel}»`,
     ohneVorschau: 'Keine Vorschau',
     ohneTitel: 'Ohne Titel',

@@ -127,6 +127,10 @@
       </p>
     }
 
+    @if (imKorb()) {
+      <app-dubletten-vergleich [dokument]="d" />
+    }
+
     @if (fehler()) {
       <div class="hinweis gefahr" role="alert" tabindex="-1" data-test="fehler">
         <app-symbol name="warnung" />

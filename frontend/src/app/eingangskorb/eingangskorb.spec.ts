@@ -77,7 +77,12 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     http.expectOne('/api/v1/dokumentarten').flush([]);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
+      if (!anfrage.cancelled) anfrage.flush([]);
+    });
+    http.verify();
+  });
 
   async function seite(seite: number, eintraege: Dokument[], gesamt: number) {
     http
