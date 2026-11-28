@@ -187,6 +187,38 @@ class ExportSchreiberTest {
     }
 
     @Test
+    void exportiertFassungenAlsBeilagenAberFuehrtNurDieHauptfassungInDerBelegliste() throws Exception {
+        UUID hauptId = new UUID(0, 20);
+        UUID fassungId = new UUID(0, 21);
+        UUID anhangId = new UUID(0, 22);
+        var haupt = new ExportBelege.Beleg(hauptId, "AUSGANGSRECHNUNG", LocalDate.of(2026, 2, 1),
+                Instant.parse("2026-02-01T08:00:00Z"), Instant.parse("2026-02-01T09:00:00Z"), "Synthetischer Partner",
+                "2076-001", "EINNAHME", new BigDecimal("100.00"), "CHF",
+                List.of(datei("archiv/2026/" + hauptId + "/pdfa.pdf", "Hauptfassung")),
+                List.of(new ExportBelege.Beilage(fassungId, Instant.parse("2027-01-02T09:00:00Z"),
+                                List.of(datei("archiv/2026/" + fassungId + "/pdfa.pdf", "Fassung"))),
+                        new ExportBelege.Beilage(anhangId, Instant.parse("2027-02-03T09:00:00Z"),
+                                List.of(datei("archiv/2026/" + anhangId + "/pdfa.pdf", "Anhang")))));
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(haupt), List.of()), quelle(), 10)
+                .schreiben(JAHR, aus);
+
+        assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(1, 3, 0, 3));
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        assertThat(zip.keySet()).contains("belege/2026-02-01_AUSGANGSRECHNUNG_2076-001_Synthetischer-Partner.pdf",
+                "beilagen/" + hauptId + "/" + fassungId + ".pdf",
+                "beilagen/" + hauptId + "/" + anhangId + ".pdf");
+        assertThat(zip.keySet().stream().filter(p -> p.startsWith(ExportSchreiber.BELEGE))).hasSize(1);
+        assertThat(new String(zip.get("belegliste.csv"), StandardCharsets.UTF_8).lines().toList()).hasSize(2);
+        assertThat(new String(zip.get("pruefsummen.sha256"), StandardCharsets.US_ASCII).lines().toList()).hasSize(4);
+        assertThat(manifestAbfragen).singleElement().satisfies(f -> {
+            assertThat(f[0]).isEqualTo(LocalDate.of(2026, 1, 1));
+            assertThat(f[1]).isEqualTo(LocalDate.of(2027, 2, 3));
+        });
+    }
+
+    @Test
     void unterbrechungBrichtZwischenDateienAb() {
         UUID id = new UUID(0, 3);
         var beleg = new ExportBelege.Beleg(id, "QUITTUNG", LocalDate.of(2026, 3, 3), Instant.now(), Instant.now(),

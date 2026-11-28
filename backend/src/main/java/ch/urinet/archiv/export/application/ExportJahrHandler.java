@@ -107,7 +107,7 @@ public class ExportJahrHandler implements AuftragHandler {
                 id, export.geschaeftsjahr(), ergebnis.belege(), ergebnis.belegdateien(),
                 ergebnis.manifestdateien(), zip.groesse());
         if (ergebnis.ohneManifest() > 0) {
-            LOG.infof("Export %s: %d Belege ohne Tages-Manifest ihres Archivierungstags (Manifest folgt nach "
+            LOG.infof("Export %s: %d Dokumente ohne Tages-Manifest ihres Archivierungstags (Manifest folgt nach "
                     + "Tagesende)", id, ergebnis.ohneManifest());
         }
         if (stufe != Stufe.P) {

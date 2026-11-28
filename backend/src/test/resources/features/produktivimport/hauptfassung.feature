@@ -1,0 +1,21 @@
+# language: de
+@spec-09
+Funktionalität: Hauptfassungen in Auswertungen
+
+  @req-11.8
+  Szenario: Derselbe Beleg aus drei Quellen wird einmal gezählt und exportiert
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Angenommen im Mandanten «urinet» liegen diese Chat-Dokumente:
+      | name            | art               | titel                           | text                            | datum      | quelle    | partner                 | belegnummer | betrag | faelligkeit | vertraulichkeit | bestaetigt | erfasser      | status     |
+      | QUELLE_GENERATOR | AUSGANGSRECHNUNG | Synthetische Rechnung Hauptteil | Synthetische Rechnung Hauptteil | 2076-05-01 | GENERATOR | Synthetischer Aussteller | 2076-001    | 100.00 | 2076-05-30  | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
+      | QUELLE_DRIVE     | AUSGANGSRECHNUNG | Synthetische Rechnung Hauptteil | Synthetische Rechnung Hauptteil | 2076-05-01 | DRIVE     | Synthetischer Aussteller | 2076-001    | 100.00 | 2076-05-30  | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
+      | QUELLE_SCAN      | AUSGANGSRECHNUNG | Synthetische Rechnung Hauptteil | Synthetische Rechnung Hauptteil | 2076-05-01 | SCAN      | Synthetischer Aussteller | 2076-001    | 100.00 | 2076-05-30  | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
+    Und die Chat-Dokumente «QUELLE_DRIVE,QUELLE_SCAN» sind Fassungen von «QUELLE_GENERATOR»
+    Wenn «inhaber-urinet» im Chat die Kennzahl «EINNAHMEN» von «2076-01-01» bis «2076-12-31» nach «KEINE» auf Basis «BELEGDATUM» abfragt
+    Dann ist die Summe der Kennzahl «CHF 100.00» bei 1 Belegen und der Datenstand lautet «nach Rechnungsdatum, 1 Rechnung»
+    Und die Kennzahl nennt 0 ausgeschlossene Fremdwährungsbelege und die Belege «QUELLE_GENERATOR»
+    Dann findet «inhaber-urinet» mit dokumente_suchen zu «Synthetische Rechnung Hauptteil» die Treffer «QUELLE_GENERATOR»
+    Wenn «inhaber-urinet» im Chat die offenen Posten zum Stichtag «2076-06-01» für «EINNAHME» abfragt
+    Dann lauten die offenen Posten der Reihe nach:
+      | dokument         | belegnummer | partner                  | betrag       | faelligkeit | ueberfaellig | zahlstatus |
+      | QUELLE_GENERATOR | 2076-001    | Synthetischer Aussteller | CHF 100.00   | 30.05.2076  | ja           | UNBEKANNT  |

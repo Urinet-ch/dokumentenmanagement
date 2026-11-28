@@ -25,17 +25,34 @@ public interface ExportBelege {
         }
     }
 
+    /** Eine archivierte Fassung oder ein Anhang, der im Export unter dem Ordner seiner Hauptfassung liegt. */
+    record Beilage(UUID id, Instant archiviert, List<Datei> dateien) {
+
+        public Beilage {
+            Objects.requireNonNull(id, "id");
+            dateien = List.copyOf(dateien);
+        }
+    }
+
     /**
      * Ein Dokument im Status {@code ARCHIVIERT} mit seinen Dateien für den Export: die PDF/A-Fassung, bei
      * {@code pdfa_fehlt} (Spec 01, Req 5.9) die aktiven Originale in ihrer Reihenfolge.
      */
     record Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
-                 String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien) {
+                 String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien,
+                 List<Beilage> beilagen) {
 
         public Beleg {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(eingang, "eingang");
             dateien = List.copyOf(dateien);
+            beilagen = List.copyOf(beilagen);
+        }
+
+        public Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
+                     String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien) {
+            this(id, art, datum, eingang, archiviert, partner, belegnummer, richtung, betrag, waehrung, dateien,
+                    List.of());
         }
     }
 

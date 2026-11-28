@@ -30,6 +30,7 @@ final class SuchFilter {
         parameter.putAll(sicht.parameter());
         List<String> bedingungen = new ArrayList<>();
         bedingungen.add(sicht.bedingung());
+        bedingungen.add("d.hauptfassung = true");
         filter(bedingungen, parameter, "d.art = :art", "art", a.art());
         filter(bedingungen, parameter, "d.partner_id = :partner", "partner", a.partner());
         filter(bedingungen, parameter, "d.datum >= :datumVon", "datumVon", a.datumVon());
