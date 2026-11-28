@@ -7,6 +7,7 @@ import ch.urinet.archiv.importe.domain.quelle.QuellLaufStatus;
 import ch.urinet.archiv.importe.domain.quelle.Quelle;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -58,6 +59,13 @@ class JdbcQuellenRegisterTest {
             assertThat(gmail.typ()).isEqualTo(QuellenTyp.GMAIL_LABEL);
             assertThat(gmail.geheimnisGesetzt()).isFalse();
             assertThat(gmail.konfiguration()).isEqualTo("{}");
+            GmailFortschritt fortschritt = new GmailFortschritt("Synthetisches Label", 4_200_001L, 83L);
+            in(thread, "urinet", () -> {
+                register.gmailFortschrittSetzen("gmail", fortschritt);
+                return null;
+            });
+            assertThat(in(thread, "urinet", () -> register.gmailFortschritt("gmail"))).contains(fortschritt);
+            assertThat(in(thread, "vhf-gsk", () -> register.gmailFortschritt("gmail"))).isEmpty();
 
             assertThat(in(thread, "vhf-gsk", () -> register.anlegen(UUID.randomUUID(), code, "Probe", QuellenTyp.ORDNER,
                     "{}", Optional.empty()))).isTrue();
@@ -100,6 +108,11 @@ class JdbcQuellenRegisterTest {
                     .orElseThrow().bemerkung()).contains("Bemerkung");
         } finally {
             try (Connection verbindung = datenbank.getConnection()) {
+                try (PreparedStatement befehl = verbindung.prepareStatement(
+                        "delete from m_urinet.gmail_label_fortschritt where quelle_id = "
+                                + "(select id from m_urinet.quelle where code = 'gmail')")) {
+                    befehl.executeUpdate();
+                }
                 for (String sql : List.of("update m_vhf_gsk.quelle set letzter_lauf = null where code = ?",
                         "delete from m_vhf_gsk.quelle_lauf where quelle_id in (select id from m_vhf_gsk.quelle "
                                 + "where code = ?)", "delete from m_vhf_gsk.quelle where code = ?")) {

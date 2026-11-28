@@ -202,6 +202,8 @@ zu den Wellen 27 bis 29.
   - GreenMail-Tests: Flags unverändert, zweiter Lauf ohne neue Dokumente, gemeinsame Message-IDs mit dem
     E-Mail-Eingang, Fehlermeldung bei falschem Passwort ohne Passwort im Log.
   - Erledigt 28.11.2026; Szenarien `@req-7.1` bis `@req-7.8`, Umsetzung in design.md.
+  - Review-Nachtrag: Gmail-Fortschritt je Quelle mit UIDVALIDITY und höchster verarbeiteter UID; UIDVALIDITY-Wechsel
+    startet kontrolliert ab dem Startdatum neu, mit Mehrlauf- und Dublettentests.
   - _Anforderungen: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
   - _Abhängig von: 27.6_
 

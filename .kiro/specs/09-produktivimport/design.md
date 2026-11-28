@@ -330,6 +330,17 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - `MailErfassen.erfassenGmail` verwendet `mail_eingang` für gemeinsame Message-ID-Deduplizierung mit dem normalen
   E-Mail-Eingang. Unterstützte Anhänge gehen einzeln über `DokumentErfassen`, kleine Bilder und unbekannte Typen
   werden im Quelllauf übersprungen; Korrespondenz ohne Anhang ist optional.
+- Der Gmail-Fortschritt liegt je Quelle und Label in `gmail_label_fortschritt`: Label, UIDVALIDITY und höchste erfolgreich verarbeitete
+  UID. Jeder Lauf sucht weiterhin ab dem konfigurierten Startdatum, filtert aber bereits verarbeitete UIDs heraus und
+  speichert den Cursor nach jeder erfolgreich verbuchten Nachricht. Ändert Gmail die UIDVALIDITY, wird der Cursor auf
+  UID 0 zurückgesetzt und ab dem Startdatum neu gelesen; `mail_eingang` verhindert den erneuten Import bekannter
+  Message-IDs, und SHA-256-Dubletten bleiben durch den normalen Erfassungsweg geschützt. Ein Verarbeitungsfehler
+  stoppt den Lauf vor dem nächsten UID, damit kein späterer Cursor eine fehlgeschlagene Nachricht überspringt.
+- Changeset `152-gmail-label-fortschritt` ergänzt die Tabelle rückwärtskompatibel; die Rollback-Wache verhindert das
+  Entfernen bereits gespeicherter Fortschritte.
+- Die Spec verlangt keinen Schadcode-Scan der Mail-Anhänge. Der Import prüft weiterhin unterstützte Dateitypen,
+  Grössen und die vorhandene Dateistruktur, erkennt aber keine gültigen PDFs oder Bilder mit eingebettetem Schadcode;
+  ein dedizierter Virenscan bleibt eine bekannte Grenze und ist kein Freigabekriterium dieser Aufgabe.
 - Der JSON-Adapter liest die Quellkonfiguration ausserhalb der Anwendungslogik. Changeset 151 ergänzt `herkunft`
   rückwärtskompatibel mit Standard `POSTFACH`; sein Rollback wird abgebrochen, sobald Gmail-Nachrichten die Herkunft
   `GMAIL_LABEL` verwenden.
@@ -521,7 +532,7 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 | --- | --- |
 | Unit | `StapelTrenner` tabellengetrieben (mindestens 15 Fälle: ohne Trennblatt, Trennblatt am Anfang, doppelseitige Trennblätter, Deckblatt plus Trennblatt, nur Leerseiten, Profil EINZELN mit versehentlichem Trennblatt, Bilanzfehler, inaktive Art); QR-Inhalte parsen; Leerseiten-Schwelle; Dateinamen-Regeln; SimHash; Rang der Quellen |
 | Rundlauf | Trennblatt-Generator erzeugt PDF → Seiten in synthetischen Stapel mischen (PDFBox, auch gedreht und mit Swiss-QR-Seite) → Analyse erkennt alle Trennblätter und Arten |
-| Integration | Dienst `sftp` im Test gestartet (MINA SSHD in-process bzw. Testcontainer mit dem Image) und Upload per MINA-Client → Takt übernimmt, Stapel getrennt, Dokumente im Eingangskorb; zwei Mandanten zur Trennung; GreenMail-IMAP: Nachrichten bleiben ungelesen, zweiter Lauf erzeugt nichts; WireMock für KI |
+| Integration | Dienst `sftp` im Test gestartet (MINA SSHD in-process bzw. Testcontainer mit dem Image) und Upload per MINA-Client → Takt übernimmt, Stapel getrennt, Dokumente im Eingangskorb; zwei Mandanten zur Trennung; GreenMail-IMAP: Nachrichten bleiben ungelesen, Gmail-Cursor setzt Läufe über `maxJeLauf` fort und setzt bei geänderter UIDVALIDITY ab dem Startdatum neu an; WireMock für KI |
 | Sicherheit | SFTP: Passwort und Keyboard-Interactive abgelehnt, Shell und Exec abgelehnt, Weiterleitung abgelehnt, Löschen, `mkdir`, Links, Lesen fremder Dateien und `..` abgelehnt; Härtung in `DeployHaertungTest`; Scope `import` erreicht nur die erlaubten Endpunkte; A25 bis A29 je Rolle |
 | Dubletten | derselbe Beleg aus Gmail, Download und Scan: eine Hauptfassung, `kennzahl` und Lückenbericht zählen einmal, `EINDEUTIG` meldet nichts |
 | Mac-Eingang | Temp-Ordner und WireMock: stabile Datei hochgeladen und verschoben, `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |

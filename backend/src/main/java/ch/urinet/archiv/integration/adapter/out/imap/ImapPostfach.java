@@ -53,14 +53,18 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * {@link PostfachPort} über IMAP mit TLS (Angus Mail, Store {@code imaps}; Spec 02, Req 1.1, 1.4, 1.5). Das Zertifikat
@@ -222,6 +226,13 @@ public class ImapPostfach implements PostfachPort {
     @Override
     public Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit, int max,
                                   Verarbeiter verarbeiter) {
+        return abrufenNurLesend(postfach, passwort, label, seit, Optional.empty(), max, verarbeiter, ignoriert -> { });
+    }
+
+    @Override
+    public Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit,
+                                  Optional<GmailFortschritt> fortschritt, int max, Verarbeiter verarbeiter,
+                                  Consumer<GmailFortschritt> fortschrittSpeichern) {
         if (max < 1) {
             throw new IllegalArgumentException("max muss mindestens 1 sein");
         }
@@ -249,26 +260,44 @@ public class ImapPostfach implements PostfachPort {
             }
             ordner.open(Folder.READ_ONLY);
             geoeffnet = true;
+            UIDFolder uidOrdner = (UIDFolder) ordner;
+            long uidValidity = uidOrdner.getUIDValidity();
+            long letzteUid = fortschritt.filter(f -> f.label().equals(label) && f.uidValidity() == uidValidity)
+                    .map(GmailFortschritt::uid).orElse(0L);
+            if (fortschritt.isEmpty() || !fortschritt.get().label().equals(label)
+                    || fortschritt.get().uidValidity() != uidValidity) {
+                fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, 0));
+            }
             Date ab = Date.from(seit.atStartOfDay(ZoneOffset.UTC).toInstant());
             Message[] nachrichten = ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, ab));
             FetchProfile profil = new FetchProfile();
             profil.add(FetchProfile.Item.SIZE);
             profil.add(UIDFolder.FetchProfileItem.UID);
             ordner.fetch(nachrichten, profil);
+            List<NachrichtMitUid> neueNachrichten = new ArrayList<>();
+            for (Message nachricht : nachrichten) {
+                long uid = uidOrdner.getUID(nachricht);
+                if (uid > letzteUid) {
+                    neueNachrichten.add(new NachrichtMitUid(uid, nachricht));
+                }
+            }
+            neueNachrichten.sort(Comparator.comparingLong(NachrichtMitUid::uid));
             int verarbeitet = 0;
             int gescheitert = 0;
-            for (Message nachricht : nachrichten) {
+            for (NachrichtMitUid eintrag : neueNachrichten) {
                 if (verarbeitet + gescheitert >= max) {
                     break;
                 }
                 try {
-                    verarbeiten(session, nachricht, verarbeiter);
+                    verarbeiten(session, eintrag.nachricht(), verarbeiter);
+                    fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, eintrag.uid()));
                     verarbeitet++;
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
                 } catch (Exception e) {
                     gescheitert++;
                     LOG.warnf("Gmail-Import: Nachricht nicht verarbeitet, ursache=%s", e.getClass().getName());
+                    break;
                 }
             }
             return new Abruf(verarbeitet, gescheitert);
@@ -286,6 +315,9 @@ public class ImapPostfach implements PostfachPort {
             }
             schliessen(store);
         }
+    }
+
+    private record NachrichtMitUid(long uid, Message nachricht) {
     }
 
     private static void schliessen(Store store) {

@@ -8,6 +8,7 @@ import ch.urinet.archiv.importe.domain.quelle.Quelle;
 import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.SichtregelSql;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
@@ -130,6 +131,48 @@ public class JdbcQuellenRegister implements QuellenRegister {
             }
         } catch (SQLException e) {
             throw fehler("Geheimnis nicht geladen", e);
+        }
+    }
+
+    @Override
+    public Optional<GmailFortschritt> gmailFortschritt(String code) {
+        String sql = "select f.label, f.uid_validity, f.letzte_uid from " + schema()
+                + ".gmail_label_fortschritt f join " + schema()
+                + ".quelle q on q.id = f.quelle_id where q.code = ?";
+        try (Connection verbindung = verbindung(); PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, code);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                if (!ergebnis.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new GmailFortschritt(ergebnis.getString(1), ergebnis.getLong(2),
+                        ergebnis.getLong(3)));
+            }
+        } catch (SQLException e) {
+            throw fehler("Gmail-Fortschritt nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt) {
+        String schema = schema();
+        String sql = "insert into " + schema + ".gmail_label_fortschritt as f "
+                + "(quelle_id, label, uid_validity, letzte_uid, geaendert) "
+                + "select id, ?, ?, ?, clock_timestamp() from " + schema + ".quelle where code = ? "
+                + "on conflict (quelle_id) do update set "
+                + "letzte_uid = case when f.label = excluded.label and f.uid_validity = excluded.uid_validity "
+                + "then greatest(f.letzte_uid, excluded.letzte_uid) else excluded.letzte_uid end, "
+                + "label = excluded.label, uid_validity = excluded.uid_validity, geaendert = clock_timestamp()";
+        try (Connection verbindung = verbindung(); PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+            befehl.setString(1, fortschritt.label());
+            befehl.setLong(2, fortschritt.uidValidity());
+            befehl.setLong(3, fortschritt.uid());
+            befehl.setString(4, code);
+            if (befehl.executeUpdate() != 1) {
+                throw new IllegalStateException("Gmail-Quelle nicht gefunden");
+            }
+        } catch (SQLException e) {
+            throw fehler("Gmail-Fortschritt nicht gespeichert", e);
         }
     }
 

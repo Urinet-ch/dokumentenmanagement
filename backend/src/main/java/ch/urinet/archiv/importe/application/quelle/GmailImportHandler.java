@@ -3,6 +3,7 @@ package ch.urinet.archiv.importe.application.quelle;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.importe.domain.quelle.LaufArt;
 import ch.urinet.archiv.importe.domain.quelle.QuellLauf;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
@@ -56,9 +57,11 @@ public class GmailImportHandler implements AuftragHandler {
         int[] uebersprungen = {0};
         PostfachPort.Abruf abruf;
         try {
+            Optional<GmailFortschritt> fortschritt = quellen.gmailFortschritt(verbindung.code());
             abruf = postfach.abrufenNurLesend(verbindung.konfiguration().postfach(),
                     verbindung.appPasswort(), verbindung.konfiguration().label(),
-                    verbindung.konfiguration().seit(), verbindung.konfiguration().maxJeLauf(), nachricht -> {
+                    verbindung.konfiguration().seit(), fortschritt, verbindung.konfiguration().maxJeLauf(),
+                    nachricht -> {
                         if (verbindung.art() == LaufArt.TROCKEN) {
                             uebersprungen[0]++;
                             return PostfachPort.Ziel.ARCHIVIERT;
@@ -66,6 +69,10 @@ public class GmailImportHandler implements AuftragHandler {
                         uebersprungen[0] += nachrichten.verarbeiten(auftrag.mandant(), verbindung.code(), laufId,
                                 nachricht, verbindung.konfiguration().ohneAnhang());
                         return PostfachPort.Ziel.ARCHIVIERT;
+                    }, cursor -> {
+                        if (verbindung.art() == LaufArt.ECHT) {
+                            quellen.gmailFortschrittSetzen(verbindung.code(), cursor);
+                        }
                     });
         } catch (PostfachNichtErreichbar e) {
             boolean anmeldung = "Anmeldung".equals(e.stelle());

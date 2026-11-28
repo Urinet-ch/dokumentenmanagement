@@ -3,6 +3,7 @@ package ch.urinet.archiv.integration.adapter.out.imap;
 import ch.urinet.archiv.integration.TestPostfach;
 import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Abruf;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
@@ -19,11 +20,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -104,6 +107,125 @@ class ImapPostfachTest {
         assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label,
                 LocalDate.now(ZoneOffset.UTC).plusDays(1), 10, n -> Ziel.ARCHIVIERT))
                 .isEqualTo(new Abruf(0, 0));
+    }
+
+    @Test
+    void gmailFortschrittLiestMehrAlsMaxJeLaufUeberMehrereLaeufeOhneDoppelte() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            ids.add(zustellen(test, label, "Synthetische Gmail-Nachricht " + i));
+        }
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> empfangen = new ArrayList<>();
+        Set<String> importiert = new HashSet<>();
+
+        for (int lauf = 0; lauf < 3; lauf++) {
+            Abruf abruf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                    Optional.ofNullable(fortschritt.get()), 2, nachricht -> {
+                        empfangen.add(nachricht.messageId());
+                        assertThat(importiert.add(nachricht.messageId())).isTrue();
+                        return Ziel.ARCHIVIERT;
+                    }, fortschritt::set);
+
+            assertThat(abruf).isEqualTo(new Abruf(lauf < 2 ? 2 : 1, 0));
+        }
+
+        assertThat(empfangen).containsExactlyElementsOf(ids);
+        assertThat(importiert).containsExactlyInAnyOrderElementsOf(ids);
+        assertThat(fortschritt.get()).isNotNull();
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
+
+    @Test
+    void gmailAendertUidValidityUndStartetDannAbStartdatumNeu() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        List<String> ids = List.of(zustellen(test, label, "Erste synthetische Nachricht"),
+                zustellen(test, label, "Zweite synthetische Nachricht"));
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        GmailFortschritt veraltet = new GmailFortschritt(label, 9_000_000_000L, Long.MAX_VALUE);
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>(veraltet);
+        List<String> erneutGelesen = new ArrayList<>();
+        Set<String> bereitsImportiert = new HashSet<>(ids);
+        List<String> neuImportiert = new ArrayList<>();
+
+        Abruf abruf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(veraltet), 10, nachricht -> {
+                    erneutGelesen.add(nachricht.messageId());
+                    if (bereitsImportiert.add(nachricht.messageId())) {
+                        neuImportiert.add(nachricht.messageId());
+                    }
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(abruf).isEqualTo(new Abruf(2, 0));
+        assertThat(erneutGelesen).containsExactlyElementsOf(ids);
+        assertThat(neuImportiert).isEmpty();
+        assertThat(fortschritt.get().uidValidity()).isNotEqualTo(veraltet.uidValidity());
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
+
+    @Test
+    void geaendertesGmailLabelSetztSeinenCursorZurueck() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String id = zustellen(test, label, "Synthetische Gmail-Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        GmailFortschritt andererLabel = new GmailFortschritt("Anderes Label", 17L, Long.MAX_VALUE);
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>(andererLabel);
+        List<String> gelesen = new ArrayList<>();
+
+        Abruf abruf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(andererLabel), 10, nachricht -> {
+                    gelesen.add(nachricht.messageId());
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(abruf).isEqualTo(new Abruf(1, 0));
+        assertThat(gelesen).containsExactly(id);
+        assertThat(fortschritt.get().label()).isEqualTo(label);
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
+
+    @Test
+    void gmailVerarbeitungsfehlerSchiebtDenCursorNichtUeberDieFehlgeschlageneUid() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        List<String> ids = List.of(zustellen(test, label, "Erste synthetische Nachricht"),
+                zustellen(test, label, "Zweite synthetische Nachricht"),
+                zustellen(test, label, "Dritte synthetische Nachricht"));
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> fehlgeschlagenerLauf = new ArrayList<>();
+
+        Abruf ersterLauf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 3, nachricht -> {
+                    fehlgeschlagenerLauf.add(nachricht.messageId());
+                    if (nachricht.messageId().equals(ids.get(1))) {
+                        throw new IllegalStateException("synthetischer Verarbeitungsfehler");
+                    }
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(ersterLauf).isEqualTo(new Abruf(1, 1));
+        assertThat(fortschritt.get().uid()).isPositive();
+        List<String> wiederholterLauf = new ArrayList<>();
+        Abruf zweiterLauf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 3, nachricht -> {
+                    wiederholterLauf.add(nachricht.messageId());
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(fehlgeschlagenerLauf).containsExactly(ids.get(0), ids.get(1));
+        assertThat(wiederholterLauf).containsExactly(ids.get(1), ids.get(2));
+        assertThat(zweiterLauf).isEqualTo(new Abruf(2, 0));
     }
 
     @Test

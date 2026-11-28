@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfiguration;
 import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.importe.domain.quelle.LaufArt;
 import ch.urinet.archiv.importe.domain.quelle.QuellLauf;
@@ -71,6 +72,19 @@ class GmailImportHandlerTest {
         assertThat(quellen.abgebrochen).isTrue();
     }
 
+    @Test
+    void trockenlaufSpeichertKeinenGmailFortschritt() {
+        TestQuellen quellen = new TestQuellen(LaufArt.TROCKEN);
+        PostfachPort postfach = new PostfachStub((zugang, passwort, label, seit, max, verarbeiter) ->
+                new PostfachPort.Abruf(1, 0));
+        GmailImportHandler handler = new GmailImportHandler(quellen, new GmailNachrichtVerarbeiten(null, null),
+                postfach);
+
+        handler.ausfuehren(auftrag(true));
+
+        assertThat(quellen.fortschritt).isEmpty();
+    }
+
     private static Auftrag auftrag(boolean trocken) {
         return new Auftrag(1, new MandantCode("urinet"), new AuftragTyp("QUELLLAUF_GMAIL"),
                 new Nutzlast(Map.of("laufId", LAUF_ID, "trocken", trocken)), 0);
@@ -93,6 +107,17 @@ class GmailImportHandlerTest {
                                       Verarbeiter verarbeiter) {
             return lesenderAbruf.abrufen(postfach, passwort, label, seit, max, verarbeiter);
         }
+
+        @Override
+        public Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit,
+                                      Optional<GmailFortschritt> fortschritt, int max, Verarbeiter verarbeiter,
+                                      java.util.function.Consumer<GmailFortschritt> fortschrittSpeichern) {
+            Abruf abruf = lesenderAbruf.abrufen(postfach, passwort, label, seit, max, verarbeiter);
+            if (abruf.verarbeitet() > 0) {
+                fortschrittSpeichern.accept(new GmailFortschritt(label, 1, 1));
+            }
+            return abruf;
+        }
     }
 
     @FunctionalInterface
@@ -103,6 +128,7 @@ class GmailImportHandlerTest {
 
     private static final class TestQuellen extends QuellenVerwaltung {
         private final GmailVerbindung verbindung;
+        private Optional<GmailFortschritt> fortschritt = Optional.empty();
         private Optional<Zaehler> zaehler;
         private List<String> meldungen = List.of();
         private int uebersprungen;
@@ -121,6 +147,16 @@ class GmailImportHandlerTest {
         @Override
         public GmailVerbindung gmailVerbindung(UUID laufId) {
             return verbindung;
+        }
+
+        @Override
+        public Optional<GmailFortschritt> gmailFortschritt(String code) {
+            return fortschritt;
+        }
+
+        @Override
+        public void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt) {
+            this.fortschritt = Optional.of(fortschritt);
         }
 
         @Override

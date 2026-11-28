@@ -11,6 +11,7 @@ import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfiguration;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfigurationLeser;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
@@ -174,6 +175,18 @@ public class QuellenVerwaltung {
     }
 
     @Transactional
+    public Optional<GmailFortschritt> gmailFortschritt(String code) {
+        gmailQuelle(code);
+        return register.gmailFortschritt(code);
+    }
+
+    @Transactional
+    public void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt) {
+        gmailQuelle(code);
+        register.gmailFortschrittSetzen(code, fortschritt);
+    }
+
+    @Transactional
     public void gmailFehlerVerbuchen(UUID laufId, int fehler) {
         if (fehler < 0 || !register.verbuchen(laufId, 0, 0, fehler)) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
@@ -236,6 +249,14 @@ public class QuellenVerwaltung {
 
     private Quelle quelle(String code) {
         return register.finde(code, false).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+    }
+
+    private Quelle gmailQuelle(String code) {
+        Quelle quelle = quelle(code);
+        if (quelle.typ() != QuellenTyp.GMAIL_LABEL) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        return quelle;
     }
 
     private String bezug(String code) {
