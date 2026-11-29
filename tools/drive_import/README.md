@@ -32,8 +32,10 @@ symbolischer Link ist, andere Rechte als 600 oder 400 hat (auch Ausführen) oder
 ## Mac-Eingangsordner
 
 Der Unterbefehl `eingang` beobachtet standardmässig `~/UriNet-Archiv-Eingang`. Eine Datei wird erst übertragen,
-wenn Grösse und Änderungszeit mindestens 60 Sekunden unverändert sind. Der Name des Unterordners ist der Hinweis;
-der Dateiname wird separat als Multipart-Dateiname gesendet. Unterordner werden über
+wenn Grösse und Änderungszeit mindestens 30 Sekunden unverändert sind. Danach wird sie in `.arbeitskopien/`
+kopiert; Hash und Upload laufen von dieser Kopie. Ändert sich das Original während der Kopie, wird die Kopie
+verworfen und die Wartezeit beginnt neu. Das Original wird erst nach erfolgreichem Upload verschoben. Der Name des
+Unterordners ist der Hinweis; der Dateiname wird separat als Multipart-Dateiname gesendet. Unterordner werden über
 `~/.config/urinet-archiv/eingang.properties` einer Quelle zugeordnet; nicht aufgeführte Ordner verwenden
 `mac-ordner`.
 
@@ -53,7 +55,7 @@ der Dateiname wird separat als Multipart-Dateiname gesendet. Unterordner werden 
    ```
 4. `~/.config/urinet-archiv/eingang.properties` bearbeiten. Beispiel:
    ```properties
-   stabilitaet-sekunden=60
+   stabilitaet-sekunden=30
    Rechnungen=rechnungen
    Lohn=lohn
    ```

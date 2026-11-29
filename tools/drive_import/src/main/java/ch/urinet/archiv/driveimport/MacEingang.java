@@ -37,14 +37,15 @@ final class MacEingang {
     static final String STANDARD_KONFIGURATION = "eingang.properties";
     private static final String HOCHGELADEN = "hochgeladen";
     private static final String FEHLER = "fehler";
-    private static final long STANDARD_STABILITAET = 60;
+    private static final String ARBEITSORDNER = ".arbeitskopien";
+    private static final long STANDARD_STABILITAET = 30;
     private static final Duration TAKT = Duration.ofSeconds(5);
     private static final Pattern QUELLENCODE = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
     private static final DateTimeFormatter MONAT = DateTimeFormatter.ofPattern("yyyy-MM");
     private static final String STANDARD_PROPERTIES = "# Unterordner=Quellcode; nicht aufgeführte Ordner verwenden "
             + STANDARD_QUELLE + ".\n"
             + "# Beispiel: Rechnungen=rechnungen\n"
-            + "stabilitaet-sekunden=60\n";
+            + "stabilitaet-sekunden=30\n";
 
     record Einstellungen(Map<String, String> quellen, long stabilitaetSekunden) {
         Einstellungen {
@@ -58,11 +59,17 @@ final class MacEingang {
     private record Beobachtung(long groesse, FileTime geaendert, Instant seit) {
     }
 
+    @FunctionalInterface
+    interface DateiKopierer {
+        void kopieren(Path quelle, Path ziel) throws IOException;
+    }
+
     private final Path wurzel;
     private final Einstellungen einstellungen;
     private final ArchivClient client;
     private final Clock uhr;
     private final ArchivClient.Warten warten;
+    private final DateiKopierer kopierer;
     private final PrintWriter aus;
     private final PrintWriter fehler;
     private final Map<Path, Beobachtung> beobachtet = new HashMap<>();
@@ -70,11 +77,19 @@ final class MacEingang {
 
     MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
                ArchivClient.Warten warten, PrintWriter aus, PrintWriter fehler) {
+        this(wurzel, einstellungen, client, uhr, warten, aus, fehler,
+                (quelle, ziel) -> Files.copy(quelle, ziel, StandardCopyOption.REPLACE_EXISTING,
+                        LinkOption.NOFOLLOW_LINKS));
+    }
+
+    MacEingang(Path wurzel, Einstellungen einstellungen, ArchivClient client, Clock uhr,
+               ArchivClient.Warten warten, PrintWriter aus, PrintWriter fehler, DateiKopierer kopierer) {
         this.wurzel = wurzel.toAbsolutePath().normalize();
         this.einstellungen = einstellungen;
         this.client = client;
         this.uhr = uhr;
         this.warten = warten;
+        this.kopierer = kopierer;
         this.aus = aus;
         this.fehler = fehler;
     }
@@ -176,7 +191,8 @@ final class MacEingang {
                 beobachtet.put(datei.pfad(), new Beobachtung(datei.groesse(), datei.geaendert(), jetzt));
                 continue;
             }
-            if (Duration.between(alte.seit(), jetzt).getSeconds() < einstellungen.stabilitaetSekunden()) {
+            if (Duration.between(alte.seit(), jetzt)
+                    .compareTo(Duration.ofSeconds(einstellungen.stabilitaetSekunden())) < 0) {
                 continue;
             }
             uebernehmen(datei);
@@ -229,10 +245,18 @@ final class MacEingang {
     }
 
     private void uebernehmen(Datei datei) throws IOException, InterruptedException {
-        Path kopie = Files.createTempFile("urinet-mac-eingang-", ".upload");
+        Path arbeitsordner = wurzel.resolve(ARBEITSORDNER);
+        try {
+            Files.createDirectory(arbeitsordner);
+        } catch (FileAlreadyExistsException e) {
+            if (!Files.isDirectory(arbeitsordner, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Der Arbeitsordner für Eingangskopien ist ungültig.", e);
+            }
+        }
+        Path kopie = Files.createTempFile(arbeitsordner, "mac-eingang-", ".upload");
         try {
             try {
-                Files.copy(datei.pfad(), kopie, StandardCopyOption.REPLACE_EXISTING);
+                kopierer.kopieren(datei.pfad(), kopie);
             } catch (NoSuchFileException e) {
                 geaendert(datei.pfad());
                 return;
