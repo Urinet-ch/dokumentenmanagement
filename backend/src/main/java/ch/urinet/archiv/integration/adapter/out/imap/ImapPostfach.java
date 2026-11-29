@@ -9,6 +9,7 @@ import io.quarkus.runtime.configuration.MemorySize;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.inject.Inject;
+import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.FetchProfile;
 import jakarta.mail.Flags;
 import jakarta.mail.Folder;
@@ -19,6 +20,8 @@ import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.StoreClosedException;
 import jakarta.mail.UIDFolder;
+import jakarta.mail.search.ComparisonTerm;
+import jakarta.mail.search.ReceivedDateTerm;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.util.SharedFileInputStream;
 import org.eclipse.angus.mail.imap.IMAPFolder;
@@ -48,14 +51,20 @@ import java.security.cert.CertificateFactory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
 /**
  * {@link PostfachPort} über IMAP mit TLS (Angus Mail, Store {@code imaps}; Spec 02, Req 1.1, 1.4, 1.5). Das Zertifikat
@@ -126,6 +135,7 @@ public class ImapPostfach implements PostfachPort {
         } catch (RuntimeException e) {
             throw new PostfachNichtErreichbar("TLS-Einstellungen", e);
         }
+
         Store store;
         try {
             store = session.getStore("imaps");
@@ -172,7 +182,7 @@ public class ImapPostfach implements PostfachPort {
                 }
                 Ziel ziel;
                 try {
-                    ziel = verarbeiten(session, nachricht, verarbeiter);
+                    ziel = verarbeiten(session, nachricht, verarbeiter, false);
                     zurueckgestellt.remove(schluessel);
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
@@ -209,6 +219,117 @@ public class ImapPostfach implements PostfachPort {
         }
     }
 
+    /**
+     * Liest ein Gmail-Label nur lesend (Spec 09, Req 7.2). Der Ordner wird weder angelegt noch abonniert, wird
+     * ausschliesslich mit {@code READ_ONLY} geöffnet und beim Schliessen nie expunged.
+     */
+    @Override
+    public Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit, int max,
+                                  Verarbeiter verarbeiter) {
+        return abrufenNurLesend(postfach, passwort, label, seit, Optional.empty(), max, verarbeiter, ignoriert -> { });
+    }
+
+    @Override
+    public Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit,
+                                  Optional<GmailFortschritt> fortschritt, int max, Verarbeiter verarbeiter,
+                                  Consumer<GmailFortschritt> fortschrittSpeichern) {
+        if (max < 1) {
+            throw new IllegalArgumentException("max muss mindestens 1 sein");
+        }
+        Session session;
+        try {
+            session = Session.getInstance(eigenschaften(true));
+        } catch (RuntimeException e) {
+            throw new PostfachNichtErreichbar("TLS-Einstellungen", e);
+        }
+        Store store;
+        try {
+            store = session.getStore("imaps");
+            store.connect(postfach.host(), postfach.port(), postfach.benutzer(), passwort);
+        } catch (AuthenticationFailedException e) {
+            throw new PostfachNichtErreichbar("Anmeldung", e);
+        } catch (MessagingException e) {
+            throw new PostfachNichtErreichbar("Verbindung", e);
+        }
+        Folder ordner = null;
+        boolean geoeffnet = false;
+        try {
+            ordner = store.getFolder(label);
+            if (!ordner.exists()) {
+                throw new MessagingException("IMAP-Label nicht gefunden");
+            }
+            ordner.open(Folder.READ_ONLY);
+            geoeffnet = true;
+            UIDFolder uidOrdner = (UIDFolder) ordner;
+            long uidValidity = uidOrdner.getUIDValidity();
+            long letzteUid = fortschritt.filter(f -> f.label().equals(label) && f.uidValidity() == uidValidity)
+                    .map(GmailFortschritt::uid).orElse(0L);
+            if (fortschritt.isEmpty() || !fortschritt.get().label().equals(label)
+                    || fortschritt.get().uidValidity() != uidValidity) {
+                fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, 0));
+            }
+            Date ab = Date.from(seit.atStartOfDay(ZoneOffset.UTC).toInstant());
+            Message[] nachrichten = ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, ab));
+            FetchProfile profil = new FetchProfile();
+            profil.add(FetchProfile.Item.SIZE);
+            profil.add(UIDFolder.FetchProfileItem.UID);
+            ordner.fetch(nachrichten, profil);
+            List<NachrichtMitUid> neueNachrichten = new ArrayList<>();
+            for (Message nachricht : nachrichten) {
+                long uid = uidOrdner.getUID(nachricht);
+                if (uid > letzteUid) {
+                    neueNachrichten.add(new NachrichtMitUid(uid, nachricht));
+                }
+            }
+            neueNachrichten.sort(Comparator.comparingLong(NachrichtMitUid::uid));
+            int verarbeitet = 0;
+            int gescheitert = 0;
+            for (NachrichtMitUid eintrag : neueNachrichten) {
+                if (verarbeitet + gescheitert >= max) {
+                    break;
+                }
+                try {
+                    try {
+                        verarbeiten(session, eintrag.nachricht(), verarbeiter, true);
+                    } catch (NachrichtZuGross e) {
+                        String[] header = eintrag.nachricht().getHeader("Message-ID");
+                        String ersatz = MailKopf.PRAEFIX_HASH + MailKopf.sha256("gmail-uid:"
+                                + postfach.host() + "|" + postfach.port() + "|" + postfach.benutzer() + "|"
+                                + label + "|" + uidValidity + "|" + eintrag.uid());
+                        String id = MailKopf.messageId(header == null || header.length == 0 ? null : header[0])
+                                .orElse(ersatz);
+                        verarbeiter.zuGross(id);
+                    }
+                    fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, eintrag.uid()));
+                    verarbeitet++;
+                } catch (FolderClosedException | StoreClosedException e) {
+                    throw new PostfachNichtErreichbar("Verbindung", e);
+                } catch (Exception e) {
+                    gescheitert++;
+                    LOG.warnf("Gmail-Import: Nachricht nicht verarbeitet, ursache=%s", e.getClass().getName());
+                    break;
+                }
+            }
+            return new Abruf(verarbeitet, gescheitert);
+        } catch (PostfachNichtErreichbar e) {
+            throw e;
+        } catch (MessagingException e) {
+            throw new PostfachNichtErreichbar("Ordner", e);
+        } finally {
+            if (geoeffnet && ordner != null) {
+                try {
+                    ordner.close(false);
+                } catch (MessagingException e) {
+                    LOG.debugf("Gmail-Import: Label nicht sauber geschlossen (%s)", e.getClass().getName());
+                }
+            }
+            schliessen(store);
+        }
+    }
+
+    private record NachrichtMitUid(long uid, Message nachricht) {
+    }
+
     private static void schliessen(Store store) {
         try {
             store.close();
@@ -217,19 +338,21 @@ public class ImapPostfach implements PostfachPort {
         }
     }
 
-    private Ziel verarbeiten(Session session, Message nachricht, Verarbeiter verarbeiter) throws Exception {
+    private Ziel verarbeiten(Session session, Message nachricht, Verarbeiter verarbeiter, boolean strikt)
+            throws Exception {
         if (nachricht.getSize() > maxGroesse) {
-            throw new IllegalStateException("Nachricht grösser als archiv.mail.max-groesse");
+            throw new NachrichtZuGross();
         }
         Path verzeichnis = verzeichnisAnlegen();
         try {
             Path eml = verzeichnis.resolve("nachricht.eml");
-            try (OutputStream aus = Files.newOutputStream(eml)) {
+            try (OutputStream aus = new GroessenbegrenzterStream(Files.newOutputStream(eml), maxGroesse)) {
                 nachricht.writeTo(aus);
             }
+
             try (SharedFileInputStream ein = new SharedFileInputStream(eml.toFile())) {
                 MimeMessage kopie = new MimeMessage(session, ein);
-                MailTeile teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb);
+                MailTeile teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb, strikt);
                 Optional<Date> datum = Optional.ofNullable(kopie.getSentDate())
                         .or(() -> Optional.ofNullable(empfangen(nachricht)));
                 return verarbeiter.verarbeiten(new Nachricht(messageId(kopie, eml), MailTeile.absender(kopie),
@@ -238,6 +361,46 @@ public class ImapPostfach implements PostfachPort {
             }
         } finally {
             loeschen(verzeichnis);
+        }
+    }
+
+    private static final class NachrichtZuGross extends IOException {
+        private NachrichtZuGross() {
+            super("Nachricht grösser als archiv.mail.max-groesse");
+        }
+    }
+
+    private static final class GroessenbegrenzterStream extends OutputStream {
+        private final OutputStream ziel;
+        private final long maximum;
+        private long geschrieben;
+
+        private GroessenbegrenzterStream(OutputStream ziel, long maximum) {
+            this.ziel = ziel;
+            this.maximum = maximum;
+        }
+
+        @Override
+        public void write(int wert) throws IOException {
+            if (geschrieben >= maximum) {
+                throw new NachrichtZuGross();
+            }
+            ziel.write(wert);
+            geschrieben++;
+        }
+
+        @Override
+        public void write(byte[] daten, int offset, int laenge) throws IOException {
+            if (laenge > maximum - geschrieben) {
+                throw new NachrichtZuGross();
+            }
+            ziel.write(daten, offset, laenge);
+            geschrieben += laenge;
+        }
+
+        @Override
+        public void close() throws IOException {
+            ziel.close();
         }
     }
 
@@ -318,6 +481,10 @@ public class ImapPostfach implements PostfachPort {
     }
 
     private Properties eigenschaften() {
+        return eigenschaften(false);
+    }
+
+    private Properties eigenschaften(boolean nurLesend) {
         String ms = Long.toString(zeitgrenze.toMillis());
         Properties p = new Properties();
         p.put("mail.store.protocol", "imaps");
@@ -326,6 +493,9 @@ public class ImapPostfach implements PostfachPort {
         p.put("mail.imaps.connectiontimeout", ms);
         p.put("mail.imaps.timeout", ms);
         p.put("mail.imaps.writetimeout", ms);
+        if (nurLesend) {
+            p.put("mail.imaps.peek", "true");
+        }
         caDatei.ifPresent(datei -> p.put("mail.imaps.ssl.socketFactory", socketFactory(datei)));
         return p;
     }
