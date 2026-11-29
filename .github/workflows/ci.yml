@@ -342,21 +342,6 @@ jobs:
           restore-keys: |
             maven-${{ github.job }}-
             maven-
-      - name: Maven-Abhängigkeiten auflösen
-        run: |
-          for attempt in 1 2 3; do
-            if mvn -B -ntp -f backend/pom.xml dependency:go-offline >"$RUNNER_TEMP/maven-offline.log" 2>&1; then
-              cat "$RUNNER_TEMP/maven-offline.log"
-              exit 0
-            fi
-            cat "$RUNNER_TEMP/maven-offline.log"
-            if ! grep -Eiq 'status code: 429|HTTP (Status: )?429|Too Many Requests' "$RUNNER_TEMP/maven-offline.log"; then
-              echo "::warning::Vorab-Auflösung ohne HTTP 429 gescheitert; die Tests lösen selbst auf"
-              exit 0
-            fi
-            sleep "$((attempt * 10))"
-          done
-          exit 1
       - name: Devservices-Images vorladen (parallel zum Kompilieren)
         run: nohup setsid .github/scripts/lade-devservices-images.sh > /dev/null 2>&1 &
       - name: mvn test (nur ${{ matrix.name }}, Tags ${{ matrix.tags }})
