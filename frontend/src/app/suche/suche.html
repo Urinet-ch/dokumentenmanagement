@@ -379,10 +379,9 @@
                         mat-button
                         type="button"
                         class="nach-partner"
-                        [attr.aria-label]="texte.nachPartnerLabel(t.partnerName || '')"
                         (click)="partnerWaehlen(t.partnerId, t.partnerName)"
                       >
-                        {{ texte.nachPartner }}
+                        {{ texte.nachPartner }} <span class="nur-screenreader">{{ texte.nachPartnerLabel(t.partnerName || '') }}</span>
                       </button>
                     }
                   </div>
