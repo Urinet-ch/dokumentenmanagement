@@ -41,13 +41,13 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    kc.sh import --file realm-export.json
    ```
 4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
-   aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche Zuwächse chronologisch zu einer Datei
-   zusammenfügen. Die Zuwächse explizit in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
-   verwenden:
+   aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
+   Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
+   verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig:
 
    ```sh
-   cat voll.bin zuwachs-2026-01-02.bin zuwachs-2026-01-03.bin > bucket-export.bin
-   archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl --strom bucket-export.bin
+   archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl \
+     --strom voll.bin --strom zuwachs-1.bin --strom zuwachs-2.bin
    ```
 
    Exit-Codes: `0` Erfolg. `2` Ziel ungeeignet (Bucket fehlt, Versionierung oder Object Lock aus), Ziel nicht leer,
