@@ -58,7 +58,7 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 
 | Seite | Ist | Vorschlag | Begründung | PR |
 | --- | --- | --- | --- | --- |
-| Kontakte, Liste | Einleitung, Suche mit Hinweis, Segment, Filter (eingeklappt), Tabelle mit 6 Spalten | Suchhinweis hinter das Info-Symbol | Segment und Filter verlangt Spec 01, 17.2; Kennzeichen und Herkunft 17.3 | später |
+| Kontakte, Liste | Einleitung, Suche mit Hinweis, Segment, Filter (eingeklappt), Tabelle mit 6 Spalten | Suchhinweis hinter das Info-Symbol, ebenso der Hinweis zur Zielsuche im Dialog «Zusammenführen» | Segment und Filter verlangt Spec 01, 17.2; Kennzeichen und Herkunft 17.3 | Kontakte und Benutzer |
 | Kontakt, Detail | Stammdaten, höchstens 3 Aktionen, Dokumente, Dialoge | unverändert; kein Menü | Drei Aktionen brauchen kein Menü; die Dialogtexte sind Pflicht (Spec 01, 17.8, 17.9, 17.17) | – |
 | Wissen, Übersicht | Einleitung, Filter, Karte «Wissensquellen» zwischen Filter und Treffern, Seitenliste | Einleitungen hinter das Info-Symbol; Segment «Seiten / Wissensquellen» | Die Liste der Wissensquellen verlangt Spec 04, 20.10 in der Wissensbasis; ein Segment erfüllt das | später |
 | Wissen, Seite | Angaben, Text, Verweise, Versionen | unverändert | Alle Angaben zählt Spec 04, 16.2 auf | – |
@@ -73,7 +73,7 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 | --- | --- | --- | --- | --- |
 | Dokumentarten | eine Seite mit fünf Abschnitten untereinander (Dokumentarten, Klassifikationen, Regeln, Versionen, Konfigurationsdatei) und Sprungmarken; Formular der Dokumentart mit rund 25 Feldern und 5 Formathinweisen | Segment statt Sprungmarken: ein Abschnitt sichtbar; Formathinweise und Abschnittseinleitungen hinter das Info-Symbol | Grösster Gewinn: Die Seite schrumpft von fünf Bildschirmen auf einen. Aufbewahrung, «GeBüV» und der Hinweis zu freien Gruppen bleiben (Spec 05, 7.3; design «Gruppen») | Dokumentarten |
 | Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | siehe «Offen für Fabian» | Werte, Grenzen und «Wirksam ab» verlangt Spec 06, 8.7; «je Feld Hilfetext» steht im Design | – |
-| Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis und Profilhinweis hinter das Info-Symbol; Rest siehe «Offen für Fabian» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4) | später |
+| Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis hinter das Info-Symbol; Rest siehe «Offen für Fabian» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4). Der Profilhinweis bleibt sichtbar: Er nennt eine Folge des Speicherns (Bestätigung an die neue, Nachricht an die alte Adresse) | Kontakte und Benutzer |
 | API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | unverändert | Warnhinweise sind Pflicht (Spec 01, design «API-Tokens»); ein Zeilenmenü ändert den Bedienweg zweier Szenarien am echten Archiv | später |
 | Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | Segment «Einträge / Benutzerverzeichnis» | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | später |
 | Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | später |
@@ -109,7 +109,7 @@ Diese Vereinfachungen berühren eine Anforderung oder den Bedienweg eines Szenar
 ## Noch nicht umgesetzt («später»)
 
 Reine Hilfetexte ohne Bezug zu einer Anforderung, je ein kleiner PR nach dem Muster von «UI Suche»:
-Trennblätter, Importe, Jahresexport, Quellen (nur der Hinweis zum Geheimnis), Kontakte (Suchhinweis), Wissen
-(Einleitungen, Formathinweise), Benutzer (Suchhinweis, Profilhinweis), Erfassen am Handy (Hinweis zur Warteschlange),
+Trennblätter, Importe, Jahresexport, Quellen (nur der Hinweis zum Geheimnis), Wissen
+(Einleitungen, Formathinweise), Erfassen am Handy (Hinweis zur Warteschlange),
 Eingangskorb (Partnersuche, nach #777). Dazu die Segmente «Seiten / Wissensquellen» (Wissen) und «Einträge /
 Benutzerverzeichnis» (Zugriffsprotokoll): Sie brauchen angepasste Schritte wie bei «UI Dokumentarten».
