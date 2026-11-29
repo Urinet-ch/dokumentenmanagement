@@ -24,8 +24,9 @@ const SCHLIESSEN_NACH_MS = 200;
 
 /**
  * Info-Symbol mit Tooltip (docs/oberflaeche/README.md, Baustein «Info»): versteckt einen Hilfetext, der zum Bedienen
- * nicht nötig ist. Öffnet bei Fokus, beim Überfahren mit der Maus und beim Tippen oder Klicken; schliesst mit Escape,
- * beim Verlassen und beim Tippen daneben (WCAG 1.4.13). Der Text steht immer im DOM (`role="tooltip"`), der Knopf
+ * nicht nötig ist. Öffnet bei Fokus, beim Überfahren mit der Maus und beim Tippen oder Klicken. Fokus, Mauszeiger und
+ * Anheften (Tippen) werden getrennt verfolgt: Der Tooltip bleibt offen, solange einer davon besteht, und schliesst erst,
+ * wenn alle weg sind. Escape, ein Klick auf das offene Symbol und ein Tippen daneben schliessen ihn immer (WCAG 1.4.13). Der Text steht immer im DOM (`role="tooltip"`), der Knopf
  * verweist mit `aria-describedby` darauf; ein Eingabefeld kann über `kennung` auf denselben Text verweisen.
  * Der Name des Knopfs («Hinweis zu …») steht als Text im Knopf, nicht in `aria-label`: So bleibt das Feld daneben das
  * einzige Element, das seine Beschriftung als Label trägt.
@@ -109,8 +110,8 @@ const SCHLIESSEN_NACH_MS = 200;
     '[class.offen]': 'offen()',
     '(pointerenter)': 'zeiger($event, true)',
     '(pointerleave)': 'zeiger($event, false)',
-    '(focusin)': 'oeffnen()',
-    '(focusout)': 'schliessen()',
+    '(focusin)': 'fokusRein()',
+    '(focusout)': 'fokusRaus($event)',
   },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -130,6 +131,10 @@ export class Info {
   private frist: ReturnType<typeof setTimeout> | null = null;
   /** Durch Klick oder Tippen geöffnet: bleibt offen, auch wenn der Mauszeiger weggeht. */
   private angeheftet = false;
+  /** Mauszeiger über Symbol oder Blase. */
+  private hover = false;
+  /** Fokus im Symbol. */
+  private fokus = false;
 
   protected readonly offen = signal(false);
   protected readonly id = computed(() => this.kennung() || `info-${this.nummer}`);
@@ -146,11 +151,34 @@ export class Info {
     // In einem Formular oder einer anklickbaren Zeile löst das Info-Symbol nichts anderes aus
     ereignis.preventDefault();
     ereignis.stopPropagation();
-    if (this.angeheftet) {
+    // Ein offener Tooltip schliesst beim Klick ausdrücklich, auch wenn Fokus oder Mauszeiger noch da sind
+    if (this.offen()) {
       this.schliessen();
     } else {
       this.angeheftet = true;
       this.oeffnen();
+    }
+  }
+
+  protected fokusRein(): void {
+    this.fokus = true;
+    this.oeffnen();
+  }
+
+  protected fokusRaus(ereignis: FocusEvent): void {
+    if (this.host.nativeElement.contains(ereignis.relatedTarget as Node | null)) {
+      return;
+    }
+    this.fokus = false;
+    // Wer mit der Tastatur weitergeht, hat einen angehefteten Tooltip hinter sich gelassen
+    this.angeheftet = false;
+    this.schliessenWennFrei();
+  }
+
+  /** Schliesst nur, wenn weder Mauszeiger noch Fokus noch Anheften den Tooltip halten. */
+  private schliessenWennFrei(): void {
+    if (!this.hover && !this.fokus && !this.angeheftet) {
+      this.schliessen();
     }
   }
 
@@ -168,10 +196,11 @@ export class Info {
       return;
     }
     this.fristLoeschen();
+    this.hover = drin;
     if (drin) {
       this.oeffnen();
-    } else if (!this.angeheftet && !this.host.nativeElement.contains(document.activeElement)) {
-      this.frist = setTimeout(() => this.schliessen(), SCHLIESSEN_NACH_MS);
+    } else {
+      this.frist = setTimeout(() => this.schliessenWennFrei(), SCHLIESSEN_NACH_MS);
     }
   }
 
@@ -211,9 +240,12 @@ export class Info {
     };
   }
 
+  /** Schliesst ausdrücklich (Escape, Klick, Tippen daneben, ein anderer Tooltip): setzt alle Gründe zurück. */
   protected schliessen(): void {
     this.fristLoeschen();
     this.angeheftet = false;
+    this.hover = false;
+    this.fokus = false;
     this.abhoeren?.();
     this.abhoeren = null;
     if (offenes === this) {
