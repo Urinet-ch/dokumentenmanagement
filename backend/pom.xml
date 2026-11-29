@@ -102,6 +102,12 @@
     </dependencyManagement>
 
     <dependencies>
+        <!-- SpotBugs benötigt die Annotation im Analyse-Klassenpfad, nicht zur Laufzeit. Version aus der Quarkus-BOM. -->
+        <dependency>
+            <groupId>jakarta.json.bind</groupId>
+            <artifactId>jakarta.json.bind-api</artifactId>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.snakeyaml</groupId>
             <artifactId>snakeyaml-engine</artifactId>
@@ -479,13 +485,6 @@
                 <groupId>com.github.spotbugs</groupId>
                 <artifactId>spotbugs-maven-plugin</artifactId>
                 <version>${spotbugs-plugin.version}</version>
-                <dependencies>
-                    <dependency>
-                        <groupId>jakarta.json.bind</groupId>
-                        <artifactId>jakarta.json.bind-api</artifactId>
-                        <version>3.0.2</version>
-                    </dependency>
-                </dependencies>
                 <configuration>
                     <threshold>High</threshold>
                     <failOnError>true</failOnError>
