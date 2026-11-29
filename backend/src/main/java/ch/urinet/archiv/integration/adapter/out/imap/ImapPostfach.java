@@ -182,7 +182,7 @@ public class ImapPostfach implements PostfachPort {
                 }
                 Ziel ziel;
                 try {
-                    ziel = verarbeiten(session, nachricht, verarbeiter);
+                    ziel = verarbeiten(session, nachricht, verarbeiter, false);
                     zurueckgestellt.remove(schluessel);
                 } catch (FolderClosedException | StoreClosedException e) {
                     throw new PostfachNichtErreichbar("Verbindung", e);
@@ -289,7 +289,7 @@ public class ImapPostfach implements PostfachPort {
                     break;
                 }
                 try {
-                    verarbeiten(session, eintrag.nachricht(), verarbeiter);
+                    verarbeiten(session, eintrag.nachricht(), verarbeiter, true);
                     fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, eintrag.uid()));
                     verarbeitet++;
                 } catch (FolderClosedException | StoreClosedException e) {
@@ -328,7 +328,8 @@ public class ImapPostfach implements PostfachPort {
         }
     }
 
-    private Ziel verarbeiten(Session session, Message nachricht, Verarbeiter verarbeiter) throws Exception {
+    private Ziel verarbeiten(Session session, Message nachricht, Verarbeiter verarbeiter, boolean strikt)
+            throws Exception {
         if (nachricht.getSize() > maxGroesse) {
             throw new IllegalStateException("Nachricht grösser als archiv.mail.max-groesse");
         }
@@ -340,7 +341,7 @@ public class ImapPostfach implements PostfachPort {
             }
             try (SharedFileInputStream ein = new SharedFileInputStream(eml.toFile())) {
                 MimeMessage kopie = new MimeMessage(session, ein);
-                MailTeile teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb);
+                MailTeile teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb, strikt);
                 Optional<Date> datum = Optional.ofNullable(kopie.getSentDate())
                         .or(() -> Optional.ofNullable(empfangen(nachricht)));
                 return verarbeiter.verarbeiten(new Nachricht(messageId(kopie, eml), MailTeile.absender(kopie),

@@ -187,8 +187,7 @@ public class MailErfassen {
                             continue;
                         }
                     } catch (IOException e) {
-                        fehler++;
-                        continue;
+                        throw new UncheckedIOException("Gmail-Anhang nicht lesbar", e);
                     }
                 }
                 seiten.add(new UploadAnfrage.Seite(anhang.datei(), name(anhang), Optional.empty()));

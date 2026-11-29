@@ -10,6 +10,10 @@ import ch.urinet.archiv.importe.domain.quelle.Quelle;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
+import ch.urinet.archiv.integration.application.mail.PostfachPort;
+import ch.urinet.archiv.integration.application.mail.MailEingangRegister;
+import ch.urinet.archiv.integration.application.mail.MailErfassen;
+import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -18,7 +22,10 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -45,6 +52,39 @@ class JdbcQuellenRegisterTest {
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
+    @Inject MailErfassen mailErfassen;
+    @Inject MailEingangRegister mailRegister;
+
+    @Test
+    void lesefehlerRolltMessageIdZurueckUndDerNaechsteLaufKannSieErfassen(@TempDir Path temp) throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String id = "<" + UUID.randomUUID() + "@example.invalid>";
+        Path datei = temp.resolve("anhang.png");
+        MandantCode mandant = new MandantCode("urinet");
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(id, Optional.empty(), Optional.empty(),
+                Optional.empty(), temp.resolve("nachricht.eml"),
+                List.of(new PostfachPort.Anhang(datei, Optional.empty())), "");
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            assertThatThrownBy(() -> in(thread, "urinet",
+                    () -> mailErfassen.erfassenGmail(mandant, nachricht, false)))
+                    .hasRootCauseInstanceOf(java.nio.file.NoSuchFileException.class);
+            assertThat(in(thread, "urinet", () -> mailRegister.status(mandant, id))).isEmpty();
+            Files.write(datei, new byte[] {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n'});
+            MailErfassen.GmailErgebnis zweiter = in(thread, "urinet",
+                    () -> mailErfassen.erfassenGmail(mandant, nachricht, false));
+            assertThat(zweiter.uebersprungen()).isEqualTo(1);
+            assertThat(in(thread, "urinet", () -> mailRegister.status(mandant, id))).contains(MailStatus.ERFASST);
+        } finally {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement befehl = verbindung.prepareStatement(
+                         "delete from m_urinet.mail_eingang where message_id = ?")) {
+                befehl.setString(1, id);
+                befehl.executeUpdate();
+            }
+        }
+    }
 
     @Test
     void vorgezogenesStartdatumSetztNurEigenenCursorZurueckUndNichtBeiLauf() throws Exception {

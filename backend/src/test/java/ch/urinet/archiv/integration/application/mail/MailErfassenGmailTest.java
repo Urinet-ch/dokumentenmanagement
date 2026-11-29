@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MailErfassenGmailTest {
 
@@ -32,6 +33,19 @@ class MailErfassenGmailTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void fehlerBeimLesenDerAnhangsgroesseBrichtDieVerarbeitungAb() {
+        Path datei = verzeichnis.resolve("nicht-vorhanden.jpg");
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.empty(), Optional.empty(),
+                Optional.empty(), Path.of("synthetische-nachricht.eml"),
+                List.of(new PostfachPort.Anhang(datei, Optional.empty())), "");
+        MailErfassen erfassen = new MailErfassen(new TestRegister(), null,
+                pfad -> Optional.of(Dateityp.JPEG), null);
+
+        assertThatThrownBy(() -> erfassen.erfassenGmail(MANDANT, nachricht, false))
+                .isInstanceOf(UncheckedIOException.class);
+    }
 
     @Test
     void wiederholterLaufErfasstDieselbeNachrichtNichtNochmals() {
