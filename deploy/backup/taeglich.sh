@@ -120,10 +120,8 @@ realm_container=
 realm_container_angelegt=0
 realm_export_volume=
 realm_export_volume_angelegt=0
-lauf_veroeffentlicht=0
 letzte_summe=
 kette_vorher=()
-registrierung_begonnen=0
 zustand_angelegt=0
 zustand_aktiv=0
 
@@ -216,16 +214,6 @@ cleanup() {
       (( status != 0 )) || status=3
     fi
   fi
-  # Das Lauf-Manifest gehört nur zu einem Lauf mit FERTIG; ein Abbruch dazwischen hinterlässt keines.
-  if (( registrierung_begonnen )) && [[ -d $ziel && ! -e $ziel/FERTIG ]]; then
-    rm -f -- "$ziel/LAUF-MANIFEST" "$ziel/LAUF-MANIFEST.tmp"
-  fi
-  if (( lauf_veroeffentlicht && ! registrierung_begonnen )) && [[ -d $ziel ]]; then
-    if ! rm -rf -- "$ziel"; then
-      printf 'Fehler: Unregistrierter Sicherungslauf konnte nicht entfernt werden.\n' >&2
-      (( status != 0 )) || status=3
-    fi
-  fi
   if (( sperre_aktiv )); then
     rm -f -- "$sperre/pid"
     rmdir -- "$sperre" 2>/dev/null || {
@@ -247,6 +235,12 @@ if (( veraltete_sperre )); then
   for verwaist in "$sicherungswurzel"/.arbeit.????????; do
     [[ -d $verwaist && ! -L $verwaist && -O $verwaist ]] || continue
     rm -rf -- "$verwaist" || fehler 3 "Verwaistes Arbeitsverzeichnis konnte nicht entfernt werden."
+  done
+  for verwaist in "$laeufe"/lauf-*; do
+    [[ -d $verwaist && ! -L $verwaist && -O $verwaist ]] || continue
+    [[ ${verwaist##*/} =~ ^lauf-[0-9]{8}T[0-9]{6}Z-[0-9]+$ ]] || continue
+    [[ -f $verwaist/FERTIG && ! -L $verwaist/FERTIG && -s $verwaist/FERTIG ]] && continue
+    rm -rf -- "$verwaist" || fehler 3 "Unvollständiger Sicherungslauf konnte nicht entfernt werden."
   done
 fi
 
@@ -475,15 +469,12 @@ for mandant in "${mandanten[@]}"; do
   done
 done
 
-mv -- "$verschluesselt" "$ziel" || fehler 3 "Verschlüsselter Sicherungslauf konnte nicht atomar veröffentlicht werden."
-lauf_veroeffentlicht=1
 mv -- "$neuer_zustand" "$zustandsziel" || fehler 3 "Neuer Sicherungszustand konnte nicht gespeichert werden."
 zustand_angelegt=1
 
 # Eigener Dateideskriptor: Kein Aufruf in der Schleife kann die restlichen Zeilen von stdin verbrauchen.
 while IFS=$'\t' read -r -u 3 art mandant dateiname summe; do
   [[ -n $art && -n $dateiname && -n $summe ]] || fehler 3 "Interne SHA-256-Liste ist ungültig."
-  registrierung_begonnen=1
   if [[ $mandant == - ]]; then
     if ! api_kommando sicherung festhalten --art "$art" --sha256 "$summe" >/dev/null < /dev/null; then
       fehler 3 "SHA-256 konnte nicht im Sicherungsregister festgehalten werden."
@@ -508,14 +499,17 @@ done 3< "$registrierungen"
       printf '%s\t%s\t-\t%s\n' "$art" "$mandant" "$summe"
     fi
   done 3< "$registrierungen"
-} > "$ziel/LAUF-MANIFEST.tmp" || fehler 3 "Lauf-Manifest konnte nicht geschrieben werden."
+} > "$verschluesselt/LAUF-MANIFEST.tmp" || fehler 3 "Lauf-Manifest konnte nicht geschrieben werden."
 while IFS=$'\t' read -r _ _ _ summe; do
-  grep -qF -- "$summe" "$ziel/LAUF-MANIFEST.tmp" || fehler 3 "Lauf-Manifest ist unvollständig."
+  grep -qF -- "$summe" "$verschluesselt/LAUF-MANIFEST.tmp" || fehler 3 "Lauf-Manifest ist unvollständig."
 done < "$registrierungen"
-mv -- "$ziel/LAUF-MANIFEST.tmp" "$ziel/LAUF-MANIFEST" || fehler 3 "Lauf-Manifest konnte nicht veröffentlicht werden."
+mv -- "$verschluesselt/LAUF-MANIFEST.tmp" "$verschluesselt/LAUF-MANIFEST" \
+  || fehler 3 "Lauf-Manifest konnte nicht veröffentlicht werden."
 
-printf 'Vollständig verschlüsselt und registriert.\n' > "$ziel/FERTIG.tmp"
-mv -- "$ziel/FERTIG.tmp" "$ziel/FERTIG" || fehler 3 "Sicherungslauf konnte nicht als vollständig markiert werden."
+printf 'Vollständig verschlüsselt und registriert.\n' > "$verschluesselt/FERTIG.tmp"
+mv -- "$verschluesselt/FERTIG.tmp" "$verschluesselt/FERTIG" \
+  || fehler 3 "Sicherungslauf konnte nicht als vollständig markiert werden."
+mv -- "$verschluesselt" "$ziel" || fehler 3 "Sicherungslauf konnte nicht atomar veröffentlicht werden."
 printf '%s\n' "$laufname" > "$arbeitsverzeichnis/aktuell"
 mv -f -- "$arbeitsverzeichnis/aktuell" "$zustand/aktuell" || fehler 3 "Sicherungszustand konnte nicht atomar aktualisiert werden."
 zustand_aktiv=1

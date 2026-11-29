@@ -556,9 +556,8 @@ if "$script" > /dev/null 2> "$temp/register-failure.stderr"; then
   printf 'Register-Fehler hätte fehlschlagen müssen.\n' >&2
   exit 1
 fi
-register_failed_run=$(find "$register_failed_root/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -print -quit)
-assert test -n "$register_failed_run"
-assert test ! -e "$register_failed_run/FERTIG"
+assert test -z "$(find "$register_failed_root/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -print -quit)"
+assert test -z "$(find "$register_failed_root" -type f -name LAUF-MANIFEST -print -quit)"
 assert test ! -e "$register_failed_root/.zustand/aktuell"
 assert grep -q 'SHA-256 konnte nicht im Sicherungsregister festgehalten werden' "$temp/register-failure.stderr"
 export MOCK_FAIL_FESTHALTEN=0
@@ -674,6 +673,8 @@ wait "$toter_prozess" || true
 printf '%s\n' "$toter_prozess" > "$lock_root/.taeglich.lock/pid"
 mkdir -p "$lock_root/.arbeit.ABCD1234/klartext"
 printf 'synthetic-private-sentinel\n' > "$lock_root/.arbeit.ABCD1234/klartext/manifest.key"
+mkdir -p "$lock_root/laeufe/lauf-20000101T000000Z-42"
+printf 'unvollständiges Manifest\n' > "$lock_root/laeufe/lauf-20000101T000000Z-42/LAUF-MANIFEST"
 : > "$MOCK_LOG"
 if ! "$script" 2> "$temp/lock-veraltet.stderr"; then
   cat "$temp/lock-veraltet.stderr" >&2
@@ -681,6 +682,7 @@ if ! "$script" 2> "$temp/lock-veraltet.stderr"; then
 fi
 assert grep -q 'Veraltete Sperre' "$temp/lock-veraltet.stderr"
 assert test ! -e "$lock_root/.arbeit.ABCD1234"
+assert test ! -e "$lock_root/laeufe/lauf-20000101T000000Z-42"
 assert test ! -e "$lock_root/.taeglich.lock"
 assert test -s "$(find "$lock_root/laeufe" -mindepth 2 -maxdepth 2 -name FERTIG -print -quit)"
 start_zeile=$(grep -n 'start kc' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
@@ -770,6 +772,82 @@ export ARCHIV_MANDANTEN=urinet
 export MOCK_SCHEMAS=$'m_urinet\n'
 : > "$MOCK_LOG"
 
+kill_bin="$temp/kill-bin"
+mkdir -p "$kill_bin"
+MOCK_REAL_MV=$(command -v mv)
+MOCK_REAL_GREP=$(command -v grep)
+export MOCK_REAL_MV MOCK_REAL_GREP
+cat > "$kill_bin/mv" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+quelle=${2:-}
+ziel=${3:-}
+fall=
+case ${MOCK_KILL_AT:-} in
+  manifest-published)
+    [[ $quelle == */LAUF-MANIFEST.tmp && $ziel == */LAUF-MANIFEST ]] && fall=danach
+    ;;
+  fertig-written)
+    [[ $quelle == */FERTIG.tmp && $ziel == */FERTIG ]] && fall=davor
+    ;;
+  fertig-published)
+    [[ $quelle == */FERTIG.tmp && $ziel == */FERTIG ]] && fall=danach
+    ;;
+  before-publish)
+    [[ $quelle == */verschluesselt && $ziel == */laeufe/lauf-* ]] && fall=davor
+    ;;
+  after-publish)
+    [[ $quelle == */verschluesselt && $ziel == */laeufe/lauf-* ]] && fall=danach
+    ;;
+esac
+if [[ $fall == davor ]]; then
+  kill -KILL "$PPID" 2>/dev/null || true
+  exit 0
+fi
+"$MOCK_REAL_MV" "$@"
+if [[ $fall == danach ]]; then
+  kill -KILL "$PPID" 2>/dev/null || true
+fi
+MOCK
+cat > "$kill_bin/grep" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${MOCK_KILL_AT:-} == manifest-written ]]; then
+  for argument in "$@"; do
+    if [[ $argument == */LAUF-MANIFEST.tmp ]]; then
+      kill -KILL "$PPID" 2>/dev/null || true
+      exit 0
+    fi
+  done
+fi
+exec "$MOCK_REAL_GREP" "$@"
+MOCK
+chmod +x "$kill_bin/mv" "$kill_bin/grep"
+
+sigkill_test() {
+  local punkt=$1 wurzel="$temp/sigkill-$1" pid status=0 manifest lauf
+  export ARCHIV_SICHERUNGSVERZEICHNIS=$wurzel
+  export MOCK_KILL_AT=$punkt
+  PATH="$kill_bin:$PATH" "$script" > /dev/null 2> "$temp/$punkt.stderr" &
+  pid=$!
+  wait "$pid" 2>/dev/null || status=$?
+  assert test "$status" -eq 137
+  manifest=$(find "$wurzel/laeufe" -mindepth 1 -maxdepth 2 -type f -name LAUF-MANIFEST -print -quit)
+  if [[ $punkt == after-publish ]]; then
+    lauf=${manifest%/LAUF-MANIFEST}
+    assert test -n "$manifest"
+    assert test -s "$manifest"
+    assert test -s "$lauf/FERTIG"
+  else
+    assert test -z "$manifest"
+  fi
+}
+
+# Vor dem atomaren Rename bleibt das Manifest verborgen; danach sind Manifest und FERTIG gemeinsam sichtbar.
+for punkt in manifest-written manifest-published fertig-written fertig-published before-publish after-publish; do
+  sigkill_test "$punkt"
+done
+export MOCK_KILL_AT=
 # Letzter vollständiger Lauf (mit FERTIG) im Sicherungsverzeichnis.
 neuester_lauf() {
   find "$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -exec test -e '{}/FERTIG' ';' -print \

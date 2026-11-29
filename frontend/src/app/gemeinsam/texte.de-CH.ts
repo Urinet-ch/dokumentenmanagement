@@ -12,6 +12,11 @@ export const TEXTE = {
   menueOeffnen: 'Menü öffnen',
   menueSchliessen: 'Menü schliessen',
   seitenleiste: 'Seitenleiste',
+  /** Info-Symbol mit Tooltip (gemeinsam/info.ts): zugänglicher Name des Knopfs. */
+  info: {
+    name: 'Hinweis',
+    zu: (was: string) => `Hinweis zu «${was}»`,
+  },
   /** Platzhalter an Stelle des Titels (Req 8.11, 14.9, 14.10): der Dateiname, kein Titel. */
   titelPlatzhalter: {
     ohneTitel: 'Ohne Titel',
