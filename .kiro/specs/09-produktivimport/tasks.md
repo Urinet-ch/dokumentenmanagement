@@ -143,6 +143,7 @@ zu den Wellen 27 bis 29.
 
 - [ ] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend]
   - `StapelTrenner` als reine Funktion mit mindestens 15 tabellengetriebenen Fällen (design.md, Abschnitt 3).
+  - Der reine Trenner liegt als Teilumsetzung in #813; Dokumenterzeugung und Rundlauf bleiben offen.
   - `StapelDokumentErzeuger`: `importPage` verlustfrei, Erfassung über `DokumentErfassen.imKontextErfassen` mit
     Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze 50 MB je Auszug.
   - Rundlauftest mit Trennblättern aus 27.5 (synthetischer Stapel, gedrehte Seiten, Swiss-QR-Seite).

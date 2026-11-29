@@ -199,6 +199,10 @@ bilanz: inhalt + trenn + ordner + leer == n und jedes Dokument hat >= 1 Seite
 - Aufeinanderfolgende Trenn- oder Deckblattseiten erzeugen so kein leeres Dokument; ein Trennblatt direkt nach einem Deckblatt übernimmt den Ordner-Hinweis und setzt die Art.
 - Ein Trennblatt mit Art, die im Mandanten nicht aktiv ist: Art `null`, Meldung im Protokoll (3.4).
 
+Teilumsetzung in #813: Der reine Trenner prüft die Seitenzahl und die lückenlose Reihenfolge, liefert Dokumente,
+Bilanz und Meldungen und wird mit 21 Tabellenfällen getestet. Der Aufrufer muss einen Bilanzfehler als Anhalten
+behandeln; die Dokumenterzeugung und der Rundlauf folgen nach 28.5.
+
 **`StapelDokumentErzeuger`** (Auftrag `STAPEL_TRENNEN`):
 - Je Dokument neues `PDDocument`, Seiten mit `importPage` aus dem Original (verlustfrei, keine neue Rasterung); ist ein Auszug grösser als 50 MB → Stapel `ANGEHALTEN` (3.8).
 - Erfassung über `DokumentErfassen.imKontextErfassen` mit `Erfasser(scan-<mandant>, quelle SCAN)`, ohne Dateinamen (2.5), Hinweis `{profil, artVorbelegt, ordner, stapel, seiten}`; die vorbelegte Art geht wie ein Art-Vorschlag des Uploads (Feld `art`) an den Erfassungsweg, nicht in den Prompt. Spalten `stapel_id`, `stapel_von`, `stapel_bis` am Dokument.
