@@ -207,8 +207,8 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
    (Zeitraum, Anzahl, Modus geschwärzt/Klartext, Benutzer); die Datei SOLL nur als Download an den anfragenden Benutzer gehen, nicht im
    Archiv abgelegt, nicht per E-Mail versendet und nicht an Dritte übermittelt werden; der Inhaber verantwortet die Weitergabe (revDSG).
 9. Die Chat-Seite SOLL den Hinweis zeigen, dass Bewertungen mit Frage und Antwort 12 Monate gespeichert werden und der Inhaber sie
-   auswertet (Datenschutzhinweis, kurzer Text unter den Sternen oder auf der Hilfeseite «Chat»). Die Chat-Seite zeigt ihn
-   einmal je Seite, über der ersten Bewertung, nicht bei jeder Antwort (präzisiert 29.11.2026, Entscheid Fabian).
+   auswertet (Datenschutzhinweis, kurzer Text über den Sternen oder auf der Hilfeseite «Chat»). Die Chat-Seite zeigt ihn
+   einmal je Seite, über der ersten Bewertung, nicht bei jeder Antwort (geändert 29.11.2026, Entscheid Fabian).
 10. Das Archiv SOLL die Bewertung nie automatisch in Suche, Systemprompt, Rangierung oder Prüfliste einfliessen lassen.
 11. Das Archiv SOLL für jedes Kriterium 1 bis 10 ein Cucumber-Szenario `@req-15.x` (`@spec-02`) enthalten, darunter Mandantentrennung,
     fremdes Gespräch (404), Rechte (A24, Geschäftsstelle 403, API-Token 403), Schwärzung (synthetische Daten mit allen genannten
