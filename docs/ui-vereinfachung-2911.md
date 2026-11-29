@@ -1,0 +1,98 @@
+# Oberfläche vereinfachen (Auftrag Fabian 29.11.2026)
+
+Auftrag: Die Oberfläche zeigt zu viel auf einmal. Nur zeigen, was nötig ist; Hilfetexte hinter ein Info-Symbol;
+Varianten bündeln (Segmente, «Weitere», Menü), statt alles auf der Seite auszubreiten. Die Funktion ändert sich nicht.
+
+Stand der Aufnahme: `origin/main` vom 29.11.2026 (cb2a1c3), aus den Templates, `texte.de-CH.ts`, den Specs, den
+Browser-Szenarien und Bildschirmfotos der Szenarien (Attrappen, nur synthetische Daten).
+
+## Regeln für die Umsetzung
+
+1. **Sichtbar bleibt**, was eine Anforderung sichtbar verlangt, dazu Pflichthinweise, Fehlermeldungen, Rückfragen
+   vor dem Löschen oder einer gefährlichen Aktion und Hinweise zum Rechtsstatus (Aufbewahrung, Vertraulichkeit,
+   Personendaten, Cloud-Regel). Zustandsangaben («noch keinem Kontakt zugeordnet», «n Treffer») sind keine Hilfetexte.
+2. **Hinter das Info-Symbol** (`app-info`, Baustein «Info» in `docs/oberflaeche/README.md`) kommen nur reine
+   Bedienhilfen: Formatangaben, Erklärungen, was ein Feld oder Abschnitt tut. Der Text bleibt im DOM, das Feld
+   verweist weiter mit `aria-describedby` darauf.
+3. **`app-info` steht nie in einem `<label>`**, sonst gehört der Knopf zum Namen des Felds.
+4. **Tests werden nicht abgeschwächt.** Ein Szenario, das einen Hilfetext prüft, öffnet zuerst das Info-Symbol.
+   Bereiche, die nur umgeschaltet werden (Segment), bleiben im DOM (`hidden`), damit Negativprüfungen nicht
+   falsch grün werden; Schritte wählen zuerst den Bereich.
+5. **Anleitung** (`frontend/public/anleitung/`) wird im selben PR nachgeführt, wenn sich ein Bedienweg ändert
+   (Spec 07, 7.5).
+6. Berührt eine Vereinfachung eine Anforderung, wird sie nicht umgesetzt und steht unten unter «Offen für Fabian».
+
+## Bestandsaufnahme je Seite
+
+Spalte «PR»: Bereich des PRs «[Claude] UI <Bereich> vereinfachen»; «–» heisst bewusst unverändert, «später» heisst
+Vorschlag ohne PR in dieser Runde.
+
+### Rahmen und Start
+
+| Seite | Ist | Vorschlag | Begründung | PR |
+| --- | --- | --- | --- | --- |
+| Kopfzeile, Seitenleiste (`app.html`) | Suche, «Hilfe», Benutzerelement; Menü in drei Gruppen mit Zählern | unverändert | Schon knapp; durch Spec 06, 11.2 und den Leitfaden («Seiten ändern den Rahmen nicht») festgelegt | – |
+| Übersicht (`start/`) | Gruss, Untertitel, Kacheln mit Beschreibung je Bereich | unverändert | Die Kacheltexte stützen die Einführung (Spec 07, 1.2, 2.1) | – |
+| Hilfe (`hilfe/`) | Seite, Leiste, Anleitungstext | unverändert | Vollständig durch Spec 07 festgelegt | – |
+
+### Archiv
+
+| Seite | Ist | Vorschlag | Begründung | PR |
+| --- | --- | --- | --- | --- |
+| Eingangskorb, Liste | Seitenkopf mit Einleitung, Zähler, Karten | unverändert | Kurz; Zähler ist Zustand | – |
+| Eingangskorb, Karte | Vorschlag als Kacheln, bis zu 7 Warnhinweise, 4 Aktionen, Formular mit bis zu 15 Feldern; Hilfetexte nur «Name oder Ort eingeben …» (Partnersuche) und «Pflicht, höchstens 1000 Zeichen» (Verwerfen) | nur den Hilfetext der Partnersuche hinter das Info-Symbol; Warnungen, Rückfragen und Aktionen bleiben | Warnungen sind Pflicht (PDF/A, Frist, Belegnummer, Regeln: Spec 01, 9.8; Spec 05, 5.2). Der Vermerk beim Grund ist der einzige Pflichtvermerk des Felds. #777 (Dubletten im Eingangskorb) ändert dieselbe Datei: darum nur diese eine Zeile | Eingangskorb |
+| Erfassen, Dateien | Einleitung, Ablagefläche, Liste, Haken «als ein Dokument» mit Hinweis | unverändert | Haken und Hinweis verlangt Spec 01, 3.5; die Einleitung ist ein Satz | – |
+| Erfassen, Handy | Kamera, Warteschlange mit Zählern und Hinweis, Rückfrage zu fremden Aufnahmen | Hinweis zur Warteschlange hinter das Info-Symbol | Zähler, «wartet», «Nicht hochgeladen» und die Rückfrage sind Pflicht (Spec 01, 4.4, 4.10, 4.11); nur der Erklärsatz ist Hilfe | später |
+| Suche | Suchfeld mit Hinweis, Umschalter «Volltext» mit zwei Sätzen, 11 Filter (unter 960 px eingeklappt) mit zwei Formathinweisen, Karte «Wissen», Treffer | vier Hilfetexte hinter das Info-Symbol; Hinweise aus den `<label>` nehmen | Die Hinweise erklären nur Umfang und Format (Spec 01, 14.1, 14.7 verlangen das Verhalten, nicht den Satz). «Nur im Volltext gesucht», «Die besten Treffer», Auszug und Vertraulichkeit bleiben (Spec 02, 2.7; Spec 01, 14.4, 14.5) | Suche |
+| Dokument | Kopf mit Status und bis zu 3 Aktionen, Vorschau mit Download-Hinweis, Metadaten, Aufbewahrung, Versionen mit Hinweis, Wissen | Download- und Versionenhinweis hinter das Info-Symbol; im Bearbeiten-Formular der Tags-Hinweis | Aufbewahrung, Sperre, Frist-Warnung und Regelwarnungen sind Rechtsstatus (Spec 01, 9.8; Spec 05, 5.2). Die Wissensquelle-Knöpfe bleiben (Spec 04, 20.1) | Dokument |
+| Chat | Einleitung, Gesprächsliste, Modus-Segment, Verlauf mit Quellen und Bewertung, Eingabe mit Tastenhinweis | Tastenhinweis hinter das Info-Symbol | Quellen, Modus und Bewertung sind Pflicht (Spec 02, 4.1, 15.1; Spec 04, 21.4). Der Datenschutzsatz der Bewertung bleibt (Spec 02, 15.9) | Chat |
+| Chat-Auswertung | Filter, Kennzahlen, Verteilung, schlechte Antworten, Export mit Schwärzungshinweis | unverändert | Schwärzung, Klartext-Warnung und Step-up sind Pflicht (Spec 02, 15.7, 15.8) | – |
+| Trennblätter | Einleitung, Tabelle der Arten mit Hinweis, Ordner-Deckblätter mit Hinweis, Summenhinweis, Druckhinweis | Hinweise zu Trennblättern, Ordnern und Summe hinter das Info-Symbol; Einleitung ohne die Doppelung | Spec 09, 6.3 verlangt den Farbpapier-Hinweis im PDF, nicht auf der Seite; kein Szenario prüft die Texte | Bestand |
+
+### Bestand
+
+| Seite | Ist | Vorschlag | Begründung | PR |
+| --- | --- | --- | --- | --- |
+| Kontakte, Liste | Einleitung, Suche mit Hinweis, Segment, Filter (eingeklappt), Tabelle mit 6 Spalten | Suchhinweis hinter das Info-Symbol | Segment und Filter verlangt Spec 01, 17.2; Kennzeichen und Herkunft 17.3 | später |
+| Kontakt, Detail | Stammdaten, höchstens 3 Aktionen, Dokumente, Dialoge | unverändert; kein Menü | Drei Aktionen brauchen kein Menü; die Dialogtexte sind Pflicht (Spec 01, 17.8, 17.9, 17.17) | – |
+| Wissen, Übersicht | Einleitung, Filter, Karte «Wissensquellen» zwischen Filter und Treffern, Seitenliste | Einleitungen hinter das Info-Symbol; Segment «Seiten / Wissensquellen» | Die Liste der Wissensquellen verlangt Spec 04, 20.10 in der Wissensbasis; ein Segment erfüllt das | später |
+| Wissen, Seite | Angaben, Text, Verweise, Versionen | unverändert | Alle Angaben zählt Spec 04, 16.2 auf | – |
+| Wissensentwürfe | je Änderung sechs Abschnitte, auch leere («Keine») | siehe «Offen für Fabian» | Spec 04, 16.3 verlangt alle Teile je Änderung | – |
+| Wissen, Import und Einstellungen | Cloud-Hinweis, Budgets, Zeitplan mit Formathinweis, Export | Formathinweise hinter das Info-Symbol | Der Cloud-Hinweis ist Pflicht und steht vor dem Exportknopf (Spec 04, 19.24, 19.25, 19.28) | später |
+| Importe | Einleitung mit Formatangaben, Grenze 5 MiB, Vollexport-Haken mit Hinweis, Läufe; Lauf mit Zuordnung, Zählern, Vorschau, Rückfrage | Grenze und Profilhinweis hinter das Info-Symbol | Zähler und Rückfrage sind Pflicht (Spec 01, 13.3, 13.6, 13.7); der Vollexport-Hinweis warnt vor Datenverlust und bleibt | Bestand |
+| Jahresexport | lange Einleitung, Jahr mit Hinweis, Block «Inhalt des ZIP», Liste der Exporte | Jahreshinweis hinter das Info-Symbol; «Inhalt des ZIP» einklappen | «Download bis …» und Fehlerart bleiben (Spec 02, 7.2); der Inhalt des ZIP steht auch in der Anleitung | Bestand |
+
+### Verwaltung
+
+| Seite | Ist | Vorschlag | Begründung | PR |
+| --- | --- | --- | --- | --- |
+| Dokumentarten | eine Seite mit fünf Abschnitten untereinander (Dokumentarten, Klassifikationen, Regeln, Versionen, Konfigurationsdatei) und Sprungmarken; Formular der Dokumentart mit rund 25 Feldern und 5 Formathinweisen | Segment statt Sprungmarken: ein Abschnitt sichtbar; Formathinweise und Abschnittseinleitungen hinter das Info-Symbol | Grösster Gewinn: Die Seite schrumpft von fünf Bildschirmen auf einen. Aufbewahrung, «GeBüV» und der Hinweis zu freien Gruppen bleiben (Spec 05, 7.3; design «Gruppen») | Dokumentarten |
+| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | siehe «Offen für Fabian» | Werte, Grenzen und «Wirksam ab» verlangt Spec 06, 8.7; «je Feld Hilfetext» steht im Design | – |
+| Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis und Profilhinweis hinter das Info-Symbol; Rest siehe «Offen für Fabian» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4) | später |
+| API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | unverändert | Warnhinweise sind Pflicht (Spec 01, design «API-Tokens»); ein Zeilenmenü ändert den Bedienweg zweier Szenarien am echten Archiv | später |
+| Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | Segment «Einträge / Benutzerverzeichnis» | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | später |
+| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | Bestand |
+| Mein Konto | sechs Karten, je mit Erklärsatz | Erklärsätze zu Sicherheit, Darstellung und Hilfe hinter das Info-Symbol | Der Satz zu den Angaben, der Offline-Hinweis, die Zahl der Aufnahmen und die Rückfrage sind Pflicht (Spec 06, 11.3, 11.4, 11.8, 11.9); alle Abschnitte bleiben nebeneinander (11.11) | Mein Konto |
+
+## Offen für Fabian
+
+Diese Vereinfachungen berühren eine Anforderung oder den Bedienweg eines Szenarios und sind nicht umgesetzt.
+
+1. **Einstellungen: Beschreibung je Wert hinter das Info-Symbol, Verlauf als eigenes Segment.** Spec 06 (Design)
+   nennt «je Feld Hilfetext»; ob ein Tooltip dafür genügt, ist ein Entscheid. Vorschlag: Beschreibung in den
+   Tooltip, Werte und Grenzen sichtbar, «Einstellungen / Verlauf» als Segment.
+2. **Benutzer: Einladeformular einklappen, Segment «Benutzer / Offene Anträge / Rollen und Rechte», Aktionen im
+   Detail als Menü.** Ändert den Bedienweg mehrerer Szenarien (Spec 06, 4.11, 8.6, 8.7). Vorschlag: Knopf «Benutzer
+   einladen» im Seitenkopf; Anträge bleiben mit Zähler sichtbar.
+3. **Wissensentwürfe: leere Abschnitte je Änderung weglassen.** Spec 04, 16.3 verlangt alle Teile «je Änderung».
+   Vorschlag: Abschnitte ohne Inhalt als eine Zeile «Keine Befunde, Hinweise oder Widersprüche».
+4. **Quellen: «Bearbeiten», Geheimnis und echten Lauf in ein Menü «Weitere».** Das Szenario zu den Rechten prüft
+   die Knöpfe ohne Klick; ein Menü würde die Negativprüfung falsch grün machen. Vorschlag: nur das Geheimnisfeld
+   erst nach «Geheimnis ändern …» zeigen.
+5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
+6. **Chat: Datenschutzsatz der Bewertung nur einmal je Seite statt unter jeder Antwort.** Spec 02, 15.9 verlangt
+   den Hinweis bei der Bewertung; einmal je Seite wäre eine Auslegung.
+7. **Suche: seltene Filter (Betrag, Richtung, Geschäftsjahr, Belegnummer) unter «Weitere Filter».** Spec 01, 14.2
+   und 14.7 verlangen die Filter; erreichbar wären sie weiter, der Bedienweg der Anleitung ändert sich.
+8. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
+   sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie.
