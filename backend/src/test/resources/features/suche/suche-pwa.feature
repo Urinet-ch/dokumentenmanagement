@@ -83,6 +83,8 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Wenn ich den Treffer «Rechnung Druckerei» öffne
     Und ich den Link «Zurück zur Suche» wähle
     Dann bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
+    Wenn ich den Filter «Belegnummer» leere
+    Dann bleiben die Filter offen und der Fokus auf «Belegnummer»
 
   # Review #792: auf dem Handy war die Filterleiste nach der Rückkehr wieder eingeklappt
   @req-14.2 @req-14.7
@@ -99,6 +101,8 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Wenn ich den Treffer «Rechnung Druckerei» öffne
     Und ich den Link «Zurück zur Suche» wähle
     Dann bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
+    Wenn ich den Filter «Belegnummer» leere
+    Dann bleiben die Filter offen und der Fokus auf «Belegnummer»
     Und lässt sich die Seite nicht waagrecht scrollen
 
   @req-14.2

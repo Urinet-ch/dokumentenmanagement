@@ -147,7 +147,7 @@
         />
       </div>
 
-      <!-- Seltene Filter (Entscheid Fabian 29.11.2026): eingeklappt; ein gesetzter Filter hält den Bereich offen -->
+      <!-- Seltene Filter (Entscheid Fabian 29.11.2026): bei Rückkehr mit gesetztem Wert geöffnet -->
       <div class="weitere-schalter">
         <button
           mat-button
@@ -238,7 +238,7 @@
 
       <div class="filter-aktionen">
         <button mat-flat-button type="submit" [disabled]="laeuft()">{{ texte.suchen }}</button>
-        <button mat-button type="button" (click)="zuruecksetzen()" [disabled]="laeuft()">{{ texte.zuruecksetzen }}</button>
+        <button mat-button type="button" (click)="!laeuft() && zuruecksetzen()" [attr.aria-disabled]="laeuft()">{{ texte.zuruecksetzen }}</button>
       </div>
     </fieldset>
   </form>

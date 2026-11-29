@@ -85,13 +85,7 @@ export class Suche {
       (wert) => String(wert ?? '').trim() !== '',
     ).length;
   });
-  /**
-   * Filterleiste offen: auf breiten Bildschirmen von selbst, auf dem Handy nach Wahl. Ist ein seltener Filter gesetzt,
-   * ist sie immer offen, auch nach der Rückkehr aus der Dokumentansicht (Entscheid Fabian 29.11.2026, Review #792).
-   */
-  protected readonly filterOffen = computed(
-    () => this.weitereGesetzt() > 0 || (this.filterGeoeffnet() ?? !this.mobil()),
-  );
+  protected readonly filterOffen = computed(() => this.filterGeoeffnet() ?? !this.mobil());
 
   protected readonly filter = this.zustand.filter;
   protected readonly ergebnis = this.zustand.ergebnis;
@@ -119,8 +113,7 @@ export class Suche {
 
   protected readonly anzahlFilter = computed(() => aktiveFilter(this.filter()));
   private readonly weitereGeoeffnet = signal(false);
-  /** Ein gesetzter seltener Filter bleibt immer sichtbar: Der Bereich ist dann offen. */
-  protected readonly weitereOffen = computed(() => this.weitereGeoeffnet() || this.weitereGesetzt() > 0);
+  protected readonly weitereOffen = this.weitereGeoeffnet.asReadonly();
   protected readonly artName = computed(() => {
     const namen = new Map(this.arten().map((a) => [a.code, a.name]));
     return (code: string | null | undefined) =>
@@ -186,6 +179,10 @@ export class Suche {
         }
       });
     this.zerstoert.onDestroy(() => begriff?.unsubscribe());
+    if (this.weitereGesetzt() > 0) {
+      this.weitereGeoeffnet.set(true);
+      this.filterGeoeffnet.set(true);
+    }
     if (!ausKopfzeile && this.ergebnis() === null) {
       this.suchen(0, false);
     } else if (!ausKopfzeile && this.zustand.gesendet()) {
@@ -232,7 +229,7 @@ export class Suche {
     this.filter.update((f) => ({ ...LEERE_FILTER, q: f.q, sortierung: f.sortierung, volltext: f.volltext }));
     this.partnerEingabe.set('');
     this.partnerVorschlaege.set(null);
-    this.suchen(0, true);
+    this.suchen(0, false);
   }
 
   protected partnerTippen(text: string): void {

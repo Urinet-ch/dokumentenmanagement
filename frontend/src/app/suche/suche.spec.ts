@@ -1,4 +1,5 @@
 import { HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
@@ -261,6 +262,7 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
     fixture.detectChanges();
     expect(bereich.hidden).toBe(true);
 
+    knopf.click();
     eingeben('geschaeftsjahr', '2025');
     fixture.detectChanges();
     expect(bereich.hidden).toBe(false);
@@ -271,6 +273,46 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
     eingeben('geschaeftsjahr', '');
     fixture.detectChanges();
     expect(knopf.disabled).toBe(false);
+    expect(bereich.hidden).toBe(false);
+  });
+
+  it.each([false, true])('behält bei Rückkehr und Leeren den Fokus und die offenen Filter (mobil: %s)', async (mobil) => {
+    await antworten(ergebnis());
+    eingeben('belegnummer', '2026-003');
+    fixture.destroy();
+    vi.spyOn(TestBed.inject(BreakpointObserver), 'observe').mockReturnValue(
+      of({ matches: mobil, breakpoints: { '(max-width: 959.98px)': mobil } }),
+    );
+    await oeffnen();
+    document.body.appendChild(element);
+    const leiste = element.querySelector<HTMLElement>('#filterleiste')!;
+    const bereich = element.querySelector<HTMLElement>('#weitere-filter')!;
+    const feld = element.querySelector<HTMLInputElement>('[name=belegnummer]')!;
+    expect(leiste.hidden).toBe(false);
+    expect(bereich.hidden).toBe(false);
+    feld.focus();
+    eingeben('belegnummer', '');
+    await fixture.whenStable();
+    expect(leiste.hidden).toBe(false);
+    expect(bereich.hidden).toBe(false);
+    expect(document.activeElement).toBe(feld);
+
+    eingeben('belegnummer', '2026-003');
+    await fixture.whenStable();
+    const reset = element.querySelectorAll<HTMLButtonElement>('.filter-aktionen button')[1];
+    reset.focus();
+    reset.click();
+    await fixture.whenStable();
+    expect(reset.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(reset);
+    const anfragen = port.anfragen.length;
+    reset.click();
+    expect(port.anfragen.length).toBe(anfragen);
+    await antworten(ergebnis());
+    expect(leiste.hidden).toBe(false);
+    expect(bereich.hidden).toBe(false);
+    expect(document.activeElement).toBe(reset);
+    element.remove();
   });
 
   it('übernimmt den Begriff aus der Suche in der Kopfzeile (?q=) und sucht sofort', async () => {

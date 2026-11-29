@@ -193,6 +193,19 @@ Then(/^bleiben die weiteren Filter offen mit «(.+)» und dem Wert «(.+)» unte
   assert.equal(await feld.inputValue(), wert);
 });
 
+When(/^ich den Filter «(.+)» leere$/, async function (name) {
+  const feld = this.seite.locator(`#weitere-filter [name=${FELDER[name]}]`);
+  await feld.focus();
+  await feld.fill('');
+});
+
+Then(/^bleiben die Filter offen und der Fokus auf «(.+)»$/, async function (name) {
+  const feld = this.seite.locator(`#weitere-filter [name=${FELDER[name]}]`);
+  assert.ok(await this.seite.locator('#filterleiste').isVisible());
+  assert.ok(await feld.isVisible());
+  assert.ok(await feld.evaluate((element) => document.activeElement === element));
+});
+
 Then('ist die Filterleiste eingeklappt', async function () {
   assert.equal(await this.seite.locator('.filter-schalter').getAttribute('aria-expanded'), 'false');
   assert.equal(await this.seite.locator('#filterleiste').isVisible(), false);
