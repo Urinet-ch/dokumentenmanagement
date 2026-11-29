@@ -175,8 +175,15 @@ Then(/^sind die weiteren Filter «(.+)» eingeklappt$/, async function (liste) {
   }
 });
 
+// Ohne etwas aufzuklappen: Filterleiste und «Weitere Filter» müssen von selbst offen sein (Review #792, auch auf 375 px)
 Then(/^bleiben die weiteren Filter offen mit «(.+)» und dem Wert «(.+)» unter «(.+)»$/, async function (text, wert, name) {
-  await filterOeffnen(this.seite);
+  // erst nach dem Rendern: der Schalter trägt aria-expanded erst mit seinen Bindungen
+  const leiste = this.seite.locator('.filter-schalter[aria-expanded]');
+  await leiste.waitFor();
+  await this.seite.locator('[data-test=anzahl]').waitFor();
+  assert.equal(await leiste.getAttribute('aria-expanded'), 'true');
+  assert.equal(await leiste.isDisabled(), true);
+  assert.ok(await this.seite.locator('#filterleiste').isVisible());
   const schalter = schalterWeitere(this.seite);
   assert.equal((await schalter.innerText()).replace(/\s*[▲▼]\s*$/, '').trim(), text);
   assert.equal(await schalter.getAttribute('aria-expanded'), 'true');

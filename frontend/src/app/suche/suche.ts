@@ -78,7 +78,20 @@ export class Suche {
     { initialValue: true },
   );
   private readonly filterGeoeffnet = signal<boolean | null>(null);
-  protected readonly filterOffen = computed(() => this.filterGeoeffnet() ?? !this.mobil());
+  /** Seltene Filter unter «Weitere Filter» (Entscheid Fabian 29.11.2026): Zahl der gesetzten. */
+  protected readonly weitereGesetzt = computed(() => {
+    const f = this.filter();
+    return [f.betragVon, f.betragBis, f.richtung, f.geschaeftsjahr, f.belegnummer].filter(
+      (wert) => String(wert ?? '').trim() !== '',
+    ).length;
+  });
+  /**
+   * Filterleiste offen: auf breiten Bildschirmen von selbst, auf dem Handy nach Wahl. Ist ein seltener Filter gesetzt,
+   * ist sie immer offen, auch nach der Rückkehr aus der Dokumentansicht (Entscheid Fabian 29.11.2026, Review #792).
+   */
+  protected readonly filterOffen = computed(
+    () => this.weitereGesetzt() > 0 || (this.filterGeoeffnet() ?? !this.mobil()),
+  );
 
   protected readonly filter = this.zustand.filter;
   protected readonly ergebnis = this.zustand.ergebnis;
@@ -105,13 +118,6 @@ export class Suche {
   private fehlerAnfrage: Suchanfrage | null = null;
 
   protected readonly anzahlFilter = computed(() => aktiveFilter(this.filter()));
-  /** Seltene Filter unter «Weitere Filter» (Entscheid Fabian 29.11.2026): Zahl der gesetzten. */
-  protected readonly weitereGesetzt = computed(() => {
-    const f = this.filter();
-    return [f.betragVon, f.betragBis, f.richtung, f.geschaeftsjahr, f.belegnummer].filter(
-      (wert) => String(wert ?? '').trim() !== '',
-    ).length;
-  });
   private readonly weitereGeoeffnet = signal(false);
   /** Ein gesetzter seltener Filter bleibt immer sichtbar: Der Bereich ist dann offen. */
   protected readonly weitereOffen = computed(() => this.weitereGeoeffnet() || this.weitereGesetzt() > 0);

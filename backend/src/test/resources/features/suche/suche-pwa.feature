@@ -84,6 +84,23 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Und ich den Link «Zurück zur Suche» wähle
     Dann bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
 
+  # Review #792: auf dem Handy war die Filterleiste nach der Rückkehr wieder eingeklappt
+  @req-14.2 @req-14.7
+  Szenario: Auf dem Handy bleiben Filterleiste und «Weitere Filter» mit gesetztem seltenem Filter offen, auch nach der Rückkehr
+    Angenommen das Browserfenster ist 375 Pixel breit
+    Und ich bin als «treuhaender» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Dann ist die Filterleiste eingeklappt
+    Wenn ich die Filter setze und suche:
+      | filter      | wert     |
+      | Belegnummer | 2026-123 |
+    Dann sehe ich genau die Treffer «Rechnung Druckerei»
+    Und bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
+    Wenn ich den Treffer «Rechnung Druckerei» öffne
+    Und ich den Link «Zurück zur Suche» wähle
+    Dann bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
+    Und lässt sich die Seite nicht waagrecht scrollen
+
   @req-14.2
   Szenario: Auf dem Handy ist die Filterleiste eingeklappt und nichts ragt seitlich hinaus
     Angenommen das Browserfenster ist 375 Pixel breit

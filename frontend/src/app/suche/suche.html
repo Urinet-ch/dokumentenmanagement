@@ -51,6 +51,7 @@
       class="filter-schalter"
       [attr.aria-expanded]="filterOffen()"
       aria-controls="filterleiste"
+      [disabled]="weitereGesetzt() > 0"
       (click)="filterUmschalten()"
     >
       {{ texte.filterAnzahl(anzahlFilter()) }} {{ filterOffen() ? '▲' : '▼' }}
