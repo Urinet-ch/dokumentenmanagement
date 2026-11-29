@@ -9,6 +9,9 @@ import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import jakarta.mail.Session;
 import jakarta.mail.Flags;
+import jakarta.mail.Folder;
+import jakarta.mail.Message;
+import jakarta.mail.Store;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,6 +23,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +43,59 @@ class ImapPostfachTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void vorgezogenesStartdatumLiestNachZurueckgesetztemCursorAuchAeltereNachrichten() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        Properties eigenschaften = new Properties();
+        eigenschaften.setProperty("mail.imaps.ssl.trust", TestPostfach.HOST);
+        Session session = Session.getInstance(eigenschaften);
+        String alt = "<" + UUID.randomUUID() + "@test.example.invalid>";
+        String neu = "<" + UUID.randomUUID() + "@test.example.invalid>";
+        try (Store store = session.getStore("imaps")) {
+            store.connect(TestPostfach.HOST, TestPostfach.port(), test.login(), test.passwort());
+            Folder ordner = store.getFolder(label);
+            ordner.appendMessages(new Message[] {
+                    nachrichtMitEmpfangsdatum(session, alt, Instant.parse("2020-01-02T12:00:00Z")),
+                    nachrichtMitEmpfangsdatum(session, neu, Instant.parse("2020-06-02T12:00:00Z"))
+            });
+        }
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        Set<String> erfasst = new HashSet<>();
+        List<String> neuErfasst = new ArrayList<>();
+        var verarbeiter = (ch.urinet.archiv.integration.application.mail.PostfachPort.Verarbeiter) nachricht -> {
+            if (erfasst.add(nachricht.messageId())) {
+                neuErfasst.add(nachricht.messageId());
+            }
+            return Ziel.ARCHIVIERT;
+        };
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 3, 1),
+                Optional.empty(), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(neuErfasst).containsExactly(neu);
+        assertThat(fortschritt.get().uid()).isGreaterThan(1);
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(0, 0));
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(2, 0));
+        assertThat(neuErfasst).containsExactly(neu, alt);
+    }
+
+    private static MimeMessage nachrichtMitEmpfangsdatum(Session session, String id, Instant datum) throws Exception {
+        MimeMessage nachricht = new MimeMessage(session) {
+            @Override
+            public Date getReceivedDate() {
+                return Date.from(datum);
+            }
+        };
+        nachricht.setFrom("inhaber@example.invalid");
+        nachricht.setText("Synthetischer Text");
+        nachricht.saveChanges();
+        nachricht.setHeader("Message-ID", id);
+        return nachricht;
+    }
 
     @Test
     void gmailLabelBleibtUngelesenUndWirdWederVerschobenNochAbonniert() throws Exception {
