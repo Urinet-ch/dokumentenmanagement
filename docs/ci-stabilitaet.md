@@ -89,7 +89,7 @@ Abhängigkeiten vor dem Testschritt mit begrenzter Wiederholung auflösen. Der T
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -268,6 +268,18 @@
+@@ -323,6 +323,18 @@
            restore-keys: |
              maven-${{ github.job }}-
              maven-
@@ -105,9 +105,9 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 +            sleep "$((attempt * 10))"
 +          done
 +          exit 1
-       # Quinoa baut die PWA im Job «build»; hier nur verify ohne die Klassen mit eigenem Start und ohne die
-       # Szenario-Runner (Job «gruppen»). Gruppenliste synchron halten mit der Matrix des Jobs «gruppen», den Argumenten
-       # der Testzahl-Prüfung, GRUPPEN in StartGruppenTest und den Tags der Szenario-Runner
+       - name: Devservices-Images vorladen (parallel zum Kompilieren)
+         run: nohup setsid .github/scripts/lade-devservices-images.sh > /dev/null 2>&1 &
+       - name: mvn test (nur ${{ matrix.name }}, Tags ${{ matrix.tags }})
 ```
 
 ### Playwright / Microsoft-APT-Quelle
