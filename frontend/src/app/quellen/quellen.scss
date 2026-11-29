@@ -82,7 +82,8 @@ label {
 
 .bearbeitung,
 .neue-quelle form,
-.geheimnis-formular {
+.geheimnis-formular,
+.geheimnis-eingabe {
   display: grid;
   gap: 0.75rem;
 }
@@ -135,6 +136,10 @@ pre.json {
   max-width: 34rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--linie);
+}
+
+.geheimnis-formular > button {
+  justify-self: start;
 }
 
 .geheimnis-formular p,

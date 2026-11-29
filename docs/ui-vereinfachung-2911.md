@@ -78,7 +78,7 @@ Die Bereichs-PRs bauen auf #788 auf.
 | Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis hinter das Info-Symbol; Rest siehe «Noch offen» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4). Der Profilhinweis bleibt sichtbar: Er nennt eine Folge des Speicherns (Bestätigung an die neue, Nachricht an die alte Adresse) | Kontakte und Benutzer |
 | API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | «Ablaufdatum ändern» und «Widerrufen» im Zeilenmenü (Entscheid Fabian 29.11.2026) | Warnhinweise bleiben sichtbar (Spec 01, design «API-Tokens»); die zwei Szenarien öffnen das Menü, die Rechte-Negativprüfung verlangt, dass Menü und Einträge fehlen | API-Tokens (#805) |
 | Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | unverändert; Segment «Einträge / Benutzerverzeichnis» abgelehnt (Entscheid Fabian 29.11.2026) | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | – |
-| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | Bestand |
+| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol; Geheimnisfeld erst nach «Geheimnis ändern …» (Entscheid Fabian 29.11.2026) | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8); «Bearbeiten» und die Laufknöpfe bleiben sichtbar (Rechte-Szenario) | Bestand, Quellen (#807) |
 | Mein Konto | sechs Karten, je mit Erklärsatz | Erklärsätze zu Darstellung und Hilfe hinter das Info-Symbol | Der Satz zu den Angaben, der Offline-Hinweis, die Zahl der Aufnahmen und die Rückfrage sind Pflicht (Spec 06, 11.3, 11.4, 11.8, 11.9); alle Abschnitte bleiben nebeneinander (11.11). «Anmeldung und Sicherheit» bleibt unverändert: Die Karte enthält offline nur die vier deaktivierten Einstiege (Prüfungen zu 11.4), und der Satz kündigt den neuen Tab an | Mein Konto |
 
 ## Entscheide Fabian (29.11.2026)
@@ -116,12 +116,13 @@ Abgelehnte Vorschläge sind als solche gekennzeichnet.
    Vorschlag: Abschnitte ohne Inhalt als eine Zeile «Keine Befunde, Hinweise oder Widersprüche».
 4. **Quellen: «Bearbeiten», Geheimnis und echten Lauf in ein Menü «Weitere».** Das Szenario zu den Rechten prüft
    die Knöpfe ohne Klick; ein Menü würde die Negativprüfung falsch grün machen. Vorschlag: nur das Geheimnisfeld
-   erst nach «Geheimnis ändern …» zeigen. Angenommen (Entscheid Fabian 29.11.2026), in Arbeit in #807.
+   erst nach «Geheimnis ändern …» zeigen. Entscheid Fabian 29.11.2026: umgesetzt in #807; «Bearbeiten» und
+   «Echten Lauf starten» bleiben sichtbar.
 5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
    Umgesetzt in #805 (Entscheid Fabian 29.11.2026).
 6. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
-   sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie.
-   Angenommen (Entscheid Fabian 29.11.2026): Chat in #795, die übrigen Seiten in #810.
+   sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie. Entscheid Fabian 29.11.2026:
+   Kontakte, Importe und Jahresexport in #810; Chat in #795.
 7. **Wissen: Segment «Seiten / Wissensquellen».** Abgelehnt (Entscheid Fabian 29.11.2026).
 8. **Zugriffsprotokoll: Segment «Einträge / Benutzerverzeichnis».** Abgelehnt (Entscheid Fabian 29.11.2026).
 
