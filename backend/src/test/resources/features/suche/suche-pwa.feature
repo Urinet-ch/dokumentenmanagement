@@ -116,6 +116,21 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Dann sehe ich genau die Treffer «Rechnung Vereinsfest Seedorf, Rechnung Druckerei»
     Und lässt sich die Seite nicht waagrecht scrollen
 
+  @req-14.2
+  Szenariogrundriss: Der Partnerfilter ist zugänglich
+    Angenommen das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Dann ist der Partnerfilter zugänglich und ohne axe-Befund bedienbar
+
+    Beispiele:
+      | breite | schema |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
+
   # Hilfetexte stehen hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md): verborgen, bis
   # das Symbol den Fokus hat, überfahren oder angetippt wird; das Feld bleibt mit dem Text beschrieben
   @req-14.2 @req-14.7
