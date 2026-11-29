@@ -15,7 +15,7 @@ Die Gmail-Konfiguration lässt sich während eines laufenden Quelllaufs nicht ä
 «Quelle hinzufügen» legt eine weitere Quelle mit Code, Name, Typ, Konfiguration und Bemerkung an. Der Code muss eindeutig sein.
 
 ## Geheimnis speichern
-Ein Geheimnis wird nie angezeigt. Die Seite zeigt nur, ob bereits eines gespeichert ist. Geben Sie unter «Geheimnis» einen neuen Wert ein und wählen Sie «Geheimnis speichern», um es verschlüsselt zu ersetzen.
+Ein Geheimnis wird nie angezeigt. Die Seite zeigt nur, ob bereits eines gespeichert ist. Wählen Sie «Geheimnis ändern …», geben Sie unter «Geheimnis» einen neuen Wert ein und wählen Sie «Geheimnis speichern», um es verschlüsselt zu ersetzen. «Geheimnisänderung abbrechen» schliesst das Feld ohne zu speichern.
 
 ## Häufige Meldungen
 - «Für diese Aktion fehlt Ihnen das Recht.»: Nur der Inhaber darf Quellen ändern, Geheimnisse speichern und Läufe starten.

@@ -89,6 +89,8 @@ describe('Quellen-Seite', () => {
     expect(element.textContent).toContain(TEXTE.quellen.laeufe);
     expect(element.textContent).not.toContain(TEXTE.quellen.bearbeiten);
     expect(element.textContent).not.toContain(TEXTE.quellen.trockenStarten);
+    expect(element.textContent).not.toContain(TEXTE.quellen.echtStarten);
+    expect(element.textContent).not.toContain(TEXTE.quellen.geheimnisAendern);
     expect(element.querySelector('input[type=password]')).toBeNull();
   });
 
@@ -103,7 +105,34 @@ describe('Quellen-Seite', () => {
       expect.objectContaining({ status: QUELLE.status }),
     );
     expect(knopf(TEXTE.quellen.trockenStarten)).toBeDefined();
+    expect(knopf(TEXTE.quellen.echtStarten)).toBeDefined();
+    expect(element.querySelector('input[type=password]')).toBeNull();
+    knopf(TEXTE.quellen.geheimnisAendern).click();
+    fixture.detectChanges();
     expect(element.querySelector('input[type=password]')).not.toBeNull();
+  });
+
+  it('öffnet und verwirft den Geheimnisentwurf und speichert nur nach ausdrücklicher Aktion', async () => {
+    await starten('inhaber');
+    const oeffnen = knopf(TEXTE.quellen.geheimnisAendern);
+    expect(oeffnen.getAttribute('aria-expanded')).toBe('false');
+    oeffnen.click();
+    fixture.detectChanges();
+    const eingabe = element.querySelector<HTMLInputElement>('input[type=password]')!;
+    eingabe.value = 'synthetischer-testwert';
+    knopf(TEXTE.quellen.geheimnisSchliessen).click();
+    fixture.detectChanges();
+    expect(element.querySelector('input[type=password]')).toBeNull();
+    expect(service.apiV1QuellenCodeGeheimnisPut).not.toHaveBeenCalled();
+    knopf(TEXTE.quellen.geheimnisAendern).click();
+    fixture.detectChanges();
+    const erneut = element.querySelector<HTMLInputElement>('input[type=password]')!;
+    expect(erneut.value).toBe('');
+    erneut.value = 'synthetischer-testwert';
+    knopf(TEXTE.quellen.geheimnisSpeichern).click();
+    fixture.detectChanges();
+    expect(service.apiV1QuellenCodeGeheimnisPut).toHaveBeenCalledWith(QUELLE.code, { geheimnis: 'synthetischer-testwert' });
+    expect(element.querySelector('input[type=password]')).toBeNull();
   });
 
   it('besteht die axe-Prüfung mit Pflegeaktionen', async () => {

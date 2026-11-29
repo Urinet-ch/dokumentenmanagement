@@ -130,7 +130,7 @@
             }
           }
           @if (n.rolle === 'ASSISTENT' && n.status === 'OK' && n.id) {
-            <app-chat-bewertung [nachrichtId]="n.id" />
+            <app-chat-bewertung [nachrichtId]="n.id" [datenschutz]="n.id === ersteBewertung()" />
           }
           @if (n.status === 'ABGEBROCHEN') {
             <p class="gedaempft">{{ texte.abgebrochen }}</p>
@@ -176,7 +176,7 @@
         ></textarea>
       </label>
       <div class="zeile">
-        <p id="frage-hinweis" class="gedaempft">{{ texte.frageHinweis }}</p>
+        <app-info [text]="texte.frageHinweis" [zu]="texte.frage" kennung="frage-hinweis" />
         <div class="knoepfe">
           <button mat-flat-button type="submit" [disabled]="!sendenMoeglich()">
             <app-symbol name="senden" />
