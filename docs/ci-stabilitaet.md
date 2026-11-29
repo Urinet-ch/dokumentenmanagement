@@ -123,7 +123,7 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
        - working-directory: frontend
          run: |
            npm ci
-+          for source in /etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources; do
++          for source in /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources; do
 +            test -f "$source" || continue
 +            if grep -qF 'packages.microsoft.com' "$source"; then sudo mv "$source" "$source.disabled"; fi
 +          done
