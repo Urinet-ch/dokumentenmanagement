@@ -2,7 +2,7 @@ Unter «Dokumentarten» pflegen Sie Dokumentarten, Klassifikationen und Regeln I
 
 ## Dokumentart anlegen oder ändern
 1. Wählen Sie die Art in der Liste «Dokumentarten des Mandanten» oder wählen Sie «Neue Dokumentart».
-2. Füllen Sie die Angaben aus, zum Beispiel Name, Gruppen, «Pflichtfelder des Dokuments», die Standard-«Vertraulichkeit», «Aufbewahrung in Jahren» oder «Unbefristet», «Aufbewahrung ab» und «Gesetzliche Aufbewahrungspflicht». Den Code legen Sie nur beim Anlegen fest.
+2. Füllen Sie die Angaben aus, zum Beispiel Name, Gruppen, «Pflichtfelder des Dokuments», die Standard-«Vertraulichkeit», «Aufbewahrung in Jahren» oder «Unbefristet», «Aufbewahrung ab» und «Gesetzliche Aufbewahrungspflicht». Den Code legen Sie nur beim Anlegen fest. Seltene Angaben klappen Sie mit «Weitere» auf: «Belegnummer-Muster», «Zielart für Fremdbelege», «Zielart ohne Zahlungsdaten», «Felder für KI-Vorschläge», «Hinweise für die KI» und «Reihenfolge». Steht dort ein Wert, ist der Bereich offen.
 3. Geben Sie bei Bedarf einen «Änderungsgrund» ein. Er ist freiwillig und wird protokolliert.
 4. Wählen Sie «Änderungen speichern». Bei einer bestehenden Art fragt die App nach, weil Änderungen bestehende Dokumente betreffen können; wählen Sie dann erneut «Änderungen speichern» oder «Abbrechen».
 

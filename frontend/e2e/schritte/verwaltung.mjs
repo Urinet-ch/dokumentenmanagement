@@ -149,6 +149,34 @@ Then(/^zeigt die Verwaltung nur den Bereich «(.+)»$/, async function (name) {
   assert.deepEqual(sichtbar, [BEREICHE[name]]);
 });
 
+// «Weitere» im Formular der Dokumentart (Entscheid Fabian 29.11.2026)
+const weitereArt = (seite) => seite.locator('#dokumentarten [data-test=art-weitere]');
+
+When(/^ich die Dokumentart «(.+)» zum Bearbeiten wähle$/, async function (name) {
+  const karte = await bereich(this.seite, 'Dokumentarten');
+  await karte.locator('aside').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await weitereArt(this.seite).waitFor({ state: 'attached' });
+});
+
+Then('sind die weiteren Angaben der Dokumentart eingeklappt', async function () {
+  assert.equal(await weitereArt(this.seite).evaluate((d) => d.open), false);
+  assert.equal(await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').isVisible(), false);
+  // Aufbewahrung und gesetzliche Pflicht bleiben sichtbar
+  await this.seite.locator('#dokumentarten').getByLabel('Aufbewahrung ab').waitFor();
+  await this.seite.locator('#dokumentarten').getByLabel('Gesetzliche Aufbewahrungspflicht').waitFor();
+});
+
+When(/^ich unter «Weitere» das Belegnummer-Muster «(.+)» eingebe$/, async function (muster) {
+  await weitereArt(this.seite).locator('summary').click();
+  await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').fill(muster);
+});
+
+Then('lassen sich die weiteren Angaben der Dokumentart nicht einklappen', async function () {
+  await weitereArt(this.seite).locator('summary').click();
+  assert.equal(await weitereArt(this.seite).evaluate((d) => d.open), true);
+  assert.ok(await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').isVisible());
+});
+
 Given('die Verwaltungsseite wird auf 375 px geprüft', async function () {
   await this.seite.setViewportSize({ width: 375, height: 812 });
 });

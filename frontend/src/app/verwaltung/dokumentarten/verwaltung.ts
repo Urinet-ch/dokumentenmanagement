@@ -359,6 +359,38 @@ export class Verwaltung implements OnInit {
     { id: 'versionen', titel: TEXTE.verwaltung.bereiche.versionen },
     { id: 'konfigurationsdatei', titel: TEXTE.verwaltung.bereiche.datei },
   ] as const;
+  /**
+   * «Weitere» im Formular der Dokumentart (Entscheid Fabian 29.11.2026): offen, sobald dort ein Wert steht. Die
+   * Reihenfolge hat immer einen Wert; sie zählt nur, wenn sie leer oder keine ganze Zahl ist, damit ein Fehler nie
+   * ein eingeklapptes Feld meint.
+   */
+  protected weitereArtGesetzt(): boolean {
+    const f = this.artForm;
+    const reihenfolge = String(f.reihenfolge ?? '').trim();
+    return (
+      [f.belegnummerMuster, f.fremdbelegArt, f.ohneZahlungsdatenArt, f.kiFelder, f.kiHinweise].some(
+        (wert) => (wert ?? '').trim() !== '',
+      ) ||
+      reihenfolge === '' ||
+      !Number.isInteger(Number(reihenfolge))
+    );
+  }
+
+  /** Ein gesetzter Wert bleibt sichtbar: Einklappen geht nur, solange unter «Weitere» nichts steht. */
+  protected weitereArtKlick(ereignis: Event): void {
+    const details = (ereignis.currentTarget as HTMLElement).parentElement as HTMLDetailsElement;
+    if (details.open && this.weitereArtGesetzt()) {
+      ereignis.preventDefault();
+    }
+  }
+
+  protected weitereArtUmgeschaltet(ereignis: Event): void {
+    const details = ereignis.target as HTMLDetailsElement;
+    if (!details.open && this.weitereArtGesetzt()) {
+      details.open = true;
+    }
+  }
+
   protected readonly bereich = signal<(typeof this.bereiche)[number]['id']>('dokumentarten');
   protected readonly arten = signal<Dokumentart[] | null>(null);
   protected readonly ausgewaehlteArt = signal<string | null>(null);

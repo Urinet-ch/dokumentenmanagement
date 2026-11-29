@@ -269,70 +269,79 @@
             <input type="checkbox" [(ngModel)]="artForm.selbstAusgestellt" />
             {{ texte.dokumentarten.selbstAusgestellt }}
           </label>
-          <div class="feld-info">
-            <label>
-              {{ texte.dokumentarten.belegnummerMuster }}
-              <textarea
-                [(ngModel)]="artForm.belegnummerMuster"
-                rows="3"
-                aria-describedby="art-belegnummer-hinweis"
-              ></textarea>
-            </label>
-            <app-info
-              [text]="texte.dokumentarten.belegnummerMusterHinweis"
-              [zu]="texte.dokumentarten.belegnummerMuster"
-              kennung="art-belegnummer-hinweis"
-            />
-          </div>
-          <label>
-            {{ texte.dokumentarten.fremdbelegArt }}
-            <select [(ngModel)]="artForm.fremdbelegArt">
-              <option value=""></option>
-              @for (art of arten() ?? []; track art.code) {
-                @if (art.aktiv) {
-                  <option [value]="art.code">{{ art.name }} ({{ art.code }})</option>
-                }
-              }
-            </select>
-          </label>
-          <label>
-            {{ texte.dokumentarten.ohneZahlungsdatenArt }}
-            <select [(ngModel)]="artForm.ohneZahlungsdatenArt">
-              <option value=""></option>
-              @for (art of arten() ?? []; track art.code) {
-                @if (art.aktiv) {
-                  <option [value]="art.code">{{ art.name }} ({{ art.code }})</option>
-                }
-              }
-            </select>
-          </label>
           <label class="inline">
             <input type="checkbox" [(ngModel)]="artForm.kiVorschlag" />
             {{ texte.dokumentarten.kiVorschlag }}
           </label>
-          <div class="feld-info">
+          <!-- Seltene Angaben (Entscheid Fabian 29.11.2026): eingeklappt; ist dort ein Wert gesetzt, ist der Bereich offen -->
+          <details
+            class="weitere"
+            data-test="art-weitere"
+            [open]="weitereArtGesetzt()"
+            (toggle)="weitereArtUmgeschaltet($event)"
+          >
+            <summary (click)="weitereArtKlick($event)">{{ texte.dokumentarten.weitere }}</summary>
+            <div class="feld-info">
+              <label>
+                {{ texte.dokumentarten.belegnummerMuster }}
+                <textarea
+                  [(ngModel)]="artForm.belegnummerMuster"
+                  rows="3"
+                  aria-describedby="art-belegnummer-hinweis"
+                ></textarea>
+              </label>
+              <app-info
+                [text]="texte.dokumentarten.belegnummerMusterHinweis"
+                [zu]="texte.dokumentarten.belegnummerMuster"
+                kennung="art-belegnummer-hinweis"
+              />
+            </div>
             <label>
-              {{ texte.dokumentarten.kiFelder }}
-              <textarea
-                [(ngModel)]="artForm.kiFelder"
-                rows="3"
-                aria-describedby="art-ki-felder-hinweis"
-              ></textarea>
+              {{ texte.dokumentarten.fremdbelegArt }}
+              <select [(ngModel)]="artForm.fremdbelegArt">
+                <option value=""></option>
+                @for (art of arten() ?? []; track art.code) {
+                  @if (art.aktiv) {
+                    <option [value]="art.code">{{ art.name }} ({{ art.code }})</option>
+                  }
+                }
+              </select>
             </label>
-            <app-info
-              [text]="texte.dokumentarten.kiFelderHinweis"
-              [zu]="texte.dokumentarten.kiFelder"
-              kennung="art-ki-felder-hinweis"
-            />
-          </div>
-          <label>
-            {{ texte.dokumentarten.kiHinweise }}
-            <textarea [(ngModel)]="artForm.kiHinweise" rows="3"></textarea>
-          </label>
-          <label>
-            {{ texte.dokumentarten.reihenfolge }}
-            <input type="number" [(ngModel)]="artForm.reihenfolge" />
-          </label>
+            <label>
+              {{ texte.dokumentarten.ohneZahlungsdatenArt }}
+              <select [(ngModel)]="artForm.ohneZahlungsdatenArt">
+                <option value=""></option>
+                @for (art of arten() ?? []; track art.code) {
+                  @if (art.aktiv) {
+                    <option [value]="art.code">{{ art.name }} ({{ art.code }})</option>
+                  }
+                }
+              </select>
+            </label>
+            <div class="feld-info">
+              <label>
+                {{ texte.dokumentarten.kiFelder }}
+                <textarea
+                  [(ngModel)]="artForm.kiFelder"
+                  rows="3"
+                  aria-describedby="art-ki-felder-hinweis"
+                ></textarea>
+              </label>
+              <app-info
+                [text]="texte.dokumentarten.kiFelderHinweis"
+                [zu]="texte.dokumentarten.kiFelder"
+                kennung="art-ki-felder-hinweis"
+              />
+            </div>
+            <label>
+              {{ texte.dokumentarten.kiHinweise }}
+              <textarea [(ngModel)]="artForm.kiHinweise" rows="3"></textarea>
+            </label>
+            <label>
+              {{ texte.dokumentarten.reihenfolge }}
+              <input type="number" [(ngModel)]="artForm.reihenfolge" />
+            </label>
+          </details>
           <label class="inline">
             <input type="checkbox" [(ngModel)]="artForm.aktiv" />
             {{ texte.aktiv }}

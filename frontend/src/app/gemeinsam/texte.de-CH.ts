@@ -1659,6 +1659,8 @@ export const TEXTE = {
       kiFelderHinweis: 'Ein Feldcode pro Zeile.',
       kiHinweise: 'Hinweise für die KI',
       reihenfolge: 'Reihenfolge',
+      /** Seltene Angaben der Dokumentart, eingeklappt (Entscheid Fabian 29.11.2026). */
+      weitere: 'Weitere',
       zusatzSchema: 'Zusatzfelder',
       schemaJson: 'Zusatz-Schema (JSON)',
       schemaJsonHinweis:

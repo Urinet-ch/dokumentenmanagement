@@ -40,3 +40,12 @@ Funktionalität: Verwaltungsseiten für Dokumentarten
     Wenn ich das Info-Symbol zu «Parameter (JSON)» antippe
     Dann zeigt das Info-Symbol den Hinweis «JSON-Objekt mit den Parametern des gewählten Regeltyps.»
     Und scrollt die Verwaltungsseite nicht horizontal
+
+  # Entscheid Fabian 29.11.2026: seltene Angaben der Dokumentart unter «Weitere»; ein gesetzter Wert bleibt sichtbar
+  @req-7.3
+  Szenario: Seltene Angaben der Dokumentart stehen unter «Weitere», ein gesetzter Wert hält den Bereich offen
+    Wenn ich die Dokumentart «Rechnung» zum Bearbeiten wähle
+    Dann sind die weiteren Angaben der Dokumentart eingeklappt
+    Wenn ich unter «Weitere» das Belegnummer-Muster «^R-[0-9]+$» eingebe
+    Dann lassen sich die weiteren Angaben der Dokumentart nicht einklappen
+    Und scrollt die Verwaltungsseite nicht horizontal

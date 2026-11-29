@@ -406,6 +406,48 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(body.zusatzSchema).toEqual(bank.zusatzSchema);
   });
 
+  it('klappt die seltenen Angaben unter «Weitere» ein; ein gesetzter Wert hält den Bereich offen (Entscheid Fabian 29.11.2026)', async () => {
+    const mitMuster: Dokumentart = { ...ART, code: 'MUSTER', name: 'Mit Muster', belegnummerMuster: ['^R-\\d+$'] };
+    await starten(of(antwort(ART)), [], [ART, mitMuster]);
+    const weitere = () => element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!;
+    const auswahl = [...element.querySelectorAll<HTMLButtonElement>('.auswahl')];
+
+    auswahl[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(weitere().open).toBe(false);
+    for (const feld of [
+      TEXTE.verwaltung.dokumentarten.belegnummerMuster,
+      TEXTE.verwaltung.dokumentarten.fremdbelegArt,
+      TEXTE.verwaltung.dokumentarten.ohneZahlungsdatenArt,
+      TEXTE.verwaltung.dokumentarten.kiFelder,
+      TEXTE.verwaltung.dokumentarten.kiHinweise,
+      TEXTE.verwaltung.dokumentarten.reihenfolge,
+    ]) {
+      const label = [...weitere().querySelectorAll('label')].find((l) => l.textContent?.includes(feld));
+      expect(label, feld).toBeDefined();
+    }
+    // Aufbewahrung, gesetzliche Pflicht und KI-Schalter bleiben ausserhalb
+    for (const feld of [
+      TEXTE.verwaltung.dokumentarten.aufbewahrungAb,
+      TEXTE.verwaltung.dokumentarten.gesetzlichePflicht,
+      TEXTE.verwaltung.dokumentarten.kiVorschlag,
+    ]) {
+      expect(weitere().textContent).not.toContain(feld);
+      expect(element.textContent).toContain(feld);
+    }
+
+    auswahl[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(weitere().open).toBe(true);
+    weitere().querySelector('summary')!.click();
+    expect(weitere().open).toBe(true);
+    weitere().open = false;
+    weitere().dispatchEvent(new Event('toggle'));
+    expect(weitere().open).toBe(true);
+  });
+
   it('zeigt vorhandene required-Felder als nicht änderbare Pflicht an', async () => {
     const requiredArt: Dokumentart = {
       ...ART,
