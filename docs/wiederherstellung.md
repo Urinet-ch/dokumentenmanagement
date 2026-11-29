@@ -99,6 +99,18 @@ Sperre hat. Exit-Codes: `0` keine Abweichung, `1` Abweichung gefunden, `2` ungü
 Mandant oder falsches Bucketpräfix, `3` Zugriffsfehler auf Datenbank oder Bucket beziehungsweise sonstiger technischer
 Fehler.
 
+## Prüflauf der Restore-Probe
+
+Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker aus:
+
+```sh
+archiv sicherung prueflauf --mandant <code>
+```
+
+Das Kommando ist nur in Stufe P zulässig und verlängert keine Sperren. Es gibt eine Lauf-ID und Zähler als JSON aus.
+Exit `0` bedeutet keine Abweichung, `1` eine Abweichung und `3` einen technischen Fehler; ein ungültiger Aufruf
+endet mit `2`. Die wiederkehrende Probe und ihr automatischer Einstieg sind noch nicht umgesetzt.
+
 ## Aufbewahrung und Rückfall
 
 `forget` und `prune` werden nur von Hand mit dem zweiten Schlüssel aus den Notfallunterlagen ausgeführt. Vor dem

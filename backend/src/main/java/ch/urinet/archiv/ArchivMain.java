@@ -15,6 +15,7 @@ import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKomman
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SperrpruefungKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.EmbeddingKommando;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
 import ch.urinet.archiv.wissen.adapter.in.kommando.WissenFreischaltungKommando;
 import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.Quarkus;
@@ -106,6 +107,9 @@ public class ArchivMain implements QuarkusApplication {
 
     @Inject
     SperrpruefungKommando sperrpruefung;
+
+    @Inject
+    PrueflaufKommando probePrueflauf;
 
     @Inject
     MailKommando mail;
@@ -215,8 +219,9 @@ public class ArchivMain implements QuarkusApplication {
             case "manifest" -> ManifestKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(ManifestKommando.AUFRUF);
             case "sicherung" -> SicherungKommando.lesen(rest).isPresent()
-                    || SperrpruefungKommando.lesen(rest).isPresent() ? Optional.empty()
-                    : Optional.of(SicherungKommando.AUFRUF);
+                    || SperrpruefungKommando.lesen(rest).isPresent()
+                    || PrueflaufKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(SicherungKommando.AUFRUF + System.lineSeparator() + PrueflaufKommando.AUFRUF);
             case "mail" -> MailKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(MailKommando.AUFRUF);
             case "alte-links" -> AlteLinksKommando.lesen(rest).isPresent() ? Optional.empty()
@@ -276,6 +281,8 @@ public class ArchivMain implements QuarkusApplication {
             case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);
             case "sicherung" -> SperrpruefungKommando.lesen(rest).isPresent()
                     ? sperrpruefung.ausfuehren(rest, ergebnis, System.err)
+                    : PrueflaufKommando.lesen(rest).isPresent()
+                    ? probePrueflauf.ausfuehren(rest, ergebnis, System.err)
                     : sicherung.ausfuehren(rest, ergebnis, System.err);
             case "mail" -> mail.ausfuehren(rest, MailPasswortEingabe::nehmen, System.err);
             case "alte-links" -> alteLinks.ausfuehren(rest, ergebnis, System.err);
