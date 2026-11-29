@@ -15,6 +15,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Subscription, map, switchMap } from 'rxjs';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -64,7 +65,7 @@ interface Chip {
  */
 @Component({
   selector: 'app-chat',
-  imports: [MatButtonModule, RouterLink, Symbol, ChatBewertung],
+  imports: [Info, MatButtonModule, RouterLink, Symbol, ChatBewertung],
   templateUrl: './chat.html',
   styleUrl: './chat.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
