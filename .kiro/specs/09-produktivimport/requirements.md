@@ -167,7 +167,7 @@ weiteren Schritt im Archiv landen.
 
 #### Acceptance Criteria
 1. Das Repository SOLL einen Hintergrunddienst für macOS enthalten, der einen Eingangsordner (Standard `~/UriNet-Archiv-Eingang`) und seine Unterordner beobachtet und per launchd beim Anmelden startet.
-2. WENN eine Datei konfigurierbar lange (Standard 60 Sekunden) unverändert im Ordner liegt, DANN SOLL der Dienst sie mit einem API-Token vom Scope `import` hochladen, den Namen des Unterordners als Hinweis und die zugeordnete Quelle mitgeben; den Dateinamen sendet er nur als Name des Datei-Teils (Spec 01, 3.9), nie im Hinweis.
+2. WENN eine Datei konfigurierbar lange (Standard 30 Sekunden; entschieden von Fabian am 29.11.2026) unverändert im Ordner liegt, DANN SOLL der Dienst sie mit einem API-Token vom Scope `import` hochladen, den Namen des Unterordners als Hinweis und die zugeordnete Quelle mitgeben; den Dateinamen sendet er nur als Name des Datei-Teils (Spec 01, 3.9), nie im Hinweis.
 3. WENN das Archiv den Upload annimmt oder die Datei als `DUBLETTE` meldet (Spec 01, 3.4), DANN SOLL der Dienst sie nach `hochgeladen/JJJJ-MM/` verschieben.
 4. FALLS das Archiv die Datei ablehnt (4xx ausser 429), DANN SOLL der Dienst sie nach `fehler/` verschieben und daneben eine Textdatei mit Code und Meldung des Archivs anlegen.
 5. FALLS das Archiv nicht erreichbar ist oder mit 429 oder 5xx antwortet, DANN SOLL der Dienst die Datei unverändert liegen lassen und es später erneut versuchen.
