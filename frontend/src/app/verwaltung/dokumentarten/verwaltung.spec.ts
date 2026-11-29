@@ -168,6 +168,66 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(element.textContent).toContain(TEXTE.verwaltung.datei.titel);
   });
 
+  it('zeigt einen Bereich; das Segment wechselt ihn, die anderen bleiben mit hidden im DOM', async () => {
+    await starten();
+    const ids = ['dokumentarten', 'klassifikationen', 'regeln', 'versionen', 'konfigurationsdatei'];
+    const sichtbar = () => ids.filter((id) => !element.querySelector<HTMLElement>('#' + id)!.hidden);
+    const segment = element.querySelector('[data-test=bereiche]')!;
+    const gedrueckt = () =>
+      [...segment.querySelectorAll('button')]
+        .filter((eintrag) => eintrag.getAttribute('aria-pressed') === 'true')
+        .map((eintrag) => eintrag.textContent?.trim());
+
+    expect(segment.getAttribute('role')).toBe('group');
+    expect(segment.getAttribute('aria-label')).toBe(TEXTE.verwaltung.navigation);
+    expect([...segment.querySelectorAll('button')].map((b) => b.getAttribute('aria-controls'))).toEqual(ids);
+    expect(sichtbar()).toEqual(['dokumentarten']);
+    expect(gedrueckt()).toEqual([TEXTE.verwaltung.bereiche.arten]);
+
+    // Eingabe im ersten Bereich bleibt beim Wechsel stehen
+    knopf(TEXTE.verwaltung.dokumentarten.neu).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const name = eingabe(TEXTE.verwaltung.dokumentarten.name);
+    name.value = 'Entwurf';
+    name.dispatchEvent(new Event('input'));
+
+    knopf(TEXTE.verwaltung.bereiche.regeln).click();
+    fixture.detectChanges();
+    expect(sichtbar()).toEqual(['regeln']);
+    expect(gedrueckt()).toEqual([TEXTE.verwaltung.bereiche.regeln]);
+
+    knopf(TEXTE.verwaltung.bereiche.arten).click();
+    fixture.detectChanges();
+    expect(sichtbar()).toEqual(['dokumentarten']);
+    expect(eingabe(TEXTE.verwaltung.dokumentarten.name).value).toBe('Entwurf');
+  });
+
+  it('legt die Formathinweise hinter das Info-Symbol und beschreibt die Felder weiter damit', async () => {
+    await starten();
+    knopf(TEXTE.verwaltung.dokumentarten.neu).click();
+    knopf(TEXTE.verwaltung.regeln.neueRegel).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    for (const [feld, hinweis] of [
+      [TEXTE.verwaltung.dokumentarten.pflichtfelder, TEXTE.verwaltung.dokumentarten.pflichtfelderHinweis],
+      [TEXTE.verwaltung.dokumentarten.belegnummerMuster, TEXTE.verwaltung.dokumentarten.belegnummerMusterHinweis],
+      [TEXTE.verwaltung.dokumentarten.kiFelder, TEXTE.verwaltung.dokumentarten.kiFelderHinweis],
+      [TEXTE.verwaltung.regeln.parameter, TEXTE.verwaltung.regeln.parameterHinweis],
+    ]) {
+      const bereich = textbereich(feld);
+      const blase = element.querySelector('#' + bereich.getAttribute('aria-describedby'))!;
+      expect(blase.getAttribute('role')).toBe('tooltip');
+      expect(blase.textContent).toBe(hinweis);
+      // nicht im <label>: Der Hinweis gehört nicht zum Namen des Felds
+      expect(bereich.closest('label')!.textContent).not.toContain(hinweis);
+    }
+    // Pflicht- und Zustandshinweise bleiben sichtbar, nicht im Tooltip
+    const tooltips = [...element.querySelectorAll('[role=tooltip]')].map((t) => t.textContent);
+    expect(tooltips).not.toContain(TEXTE.verwaltung.dokumentarten.gruppeFreiHinweis);
+    expect(element.textContent).toContain(TEXTE.verwaltung.dokumentarten.gruppeFreiHinweis);
+  });
+
   it('besteht die axe-Prüfung für die Verwaltungsseite', async () => {
     await starten();
 
@@ -344,6 +404,106 @@ describe('Verwaltung der Dokumentarten', () => {
     const body = dokumentartenService.apiV1DokumentartenCodePatch.mock.calls[0][2];
     expect(body.pflichtfelder).toEqual(bank.pflichtfelder);
     expect(body.zusatzSchema).toEqual(bank.zusatzSchema);
+  });
+
+  it('klappt die seltenen Angaben unter «Weitere» ein; ein gesetzter Wert hält den Bereich offen (Entscheid Fabian 29.11.2026)', async () => {
+    const mitMuster: Dokumentart = { ...ART, code: 'MUSTER', name: 'Mit Muster', belegnummerMuster: ['^R-\\d+$'] };
+    await starten(of(antwort(ART)), [], [ART, mitMuster]);
+    const weitere = () => element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!;
+    const auswahl = [...element.querySelectorAll<HTMLButtonElement>('.auswahl')];
+
+    auswahl[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(weitere().open).toBe(false);
+    for (const feld of [
+      TEXTE.verwaltung.dokumentarten.belegnummerMuster,
+      TEXTE.verwaltung.dokumentarten.fremdbelegArt,
+      TEXTE.verwaltung.dokumentarten.ohneZahlungsdatenArt,
+      TEXTE.verwaltung.dokumentarten.kiFelder,
+      TEXTE.verwaltung.dokumentarten.kiHinweise,
+      TEXTE.verwaltung.dokumentarten.reihenfolge,
+    ]) {
+      const label = [...weitere().querySelectorAll('label')].find((l) => l.textContent?.includes(feld));
+      expect(label, feld).toBeDefined();
+    }
+    // Aufbewahrung, gesetzliche Pflicht und KI-Schalter bleiben ausserhalb
+    for (const feld of [
+      TEXTE.verwaltung.dokumentarten.aufbewahrungAb,
+      TEXTE.verwaltung.dokumentarten.gesetzlichePflicht,
+      TEXTE.verwaltung.dokumentarten.kiVorschlag,
+    ]) {
+      expect(weitere().textContent).not.toContain(feld);
+      expect(element.textContent).toContain(feld);
+    }
+
+    auswahl[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(weitere().open).toBe(true);
+    weitere().querySelector('summary')!.click();
+    expect(weitere().open).toBe(true);
+    weitere().open = false;
+    weitere().dispatchEvent(new Event('toggle'));
+    expect(weitere().open).toBe(true);
+  });
+
+  it('behält «Weitere» und den Fokus beim Eingeben und Leeren', async () => {
+    await starten();
+    document.body.appendChild(element);
+    element.querySelector<HTMLButtonElement>('.auswahl')!.click();
+    await fixture.whenStable();
+    const weitere = element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!;
+    weitere.querySelector('summary')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(weitere.open).toBe(true);
+    const feld = textbereich(TEXTE.verwaltung.dokumentarten.belegnummerMuster);
+    feld.focus();
+    feld.value = '^R-\\d+$';
+    feld.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    feld.value = '';
+    feld.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(weitere.open).toBe(true);
+    expect(document.activeElement).toBe(feld);
+    weitere.querySelector('summary')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(weitere.open).toBe(false);
+    element.remove();
+  });
+
+  it('öffnet «Weitere» für eine vom Standard abweichende Reihenfolge und setzt den Zustand beim Wechsel zurück', async () => {
+    const andere: Dokumentart = { ...ART, code: 'ANDERE', name: 'Andere', reihenfolge: 10 };
+    await starten(of(antwort(ART)), [], [ART, andere]);
+    const auswahl = [...element.querySelectorAll<HTMLButtonElement>('.auswahl')];
+    auswahl[1].click();
+    await fixture.whenStable();
+    const weitere = element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!;
+    expect(weitere.open).toBe(true);
+    weitere.querySelector('summary')!.click();
+    expect(weitere.open).toBe(true);
+    auswahl[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('.formular h3')!.textContent).toContain(ART.name);
+    expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(false);
+  });
+
+  it('öffnet «Weitere», wenn Neuladen dort einen Wert bringt', async () => {
+    await starten();
+    element.querySelector<HTMLButtonElement>('.auswahl')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(false);
+    dokumentartenService.apiV1DokumentartenGet.mockReturnValue(
+      of(antwort([{ ...ART, belegnummerMuster: ['^R-\\d+$'] }])),
+    );
+    (fixture.componentInstance as unknown as { neuLaden(): void }).neuLaden();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(true);
   });
 
   it('zeigt vorhandene required-Felder als nicht änderbare Pflicht an', async () => {

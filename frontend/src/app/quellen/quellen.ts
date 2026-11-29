@@ -84,6 +84,7 @@ export class QuellenSeite implements OnInit {
   protected readonly quellen = signal<readonly Registerquelle[] | null>(null);
   protected readonly laeufe = signal<Readonly<Record<string, LaufErgebnis>> | null>(null);
   protected readonly bearbeitung = signal<Bearbeitung | null>(null);
+  protected readonly geheimnisOffen = signal<string | null>(null);
   protected readonly neueQuelleOffen = signal(false);
   protected readonly formular = signal<QuellenFormular>({
     code: '',
@@ -203,6 +204,7 @@ export class QuellenSeite implements OnInit {
     this.quellenApi.apiV1QuellenCodeGeheimnisPut(quelle.code, anfrage).subscribe({
       next: () => {
         this.aktionLaeuft.set(null);
+        this.geheimnisOffen.set(null);
         this.meldung.set(this.texte.geheimnisGespeichert);
         this.laden();
       },

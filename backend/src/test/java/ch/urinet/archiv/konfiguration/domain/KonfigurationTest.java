@@ -225,6 +225,17 @@ class KonfigurationTest {
     }
 
     @Test
+    void zitiertemGruppenAusdruckFehltDieBenannteGruppe() {
+        var regel = new Konfiguration.DateinamenRegel(1, "^\\Q(?<nr>\\E(?<x>.+)$", "RECHNUNG",
+                Map.of("belegnummer", "nr"));
+        var konfiguration = new Konfiguration(1, einstellungen(),
+                List.of(art("RECHNUNG", "NORMAL", true, false)), List.of(), List.of(),
+                Konfiguration.KiTexte.LEER, List.of(regel));
+
+        assertThat(konfiguration.pruefen()).extracting(Konfiguration.Befund::code).contains("FELDER_UNGUELTIG");
+    }
+
+    @Test
     void nummeriertDateinamenRegelnInFesterReihenfolge() {
         var regelZwei = new Konfiguration.DateinamenRegel(2, "^zwei$", "RECHNUNG", Map.of("belegnummer", "nr"));
         var regelEins = new Konfiguration.DateinamenRegel(1, "^eins$", "RECHNUNG", Map.of("belegnummer", "nr"));

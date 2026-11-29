@@ -23,9 +23,17 @@
       <input id="wissen-lint-budget" name="lintBudgetTokens" type="number" min="1" step="1" [value]="werte.lintBudgetTokens ?? ''" />
     </div>
     <div class="feld">
-      <label for="wissen-lint-zeitplan">{{ texte.lintZeitplan }}</label>
-      <p class="gedaempft">{{ texte.zeitplanHinweis }}</p>
-      <input id="wissen-lint-zeitplan" class="mono" name="lintZeitplan" [value]="werte.lintZeitplan ?? ''" />
+      <span class="mit-info">
+        <label for="wissen-lint-zeitplan">{{ texte.lintZeitplan }}</label>
+        <app-info [text]="texte.zeitplanHinweis" [zu]="texte.lintZeitplan" kennung="wissen-lint-zeitplan-hinweis" />
+      </span>
+      <input
+        id="wissen-lint-zeitplan"
+        class="mono"
+        name="lintZeitplan"
+        aria-describedby="wissen-lint-zeitplan-hinweis"
+        [value]="werte.lintZeitplan ?? ''"
+      />
     </div>
     @if (bestaetigung().length) {
       <div class="hinweis" role="alert">

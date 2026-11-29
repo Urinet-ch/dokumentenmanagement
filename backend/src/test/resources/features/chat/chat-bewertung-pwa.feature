@@ -12,6 +12,8 @@ Funktionalität: Chat-Antworten in der PWA bewerten
     Und ich mich anmelde
     Und ich das Gespräch «Wissen zur Probe» öffne
     Dann sind die Sterne und der Datenschutzhinweis sichtbar
+    # Req 15.9, präzisiert 29.11.2026 (Entscheid Fabian): der Hinweis einmal je Seite, über der ersten Bewertung
+    Und steht der Datenschutzhinweis genau einmal auf der Seite, über der ersten Bewertung
     Wenn ich die erste Antwort mit zwei Sternen per Tastatur bewerte
     Und ich den Grund «Antwort falsch» und einen Freitext angebe und die Bewertung speichere
     Dann hat die Bewertung keinen axe-Befund und keinen horizontalen Überlauf

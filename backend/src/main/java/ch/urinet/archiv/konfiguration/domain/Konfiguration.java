@@ -234,17 +234,17 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             }
             Set<String> gruppen;
             try {
-                Pattern.compile(regel.muster(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-                gruppen = benannteGruppen(regel.muster());
+                gruppen = Pattern.compile(regel.muster(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                        .namedGroups().keySet();
             } catch (java.util.regex.PatternSyntaxException e) {
                 befunde.add(new Befund(pfad + ".muster", "MUSTER_UNGUELTIG",
                         "Das Muster der Dateinamen-Regel ist ungültig."));
                 continue;
             }
             Art art = regel.art() == null ? null : artenNachCode.get(regel.art());
-            if (art == null || !art.aktiv()) {
+            if (art == null) {
                 befunde.add(new Befund(pfad + ".art", "ART_UNGUELTIG",
-                        "Die Dokumentart der Dateinamen-Regel fehlt oder ist inaktiv."));
+                        "Die Dokumentart der Dateinamen-Regel fehlt."));
             }
             if (regel.felder().isEmpty() || regel.felder().entrySet().stream().anyMatch(e ->
                     !Set.of("belegnummer", "periode", "partner", "person").contains(e.getKey())
@@ -253,32 +253,6 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                         "Jedes Dateinamen-Feld muss auf eine benannte Gruppe des Musters verweisen."));
             }
         }
-    }
-
-    private static Set<String> benannteGruppen(String muster) {
-        Set<String> gruppen = new HashSet<>();
-        boolean escaped = false;
-        boolean zeichenklasse = false;
-        for (int i = 0; i < muster.length(); i++) {
-            char zeichen = muster.charAt(i);
-            if (escaped) {
-                escaped = false;
-            } else if (zeichen == '\\') {
-                escaped = true;
-            } else if (zeichen == '[') {
-                zeichenklasse = true;
-            } else if (zeichen == ']') {
-                zeichenklasse = false;
-            } else if (!zeichenklasse && muster.startsWith("(?<", i)
-                    && i + 3 < muster.length() && muster.charAt(i + 3) != '=' && muster.charAt(i + 3) != '!') {
-                int ende = muster.indexOf('>', i + 3);
-                if (ende > i + 3) {
-                    gruppen.add(muster.substring(i + 3, ende));
-                    i = ende;
-                }
-            }
-        }
-        return gruppen;
     }
 
     private void regelnPruefen(List<Befund> befunde, Map<String, Art> artenNachCode) {

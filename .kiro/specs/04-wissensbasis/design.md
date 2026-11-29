@@ -1593,7 +1593,7 @@ Die Dokumentart `WISSENSQUELLE` wird entfernt (Entscheid Fabian 21.11.2026) und 
 - **Umsetzung (Aufgabe 17.2, 23.11.2026):** Die Dokumentansicht und die Liste verwenden `GET /wissen/quellen` für Kennzeichen,
   Markierungszeitpunkt und letzten Ingest-Status; Markieren und Entfernen verwenden die bestehenden Dokument-Endpunkte. A16 wird
   zusätzlich im Frontend-Rechtemodell abgebildet. Die Liste zeigt Statuswerte als Text und lässt den Tabellenrahmen auf schmalen
-  Bildschirmen selbst scrollen. Die Schaltfläche verwendet den Wortlaut «Als Wissensquelle verwenden» aus Requirement 20.1.
+  Bildschirmen selbst scrollen. Die Aktion verwendet den Wortlaut «Als Wissensquelle verwenden» aus Requirement 20.1.
   Requirements bleiben unverändert. Die Hilfe enthält einen A16-Unterabschnitt; die Oberfläche ändert weder Dokumentart noch Dateien.
 - **Umsetzung (Aufgabe 17.3, 23.11.2026):** `@req-20.11` verknüpft die Cucumber-Nachweise für Mandantentrennung, `PERSONAL` und
   A16. Der Markierungsfall prüft, dass der einzelne `WISSEN_INGEST`-Auftrag dem Mandanten der Quelle zugeordnet ist und die Quelle
