@@ -5,6 +5,11 @@
   min-width: 0;
 }
 
+.einstellungsinhalt:not([hidden]) {
+  display: grid;
+  gap: 1.5rem;
+}
+
 .karten {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));

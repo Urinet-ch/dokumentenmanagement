@@ -62,6 +62,25 @@ Then('sind die Einstellungen ohne Überlauf und axe-Befund sichtbar', async func
   }
 });
 
+Then('Beschreibung und Verlauf der Einstellungen sind über ihre Bedienelemente erreichbar', async function () {
+  const eingabe = this.seite.getByLabel('Neuer Wert: Chat-Aufbewahrung');
+  const info = this.seite.getByRole('button', { name: 'Hinweis zu «Chat-Aufbewahrung»' });
+  const beschreibung = this.seite.locator('[id="hilfe-chat.aufbewahrungMonate"]');
+  await beschreibung.waitFor({ state: 'hidden', timeout: 5000 });
+  await info.focus();
+  await beschreibung.waitFor({ state: 'visible', timeout: 5000 });
+  assert.equal(await beschreibung.textContent(), 'Aufbewahrung der Chatnachrichten');
+  assert.match(await eingabe.getAttribute('aria-describedby'), /hilfe-chat\.aufbewahrungMonate/);
+  await this.seite.keyboard.press('Escape');
+  await beschreibung.waitFor({ state: 'hidden', timeout: 5000 });
+  await eingabe.fill('6');
+  await this.seite.getByRole('button', { name: 'Verlauf der Einstellungen' }).click();
+  await this.seite.getByRole('heading', { name: 'Verlauf der Einstellungen' }).waitFor();
+  assert.equal(await eingabe.isVisible(), false);
+  await this.seite.getByRole('button', { name: 'Einstellungen', exact: true }).click();
+  assert.equal(await eingabe.inputValue(), '6');
+});
+
 When('ich die Chat-Aufbewahrung prüfe und bestätige', async function () {
   await this.seite.getByLabel('Neuer Wert: Chat-Aufbewahrung').fill('6');
   await this.seite.getByRole('button', { name: 'Änderungen prüfen' }).click();
