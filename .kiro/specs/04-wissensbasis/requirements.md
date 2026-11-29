@@ -349,7 +349,8 @@ Entschieden von Fabian am 18.11.2026 (verbindlich): (1) Ein lokales Modell darf 
 29. Abnahme: Die Tests SOLLEN nachweisen: ein gültiges Paket ergibt einen Entwurf `IMPORT` mit richtigen Aktionen `NEU`, `AENDERN` und «unverändert»; Paket zweimal → HTTP 409 mit der ID des Entwurfs; unbekannte `sha256` → `QUELLE_UNBEKANNT`, nach Hochladen der Quelle und «Prüfung wiederholen» ohne Befund; Quelle `PERSONAL` → `QUELLE_PERSONAL`; erfundener Auszug → `AUSZUG_NICHT_GEFUNDEN`; fehlender Auszug → `AUSZUG_FEHLT`; Prüfsumme eines Dokuments eines anderen Mandanten → `QUELLE_UNBEKANNT`; Paket mit tieferer Stufe als die Quelle → Stufe der Quelle; Zip-Slip, Symlink, Zip-Bombe, doppelte Namen, Entpackgrösse, unbekannte Dateitypen, YAML mit Tag, Anker und Alias, Rohhtml und externer Link → abgelehnt bzw. Befund; `mitarbeiter` und `treuhaender` → 403; API-Token → 403; `erzeugt_mit: cloud` mit `kontext_stufe: INTERN` → abgelehnt; ein Export einer Instanz mit Profil `lokal` ist importierbar; das Prüfwerkzeug und der Import kommen auf allen Beispielpaketen zum selben Ergebnis (Gleichheitstest); die Logs enthalten keine Inhalte. Zusätzlich SOLL der Isolationstest (11.5) den Import umfassen.
 
 ### Requirement 20: Wissensquelle als Markierung statt als Dokumentart (ohne Konzept-ID, Entscheid Fabian 21.11.2026)
-**User Story:** Als Inhaber möchte ich ein bereits archiviertes Dokument mit einem Knopf als Wissensquelle verwenden können,
+**User Story:** Als Inhaber möchte ich ein bereits archiviertes Dokument mit einer Aktion als Wissensquelle verwenden können
+(geändert 29.11.2026, Entscheid Fabian),
 ohne seine Dokumentart zu ändern, damit eine Rechnung, ein Vertrag oder eine Fachunterlage Quelle der Wissensbasis sein kann und
 ihre Aufbewahrung, ihr Export und ihre Sperren unverändert bleiben.
 
