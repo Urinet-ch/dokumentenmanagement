@@ -51,7 +51,7 @@ Die Bereichs-PRs bauen auf #788 auf.
 | Erfassen, Dateien | Einleitung, Ablagefläche, Liste, Haken «als ein Dokument» mit Hinweis | unverändert | Haken und Hinweis verlangt Spec 01, 3.5; die Einleitung ist ein Satz | – |
 | Erfassen, Handy | Kamera, Warteschlange mit Zählern und Zusatz «wird auch offline gehalten», Rückfrage zu fremden Aufnahmen | unverändert | Zähler, «wartet», «Nicht hochgeladen» und die Rückfrage sind Pflicht (Spec 01, 4.4, 4.10, 4.11); der Zusatz ist vier Wörter lang, ein Info-Symbol dafür vereinfacht nichts | – |
 | Suche | Suchfeld mit Hinweis, Umschalter «Volltext» mit zwei Sätzen, 11 Filter (unter 960 px eingeklappt) mit zwei Formathinweisen, Karte «Wissen», Treffer | vier Hilfetexte hinter das Info-Symbol; Hinweise aus den `<label>` nehmen | Die Hinweise erklären nur Umfang und Format (Spec 01, 14.1, 14.7 verlangen das Verhalten, nicht den Satz). «Nur im Volltext gesucht», «Die besten Treffer», Auszug und Vertraulichkeit bleiben (Spec 02, 2.7; Spec 01, 14.4, 14.5) | Suche |
-| Dokument | Kopf mit Status und bis zu 3 Aktionen, Vorschau mit Download-Hinweis, Metadaten, Aufbewahrung, Versionen mit Hinweis, Wissen | Download- und Versionenhinweis hinter das Info-Symbol; im Bearbeiten-Formular der Tags-Hinweis | Aufbewahrung, Sperre, Frist-Warnung und Regelwarnungen sind Rechtsstatus (Spec 01, 9.8; Spec 05, 5.2). Die Wissensquelle-Knöpfe bleiben (Spec 04, 20.1) | Dokument |
+| Dokument | Kopf mit Status und bis zu 3 Aktionen, Vorschau mit Download-Hinweis, Metadaten, Aufbewahrung, Versionen mit Hinweis, Wissen | Download- und Versionenhinweis hinter das Info-Symbol; im Bearbeiten-Formular der Tags-Hinweis; Wissensquelle-Aktion im Menü «Weitere» | Aufbewahrung, Sperre, Frist-Warnung und Regelwarnungen sind Rechtsstatus (Spec 01, 9.8; Spec 05, 5.2). Die Wissensquelle-Aktion bleibt erhalten (Spec 04, 20.1; Entscheid Fabian 29.11.2026) | Dokument |
 | Chat | Einleitung, Gesprächsliste, Modus-Segment, Verlauf mit Quellen und Bewertung, Eingabe mit Tastenhinweis | Tastenhinweis hinter das Info-Symbol | Quellen, Modus und Bewertung sind Pflicht (Spec 02, 4.1, 15.1; Spec 04, 21.4). Der Datenschutzsatz der Bewertung bleibt (Spec 02, 15.9) | Chat |
 | Chat-Auswertung | Filter, Kennzahlen, Verteilung, schlechte Antworten, Export mit Schwärzungshinweis | unverändert | Schwärzung, Klartext-Warnung und Step-up sind Pflicht (Spec 02, 15.7, 15.8) | – |
 | Trennblätter | Einleitung, Tabelle der Arten mit Hinweis, Ordner-Deckblätter mit Hinweis, Summenhinweis, Druckhinweis | Hinweise zu Trennblättern, Ordnern und Summe hinter das Info-Symbol; Einleitung ohne die Doppelung | Spec 09, 6.3 verlangt den Farbpapier-Hinweis im PDF, nicht auf der Seite; kein Szenario prüft die Texte. Der Druckhinweis bleibt sichtbar (wie gedruckt wird, entscheidet über die Erkennung) | Bestand |
@@ -62,7 +62,7 @@ Die Bereichs-PRs bauen auf #788 auf.
 | --- | --- | --- | --- | --- |
 | Kontakte, Liste | Einleitung, Suche mit Hinweis, Segment, Filter (eingeklappt), Tabelle mit 6 Spalten | Suchhinweis hinter das Info-Symbol, ebenso der Hinweis zur Zielsuche im Dialog «Zusammenführen» | Segment und Filter verlangt Spec 01, 17.2; Kennzeichen und Herkunft 17.3 | Kontakte und Benutzer |
 | Kontakt, Detail | Stammdaten, höchstens 3 Aktionen, Dokumente, Dialoge | unverändert; kein Menü | Drei Aktionen brauchen kein Menü; die Dialogtexte sind Pflicht (Spec 01, 17.8, 17.9, 17.17) | – |
-| Wissen, Übersicht | Einleitung, Filter, Karte «Wissensquellen» zwischen Filter und Treffern, Seitenliste | Segment «Seiten / Wissensquellen» | Die Liste der Wissensquellen verlangt Spec 04, 20.10 in der Wissensbasis; ein Segment erfüllt das. Die Einleitung der Karte bleibt sichtbar: Ein Test verlangt, dass die Karte ohne Recht A16 keinen Knopf enthält (Regel 7) | später |
+| Wissen, Übersicht | Einleitung, Filter, Karte «Wissensquellen» zwischen Filter und Treffern, Seitenliste | unverändert; Segment «Seiten / Wissensquellen» abgelehnt (Entscheid Fabian 29.11.2026) | Die Liste der Wissensquellen verlangt Spec 04, 20.10 in der Wissensbasis. Die Einleitung der Karte bleibt sichtbar: Ein Test verlangt, dass die Karte ohne Recht A16 keinen Knopf enthält (Regel 7) | – |
 | Wissen, Seite | Angaben, Text, Verweise, Versionen | unverändert | Alle Angaben zählt Spec 04, 16.2 auf | – |
 | Wissensentwürfe | je Änderung sechs Abschnitte, auch leere («Keine») | siehe «Noch offen» | Spec 04, 16.3 verlangt alle Teile je Änderung | – |
 | Wissen, Import und Einstellungen | Cloud-Hinweis, Budgets, Zeitplan mit Formathinweis, Export | Formathinweis zum Zeitplan hinter das Info-Symbol | Der Cloud-Hinweis ist Pflicht und steht vor dem Exportknopf (Spec 04, 19.24, 19.25, 19.28); «Leer lassen für den konfigurierten Startwert.» gilt für alle Felder und bleibt | Wissen |
@@ -74,11 +74,11 @@ Die Bereichs-PRs bauen auf #788 auf.
 | Seite | Ist | Vorschlag | Begründung | PR |
 | --- | --- | --- | --- | --- |
 | Dokumentarten | eine Seite mit fünf Abschnitten untereinander (Dokumentarten, Klassifikationen, Regeln, Versionen, Konfigurationsdatei) und Sprungmarken; Formular der Dokumentart mit rund 25 Feldern und 5 Formathinweisen | Segment statt Sprungmarken: ein Abschnitt sichtbar; Formathinweise und Abschnittseinleitungen hinter das Info-Symbol | Grösster Gewinn: Die Seite schrumpft von fünf Bildschirmen auf einen. Aufbewahrung, «GeBüV» und der Hinweis zu freien Gruppen bleiben (Spec 05, 7.3; design «Gruppen») | Dokumentarten |
-| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | siehe «Noch offen» | Werte, Grenzen und «Wirksam ab» verlangt Spec 06, 8.7; «je Feld Hilfetext» steht im Design | – |
+| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | Beschreibung je Wert hinter das Info-Symbol; Segment «Einstellungen / Verlauf» (Entscheid Fabian 29.11.2026) | Werte, Grenzen und «Wirksam ab» bleiben sichtbar (Spec 06, 8.7); Spec 06 (Design) nennt den Hilfetext im Info-Baustein | Einstellungen (#804) |
 | Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis hinter das Info-Symbol; Rest siehe «Noch offen» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4). Der Profilhinweis bleibt sichtbar: Er nennt eine Folge des Speicherns (Bestätigung an die neue, Nachricht an die alte Adresse) | Kontakte und Benutzer |
-| API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | unverändert | Warnhinweise sind Pflicht (Spec 01, design «API-Tokens»); ein Zeilenmenü ändert den Bedienweg zweier Szenarien am echten Archiv | später |
-| Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | Segment «Einträge / Benutzerverzeichnis» | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | später |
-| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | Bestand |
+| API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | «Ablaufdatum ändern» und «Widerrufen» im Zeilenmenü (Entscheid Fabian 29.11.2026) | Warnhinweise bleiben sichtbar (Spec 01, design «API-Tokens»); die zwei Szenarien öffnen das Menü, die Rechte-Negativprüfung verlangt, dass Menü und Einträge fehlen | API-Tokens (#805) |
+| Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | unverändert; Segment «Einträge / Benutzerverzeichnis» abgelehnt (Entscheid Fabian 29.11.2026) | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | – |
+| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol; Geheimnisfeld erst nach «Geheimnis ändern …» (Entscheid Fabian 29.11.2026) | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8); «Bearbeiten» und die Laufknöpfe bleiben sichtbar (Rechte-Szenario) | Bestand, Quellen (#807) |
 | Mein Konto | sechs Karten, je mit Erklärsatz | Erklärsätze zu Darstellung und Hilfe hinter das Info-Symbol | Der Satz zu den Angaben, der Offline-Hinweis, die Zahl der Aufnahmen und die Rückfrage sind Pflicht (Spec 06, 11.3, 11.4, 11.8, 11.9); alle Abschnitte bleiben nebeneinander (11.11). «Anmeldung und Sicherheit» bleibt unverändert: Die Karte enthält offline nur die vier deaktivierten Einstiege (Prüfungen zu 11.4), und der Satz kündigt den neuen Tab an | Mein Konto |
 
 ## Entscheide Fabian (29.11.2026)
@@ -93,30 +93,39 @@ Umgesetzt in den Bereichs-PRs, mit Anpassung der Anforderung, wo nötig:
 3. **Dokument (#793):** Die Aktion zur Wissensquelle steht im Menü «Weitere» neben «Metadaten bearbeiten».
    Spec 04, 20.1: «eine Aktion» statt «einen Knopf».
 4. **Chat (#795):** Der Datenschutzsatz der Bewertung erscheint einmal je Seite, über der ersten Bewertung.
-   Spec 02, 15.9 präzisiert.
+   Spec 02, 15.9 geändert.
+
+Technischer Hinweis aus dem Zweitreview zu #793: Das Menü «Weitere» schliesst bei Fokusverlust; auf Safari und iOS kann
+ein Tippen daneben ohne Fokuswechsel es offen lassen. Ein `pointerdown`-Listener ausserhalb wurde als mögliche
+Verbesserung genannt und ist nicht Teil dieses Dokumentationsnachtrags.
 
 ## Noch offen
 
 Diese Vorschläge berühren eine Anforderung oder den Bedienweg eines Szenarios und sind nicht umgesetzt.
+Abgelehnte Vorschläge sind als solche gekennzeichnet.
 
 1. **Einstellungen: Beschreibung je Wert hinter das Info-Symbol, Verlauf als eigenes Segment.** Spec 06 (Design)
    nennt «je Feld Hilfetext»; ob ein Tooltip dafür genügt, ist ein Entscheid. Vorschlag: Beschreibung in den
    Tooltip, Werte und Grenzen sichtbar, «Einstellungen / Verlauf» als Segment.
-2. **Benutzer: Einladeformular einklappen, Segment «Benutzer / Offene Anträge / Rollen und Rechte», Aktionen im
-   Detail als Menü.** Ändert den Bedienweg mehrerer Szenarien (Spec 06, 4.11, 8.6, 8.7). Vorschlag: Knopf «Benutzer
-   einladen» im Seitenkopf; Anträge bleiben mit Zähler sichtbar.
-3. **Wissensentwürfe: leere Abschnitte je Änderung weglassen.** Spec 04, 16.3 verlangt alle Teile «je Änderung».
+   Umgesetzt in #804 (Entscheid Fabian 29.11.2026).
+2. **Benutzer: Einladeformular einklappen und Segment «Benutzer / Offene Anträge / Rollen und Rechte».**
+   Abgelehnt (Entscheid Fabian 29.11.2026). Aktionen im Detail als Menü bleiben ein offener Vorschlag;
+   er ändert den Bedienweg mehrerer Szenarien (Spec 06, 4.11, 8.6, 8.7).
+3. **Wissensentwürfe: leere Abschnitte je Änderung weglassen.** Abgelehnt (Entscheid Fabian 29.11.2026).
+   Spec 04, 16.3 verlangt alle Teile «je Änderung».
    Vorschlag: Abschnitte ohne Inhalt als eine Zeile «Keine Befunde, Hinweise oder Widersprüche».
 4. **Quellen: «Bearbeiten», Geheimnis und echten Lauf in ein Menü «Weitere».** Das Szenario zu den Rechten prüft
    die Knöpfe ohne Klick; ein Menü würde die Negativprüfung falsch grün machen. Vorschlag: nur das Geheimnisfeld
    erst nach «Geheimnis ändern …» zeigen. Entscheid Fabian 29.11.2026: umgesetzt in #807; «Bearbeiten» und
    «Echten Lauf starten» bleiben sichtbar.
 5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
+   Umgesetzt in #805 (Entscheid Fabian 29.11.2026).
 6. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
    sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie. Entscheid Fabian 29.11.2026:
    Kontakte, Importe und Jahresexport in #810; Chat in #795.
+7. **Wissen: Segment «Seiten / Wissensquellen».** Abgelehnt (Entscheid Fabian 29.11.2026).
+8. **Zugriffsprotokoll: Segment «Einträge / Benutzerverzeichnis».** Abgelehnt (Entscheid Fabian 29.11.2026).
 
 ## Noch nicht umgesetzt («später»)
 
-Eingangskorb (Hilfetext der Partnersuche, nach #777). Dazu die Segmente «Seiten / Wissensquellen» (Wissen) und
-«Einträge / Benutzerverzeichnis» (Zugriffsprotokoll): Sie brauchen angepasste Schritte wie bei «UI Dokumentarten».
+Eingangskorb: Hilfetext der Partnersuche nach #777.
