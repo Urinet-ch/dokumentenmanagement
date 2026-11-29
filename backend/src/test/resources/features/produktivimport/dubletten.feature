@@ -11,6 +11,7 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Wenn der Generator legt beide Dublettenkandidaten ab
     Und der Worker die Generator-Aufträge abarbeitet
     Dann wird ein sicherer Dublettentreffer mit Hauptfassungswechsel vorgeschlagen
+    Und sind Alias und Dublettenentscheid vom anderen Mandanten getrennt
     Und weist das Archiv unerlaubte A7- und A9-Entscheide ab
     Und zeigt das Archiv unsichtbare Dubletten ohne Gegenstück-ID
     Und verweigert das Archiv die Bestätigung mit DUBLETTE_OFFEN

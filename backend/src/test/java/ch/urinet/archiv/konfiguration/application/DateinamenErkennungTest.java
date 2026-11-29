@@ -1,13 +1,16 @@
 package ch.urinet.archiv.konfiguration.application;
 
+import ch.urinet.archiv.gemeinsam.domain.RegexZeitgrenze;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 
 class DateinamenErkennungTest {
 
@@ -43,5 +46,46 @@ class DateinamenErkennungTest {
                         List.of()), Duration.ofMillis(100));
 
         assertThat(erkennung.erkennen("synthetisch.pdf")).isEmpty();
+    }
+
+    @Test
+    void ueberspringtInaktiveArtUndFehlendeGruppe() {
+        var inaktiv = art("INAKTIV", false);
+        var aktiv = art("AKTIV", true);
+        var konfiguration = konfiguration(List.of(inaktiv, aktiv), List.of(
+                new Konfiguration.DateinamenRegel(1, "^(?<nr>.+)$", inaktiv.code(), Map.of("belegnummer", "nr")),
+                new Konfiguration.DateinamenRegel(2, "^(?<x>.+)$", aktiv.code(), Map.of("belegnummer", "nr")),
+                new Konfiguration.DateinamenRegel(3, "^(?<nr>.+)$", aktiv.code(), Map.of("belegnummer", "nr"))));
+
+        var treffer = new DateinamenErkennung(() -> konfiguration, Duration.ofMillis(100)).erkennen("synthetisch");
+        assertThat(treffer).isPresent();
+        assertThat(treffer.orElseThrow().regelNr()).isEqualTo(3);
+    }
+
+    @Test
+    void ueberspringtRegelNachZeitgrenzeUndPrueftNaechste() {
+        var aktiv = art("AKTIV", true);
+        String text = "a".repeat(998) + "!";
+        Duration grenze = Duration.ofMillis(1);
+        String langsam = "^(a+)+$";
+        assertThat(RegexZeitgrenze.pruefen(Pattern.compile(langsam), text, grenze, List.of()).abgebrochen()).isTrue();
+        var konfiguration = konfiguration(List.of(aktiv), List.of(
+                new Konfiguration.DateinamenRegel(1, langsam, aktiv.code(), Map.of("belegnummer", "nr")),
+                new Konfiguration.DateinamenRegel(2, "^(?<nr>a+!)$", aktiv.code(), Map.of("belegnummer", "nr"))));
+        var erkennung = new DateinamenErkennung(() -> konfiguration, grenze);
+
+        assertTimeout(Duration.ofSeconds(1), () ->
+                assertThat(erkennung.erkennen(text)).get().extracting(DateinamenTreffer::regelNr).isEqualTo(2));
+    }
+
+    private static Konfiguration.Art art(String code, boolean aktiv) {
+        return new Konfiguration.Art(code, code, null, List.of("finanz"), List.of("titel"),
+                Konfiguration.OHNE_ZUSATZ, "NORMAL", new Konfiguration.Aufbewahrung(null, null), false, aktiv,
+                false, List.of(), null, null, true, List.of(), null, 0);
+    }
+
+    private static Konfiguration konfiguration(List<Konfiguration.Art> arten, List<Konfiguration.DateinamenRegel> regeln) {
+        return new Konfiguration(1, new Konfiguration.Einstellungen("12-31", new Konfiguration.Kennungen(null, List.of())),
+                arten, List.of(), List.of(), Konfiguration.KiTexte.LEER, regeln);
     }
 }

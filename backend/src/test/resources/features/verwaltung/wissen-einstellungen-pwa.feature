@@ -11,7 +11,13 @@ Funktionalität: Wissenseinstellungen in der PWA
     Wenn ich die Seite «/wissensbasis/einstellungen» öffne
     Und ich mich anmelde
     Dann sind die Wissenseinstellungen ohne Überlauf und axe-Befund sichtbar
-    Wenn ich ein erhöhtes Wissensbudget bestätige
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und beschreibt der Info-Hinweis «Ein Wochentag und eine volle Stunde, zum Beispiel «0 0 4 ? * SUN» für Sonntag um 04:00 Uhr.» das Feld «Zeitplan für Lint»
+    Wenn ich das Info-Symbol zu «Zeitplan für Lint» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Ein Wochentag und eine volle Stunde, zum Beispiel «0 0 4 ? * SUN» für Sonntag um 04:00 Uhr.»
+    Und sind die Wissenseinstellungen ohne Überlauf und axe-Befund sichtbar
+    Wenn ich den Info-Hinweis mit Escape schliesse
+    Und ich ein erhöhtes Wissensbudget bestätige
     Dann wird vor dem Speichern eine erneute Anmeldung verlangt
 
     Beispiele:

@@ -26,6 +26,9 @@ public interface DublettenRepository {
                     String entschiedenVon, DubletteAktion aktion, String grund, Instant zeit) {
     }
 
+    record Beziehung(UUID vonId, UUID zuId, String typ) {
+    }
+
     Optional<Dokument> dokument(UUID id);
 
     Optional<Dokument> hauptfassung(UUID id);
@@ -47,6 +50,8 @@ public interface DublettenRepository {
     boolean sichereDubletteOffen(UUID dokumentId);
 
     List<Dublette> offeneFuerDokument(UUID dokumentId);
+
+    List<Beziehung> beziehungen(UUID dokumentId);
 
     Optional<Dublette> dublette(UUID id);
 

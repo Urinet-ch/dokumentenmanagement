@@ -20,6 +20,12 @@ Funktionalität: Chat in der PWA
     Und ich mich anmelde
     Dann sehe ich keine letzten Gespräche
     Und sehe ich die leere Chat-Aufforderung
+    # Der Tastenhinweis steht hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und beschreibt der Info-Hinweis «Enter sendet, Umschalt+Enter beginnt eine neue Zeile.» das Feld «Frage»
+    Und ist der Info-Hinweis «Enter sendet, Umschalt+Enter beginnt eine neue Zeile.» verborgen
+    Wenn ich das Info-Symbol zu «Frage» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Enter sendet, Umschalt+Enter beginnt eine neue Zeile.»
+    Und lässt sich die Seite nicht waagrecht scrollen
 
   @req-6.1 @req-6.2 @req-6.3
   Szenariogrundriss: Frage stellen, Antwort fortlaufend mit Hinweis und Quellen (<breite> px)
