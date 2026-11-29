@@ -345,6 +345,10 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - `MailErfassen.erfassenGmail` verwendet `mail_eingang` für gemeinsame Message-ID-Deduplizierung mit dem normalen
 E-Mail-Eingang. Anhänge gehen einzeln über `DokumentErfassen`, kleine Bilder werden im Quelllauf übersprungen;
 Korrespondenz ohne Anhang ist optional.
+- Der Trockenlauf prüft jede Datei mit denselben Grössen-, Typ-, Struktur- und Prüfsummenregeln wie die Erfassung,
+  zählt Anhänge einzeln und berücksichtigt bereits bekannte Message-IDs sowie Dubletten im selben Lauf. Er legt keine
+  Dokumente oder Ablehnungen an und speichert keinen Cursor; bei gleichzeitigem Archivzugang können sich die
+  tatsächlichen Ergebnisse danach ändern.
 - Der Gmail-Fortschritt liegt je Quelle und Label in `gmail_label_fortschritt`: Label, UIDVALIDITY und höchste erfolgreich verarbeitete
   UID. Jeder Lauf sucht weiterhin ab dem konfigurierten Startdatum, filtert aber bereits verarbeitete UIDs heraus und
   speichert den Cursor nach jeder erfolgreich verbuchten Nachricht. Ändert Gmail die UIDVALIDITY, wird der Cursor auf

@@ -3,6 +3,8 @@ package ch.urinet.archiv.importe.application.quelle;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfiguration;
 import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
+import ch.urinet.archiv.integration.application.mail.MailErfassen;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
@@ -22,6 +24,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,7 +40,7 @@ class GmailImportHandlerTest {
         PostfachPort postfach = new PostfachStub((zugang, passwort, label, seit, max, verarbeiter) -> {
             throw new PostfachNichtErreichbar("Anmeldung", new IllegalArgumentException(PASSWORT));
         });
-        GmailImportHandler handler = new GmailImportHandler(quellen, new GmailNachrichtVerarbeiten(null, null),
+        GmailImportHandler handler = new GmailImportHandler(quellen, trockenNachrichten(),
                 postfach);
 
         try (LogMitschnitt log = LogMitschnitt.starten()) {
@@ -61,7 +64,7 @@ class GmailImportHandlerTest {
             }
             throw new PostfachNichtErreichbar("Verbindung", new IllegalStateException("unterbrochen"));
         });
-        GmailImportHandler handler = new GmailImportHandler(quellen, new GmailNachrichtVerarbeiten(null, null),
+        GmailImportHandler handler = new GmailImportHandler(quellen, trockenNachrichten(),
                 postfach);
 
         handler.ausfuehren(auftrag(true));
@@ -96,7 +99,7 @@ class GmailImportHandlerTest {
             }
             return new PostfachPort.Abruf(1, 0);
         });
-        GmailImportHandler handler = new GmailImportHandler(quellen, new GmailNachrichtVerarbeiten(null, null),
+        GmailImportHandler handler = new GmailImportHandler(quellen, trockenNachrichten(),
                 postfach);
 
         handler.ausfuehren(auftrag(true));
@@ -106,6 +109,51 @@ class GmailImportHandlerTest {
                 + "Bitte die Nachricht im Gmail-Label prüfen.");
         assertThat(quellen.fortschritt).isEmpty();
         assertThat(quellen.abgebrochen).isFalse();
+    }
+
+    @Test
+    void trockenlaufZaehltAlleErgebnisseProAnhangAuchBeiAbbruch() {
+        TestQuellen quellen = new TestQuellen(LaufArt.TROCKEN);
+        PostfachPort postfach = new PostfachStub((zugang, passwort, label, seit, max, verarbeiter) -> {
+            try {
+                verarbeiter.verarbeiten(new PostfachPort.Nachricht("<synthetic@example.invalid>", Optional.empty(),
+                        Optional.empty(), Optional.empty(), Path.of("synthetisch.eml"),
+                        List.of(new PostfachPort.Anhang(Path.of("a.pdf"), Optional.empty()),
+                                new PostfachPort.Anhang(Path.of("b.pdf"), Optional.empty()),
+                                new PostfachPort.Anhang(Path.of("c.bin"), Optional.empty())), ""));
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            throw new PostfachNichtErreichbar("Verbindung", new IllegalStateException("unterbrochen"));
+        });
+        GmailNachrichtVerarbeiten pruefung = new GmailNachrichtVerarbeiten(null, null) {
+            @Override
+            public MailErfassen.GmailTrockenErgebnis trockenPruefen(MandantCode mandant,
+                    PostfachPort.Nachricht nachricht, boolean ohneAnhang, Set<String> ids, Set<String> hashes) {
+                return new MailErfassen.GmailTrockenErgebnis(1, 1, 0, List.of(Fehlercode.DATEITYP_UNBEKANNT));
+            }
+        };
+        new GmailImportHandler(quellen, pruefung, postfach).ausfuehren(auftrag(true));
+
+        assertThat(quellen.zaehler).contains(new Zaehler(3, 1, 1, 0, 0, 1));
+        assertThat(quellen.meldungen).anyMatch(m -> m.contains("DATEITYP_UNBEKANNT"));
+        assertThat(quellen.abgebrochen).isTrue();
+        assertThat(quellen.fortschritt).isEmpty();
+    }
+
+    private static GmailNachrichtVerarbeiten trockenNachrichten() {
+        return new GmailNachrichtVerarbeiten(null, null) {
+            @Override
+            public MailErfassen.GmailTrockenErgebnis trockenPruefen(MandantCode mandant,
+                    PostfachPort.Nachricht nachricht, boolean ohneAnhang, Set<String> ids, Set<String> hashes) {
+                return new MailErfassen.GmailTrockenErgebnis(0, 0, 1, List.of());
+            }
+
+            @Override
+            public boolean bekannt(MandantCode mandant, String messageId) {
+                return false;
+            }
+        };
     }
 
     private static Auftrag auftrag(boolean trocken) {

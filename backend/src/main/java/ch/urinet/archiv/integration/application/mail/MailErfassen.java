@@ -29,6 +29,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -180,16 +181,9 @@ public class MailErfassen {
         } else {
             for (int position = 0; position < nachricht.anhaenge().size(); position++) {
                 Anhang anhang = nachricht.anhaenge().get(position);
-                Optional<Dateityp> typ = typerkennung.erkennen(anhang.datei());
-                if (typ.isPresent() && typ.get() != Dateityp.PDF) {
-                    try {
-                        if (Files.size(anhang.datei()) < 20 * 1024) {
-                            uebersprungen++;
-                            continue;
-                        }
-                    } catch (IOException e) {
-                        throw new UncheckedIOException("Gmail-Anhang nicht lesbar", e);
-                    }
+                if (kleinesBild(anhang)) {
+                    uebersprungen++;
+                    continue;
                 }
                 seiten.add(new UploadAnfrage.Seite(anhang.datei(), name(anhang), Optional.empty()));
                 positionen.add(position + 1);
@@ -225,6 +219,88 @@ public class MailErfassen {
     }
 
     @Transactional
+    public GmailTrockenErgebnis gmailTrockenPruefen(MandantCode mandant, Nachricht nachricht, boolean ohneAnhang,
+                                                     Set<String> messageIds, Set<String> pruefsummen) {
+        String id = gmailMessageId(nachricht);
+        int gefunden = Math.max(1, nachricht.anhaenge().size());
+        if (messageIds.contains(id) || register.status(mandant, id).isPresent()) {
+            return new GmailTrockenErgebnis(0, 0, gefunden, List.of());
+        }
+        int neu = 0;
+        int dubletten = 0;
+        int uebersprungen = 0;
+        List<Fehlercode> fehler = new ArrayList<>();
+        if (nachricht.anhaenge().isEmpty()) {
+            if (ohneAnhang) {
+                Path textPdf = nachricht.eml().resolveSibling("text-" + UUID.randomUUID() + ".pdf");
+                try {
+                    pdf.erzeugen(kopf(nachricht), nachricht.text(), textPdf);
+                    DokumentErfassen.TrockenErgebnis ergebnis =
+                            dokumente.korrespondenzTrockenPruefen(nachricht.eml(), textPdf, pruefsummen);
+                    if (ergebnis.fehler().isPresent()) {
+                        fehler.add(ergebnis.fehler().get());
+                    } else if (ergebnis.dublette()) {
+                        dubletten++;
+                    } else {
+                        neu++;
+                        pruefsummen.add(ergebnis.sha256());
+                    }
+                } finally {
+                    try {
+                        Files.deleteIfExists(textPdf);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException("Text-PDF nicht gelöscht", e);
+                    }
+                }
+            } else {
+                uebersprungen++;
+            }
+        } else {
+            for (Anhang anhang : nachricht.anhaenge()) {
+                if (kleinesBild(anhang)) {
+                    uebersprungen++;
+                    continue;
+                }
+                DokumentErfassen.TrockenErgebnis ergebnis = dokumente.trockenPruefen(anhang.datei(), pruefsummen);
+                if (ergebnis.fehler().isPresent()) {
+                    fehler.add(ergebnis.fehler().get());
+                } else if (ergebnis.dublette()) {
+                    dubletten++;
+                } else {
+                    neu++;
+                    pruefsummen.add(ergebnis.sha256());
+                }
+            }
+        }
+        messageIds.add(id);
+        return new GmailTrockenErgebnis(neu, dubletten, uebersprungen, fehler);
+    }
+
+    private boolean kleinesBild(Anhang anhang) {
+        Optional<Dateityp> typ = typerkennung.erkennen(anhang.datei());
+        if (typ.isEmpty() || typ.get() == Dateityp.PDF) {
+            return false;
+        }
+        try {
+            return Files.size(anhang.datei()) < 20 * 1024;
+        } catch (IOException e) {
+            throw new UncheckedIOException("Gmail-Anhang nicht lesbar", e);
+        }
+    }
+
+    public record GmailTrockenErgebnis(int neu, int dubletten, int uebersprungen, List<Fehlercode> fehler) {
+        public GmailTrockenErgebnis {
+            fehler = List.copyOf(fehler);
+        }
+    }
+
+    @Transactional
+    public boolean gmailBekannt(MandantCode mandant, String messageId) {
+        return register.status(mandant, MailKopf.messageId(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"))).isPresent();
+    }
+
+    @Transactional
     public boolean gmailZuGrossEintragen(MandantCode mandant, String messageId) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
@@ -239,7 +315,11 @@ public class MailErfassen {
     }
 
     public static String gmailMessageId(Nachricht nachricht) {
-        return MailKopf.messageId(nachricht.messageId())
+        return gmailMessageId(nachricht.messageId());
+    }
+
+    public static String gmailMessageId(String messageId) {
+        return MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
     }
 

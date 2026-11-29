@@ -165,6 +165,37 @@ public class DokumentErfassen {
         return erfassen(aufloesung.ausKontext(), anfrage);
     }
 
+    /** Prüft denselben Dateiweg ohne Dokument, Ablage oder Auftrag anzulegen. */
+    public TrockenErgebnis trockenPruefen(Path datei, Set<String> neuePruefsummen) {
+        Geprueft geprueft = pruefen(aufloesung.ausKontext(), datei, ALLE, DateiRolle.ORIGINAL);
+        return trockenErgebnis(geprueft, neuePruefsummen);
+    }
+
+    public TrockenErgebnis korrespondenzTrockenPruefen(Path eml, Path textPdf, Set<String> neuePruefsummen) {
+        MandantCode mandant = aufloesung.ausKontext();
+        Geprueft nachricht = empfangen(mandant, eml, DateiRolle.ORIGINAL);
+        Geprueft pdf = pruefen(mandant, textPdf, Set.of(Dateityp.PDF), DateiRolle.ORIGINAL);
+        Optional<Fehlercode> fehler = nachricht.fehler().or(pdf::fehler);
+        TrockenErgebnis ergebnis = trockenErgebnis(fehler.map(nachricht::abgelehnt).orElse(nachricht),
+                neuePruefsummen);
+        if (ergebnis.fehler().isEmpty() && !ergebnis.dublette()) {
+            neuePruefsummen.add(pdf.sha256());
+        }
+        return ergebnis;
+    }
+
+    private TrockenErgebnis trockenErgebnis(Geprueft geprueft, Set<String> neuePruefsummen) {
+        if (geprueft.fehler().isPresent()) {
+            return new TrockenErgebnis(geprueft.sha256(), geprueft.fehler(), false);
+        }
+        boolean dublette = neuePruefsummen.contains(geprueft.sha256())
+                || repository.dubletteSperren(geprueft.sha256()).isPresent();
+        return new TrockenErgebnis(geprueft.sha256(), Optional.empty(), dublette);
+    }
+
+    public record TrockenErgebnis(String sha256, Optional<Fehlercode> fehler, boolean dublette) {
+    }
+
     private List<UploadErgebnis> erfassen(MandantCode mandant, UploadAnfrage anfrage) {
         // Regel 3: jede empfangene Datei zuerst prüfen und ihre Prüfsumme festhalten, auch wenn danach die ganze
         // Anfrage abgelehnt wird

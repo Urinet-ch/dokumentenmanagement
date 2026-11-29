@@ -32,6 +32,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.List;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -104,6 +105,59 @@ class JdbcQuellenRegisterTest {
                     }
                 }
             }
+        }
+    }
+
+    @Test
+    void gmailTrockenlaufPrueftJedenAnhangWieDerEchteLauf(@TempDir Path temp) throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String id = "<" + UUID.randomUUID() + "@example.invalid>";
+        Path pdf = temp.resolve("synthetisch.pdf");
+        Path ungueltig = temp.resolve("synthetisch.bin");
+        Files.writeString(pdf, "%PDF-1.4\n% " + UUID.randomUUID() + "\n%%EOF\n");
+        Files.writeString(ungueltig, "synthetisch");
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(id, Optional.empty(), Optional.empty(),
+                Optional.empty(), temp.resolve("nachricht.eml"),
+                List.of(new PostfachPort.Anhang(pdf, Optional.empty()),
+                        new PostfachPort.Anhang(pdf, Optional.empty()),
+                        new PostfachPort.Anhang(ungueltig, Optional.empty())), "");
+        MandantCode mandant = new MandantCode("urinet");
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            assertThatThrownBy(() -> in(thread, "urinet", () -> {
+                UUID quelle = UUID.randomUUID();
+                register.anlegen(quelle, code, "Test", QuellenTyp.GMAIL_LABEL,
+                        gmailKonfiguration("2026-01-01"), Optional.empty());
+                var ids = new HashSet<String>();
+                var hashes = new HashSet<String>();
+                MailErfassen.GmailTrockenErgebnis trocken = gmail.trockenPruefen(mandant, nachricht, false,
+                        ids, hashes);
+                assertThat(trocken.neu()).isEqualTo(1);
+                assertThat(trocken.dubletten()).isEqualTo(1);
+                assertThat(trocken.uebersprungen()).isZero();
+                assertThat(trocken.fehler()).containsExactly(Fehlercode.DATEITYP_UNBEKANNT);
+                assertThat(mailRegister.status(mandant, id)).isEmpty();
+                assertThat(register.gmailFortschritt(code)).isEmpty();
+                assertThat(gmail.trockenPruefen(mandant, nachricht, false, ids, hashes).uebersprungen()).isEqualTo(3);
+
+                QuellLauf lauf = register.laufAnlegen(quelle, LaufArt.ECHT, Optional.empty());
+                int uebersprungen = gmail.verarbeiten(mandant, code, lauf.id(), nachricht, false);
+                QuellLauf beendet = register.laufBeenden(lauf.id(), QuellLaufStatus.FERTIG, Optional.empty(),
+                        uebersprungen, List.of());
+                assertThat(beendet.zaehler()).isEqualTo(new Zaehler(3, trocken.neu(), trocken.dubletten(), 0,
+                        trocken.uebersprungen(), trocken.fehler().size()));
+                MailErfassen.GmailTrockenErgebnis bekannt = gmail.trockenPruefen(mandant, nachricht, false,
+                        new HashSet<>(), new HashSet<>());
+                assertThat(bekannt.uebersprungen()).isEqualTo(3);
+                PostfachPort.Nachricht andere = new PostfachPort.Nachricht("<" + UUID.randomUUID()
+                        + "@example.invalid>", Optional.empty(), Optional.empty(), Optional.empty(),
+                        nachricht.eml(), List.of(new PostfachPort.Anhang(pdf, Optional.empty())), "");
+                assertThat(gmail.trockenPruefen(mandant, andere, false, new HashSet<>(), new HashSet<>())
+                        .dubletten()).isEqualTo(1);
+                throw new IllegalStateException("Synthetischen Testlauf zurückrollen");
+            })).hasRootCauseMessage("Synthetischen Testlauf zurückrollen");
         }
     }
 

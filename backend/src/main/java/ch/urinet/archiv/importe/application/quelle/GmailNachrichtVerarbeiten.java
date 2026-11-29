@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /** Verarbeitet eine Gmail-Nachricht samt Dokumenten, Quellenzuordnung und Quelllaufzählern atomar. */
@@ -56,5 +57,17 @@ public class GmailNachrichtVerarbeiten {
         quellLaeufe.verbuchen(ziel, List.of(new QuellLaufZuordnung.Eintrag(
                 QuellLaufZuordnung.Ergebnis.ABGELEHNT, Optional.empty())));
         return 0;
+    }
+
+    @Transactional
+    public MailErfassen.GmailTrockenErgebnis trockenPruefen(MandantCode mandant, Nachricht nachricht,
+                                                            boolean ohneAnhang, Set<String> messageIds,
+                                                            Set<String> pruefsummen) {
+        return mailErfassen.gmailTrockenPruefen(mandant, nachricht, ohneAnhang, messageIds, pruefsummen);
+    }
+
+    @Transactional
+    public boolean bekannt(MandantCode mandant, String messageId) {
+        return mailErfassen.gmailBekannt(mandant, messageId);
     }
 }
