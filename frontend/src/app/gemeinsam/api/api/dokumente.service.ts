@@ -57,14 +57,15 @@ export class DokumenteService extends BaseService {
      * @endpoint post /api/v1/dokumente/generator
      * @param datei PDF bis 50 MB
      * @param metadaten GeneratorMetadaten als JSON-Text
+     * @param quelllauf Optionaler offener Quelllauf der Quelle «generatoren»
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<GeneratorAntwort>;
-    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<GeneratorAntwort>>;
-    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<GeneratorAntwort>>;
-    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, quelllauf?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<GeneratorAntwort>;
+    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, quelllauf?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<GeneratorAntwort>>;
+    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, quelllauf?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<GeneratorAntwort>>;
+    public apiV1DokumenteGeneratorPost(datei?: Blob, metadaten?: string, quelllauf?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -106,6 +107,9 @@ export class DokumenteService extends BaseService {
         }
         if (metadaten !== undefined) {
             localVarFormParams = localVarFormParams.append('metadaten', <any>metadaten) as any || localVarFormParams;
+        }
+        if (quelllauf !== undefined) {
+            localVarFormParams = localVarFormParams.append('quelllauf', <any>quelllauf) as any || localVarFormParams;
         }
 
         let responseType_: 'text' | 'json' | 'blob' = 'json';
