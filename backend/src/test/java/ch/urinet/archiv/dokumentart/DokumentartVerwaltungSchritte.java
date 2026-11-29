@@ -2,6 +2,8 @@ package ch.urinet.archiv.dokumentart;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationVerwaltung;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import io.agroal.api.AgroalDataSource;
@@ -22,6 +24,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,6 +42,12 @@ public class DokumentartVerwaltungSchritte {
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    KonfigurationVerwaltung konfiguration;
+
+    @Inject
+    MandantKontext kontext;
+
     private Response antwort;
     private boolean benutzt;
     private final List<UUID> dokumente = new ArrayList<>();
@@ -52,21 +61,87 @@ public class DokumentartVerwaltungSchritte {
         }
         try (Connection verbindung = datenbank.get().getConnection()) {
             for (String mandant : MANDANTEN) {
+                String schema = new MandantCode(mandant).schema();
                 // Dokumente anderer Schritte mit einer Probe-Art zuerst (dokument_art_fk), egal in welcher Reihenfolge
                 // die @After-Hooks laufen
                 Testdokumente.loeschenMitArt(datenbank.get(), mandant, PRAEFIX);
+                for (String tabelle : List.of("dateinamen_regel", "belegnummer_alias")) {
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + schema + "." + tabelle + " where art like ?")) {
+                        loeschen.setString(1, PRAEFIX + "%");
+                        loeschen.executeUpdate();
+                    }
+                }
                 try (PreparedStatement loeschen = verbindung.prepareStatement("delete from "
-                        + new MandantCode(mandant).schema() + ".dokumentart where code like ?")) {
+                        + schema + ".dokumentart where code like ?")) {
                     loeschen.setString(1, PRAEFIX + "%");
                     loeschen.executeUpdate();
                 }
                 // Szenarien ändern an Seed-Arten nur «aktiv» (z. B. Req 9.4 an KORRESPONDENZ)
                 try (PreparedStatement aktivieren = verbindung.prepareStatement("update "
-                        + new MandantCode(mandant).schema() + ".dokumentart set aktiv = true where not aktiv and code not like ?")) {
+                        + schema + ".dokumentart set aktiv = true where not aktiv and code not like ?")) {
                     aktivieren.setString(1, PRAEFIX + "%");
                     aktivieren.executeUpdate();
                 }
+                try (PreparedStatement version = verbindung.prepareStatement("""
+                        with letzte as (
+                            select version, inhalt from %s.konfiguration_version order by version desc limit 1
+                        ), arten as (
+                            select coalesce(jsonb_agg(a.wert || jsonb_build_object('aktiv', d.aktiv)
+                                order by a.ordnung), '[]'::jsonb) as wert
+                            from letzte, jsonb_array_elements(letzte.inhalt -> 'arten')
+                                with ordinality as a(wert, ordnung)
+                            join %s.dokumentart d on d.code = a.wert ->> 'code'
+                        ), abbild as (
+                            select letzte.version + 1 as version,
+                                letzte.inhalt || jsonb_build_object('version', letzte.version + 1, 'arten', arten.wert) as inhalt
+                            from letzte, arten where letzte.inhalt -> 'arten' is distinct from arten.wert
+                        )
+                        insert into %s.konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+                        select version, 'test:dokumentart', 'Testarten aufräumen', 'APP', inhalt,
+                            encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex') from abbild
+                        """.formatted(schema, schema, schema))) {
+                    version.executeUpdate();
+                }
             }
+        }
+        benutzt = false;
+    }
+
+    @Wenn("die Dokumentart-Testdaten aufgeräumt werden")
+    public void testdatenAufraeumen() throws SQLException {
+        aufraeumen();
+    }
+
+    @Dann("ist die Art «{word}» in der aktuellen Konfiguration von «{word}» {word}")
+    public void konfigurationAktiv(String code, String mandant, String zustand) {
+        boolean aktiv = switch (zustand) {
+            case "aktiv" -> true;
+            case "inaktiv" -> false;
+            default -> throw new IllegalArgumentException("Unbekannter Zustand: " + zustand);
+        };
+        var arten = CompletableFuture.supplyAsync(
+                () -> kontext.mit(new MandantCode(mandant), () -> konfiguration.aktuell().arten())).join();
+        assertThat(arten).anySatisfy(art -> {
+            assertThat(art.code()).isEqualTo(code);
+            assertThat(art.aktiv()).isEqualTo(aktiv);
+        });
+    }
+
+    @Angenommen("für die Dokumentart «{word}» besteht ein synthetischer {word}")
+    public void verweisAnlegen(String code, String typ) throws SQLException {
+        benutzt = true;
+        String sql = switch (typ) {
+            case "Alias" -> "insert into m_urinet.belegnummer_alias (art, alias, belegnummer, erstellt_von, zeit) "
+                    + "values (?, 'PROBE_ALIAS', 'PROBE_NUMMER', 'test', now())";
+            case "Dateinamenregel" -> "insert into m_urinet.dateinamen_regel (nr, muster, art, felder) "
+                    + "values (987654, '^probe$', ?, '{}'::jsonb)";
+            default -> throw new IllegalArgumentException("Unbekannter Verweis: " + typ);
+        };
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
+            einfuegen.setString(1, code);
+            einfuegen.executeUpdate();
         }
     }
 
