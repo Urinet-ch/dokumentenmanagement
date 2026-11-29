@@ -119,6 +119,72 @@ describe('Info', () => {
     expect(offen()).toBe(false);
   });
 
+  describe('Fokus und Mauszeiger getrennt (WCAG 1.4.13)', () => {
+    const host = () => knopf.parentElement!;
+    const fokusWeg = () => {
+      element.querySelector<HTMLElement>('#daneben')!.focus();
+      fixture.detectChanges();
+    };
+
+    it('bleibt beim Fokusverlust offen, solange der Mauszeiger darauf steht; schliesst, wenn auch er geht', () => {
+      vi.useFakeTimers();
+      knopf.focus();
+      zeiger(host(), 'pointerenter', 'mouse');
+      fokusWeg();
+      expect(offen()).toBe(true);
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(offen()).toBe(true);
+
+      zeiger(host(), 'pointerleave', 'mouse');
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(offen()).toBe(false);
+    });
+
+    it('bleibt beim Verlassen mit der Maus offen, solange der Fokus darauf liegt; schliesst, wenn auch er geht', () => {
+      vi.useFakeTimers();
+      zeiger(host(), 'pointerenter', 'mouse');
+      knopf.focus();
+      fixture.detectChanges();
+      zeiger(host(), 'pointerleave', 'mouse');
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      expect(offen()).toBe(true);
+
+      fokusWeg();
+      expect(offen()).toBe(false);
+    });
+
+    it('schliesst mit Escape immer, auch mit Fokus und Mauszeiger darauf', () => {
+      knopf.focus();
+      zeiger(host(), 'pointerenter', 'mouse');
+      expect(offen()).toBe(true);
+      knopf.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(offen()).toBe(false);
+      // weder der verbleibende Fokus noch ein späterer Fokusverlust öffnen ihn wieder
+      fokusWeg();
+      expect(offen()).toBe(false);
+    });
+
+    it('schliesst bei Fokus allein, sobald der Fokus geht', () => {
+      knopf.focus();
+      fixture.detectChanges();
+      expect(offen()).toBe(true);
+      fokusWeg();
+      expect(offen()).toBe(false);
+    });
+
+    it('schliesst beim Klick auf das offene Symbol, auch wenn der Mauszeiger darauf steht', () => {
+      zeiger(host(), 'pointerenter', 'mouse');
+      expect(offen()).toBe(true);
+      knopf.click();
+      fixture.detectChanges();
+      expect(offen()).toBe(false);
+    });
+  });
+
   it('zeigt höchstens einen Tooltip: der nächste schliesst den vorherigen', () => {
     const zweiter = element.querySelectorAll<HTMLButtonElement>('app-info button')[1];
     const zweiteBlase = element.querySelector('#' + zweiter.getAttribute('aria-describedby'))!;
