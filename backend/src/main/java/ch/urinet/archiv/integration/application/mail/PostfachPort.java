@@ -4,9 +4,11 @@ import ch.urinet.archiv.integration.domain.mail.Postfach;
 
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * Driven Port zum Postfach des Mail-Eingangs (Spec 02, Req 1.1, 1.4, 1.5; design.md «E-Mail-Eingang»): IMAP über TLS.
@@ -19,9 +21,32 @@ public interface PostfachPort {
     /** @throws PostfachNichtErreichbar wenn Verbindung, Anmeldung oder Ordner scheitern */
     Abruf abrufen(Postfach postfach, String passwort, int max, Verarbeiter verarbeiter);
 
+    /**
+     * Liest ein Label ab einem Datum, ohne Ordner- oder Nachrichtenstatus zu verändern (Spec 09, Req 7.2).
+     * Adapter ohne diese Betriebsart unterstützen keinen Gmail-Import.
+     */
+    default Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit, int max,
+                                   Verarbeiter verarbeiter) {
+        throw new UnsupportedOperationException("Nur lesender IMAP-Abruf ist nicht verfügbar");
+    }
+
+    /**
+     * Liest neue Gmail-Nachrichten ab dem gespeicherten UID-Cursor. Der Fortschritt wird nach jeder erfolgreich
+     * verarbeiteten Nachricht gemeldet; bei einer geänderten UIDVALIDITY beginnt der Adapter wieder bei UID 0.
+     */
+    default Abruf abrufenNurLesend(Postfach postfach, String passwort, String label, LocalDate seit,
+                                   Optional<GmailFortschritt> fortschritt, int max, Verarbeiter verarbeiter,
+                                   Consumer<GmailFortschritt> fortschrittSpeichern) {
+        return abrufenNurLesend(postfach, passwort, label, seit, max, verarbeiter);
+    }
+
     @FunctionalInterface
     interface Verarbeiter {
         Ziel verarbeiten(Nachricht nachricht) throws Exception;
+
+        default void zuGross(String messageId) throws Exception {
+            throw new IllegalStateException("Übergrosse Nachricht kann nicht verbucht werden");
+        }
     }
 
     /** IMAP-Ordner nach der Verarbeitung (Req 1.4, 1.5). */
@@ -61,5 +86,14 @@ public interface PostfachPort {
 
     /** Anzahl verarbeiteter und gescheiterter Nachrichten eines Abrufs. */
     record Abruf(int verarbeitet, int gescheitert) {
+    }
+
+    /** Höchste verarbeitete UID eines Labels innerhalb seiner aktuellen UIDVALIDITY. */
+    record GmailFortschritt(String label, long uidValidity, long uid) {
+        public GmailFortschritt {
+            if (label == null || label.isBlank() || uidValidity < 1 || uid < 0) {
+                throw new IllegalArgumentException("Ungültiger Gmail-Fortschritt");
+            }
+        }
     }
 }

@@ -1,10 +1,18 @@
 package ch.urinet.archiv.integration.adapter.out.imap;
 
 import ch.urinet.archiv.integration.TestPostfach;
+import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
+import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Abruf;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import jakarta.mail.Session;
+import jakarta.mail.Flags;
+import jakarta.mail.Folder;
+import jakarta.mail.Message;
+import jakarta.mail.Store;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -13,14 +21,20 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * {@link ImapPostfach} gegen GreenMail ohne Quarkus (Spec 02, Req 1.1, 1.5): Eine Nachricht, die immer scheitert,
@@ -30,6 +44,325 @@ class ImapPostfachTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void vorgezogenesStartdatumLiestNachZurueckgesetztemCursorAuchAeltereNachrichten() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        Properties eigenschaften = new Properties();
+        eigenschaften.setProperty("mail.imaps.ssl.trust", TestPostfach.HOST);
+        Session session = Session.getInstance(eigenschaften);
+        String alt = "<" + UUID.randomUUID() + "@test.example.invalid>";
+        String neu = "<" + UUID.randomUUID() + "@test.example.invalid>";
+        try (Store store = session.getStore("imaps")) {
+            store.connect(TestPostfach.HOST, TestPostfach.port(), test.login(), test.passwort());
+            Folder ordner = store.getFolder(label);
+            ordner.appendMessages(new Message[] {
+                    nachrichtMitEmpfangsdatum(session, alt, Instant.parse("2020-01-02T12:00:00Z")),
+                    nachrichtMitEmpfangsdatum(session, neu, Instant.parse("2020-06-02T12:00:00Z"))
+            });
+        }
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        Set<String> erfasst = new HashSet<>();
+        List<String> neuErfasst = new ArrayList<>();
+        var verarbeiter = (ch.urinet.archiv.integration.application.mail.PostfachPort.Verarbeiter) nachricht -> {
+            if (erfasst.add(nachricht.messageId())) {
+                neuErfasst.add(nachricht.messageId());
+            }
+            return Ziel.ARCHIVIERT;
+        };
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 3, 1),
+                Optional.empty(), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(neuErfasst).containsExactly(neu);
+        assertThat(fortschritt.get().uid()).isGreaterThan(1);
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(0, 0));
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(2, 0));
+        assertThat(neuErfasst).containsExactly(neu, alt);
+    }
+
+    private static MimeMessage nachrichtMitEmpfangsdatum(Session session, String id, Instant datum) throws Exception {
+        MimeMessage nachricht = new MimeMessage(session) {
+            @Override
+            public Date getReceivedDate() {
+                return Date.from(datum);
+            }
+        };
+        nachricht.setFrom("inhaber@example.invalid");
+        nachricht.setText("Synthetischer Text");
+        nachricht.saveChanges();
+        nachricht.setHeader("Message-ID", id);
+        return nachricht;
+    }
+
+    @Test
+    void gmailLabelBleibtUngelesenUndWirdWederVerschobenNochAbonniert() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String id = zustellen(test, label, "Gmail-Nachricht");
+        Set<Flags.Flag> vorher = test.flags(label, id);
+        assertThat(vorher).doesNotContain(Flags.Flag.SEEN);
+        assertThat(test.ordnerAbonniert(label)).isFalse();
+        ImapPostfach postfach = postfach();
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        List<String> gelesen = new ArrayList<>();
+
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1), 10,
+                n -> {
+                    gelesen.add(n.messageId());
+                    return Ziel.ARCHIVIERT;
+                })).isEqualTo(new Abruf(1, 0));
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1), 10,
+                n -> {
+                    gelesen.add(n.messageId());
+                    return Ziel.ARCHIVIERT;
+                })).isEqualTo(new Abruf(1, 0));
+
+        assertThat(gelesen).containsExactly(id, id);
+        assertThat(test.ordner(label)).containsExactly(id);
+        assertThat(test.flags(label, id)).isEqualTo(vorher);
+        assertThat(test.ordnerAbonniert(label)).isFalse();
+    }
+
+    @Test
+    void falschesGmailPasswortWirdAlsAnmeldefehlerOhnePasswortWeitergereicht() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        String falsch = "synthetisches-falsches-passwort";
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            assertThatThrownBy(() -> postfach().abrufenNurLesend(zugang, falsch, "INBOX",
+                    LocalDate.of(2020, 1, 1), 10, n -> Ziel.ARCHIVIERT))
+                    .isInstanceOf(PostfachNichtErreichbar.class)
+                    .hasMessage("Anmeldung")
+                    .hasMessageNotContaining(falsch);
+            assertThat(log.volltext()).doesNotContain(falsch);
+        }
+    }
+
+    @Test
+    void gmailAbrufBeachtetStartdatumUndMaxJeLauf() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String erste = zustellen(test, label, "Gmail-Nachricht 1");
+        zustellen(test, label, "Gmail-Nachricht 2");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        List<String> gelesen = new ArrayList<>();
+
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1), 1,
+                nachricht -> {
+                    gelesen.add(nachricht.messageId());
+                    return Ziel.ARCHIVIERT;
+                })).isEqualTo(new Abruf(1, 0));
+        assertThat(gelesen).hasSize(1);
+        assertThat(gelesen).contains(erste);
+
+        assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label,
+                LocalDate.now(ZoneOffset.UTC).plusDays(1), 10, n -> Ziel.ARCHIVIERT))
+                .isEqualTo(new Abruf(0, 0));
+    }
+
+    @Test
+    void gmailFortschrittLiestMehrAlsMaxJeLaufUeberMehrereLaeufeOhneDoppelte() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            ids.add(zustellen(test, label, "Synthetische Gmail-Nachricht " + i));
+        }
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> empfangen = new ArrayList<>();
+        Set<String> importiert = new HashSet<>();
+
+        for (int lauf = 0; lauf < 3; lauf++) {
+            Abruf abruf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                    Optional.ofNullable(fortschritt.get()), 2, nachricht -> {
+                        empfangen.add(nachricht.messageId());
+                        assertThat(importiert.add(nachricht.messageId())).isTrue();
+                        return Ziel.ARCHIVIERT;
+                    }, fortschritt::set);
+
+            assertThat(abruf).isEqualTo(new Abruf(lauf < 2 ? 2 : 1, 0));
+        }
+
+        assertThat(empfangen).containsExactlyElementsOf(ids);
+        assertThat(importiert).containsExactlyInAnyOrderElementsOf(ids);
+        assertThat(fortschritt.get()).isNotNull();
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
+
+    @Test
+    void gmailAendertUidValidityUndStartetDannAbStartdatumNeu() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        List<String> ids = List.of(zustellen(test, label, "Erste synthetische Nachricht"),
+                zustellen(test, label, "Zweite synthetische Nachricht"));
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        GmailFortschritt veraltet = new GmailFortschritt(label, 9_000_000_000L, Long.MAX_VALUE);
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>(veraltet);
+        List<String> erneutGelesen = new ArrayList<>();
+        Set<String> bereitsImportiert = new HashSet<>(ids);
+        List<String> neuImportiert = new ArrayList<>();
+
+        Abruf abruf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(veraltet), 10, nachricht -> {
+                    erneutGelesen.add(nachricht.messageId());
+                    if (bereitsImportiert.add(nachricht.messageId())) {
+                        neuImportiert.add(nachricht.messageId());
+                    }
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(abruf).isEqualTo(new Abruf(2, 0));
+        assertThat(erneutGelesen).containsExactlyElementsOf(ids);
+        assertThat(neuImportiert).isEmpty();
+        assertThat(fortschritt.get().uidValidity()).isNotEqualTo(veraltet.uidValidity());
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
+
+    @Test
+    void geaendertesGmailLabelSetztSeinenCursorZurueck() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String id = zustellen(test, label, "Synthetische Gmail-Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        GmailFortschritt andererLabel = new GmailFortschritt("Anderes Label", 17L, Long.MAX_VALUE);
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>(andererLabel);
+        List<String> gelesen = new ArrayList<>();
+
+        Abruf abruf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(andererLabel), 10, nachricht -> {
+                    gelesen.add(nachricht.messageId());
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(abruf).isEqualTo(new Abruf(1, 0));
+        assertThat(gelesen).containsExactly(id);
+        assertThat(fortschritt.get().label()).isEqualTo(label);
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
+
+    @Test
+    void gmailVerarbeitungsfehlerSchiebtDenCursorNichtUeberDieFehlgeschlageneUid() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        List<String> ids = List.of(zustellen(test, label, "Erste synthetische Nachricht"),
+                zustellen(test, label, "Zweite synthetische Nachricht"),
+                zustellen(test, label, "Dritte synthetische Nachricht"));
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> fehlgeschlagenerLauf = new ArrayList<>();
+
+        Abruf ersterLauf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 3, nachricht -> {
+                    fehlgeschlagenerLauf.add(nachricht.messageId());
+                    if (nachricht.messageId().equals(ids.get(1))) {
+                        throw new IllegalStateException("synthetischer Verarbeitungsfehler");
+                    }
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(ersterLauf).isEqualTo(new Abruf(1, 1));
+        assertThat(fortschritt.get().uid()).isPositive();
+        List<String> wiederholterLauf = new ArrayList<>();
+        Abruf zweiterLauf = postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 3, nachricht -> {
+                    wiederholterLauf.add(nachricht.messageId());
+                    return Ziel.ARCHIVIERT;
+                }, fortschritt::set);
+
+        assertThat(fehlgeschlagenerLauf).containsExactly(ids.get(0), ids.get(1));
+        assertThat(wiederholterLauf).containsExactly(ids.get(1), ids.get(2));
+        assertThat(zweiterLauf).isEqualTo(new Abruf(2, 0));
+    }
+
+    @Test
+    void uebergrosseGmailNachrichtWirdAbgelehntUndDerNaechsteLaufLiestDieFolgende() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String gross = zustellen(test, label, "Synthetische Nachricht " + "x".repeat(2000));
+        String klein = zustellen(test, label, "Kleine Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        ImapPostfach postfach = new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                1000, Duration.ofHours(1), 100 * 1024, Clock.systemUTC());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> abgelehnt = new ArrayList<>();
+        List<String> gelesen = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                gelesen.add(nachricht.messageId());
+                return Ziel.ARCHIVIERT;
+            }
+
+            @Override
+            public void zuGross(String id) {
+                abgelehnt.add(id);
+            }
+        };
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 1, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(abgelehnt).containsExactly(gross);
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 1, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(gelesen).containsExactly(klein);
+        assertThat(abgelehnt).containsExactly(gross);
+    }
+
+    @Test
+    void fehlerBeimSpeichernDerAblehnungHaeltDenCursorBisZumErfolgreichenFolgelaufAn() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String gross = zustellen(test, label, "Synthetische Nachricht " + "x".repeat(2000));
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        ImapPostfach postfach = new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                1000, Duration.ofHours(1), 100 * 1024, Clock.systemUTC());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> gespeichert = new ArrayList<>();
+        PostfachPort.Verarbeiter fehlerhaft = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                throw new AssertionError("Übergrosse Nachricht darf nicht heruntergeladen werden");
+            }
+
+            @Override
+            public void zuGross(String id) {
+                throw new IllegalStateException("vorübergehender Speicherfehler");
+            }
+        };
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 1, fehlerhaft, fortschritt::set)).isEqualTo(new Abruf(0, 1));
+        assertThat(fortschritt.get().uid()).isZero();
+        PostfachPort.Verarbeiter wiederholung = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                throw new AssertionError("Übergrosse Nachricht darf nicht heruntergeladen werden");
+            }
+
+            @Override
+            public void zuGross(String id) {
+                gespeichert.add(id);
+            }
+        };
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 1, wiederholung, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(gespeichert).containsExactly(gross);
+        assertThat(fortschritt.get().uid()).isPositive();
+    }
 
     @Test
     void eineNachrichtDieScheitertWirdZurueckgestelltUndBlockiertDieUebrigenNicht() throws Exception {
@@ -71,6 +404,10 @@ class ImapPostfachTest {
     }
 
     private static String zustellen(TestPostfach test, String betreff) throws Exception {
+        return zustellen(test, "INBOX", betreff);
+    }
+
+    private static String zustellen(TestPostfach test, String ordner, String betreff) throws Exception {
         MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()));
         nachricht.setFrom("inhaber@example.invalid");
         nachricht.setSubject(betreff);
@@ -78,8 +415,20 @@ class ImapPostfachTest {
         nachricht.saveChanges();
         String id = "<" + UUID.randomUUID() + "@test.example.invalid>";
         nachricht.setHeader("Message-ID", id);
-        test.zustellen(nachricht);
+        if ("INBOX".equals(ordner)) {
+            test.zustellen(nachricht);
+        } else {
+            // GreenMail delivers to INBOX, then copies synthetically into the label under test.
+            test.zustellen(nachricht);
+            test.kopieren("INBOX", ordner, id);
+        }
         return id;
+    }
+
+    private ImapPostfach postfach() {
+        return new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                60_000_000L, Duration.ofHours(1), 100 * 1024, Clock.systemUTC());
     }
 
     private static final class MutableUhr extends Clock {
