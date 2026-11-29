@@ -78,8 +78,8 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    werden mit `age` an beide Empfänger verschlüsselt. SHA-256 wird je Chiffrat berechnet.
 5. Die verschlüsselten Dateien und `SHA256SUMS` werden atomar unter
    `laeufe/lauf-<UTC-Zeit>-<Prozess-ID>/` veröffentlicht; ihre SHA-256-Werte werden im Register festgehalten.
-   Erst nach erfolgreichem Registereintrag entsteht `FERTIG` und wird das Vorinventar für den
-   nächsten Lauf aktualisiert. Alte Läufe werden erst danach innerhalb des konfigurierten
+   Nach erfolgreichem Registereintrag und vor `FERTIG` entsteht das Lauf-Manifest (unten). Erst dann
+   entsteht `FERTIG` und wird das Vorinventar für den nächsten Lauf aktualisiert. Alte Läufe werden erst danach innerhalb des konfigurierten
    Sicherungsverzeichnisses aufgeräumt.
 
 Die Quarkus-Adminbefehle (`inventar`, `zuwachs`, `festhalten`) laufen wie in der README des Repositories unter
@@ -93,6 +93,22 @@ bricht `kc.sh export` ab, wenn `KC_BOOTSTRAP_ADMIN_USERNAME` ohne Passwort geset
 die Variable darum vor dem Export. Der Realm-Export läuft in der lokalen Restore-Übung echt; der Lauf gegen die
 Compose-Umgebung der VPS ist Teil der Inbetriebnahme (Infra). Die Shell-Skripte transportieren keine
 Exporte an einen Backup-Anbieter.
+
+## Lauf-Manifest
+
+Jeder fertige Lauf enthält die Datei `LAUF-MANIFEST` (Format `urinet-probe-lauf-v1`, design.md «Lauf mit mehreren
+Artefakten»): Sie nennt die Artefakte, die eine Wiederherstellung dieses Laufs braucht. Die erste Zeile ist
+`urinet-probe-lauf-v1`, Tabulator, Lauf-ID (Name des Laufverzeichnisses). Danach folgt je Artefakt eine Zeile
+`art<TAB>mandant<TAB>position<TAB>sha256`: `art` ist `db`, `keycloak`, `realm`, `schluessel`, `inventar` oder `bucket`,
+`mandant` der Mandantencode oder `-`, `position` bei `bucket` die Stelle in der Kette (0 ist der Vollexport), sonst `-`,
+`sha256` die Prüfsumme des Chiffrats. Es stehen keine Dateinamen, Objektschlüssel oder Inhalte darin. Je Mandant
+nennt es sein Inventar dieses Laufs und die ganze Kette der Bucket-Zuwächse seit dem letzten Vollexport.
+
+Die Kette liegt als `kette-<mandant>.tsv` (Position, SHA-256) im Sicherungszustand des Laufs und wächst von Lauf zu Lauf.
+Sie beginnt bei jedem Vollexport des Mandanten neu: erster Export, neuer Mandant, Wechsel des Probe-Schlüssels,
+`ARCHIV_VOLLEXPORT=1`. Fehlt die Kette des Vorlaufs oder ist sie ungültig, macht das Skript für diesen Mandanten
+einen Vollexport, statt eine Kette mit Lücke fortzuschreiben. Das Lauf-Manifest entsteht erst nach der Registrierung
+und vor `FERTIG`; ein abgebrochener Lauf hinterlässt keines. Es steht nicht in `SHA256SUMS`, seine Artefakte schon.
 
 ## Aufruf und Fehlercodes
 
