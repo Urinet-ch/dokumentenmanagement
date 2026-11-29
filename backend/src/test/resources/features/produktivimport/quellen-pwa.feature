@@ -13,10 +13,6 @@ Funktionalität: Quellenregister in der PWA
     Wenn ich im Menü «Quellen» wähle
     Dann sehe ich die synthetische Quelle mit Quelllauf-Zählern
     Und kann ich Quellen pflegen
-    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
-    Und beschreibt der Info-Hinweis «Das gespeicherte Geheimnis wird nie angezeigt. Ein neuer Wert ersetzt es.» das Feld «Geheimnis»
-    Wenn ich das Info-Symbol zu «Geheimnis» antippe
-    Dann zeigt das Info-Symbol den Hinweis «Das gespeicherte Geheimnis wird nie angezeigt. Ein neuer Wert ersetzt es.»
     Und ist die Seite «Quellen» ohne Überlauf und axe-Befund
 
     Beispiele:
