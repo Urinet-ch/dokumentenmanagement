@@ -334,12 +334,58 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - Konfiguration der Quelle: `{"host":"imap.gmail.com","port":993,"benutzer":"<gmail-konto>","label":"<gmail-label>","seit":"2026-01-01","ohneAnhang":false,"maxJeLauf":500}`; App-Passwort in `quelle.geheimnis` über `Verschluesselung` (wie `integration_mail.passwort_verschluesselt`).
 - `ImapPostfach` erhält eine Betriebsart nur lesend: `Folder.open(Folder.READ_ONLY)`, Inhalte über `BODY.PEEK`, kein `copy`, kein `setFlags`, kein Verschieben (7.2). Der Test prüft die Flags vorher und nachher.
 - Je Nachricht: Message-ID gegen `mail_eingang` (neue Spalte `herkunft` `POSTFACH|GMAIL_LABEL`), Anhänge filtern, Erfassung über `MailErfassen` mit Quelle `GMAIL`; Absender, Betreff, Datum als Hinweis wie D7.
-- Auftrag `QUELLLAUF_GMAIL` mit Zeitgrenze und `maxJeLauf`; Netzwerkfehler → Lauf `ABGEBROCHEN`, ein neuer Lauf setzt dank Message-ID ohne Dubletten fort.
+- Auftrag `QUELLLAUF_GMAIL` mit Zeitgrenze `archiv.auftrag.zeitgrenze.QUELLLAUF_GMAIL` (15 min) und `maxJeLauf`; Netzwerkfehler → Lauf `ABGEBROCHEN`; ein neuer Lauf setzt dank Message-ID ohne Dubletten fort.
+
+#### Umsetzung (Aufgabe 29.4, 28.11.2026)
+- `GmailLabelKonfiguration` validiert Quelle, Startdatum und Laufgrenze; `quelle.geheimnis` speichert das App-Passwort über
+  `Verschluesselung` mit mandantenspezifischem Bezug. Nur der Worker entschlüsselt es; Antworten und Logs enthalten es nicht.
+- `GmailQuelllaufStarten` reiht `QUELLLAUF_GMAIL` ein. `GmailImportHandler` liest das Label über
+  `ImapPostfach.abrufenNurLesend`; der Ordner ist `READ_ONLY`, Abrufe verwenden `BODY.PEEK`, das Schliessen expungiert
+  nicht, und es gibt keinen Aufruf zum Anlegen, Abonnieren, Verschieben oder Markieren.
+- `MailErfassen.erfassenGmail` verwendet `mail_eingang` für gemeinsame Message-ID-Deduplizierung mit dem normalen
+E-Mail-Eingang. Anhänge gehen einzeln über `DokumentErfassen`, kleine Bilder werden im Quelllauf übersprungen;
+Korrespondenz ohne Anhang ist optional.
+- Der Trockenlauf prüft jede Datei mit denselben Grössen-, Typ-, Struktur- und Prüfsummenregeln wie die Erfassung,
+  zählt Anhänge einzeln und berücksichtigt bereits bekannte Message-IDs sowie Dubletten im selben Lauf. Er legt keine
+  Dokumente oder Ablehnungen an und speichert keinen Cursor; bei gleichzeitigem Archivzugang können sich die
+  tatsächlichen Ergebnisse danach ändern.
+- Der Gmail-Fortschritt liegt je Quelle und Label in `gmail_label_fortschritt`: Label, UIDVALIDITY und höchste erfolgreich verarbeitete
+  UID. Jeder Lauf sucht weiterhin ab dem konfigurierten Startdatum, filtert aber bereits verarbeitete UIDs heraus und
+  speichert den Cursor nach jeder erfolgreich verbuchten Nachricht. Ändert Gmail die UIDVALIDITY, wird der Cursor auf
+  UID 0 zurückgesetzt und ab dem Startdatum neu gelesen; `mail_eingang` verhindert den erneuten Import bekannter
+  Message-IDs, und SHA-256-Dubletten bleiben durch den normalen Erfassungsweg geschützt. Ein Verarbeitungsfehler
+  stoppt den Lauf vor dem nächsten UID, damit kein späterer Cursor eine fehlgeschlagene Nachricht überspringt.
+- Wird das Startdatum vorgezogen oder das Postfach gewechselt, löscht die Konfigurationsänderung den Cursor in
+  derselben Transaktion. Während ein Quelllauf läuft, wird eine Änderung der Gmail-Konfiguration abgelehnt, damit der
+  laufende Import keinen veralteten Cursor nachschreiben kann.
+- Im Gmail-Import führen nicht lesbare MIME-Teile und Fehler beim Lesen der Anhangsgrösse zum Abbruch der Nachricht;
+  die Transaktion rollt die Message-ID zurück und der nächste Lauf kann sie erneut versuchen. Beim normalen
+  Postfacheingang bleibt das bisherige Verhalten für unlesbare MIME-Teile unverändert.
+- Dauerhaft abgelehnte Anhänge werden mit Position, Status `ABGELEHNT` und Fehlercode in
+  `gmail_anhang_ablehnung` festgehalten. Sie zählen im bestehenden Zähler `fehler`; die Laufmeldungen weisen die
+  Anzahl pro Grund separat aus. Message-ID, Ablehnungen, Dokumente und Zähler werden gemeinsam verbucht; erst danach
+  darf der Cursor vorrücken. Changeset 153 schützt den Rollback, sobald Ablehnungen gespeichert wurden.
+- Überschreitet die gesamte Nachricht die Mail-Grössengrenze, wird sie ohne Herunterladen ihres Inhalts mit Position 0
+  und `DATEI_ZU_GROSS` abgelehnt und im Laufbericht ausgewiesen. Fehlt die Message-ID, dient ein Hash aus Postfach,
+  Label, UIDVALIDITY und UID als Ersatz. Die tatsächliche Schreibgrösse wird zusätzlich begrenzt; ein Lesefehler
+  bleibt wiederholbar und blockiert den Cursor. Der Trockenlauf zählt die Ablehnung, speichert sie aber nicht.
+- Changeset `152-gmail-label-fortschritt` ergänzt die Tabelle rückwärtskompatibel; die Rollback-Wache verhindert das
+  Entfernen bereits gespeicherter Fortschritte.
+- Die Spec verlangt keinen Schadcode-Scan der Mail-Anhänge. Der Import prüft weiterhin unterstützte Dateitypen,
+  Grössen und die vorhandene Dateistruktur, erkennt aber keine gültigen PDFs oder Bilder mit eingebettetem Schadcode;
+  ein dedizierter Virenscan bleibt eine bekannte Grenze und ist kein Freigabekriterium dieser Aufgabe.
+- Der JSON-Adapter liest die Quellkonfiguration ausserhalb der Anwendungslogik. Changeset 151 ergänzt `herkunft`
+  rückwärtskompatibel mit Standard `POSTFACH`; sein Rollback wird abgebrochen, sobald Gmail-Nachrichten die Herkunft
+  `GMAIL_LABEL` verwenden.
+- Nachweise: `quellen.feature` (`@req-7.1` bis `@req-7.8`), `ImapPostfachTest` (GreenMail: Flags, Grenzen,
+  falsches Passwort), `MailErfassenGmailTest` (Anhänge, Hinweis, Korrespondenz und Deduplizierung),
+  `GmailImportHandlerTest` (sicherer Anmeldefehler und abgebrochener Trockenlauf), `JdbcQuellenRegisterTest`
+  (Mandantentrennung und Herkunftsspalte).
 
 ### 7. Mac-Eingang (`tools/drive_import`, Betriebsart `eingang`)
 - Das Drive-Import-Werkzeug hat Token-Datei (`TokenDatei`), Client mit Wiederholung bei 429/503 und Ordner-Hinweis schon; der Mac-Eingang wird ein Unterbefehl desselben Jars statt eines neuen Werkzeugs: `eingang einrichten` (Ordner anlegen, launchd-Plist schreiben), `eingang starten` (von launchd aufgerufen), `eingang status`.
 - Ordner `~/UriNet-Archiv-Eingang` liegt bewusst nicht in Schreibtisch, Dokumente oder Downloads (keine Datenschutzfreigabe von macOS nötig). Unterordner → Quelle laut `~/.config/urinet-archiv/eingang.properties` (`<unterordner>=<quellcode>`, sonst `mac-ordner`).
-- Ablauf je Datei: stabil → `POST /api/v1/dokumente` (Teil `dateien` mit Dateiname, `hinweis` nur mit dem Unterordner, `quelle`) → `NEU` oder `DUBLETTE` → `hochgeladen/JJJJ-MM/`; 4xx ausser 429 oder `ABGELEHNT` → `fehler/` plus `<name>.grund.txt`; 429, 5xx, Netzfehler → liegen lassen.
+- Ablauf je Datei: Grösse und Änderungszeit mindestens 30 Sekunden (konfigurierbar) stabil → Kopie nach `.arbeitskopien/` und Vergleich mit dem Original → SHA-256 und Upload der Kopie über `POST /api/v1/dokumente` (Teil `dateien` mit Dateiname, `hinweis` nur mit dem Unterordner, `quelle`) → bei weiterhin gleicher Originalfassung und erfolgreicher Antwort nach `hochgeladen/JJJJ-MM/` verschieben; 4xx ausser 429 oder `ABGELEHNT` → `fehler/` plus `<name>.grund.txt`; 429, 5xx, Netzfehler → liegen lassen. Ändert sich das Original während der Kopie, wird die Kopie verworfen und die Stabilitätszeit neu gestartet.
 - Ausgenommen: `hochgeladen/`, `fehler/`, versteckte Dateien, `.download`, `.crdownload`, `.part`.
 - launchd: `~/Library/LaunchAgents/ch.urinet.archiv-eingang.plist` mit `RunAtLoad`, `KeepAlive`, Log unter `~/Library/Logs/`; Token nur aus der Datei mit Rechten 600 (tech.md Regel 7; das Werkzeug bricht bei weiteren Rechten ab wie heute).
 
@@ -479,7 +525,7 @@ Einstellungen» ein.
 | stapel.leer-rand | 0.05 | Rand der Leerseiten-Prüfung |
 | stapel.leer-schwelle | 0.005 | Standard; je Mandant als Einstellung der Klasse (a) in Spec 06 (4.2) |
 | dublette.simhash-abstand | 3 | Schwelle MOEGLICH |
-| quelle.gmail.zeitgrenze | 15m | Zeitgrenze eines Laufs |
+| auftrag.zeitgrenze.QUELLLAUF_GMAIL | 15m | Zeitgrenze eines Gmail-Quelllaufs |
 | qualitaet.aktiv | false | Option Q3 |
 
 Dienst `sftp` (eigene Konfiguration, nicht im Backend): Port im Container, Benutzerwurzel, Sperre je Quelladresse,
@@ -521,10 +567,10 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 | --- | --- |
 | Unit | `StapelTrenner` tabellengetrieben (mindestens 15 Fälle: ohne Trennblatt, Trennblatt am Anfang, doppelseitige Trennblätter, Deckblatt plus Trennblatt, nur Leerseiten, Profil EINZELN mit versehentlichem Trennblatt, Bilanzfehler, inaktive Art); QR-Inhalte parsen; Leerseiten-Schwelle; Dateinamen-Regeln; SimHash; Rang der Quellen |
 | Rundlauf | Trennblatt-Generator erzeugt PDF → Seiten in synthetischen Stapel mischen (PDFBox, auch gedreht und mit Swiss-QR-Seite) → Analyse erkennt alle Trennblätter und Arten |
-| Integration | Dienst `sftp` im Test gestartet (MINA SSHD in-process bzw. Testcontainer mit dem Image) und Upload per MINA-Client → Takt übernimmt, Stapel getrennt, Dokumente im Eingangskorb; zwei Mandanten zur Trennung; GreenMail-IMAP: Nachrichten bleiben ungelesen, zweiter Lauf erzeugt nichts; WireMock für KI |
+| Integration | Dienst `sftp` im Test gestartet (MINA SSHD in-process bzw. Testcontainer mit dem Image) und Upload per MINA-Client → Takt übernimmt, Stapel getrennt, Dokumente im Eingangskorb; zwei Mandanten zur Trennung; GreenMail-IMAP: Nachrichten bleiben ungelesen, Gmail-Cursor setzt Läufe über `maxJeLauf` fort und setzt bei geänderter UIDVALIDITY ab dem Startdatum neu an; WireMock für KI |
 | Sicherheit | SFTP: Passwort und Keyboard-Interactive abgelehnt, Shell und Exec abgelehnt, Weiterleitung abgelehnt, Löschen, `mkdir`, Links, Lesen fremder Dateien und `..` abgelehnt; Härtung in `DeployHaertungTest`; Scope `import` erreicht nur die erlaubten Endpunkte; A25 bis A29 je Rolle |
 | Dubletten | derselbe Beleg aus Gmail, Download und Scan: eine Hauptfassung, `kennzahl` und Lückenbericht zählen einmal, `EINDEUTIG` meldet nichts |
-| Mac-Eingang | Temp-Ordner und WireMock: stabile Datei hochgeladen und verschoben, `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |
+| Mac-Eingang | Temp-Ordner und WireMock: wachsende Datei wartet erneut, Änderung während der Kopie verwirft die Kopie und wartet erneut, stabile Datei wird kopiert/hochgeladen und erst danach verschoben; `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |
 | Abnahme | Probestapel nach 16.1 (synthetisch, mit generierten Trennblättern; als Fixture im Repo) und Probelauf am Gerät mit synthetischen Seiten |
 
 Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, Namen oder Nummern.
