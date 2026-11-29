@@ -1096,7 +1096,7 @@ export const TEXTE = {
   },
   importe: {
     titel: 'CSV-Import aus 21.CRM',
-    einleitung: 'CSV hochladen, Vorschau prüfen und Übernahme bestätigen.',
+    einleitung: 'CSV (Semikolon oder Komma, UTF-8 oder Windows-1252): Vorschau prüfen und Übernahme bestätigen.',
     hochladenTitel: 'Datei hochladen',
     art: 'Importart',
     arten: { kontakt: 'Kontakte', verkaufschance: 'Verkaufschancen' } as Record<string, string>,
@@ -1107,7 +1107,7 @@ export const TEXTE = {
     vollexportMarke: 'Vollexport',
     dateiwahl: 'CSV-Datei wählen',
     keineDatei: 'Noch keine Datei gewählt.',
-    grenze: 'Höchstens 5 MiB pro Datei; Semikolon oder Komma, UTF-8 oder Windows-1252.',
+    grenze: 'Höchstens 5 MiB pro Datei.',
     zuGross: (groesse: string) =>
       `Die Datei ist ${groesse} gross und damit grösser als 5 MiB. Bitte in 21.CRM kleiner exportieren (z. B. nach Kategorie).`,
     hochladen: 'Hochladen',
