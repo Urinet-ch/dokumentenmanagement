@@ -71,7 +71,7 @@ public class GmailImportHandler implements AuftragHandler {
                         return PostfachPort.Ziel.ARCHIVIERT;
                     }, cursor -> {
                         if (verbindung.art() == LaufArt.ECHT) {
-                            quellen.gmailFortschrittSetzen(verbindung.code(), cursor);
+                            quellen.gmailFortschrittSetzen(verbindung.code(), laufId, cursor);
                         }
                     });
         } catch (PostfachNichtErreichbar e) {

@@ -155,7 +155,7 @@ class GmailImportHandlerTest {
         }
 
         @Override
-        public void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt) {
+        public void gmailFortschrittSetzen(String code, UUID laufId, GmailFortschritt fortschritt) {
             this.fortschritt = Optional.of(fortschritt);
         }
 

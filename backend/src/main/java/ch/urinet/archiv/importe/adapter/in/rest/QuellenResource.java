@@ -195,6 +195,7 @@ public class QuellenResource {
                     schema = @Schema(implementation = QuelleDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
+    @APIResponse(responseCode = "409", description = "QUELLE_LAEUFT: Gmail-Konfiguration während eines Laufs gesperrt")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     public Response aendern(@PathParam("code") String code,

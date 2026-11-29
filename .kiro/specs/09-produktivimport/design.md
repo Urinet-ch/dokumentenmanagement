@@ -343,8 +343,8 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   `ImapPostfach.abrufenNurLesend`; der Ordner ist `READ_ONLY`, Abrufe verwenden `BODY.PEEK`, das Schliessen expungiert
   nicht, und es gibt keinen Aufruf zum Anlegen, Abonnieren, Verschieben oder Markieren.
 - `MailErfassen.erfassenGmail` verwendet `mail_eingang` für gemeinsame Message-ID-Deduplizierung mit dem normalen
-  E-Mail-Eingang. Unterstützte Anhänge gehen einzeln über `DokumentErfassen`, kleine Bilder und unbekannte Typen
-  werden im Quelllauf übersprungen; Korrespondenz ohne Anhang ist optional.
+E-Mail-Eingang. Anhänge gehen einzeln über `DokumentErfassen`, kleine Bilder werden im Quelllauf übersprungen;
+Korrespondenz ohne Anhang ist optional.
 - Der Gmail-Fortschritt liegt je Quelle und Label in `gmail_label_fortschritt`: Label, UIDVALIDITY und höchste erfolgreich verarbeitete
   UID. Jeder Lauf sucht weiterhin ab dem konfigurierten Startdatum, filtert aber bereits verarbeitete UIDs heraus und
   speichert den Cursor nach jeder erfolgreich verbuchten Nachricht. Ändert Gmail die UIDVALIDITY, wird der Cursor auf
@@ -357,8 +357,10 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - Im Gmail-Import führen nicht lesbare MIME-Teile und Fehler beim Lesen der Anhangsgrösse zum Abbruch der Nachricht;
   die Transaktion rollt die Message-ID zurück und der nächste Lauf kann sie erneut versuchen. Beim normalen
   Postfacheingang bleibt das bisherige Verhalten für unlesbare MIME-Teile unverändert.
-- Zwischenstand im Draft: Auch dauerhafte Ablehnungen brechen die Nachricht vorsorglich ab; die getrennte Erfassung
-  der Ablehnung mit Grund und Zähler sowie das Weiterlaufen des Cursors fehlen noch.
+- Dauerhaft abgelehnte Anhänge werden mit Position, Status `ABGELEHNT` und Fehlercode in
+  `gmail_anhang_ablehnung` festgehalten. Sie zählen im bestehenden Zähler `fehler`; die Laufmeldungen weisen die
+  Anzahl pro Grund separat aus. Message-ID, Ablehnungen, Dokumente und Zähler werden gemeinsam verbucht; erst danach
+  darf der Cursor vorrücken. Changeset 153 schützt den Rollback, sobald Ablehnungen gespeichert wurden.
 - Changeset `152-gmail-label-fortschritt` ergänzt die Tabelle rückwärtskompatibel; die Rollback-Wache verhindert das
   Entfernen bereits gespeicherter Fortschritte.
 - Die Spec verlangt keinen Schadcode-Scan der Mail-Anhänge. Der Import prüft weiterhin unterstützte Dateitypen,

@@ -36,7 +36,7 @@ class MailErfassenGmailTest {
     Path verzeichnis;
 
     @Test
-    void abgelehnterAnhangMeldetFehlerStattDieNachrichtAlsErfolgreichZuBehandeln() throws IOException {
+    void abgelehnterAnhangHatEigenePositionUndGrundNebenAngenommenemAnhang() throws IOException {
         TestDokumente dokumente = new TestDokumente();
         dokumente.letztenAblehnen = true;
         Path erste = datei("erste.pdf", 500);
@@ -48,8 +48,15 @@ class MailErfassenGmailTest {
         MailErfassen erfassen = new MailErfassen(new TestRegister(), dokumente,
                 pfad -> Optional.of(Dateityp.PDF), null);
 
-        assertThatThrownBy(() -> erfassen.erfassenGmail(MANDANT, nachricht, false))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("DATEI_UNGUELTIG");
+        MailErfassen.GmailErgebnis ergebnis = erfassen.erfassenGmail(MANDANT, nachricht, false);
+
+        assertThat(ergebnis.ablehnungen()).containsExactly(new MailErfassen.GmailAblehnung(2,
+                Fehlercode.DATEI_UNGUELTIG));
+        assertThat(ergebnis.fehler()).isEqualTo(1);
+        assertThat(dokumente.ids).hasSize(1);
+        MailErfassen.GmailErgebnis zweiterLauf = erfassen.erfassenGmail(MANDANT, nachricht, false);
+        assertThat(zweiterLauf.neu()).isZero();
+        assertThat(zweiterLauf.uebersprungen()).isEqualTo(2);
         assertThat(dokumente.ids).hasSize(1);
     }
 
@@ -105,6 +112,7 @@ class MailErfassenGmailTest {
         Path heic = datei("bild.heic", 20 * 1024);
         Path tiff = datei("bild.tif", 20 * 1024);
         Path unbekannt = datei("unbekannt.bin", 500);
+        dokumente.unbekannt = unbekannt;
         Map<Path, Dateityp> erkannteTypen = Map.of(pdf, Dateityp.PDF, kleinesBild, Dateityp.JPEG,
                 bild, Dateityp.JPEG, png, Dateityp.PNG, heic, Dateityp.HEIC, tiff, Dateityp.TIFF);
         Typerkennung typen = pfad -> Optional.ofNullable(erkannteTypen.get(pfad));
@@ -122,11 +130,12 @@ class MailErfassenGmailTest {
 
         MailErfassen.GmailErgebnis ergebnis = erfassen.erfassenGmail(MANDANT, nachricht, true);
 
-        assertThat(ergebnis).isEqualTo(new MailErfassen.GmailErgebnis(7, 5, 0, 2, 0, dokumente.ids));
+        assertThat(ergebnis).isEqualTo(new MailErfassen.GmailErgebnis(7, 5, 0, 1, 1, dokumente.ids,
+                List.of(new MailErfassen.GmailAblehnung(7, Fehlercode.DATEITYP_UNBEKANNT))));
         assertThat(dokumente.uploads).hasSize(1);
         UploadAnfrage upload = dokumente.uploads.getFirst();
         assertThat(upload.seiten()).extracting(UploadAnfrage.Seite::original)
-                .containsExactly(pdf, bild, png, heic, tiff);
+                .containsExactly(pdf, bild, png, heic, tiff, unbekannt);
         assertThat(upload.zusammenfassen()).isFalse();
         assertThat(upload.erfasser().quelle()).isEqualTo(DokumentErfassen.QUELLE_GMAIL);
         assertThat(upload.hinweis()).hasValueSatisfying(hinweis -> assertThat(hinweis)
@@ -178,6 +187,7 @@ class MailErfassenGmailTest {
         private final List<String> korrespondenzQuellen = new ArrayList<>();
         private final List<UUID> ids = new ArrayList<>();
         private boolean letztenAblehnen;
+        private Path unbekannt;
 
         TestDokumente() {
             super(null, null, null, null, null, null, null);
@@ -187,6 +197,9 @@ class MailErfassenGmailTest {
         public List<UploadErgebnis> imKontextErfassen(UploadAnfrage anfrage) {
             uploads.add(anfrage);
             return anfrage.seiten().stream().map(seite -> {
+                if (seite.original().equals(unbekannt)) {
+                    return (UploadErgebnis) new UploadErgebnis.Abgelehnt("synthetisch", Fehlercode.DATEITYP_UNBEKANNT);
+                }
                 if (letztenAblehnen && seite.equals(anfrage.seiten().getLast())) {
                     return (UploadErgebnis) new UploadErgebnis.Abgelehnt("synthetisch", Fehlercode.DATEI_UNGUELTIG);
                 }

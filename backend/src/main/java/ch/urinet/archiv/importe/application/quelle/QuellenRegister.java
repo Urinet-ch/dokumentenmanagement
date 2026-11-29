@@ -8,6 +8,7 @@ import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
+import ch.urinet.archiv.integration.application.mail.MailErfassen.GmailAblehnung;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 
 import java.util.Collection;
@@ -47,6 +48,9 @@ public interface QuellenRegister {
 
     /** Löscht den Fortschritt nach einer Änderung des Suchbereichs. */
     void gmailFortschrittLoeschen(String code);
+
+    /** Hält abgelehnte Gmail-Anhänge mit Grund in derselben Transaktion wie Nachricht und Quelllauf fest. */
+    void gmailAblehnungenEintragen(UUID laufId, String messageId, List<GmailAblehnung> ablehnungen);
 
     /** Der laufende Lauf der Quelle, gesperrt bis zum Ende der Transaktion (Abschluss und Uploads nacheinander). */
     Optional<QuellLauf> laufenderLauf(UUID quelleId);

@@ -6,6 +6,7 @@ import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.DateiName;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Anhang;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
@@ -155,6 +156,8 @@ public class MailErfassen {
 
         String hinweis = MailHinweis.text(nachricht.absender(), nachricht.betreff(), nachricht.datum());
         List<UploadAnfrage.Seite> seiten = new ArrayList<>();
+        List<Integer> positionen = new ArrayList<>();
+        List<GmailAblehnung> ablehnungen = new ArrayList<>();
         int uebersprungen = 0;
         if (nachricht.anhaenge().isEmpty()) {
             if (ohneAnhang) {
@@ -168,17 +171,17 @@ public class MailErfassen {
                     register.dokumenteSetzen(mandant, id, List.of());
                     return new GmailErgebnis(1, 0, 1, 0, 0, List.of());
                 }
-                throw new IllegalStateException("Gmail-Korrespondenz abgelehnt");
+                UploadErgebnis.Abgelehnt abgelehnt = (UploadErgebnis.Abgelehnt) korrespondenz;
+                register.dokumenteSetzen(mandant, id, List.of());
+                return new GmailErgebnis(1, 0, 0, 0, 1, List.of(),
+                        List.of(new GmailAblehnung(0, abgelehnt.fehler())));
             }
             uebersprungen = 1;
         } else {
-            for (Anhang anhang : nachricht.anhaenge()) {
+            for (int position = 0; position < nachricht.anhaenge().size(); position++) {
+                Anhang anhang = nachricht.anhaenge().get(position);
                 Optional<Dateityp> typ = typerkennung.erkennen(anhang.datei());
-                if (typ.isEmpty()) {
-                    uebersprungen++;
-                    continue;
-                }
-                if (typ.get() != Dateityp.PDF) {
+                if (typ.isPresent() && typ.get() != Dateityp.PDF) {
                     try {
                         if (Files.size(anhang.datei()) < 20 * 1024) {
                             uebersprungen++;
@@ -189,6 +192,7 @@ public class MailErfassen {
                     }
                 }
                 seiten.add(new UploadAnfrage.Seite(anhang.datei(), name(anhang), Optional.empty()));
+                positionen.add(position + 1);
             }
         }
 
@@ -197,22 +201,49 @@ public class MailErfassen {
         if (!seiten.isEmpty()) {
             UploadAnfrage.Erfasser gmail = new UploadAnfrage.Erfasser("gmail-import", Optional.empty(),
                     DokumentErfassen.QUELLE_GMAIL);
-            for (UploadErgebnis ergebnis : dokumente.imKontextErfassen(new UploadAnfrage(seiten, false,
-                    Optional.of(hinweis), gmail))) {
+            List<UploadErgebnis> ergebnisse = dokumente.imKontextErfassen(new UploadAnfrage(seiten, false,
+                    Optional.of(hinweis), gmail));
+            if (ergebnisse.size() != seiten.size()) {
+                throw new IllegalStateException("Gmail-Erfassung lieferte eine ungültige Anzahl Ergebnisse");
+            }
+            for (int i = 0; i < ergebnisse.size(); i++) {
+                UploadErgebnis ergebnis = ergebnisse.get(i);
                 switch (ergebnis) {
                     case UploadErgebnis.Angenommen angenommen -> neu.add(angenommen.id());
                     case UploadErgebnis.Dublette ignored -> dubletten++;
-                    case UploadErgebnis.Abgelehnt abgelehnt ->
-                            throw new IllegalStateException("Gmail-Anhang abgelehnt: " + abgelehnt.fehler().name());
+                    case UploadErgebnis.Abgelehnt abgelehnt -> ablehnungen.add(
+                            new GmailAblehnung(positionen.get(i), abgelehnt.fehler()));
                 }
             }
         }
         register.dokumenteSetzen(mandant, id, neu);
-        return new GmailErgebnis(gefunden, neu.size(), dubletten, uebersprungen, 0, List.copyOf(neu));
+        return new GmailErgebnis(gefunden, neu.size(), dubletten, uebersprungen, ablehnungen.size(), List.copyOf(neu),
+                List.copyOf(ablehnungen));
+    }
+
+    public record GmailAblehnung(int position, Fehlercode grund) {
+    }
+
+    public static String gmailMessageId(Nachricht nachricht) {
+        return MailKopf.messageId(nachricht.messageId())
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
     }
 
     public record GmailErgebnis(int gefunden, int neu, int dublettePruefsumme, int uebersprungen, int fehler,
-                                List<UUID> dokumente) {
+                                List<UUID> dokumente, List<GmailAblehnung> ablehnungen) {
+        public GmailErgebnis {
+            dokumente = List.copyOf(dokumente);
+            ablehnungen = List.copyOf(ablehnungen);
+            if (fehler != ablehnungen.size() || neu != dokumente.size()
+                    || gefunden != neu + dublettePruefsumme + uebersprungen + fehler) {
+                throw new IllegalArgumentException("Gmail-Ergebnis ist nicht vollständig");
+            }
+        }
+
+        public GmailErgebnis(int gefunden, int neu, int dublettePruefsumme, int uebersprungen, int fehler,
+                             List<UUID> dokumente) {
+            this(gefunden, neu, dublettePruefsumme, uebersprungen, fehler, dokumente, List.of());
+        }
     }
 
     /** Req 1.3: die Nachricht als «Korrespondenz», {@code .eml} und PDF aus dem Text. */

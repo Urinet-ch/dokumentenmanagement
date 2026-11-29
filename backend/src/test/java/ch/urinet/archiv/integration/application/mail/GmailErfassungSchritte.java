@@ -58,6 +58,7 @@ public class GmailErfassungSchritte {
         Path heic = datei("bild.heic", 20 * 1024);
         Path tiff = datei("bild.tif", 20 * 1024);
         Path unbekannt = datei("unbekannt.bin", 500);
+        dokumente.unbekannt = unbekannt;
         Map<Path, Dateityp> typen = Map.of(pdf, Dateityp.PDF, klein, Dateityp.JPEG, jpeg, Dateityp.JPEG,
                 png, Dateityp.PNG, heic, Dateityp.HEIC, tiff, Dateityp.TIFF);
         typerkennung = datei -> Optional.ofNullable(typen.get(datei));
@@ -117,13 +118,15 @@ public class GmailErfassungSchritte {
 
     @Dann("werden nur unterstützte Dateien einzeln erfasst und kleine Bilder übersprungen")
     public void anhaengeGeprueft() {
-        assertThat(ergebnis).isEqualTo(new MailErfassen.GmailErgebnis(7, 5, 0, 2, 0, dokumente.ids));
+        assertThat(ergebnis.neu()).isEqualTo(5);
+        assertThat(ergebnis.uebersprungen()).isEqualTo(1);
+        assertThat(ergebnis.fehler()).isEqualTo(1);
         assertThat(dokumente.uploads).hasSize(1);
         UploadAnfrage upload = dokumente.uploads.getFirst();
         assertThat(upload.seiten()).extracting(UploadAnfrage.Seite::original)
                 .containsExactly(verzeichnis.resolve("synthetisch.pdf"), verzeichnis.resolve("bild.jpg"),
                         verzeichnis.resolve("bild.png"), verzeichnis.resolve("bild.heic"),
-                        verzeichnis.resolve("bild.tif"));
+                        verzeichnis.resolve("bild.tif"), verzeichnis.resolve("unbekannt.bin"));
         assertThat(upload.erfasser().quelle()).isEqualTo(DokumentErfassen.QUELLE_GMAIL);
         assertThat(upload.hinweis()).hasValueSatisfying(hinweis -> assertThat(hinweis)
                 .contains("from@example.invalid").contains("Datum: 02.01.2026 04:04")
@@ -220,6 +223,7 @@ public class GmailErfassungSchritte {
         private final List<UploadAnfrage> uploads = new ArrayList<>();
         private final List<String> korrespondenzQuellen = new ArrayList<>();
         private final List<UUID> ids = new ArrayList<>();
+        private Path unbekannt;
 
         TestDokumente() {
             super(null, null, null, null, null, null, null);
@@ -229,6 +233,10 @@ public class GmailErfassungSchritte {
         public List<UploadErgebnis> imKontextErfassen(UploadAnfrage anfrage) {
             uploads.add(anfrage);
             return anfrage.seiten().stream().map(seite -> {
+                if (seite.original().equals(unbekannt)) {
+                    return (UploadErgebnis) new UploadErgebnis.Abgelehnt("synthetisch",
+                            ch.urinet.archiv.gemeinsam.domain.Fehlercode.DATEITYP_UNBEKANNT);
+                }
                 UUID id = UUID.randomUUID();
                 ids.add(id);
                 String name = Optional.ofNullable(seite.name()).filter(n -> DateiName.aus(n).gueltig())

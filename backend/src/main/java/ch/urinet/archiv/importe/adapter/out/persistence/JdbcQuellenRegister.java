@@ -9,6 +9,7 @@ import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
+import ch.urinet.archiv.integration.application.mail.MailErfassen.GmailAblehnung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.SichtregelSql;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
@@ -48,9 +49,6 @@ public class JdbcQuellenRegister implements QuellenRegister {
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<String>> MELDUNGEN = new TypeReference<>() { };
-    private static final String LAUF_SPALTEN = "l.id, l.quelle_id, q.code, l.art, l.status, l.gefunden, l.neu, "
-            + "l.dublette_pruefsumme, l.dublette_fachlich, l.uebersprungen, l.fehler, l.meldungen::text, l.benutzer, "
-            + "l.gestartet, l.beendet";
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -184,6 +182,15 @@ public class JdbcQuellenRegister implements QuellenRegister {
     }
 
     @Override
+    public void gmailAblehnungenEintragen(UUID laufId, String messageId, List<GmailAblehnung> ablehnungen) {
+        String sql = "insert into " + schema() + ".gmail_anhang_ablehnung "
+                + "(lauf_id, message_id, position, grund) values (?, ?, ?, ?)";
+        for (GmailAblehnung ablehnung : ablehnungen) {
+            ausfuehren(sql, List.of(laufId, messageId, ablehnung.position(), ablehnung.grund().name()));
+        }
+    }
+
+    @Override
     public Optional<QuellLauf> laufenderLauf(UUID quelleId) {
         return laeufe(laufAbfrage(schema()) +  " where l.quelle_id = ? and l.status = 'LAEUFT' for update of l",
                 List.of(quelleId))
@@ -298,13 +305,24 @@ public class JdbcQuellenRegister implements QuellenRegister {
 
     private static String quelleAbfrage(String schema) {
         return "select q.id, q.code, q.name, q.typ, q.konfiguration::text, q.status, q.bemerkung, "
-                + "q.geheimnis is not null, q.version, q.geaendert, " + LAUF_SPALTEN
+                + "q.geheimnis is not null, q.version, q.geaendert, " + laufSpalten(schema)
                 + " from " + schema + ".quelle q left join " + schema + ".quelle_lauf l on l.id = q.letzter_lauf";
     }
 
     private static String laufAbfrage(String schema) {
-        return "select " + LAUF_SPALTEN + " from " + schema + ".quelle_lauf l join " + schema
+        return "select " + laufSpalten(schema) + " from " + schema + ".quelle_lauf l join " + schema
                 + ".quelle q on q.id = l.quelle_id";
+    }
+
+    private static String laufSpalten(String schema) {
+        return "l.id, l.quelle_id, q.code, l.art, l.status, l.gefunden, l.neu, "
+                + "l.dublette_pruefsumme, l.dublette_fachlich, l.uebersprungen, l.fehler, "
+                + "(l.meldungen || coalesce((select jsonb_agg('Gmail: ' || a.anzahl || "
+                + "' abgelehnt, Grund ' || a.grund || '. Bitte die Nachricht im Gmail-Label prüfen.' "
+                + "order by a.grund) from "
+                + "(select grund, count(*) as anzahl from " + schema
+                + ".gmail_anhang_ablehnung where lauf_id = l.id group by grund) a), '[]'::jsonb))::text, "
+                + "l.benutzer, l.gestartet, l.beendet";
     }
 
     private List<Quelle> quellen(String sql, List<Object> werte) {

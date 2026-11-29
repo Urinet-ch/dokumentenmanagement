@@ -37,6 +37,8 @@ public class GmailNachrichtVerarbeiten {
             zaehlbar.add(new QuellLaufZuordnung.Eintrag(QuellLaufZuordnung.Ergebnis.ABGELEHNT,
                     Optional.empty()));
         }
+        String messageId = MailErfassen.gmailMessageId(nachricht);
+        quellLaeufe.gmailAblehnungenEintragen(ziel, messageId, ergebnis.ablehnungen());
         quellLaeufe.verbuchen(ziel, zaehlbar);
         return ergebnis.uebersprungen();
     }

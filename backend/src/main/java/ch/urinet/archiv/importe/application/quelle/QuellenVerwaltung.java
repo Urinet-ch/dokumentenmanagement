@@ -200,8 +200,13 @@ public class QuellenVerwaltung {
     }
 
     @Transactional
-    public void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt) {
-        gmailQuelle(code);
+    public void gmailFortschrittSetzen(String code, UUID laufId, GmailFortschritt fortschritt) {
+        Quelle quelle = register.finde(code, true).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        QuellLauf lauf = register.lauf(laufId, true).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        if (quelle.typ() != QuellenTyp.GMAIL_LABEL || !lauf.quelleId().equals(quelle.id())
+                || lauf.status() != QuellLaufStatus.LAEUFT || lauf.art() != LaufArt.ECHT) {
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
         register.gmailFortschrittSetzen(code, fortschritt);
     }
 
