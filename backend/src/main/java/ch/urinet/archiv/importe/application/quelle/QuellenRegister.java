@@ -45,6 +45,9 @@ public interface QuellenRegister {
     /** Speichert UIDVALIDITY und höchste erfolgreich verarbeitete UID der Gmail-Quelle. */
     void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt);
 
+    /** Löscht den Fortschritt nach einer Änderung des Suchbereichs. */
+    void gmailFortschrittLoeschen(String code);
+
     /** Der laufende Lauf der Quelle, gesperrt bis zum Ende der Transaktion (Abschluss und Uploads nacheinander). */
     Optional<QuellLauf> laufenderLauf(UUID quelleId);
 

@@ -90,12 +90,31 @@ public class QuellenVerwaltung {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         QuellenStatus neuerStatus = status == null ? null : aufzaehlung(QuellenStatus.class, status);
-        Quelle bestehend = quelle(code);
+        Quelle bestehend = register.finde(code, true).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        boolean fortschrittZuruecksetzen = false;
         if (konfiguration != null && bestehend.typ() == QuellenTyp.GMAIL_LABEL) {
             gmailKonfigurationPruefen(konfiguration);
+            if (register.laufenderLauf(bestehend.id()).isPresent()) {
+                throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
+            }
+            if (register.gmailFortschritt(code).isPresent()) {
+                try {
+                    GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
+                    GmailLabelKonfiguration nachher = gmailKonfigurationLeser.lesen(konfiguration);
+                    fortschrittZuruecksetzen = nachher.seit().isBefore(vorher.seit())
+                            || !nachher.postfach().equals(vorher.postfach())
+                            || !nachher.label().equals(vorher.label());
+                } catch (IllegalArgumentException e) {
+                    throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+                }
+            }
         }
-        return register.aendern(code, version, neuerStatus, bemerkung, konfiguration)
+        Quelle aktualisiert = register.aendern(code, version, neuerStatus, bemerkung, konfiguration)
                 .orElseThrow(() -> new FachFehler(Fehlercode.VERSION_KONFLIKT));
+        if (fortschrittZuruecksetzen) {
+            register.gmailFortschrittLoeschen(code);
+        }
+        return aktualisiert;
     }
 
     /** Speichert das Geheimnis (z. B. App-Passwort) nur verschlüsselt; es wird nie zurückgegeben. */

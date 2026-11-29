@@ -1,6 +1,8 @@
 package ch.urinet.archiv.importe.adapter.out.persistence;
 
 import ch.urinet.archiv.importe.application.quelle.QuellenRegister;
+import ch.urinet.archiv.importe.application.quelle.QuellenVerwaltung;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.importe.domain.quelle.LaufArt;
 import ch.urinet.archiv.importe.domain.quelle.QuellLauf;
 import ch.urinet.archiv.importe.domain.quelle.QuellLaufStatus;
@@ -29,6 +31,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Quellenregister und Quellläufe je Mandant (Spec 09, 10.1 bis 10.3; tech.md: Repository-Tests mit zwei Mandanten).
@@ -38,9 +41,71 @@ import static org.assertj.core.api.Assertions.assertThat;
 class JdbcQuellenRegisterTest {
 
     @Inject QuellenRegister register;
+    @Inject QuellenVerwaltung verwaltung;
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
+
+    @Test
+    void vorgezogenesStartdatumSetztNurEigenenCursorZurueckUndNichtBeiLauf() throws Exception {
+        for (String mandant : List.of("urinet", "vhf-gsk")) {
+            if (!imRegister(mandant)) {
+                provisionierung.anlegen(mandant, null, null);
+            }
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String alt = gmailKonfiguration("2026-06-01");
+        String neu = gmailKonfiguration("2026-01-01");
+        GmailFortschritt fortschritt = new GmailFortschritt("Testlabel", 42, 100);
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            for (String mandant : List.of("urinet", "vhf-gsk")) {
+                in(thread, mandant, () -> {
+                    register.anlegen(UUID.randomUUID(), code, "Test", QuellenTyp.GMAIL_LABEL, alt, Optional.empty());
+                    register.gmailFortschrittSetzen(code, fortschritt);
+                    return null;
+                });
+            }
+            Quelle quelle = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+            assertThatThrownBy(() -> in(thread, "urinet",
+                    () -> verwaltung.aendern(code, quelle.version() + 1, null, null, neu)))
+                    .hasRootCauseInstanceOf(FachFehler.class);
+            assertThat(in(thread, "urinet", () -> register.gmailFortschritt(code))).contains(fortschritt);
+            in(thread, "urinet", () -> verwaltung.aendern(code, quelle.version(), null, null, neu));
+            assertThat(in(thread, "urinet", () -> register.gmailFortschritt(code))).isEmpty();
+            assertThat(in(thread, "vhf-gsk", () -> register.gmailFortschritt(code))).contains(fortschritt);
+            in(thread, "urinet", () -> {
+                register.gmailFortschrittSetzen(code, fortschritt);
+                verwaltung.laufStarten(code, "ECHT", Optional.empty());
+                return null;
+            });
+            Quelle laufend = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+            assertThatThrownBy(() -> in(thread, "urinet",
+                    () -> verwaltung.aendern(code, laufend.version(), null, null, alt)))
+                    .hasRootCauseInstanceOf(FachFehler.class);
+            assertThat(in(thread, "urinet", () -> register.gmailFortschritt(code))).contains(fortschritt);
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                for (String schema : List.of("m_urinet", "m_vhf_gsk")) {
+                    for (String sql : List.of("delete from " + schema + ".gmail_label_fortschritt where quelle_id "
+                                    + "in (select id from " + schema + ".quelle where code = ?)",
+                            "update " + schema + ".quelle set letzter_lauf = null where code = ?",
+                            "delete from " + schema + ".quelle_lauf where quelle_id in (select id from " + schema
+                                    + ".quelle where code = ?)",
+                            "delete from " + schema + ".quelle where code = ?")) {
+                        try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                            befehl.setString(1, code);
+                            befehl.executeUpdate();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static String gmailKonfiguration(String seit) {
+        return "{\"host\":\"imap.gmail.com\",\"port\":993,\"benutzer\":\"test@example.invalid\","
+                + "\"label\":\"Testlabel\",\"seit\":\"" + seit + "\",\"ohneAnhang\":false,\"maxJeLauf\":10}";
+    }
 
     @Test
     void seedNurFuerUrinetUndRegisterJeMandant() throws Exception {

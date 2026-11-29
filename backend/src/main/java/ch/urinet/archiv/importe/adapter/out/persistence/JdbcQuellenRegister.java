@@ -177,6 +177,13 @@ public class JdbcQuellenRegister implements QuellenRegister {
     }
 
     @Override
+    public void gmailFortschrittLoeschen(String code) {
+        String s = schema();
+        ausfuehren("delete from " + s + ".gmail_label_fortschritt where quelle_id = "
+                + "(select id from " + s + ".quelle where code = ?)", List.of(code));
+    }
+
+    @Override
     public Optional<QuellLauf> laufenderLauf(UUID quelleId) {
         return laeufe(laufAbfrage(schema()) +  " where l.quelle_id = ? and l.status = 'LAEUFT' for update of l",
                 List.of(quelleId))
