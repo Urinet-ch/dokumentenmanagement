@@ -13,6 +13,8 @@ import { Symbol } from './symbol';
 import { TEXTE } from './texte.de-CH';
 
 let naechsteNummer = 0;
+/** Es ist höchstens ein Tooltip offen: Der nächste schliesst den vorherigen. */
+let offenes: Info | null = null;
 
 /** Abstand der Blase zum Knopf und zum Fensterrand (px). */
 const ABSTAND = 6;
@@ -25,6 +27,7 @@ const SCHLIESSEN_NACH_MS = 200;
  * nicht nötig ist. Öffnet bei Fokus, beim Überfahren mit der Maus und beim Tippen oder Klicken; schliesst mit Escape,
  * beim Verlassen und beim Tippen daneben (WCAG 1.4.13). Der Text steht immer im DOM (`role="tooltip"`), der Knopf
  * verweist mit `aria-describedby` darauf; ein Eingabefeld kann über `kennung` auf denselben Text verweisen.
+ * Die Blase liegt als Popover in der obersten Ebene des Browsers, damit kein Rahmen mit `overflow` sie abschneidet.
  * Pflichthinweise, Fehlermeldungen, Rückfragen und Hinweise zum Rechtsstatus gehören NICHT hinein, sie bleiben sichtbar.
  */
 @Component({
@@ -44,6 +47,7 @@ const SCHLIESSEN_NACH_MS = 200;
       #blase
       class="blase"
       role="tooltip"
+      popover="manual"
       [id]="id()"
       [class.offen]="offen()"
       >{{ text() }}</span
@@ -74,8 +78,11 @@ const SCHLIESSEN_NACH_MS = 200;
     }
     .blase {
       position: fixed;
+      inset: auto;
       z-index: 1100;
       width: max-content;
+      margin: 0;
+      overflow: visible;
       max-width: min(20rem, calc(100vw - 1rem));
       padding: 0.5rem 0.625rem;
       border: 1px solid var(--linie-stark);
@@ -90,10 +97,10 @@ const SCHLIESSEN_NACH_MS = 200;
       text-align: left;
       text-transform: none;
       white-space: normal;
-      visibility: hidden;
     }
-    .blase.offen {
-      visibility: visible;
+    /* Ohne Popover-Unterstützung des Browsers bleibt die Blase an Ort und ist nur unsichtbar */
+    .blase:not(.offen) {
+      visibility: hidden;
     }
   `,
   host: {
@@ -168,11 +175,17 @@ export class Info {
 
   protected oeffnen(): void {
     this.fristLoeschen();
-    this.platzieren();
     if (this.offen()) {
+      this.platzieren();
       return;
     }
+    if (offenes !== this) {
+      offenes?.schliessen();
+      offenes = this;
+    }
     this.offen.set(true);
+    this.popover(true);
+    this.platzieren();
     const ausserhalb = (ereignis: Event) => {
       if (!this.host.nativeElement.contains(ereignis.target as Node)) {
         this.schliessen();
@@ -201,7 +214,27 @@ export class Info {
     this.angeheftet = false;
     this.abhoeren?.();
     this.abhoeren = null;
-    this.offen.set(false);
+    if (offenes === this) {
+      offenes = null;
+    }
+    if (this.offen()) {
+      this.offen.set(false);
+      this.popover(false);
+    }
+  }
+
+  /** Oberste Ebene des Browsers (Popover-API); fehlt sie (ältere Browser, Tests), genügt die Klasse `offen`. */
+  private popover(zeigen: boolean): void {
+    const blase = this.blase().nativeElement;
+    try {
+      if (zeigen) {
+        blase.showPopover?.();
+      } else {
+        blase.hidePopover?.();
+      }
+    } catch {
+      // schon im gewünschten Zustand oder nicht mehr im Dokument
+    }
   }
 
   private fristLoeschen(): void {
@@ -215,7 +248,7 @@ export class Info {
   private platzieren(): void {
     const knopf = this.knopf().nativeElement.getBoundingClientRect();
     const blase = this.blase().nativeElement;
-    // Wo landet «fixed 0/0»? Steht ein Vorfahre mit transform dazwischen (Dialog), ist es nicht die Fensterecke.
+    // Wo landet «fixed 0/0»? Ohne Popover-API und mit einem Vorfahren mit transform ist es nicht die Fensterecke.
     blase.style.left = '0px';
     blase.style.top = '0px';
     const ursprung = blase.getBoundingClientRect();

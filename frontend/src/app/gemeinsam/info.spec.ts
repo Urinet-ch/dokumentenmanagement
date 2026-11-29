@@ -118,6 +118,27 @@ describe('Info', () => {
     expect(offen()).toBe(false);
   });
 
+  it('zeigt höchstens einen Tooltip: der nächste schliesst den vorherigen', () => {
+    const zweiter = element.querySelectorAll<HTMLButtonElement>('app-info button')[1];
+    const zweiteBlase = element.querySelector('#' + zweiter.getAttribute('aria-describedby'))!;
+    knopf.click();
+    fixture.detectChanges();
+    expect(offen()).toBe(true);
+    zeiger(zweiter.parentElement!, 'pointerenter', 'mouse');
+    expect(offen()).toBe(false);
+    expect(zweiteBlase.classList.contains('offen')).toBe(true);
+  });
+
+  it('legt die Blase als Popover in die oberste Ebene, wo der Browser das kann', () => {
+    expect(blase.getAttribute('popover')).toBe('manual');
+    const aufrufe: string[] = [];
+    blase.showPopover = () => aufrufe.push('zeigen');
+    blase.hidePopover = () => aufrufe.push('verbergen');
+    knopf.click();
+    knopf.click();
+    expect(aufrufe).toEqual(['zeigen', 'verbergen']);
+  });
+
   it('löst als Knopf in einem Formular nichts aus', () => {
     const formular = document.createElement('form');
     let gesendet = false;
