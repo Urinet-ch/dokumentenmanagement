@@ -6,6 +6,7 @@ import ch.urinet.archiv.importe.domain.quelle.LaufArt;
 import ch.urinet.archiv.importe.domain.quelle.QuellLauf;
 import ch.urinet.archiv.importe.domain.quelle.QuellLaufStatus;
 import ch.urinet.archiv.importe.domain.quelle.Quelle;
+import ch.urinet.archiv.integration.application.mail.MailErfassen.GmailAblehnung;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
@@ -114,6 +115,11 @@ public class QuellLaufZuordnung {
             // unerreichbar, solange bestimmen() den Lauf sperrt; sonst lieber der ganze Upload zurück als falsche Zähler
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void gmailAblehnungenEintragen(Ziel ziel, String messageId, List<GmailAblehnung> ablehnungen) {
+        register.gmailAblehnungenEintragen(ziel.laufId(), messageId, ablehnungen);
     }
 
     private Quelle quelle(String code) {

@@ -63,6 +63,14 @@ describe('Kontakte: Zusammenführen-Dialog (Req 17.6, 17.7, 17.17)', () => {
     expect(document.activeElement).toBe(element.querySelector('h2'));
   });
 
+  it('legt den Hinweis zur Zielsuche hinter das Info-Symbol; das Feld bleibt damit beschrieben', () => {
+    const feld = el('ziel-suche') as HTMLInputElement;
+    const blase = element.querySelector('#' + feld.getAttribute('aria-describedby'))!;
+    expect(blase.getAttribute('role')).toBe('tooltip');
+    expect(blase.textContent).toBe(T.zielHinweis);
+    expect(element.querySelector(`label[for="${feld.id}"]`)!.textContent).toBe(T.zielSuchen);
+  });
+
   it('sucht das Ziel erst ab 2 Zeichen und 300 ms nach der Eingabe, ohne die Quelle', async () => {
     await eingeben('ziel-suche', 'Z');
     await warten(350);
