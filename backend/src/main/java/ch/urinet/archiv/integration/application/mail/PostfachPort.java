@@ -43,6 +43,10 @@ public interface PostfachPort {
     @FunctionalInterface
     interface Verarbeiter {
         Ziel verarbeiten(Nachricht nachricht) throws Exception;
+
+        default void zuGross(String messageId) throws Exception {
+            throw new IllegalStateException("Übergrosse Nachricht kann nicht verbucht werden");
+        }
     }
 
     /** IMAP-Ordner nach der Verarbeitung (Req 1.4, 1.5). */

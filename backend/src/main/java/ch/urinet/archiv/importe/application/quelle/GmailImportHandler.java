@@ -13,6 +13,7 @@ import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,20 +56,34 @@ public class GmailImportHandler implements AuftragHandler {
         }
 
         int[] uebersprungen = {0};
+        int[] trockenAbgelehnt = {0};
         PostfachPort.Abruf abruf;
         try {
             Optional<GmailFortschritt> fortschritt = quellen.gmailFortschritt(verbindung.code());
             abruf = postfach.abrufenNurLesend(verbindung.konfiguration().postfach(),
                     verbindung.appPasswort(), verbindung.konfiguration().label(),
                     verbindung.konfiguration().seit(), fortschritt, verbindung.konfiguration().maxJeLauf(),
-                    nachricht -> {
-                        if (verbindung.art() == LaufArt.TROCKEN) {
-                            uebersprungen[0]++;
+                    new PostfachPort.Verarbeiter() {
+                        @Override
+                        public PostfachPort.Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                            if (verbindung.art() == LaufArt.TROCKEN) {
+                                uebersprungen[0]++;
+                                return PostfachPort.Ziel.ARCHIVIERT;
+                            }
+                            uebersprungen[0] += nachrichten.verarbeiten(auftrag.mandant(), verbindung.code(), laufId,
+                                    nachricht, verbindung.konfiguration().ohneAnhang());
                             return PostfachPort.Ziel.ARCHIVIERT;
                         }
-                        uebersprungen[0] += nachrichten.verarbeiten(auftrag.mandant(), verbindung.code(), laufId,
-                                nachricht, verbindung.konfiguration().ohneAnhang());
-                        return PostfachPort.Ziel.ARCHIVIERT;
+
+                        @Override
+                        public void zuGross(String messageId) {
+                            if (verbindung.art() == LaufArt.TROCKEN) {
+                                trockenAbgelehnt[0]++;
+                            } else {
+                                uebersprungen[0] += nachrichten.zuGross(auftrag.mandant(), verbindung.code(), laufId,
+                                        messageId);
+                            }
+                        }
                     }, cursor -> {
                         if (verbindung.art() == LaufArt.ECHT) {
                             quellen.gmailFortschrittSetzen(verbindung.code(), laufId, cursor);
@@ -80,23 +95,29 @@ public class GmailImportHandler implements AuftragHandler {
                     ? "QUELLE_ANMELDUNG: Anmeldung bei Gmail fehlgeschlagen: App-Passwort ungültig oder "
                     + "Zwei-Faktor nicht aktiv."
                     : "QUELLE_IMAP_FEHLER: Gmail-Postfach nicht erreichbar. Verbindung und Label prüfen.";
-            abschliessen(laufId, trocken, uebersprungen[0], meldung, true);
+            if (trocken) {
+                trockenAbschliessen(laufId, uebersprungen[0], trockenAbgelehnt[0], 0, List.of(meldung), true);
+            } else {
+                abschliessen(laufId, false, uebersprungen[0], meldung, true);
+            }
             LOG.warnf("Gmail-Import: Quelllauf abgebrochen, lauf=%s grund=%s", laufId,
                     anmeldung ? "QUELLE_ANMELDUNG" : "QUELLE_IMAP_FEHLER");
             return;
         } catch (UnsupportedOperationException e) {
-            abschliessen(laufId, trocken, uebersprungen[0],
-                    "QUELLE_IMAP_FEHLER: Der konfigurierte Postfach-Adapter unterstützt den Gmail-Import nicht.",
-                    true);
+            String meldung = "QUELLE_IMAP_FEHLER: Der konfigurierte Postfach-Adapter unterstützt den Gmail-Import nicht.";
+            if (trocken) {
+                trockenAbschliessen(laufId, uebersprungen[0], trockenAbgelehnt[0], 0, List.of(meldung), true);
+            } else {
+                abschliessen(laufId, false, uebersprungen[0], meldung, true);
+            }
             return;
         }
 
         if (verbindung.art() == LaufArt.TROCKEN) {
-            int gefunden = abruf.verarbeitet() + abruf.gescheitert();
-            Zaehler zaehler = new Zaehler(gefunden, 0, 0, 0, abruf.verarbeitet(), abruf.gescheitert());
             List<String> meldungen = abruf.gescheitert() == 0 ? List.of()
                     : List.of("GMAIL_NACHRICHT_FEHLER: Mindestens eine Nachricht konnte nicht gelesen werden.");
-            quellen.laufAbschliessen(laufId, Optional.of(zaehler), 0, meldungen, abruf.gescheitert() > 0);
+            trockenAbschliessen(laufId, abruf.verarbeitet() - trockenAbgelehnt[0], trockenAbgelehnt[0],
+                    abruf.gescheitert(), meldungen, abruf.gescheitert() > 0);
             return;
         }
         quellen.gmailFehlerVerbuchen(laufId, abruf.gescheitert());
@@ -104,6 +125,18 @@ public class GmailImportHandler implements AuftragHandler {
                 : List.of("GMAIL_NACHRICHT_FEHLER: Mindestens eine Nachricht konnte nicht verarbeitet werden; "
                 + "Lauf erneut starten.");
         abschliessen(laufId, false, uebersprungen[0], meldungen, abruf.gescheitert() > 0);
+    }
+
+    private void trockenAbschliessen(UUID laufId, int uebersprungen, int abgelehnt, int gescheitert,
+                                     List<String> meldungen, boolean abgebrochen) {
+        List<String> bericht = new ArrayList<>(meldungen);
+        if (abgelehnt > 0) {
+            bericht.add("Gmail: " + abgelehnt + " abgelehnt, Grund DATEI_ZU_GROSS. "
+                    + "Bitte die Nachricht im Gmail-Label prüfen.");
+        }
+        Zaehler zaehler = new Zaehler(uebersprungen + abgelehnt + gescheitert, 0, 0, 0, uebersprungen,
+                abgelehnt + gescheitert);
+        quellen.laufAbschliessen(laufId, Optional.of(zaehler), 0, bericht, abgebrochen);
     }
 
     void abschliessen(UUID laufId, boolean trocken, int uebersprungen, String meldung, boolean abgebrochen) {

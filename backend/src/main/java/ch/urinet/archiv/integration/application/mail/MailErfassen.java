@@ -224,6 +224,20 @@ public class MailErfassen {
     public record GmailAblehnung(int position, Fehlercode grund) {
     }
 
+    @Transactional
+    public boolean gmailZuGrossEintragen(MandantCode mandant, String messageId) {
+        String id = MailKopf.messageId(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
+        if (register.status(mandant, id).isPresent()) {
+            return false;
+        }
+        if (!register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.ERFASST,
+                MailHerkunft.GMAIL_LABEL)) {
+            throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
+        }
+        return true;
+    }
+
     public static String gmailMessageId(Nachricht nachricht) {
         return MailKopf.messageId(nachricht.messageId())
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));

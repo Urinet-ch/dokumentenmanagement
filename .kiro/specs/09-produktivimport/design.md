@@ -361,6 +361,10 @@ Korrespondenz ohne Anhang ist optional.
   `gmail_anhang_ablehnung` festgehalten. Sie zählen im bestehenden Zähler `fehler`; die Laufmeldungen weisen die
   Anzahl pro Grund separat aus. Message-ID, Ablehnungen, Dokumente und Zähler werden gemeinsam verbucht; erst danach
   darf der Cursor vorrücken. Changeset 153 schützt den Rollback, sobald Ablehnungen gespeichert wurden.
+- Überschreitet die gesamte Nachricht die Mail-Grössengrenze, wird sie ohne Herunterladen ihres Inhalts mit Position 0
+  und `DATEI_ZU_GROSS` abgelehnt und im Laufbericht ausgewiesen. Fehlt die Message-ID, dient ein Hash aus Postfach,
+  Label, UIDVALIDITY und UID als Ersatz. Die tatsächliche Schreibgrösse wird zusätzlich begrenzt; ein Lesefehler
+  bleibt wiederholbar und blockiert den Cursor. Der Trockenlauf zählt die Ablehnung, speichert sie aber nicht.
 - Changeset `152-gmail-label-fortschritt` ergänzt die Tabelle rückwärtskompatibel; die Rollback-Wache verhindert das
   Entfernen bereits gespeicherter Fortschritte.
 - Die Spec verlangt keinen Schadcode-Scan der Mail-Anhänge. Der Import prüft weiterhin unterstützte Dateitypen,

@@ -59,6 +59,55 @@ class JdbcQuellenRegisterTest {
     @Inject GmailNachrichtVerarbeiten gmail;
 
     @Test
+    void uebergrosseNachrichtBleibtMitGrundUndZaehlerUeberZweiLaeufeErhalten() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String id = "<" + UUID.randomUUID() + "@example.invalid>";
+        MandantCode mandant = new MandantCode("urinet");
+        UUID quelle = UUID.randomUUID();
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            UUID erster = in(thread, "urinet", () -> {
+                register.anlegen(quelle, code, "Test", QuellenTyp.GMAIL_LABEL,
+                        gmailKonfiguration("2026-01-01"), Optional.empty());
+                return register.laufAnlegen(quelle, LaufArt.ECHT, Optional.empty()).id();
+            });
+            assertThat(in(thread, "urinet", () -> gmail.zuGross(mandant, code, erster, id))).isZero();
+            QuellLauf bericht = in(thread, "urinet", () -> register.laufBeenden(erster, QuellLaufStatus.FERTIG,
+                    Optional.empty(), 0, List.of()));
+            assertThat(bericht.zaehler()).isEqualTo(new Zaehler(1, 0, 0, 0, 0, 1));
+            assertThat(bericht.meldungen()).contains("Gmail: 1 abgelehnt, Grund DATEI_ZU_GROSS. "
+                    + "Bitte die Nachricht im Gmail-Label prüfen.");
+            UUID zweiter = in(thread, "urinet", () -> register.laufAnlegen(quelle, LaufArt.ECHT,
+                    Optional.empty()).id());
+            assertThat(in(thread, "urinet", () -> gmail.zuGross(mandant, code, zweiter, id))).isEqualTo(1);
+            assertThat(in(thread, "urinet", () -> register.lauf(erster, false)).orElseThrow().meldungen())
+                    .contains("Gmail: 1 abgelehnt, Grund DATEI_ZU_GROSS. "
+                            + "Bitte die Nachricht im Gmail-Label prüfen.");
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                for (String sql : List.of("delete from m_urinet.gmail_anhang_ablehnung where message_id = ?",
+                        "delete from m_urinet.mail_eingang where message_id = ?")) {
+                    try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                        befehl.setString(1, id);
+                        befehl.executeUpdate();
+                    }
+                }
+                for (String sql : List.of("update m_urinet.quelle set letzter_lauf = null where code = ?",
+                        "delete from m_urinet.quelle_lauf where quelle_id in "
+                                + "(select id from m_urinet.quelle where code = ?)",
+                        "delete from m_urinet.quelle where code = ?")) {
+                    try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                        befehl.setString(1, code);
+                        befehl.executeUpdate();
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     void gmailVerarbeitetTeilweiseAbgelehnteNachrichtAuchBeiZweitemLaufNurEinmal(@TempDir Path temp)
             throws Exception {
         if (!imRegister("urinet")) {

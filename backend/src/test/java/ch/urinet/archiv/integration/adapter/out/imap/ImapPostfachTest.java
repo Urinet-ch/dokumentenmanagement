@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.adapter.out.imap;
 
 import ch.urinet.archiv.integration.TestPostfach;
 import ch.urinet.archiv.integration.application.mail.PostfachNichtErreichbar;
+import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Abruf;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
@@ -283,6 +284,84 @@ class ImapPostfachTest {
         assertThat(fehlgeschlagenerLauf).containsExactly(ids.get(0), ids.get(1));
         assertThat(wiederholterLauf).containsExactly(ids.get(1), ids.get(2));
         assertThat(zweiterLauf).isEqualTo(new Abruf(2, 0));
+    }
+
+    @Test
+    void uebergrosseGmailNachrichtWirdAbgelehntUndDerNaechsteLaufLiestDieFolgende() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String gross = zustellen(test, label, "Synthetische Nachricht " + "x".repeat(2000));
+        String klein = zustellen(test, label, "Kleine Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        ImapPostfach postfach = new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                1000, Duration.ofHours(1), 100 * 1024, Clock.systemUTC());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> abgelehnt = new ArrayList<>();
+        List<String> gelesen = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                gelesen.add(nachricht.messageId());
+                return Ziel.ARCHIVIERT;
+            }
+
+            @Override
+            public void zuGross(String id) {
+                abgelehnt.add(id);
+            }
+        };
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 1, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(abgelehnt).containsExactly(gross);
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 1, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(gelesen).containsExactly(klein);
+        assertThat(abgelehnt).containsExactly(gross);
+    }
+
+    @Test
+    void fehlerBeimSpeichernDerAblehnungHaeltDenCursorBisZumErfolgreichenFolgelaufAn() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String gross = zustellen(test, label, "Synthetische Nachricht " + "x".repeat(2000));
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        ImapPostfach postfach = new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                1000, Duration.ofHours(1), 100 * 1024, Clock.systemUTC());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> gespeichert = new ArrayList<>();
+        PostfachPort.Verarbeiter fehlerhaft = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                throw new AssertionError("Übergrosse Nachricht darf nicht heruntergeladen werden");
+            }
+
+            @Override
+            public void zuGross(String id) {
+                throw new IllegalStateException("vorübergehender Speicherfehler");
+            }
+        };
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 1, fehlerhaft, fortschritt::set)).isEqualTo(new Abruf(0, 1));
+        assertThat(fortschritt.get().uid()).isZero();
+        PostfachPort.Verarbeiter wiederholung = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                throw new AssertionError("Übergrosse Nachricht darf nicht heruntergeladen werden");
+            }
+
+            @Override
+            public void zuGross(String id) {
+                gespeichert.add(id);
+            }
+        };
+        assertThat(postfach.abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.of(fortschritt.get()), 1, wiederholung, fortschritt::set)).isEqualTo(new Abruf(1, 0));
+        assertThat(gespeichert).containsExactly(gross);
+        assertThat(fortschritt.get().uid()).isPositive();
     }
 
     @Test

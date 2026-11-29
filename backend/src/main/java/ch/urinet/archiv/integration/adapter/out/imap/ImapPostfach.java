@@ -289,7 +289,17 @@ public class ImapPostfach implements PostfachPort {
                     break;
                 }
                 try {
-                    verarbeiten(session, eintrag.nachricht(), verarbeiter, true);
+                    try {
+                        verarbeiten(session, eintrag.nachricht(), verarbeiter, true);
+                    } catch (NachrichtZuGross e) {
+                        String[] header = eintrag.nachricht().getHeader("Message-ID");
+                        String ersatz = MailKopf.PRAEFIX_HASH + MailKopf.sha256("gmail-uid:"
+                                + postfach.host() + "|" + postfach.port() + "|" + postfach.benutzer() + "|"
+                                + label + "|" + uidValidity + "|" + eintrag.uid());
+                        String id = MailKopf.messageId(header == null || header.length == 0 ? null : header[0])
+                                .orElse(ersatz);
+                        verarbeiter.zuGross(id);
+                    }
                     fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, eintrag.uid()));
                     verarbeitet++;
                 } catch (FolderClosedException | StoreClosedException e) {
@@ -331,14 +341,15 @@ public class ImapPostfach implements PostfachPort {
     private Ziel verarbeiten(Session session, Message nachricht, Verarbeiter verarbeiter, boolean strikt)
             throws Exception {
         if (nachricht.getSize() > maxGroesse) {
-            throw new IllegalStateException("Nachricht grösser als archiv.mail.max-groesse");
+            throw new NachrichtZuGross();
         }
         Path verzeichnis = verzeichnisAnlegen();
         try {
             Path eml = verzeichnis.resolve("nachricht.eml");
-            try (OutputStream aus = Files.newOutputStream(eml)) {
+            try (OutputStream aus = new GroessenbegrenzterStream(Files.newOutputStream(eml), maxGroesse)) {
                 nachricht.writeTo(aus);
             }
+
             try (SharedFileInputStream ein = new SharedFileInputStream(eml.toFile())) {
                 MimeMessage kopie = new MimeMessage(session, ein);
                 MailTeile teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb, strikt);
@@ -350,6 +361,46 @@ public class ImapPostfach implements PostfachPort {
             }
         } finally {
             loeschen(verzeichnis);
+        }
+    }
+
+    private static final class NachrichtZuGross extends IOException {
+        private NachrichtZuGross() {
+            super("Nachricht grösser als archiv.mail.max-groesse");
+        }
+    }
+
+    private static final class GroessenbegrenzterStream extends OutputStream {
+        private final OutputStream ziel;
+        private final long maximum;
+        private long geschrieben;
+
+        private GroessenbegrenzterStream(OutputStream ziel, long maximum) {
+            this.ziel = ziel;
+            this.maximum = maximum;
+        }
+
+        @Override
+        public void write(int wert) throws IOException {
+            if (geschrieben >= maximum) {
+                throw new NachrichtZuGross();
+            }
+            ziel.write(wert);
+            geschrieben++;
+        }
+
+        @Override
+        public void write(byte[] daten, int offset, int laenge) throws IOException {
+            if (laenge > maximum - geschrieben) {
+                throw new NachrichtZuGross();
+            }
+            ziel.write(daten, offset, laenge);
+            geschrieben += laenge;
+        }
+
+        @Override
+        public void close() throws IOException {
+            ziel.close();
         }
     }
 

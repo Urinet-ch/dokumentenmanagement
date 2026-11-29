@@ -85,6 +85,29 @@ class GmailImportHandlerTest {
         assertThat(quellen.fortschritt).isEmpty();
     }
 
+    @Test
+    void trockenlaufZaehltUebergrosseNachrichtMitGrundOhneFortschritt() {
+        TestQuellen quellen = new TestQuellen(LaufArt.TROCKEN);
+        PostfachPort postfach = new PostfachStub((zugang, passwort, label, seit, max, verarbeiter) -> {
+            try {
+                verarbeiter.zuGross("<synthetic@example.invalid>");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return new PostfachPort.Abruf(1, 0);
+        });
+        GmailImportHandler handler = new GmailImportHandler(quellen, new GmailNachrichtVerarbeiten(null, null),
+                postfach);
+
+        handler.ausfuehren(auftrag(true));
+
+        assertThat(quellen.zaehler).contains(new Zaehler(1, 0, 0, 0, 0, 1));
+        assertThat(quellen.meldungen).contains("Gmail: 1 abgelehnt, Grund DATEI_ZU_GROSS. "
+                + "Bitte die Nachricht im Gmail-Label prüfen.");
+        assertThat(quellen.fortschritt).isEmpty();
+        assertThat(quellen.abgebrochen).isFalse();
+    }
+
     private static Auftrag auftrag(boolean trocken) {
         return new Auftrag(1, new MandantCode("urinet"), new AuftragTyp("QUELLLAUF_GMAIL"),
                 new Nutzlast(Map.of("laufId", LAUF_ID, "trocken", trocken)), 0);
