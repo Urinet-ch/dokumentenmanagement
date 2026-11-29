@@ -8,6 +8,8 @@ import ch.urinet.archiv.importe.domain.quelle.Quelle;
 import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
+import ch.urinet.archiv.integration.application.mail.MailErfassen.GmailAblehnung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.SichtregelSql;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
@@ -47,9 +49,6 @@ public class JdbcQuellenRegister implements QuellenRegister {
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final TypeReference<List<String>> MELDUNGEN = new TypeReference<>() { };
-    private static final String LAUF_SPALTEN = "l.id, l.quelle_id, q.code, l.art, l.status, l.gefunden, l.neu, "
-            + "l.dublette_pruefsumme, l.dublette_fachlich, l.uebersprungen, l.fehler, l.meldungen::text, l.benutzer, "
-            + "l.gestartet, l.beendet";
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -115,6 +114,80 @@ public class JdbcQuellenRegister implements QuellenRegister {
     public void geheimnisSetzen(String code, byte[] chiffrat) {
         ausfuehren("update " + schema() + ".quelle set geheimnis = ?, version = version + 1, "
                 + "geaendert = clock_timestamp() where code = ?", List.of(chiffrat, code));
+    }
+
+    @Override
+    public Optional<byte[]> geheimnisLaden(String code) {
+        String sql = "select geheimnis from " + schema() + ".quelle where code = ?";
+        try (Connection verbindung = verbindung(); PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+            befehl.setString(1, code);
+            try (ResultSet ergebnis = befehl.executeQuery()) {
+                if (!ergebnis.next()) {
+                    return Optional.empty();
+                }
+                return Optional.ofNullable(ergebnis.getBytes(1));
+            }
+        } catch (SQLException e) {
+            throw fehler("Geheimnis nicht geladen", e);
+        }
+    }
+
+    @Override
+    public Optional<GmailFortschritt> gmailFortschritt(String code) {
+        String sql = "select f.label, f.uid_validity, f.letzte_uid from " + schema()
+                + ".gmail_label_fortschritt f join " + schema()
+                + ".quelle q on q.id = f.quelle_id where q.code = ?";
+        try (Connection verbindung = verbindung(); PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, code);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                if (!ergebnis.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new GmailFortschritt(ergebnis.getString(1), ergebnis.getLong(2),
+                        ergebnis.getLong(3)));
+            }
+        } catch (SQLException e) {
+            throw fehler("Gmail-Fortschritt nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt) {
+        String schema = schema();
+        String sql = "insert into " + schema + ".gmail_label_fortschritt as f "
+                + "(quelle_id, label, uid_validity, letzte_uid, geaendert) "
+                + "select id, ?, ?, ?, clock_timestamp() from " + schema + ".quelle where code = ? "
+                + "on conflict (quelle_id) do update set "
+                + "letzte_uid = case when f.label = excluded.label and f.uid_validity = excluded.uid_validity "
+                + "then greatest(f.letzte_uid, excluded.letzte_uid) else excluded.letzte_uid end, "
+                + "label = excluded.label, uid_validity = excluded.uid_validity, geaendert = clock_timestamp()";
+        try (Connection verbindung = verbindung(); PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+            befehl.setString(1, fortschritt.label());
+            befehl.setLong(2, fortschritt.uidValidity());
+            befehl.setLong(3, fortschritt.uid());
+            befehl.setString(4, code);
+            if (befehl.executeUpdate() != 1) {
+                throw new IllegalStateException("Gmail-Quelle nicht gefunden");
+            }
+        } catch (SQLException e) {
+            throw fehler("Gmail-Fortschritt nicht gespeichert", e);
+        }
+    }
+
+    @Override
+    public void gmailFortschrittLoeschen(String code) {
+        String s = schema();
+        ausfuehren("delete from " + s + ".gmail_label_fortschritt where quelle_id = "
+                + "(select id from " + s + ".quelle where code = ?)", List.of(code));
+    }
+
+    @Override
+    public void gmailAblehnungenEintragen(UUID laufId, String messageId, List<GmailAblehnung> ablehnungen) {
+        String sql = "insert into " + schema() + ".gmail_anhang_ablehnung "
+                + "(lauf_id, message_id, position, grund) values (?, ?, ?, ?)";
+        for (GmailAblehnung ablehnung : ablehnungen) {
+            ausfuehren(sql, List.of(laufId, messageId, ablehnung.position(), ablehnung.grund().name()));
+        }
     }
 
     @Override
@@ -232,13 +305,24 @@ public class JdbcQuellenRegister implements QuellenRegister {
 
     private static String quelleAbfrage(String schema) {
         return "select q.id, q.code, q.name, q.typ, q.konfiguration::text, q.status, q.bemerkung, "
-                + "q.geheimnis is not null, q.version, q.geaendert, " + LAUF_SPALTEN
+                + "q.geheimnis is not null, q.version, q.geaendert, " + laufSpalten(schema)
                 + " from " + schema + ".quelle q left join " + schema + ".quelle_lauf l on l.id = q.letzter_lauf";
     }
 
     private static String laufAbfrage(String schema) {
-        return "select " + LAUF_SPALTEN + " from " + schema + ".quelle_lauf l join " + schema
+        return "select " + laufSpalten(schema) + " from " + schema + ".quelle_lauf l join " + schema
                 + ".quelle q on q.id = l.quelle_id";
+    }
+
+    private static String laufSpalten(String schema) {
+        return "l.id, l.quelle_id, q.code, l.art, l.status, l.gefunden, l.neu, "
+                + "l.dublette_pruefsumme, l.dublette_fachlich, l.uebersprungen, l.fehler, "
+                + "(l.meldungen || coalesce((select jsonb_agg('Gmail: ' || a.anzahl || "
+                + "' abgelehnt, Grund ' || a.grund || '. Bitte die Nachricht im Gmail-Label prüfen.' "
+                + "order by a.grund) from "
+                + "(select grund, count(*) as anzahl from " + schema
+                + ".gmail_anhang_ablehnung where lauf_id = l.id group by grund) a), '[]'::jsonb))::text, "
+                + "l.benutzer, l.gestartet, l.beendet";
     }
 
     private List<Quelle> quellen(String sql, List<Object> werte) {
