@@ -156,7 +156,6 @@ public class MailErfassen {
         String hinweis = MailHinweis.text(nachricht.absender(), nachricht.betreff(), nachricht.datum());
         List<UploadAnfrage.Seite> seiten = new ArrayList<>();
         int uebersprungen = 0;
-        int fehler = 0;
         if (nachricht.anhaenge().isEmpty()) {
             if (ohneAnhang) {
                 UploadErgebnis korrespondenz = korrespondenz(nachricht, hinweis,
@@ -169,8 +168,7 @@ public class MailErfassen {
                     register.dokumenteSetzen(mandant, id, List.of());
                     return new GmailErgebnis(1, 0, 1, 0, 0, List.of());
                 }
-                register.dokumenteSetzen(mandant, id, List.of());
-                return new GmailErgebnis(1, 0, 0, 0, 1, List.of());
+                throw new IllegalStateException("Gmail-Korrespondenz abgelehnt");
             }
             uebersprungen = 1;
         } else {
@@ -204,12 +202,13 @@ public class MailErfassen {
                 switch (ergebnis) {
                     case UploadErgebnis.Angenommen angenommen -> neu.add(angenommen.id());
                     case UploadErgebnis.Dublette ignored -> dubletten++;
-                    case UploadErgebnis.Abgelehnt ignored -> fehler++;
+                    case UploadErgebnis.Abgelehnt abgelehnt ->
+                            throw new IllegalStateException("Gmail-Anhang abgelehnt: " + abgelehnt.fehler().name());
                 }
             }
         }
         register.dokumenteSetzen(mandant, id, neu);
-        return new GmailErgebnis(gefunden, neu.size(), dubletten, uebersprungen, fehler, List.copyOf(neu));
+        return new GmailErgebnis(gefunden, neu.size(), dubletten, uebersprungen, 0, List.copyOf(neu));
     }
 
     public record GmailErgebnis(int gefunden, int neu, int dublettePruefsumme, int uebersprungen, int fehler,

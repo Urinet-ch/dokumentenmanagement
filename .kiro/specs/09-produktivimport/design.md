@@ -357,6 +357,8 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - Im Gmail-Import führen nicht lesbare MIME-Teile und Fehler beim Lesen der Anhangsgrösse zum Abbruch der Nachricht;
   die Transaktion rollt die Message-ID zurück und der nächste Lauf kann sie erneut versuchen. Beim normalen
   Postfacheingang bleibt das bisherige Verhalten für unlesbare MIME-Teile unverändert.
+- Zwischenstand im Draft: Auch dauerhafte Ablehnungen brechen die Nachricht vorsorglich ab; die getrennte Erfassung
+  der Ablehnung mit Grund und Zähler sowie das Weiterlaufen des Cursors fehlen noch.
 - Changeset `152-gmail-label-fortschritt` ergänzt die Tabelle rückwärtskompatibel; die Rollback-Wache verhindert das
   Entfernen bereits gespeicherter Fortschritte.
 - Die Spec verlangt keinen Schadcode-Scan der Mail-Anhänge. Der Import prüft weiterhin unterstützte Dateitypen,

@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokument.application.Typerkennung;
 import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -33,6 +34,24 @@ class MailErfassenGmailTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void abgelehnterAnhangMeldetFehlerStattDieNachrichtAlsErfolgreichZuBehandeln() throws IOException {
+        TestDokumente dokumente = new TestDokumente();
+        dokumente.letztenAblehnen = true;
+        Path erste = datei("erste.pdf", 500);
+        Path zweite = datei("zweite.pdf", 500);
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.empty(), Optional.empty(),
+                Optional.empty(), Path.of("synthetische-nachricht.eml"),
+                List.of(new PostfachPort.Anhang(erste, Optional.empty()),
+                        new PostfachPort.Anhang(zweite, Optional.empty())), "");
+        MailErfassen erfassen = new MailErfassen(new TestRegister(), dokumente,
+                pfad -> Optional.of(Dateityp.PDF), null);
+
+        assertThatThrownBy(() -> erfassen.erfassenGmail(MANDANT, nachricht, false))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("DATEI_UNGUELTIG");
+        assertThat(dokumente.ids).hasSize(1);
+    }
 
     @Test
     void fehlerBeimLesenDerAnhangsgroesseBrichtDieVerarbeitungAb() {
@@ -158,6 +177,7 @@ class MailErfassenGmailTest {
         private final List<UploadAnfrage> uploads = new ArrayList<>();
         private final List<String> korrespondenzQuellen = new ArrayList<>();
         private final List<UUID> ids = new ArrayList<>();
+        private boolean letztenAblehnen;
 
         TestDokumente() {
             super(null, null, null, null, null, null, null);
@@ -167,6 +187,9 @@ class MailErfassenGmailTest {
         public List<UploadErgebnis> imKontextErfassen(UploadAnfrage anfrage) {
             uploads.add(anfrage);
             return anfrage.seiten().stream().map(seite -> {
+                if (letztenAblehnen && seite.equals(anfrage.seiten().getLast())) {
+                    return (UploadErgebnis) new UploadErgebnis.Abgelehnt("synthetisch", Fehlercode.DATEI_UNGUELTIG);
+                }
                 UUID id = UUID.randomUUID();
                 ids.add(id);
                 return (UploadErgebnis) new UploadErgebnis.Angenommen(seite.name() == null ? "synthetisch" : seite.name(),
