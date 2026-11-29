@@ -227,6 +227,17 @@ public class UploadSchritte {
                         .doesNotContain(gesendet.getFirst().name()));
     }
 
+    @Dann("zeigt der Eingangskorb die Belegnummer «{word}» aus dem Dateinamen als «bitte prüfen»")
+    public void dateinamenVorschlagImEingangskorb(String belegnummer) {
+        assertThat(neueIds()).hasSize(1);
+        Response ansicht = given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).when()
+                .get(PFAD + "/" + neueIds().getFirst());
+        assertThat(ansicht.statusCode()).as(ansicht.asString()).isEqualTo(200);
+        assertThat(ansicht.jsonPath().getString("vorschlag.belegnummer")).isEqualTo(belegnummer);
+        assertThat(ansicht.jsonPath().getString("vorschlag.herkunft.belegnummer")).isEqualTo("DATEINAME");
+        assertThat(ansicht.jsonPath().<String>getList("unsicher")).contains("belegnummer");
+    }
+
     @Wenn("ein Import-Token von «{word}» eine PDF mit Art «{word}» und diesen Klassifikationen hochlädt:")
     public void importMitVorbelegung(String mandantCode, String art, String klassifikationen) throws SQLException {
         String token = tokens.erstellen(mandantCode, "Probe Import-Vorbelegung", "import").token().text();

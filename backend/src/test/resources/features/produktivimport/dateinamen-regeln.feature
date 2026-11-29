@@ -23,6 +23,15 @@ Funktionalität: Dateinamen-Regeln für Produktivimporte
     Wenn der erkannte Dateiname mit dem OCR-Volltext «Synthetischer Beleg ohne Nummer» abgeglichen wird
     Dann ist die Belegnummer im Vorschlag als «bitte prüfen» markiert
 
+  @req-9.2 @req-9.3
+  Szenario: Die erkannte Belegnummer erscheint im Eingangskorb, der Dateiname nicht im KI-Aufruf
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn ein Import-Token von «urinet» die PDF «UriNet_Rechnung_2026-123_Geheimname_Zwergohr.pdf» hochlädt
+    Und der Worker die Aufträge bearbeitet
+    Dann zeigt der Eingangskorb die Belegnummer «2026-123» aus dem Dateinamen als «bitte prüfen»
+    Und wurde das Sprachmodell aufgerufen, aber kein Aufruf enthält «Geheimname» oder «Zwergohr»
+
   @req-9.4
   Szenario: Ein ungültiges Dateinamen-Muster macht die Konfiguration ungültig
     Angenommen die Konfiguration enthält ein ungültiges Dateinamen-Muster
