@@ -703,7 +703,7 @@ Probe»; Req 16.23, 16.28). Sie gehen dem ersten Lauf der Probe in 31.4 voraus.
   - _Anforderungen: 16.23, 16.25, 16.30_
   - _Abhängig von: diesem Spec-PR (Format des Lauf-Manifests); für den ersten Lauf auf der VPS 31.12 und 31.15_
 
-- [ ] 31.12 Lauf-Manifest der Sicherung [Backend] [Infra]
+- [x] 31.12 Lauf-Manifest der Sicherung [Backend] [Infra]
   - Richtwert bis 09.12.2026. `deploy/backup/taeglich.sh` schreibt je Lauf das Lauf-Manifest `urinet-probe-lauf-v1` (design.md «Lauf mit mehreren Artefakten»): Artefakte dieses Laufs und je Mandant die Kette der Bucket-Zuwächse seit dem letzten Vollexport; Kette im Sicherungszustand fortgeschrieben und bei jedem Vollexport neu begonnen (erster Export, neuer Mandant, Wechsel des Probe-Schlüssels, `ARCHIV_VOLLEXPORT=1`); nur Art, Mandant-Code, Position und SHA-256, keine Dateinamen
   - veröffentlicht wie `SHA256SUMS` erst nach der Registrierung im Register `public.sicherung_export` und vor `FERTIG`; ein abgebrochener Lauf hinterlässt kein Lauf-Manifest
   - Shell-Tests unter `deploy/backup/test/`: Kette über mehrere Läufe, Neubeginn nach Vollexport, neuer Mandant, Abbruch mitten im Lauf
