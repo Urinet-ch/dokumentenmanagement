@@ -724,6 +724,7 @@ export class Verwaltung implements OnInit {
         this.arten.update((liste) => (liste ?? []).filter((art) => art.code !== code));
         this.ausgewaehlteArt.set(null);
         this.artForm = artFormLeer();
+        this.weitereArtOffen.set(false);
         this.zuordnungen.set([]);
         this.artLoeschenFrage.set(false);
         this.meldung.set(this.texte.gespeichert);
@@ -1508,6 +1509,10 @@ export class Verwaltung implements OnInit {
     if (artCode !== null && !this.artNeu()) {
       const art = this.arten()?.find((eintrag) => eintrag.code === artCode);
       this.artForm = art === undefined ? artFormLeer() : artFormAus(art);
+      // Ein neu geladener Wert unter «Weitere» bleibt sichtbar (Req 7.3); eine offene Wahl bleibt bestehen.
+      if (this.weitereArtGesetzt()) {
+        this.weitereArtOffen.set(true);
+      }
       this.speichernFrage.set(null);
       this.artLoeschenFrage.set(false);
       if (art === undefined) {

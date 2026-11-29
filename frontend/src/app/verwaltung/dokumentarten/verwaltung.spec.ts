@@ -491,6 +491,21 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(false);
   });
 
+  it('öffnet «Weitere», wenn Neuladen dort einen Wert bringt', async () => {
+    await starten();
+    element.querySelector<HTMLButtonElement>('.auswahl')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(false);
+    dokumentartenService.apiV1DokumentartenGet.mockReturnValue(
+      of(antwort([{ ...ART, belegnummerMuster: ['^R-\\d+$'] }])),
+    );
+    (fixture.componentInstance as unknown as { neuLaden(): void }).neuLaden();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(true);
+  });
+
   it('zeigt vorhandene required-Felder als nicht änderbare Pflicht an', async () => {
     const requiredArt: Dokumentart = {
       ...ART,
