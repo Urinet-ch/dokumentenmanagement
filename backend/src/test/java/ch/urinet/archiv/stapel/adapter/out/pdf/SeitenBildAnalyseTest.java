@@ -27,6 +27,23 @@ class SeitenBildAnalyseTest {
     private static final BigDecimal SCHWELLE = new BigDecimal("0.005");
 
     @Test
+    void grauwertUndRandgrenzeWerdenGenauGemessen() {
+        BufferedImage bild = new BufferedImage(100, 100, BufferedImage.TYPE_BYTE_GRAY);
+        var raster = bild.getRaster();
+        for (int y = 0; y < 100; y++) {
+            for (int x = 0; x < 100; x++) {
+                raster.setSample(x, y, 0, 255);
+            }
+        }
+        raster.setSample(4, 50, 0, 0);
+        raster.setSample(5, 50, 0, 159);
+        raster.setSample(6, 50, 0, 160);
+        var seite = SeitenBildAnalyse.analysieren(1, bild, SCHWELLE);
+        assertThat(seite.tintenanteil()).isEqualByComparingTo("0.000123456790");
+        assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.LEER);
+    }
+
+    @Test
     void erzeugtesTrennblattBeiAllenDrehungenUndInvertiertErkannt() throws IOException {
         TrennblattCode code = TrennblattCode.trenn("QUITTUNG");
         byte[] pdf = new PdfBoxTrennblattPdf().erzeugen(List.of(new TrennblattSatz(code, "Quittung", 1)));
