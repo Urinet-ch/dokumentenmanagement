@@ -179,7 +179,7 @@ class ComposePruefungTest(unittest.TestCase):
             ("PROBE_DIENST_NETZ", lambda d: d["services"]["db"].update(network_mode="host")),
             ("PROBE_DIENST_NETZ", lambda d: (d["networks"].update(zusaetzlich={"internal": True}),
                                             d["services"]["db"]["networks"].update(zusaetzlich={}))),
-            ("PROBE_PORTS", lambda d: d["services"]["restore"].update(ports=["1234:1234"])),
+            ("PROBE_PORTS", lambda d: d["services"]["restore"].update(ports=["synthetisch"])),
             ("PROBE_LABELS", lambda d: d["services"]["kc"].update(labels={"traefik.enable": "true"})),
         )
         for code, aendern in aenderungen:
