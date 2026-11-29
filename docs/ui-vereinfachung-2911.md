@@ -74,9 +74,9 @@ Die Bereichs-PRs bauen auf #788 auf.
 | Seite | Ist | Vorschlag | Begründung | PR |
 | --- | --- | --- | --- | --- |
 | Dokumentarten | eine Seite mit fünf Abschnitten untereinander (Dokumentarten, Klassifikationen, Regeln, Versionen, Konfigurationsdatei) und Sprungmarken; Formular der Dokumentart mit rund 25 Feldern und 5 Formathinweisen | Segment statt Sprungmarken: ein Abschnitt sichtbar; Formathinweise und Abschnittseinleitungen hinter das Info-Symbol | Grösster Gewinn: Die Seite schrumpft von fünf Bildschirmen auf einen. Aufbewahrung, «GeBüV» und der Hinweis zu freien Gruppen bleiben (Spec 05, 7.3; design «Gruppen») | Dokumentarten |
-| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | siehe «Noch offen» | Werte, Grenzen und «Wirksam ab» verlangt Spec 06, 8.7; «je Feld Hilfetext» steht im Design | – |
+| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | Beschreibung je Wert hinter das Info-Symbol; Segment «Einstellungen / Verlauf» (Entscheid Fabian 29.11.2026) | Werte, Grenzen und «Wirksam ab» bleiben sichtbar (Spec 06, 8.7); Spec 06 (Design) nennt den Hilfetext im Info-Baustein | Einstellungen (#804) |
 | Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis hinter das Info-Symbol; Rest siehe «Noch offen» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4). Der Profilhinweis bleibt sichtbar: Er nennt eine Folge des Speicherns (Bestätigung an die neue, Nachricht an die alte Adresse) | Kontakte und Benutzer |
-| API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | unverändert | Warnhinweise sind Pflicht (Spec 01, design «API-Tokens»); ein Zeilenmenü ändert den Bedienweg zweier Szenarien am echten Archiv | später |
+| API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | «Ablaufdatum ändern» und «Widerrufen» im Zeilenmenü (Entscheid Fabian 29.11.2026) | Warnhinweise bleiben sichtbar (Spec 01, design «API-Tokens»); die zwei Szenarien öffnen das Menü, die Rechte-Negativprüfung verlangt, dass Menü und Einträge fehlen | API-Tokens (#805) |
 | Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | unverändert; Segment «Einträge / Benutzerverzeichnis» abgelehnt (Entscheid Fabian 29.11.2026) | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | – |
 | Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | Bestand |
 | Mein Konto | sechs Karten, je mit Erklärsatz | Erklärsätze zu Darstellung und Hilfe hinter das Info-Symbol | Der Satz zu den Angaben, der Offline-Hinweis, die Zahl der Aufnahmen und die Rückfrage sind Pflicht (Spec 06, 11.3, 11.4, 11.8, 11.9); alle Abschnitte bleiben nebeneinander (11.11). «Anmeldung und Sicherheit» bleibt unverändert: Die Karte enthält offline nur die vier deaktivierten Einstiege (Prüfungen zu 11.4), und der Satz kündigt den neuen Tab an | Mein Konto |
@@ -93,7 +93,7 @@ Umgesetzt in den Bereichs-PRs, mit Anpassung der Anforderung, wo nötig:
 3. **Dokument (#793):** Die Aktion zur Wissensquelle steht im Menü «Weitere» neben «Metadaten bearbeiten».
    Spec 04, 20.1: «eine Aktion» statt «einen Knopf».
 4. **Chat (#795):** Der Datenschutzsatz der Bewertung erscheint einmal je Seite, über der ersten Bewertung.
-   Spec 02, 15.9 präzisiert.
+   Spec 02, 15.9 geändert.
 
 Technischer Hinweis aus dem Zweitreview zu #793: Das Menü «Weitere» schliesst bei Fokusverlust; auf Safari und iOS kann
 ein Tippen daneben ohne Fokuswechsel es offen lassen. Ein `pointerdown`-Listener ausserhalb wurde als mögliche
@@ -107,6 +107,7 @@ Abgelehnte Vorschläge sind als solche gekennzeichnet.
 1. **Einstellungen: Beschreibung je Wert hinter das Info-Symbol, Verlauf als eigenes Segment.** Spec 06 (Design)
    nennt «je Feld Hilfetext»; ob ein Tooltip dafür genügt, ist ein Entscheid. Vorschlag: Beschreibung in den
    Tooltip, Werte und Grenzen sichtbar, «Einstellungen / Verlauf» als Segment.
+   Umgesetzt in #804 (Entscheid Fabian 29.11.2026).
 2. **Benutzer: Einladeformular einklappen und Segment «Benutzer / Offene Anträge / Rollen und Rechte».**
    Abgelehnt (Entscheid Fabian 29.11.2026). Aktionen im Detail als Menü bleiben ein offener Vorschlag;
    er ändert den Bedienweg mehrerer Szenarien (Spec 06, 4.11, 8.6, 8.7).
@@ -115,10 +116,12 @@ Abgelehnte Vorschläge sind als solche gekennzeichnet.
    Vorschlag: Abschnitte ohne Inhalt als eine Zeile «Keine Befunde, Hinweise oder Widersprüche».
 4. **Quellen: «Bearbeiten», Geheimnis und echten Lauf in ein Menü «Weitere».** Das Szenario zu den Rechten prüft
    die Knöpfe ohne Klick; ein Menü würde die Negativprüfung falsch grün machen. Vorschlag: nur das Geheimnisfeld
-   erst nach «Geheimnis ändern …» zeigen.
+   erst nach «Geheimnis ändern …» zeigen. Angenommen (Entscheid Fabian 29.11.2026), in Arbeit in #807.
 5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
+   Umgesetzt in #805 (Entscheid Fabian 29.11.2026).
 6. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
    sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie.
+   Angenommen (Entscheid Fabian 29.11.2026): Chat in #795, die übrigen Seiten in #810.
 7. **Wissen: Segment «Seiten / Wissensquellen».** Abgelehnt (Entscheid Fabian 29.11.2026).
 8. **Zugriffsprotokoll: Segment «Einträge / Benutzerverzeichnis».** Abgelehnt (Entscheid Fabian 29.11.2026).
 
