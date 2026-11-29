@@ -64,8 +64,7 @@
             <sql splitStatements="false"><![CDATA[
                 do $$
                 begin
-                    if exists (select 1 from dateinamen_regel)
-                        or exists (select 1 from belegnummer_alias)
+                    if exists (select 1 from belegnummer_alias)
                         or exists (select 1 from dokument where dateiname_regel is not null) then
                         raise exception 'Rollback 154-dateinamen-regeln nur vor der ersten Nutzung';
                     end if;

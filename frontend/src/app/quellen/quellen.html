@@ -105,15 +105,25 @@
         }
 
         <div class="geheimnis-formular">
-          <label [for]="'geheimnis-' + quelle.code">{{ texte.geheimnis }}</label>
-          <input #geheimnis [id]="'geheimnis-' + quelle.code" type="password" autocomplete="new-password" />
-          <p>{{ texte.geheimnisHinweis }}</p>
-          <button
-            mat-button
-            type="button"
-            [disabled]="aktionLaeuft() !== null"
-            (click)="geheimnisSpeichern(quelle, geheimnis.value); geheimnis.value = ''"
-          >{{ aktionIst('geheimnis:' + quelle.code) ? texte.speichert : texte.geheimnisSpeichern }}</button>
+          <button mat-button type="button" [disabled]="aktionLaeuft() !== null"
+                  [attr.aria-expanded]="geheimnisOffen() === quelle.code"
+                  [attr.aria-controls]="geheimnisOffen() === quelle.code ? 'geheimnis-bereich-' + quelle.code : null"
+                  (click)="geheimnisOffen.set(geheimnisOffen() === quelle.code ? null : quelle.code)">
+            {{ geheimnisOffen() === quelle.code ? texte.geheimnisSchliessen : texte.geheimnisAendern }}
+          </button>
+          @if (geheimnisOffen() === quelle.code) {
+            <div [id]="'geheimnis-bereich-' + quelle.code" class="geheimnis-eingabe">
+              <label [for]="'geheimnis-' + quelle.code">{{ texte.geheimnis }}</label>
+              <input #geheimnis [id]="'geheimnis-' + quelle.code" type="password" autocomplete="new-password" />
+              <p>{{ texte.geheimnisHinweis }}</p>
+              <button
+                mat-button
+                type="button"
+                [disabled]="aktionLaeuft() !== null"
+                (click)="geheimnisSpeichern(quelle, geheimnis.value); geheimnis.value = ''"
+              >{{ aktionIst('geheimnis:' + quelle.code) ? texte.speichert : texte.geheimnisSpeichern }}</button>
+            </div>
+          }
         </div>
         <div class="aktionen lauf-aktionen">
           <button

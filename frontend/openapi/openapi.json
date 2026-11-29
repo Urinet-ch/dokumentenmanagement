@@ -756,6 +756,20 @@
           }
         }
       },
+      "Beziehung" : {
+        "type" : "object",
+        "properties" : {
+          "vonId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "zuId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "typ" : {
+            "type" : "string"
+          }
+        }
+      },
       "BrandingDto" : {
         "type" : "object",
         "properties" : {
@@ -1770,6 +1784,12 @@
             "$ref" : "#/components/schemas/UUID"
           },
           "kandidatId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "entscheidDokumentId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "entscheidKandidatId" : {
             "$ref" : "#/components/schemas/UUID"
           },
           "stufe" : {
@@ -7966,6 +7986,43 @@
                   "type" : "array",
                   "items" : {
                     "$ref" : "#/components/schemas/DubletteAntwort"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/dubletten/beziehungen" : {
+      "get" : {
+        "summary" : "Sichtbare Fassungen und Anhänge eines Dokuments lesen",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "dokumentId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Sichtbare Dokumentbeziehungen",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Beziehung"
                   }
                 }
               }

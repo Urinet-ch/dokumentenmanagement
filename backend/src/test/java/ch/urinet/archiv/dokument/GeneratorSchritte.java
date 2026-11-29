@@ -218,10 +218,42 @@ public class GeneratorSchritte {
         assertThat(antwort.jsonPath().getString("[0].stufe")).isEqualTo("SICHER");
         assertThat(antwort.jsonPath().getString("[0].dokumentId")).isEqualTo(neu.id().toString());
         assertThat(antwort.jsonPath().getString("[0].kandidatId")).isEqualTo(alt.id().toString());
+        assertThat(antwort.jsonPath().getString("[0].entscheidDokumentId")).isEqualTo(neu.id().toString());
+        assertThat(antwort.jsonPath().getString("[0].entscheidKandidatId")).isEqualTo(alt.id().toString());
         assertThat(antwort.jsonPath().getString("[0].vorschlag")).isEqualTo("HAUPTFASSUNG_WECHSELN");
+        Response umgekehrt = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("dokumentId", alt.id()).when().get("/api/v1/dubletten");
+        assertThat(umgekehrt.statusCode()).as(umgekehrt.asString()).isEqualTo(200);
+        assertThat(umgekehrt.jsonPath().getString("[0].dokumentId")).isEqualTo(alt.id().toString());
+        assertThat(umgekehrt.jsonPath().getString("[0].kandidatId")).isEqualTo(neu.id().toString());
+        assertThat(umgekehrt.jsonPath().getString("[0].entscheidDokumentId")).isEqualTo(neu.id().toString());
+        assertThat(umgekehrt.jsonPath().getString("[0].entscheidKandidatId")).isEqualTo(alt.id().toString());
         dublettenId = UUID.fromString(antwort.jsonPath().getString("[0].id"));
         dublettenVersionen = Map.of(dublettenAltName, ((Number) zeile(alt, "version").get("version")).intValue(),
                 dublettenNeuName, ((Number) zeile(neu, "version").get("version")).intValue());
+    }
+
+    @Dann("sind Alias und Dublettenentscheid vom anderen Mandanten getrennt")
+    public void fremdeDublettenUndAliasseNichtErreichbar() {
+        String fremderToken = Testanmeldung.token("inhaber-vhf-gsk");
+        Response alias = given().auth().oauth2(fremderToken)
+                .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias);
+        Response unbekannterAlias = given().auth().oauth2(fremderToken)
+                .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + UUID.randomUUID());
+        assertThat(ProblemDetails.pruefen(alias, 404)).as(alias.asString())
+                .isEqualTo(ProblemDetails.pruefen(unbekannterAlias, 404)).isEqualTo("NICHT_GEFUNDEN");
+        Response entscheid = given().auth().oauth2(fremderToken)
+                .contentType(ContentType.JSON).body(Map.of("aktion", "KEIN_DUPLIKAT"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        Response unbekannterEntscheid = given().auth().oauth2(fremderToken)
+                .contentType(ContentType.JSON).body(Map.of("aktion", "KEIN_DUPLIKAT"))
+                .when().post("/api/v1/dubletten/" + UUID.randomUUID() + "/entscheiden");
+        assertThat(ProblemDetails.pruefen(entscheid, 404)).as(entscheid.asString())
+                .isEqualTo(ProblemDetails.pruefen(unbekannterEntscheid, 404)).isEqualTo("NICHT_GEFUNDEN");
+        Response vorhanden = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("art", "AUSGANGSRECHNUNG").when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(vorhanden.statusCode()).as(vorhanden.asString()).isEqualTo(200);
+        assertThat(vorhanden.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
     }
 
     @Dann("weist das Archiv unerlaubte A7- und A9-Entscheide ab")
@@ -250,6 +282,8 @@ public class GeneratorSchritte {
         assertThat(antwort.jsonPath().getList("id")).hasSize(1);
         assertThat(antwort.jsonPath().getString("[0].id")).isNull();
         assertThat(antwort.jsonPath().getString("[0].kandidatId")).isNull();
+        assertThat(antwort.jsonPath().getString("[0].entscheidDokumentId")).isNull();
+        assertThat(antwort.jsonPath().getString("[0].entscheidKandidatId")).isNull();
         assertThat(antwort.jsonPath().getString("[0].hinweis"))
                 .isEqualTo("Dublette eines Dokuments, das du nicht sehen darfst");
 
@@ -304,6 +338,19 @@ public class GeneratorSchritte {
                 alt.id(), neu.id(), "Synthetischer Dublettentest")).containsExactly("2");
         assertThat(abfragen("select status from " + schema(mandant) + ".dublette where id = ?", dublettenId))
                 .containsExactly("ENTSCHIEDEN");
+        Response beziehungen = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
+        assertThat(beziehungen.statusCode()).as(beziehungen.asString()).isEqualTo(200);
+        assertThat(beziehungen.jsonPath().getList("typ", String.class)).containsExactly("FASSUNG");
+        assertThat(beziehungen.jsonPath().getString("[0].vonId")).isEqualTo(alt.id().toString());
+        assertThat(beziehungen.jsonPath().getString("[0].zuId")).isEqualTo(neu.id().toString());
+        Response unsichtbar = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
+        assertThat(unsichtbar.statusCode()).as(unsichtbar.asString()).isEqualTo(200);
+        assertThat(unsichtbar.jsonPath().getList("$")).isEmpty();
+        Response fremd = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
+        assertThat(ProblemDetails.pruefen(fremd, 404)).as(fremd.asString()).isEqualTo("NICHT_GEFUNDEN");
     }
 
     private static String metadatenFuerBeleg(String belegnummer) {

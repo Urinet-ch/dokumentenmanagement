@@ -165,6 +165,25 @@ public class PanacheDublettenRepository implements DublettenRepository {
     }
 
     @Override
+    public List<Beziehung> beziehungen(UUID dokumentId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = em().createNativeQuery("""
+                with recursive familie(id) as (
+                    select cast(:id as uuid)
+                    union
+                    select case when b.von_id = f.id then b.zu_id else b.von_id end
+                    from dokument_beziehung b join familie f on b.von_id = f.id or b.zu_id = f.id
+                    where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
+                )
+                select b.von_id, b.zu_id, b.typ
+                from dokument_beziehung b join familie f on b.von_id = f.id
+                where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
+                order by b.zeit, b.id
+                """).setParameter("id", dokumentId).getResultList();
+        return zeilen.stream().map(z -> new Beziehung((UUID) z[0], (UUID) z[1], (String) z[2])).toList();
+    }
+
+    @Override
     public Optional<Dublette> dublette(UUID id) {
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = em().createNativeQuery("""

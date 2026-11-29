@@ -15,6 +15,8 @@ export interface DubletteAntwort {
     id?: string;
     dokumentId?: string;
     kandidatId?: string;
+    entscheidDokumentId?: string;
+    entscheidKandidatId?: string;
     stufe?: DubletteStufe;
     regel?: string;
     vorschlag?: DubletteAktion;
