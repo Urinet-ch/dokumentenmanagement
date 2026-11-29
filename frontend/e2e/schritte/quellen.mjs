@@ -90,6 +90,7 @@ Then('kann ich Quellen pflegen', async function () {
   await this.seite.getByLabel('Geheimnis', { exact: true }).waitFor();
   await this.seite.getByLabel('Geheimnis', { exact: true }).fill('synthetischer-testwert');
   await this.seite.getByRole('button', { name: 'Geheimnisänderung abbrechen' }).click();
+  await this.seite.locator('input[type="password"]').waitFor({ state: 'detached' });
   assert.equal(await this.seite.locator('input[type="password"]').count(), 0);
   await this.seite.getByRole('button', { name: 'Geheimnis ändern …' }).click();
   assert.equal(await this.seite.getByLabel('Geheimnis', { exact: true }).inputValue(), '');
