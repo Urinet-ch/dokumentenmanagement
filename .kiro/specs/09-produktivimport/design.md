@@ -40,7 +40,6 @@ Konfiguration des Deploys.
 | `<alias-startwerte>` | Aliasse Altbestand-Nummer → heutige Belegnummer | Aliasse (11.3), Aufgabe 30.3 |
 | `<startwerte-vollstaendigkeit>` | Beginn der Folgen und Startmonate (K11) | Konfiguration `urinet` (12.2) |
 | `<erwartete-luecken>` | Lücken, die beim ersten Bericht zu begründen sind (K11) | Aufgabe 30.6 |
-| `<generator-praefix>` | Dateinamen-Präfixe der eigenen Generatoren | Dateinamen-Regeln `urinet` |
 | `<papierbestand>` | Umfang des Papierbestands 2026 (K8) | Planung 30.5 |
 
 ## Bestand (Kurzfassung)
@@ -390,13 +389,17 @@ Korrespondenz ohne Anhang ist optional.
 - launchd: `~/Library/LaunchAgents/ch.urinet.archiv-eingang.plist` mit `RunAtLoad`, `KeepAlive`, Log unter `~/Library/Logs/`; Token nur aus der Datei mit Rechten 600 (tech.md Regel 7; das Werkzeug bricht bei weiteren Rechten ab wie heute).
 
 ### 8. Dateinamen-Regeln und Nachlauf
-- Regeln je Mandant als neuer Abschnitt `dateinamenRegeln` der Konfigurationsdatei (Spec 05, Requirement 6, versioniert, Prüfung in `Konfiguration.pruefen`): `{nr, muster, art, felder:{belegnummer|periode|partner|person: gruppe}}`, erste passende gewinnt, ohne Gross-/Kleinschreibung, JDK-Regex mit Zeitgrenze.
-- Anwendung nur für Dokumente mit Token-Scope `import` (Drive-Import, Mac-Eingang), beim Erfassen; das Ergebnis (Felder, Regel-Nr.) liegt am Dokument, damit Auftragsnutzlasten keinen Dateinamen tragen (Spec 01, 3.12). Der KI-Vorschlag übernimmt die Felder mit Sicherheit 1.0 und Herkunft `DATEINAME`; Prompt, Text und Bild bleiben unverändert.
-- Beispiel-Regeln `urinet` (Präfixe als `<generator-praefix>`, Nummern nach den Mustern in `structure.md`): Ausgangsrechnung `^<generator-praefix>(\d{4}-\d{3})_(.+)\.pdf$`, Offerte `^<generator-praefix>(O-\d{4}-\d{3})_(.+)\.pdf$`, Lohnabrechnung mit Periode `(\d{4}-\d{2})`, Lieferantenbeleg `^(F\d{4})[_ ](.+)\.pdf$`, Altbestand `^(R\d{4})[_ ](.+)\.pdf$` (Belegnummer über Alias), Ausgangsrechnung ohne Präfix `^(\d{4}-\d{3})[_ ](.+)\.pdf$`.
+- Regeln je Mandant als neuer Abschnitt `dateinamenRegeln` der Konfigurationsdatei (Spec 05, Requirement 6, versioniert, Prüfung in `Konfiguration.pruefen`): `{nr, muster, art, felder:{belegnummer|periode|partner|person: gruppe}}`, erste passende gewinnt, ohne Gross-/Kleinschreibung, JDK-Regex mit Zeitgrenze. Regeln für inaktive Arten werden übersprungen und gelten nach deren Reaktivierung wieder.
+- Anwendung nur für Dokumente mit Token-Scope `import` (Drive-Import, Mac-Eingang), beim Erfassen; ohne passende Regel bleibt der Vorschlag unverändert. Das Ergebnis (Felder, Regel-Nr.) liegt am Dokument, damit Auftragsnutzlasten keinen Dateinamen tragen (Spec 01, 3.12). Der KI-Vorschlag übernimmt die Felder mit Sicherheit 1.0 und Herkunft `DATEINAME`; Prompt, Text und Bild bleiben unverändert.
+- Beispiel-Regeln `urinet` (Präfixe von Fabian bestätigt am 29.11.2026, Nummern nach den Mustern in `structure.md`): Ausgangsrechnung `^UriNet_Rechnung_(?<belegnummer>\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Offerte `^UriNet_Offerte_(?<belegnummer>O-\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Lohnabrechnung `^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$`, Lieferantenbeleg `^(?<belegnummer>F\d{4})[_ ](?<partner>.+)\.pdf$`, Altbestand `^(?<belegnummer>R\d{4})[_ ](?<partner>.+)\.pdf$` (Belegnummer über Alias), Ausgangsrechnung ohne Präfix `^(?<belegnummer>\d{4}-\d{3})[_ ](?<partner>.+)\.pdf$`.
 - Partner-Hinweis: Binde- und Unterstriche werden zu Leerzeichen, danach der normale Partner-Abgleich (Spec 01, 7.4).
 - `DateinamenAbgleich` nach der OCR: kommt die Belegnummer im Volltext nicht vor, Feld «bitte prüfen» (9.3).
 - Aliasse: Tabelle `belegnummer_alias` (A11), Startwerte `<alias-startwerte>` pflegt Fabian.
 - `archiv_client.py nachlauf --rechnungen <ordner> [--trocken] [--quelllauf <id>]`: liest die JSON-Dateien von `rechnung_gen.py`, ordnet sie den Feldern der Generator-Schnittstelle zu (genaue Zuordnung aus dem JSON-Format von `rechnung_gen.py`, das ausserhalb dieses Repos liegt; fehlt ein Feld, Abbruch mit Liste statt Raten) und sendet je PDF; 409 `BELEGNUMMER_VERGEBEN` und 200 (gleiche SHA-256) zählen als «schon vorhanden». Unterschied zu `--nachsenden`: `nachlauf` arbeitet auf dem Ausgabeordner, `--nachsenden` nur auf `archiv-ausstehend/`.
+- Der Adapter `RechnungGenJsonAdapter` liest das von Fabian am 29.11.2026 bestätigte JSON-Format mit den Feldern `pdf` und `metadaten`. Fehlende oder ungültige Werte brechen vor dem ersten Upload ab. Der Trockenlauf braucht ein Token vom Scope `import` für die Prüfsummen-Abfrage; echte Generator-Uploads verwenden ein Token vom Scope `generator`.
+- Ist `--quelllauf` gesetzt, übergibt der Client die ID als Formularfeld an die Generator-Schnittstelle. Diese ordnet neue Dokumente und idempotente Dubletten dem offenen Lauf der Quelle `generatoren` zu; der Quelllauf muss vorher mit Scope `import` angelegt worden sein.
+- Changeset `154-dateinamen-regeln` übernimmt die sechs Seed-Regeln in bestehende `urinet`-Mandanten, sofern alle vier benötigten Arten aktiv sind, und legt dafür eine neue Konfigurationsversion an. Bei fehlenden oder inaktiven Arten bleibt die Regelliste leer; andere Mandanten bleiben unverändert. Neue Mandanten erhalten ihre Regeln über den Seed.
+- Der Rollback von 154 ist nur vor Nutzung durch Aliasse oder Dokumente zulässig; die Regeln selbst werden beim Entfernen ihrer Tabelle gelöscht.
 
 ### 9. Fachliche Dubletten und Hauptfassung (`dokument/`, ADR-019)
 - `DublettenPruefung` als Auftrag `DUBLETTEN_PRUEFUNG` nach `KI_VORSCHLAG` bzw. nach Annahme eines Generator-Dokuments; Kandidaten nur im selben Mandanten, Status nach 11.1.
