@@ -10221,6 +10221,9 @@
           "404" : {
             "description" : "NICHT_GEFUNDEN"
           },
+          "409" : {
+            "description" : "QUELLE_LAEUFT: Gmail-Konfiguration während eines Laufs gesperrt"
+          },
           "412" : {
             "description" : "VERSION_KONFLIKT"
           },
