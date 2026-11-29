@@ -7,11 +7,12 @@
 <div class="karte liste">
   <div class="kopfzeile">
     <form class="suchzeile" role="search" (submit)="$event.preventDefault()" novalidate>
-      <label class="feld">
-        <span class="nur-screenreader">{{ texte.suchen }}</span>
+      <div class="feld">
         <span class="suchfeld">
           <app-symbol name="suche" />
+          <label class="nur-screenreader" for="kontakte-suche">{{ texte.suchen }}</label>
           <input
+            id="kontakte-suche"
             type="search"
             name="q"
             maxlength="200"
@@ -22,9 +23,9 @@
             (input)="tippen(wert($event))"
             aria-describedby="such-hinweis"
           />
+          <app-info [text]="texte.suchHinweis" [zu]="texte.suchen" kennung="such-hinweis" />
         </span>
-        <small id="such-hinweis">{{ texte.suchHinweis }}</small>
-      </label>
+      </div>
       @if (!suchbegriffOk()) {
         <p class="hinweis gefahr" role="alert" data-test="such-ungueltig">
           {{ texte.suchUngueltig }}

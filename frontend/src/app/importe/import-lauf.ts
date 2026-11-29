@@ -18,6 +18,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { RouterLink } from '@angular/router';
 import { Observable, Subscription } from 'rxjs';
 import { ImportLauf, ImportLaufMitZeilen, ImportZeile, ImporteService } from '../gemeinsam/api';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import {
@@ -68,7 +69,7 @@ interface Zaehler {
  */
 @Component({
   selector: 'app-import-lauf',
-  imports: [MatButtonModule, MatCheckboxModule, RouterLink, Symbol],
+  imports: [Info, MatButtonModule, MatCheckboxModule, RouterLink, Symbol],
   templateUrl: './import-lauf.html',
   styleUrl: './import-lauf.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
