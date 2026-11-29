@@ -3,10 +3,11 @@ In der Gruppe «Verwaltung» der Seitenleiste richten Sie das Archiv für Ihren 
 Die folgenden Teile beschreiben die Seiten der Verwaltung, die Ihre Rolle nutzen darf.
 
 Unter «Einstellungen» sehen Sie die Einstellungen Ihres Mandanten nach Gruppen. Zu jedem Eintrag zeigt die Seite den
-aktuellen Wert, den Standard sowie vorhandene Grenzen und Hinweise zur Wirksamkeit. Sie können einen neuen Wert
+aktuellen Wert, den Standard sowie vorhandene Grenzen und Hinweise zur Wirksamkeit. Die Beschreibung öffnen Sie
+über das Info-Symbol neben dem Namen. Sie können einen neuen Wert
 eingeben, eine einzelne Einstellung oder eine ganze Gruppe auf Standard setzen und mit «Änderungen prüfen» die Auswirkungen ansehen. Anschliessend
 speichern Sie die Änderungen; bei Rücksetzungen und folgenreichen Änderungen verlangt das Archiv eine Bestätigung
-und gegebenenfalls eine erneute Anmeldung. Unter «Verlauf der Einstellungen» vergleichen Sie zwei Versionen;
+und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstellungen», um zwei Versionen zu vergleichen;
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
 

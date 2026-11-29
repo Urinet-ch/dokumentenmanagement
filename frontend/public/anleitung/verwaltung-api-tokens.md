@@ -9,14 +9,14 @@ Zum Speichern der Plugin-Einstellungen muss JavaScript im Browser aktiviert sein
 Das Plugin darf erst eingesetzt werden, wenn der Änderungs-Feed zur sofortigen Aktualisierung zurückgezogener Dokumente eingerichtet und geprüft ist. Wenden Sie sich dafür an den Betrieb.
 
 ## Ablaufdatum setzen
-1. Wählen Sie beim Token unter «Gültig bis einschliesslich» ein Datum, frühestens heute und höchstens fünf Jahre in der Zukunft.
-2. Wählen Sie «Ablaufdatum speichern».
-3. Mit «Ablaufdatum entfernen» gilt das Token wieder ohne Ablauf.
+1. Öffnen Sie beim Token «Aktionen» und wählen Sie «Ablaufdatum ändern».
+2. Wählen Sie unter «Gültig bis einschliesslich» ein Datum, frühestens heute und höchstens fünf Jahre in der Zukunft.
+3. Wählen Sie «Ablaufdatum speichern». Mit «Ablaufdatum entfernen» gilt das Token wieder ohne Ablauf.
 
 Ein abgelaufenes Token lässt sich nicht verlängern. Widerrufen Sie es und stellen Sie ein neues Token aus.
 
 ## Token widerrufen
-1. Wählen Sie beim Token «Token widerrufen».
+1. Öffnen Sie beim Token «Aktionen» und wählen Sie «Token widerrufen».
 2. Bestätigen Sie die Frage mit «Widerruf bestätigen» oder wählen Sie «Abbrechen».
 
 Ein widerrufenes Token kann kein Programm mehr verwenden. Das lässt sich nicht rückgängig machen.

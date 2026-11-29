@@ -7,8 +7,10 @@
 <div class="raster">
   <div class="spalte">
     <section class="karte bereich" aria-labelledby="trenn-titel">
-      <h2 id="trenn-titel">{{ texte.trennTitel }}</h2>
-      <p class="nebentext">{{ texte.trennHinweis }}</p>
+      <div class="titelzeile">
+        <h2 id="trenn-titel">{{ texte.trennTitel }}</h2>
+        <app-info [text]="texte.trennHinweis" [zu]="texte.trennTitel" />
+      </div>
       <div class="tabelle-rahmen randbuendig">
         <table class="tabelle" [attr.aria-label]="texte.trennTitel">
           <thead>
@@ -73,8 +75,10 @@
     </section>
 
     <section class="karte bereich" aria-labelledby="ordner-titel">
-      <h2 id="ordner-titel">{{ texte.ordnerTitel }}</h2>
-      <p class="nebentext">{{ texte.ordnerHinweis }}</p>
+      <div class="titelzeile">
+        <h2 id="ordner-titel">{{ texte.ordnerTitel }}</h2>
+        <app-info [text]="texte.ordnerHinweis" [zu]="texte.ordnerTitel" />
+      </div>
       <div class="formular">
         <label class="feld">
           <span>{{ texte.titelFeld }}</span>
@@ -148,12 +152,14 @@
   </div>
 
   <section class="karte bereich drucken" aria-labelledby="drucken-titel">
-    <h2 id="drucken-titel">{{ texte.druckTitel }}</h2>
+    <div class="titelzeile">
+      <h2 id="drucken-titel">{{ texte.druckTitel }}</h2>
+      <app-info [text]="texte.summeHinweis(max)" [zu]="texte.druckTitel" />
+    </div>
     <div class="kachel" [class.gefahr]="blaetter() > max">
       <span class="beschriftung">{{ texte.blaetter }}</span>
       <strong class="kennzahl" data-test="summe">{{ blaetter() }}</strong>
     </div>
-    <p class="nebentext">{{ texte.summeHinweis(max) }}</p>
     @if (blaetter() > max) {
       <p class="fehlertext">{{ texte.zuViele }}</p>
     }

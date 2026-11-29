@@ -9,6 +9,7 @@ import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { Ansicht, BenutzerAnsicht, BenutzerverwaltungService, VerwaltungRolle } from '../../gemeinsam/api';
 import { zeitpunkt } from '../../gemeinsam/format';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
+import { Info } from '../../gemeinsam/info';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { BenutzerFortsetzen, BenutzerFortsetzung } from './benutzer-fortsetzung';
 import { BenutzerEinladen } from './benutzer-einladen';
@@ -19,7 +20,7 @@ const SEITENGROESSE = 50;
 
 @Component({
   selector: 'app-benutzer-liste',
-  imports: [MatButtonModule, MatProgressBarModule, RouterLink, BenutzerEinladen, BenutzerRechte],
+  imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, BenutzerEinladen, BenutzerRechte],
   templateUrl: './benutzer-liste.html',
   styleUrl: './benutzer.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

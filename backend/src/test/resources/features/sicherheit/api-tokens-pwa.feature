@@ -12,7 +12,8 @@ Funktionalität: API-Tokens in der PWA
     Und ich im Menü «API-Tokens» wähle
     Dann sehe ich das nie genutzte API-Token vor dem genutzten
     Und ragt nichts über den Bildschirm hinaus
-    Wenn ich das genutzte API-Token mit Bestätigung widerrufe
+    Wenn ich die Aktionen des genutzten API-Tokens öffne
+    Und ich das genutzte API-Token mit Bestätigung widerrufe
     Dann das API-Token ist widerrufen und erhält bei Verwendung HTTP 401
 
   @req-2.5
@@ -22,8 +23,25 @@ Funktionalität: API-Tokens in der PWA
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und im Mandanten «urinet» gibt es ein nie genutztes und ein einmal genutztes API-Token
     Und ich im Menü «API-Tokens» wähle
-    Wenn ich dem nie genutzten API-Token ein Ablaufdatum gebe
+    Wenn ich die Aktionen des nie genutzten API-Tokens öffne
+    Und ich dem nie genutzten API-Token ein Ablaufdatum gebe
     Dann sehe ich das Ablaufdatum des API-Tokens und es ist gespeichert
+
+  Szenariogrundriss: Aktionen sind auf verschiedenen Bildschirmen zugänglich
+    Angenommen die PWA spricht mit dem Archiv im Testmodus
+    Und das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und im Mandanten «urinet» gibt es ein nie genutztes und ein einmal genutztes API-Token
+    Und ich im Menü «API-Tokens» wähle
+    Dann ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich
+
+    Beispiele:
+      | breite | schema |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
 
   @req-2.20
   Szenariogrundriss: Andere Rollen können API-Tokens nicht verwalten (<rolle>)

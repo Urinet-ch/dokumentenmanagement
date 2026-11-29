@@ -223,6 +223,9 @@ describe('Einstellungskatalog', () => {
     const http = TestBed.inject(HttpTestingController);
     http.expectOne('/api/v1/konfiguration/versionen').flush([{ version: 2, zeit: '2026-11-23T12:00:00Z' }]);
     fixture.detectChanges();
+    [...element.querySelectorAll<HTMLButtonElement>('.segment button')]
+      .find((button) => button.textContent?.trim() === TEXTE.einstellungen.verlauf)!.click();
+    fixture.detectChanges();
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === TEXTE.einstellungen.versionVormerken)!.click();
     http.expectOne('/api/v1/konfiguration/versionen/2').flush({
@@ -230,6 +233,7 @@ describe('Einstellungskatalog', () => {
     });
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.einstellungen.versionVorgemerkt);
+    expect(element.querySelector<HTMLButtonElement>('.segment button')?.getAttribute('aria-pressed')).toBe('true');
     http.expectNone((request) => request.method === 'PATCH');
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === TEXTE.einstellungen.vorschau)!.click();

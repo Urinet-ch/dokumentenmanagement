@@ -26,6 +26,7 @@ import {
   Versionsaenderung,
   zusatzPflichtfelder,
 } from './verwaltung-logik';
+import { Info } from '../../gemeinsam/info';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { DokumentKlassifikationenService } from '../../dokument/klassifikationen';
 
@@ -161,6 +162,8 @@ function regelFormAus(regel: Regel): RegelForm | null {
   };
 }
 
+const STANDARD_REIHENFOLGE = 1;
+
 function artFormLeer(): ArtForm {
   return {
     code: '',
@@ -184,7 +187,7 @@ function artFormLeer(): ArtForm {
     kiVorschlag: false,
     kiFelder: '',
     kiHinweise: '',
-    reihenfolge: '1',
+    reihenfolge: String(STANDARD_REIHENFOLGE),
     grund: '',
   };
 }
@@ -342,7 +345,7 @@ function analysiereAntwort(wert: unknown): KonfigurationsdateiAnalyse | null {
 @Component({
   selector: 'app-verwaltung-dokumentarten',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, Info],
   templateUrl: './verwaltung.html',
   styleUrl: './verwaltung.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -350,6 +353,44 @@ function analysiereAntwort(wert: unknown): KonfigurationsdateiAnalyse | null {
 export class Verwaltung implements OnInit {
   protected readonly texte = TEXTE.verwaltung;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
+  /** Bereiche der Seite: Das Segment zeigt einen davon, die anderen bleiben mit `hidden` im DOM. */
+  protected readonly bereiche = [
+    { id: 'dokumentarten', titel: TEXTE.verwaltung.bereiche.arten },
+    { id: 'klassifikationen', titel: TEXTE.verwaltung.bereiche.klassifikationen },
+    { id: 'regeln', titel: TEXTE.verwaltung.bereiche.regeln },
+    { id: 'versionen', titel: TEXTE.verwaltung.bereiche.versionen },
+    { id: 'konfigurationsdatei', titel: TEXTE.verwaltung.bereiche.datei },
+  ] as const;
+  protected readonly weitereArtOffen = signal(false);
+
+  protected weitereArtGesetzt(): boolean {
+    const f = this.artForm;
+    const reihenfolge = String(f.reihenfolge ?? '').trim();
+    return (
+      [f.belegnummerMuster, f.fremdbelegArt, f.ohneZahlungsdatenArt, f.kiFelder, f.kiHinweise].some(
+        (wert) => (wert ?? '').trim() !== '',
+      ) ||
+      reihenfolge === '' ||
+      !Number.isInteger(Number(reihenfolge)) ||
+      Number(reihenfolge) !== STANDARD_REIHENFOLGE
+    );
+  }
+
+  /** Ein gesetzter Wert bleibt sichtbar: Einklappen geht nur, solange unter «Weitere» nichts steht. */
+  protected weitereArtKlick(ereignis: Event): void {
+    ereignis.preventDefault();
+    if (!this.weitereArtOffen() || !this.weitereArtGesetzt()) {
+      this.weitereArtOffen.update((offen) => !offen);
+    }
+  }
+
+  protected weitereArtUmgeschaltet(ereignis: Event): void {
+    const details = ereignis.target as HTMLDetailsElement;
+    // Verzögerte native toggle-Ereignisse dürfen einen inzwischen gewählten Formularzustand nicht überschreiben.
+    details.open = this.weitereArtOffen();
+  }
+
+  protected readonly bereich = signal<(typeof this.bereiche)[number]['id']>('dokumentarten');
   protected readonly arten = signal<Dokumentart[] | null>(null);
   protected readonly ausgewaehlteArt = signal<string | null>(null);
   protected readonly klassifikationen = signal<Klassifikation[] | null>(null);
@@ -440,6 +481,7 @@ export class Verwaltung implements OnInit {
     this.ausgewaehlteArt.set(art.code);
     this.artNeu.set(false);
     this.artForm = artFormAus(art);
+    this.weitereArtOffen.set(this.weitereArtGesetzt());
     this.artLoeschenFrage.set(false);
     this.zuordnungBearbeiten = null;
     this.zuordnungForm = { klassifikation: '', pflicht: false, standardWert: '' };
@@ -451,6 +493,7 @@ export class Verwaltung implements OnInit {
     this.artNeu.set(true);
     this.ausgewaehlteArt.set(null);
     this.artForm = artFormLeer();
+    this.weitereArtOffen.set(false);
     this.zuordnungen.set([]);
     this.zuordnungBearbeiten = null;
     this.meldung.set(null);
@@ -681,6 +724,7 @@ export class Verwaltung implements OnInit {
         this.arten.update((liste) => (liste ?? []).filter((art) => art.code !== code));
         this.ausgewaehlteArt.set(null);
         this.artForm = artFormLeer();
+        this.weitereArtOffen.set(false);
         this.zuordnungen.set([]);
         this.artLoeschenFrage.set(false);
         this.meldung.set(this.texte.gespeichert);
@@ -1465,6 +1509,10 @@ export class Verwaltung implements OnInit {
     if (artCode !== null && !this.artNeu()) {
       const art = this.arten()?.find((eintrag) => eintrag.code === artCode);
       this.artForm = art === undefined ? artFormLeer() : artFormAus(art);
+      // Ein neu geladener Wert unter «Weitere» bleibt sichtbar (Req 7.3); eine offene Wahl bleibt bestehen.
+      if (this.weitereArtGesetzt()) {
+        this.weitereArtOffen.set(true);
+      }
       this.speichernFrage.set(null);
       this.artLoeschenFrage.set(false);
       if (art === undefined) {

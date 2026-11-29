@@ -565,7 +565,8 @@ Bestehende Codes: 401 `NICHT_ANGEMELDET`, 403 `NICHT_ERLAUBT`, 404 `NICHT_GEFUND
   prüft»). Ein Benutzer ohne Recht sieht bei Direktaufruf die Standardseite «Nicht gefunden» (kein Rechte-Hinweis).
 - Ordner `frontend/src/app/verwaltung/` (Einstellungen, Benutzer); Texte in `texte.de-CH.ts`; Komponenten standalone mit
   Signals und OnPush; Angular Material; 375 px, Karten statt Tabellen; Statusmeldungen als `role="status"`.
-- Einstellungen: Gruppen als Abschnitte, je Feld Hilfetext, Grenzen, Standard, «wirksam ab», «auf Standard»; ein Knopf
+- Einstellungen: Gruppen als Abschnitte, je Feld Hilfetext im Info-Baustein (geändert 29.11.2026, Entscheid Fabian),
+  Grenzen, Standard, «wirksam ab», «auf Standard»; ein Knopf
   «Vorschau» zeigt die Auswirkung (`/vorschau`); riskante Änderungen öffnen den Dialog der Auswirkung; Verlauf mit Vergleich.
 - Benutzer: Liste mit Status (Text und Symbol), Karte je Benutzer; Rechte-Übersicht für Benutzer und Rollen als Tabelle
   pro Gruppe (Dokumente und Wissen lesen, Erfassen und verarbeiten, Prüfen und bestätigen, Verwalten), mit den Spalten «Recht»,

@@ -142,7 +142,10 @@ Webfreigaben, öffentliche Fragen und Benutzereinladungen mit dem vor der Sicher
 lokale synthetische Wiederherstellung einschliesslich Datenbank-Dumps und Keycloak-Realm wurde am 28.11.2026
 durchgespielt. Der Quell-Keycloak lief dabei mit den `read_only`-, tmpfs- und uid/gid-Vorgaben der Produktion. Der
 Realm-Export lag während des Containerlaufs in einem eigenen, zugriffsbeschränkten Volume; dessen Entfernung wird auch
-in Fehlerfällen geprüft. Die wiederkehrende betriebliche Probe bleibt offen.
+in Fehlerfällen geprüft. Die wiederkehrende betriebliche Probe bleibt offen. Ihr Ablauf mit mehreren Artefakten je
+Sicherungslauf (`probe archiv <sha256>` je Artefakt, danach `probe starten <lauf-id>`) und die Netze der Probe stehen in
+`.kiro/specs/01-archiv-kern/design.md` («Sicherung und Wiederherstellung»), die Umsetzung in den Aufgaben 31.11 bis
+31.15 (Entscheid Fabian vom 29.11.2026).
 
 | Lauf | Dauer (s) | Exit-Code |
 | --- | ---: | ---: |

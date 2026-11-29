@@ -11,6 +11,19 @@ Then('sind die Sterne und der Datenschutzhinweis sichtbar', async function () {
   assert.match(await bereich.innerText(), /12 Monate gespeichert und vom Inhaber ausgewertet/);
 });
 
+// Spec 02, 15.9 (präzisiert 29.11.2026, Entscheid Fabian): einmal je Seite, über der ersten Bewertung
+Then('steht der Datenschutzhinweis genau einmal auf der Seite, über der ersten Bewertung', async function () {
+  const alle = this.seite.locator('[data-test=bewertung]');
+  assert.ok((await alle.count()) >= 2, 'das Szenario braucht mindestens zwei bewertbare Antworten');
+  const hinweise = this.seite.getByText(/12 Monate gespeichert und vom Inhaber ausgewertet/);
+  assert.equal(await hinweise.count(), 1);
+  assert.equal(await alle.first().locator('[data-test=bewertung-datenschutz]').count(), 1);
+  // über den Sternen der ersten Bewertung
+  const satz = await alle.first().locator('[data-test=bewertung-datenschutz]').boundingBox();
+  const stern = await alle.first().locator('[data-test=stern]').first().boundingBox();
+  assert.ok(satz.y + satz.height <= stern.y, 'Hinweis steht nicht über den Sternen');
+});
+
 When('ich die erste Antwort mit zwei Sternen per Tastatur bewerte', async function () {
   const stern = bewertung(this.seite).getByRole('button', { name: 'Antwort bewerten, 2 von 5 Sternen' });
   await stern.focus();

@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
  * abgelehnt, 2 Aufruf oder Token-Datei ungültig, 3 Lauf abgebrochen (Token abgelehnt).
  */
 @Command(name = "drive-import", version = "drive-import 0.1.0", sortOptions = false, synopsisHeading = "Aufruf: ",
+        subcommands = {EingangBefehl.class},
         description = {"Lädt einen lokalen Ordner (Google Drive für Desktop) rekursiv ins UriNet Archiv.",
                 "Jede Datei kommt mit ihrem Ordnerpfad als Hinweis in den Eingangskorb."},
         exitCodeListHeading = "%nExit-Codes:%n",
@@ -50,7 +51,8 @@ public final class DriveImport implements Callable<Integer> {
     private static final Pattern KLASSIFIKATIONSCODE = Pattern.compile("^[a-z][a-z0-9_]{0,39}$");
     private static final Pattern QUELLENCODE = Pattern.compile("^[a-z0-9][a-z0-9-]{0,39}$");
 
-    @Parameters(index = "0", paramLabel = "ORDNER", description = "Startordner, z. B. «~/Google Drive/UriNet»")
+    @Parameters(index = "0", arity = "0..1", paramLabel = "ORDNER",
+            description = "Startordner, z. B. «~/Google Drive/UriNet»")
     Path ordner;
 
     @Option(names = {"-n", "--trockenlauf"},
@@ -127,8 +129,28 @@ public final class DriveImport implements Callable<Integer> {
         return code;
     }
 
+    Map<String, String> umgebung() {
+        return umgebung;
+    }
+
+    ArchivClient.Warten warten() {
+        return warten;
+    }
+
+    PrintWriter ausgabe() {
+        return aus;
+    }
+
+    PrintWriter fehlerausgabe() {
+        return fehler;
+    }
+
     @Override
     public Integer call() throws InterruptedException {
+        if (ordner == null) {
+            fehler.println("Startordner fehlt.");
+            return UNGUELTIG;
+        }
         URI ziel = archivAdresse();
         if (ziel == null) {
             return UNGUELTIG;
@@ -295,7 +317,7 @@ public final class DriveImport implements Callable<Integer> {
                                 bericht.schonVorhanden();
                                 aus.println("schon vorhanden:  " + pfad);
                             }
-                            case ABGELEHNT -> {
+                            case ABGELEHNT, WIEDERHOLEN -> {
                                 bericht.abgelehnt(pfad, ergebnis.grund());
                                 aus.println("abgelehnt:        " + pfad + " – " + ergebnis.grund());
                             }
@@ -443,11 +465,15 @@ public final class DriveImport implements Callable<Integer> {
     }
 
     private URI archivAdresse() {
+        return archivAdresse(archiv, fehler);
+    }
+
+    static URI archivAdresse(String adresse, PrintWriter fehler) {
         URI uri;
         try {
-            uri = URI.create(archiv.strip());
+            uri = URI.create(adresse.strip());
         } catch (IllegalArgumentException e) {
-            fehler.println("--archiv: «" + archiv + "» ist keine gültige Adresse.");
+            fehler.println("--archiv: «" + adresse + "» ist keine gültige Adresse.");
             return null;
         }
         String schema = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);

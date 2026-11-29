@@ -10,7 +10,11 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Benutzer» wähle
-    Dann zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und axe-Befund
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und ich das Info-Symbol zu «Benutzer suchen» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Name, Benutzername oder E-Mail; höchstens 40 Zeichen.»
+    Und beschreibt der Info-Hinweis «Name, Benutzername oder E-Mail; höchstens 40 Zeichen.» das Feld «Benutzer suchen»
+    Und zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und axe-Befund
     Wenn ich den synthetischen Benutzer öffne
     Dann zeigt das Benutzerdetail Status, Rechte und Token-Hinweis ohne Überlauf und axe-Befund
 
