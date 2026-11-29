@@ -20,7 +20,8 @@ Browser-Szenarien und Bildschirmfotos der Szenarien (Attrappen, nur synthetische
    falsch grün werden; Schritte wählen zuerst den Bereich.
 5. **Anleitung** (`frontend/public/anleitung/`) wird im selben PR nachgeführt, wenn sich ein Bedienweg ändert
    (Spec 07, 7.5).
-6. Berührt eine Vereinfachung eine Anforderung, wird sie nicht umgesetzt und steht unten unter «Offen für Fabian».
+6. Berührt eine Vereinfachung eine Anforderung, wird sie nicht umgesetzt und steht unten unter «Noch offen», bis
+   Fabian entscheidet.
 7. **Bestehende Prüfungen gehen vor.** Zählt ein Test die Knöpfe einer Karte oder verlangt er sie alle deaktiviert,
    kommt dort kein Info-Symbol hin; der Text bleibt sichtbar.
 
@@ -62,7 +63,7 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 | Kontakt, Detail | Stammdaten, höchstens 3 Aktionen, Dokumente, Dialoge | unverändert; kein Menü | Drei Aktionen brauchen kein Menü; die Dialogtexte sind Pflicht (Spec 01, 17.8, 17.9, 17.17) | – |
 | Wissen, Übersicht | Einleitung, Filter, Karte «Wissensquellen» zwischen Filter und Treffern, Seitenliste | Einleitungen hinter das Info-Symbol; Segment «Seiten / Wissensquellen» | Die Liste der Wissensquellen verlangt Spec 04, 20.10 in der Wissensbasis; ein Segment erfüllt das | später |
 | Wissen, Seite | Angaben, Text, Verweise, Versionen | unverändert | Alle Angaben zählt Spec 04, 16.2 auf | – |
-| Wissensentwürfe | je Änderung sechs Abschnitte, auch leere («Keine») | siehe «Offen für Fabian» | Spec 04, 16.3 verlangt alle Teile je Änderung | – |
+| Wissensentwürfe | je Änderung sechs Abschnitte, auch leere («Keine») | siehe «Noch offen» | Spec 04, 16.3 verlangt alle Teile je Änderung | – |
 | Wissen, Import und Einstellungen | Cloud-Hinweis, Budgets, Zeitplan mit Formathinweis, Export | Formathinweise hinter das Info-Symbol | Der Cloud-Hinweis ist Pflicht und steht vor dem Exportknopf (Spec 04, 19.24, 19.25, 19.28) | später |
 | Importe | Einleitung mit Formatangaben, Grenze 5 MiB, Vollexport-Haken mit Hinweis, Läufe; Lauf mit Zuordnung, Zählern, Vorschau, Rückfrage | Grenze und Profilhinweis hinter das Info-Symbol | Zähler und Rückfrage sind Pflicht (Spec 01, 13.3, 13.6, 13.7); der Vollexport-Hinweis warnt vor Datenverlust und bleibt | später |
 | Jahresexport | lange Einleitung, Jahr mit Hinweis, Block «Inhalt des ZIP», Liste der Exporte | Jahreshinweis hinter das Info-Symbol; «Inhalt des ZIP» einklappen | «Download bis …» und Fehlerart bleiben (Spec 02, 7.2); der Inhalt des ZIP steht auch in der Anleitung | später |
@@ -72,16 +73,30 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 | Seite | Ist | Vorschlag | Begründung | PR |
 | --- | --- | --- | --- | --- |
 | Dokumentarten | eine Seite mit fünf Abschnitten untereinander (Dokumentarten, Klassifikationen, Regeln, Versionen, Konfigurationsdatei) und Sprungmarken; Formular der Dokumentart mit rund 25 Feldern und 5 Formathinweisen | Segment statt Sprungmarken: ein Abschnitt sichtbar; Formathinweise und Abschnittseinleitungen hinter das Info-Symbol | Grösster Gewinn: Die Seite schrumpft von fünf Bildschirmen auf einen. Aufbewahrung, «GeBüV» und der Hinweis zu freien Gruppen bleiben (Spec 05, 7.3; design «Gruppen») | Dokumentarten |
-| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | siehe «Offen für Fabian» | Werte, Grenzen und «Wirksam ab» verlangt Spec 06, 8.7; «je Feld Hilfetext» steht im Design | – |
+| Einstellungen | Hinweis «nur lesen», Gruppen mit Karten je Wert (Beschreibung, aktueller Wert, Standard, Grenzen), Verlauf unter allem | siehe «Noch offen» | Werte, Grenzen und «Wirksam ab» verlangt Spec 06, 8.7; «je Feld Hilfetext» steht im Design | – |
 | Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis und Profilhinweis hinter das Info-Symbol; Rest siehe «Offen für Fabian» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4) | später |
 | API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | unverändert | Warnhinweise sind Pflicht (Spec 01, design «API-Tokens»); ein Zeilenmenü ändert den Bedienweg zweier Szenarien am echten Archiv | später |
 | Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | Segment «Einträge / Benutzerverzeichnis» | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | später |
 | Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | später |
 | Mein Konto | sechs Karten, je mit Erklärsatz | Erklärsätze zu Darstellung und Hilfe hinter das Info-Symbol | Der Satz zu den Angaben, der Offline-Hinweis, die Zahl der Aufnahmen und die Rückfrage sind Pflicht (Spec 06, 11.3, 11.4, 11.8, 11.9); alle Abschnitte bleiben nebeneinander (11.11). «Anmeldung und Sicherheit» bleibt unverändert: Die Karte enthält offline nur die vier deaktivierten Einstiege (Prüfungen zu 11.4), und der Satz kündigt den neuen Tab an | Mein Konto |
 
-## Offen für Fabian
+## Entscheide Fabian (29.11.2026)
 
-Diese Vereinfachungen berühren eine Anforderung oder den Bedienweg eines Szenarios und sind nicht umgesetzt.
+Umgesetzt in den Bereichs-PRs, mit Anpassung der Anforderung, wo nötig:
+
+1. **Suche (#792):** Betrag, Richtung, Geschäftsjahr und Belegnummer stehen unter «Weitere Filter». Ein gesetzter
+   Filter bleibt immer sichtbar; der Bereich öffnet sich dann von selbst. Spec 01, 14.2 und 14.7 präzisiert.
+2. **Dokumentart (#791):** Belegnummer-Muster, Zielarten für Fremdbelege, KI-Felder und KI-Hinweise sowie die
+   Reihenfolge stehen unter «Weitere»; ist dort ein Wert gesetzt, ist der Bereich offen. Aufbewahrung und gesetzliche
+   Pflicht bleiben sichtbar.
+3. **Dokument (#793):** Die Aktion zur Wissensquelle steht im Menü «Weitere» neben «Metadaten bearbeiten».
+   Spec 04, 20.1: «eine Aktion» statt «einen Knopf».
+4. **Chat (#795):** Der Datenschutzsatz der Bewertung erscheint einmal je Seite, über der ersten Bewertung.
+   Spec 02, 15.9 präzisiert.
+
+## Noch offen
+
+Diese Vorschläge berühren eine Anforderung oder den Bedienweg eines Szenarios und sind nicht umgesetzt.
 
 1. **Einstellungen: Beschreibung je Wert hinter das Info-Symbol, Verlauf als eigenes Segment.** Spec 06 (Design)
    nennt «je Feld Hilfetext»; ob ein Tooltip dafür genügt, ist ein Entscheid. Vorschlag: Beschreibung in den
@@ -95,16 +110,8 @@ Diese Vereinfachungen berühren eine Anforderung oder den Bedienweg eines Szenar
    die Knöpfe ohne Klick; ein Menü würde die Negativprüfung falsch grün machen. Vorschlag: nur das Geheimnisfeld
    erst nach «Geheimnis ändern …» zeigen.
 5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
-6. **Chat: Datenschutzsatz der Bewertung nur einmal je Seite statt unter jeder Antwort.** Spec 02, 15.9 verlangt
-   den Hinweis bei der Bewertung; einmal je Seite wäre eine Auslegung.
-7. **Suche: seltene Filter (Betrag, Richtung, Geschäftsjahr, Belegnummer) unter «Weitere Filter».** Spec 01, 14.2
-   und 14.7 verlangen die Filter; erreichbar wären sie weiter, der Bedienweg der Anleitung ändert sich.
-8. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
+6. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
    sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie.
-9. **Dokumentarten: seltene Angaben der Dokumentart unter «Weitere»** (Belegnummer-Muster, Zielarten, KI-Felder,
-   Reihenfolge). Aufbewahrung bliebe sichtbar; ändert den Bedienweg der Anleitung.
-10. **Dokument: Wissensquelle-Knopf in ein Menü neben «Metadaten bearbeiten».** Spec 04, 20.1 verlangt «einen Knopf
-    … zeigen».
 
 ## Noch nicht umgesetzt («später»)
 
