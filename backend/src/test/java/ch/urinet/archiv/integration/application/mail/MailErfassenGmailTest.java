@@ -173,11 +173,19 @@ class MailErfassenGmailTest {
     }
 
     private static TextPdfPort textPdf() {
-        return (kopf, text, ziel) -> {
-            try {
-                Files.write(ziel, new byte[] {1});
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
+        return new TextPdfPort() {
+            @Override
+            public void erzeugen(List<String> kopf, String text, Path ziel) {
+                try {
+                    Files.write(ziel, new byte[] {1});
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+
+            @Override
+            public void erzeugenUngekuerzt(List<String> kopf, String text, Path ziel) {
+                throw new AssertionError("Für Mails wird kein ungekürztes PDF erwartet");
             }
         };
     }
