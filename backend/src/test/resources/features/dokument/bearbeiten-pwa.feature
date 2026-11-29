@@ -26,6 +26,28 @@ Funktionalität: Metadaten bearbeiten und Versionen in der Dokumentansicht
     Und trägt die Dokumentansicht den Titel «Rechnung Vereinsfest Seedorf 2026»
     Und meldet die Dokumentansicht «Änderungen gespeichert.»
     Und nennt die Dokumentansicht die Fassung 2 mit dem Grund «Jahr im Titel ergänzt», geändert von «Ihnen»
+    # Der Erklärsatz zu den Versionen steht hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und ist der Info-Hinweis «Gesichert ist jeweils die Fassung vor der Änderung, mit Zeit, Benutzer und Grund.» verborgen
+    Wenn ich das Info-Symbol zu «Versionen» mit der Tastatur ansteuere
+    Dann zeigt das Info-Symbol den Hinweis «Gesichert ist jeweils die Fassung vor der Änderung, mit Zeit, Benutzer und Grund.»
+
+  # Hilfetexte hinter dem Info-Symbol; der Pflichthinweis zum Grund bleibt sichtbar (Req 10.1: ein Grund ist Pflicht)
+  @req-10.1
+  Szenario: Hilfetexte der Dokumentansicht erscheinen über das Info-Symbol, der Pflichthinweis zum Grund bleibt sichtbar
+    Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Wenn ich nach «Seedorf» suche
+    Und ich den Treffer «Rechnung Vereinsfest Seedorf» öffne
+    Dann sehe ich die Dokumentansicht von «Rechnung Vereinsfest Seedorf»
+    Und ist der Info-Hinweis «Der Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.» verborgen
+    Wenn ich das Info-Symbol zu «PDF/A herunterladen» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Der Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.»
+    Wenn ich den Knopf «Metadaten bearbeiten» wähle
+    Dann beschreibt der Info-Hinweis «Mehrere mit Komma trennen.» das Feld «Schlagwörter»
+    Und ist der Info-Hinweis «Mehrere mit Komma trennen.» verborgen
+    Und steht «Pflicht bei archivierten Dokumenten, höchstens 1000 Zeichen. Die bisherige Fassung bleibt mit Grund gespeichert.» sichtbar auf der Seite und in keinem Tooltip
+    Wenn ich das Info-Symbol zu «Schlagwörter» mit der Maus überfahre
+    Dann zeigt das Info-Symbol den Hinweis «Mehrere mit Komma trennen.»
 
   @req-10.1
   Szenario: Beim Artwechsel auf eine Art ohne Zusatzfelder geht kein Zusatzwert der alten Art mit

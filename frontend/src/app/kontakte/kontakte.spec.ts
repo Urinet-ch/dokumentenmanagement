@@ -88,6 +88,15 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
     expect(element.querySelector('mat-progress-bar')).toBeNull();
   });
 
+  it('legt den Suchhinweis hinter das Info-Symbol; das Suchfeld bleibt damit beschrieben', async () => {
+    await oeffnen();
+    const feld = element.querySelector<HTMLInputElement>('[data-test=suche]')!;
+    const blase = element.querySelector('#' + feld.getAttribute('aria-describedby'))!;
+    expect(blase.getAttribute('role')).toBe('tooltip');
+    expect(blase.textContent).toBe(TEXTE.kontakte.suchHinweis);
+    expect(element.querySelector(`label[for="${feld.id}"]`)!.textContent).toBe(TEXTE.kontakte.suchen);
+  });
+
   it('zeigt auf dem Handy Karten mit Name, Ort, E-Mail und Kennzeichen', async () => {
     await oeffnen();
     await antworten(

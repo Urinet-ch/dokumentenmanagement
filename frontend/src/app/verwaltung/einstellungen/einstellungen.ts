@@ -8,6 +8,7 @@ import { Auswirkung, EinstellungskatalogEintrag, EinstellungenErgebnis, Einstell
 import { AnmeldungService } from '../../gemeinsam/anmeldung/anmeldung.service';
 import { zufall } from '../../gemeinsam/anmeldung/pkce';
 import { httpFehlerMeldung } from '../../gemeinsam/http-fehler';
+import { Info } from '../../gemeinsam/info';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { EinstellungenVerlauf } from './einstellungen-verlauf';
 import { EinstellungenEingabeFehler, einstellungenPatch } from './einstellungen-patch';
@@ -59,7 +60,7 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf],
+  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf, Info],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,6 +79,7 @@ export class EinstellungenSeite implements OnInit {
 
   protected readonly texte = TEXTE.einstellungen;
   protected readonly bereich = TEXTE.menueGruppen.verwaltung;
+  protected readonly ansicht = signal<'einstellungen' | 'verlauf'>('einstellungen');
   protected readonly gruppen = signal<Einstellungsgruppe[] | null>(null);
   /** Die Gruppe der Wissensbasis nur bei freigeschaltetem Wissen (Spec 04, Req 22.5; Spec 06); bis geladen verborgen. */
   protected readonly sichtbareGruppen = computed(() => {
@@ -193,6 +195,7 @@ export class EinstellungenSeite implements OnInit {
             this.fehler.set(null);
             this.gespeichert.set(false);
             this.versionVorgemerkt.set(true);
+            this.ansicht.set('einstellungen');
           } catch (fehler: unknown) {
             if (!(fehler instanceof EinstellungenEingabeFehler)) {
               throw fehler;

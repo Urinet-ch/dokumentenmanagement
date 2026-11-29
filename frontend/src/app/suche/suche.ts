@@ -31,6 +31,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { AnzeigeTitel, TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SucheZustand } from './suche-zustand';
@@ -54,7 +55,7 @@ const STATI = [
  */
 @Component({
   selector: 'app-suche',
-  imports: [MatButtonModule, MatProgressBarModule, RouterLink, Symbol, TitelAnzeige],
+  imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, Symbol, TitelAnzeige],
   templateUrl: './suche.html',
   styleUrl: './suche.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,6 +78,13 @@ export class Suche {
     { initialValue: true },
   );
   private readonly filterGeoeffnet = signal<boolean | null>(null);
+  /** Seltene Filter unter «Weitere Filter» (Entscheid Fabian 29.11.2026): Zahl der gesetzten. */
+  protected readonly weitereGesetzt = computed(() => {
+    const f = this.filter();
+    return [f.betragVon, f.betragBis, f.richtung, f.geschaeftsjahr, f.belegnummer].filter(
+      (wert) => String(wert ?? '').trim() !== '',
+    ).length;
+  });
   protected readonly filterOffen = computed(() => this.filterGeoeffnet() ?? !this.mobil());
 
   protected readonly filter = this.zustand.filter;
@@ -104,6 +112,8 @@ export class Suche {
   private fehlerAnfrage: Suchanfrage | null = null;
 
   protected readonly anzahlFilter = computed(() => aktiveFilter(this.filter()));
+  private readonly weitereGeoeffnet = signal(false);
+  protected readonly weitereOffen = this.weitereGeoeffnet.asReadonly();
   protected readonly artName = computed(() => {
     const namen = new Map(this.arten().map((a) => [a.code, a.name]));
     return (code: string | null | undefined) =>
@@ -169,6 +179,10 @@ export class Suche {
         }
       });
     this.zerstoert.onDestroy(() => begriff?.unsubscribe());
+    if (this.weitereGesetzt() > 0) {
+      this.weitereGeoeffnet.set(true);
+      this.filterGeoeffnet.set(true);
+    }
     if (!ausKopfzeile && this.ergebnis() === null) {
       this.suchen(0, false);
     } else if (!ausKopfzeile && this.zustand.gesendet()) {
@@ -198,6 +212,10 @@ export class Suche {
     return (ereignis.target as HTMLInputElement | HTMLSelectElement).value;
   }
 
+  protected weitereUmschalten(): void {
+    this.weitereGeoeffnet.set(!this.weitereOffen());
+  }
+
   protected filterUmschalten(): void {
     this.filterGeoeffnet.set(!this.filterOffen());
   }
@@ -211,7 +229,7 @@ export class Suche {
     this.filter.update((f) => ({ ...LEERE_FILTER, q: f.q, sortierung: f.sortierung, volltext: f.volltext }));
     this.partnerEingabe.set('');
     this.partnerVorschlaege.set(null);
-    this.suchen(0, true);
+    this.suchen(0, false);
   }
 
   protected partnerTippen(text: string): void {

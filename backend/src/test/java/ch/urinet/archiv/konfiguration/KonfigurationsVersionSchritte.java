@@ -177,6 +177,16 @@ public class KonfigurationsVersionSchritte {
         }
     }
 
+    @Wenn("in der Konfigurationsdatei eine Dateinamen-Regel mit ungültigem Muster steht")
+    public void ungueltigeDateinamenRegel() {
+        var regeln = datei.putArray("dateinamenRegeln");
+        var regel = regeln.addObject();
+        regel.put("nr", 1);
+        regel.put("muster", "(");
+        regel.put("art", "AUSGANGSRECHNUNG");
+        regel.putObject("felder").put("belegnummer", "nr");
+    }
+
     @Wenn("«{word}» die exportierte Konfigurationsdatei prüft")
     public void exportierteKonfigurationPruefen(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
