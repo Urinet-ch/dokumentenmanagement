@@ -10,9 +10,10 @@ geänderte `taeglich.sh` einsetzen. Mit dem alten Image bricht das Skript beim E
 sichtbar ab; es erstellt keinen erfolgreichen Sicherungslauf.
 
 `taeglich.sh` erzeugt einen Lauf unter `ARCHIV_SICHERUNGSVERZEICHNIS/laeufe/`.
-Erst wenn alle Exporte und Prüfsummen bereitstehen, wird das Verzeichnis atomar veröffentlicht.
-Nur Läufe mit der Datei `FERTIG` sind für die Abholung bereit. Sie enthalten Chiffrate,
-`SHA256SUMS` und den Marker; die SHA-256 jedes Chiffrats wird zusätzlich mit
+Erst wenn Exporte, Prüfsummen, `LAUF-MANIFEST` und `FERTIG` bereitstehen, wird das Verzeichnis
+mit einem einzigen atomaren Rename veröffentlicht. Ein Abbruch davor lässt kein Manifest im
+Laufverzeichnis zurück. Nur vollständige Läufe mit `FERTIG` sind für die Abholung bereit. Sie
+enthalten Chiffrate, `SHA256SUMS`, Lauf-Manifest und Marker; die SHA-256 jedes Chiffrats wird zusätzlich mit
 `archiv sicherung festhalten` registriert. Das Shell-Skript implementiert weder einen eigenen
 Download noch einen Transport fertiger Läufe. Der Bucket-Strom wird ausschliesslich durch den
 vorhandenen `archiv sicherung zuwachs`-Befehl aus dem konfigurierten Object Storage gelesen;
