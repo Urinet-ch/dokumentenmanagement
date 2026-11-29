@@ -55,6 +55,18 @@ describe('API-Token-Übersicht', () => {
     )!;
   }
 
+  async function aktion(text: string): Promise<void> {
+    knopf(zeile(), TEXTE.apiTokens.spalteAktionen).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const eintrag = [...document.querySelectorAll<HTMLButtonElement>('[role=menuitem]')]
+      .find((button) => button.textContent?.trim() === text);
+    expect(eintrag).toBeDefined();
+    eintrag!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+
   it('zeigt Token ohne Geheimnis, isoliert den Namen und meldet ungenutzte Tokens', async () => {
     await starten([{ ...TOKEN, name: '<img src=x>' }]);
     expect(zeile('<img src=x>').querySelector('bdi')?.textContent).toBe('<img src=x>');
@@ -76,6 +88,8 @@ describe('API-Token-Übersicht', () => {
 
   it('beschriftet das Datumsfeld aktiver Tokens', async () => {
     await starten();
+    expect(zeile().querySelector('input[type=date]')).toBeNull();
+    await aktion(TEXTE.apiTokens.ablaufAendern);
     const input = zeile().querySelector<HTMLInputElement>('input[type=date]');
     const label = zeile().querySelector<HTMLLabelElement>('label');
     expect(input).not.toBeNull();
@@ -92,6 +106,7 @@ describe('API-Token-Übersicht', () => {
 
   it('setzt ein geprüftes Ablaufdatum über REST und lädt die Übersicht neu', async () => {
     await starten();
+    await aktion(TEXTE.apiTokens.ablaufAendern);
     const input = zeile().querySelector<HTMLInputElement>('input[type=date]')!;
     input.value = input.min;
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -109,6 +124,7 @@ describe('API-Token-Übersicht', () => {
 
   it('entfernt ein Ablaufdatum erst durch die ausdrückliche Aktion', async () => {
     await starten([{ ...TOKEN, gueltigBis: '2027-01-02T00:00:00Z' }]);
+    await aktion(TEXTE.apiTokens.ablaufAendern);
     knopf(zeile(), TEXTE.apiTokens.ablaufEntfernen).click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -122,6 +138,12 @@ describe('API-Token-Übersicht', () => {
 
     expect(zeile().querySelector('input[type=date]')).toBeNull();
     expect(zeile().textContent).toContain(TEXTE.apiTokens.hinweisAbgelaufen);
+    knopf(zeile(), TEXTE.apiTokens.spalteAktionen).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const aktionen = [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].map((e) => e.textContent?.trim());
+    expect(aktionen).not.toContain(TEXTE.apiTokens.ablaufAendern);
+    expect(aktionen).toContain(TEXTE.apiTokens.widerrufen);
   });
 
   it('ordnet 409 API_TOKEN_ABGELAUFEN einer eigenen Meldung zu und lädt neu', async () => {
@@ -131,6 +153,7 @@ describe('API-Token-Übersicht', () => {
         () => new HttpErrorResponse({ status: 409, error: { fehlercode: 'API_TOKEN_ABGELAUFEN' } }),
       ),
     );
+    await aktion(TEXTE.apiTokens.ablaufAendern);
     knopf(zeile(), TEXTE.apiTokens.ablaufEntfernen).click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -161,7 +184,7 @@ describe('API-Token-Übersicht', () => {
   it('widerruft erst nach Bestätigung und lädt die Liste neu', async () => {
     await starten();
     service.apiV1ApiTokensGet.mockReturnValueOnce(of([]));
-    knopf(zeile(), TEXTE.apiTokens.widerrufen).click();
+    await aktion(TEXTE.apiTokens.widerrufen);
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.apiTokens.widerrufFrage);
     knopf(zeile(), TEXTE.apiTokens.widerrufBestaetigen).click();
@@ -181,7 +204,7 @@ describe('API-Token-Übersicht', () => {
         () => new HttpErrorResponse({ status: 404, error: { fehlercode: 'NICHT_GEFUNDEN' } }),
       ),
     );
-    knopf(zeile(), TEXTE.apiTokens.widerrufen).click();
+    await aktion(TEXTE.apiTokens.widerrufen);
     fixture.detectChanges();
     knopf(zeile(), TEXTE.apiTokens.widerrufBestaetigen).click();
     await fixture.whenStable();
@@ -197,7 +220,7 @@ describe('API-Token-Übersicht', () => {
         () => new HttpErrorResponse({ status: 403, error: { fehlercode: 'NICHT_ERLAUBT' } }),
       ),
     );
-    knopf(zeile(), TEXTE.apiTokens.widerrufen).click();
+    await aktion(TEXTE.apiTokens.widerrufen);
     fixture.detectChanges();
     knopf(zeile(), TEXTE.apiTokens.widerrufBestaetigen).click();
     await fixture.whenStable();
@@ -212,7 +235,7 @@ describe('API-Token-Übersicht', () => {
     await starten();
     const wartend = new Subject<void>();
     service.apiV1ApiTokensTokenIdDelete.mockReturnValue(wartend);
-    knopf(zeile(), TEXTE.apiTokens.widerrufen).click();
+    await aktion(TEXTE.apiTokens.widerrufen);
     fixture.detectChanges();
     const bestaetigen = knopf(zeile(), TEXTE.apiTokens.widerrufBestaetigen);
     bestaetigen.dispatchEvent(new MouseEvent('click', { bubbles: true }));
