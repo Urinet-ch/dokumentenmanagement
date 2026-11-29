@@ -1,9 +1,15 @@
 package ch.urinet.archiv.vollstaendigkeit.application;
 
+import ch.urinet.archiv.integration.adapter.out.pdf.PdfBoxTextPdf;
 import ch.urinet.archiv.ki.application.chat.Lueckenbericht;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.pdf.PdfBoxVollstaendigkeit;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -12,6 +18,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class VollstaendigkeitAuswertungTest {
+
+    @TempDir
+    Path verzeichnis;
 
     private static final VollstaendigkeitBestand.Stand ERFUELLT =
             new VollstaendigkeitBestand.Stand(0, 0, true, 0);
@@ -95,6 +104,12 @@ class VollstaendigkeitAuswertungTest {
                 }));
         String json = new ObjectMapper().findAndRegisterModules().writeValueAsString(ausgabe);
         assertThat(json).contains(id.toString(), "2026-01").doesNotContain(interneGruppe);
+        Path pdf = verzeichnis.resolve("bericht.pdf");
+        new PdfBoxVollstaendigkeit(new PdfBoxTextPdf()).schreiben(ausgabe, pdf);
+        try (var dokument = Loader.loadPDF(pdf.toFile())) {
+            assertThat(new PDFTextStripper().getText(dokument)).contains(id.toString(), "2026-01", GRUND.text())
+                    .doesNotContain(interneGruppe);
+        }
     }
 
     private static Lueckenbericht.Reihe reihe(long anzahl, String fehlend) {
