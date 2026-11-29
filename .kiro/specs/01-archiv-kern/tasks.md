@@ -406,7 +406,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - 4.9-E1 Zeitstempel: Hauptdienst TSA der Swiss Government PKI (BIT, ZertES-qualifiziert, ohne Anmeldung; geduldete Nutzung ohne formelle Anfrage), jedes Manifest zusätzlich bei einem zweiten RFC-3161-Dienst gestempelt (FreeTSA; Sectigo als Option), Dienste als Konfiguration; Hash-Kette erneuert die Stempel des Vortags (Req 15.2, 15.3, 15.11, 15.12, 16.7)
   - 4.9-E2 Zweitkopie: bestehendes Hostpoint-Webhosting, restic über SSH mit Forced Command `rclone serve restic --stdio --append-only <pfad>`, Bucket-Zuwächse mit eigenem Tag und `--keep-tag`, Ausdünnen nur von Hand mit zweitem Schlüssel; Rückfall bei Absage: cloudscale.ch Object Storage, Standort RMA, mit Object Lock (Req 16.2, 16.12)
   - 4.9-E3 Rhythmus der Restore-Probe: monatlich (GitHub-Cron `23 4 2 * *`, UTC) im maintenance-Repo, Gruppe `restic`, dazu von Hand nach Änderungen an Export oder Wiederherstellung, nach Hauptversionswechsel von PostgreSQL oder Keycloak, in 5.11 auf der neuen VPS vor dem Umstellen und vor 5.8; Alarm rot oder älter als 35 Tage (Req 16.3, 16.25)
-  - 4.9-E4 Schlüsselweg der Restore-Probe: zweiter age-Empfänger «Probe-Schlüssel», privat nur auf der Stufe-B-VPS (root-only, entschlüsselt über eine sudo-Regel nur für `probe-entschluesseln`), Runner streamt nur Chiffrat über `probe-gate.sh`; Probe-Netz `internal: true` (Req 16.8, 16.23)
+  - 4.9-E4 Schlüsselweg der Restore-Probe: zweiter age-Empfänger «Probe-Schlüssel», privat nur auf der Stufe-B-VPS (root-only, entschlüsselt über eine sudo-Regel nur für `probe-entschluesseln`), Runner streamt nur Chiffrat über `probe-gate.sh`; Probe-Netz `internal: true` (Req 16.8, 16.23). Geändert 29.11.2026 (Entscheid Fabian): Chiffrate je Artefakt, Start mit `probe starten`, Netz nach aussen nur für `restore` (Aufgaben 31.11–31.15)
   - 4.9-E5 Sperren im Probe-Bucket: ja, Stufe P (`manifest/` COMPLIANCE, `archiv/` GOVERNANCE, je höchstens 1 Tag, Präfix `urinet-archiv-p-`, nur in `deploy/probe/`, ohne Manifest, Zeitstempel, KI und Mails); Kappung beim Wiederherstellen nur beim Präfix `urinet-archiv-p-`; Ist-Sperre aus dem Inventar gegen Soll-Sperre aus der DB (Req 6.11, 16.24, 16.27)
   - 4.9-E6 Aufbewahrungsfrist des Zugriffsprotokolls: später von `aufbewahren_bis` (nur pflichtige oder gesperrte, bestätigte Dokumente) und Ende Geschäftsjahr + 10 Jahre; in Phase 1 kein Löschen, keine Pseudonymisierung; Benutzerverzeichnis nur einfügend (Req 9.9, 10.9, 10.10)
   - 4.9-E7 K5: eigene Infomaniak VPS Lite 4 vCPU / 4 GB / 80 GB, CHF 9.00/Mt. bei Jahresbindung, Bestellung erst zu Beginn von 5.11 nach einer Lastmessung auf einer Public-Cloud-Instanz; bei verfehlten Zielen an Ort auf 4/8/160 aufrüsten; Messbedingungen für 3.2, 5.5 und 14.3 mit Mess-Mandant `last`; Budget und Abbruchkriterium nach Plattform, nicht nach `archiv.stufe`; Speicherabbrüche durch manuelle Eingriffe zählen nicht für 16.18 (Req 3.2, 5.5, 14.3, 16.1, 16.16–16.18, 16.26) **Geändert 22.11.2026 (Entscheid Fabian):** Stufe B ist eine VPS mit 4 vCPU / 8 GB / 160 GB (CHF 18.00/Mt.); die Lastmessung auf einer Public-Cloud-Instanz vor der Bestellung entfällt; Messungen nach Req 3.2, 5.5, 14.3 und 16.26 erfolgen, falls noch nötig, auf der Stufe-B-VPS. Die übrigen Angaben dieser Zeile zu Lite 4/4/80 und der Lastmessung gelten nicht mehr.
@@ -537,6 +537,7 @@ Arbeitsweise je Aufgabe (Claude Code):
   - Lokale synthetische Restore-Übung vorhanden: `deploy/backup/restore-uebung-lokal.sh` prüft den Sicherungs-Shellablauf mit temporären Testschlüsseln sowie S3- und DB-Dateireferenzen mit Dev Services; nur Teilprobe; der vollständige lokale Roundtrip (Export entschlüsseln, in neue Datenbank und neuen Bucket einspielen, Archiv dagegen starten) ist Aufgabe 5.12, die wiederkehrende Probe auf der VPS bleibt Infra
   - solange Stufe A läuft: nur Funktionstest mit Testdaten und eigenem Testschlüsselpaar auf der VPS der Stufe A (16.19; der Probe-Schlüssel entsteht erst auf Stufe B), keine Aufbewahrungspflicht; Aufbewahrung nach 16.2 erst auf Stufe B (5.11)
   - **Geändert 28.11.2026 (entschieden von Fabian am 28.11.2026, Variante B):** «Stufe-B-VPS» und «neue VPS aus 5.11» sind die bestehende VPS. Der Probe-Schlüssel entsteht dort in Aufgabe 31.4, und der erste Lauf der Restore-Probe läuft dort vor dem Wechsel mit synthetischen Daten der Stufe A (statt «in 5.11 vor dem Umstellen»); Aufbewahrung nach 16.2 ab dem Wechsel (31.7). Der Rest dieser Aufgabe läuft in 31.4.
+  - **Geändert 29.11.2026 (Entscheid Fabian):** Der Schlüsselweg nimmt je Aufruf ein Artefakt an (`probe archiv <sha256>`), legt den Klartext in einem Sammelverzeichnis ab statt ihn zu streamen und startet die Probe erst mit `probe starten <lauf-id>` nach der Vollständigkeitsprüfung gegen das Lauf-Manifest; «nur ein Netz mit `internal: true`» gilt für `db`, `kc` und `api` der Probe, allein der Einmal-Dienst `restore` hängt zusätzlich an einem eigenen Netz nach aussen; der `worker` der Probe entfällt, der Prüflauf läuft in `restore` (design.md «Sicherung und Wiederherstellung», Req 16.23, 16.28). Umsetzung in 31.11 bis 31.15 und O.11.
   - _Anforderungen: 6.11, 16.2, 16.3, 16.7, 16.8, 16.19, 16.23, 16.24, 16.27_
   - _Abhängig von: 4.9, 5.3; für die Restore-Probe auf Stufe B die neue VPS aus 5.11_
 
@@ -648,8 +649,9 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
 - [ ] 31.4 Sicherung mit Zweitkopie und Restore-Probe auf der VPS [Infra] [Fabian]
   - Richtwert bis 18.12.2026. Rest von 5.5 auf der bestehenden VPS: Probe-Schlüssel dort erzeugen (privater Teil nur root-lesbar, in keinem Container), Probe-Projekt und dessen Schlüssel [Fabian], Sicherungs-Workflow mit restic auf das Hostpoint-Webhosting (Test vor dem Echtbetrieb: `backup`, `check`, `restore` gelingen, `forget` scheitert), Alarm bei roter Probe (16.25)
   - Erster Lauf der Restore-Probe mit synthetischen Daten der Stufe A grün, mit Zählvergleich nach Spec 04, Aufgabe 13.7 (Stände mit eigenem Tag, beim nächsten Ausdünnen von Hand entfernt); in einem Wartungsfenster (z. B. nachts) mit angehaltenem Dienst `api`, ohne Zusatzbudget (16.30); Laufzeit und Speicher messen und die Länge des Wartungsfensters festhalten
+  - Ergänzt 29.11.2026 (Entscheid Fabian): Probe-Schlüssel und Hash-Spiegel in 31.15; die Sammelfrist des Gates (Startwert 6 h) nach der gemessenen Übertragungsdauer nachführen
   - _Anforderungen: 16.2, 16.3, 16.8, 16.23, 16.24, 16.25, 16.27_
-  - _Abhängig von: 31.2 (Probe-Compose), 5.5 (Teile im Repo)_
+  - _Abhängig von: 31.2 (Probe-Compose), 5.5 (Teile im Repo), 31.11, 31.12, 31.13, 31.14, 31.15_
 
 - [ ] 31.5 Überwachung auf der VPS [Infra] [Fabian]
   - Richtwert bis 18.12.2026. Rest von 5.9: interne Kennzahlen und Detail-Health an das Monitoring der VPS, Alarme für Erreichbarkeit, Health, Fehleraufträge und Restore-Probe (16.25); Alarm bei Speicherabbruch auf der VPS oder kranker anderer App (16.30); Mail-Alarme aus 5.6 mit gesetzten Werten
@@ -688,8 +690,53 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
   - Ausrollen zusammen mit 31.2 in 31.7 abstimmen, damit Traefik `api` und `kc` beim Wechsel des Netzes ohne Unterbruch erreicht oder der Unterbruch im Wechselfenster liegt
   - _Anforderungen: 16.28_
 
+Aufgaben 31.11 bis 31.15 und O.11: Restore-Probe mit mehreren Artefakten und Netz nach aussen nur für `restore`
+(Entscheid Fabian 29.11.2026; design.md «Sicherung und Wiederherstellung»: «Lauf mit mehreren Artefakten», «Netze der
+Probe»; Req 16.23, 16.28). Sie gehen dem ersten Lauf der Probe in 31.4 voraus.
+
+- [ ] 31.11 Gate für mehrere Artefakte und `probe starten` [Infra] [Fabian]
+  - Richtwert bis 11.12.2026. Im Infra-Repo `bin/probe-gate.sh`: `probe archiv <sha256>` nimmt je Aufruf ein Artefakt an (bestehende Hash-Prüfung gegen den Spiegel), entschlüsselt sofort und legt den Klartext im Sammelverzeichnis des laufenden Probe-Laufs ab, ohne `api` anzuhalten und ohne `restore` zu starten; doppelter Hash Exit 2
+  - neuer Befehl `probe starten <lauf-id>` im Forced Command: Vollständigkeit gegen das gespiegelte Lauf-Manifest (keines fehlt, keines überzählig), Index für `restore`, dann `api` anhalten, `compose run --rm restore` synchron, `down -v`, `api` per `trap` bei jedem Ende starten, Klartext löschen, Status-JSON nur mit Lauf-ID, Ergebnis und Zählern
+  - Sammelfrist (Startwert 6 h), Obergrenze je Artefakt und je Lauf, Mindestreserve an freiem Platz; Werte nur im Infra-Repo; `probe aufraeumen` verwirft abgelaufene Sammlungen unabhängig von der 25-h-Regel; Probe-Sperre auch für `probe archiv`
+  - Tests mit Attrappen für `docker`, `sudo` und `age`: unbekannter, abweichender und doppelter Hash; fehlendes und überzähliges Artefakt; abgelaufene Sammelfrist; Grenze überschritten; `restore` mit Exit ungleich 0; Abbruch per Signal. Erwartet: Bei unvollständiger Sammlung wird `api` nie angehalten; nach jedem Ende läuft `api` und kein Klartext bleibt liegen
+  - README-Abschnitt «Restore-Probe» im Infra-Repo nachführen (heute: ein Chiffrat je Aufruf, sofortiger Start)
+  - _Anforderungen: 16.23, 16.25, 16.30_
+  - _Abhängig von: diesem Spec-PR (Format des Lauf-Manifests); für den ersten Lauf auf der VPS 31.12 und 31.15_
+
+- [ ] 31.12 Lauf-Manifest der Sicherung [Backend] [Infra]
+  - Richtwert bis 09.12.2026. `deploy/backup/taeglich.sh` schreibt je Lauf das Lauf-Manifest `urinet-probe-lauf-v1` (design.md «Lauf mit mehreren Artefakten»): Artefakte dieses Laufs und je Mandant die Kette der Bucket-Zuwächse seit dem letzten Vollexport; Kette im Sicherungszustand fortgeschrieben und bei jedem Vollexport neu begonnen (erster Export, neuer Mandant, Wechsel des Probe-Schlüssels, `ARCHIV_VOLLEXPORT=1`); nur Art, Mandant-Code, Position und SHA-256, keine Dateinamen
+  - veröffentlicht wie `SHA256SUMS` erst nach der Registrierung im Register `public.sicherung_export` und vor `FERTIG`; ein abgebrochener Lauf hinterlässt kein Lauf-Manifest
+  - Shell-Tests unter `deploy/backup/test/`: Kette über mehrere Läufe, Neubeginn nach Vollexport, neuer Mandant, Abbruch mitten im Lauf
+  - _Anforderungen: 16.2, 16.23_
+  - _Abhängig von: 5.5 (Shell-Teil)_
+
+- [ ] 31.13 Dienst `restore` in `deploy/probe/compose.yml` [Backend] [Infra]
+  - Richtwert bis 15.12.2026. Reihenfolge zu #757 (31.2): Dieser PR kommt vor #757 auf `main` und baut auf dem heutigen Stand von `deploy/probe/compose.yml` auf, weil #757 bis 31.7 Draft bleibt, die Probe aber in 31.4 laufen muss. #757 wird danach auf `main` nachgezogen (Überschneidung nur bei `cpus` der Probe-Dienste), und seine Budgetprüfung «Probe im Anteil von `api`» schliesst `restore` ein. Ist #757 vorher gemergt, baut dieser PR darauf auf
+  - Einmal-Dienst `restore` (Image des Archivs, Admin-Kommando, `archiv.stufe=P`, `read_only`, `cap_drop: [ALL]`, `no-new-privileges`, ohne Neustart, ohne Port und Traefik-Labels) am internen Netz und an einem eigenen Netz des Projekts nach aussen (nicht `internal`, nur `restore` daran); Sammelverzeichnis read-only; Secrets nur der S3-Schlüssel des Probe-Projekts und die Wegwerf-Zugänge der Probe-Datenbank; Exit ungleich 0 bei jedem gescheiterten Schritt
+  - in `restore`: Probe-Bucket leer prüfen, je Mandant die Kette nach dem Index mit `--kappen` wiederherstellen, `sicherung sperren-pruefen`, Prüflauf (15.5) als neues Admin-Kommando nur in Stufe P (zählend, Exit 0/1/3, nur IDs und Zähler); nur im internen Netz: Dumps einspielen (nicht als Superuser), Realm-Import, Anmeldeprüfung mit geschütztem API-Aufruf ohne Dateidownload. Reihenfolge der Schritte im PR festlegen und begründen (z. B. Einmal-Dienste mit `depends_on: condition: service_completed_successfully`); Einstieg für das Gate bleibt `compose run --rm restore`
+  - `worker` der Probe entfällt; `api` der Probe ohne S3-Zugriff (Platzhalter oder Pflichtliste ohne S3-Schlüssel)
+  - Limits: alle gleichzeitig laufenden Dienste der Probe zusammen höchstens im Anteil von `api` (16.30), geprüft mit `.github/scripts/pruefe-speicherbudget.py`
+  - Prüfungen: `DeployStufeTest` (nur P), `DeployHaertungTest` und `tools/pruefe_compose_konsistenz.py`: nur `restore` an einem nicht internen Netz, kein anderer Dienst daran, keine Traefik-Labels, keine Ports, keine externen Netze (`web`, `web-archiv`, Netze des Projekts `archiv`), Secrets nach 16.29; Test des Einstiegs mit synthetischen Daten lokal (MinIO, wie 5.12)
+  - _Anforderungen: 15.5, 16.3, 16.23, 16.24, 16.27, 16.28, 16.29, 16.30_
+  - _Abhängig von: 31.12 (Lauf-Manifest und Index), 5.12; Reihenfolge zu 31.2 (#757) siehe oben_
+
+- [ ] 31.14 maintenance-Workflow der Restore-Probe [Infra] [Fabian]
+  - Richtwert bis 16.12.2026. Im maintenance-Repo (Cron und `workflow_dispatch` wie in 5.5, Gruppe `restic`): den jüngsten vollständigen Sicherungslauf wählen, dessen Lauf-Manifest aus der Zweitkopie lesen, jedes Chiffrat mit restic holen (auch die älteren Zuwächse der Kette über ihren Tag) und einzeln an `probe archiv <sha256>` streamen; danach `probe starten <lauf-id>`; bei jedem Fehler abbrechen, ohne `probe starten` aufzurufen (die Sammlung verfällt mit der Sammelfrist)
+  - Zeitgrenze für Übertragung und Probe nach der Messung in 31.4; Alarm nach 16.25 bei rotem Lauf, verworfener Sammlung oder letztem grünem Lauf älter als 35 Tage
+  - Test vor dem Echtbetrieb: Fehlt ein Artefakt, endet der Lauf rot, ohne dass `api` angehalten wird
+  - _Anforderungen: 16.3, 16.23, 16.25_
+  - _Abhängig von: 31.11, 31.12, 5.5 (Sicherungs-Workflow)_
+
+- [ ] 31.15 Probe-Schlüssel und Hash-Spiegel auf der VPS [Fabian]
+  - Richtwert bis 16.12.2026. Probe-Schlüssel auf der VPS als root erzeugen (privater Teil nur root-lesbar, in keinem Container), öffentlicher Teil unter `docs/` und als Probe-Empfänger von `archiv-sicherung`
+  - Hash-Schreiber (im Infra-README offen): übernimmt Hashes und Lauf-Manifeste aus `archiv-sicherung` über einen eng begrenzten Root-Schreibweg atomar in den Spiegel, prüft Format und Quelle, Spiegel root-eigen und weder durch den Benutzer des Gates noch durch den Probe-Key beschreibbar; ein Hash bleibt, solange ein gespiegeltes Lauf-Manifest ihn nennt
+  - S3-Schlüssel des Probe-Projekts (5.5) nur für `restore` der Probe bereitstellen
+  - Nachweis im Wechselprotokoll (nur Namen, keine Werte)
+  - _Anforderungen: 16.8, 16.23, 16.29_
+  - _Abhängig von: 31.12 (Format des Lauf-Manifests), 31.11_
+
 ## Optionen
-Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spec 02, O.4–O.6 in Spec 04, O.7–O.10 in Spec 01).
+Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spec 02, O.4–O.6 in Spec 04, O.7–O.11 in Spec 01).
 
 - [x]* O.7 Übersicht und Ablauf der API-Tokens vor Stufe B [Backend] [Frontend]
   - Herkunft: Review von PR #37 (Aufgabe 1.5); Grundlage: Tokens laufen nicht ab, sie gelten bis zum Widerruf (entschieden von Fabian am 10.11.2026)
@@ -723,3 +770,10 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - Stand Umsetzung (PR #329): `entwurf-speicher.ts`; Tests `app.spec.ts` («meldet über Keycloak ab», «löscht Eingangskorb-Entwürfe beim Wechsel…») und `eingangskorb-karte.spec.ts` («speichert bei 401 nur Metadaten, stellt sie sichtbar wieder her…»); zusätzlich werden Rohwerte von Listenfeldern, Speicherfehler und Grössenlimit geprüft.
   - Optionale Dokumentationsaufgabe ohne zugeordnete Requirement-Nummer.
   - Wiederherstellen nach erneuter Anmeldung; Test für den Ablauf (siehe Stand Umsetzung)
+
+- [ ]* O.11 Egress-Filter für den Dienst `restore` der Restore-Probe [Infra] [Fabian]
+  - Herkunft: Entscheid Fabian vom 29.11.2026 (design.md «Netze der Probe»): Ohne Filter lässt das Netz von `restore` jede ausgehende Verbindung zu
+  - im Infra-Repo nach dem Muster `tailnet-egress` ein nft-Filter für das Netz nach aussen der Probe: nur DNS und HTTPS zum S3-Endpunkt des Probe-Projekts, alles andere verworfen, auch öffentliche Adressen der VPS und Traefik; die Adressen des Endpunkts werden aufgelöst und nachgeführt (Grenze: wechselnde Adressen des Anbieters); Werte nur im Infra-Repo
+  - Test: Aus `restore` ist der S3-Endpunkt erreichbar, ein anderes Ziel und der produktive Anmelde-Host nicht
+  - _Anforderungen: 16.23, 16.28_
+  - _Abhängig von: 31.13 (Netz nach aussen)_
