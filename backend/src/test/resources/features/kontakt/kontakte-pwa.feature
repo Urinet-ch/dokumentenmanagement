@@ -18,7 +18,12 @@ Funktionalität: Kontakte ansehen und pflegen in der PWA
     Und das Browserfenster ist 1280 Pixel breit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich die Kontakte über das Menü öffne
-    Und ich die Kontaktliste der Blätter-Kontakte suche
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Dann ist der Info-Hinweis «Name, Vorname, Ort, E-Mail, PLZ oder Kontakt-ID aus 21.CRM» verborgen
+    Und beschreibt der Info-Hinweis «Name, Vorname, Ort, E-Mail, PLZ oder Kontakt-ID aus 21.CRM» das Feld «Suche»
+    Wenn ich das Info-Symbol zu «Suche» mit der Maus überfahre
+    Dann zeigt das Info-Symbol den Hinweis «Name, Vorname, Ort, E-Mail, PLZ oder Kontakt-ID aus 21.CRM»
+    Wenn ich die Kontaktliste der Blätter-Kontakte suche
     Dann zeigt die Kontaktliste insgesamt 26 Kontakte
     Und zeigt die Kontaktliste auf dieser Seite 25 Einträge
     # Die Reihenfolge bei einer Suche folgt der Ähnlichkeit, welcher Kontakt auf Seite 2 landet, ist daher offen.
@@ -142,6 +147,10 @@ Funktionalität: Kontakte ansehen und pflegen in der PWA
     Und ich nach dem Kontakt «Ohne Grund Test AG» suche
     Und ich den Kontakt «Ohne Grund Test AG» öffne
     Und ich die Aktion «Zusammenführen …» wähle
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und ich das Info-Symbol zu «Zielkontakt suchen» mit der Tastatur ansteuere
+    Dann zeigt das Info-Symbol den Hinweis «Mindestens 2 Zeichen: Name, Vorname, Ort oder E-Mail eines aktiven Kontakts»
+    Wenn ich den Info-Hinweis mit Escape schliesse
     Und ich den Kontakt «Ziel Grund Test AG» als Ziel suche und wähle
     Und ich im Dialog ohne Grund auf «Weiter» klicke
     Dann bleibt der Dialog offen mit dem Hinweis «Bitte geben Sie einen Grund an.»

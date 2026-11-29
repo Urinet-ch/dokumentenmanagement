@@ -359,9 +359,10 @@ Dokumentart `WISSENSQUELLE` **entfällt** als wählbare Art; die Markierung erse
 bis 1.6 und 5.1: Wo dort «Dokument der Art `WISSENSQUELLE`» steht, gilt «markiertes Dokument».
 
 #### Acceptance Criteria
-1. Das Archiv SOLL in der Dokumentansicht für Benutzer mit Recht A16 einen Knopf «Als Wissensquelle verwenden» zeigen, wenn das
+1. Das Archiv SOLL in der Dokumentansicht für Benutzer mit Recht A16 eine Aktion «Als Wissensquelle verwenden» zeigen, wenn das
    Dokument den Status `ARCHIVIERT` hat und nicht markiert ist, und «Wissensquelle entfernen», wenn es markiert ist. Die
-   Dokumentart wird dabei nicht geändert.
+   Dokumentart wird dabei nicht geändert. Die Aktion steht im Menü «Weitere» neben «Metadaten bearbeiten»
+   (geändert 29.11.2026, Entscheid Fabian: «eine Aktion» statt «einen Knopf»).
 2. WENN ein Benutzer mit Recht A16 «Als Wissensquelle verwenden» wählt, DANN SOLL das Archiv die Markierung mandantengetrennt
    speichern (Dokument, Benutzer, Zeitpunkt; höchstens eine aktive Markierung je Dokument; Protokoll `WISSENSQUELLE_MARKIERT`
    ohne Titel und Inhalte) und einen Auftrag `WISSEN_INGEST` für das Dokument einreihen (Requirement 5 gilt unverändert,

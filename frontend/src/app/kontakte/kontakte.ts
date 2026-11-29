@@ -28,6 +28,7 @@ import {
   tap,
 } from 'rxjs';
 import { KontaktEintrag, KontaktListe } from '../gemeinsam/api';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import {
@@ -57,7 +58,7 @@ const VERZOEGERUNG_MS = 300;
  */
 @Component({
   selector: 'app-kontakte',
-  imports: [MatButtonModule, MatProgressBarModule, RouterLink, Symbol],
+  imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, Symbol],
   templateUrl: './kontakte.html',
   styleUrls: ['./kontakte-gemeinsam.scss', './kontakte.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
