@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
@@ -210,8 +211,87 @@ class MacEingangTest {
             assertThat(datei).exists();
             assertThat(basis.resolve("Rechnungen/fehler")).doesNotExist();
             archiv.verify(5, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            StringWriter statusAusgabe = new StringWriter();
+            MacEingang.status(basis, temporaer.resolve("config"), temporaer.resolve("agent"),
+                    new PrintWriter(statusAusgabe, true));
+            assertThat(statusAusgabe.toString()).contains("Vorübergehend fehlgeschlagen: 1 Datei(en)");
+            dienst.scannen(START.plusSeconds(2));
+            archiv.verify(2 * ArchivClient.MAX_VERSUCHE, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            assertThat(datei).exists();
         }
         assertThat(aus.toString() + fehler).doesNotContain(AUTH);
+    }
+
+    @Test
+    void versuchtUnbestaetigteAntwortenBeimNaechstenLaufErneut() throws Exception {
+        record Antwort(int status, String inhalt) { }
+        List<Antwort> antworten = List.of(
+                new Antwort(202, ""),
+                new Antwort(202, "[{\"status\":\"NEU\"}] ungültig"),
+                new Antwort(200, "{kaputt"),
+                new Antwort(200, "{\"ergebnisse\":[{\"status\":\"UNBEKANNT\"}]}"),
+                new Antwort(422, "{}"),
+                new Antwort(401, ""),
+                new Antwort(302, ""));
+        for (int i = 0; i < antworten.size(); i++) {
+            archiv.resetAll();
+            Path basis = temporaer.resolve("ungueltige-antwort-" + i);
+            Files.createDirectories(basis.resolve("Rechnungen"));
+            Path datei = basis.resolve("Rechnungen/Beleg.pdf");
+            Files.writeString(datei, "%PDF-1.4\nsynthetisch\n%%EOF\n", StandardCharsets.UTF_8);
+            Antwort antwort = antworten.get(i);
+            antwort(antwort.status(), antwort.inhalt());
+            MacEingang dienst = dienst(basis, 1, Map.of());
+
+            dienst.scannen(START);
+            dienst.scannen(START.plusSeconds(1));
+
+            assertThat(datei).exists();
+            assertThat(basis.resolve("Rechnungen/fehler")).doesNotExist();
+            assertThat(basis.resolve("hochgeladen")).doesNotExist();
+            try (var kopien = Files.list(basis.resolve(".arbeitskopien"))) {
+                assertThat(kopien.count()).isZero();
+            }
+            archiv.verify(ArchivClient.MAX_VERSUCHE, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            StringWriter statusAusgabe = new StringWriter();
+            MacEingang.status(basis, temporaer.resolve("config"), temporaer.resolve("agent"),
+                    new PrintWriter(statusAusgabe, true));
+            assertThat(statusAusgabe.toString()).contains("Vorübergehend fehlgeschlagen: 1 Datei(en)", "erneut versucht");
+
+            antwort(202, "[{\"datei\":\"Beleg.pdf\",\"status\":\"DUBLETTE\"}]");
+            dienst.scannen(START.plusSeconds(2));
+
+            archiv.verify(ArchivClient.MAX_VERSUCHE + 1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+            assertThat(datei).doesNotExist();
+            assertThat(basis.resolve("hochgeladen/2026-11/Beleg.pdf")).exists();
+            assertThat(basis.resolve("Rechnungen/fehler")).doesNotExist();
+            statusAusgabe = new StringWriter();
+            MacEingang.status(basis, temporaer.resolve("config"), temporaer.resolve("agent"),
+                    new PrintWriter(statusAusgabe, true));
+            assertThat(statusAusgabe.toString()).contains("Vorübergehend fehlgeschlagen: 0 Datei(en)");
+        }
+    }
+
+    @Test
+    void statusBehaeltAndereFehlgeschlageneDateienNachEinemErfolg() throws Exception {
+        Path erste = datei("Rechnungen", "Erste.pdf");
+        Path zweite = datei("Rechnungen", "Zweite.pdf");
+        antwort(202, "");
+        MacEingang dienst = dienst(1, Map.of());
+        dienst.scannen(START);
+        dienst.scannen(START.plusSeconds(1));
+
+        archiv.stubFor(post(urlPathEqualTo("/api/v1/dokumente"))
+                .withRequestBody(containing("filename=\"Erste.pdf\""))
+                .willReturn(aResponse().withStatus(202).withBody("[{\"status\":\"NEU\"}]")));
+        dienst.scannen(START.plusSeconds(2));
+
+        assertThat(erste).doesNotExist();
+        assertThat(zweite).exists();
+        StringWriter statusAusgabe = new StringWriter();
+        MacEingang.status(wurzel, temporaer.resolve("config"), temporaer.resolve("agent"),
+                new PrintWriter(statusAusgabe, true));
+        assertThat(statusAusgabe.toString()).contains("Vorübergehend fehlgeschlagen: 1 Datei(en)");
     }
 
     @Test
@@ -227,6 +307,12 @@ class MacEingangTest {
 
         assertThat(datei).exists();
         assertThat(wurzel.resolve("Rechnungen/fehler")).doesNotExist();
+        StringWriter statusAusgabe = new StringWriter();
+        MacEingang.status(wurzel, temporaer.resolve("config"), temporaer.resolve("agent"),
+                new PrintWriter(statusAusgabe, true));
+        assertThat(statusAusgabe.toString()).contains("Vorübergehend fehlgeschlagen: 1 Datei(en)");
+        dienst.scannen(START.plusSeconds(2));
+        assertThat(datei).exists();
         assertThat(aus.toString() + fehler).doesNotContain(AUTH);
     }
 

@@ -14,6 +14,8 @@ import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -23,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
@@ -38,6 +41,7 @@ final class MacEingang {
     private static final String HOCHGELADEN = "hochgeladen";
     private static final String FEHLER = "fehler";
     private static final String ARBEITSORDNER = ".arbeitskopien";
+    private static final String STATUSORDNER = ".mac-eingang-status";
     private static final long STANDARD_STABILITAET = 30;
     private static final Duration TAKT = Duration.ofSeconds(5);
     private static final Pattern QUELLENCODE = Pattern.compile("[a-z0-9][a-z0-9-]{0,39}");
@@ -162,6 +166,23 @@ final class MacEingang {
         aus.println("Eingangsordner: " + (eingangVorhanden ? "vorhanden" : "fehlt"));
         aus.println("Zuordnung: " + (konfigurationVorhanden ? "vorhanden" : "fehlt"));
         aus.println("LaunchAgent: " + (installiert ? "vorhanden" : "fehlt"));
+        Path statusordner = wurzel.resolve(STATUSORDNER);
+        if (Files.exists(statusordner, LinkOption.NOFOLLOW_LINKS)) {
+            try {
+                if (!Files.isDirectory(statusordner, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IOException("Kein gewöhnlicher Ordner");
+                }
+                try (var eintraege = Files.list(statusordner)) {
+                    long anzahl = eintraege.count();
+                    aus.println("Vorübergehend fehlgeschlagen: " + anzahl
+                            + " Datei(en); sie bleiben liegen und werden erneut versucht.");
+                }
+            } catch (IOException e) {
+                aus.println("Übertragungsstatus nicht lesbar.");
+            }
+        } else {
+            aus.println("Vorübergehend fehlgeschlagen: 0 Datei(en).");
+        }
     }
 
     void starten() throws IOException {
@@ -184,6 +205,7 @@ final class MacEingang {
         Set<Path> aktuell = new HashSet<>();
         dateien.forEach(datei -> aktuell.add(datei.pfad()));
         beobachtet.keySet().retainAll(aktuell);
+        statusBereinigen(aktuell);
         for (Datei datei : dateien) {
             Beobachtung alte = beobachtet.get(datei.pfad());
             if (alte == null || alte.groesse() != datei.groesse() || !alte.geaendert().equals(datei.geaendert())
@@ -285,22 +307,74 @@ final class MacEingang {
         switch (ergebnis.status()) {
             case UEBERTRAGEN, SCHON_VORHANDEN -> {
                 verschieben(datei.pfad(), wurzel.resolve(HOCHGELADEN).resolve(YearMonth.now(uhr).format(MONAT)));
+                statusEntfernen(datei.pfad());
                 aus.println("Mac-Eingang: Datei übernommen oder bereits vorhanden.");
                 letzteWiederholung = null;
                 beobachtet.remove(datei.pfad());
             }
             case ABGELEHNT, ABBRUCH -> {
                 nachFehlerVerschieben(datei.pfad(), ergebnis.grund());
+                statusEntfernen(datei.pfad());
                 aus.println("Mac-Eingang: Datei abgelehnt und nach «fehler» verschoben.");
                 letzteWiederholung = null;
                 beobachtet.remove(datei.pfad());
             }
             case WIEDERHOLEN -> {
+                Path status = statusordner();
+                Files.writeString(status.resolve(statusName(datei.pfad())), "", StandardCharsets.UTF_8,
+                        StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                        StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
                 if (!ergebnis.grund().equals(letzteWiederholung)) {
-                    fehler.println("Mac-Eingang: Archiv vorübergehend nicht erreichbar; Dateien bleiben liegen.");
+                    fehler.println("Mac-Eingang: Archiv nicht erreichbar oder Antwort nicht bestätigt; "
+                            + "Dateien bleiben liegen und werden erneut versucht.");
                     letzteWiederholung = ergebnis.grund();
                 }
             }
+        }
+    }
+
+    private Path statusordner() throws IOException {
+        Path ordner = wurzel.resolve(STATUSORDNER);
+        try {
+            Files.createDirectory(ordner);
+        } catch (FileAlreadyExistsException e) {
+            if (!Files.isDirectory(ordner, LinkOption.NOFOLLOW_LINKS)) {
+                throw new IOException("Der Statusordner ist ungültig.", e);
+            }
+        }
+        return ordner;
+    }
+
+    private void statusEntfernen(Path datei) throws IOException {
+        Path ordner = wurzel.resolve(STATUSORDNER);
+        if (Files.exists(ordner, LinkOption.NOFOLLOW_LINKS)) {
+            Files.deleteIfExists(statusordner().resolve(statusName(datei)));
+        }
+    }
+
+    private void statusBereinigen(Set<Path> aktuell) throws IOException {
+        Path ordner = wurzel.resolve(STATUSORDNER);
+        if (!Files.exists(ordner, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        Set<String> namen = new HashSet<>();
+        aktuell.forEach(datei -> namen.add(statusName(datei)));
+        try (var eintraege = Files.list(statusordner())) {
+            for (Path eintrag : eintraege.toList()) {
+                String name = eintrag.getFileName().toString();
+                if (name.matches("[0-9a-f]{64}") && !namen.contains(name)) {
+                    Files.delete(eintrag);
+                }
+            }
+        }
+    }
+
+    private static String statusName(Path datei) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(datei.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 wird von der Laufzeit nicht unterstützt", e);
         }
     }
 

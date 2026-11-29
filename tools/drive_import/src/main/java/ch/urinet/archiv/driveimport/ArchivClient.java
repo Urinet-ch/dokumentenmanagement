@@ -2,6 +2,7 @@ package ch.urinet.archiv.driveimport;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -27,7 +28,7 @@ import java.util.Set;
  * Sendet eine Datei an {@code POST /api/v1/dokumente} (Req 12.1, 12.8): eine Datei je Anfrage, Multipart mit den
  * Teilen {@code hinweis} und {@code dateien}, immer mit {@code Content-Length} (design.md «Umsetzung 2.4»). Das
  * Archiv behandelt sie wie jeden Upload: neues Dokument im Eingangskorb, Dublette oder Ablehnung mit Grund.
- * 503 und 429 wiederholt der Client nach {@code Retry-After}, Netzfehler nach kurzer Pause; 401 und 403 brechen den
+ * 5xx und 429 wiederholt der Client nach {@code Retry-After}, Netzfehler nach kurzer Pause; 401 und 403 brechen den
  * Lauf ab. Das Token steht nur im Header {@code Authorization}, nie in einer Meldung; Weiterleitungen folgt der
  * Client nicht.
  */
@@ -62,7 +63,7 @@ final class ArchivClient {
         void warten(Duration dauer) throws InterruptedException;
     }
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper().enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final SecureRandom ZUFALL = new SecureRandom();
 
     private final URI ziel;
@@ -82,31 +83,31 @@ final class ArchivClient {
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of(), null, null, false);
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, null);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null, false);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, null, null);
     }
 
     Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
                     Map<String, List<String>> klassifikationen, String quelllauf) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null, false);
+        return senden(datei, dateiname, hinweis, art, klassifikationen, quelllauf, null);
     }
 
     Ergebnis sendenMitQuelle(Path datei, String dateiname, String hinweis, String quelle) throws InterruptedException {
-        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle, true);
+        return senden(datei, dateiname, hinweis, null, Map.of(), null, quelle);
     }
 
     private Ergebnis senden(Path datei, String dateiname, String hinweis, String art,
-                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle,
-                            boolean alleServerfehlerWiederholen) throws InterruptedException {
+                            Map<String, List<String>> klassifikationen, String quelllauf, String quelle)
+            throws InterruptedException {
         if (dateiname.codePoints().anyMatch(c -> Character.getType(c) == Character.CONTROL)) {
-            return abgelehnt("Dateiname enthält Steuerzeichen, bitte umbenennen");
+            return lokalerFehler(quelle, "Dateiname enthält Steuerzeichen, bitte umbenennen");
         }
         if (!lesbar(datei)) {
-            return abgelehnt(NICHT_LESBAR);
+            return lokalerFehler(quelle, NICHT_LESBAR);
         }
         String grund = null;
         for (int versuch = 1; versuch <= MAX_VERSUCHE; versuch++) {
@@ -115,7 +116,7 @@ final class ArchivClient {
                 antwort = http.send(anfrage(datei, dateiname, hinweis, art, klassifikationen, quelllauf, quelle),
                         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             } catch (FileNotFoundException e) {
-                return abgelehnt(NICHT_LESBAR);
+                return lokalerFehler(quelle, NICHT_LESBAR);
             } catch (IOException e) {
                 grund = "Archiv nicht erreichbar (" + e.getClass().getSimpleName() + "), bitte später erneut starten";
                 if (versuch < MAX_VERSUCHE) {
@@ -124,14 +125,21 @@ final class ArchivClient {
                 continue;
             }
             int status = antwort.statusCode();
-            if (status == 503 || status == 429 || alleServerfehlerWiederholen && status >= 500) {
+            if (status == 429 || status >= 500) {
                 grund = beschreiben(antwort) + ", bitte später erneut starten";
                 if (versuch < MAX_VERSUCHE) {
                     warten.warten(wartezeit(antwort));
                 }
                 continue;
             }
-            return auswerten(antwort);
+            Ergebnis ergebnis = auswerten(antwort);
+            if (ergebnis.status() != Status.WIEDERHOLEN) {
+                return ergebnis;
+            }
+            grund = ergebnis.grund();
+            if (versuch < MAX_VERSUCHE) {
+                warten.warten(NETZ_PAUSE);
+            }
         }
         return new Ergebnis(Status.WIEDERHOLEN, grund);
     }
@@ -308,18 +316,23 @@ final class ArchivClient {
     private static Ergebnis auswerten(HttpResponse<String> antwort) {
         int status = antwort.statusCode();
         JsonNode inhalt = json(antwort.body());
-        if (status == 401) {
-            return new Ergebnis(Status.ABBRUCH, "Archiv lehnt das Token ab (401 " + code(inhalt, "NICHT_ANGEMELDET")
-                    + "); bitte ein gültiges Token mit Scope «import» ablegen");
-        }
-        if (status == 403) {
-            return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (403 " + code(inhalt, "NICHT_ERLAUBT")
-                    + "); bitte ein Token mit Scope «import» verwenden");
+        String fehlercode = code(inhalt, "");
+        if (status >= 400 && status < 500 && !fehlercode.isBlank()) {
+            if (status == 401) {
+                return new Ergebnis(Status.ABBRUCH, "Archiv lehnt das Token ab (401 " + fehlercode
+                        + "); bitte ein gültiges Token mit Scope «import» ablegen");
+            }
+            if (status == 403) {
+                return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (403 " + fehlercode
+                        + "); bitte ein Token mit Scope «import» verwenden");
+            }
+            return abgelehnt(beschreiben(antwort));
         }
         JsonNode ergebnis = null;
-        if (status == 202 && inhalt != null && inhalt.isArray() && !inhalt.isEmpty()) {
+        if (status == 202 && inhalt != null && inhalt.isArray() && inhalt.size() == 1) {
             ergebnis = inhalt.get(0);
-        } else if (inhalt != null && inhalt.path("ergebnisse").isArray() && !inhalt.path("ergebnisse").isEmpty()) {
+        } else if (status >= 200 && status < 300 && inhalt != null
+                && inhalt.path("ergebnisse").isArray() && inhalt.path("ergebnisse").size() == 1) {
             ergebnis = inhalt.path("ergebnisse").get(0);
         }
         if (ergebnis != null) {
@@ -336,7 +349,8 @@ final class ArchivClient {
                     break;
             }
         }
-        return abgelehnt(beschreiben(antwort));
+        return new Ergebnis(Status.WIEDERHOLEN,
+                "Archiv antwortet ohne gültiges Ergebnis (" + status + "), bitte später erneut starten");
     }
 
     private static String beschreiben(HttpResponse<String> antwort) {
@@ -352,7 +366,8 @@ final class ArchivClient {
     }
 
     private static String code(JsonNode inhalt, String sonst) {
-        return inhalt == null ? sonst : inhalt.path("fehlercode").asText(sonst);
+        JsonNode code = inhalt == null ? null : inhalt.path("fehlercode");
+        return code != null && code.isTextual() ? code.asText() : sonst;
     }
 
     private static Duration wartezeit(HttpResponse<String> antwort) {
@@ -383,5 +398,9 @@ final class ArchivClient {
 
     private static Ergebnis abgelehnt(String grund) {
         return new Ergebnis(Status.ABGELEHNT, grund);
+    }
+
+    private static Ergebnis lokalerFehler(String quelle, String grund) {
+        return quelle == null ? abgelehnt(grund) : new Ergebnis(Status.WIEDERHOLEN, grund);
     }
 }

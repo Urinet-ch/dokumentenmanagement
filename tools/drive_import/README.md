@@ -68,7 +68,9 @@ Unterordners ist der Hinweis; der Dateiname wird separat als Multipart-Dateiname
 `eingang einrichten` erstellt zusätzlich `hochgeladen/`, `fehler/` und die Standard-Konfiguration, überschreibt eine
 bereits vorhandene Zuordnung aber nicht. Angenommene Dateien und Dubletten landen unter
 `hochgeladen/JJJJ-MM/`. Ablehnungen kommen mit einer Datei `<name>.grund.txt` nach `fehler/`. Bei HTTP 429, 5xx oder
-Netzfehlern bleibt die Datei im Eingangsordner und wird später erneut versucht. Versteckte Dateien, `hochgeladen/`,
+Netzfehlern oder unbestätigten Antworten bleibt die Datei im Eingangsordner und wird später erneut versucht.
+Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorübergehend fehlgeschlagener Dateien;
+der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
 keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle.
 
