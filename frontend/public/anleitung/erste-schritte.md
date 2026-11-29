@@ -23,6 +23,7 @@ Ein Zurücksetzen des Passworts auf der Anmeldeseite gibt es nicht. Haben Sie Ih
 - Die Seitenleiste links führt zu allen Bereichen Ihrer Rolle, gegliedert in «Archiv», «Bestand» und «Verwaltung». «Übersicht» bringt Sie zurück zur Startseite.
 - Auf dem Handy ist die Seitenleiste eingeklappt. Sie öffnen sie mit dem Knopf «Menü öffnen» oben links.
 - Mit dem Suchfeld in der Kopfzeile («Dokumente, Belegnummern, Partner suchen …») suchen Sie von jeder Seite aus.
+- Ein kleines «i» im Kreis neben einem Feld oder Titel zeigt einen kurzen Hinweis dazu. Zeigen Sie mit der Maus darauf, tippen Sie es an oder steuern Sie es mit der Tabulatortaste an; die Taste Escape oder ein Tippen daneben schliesst den Hinweis.
 
 ## Ihre Rolle
 

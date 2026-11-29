@@ -798,6 +798,9 @@ export const TEXTE = {
     filter: 'Filter',
     filterAnzahl: (anzahl: number) => (anzahl === 0 ? 'Filter' : `Filter (${anzahl})`),
     zuruecksetzen: 'Filter zurücksetzen',
+    /** Seltene Filter, eingeklappt (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere Filter',
+    weitereAnzahl: (anzahl: number) => (anzahl === 0 ? 'Weitere Filter' : `Weitere Filter (${anzahl})`),
     art: 'Dokumentart',
     alle: 'Alle',
     partner: 'Partner',
@@ -1549,6 +1552,7 @@ export const TEXTE = {
     keinAblauf: 'Kein Ablaufdatum',
     laeuftAbAm: (datum: string | null) => `Läuft ab am ${datum ?? '–'}`,
     ablaufdatumEingeben: 'Gültig bis einschliesslich',
+    ablaufAendern: 'Ablaufdatum ändern',
     ablaufSpeichern: 'Ablaufdatum speichern',
     ablaufEntfernen: 'Ablaufdatum entfernen',
     ablaufGespeichert: 'Das Ablaufdatum wurde gespeichert.',
@@ -1578,6 +1582,7 @@ export const TEXTE = {
     fehlerAblauf:
       'Das Ablaufdatum konnte nicht geändert werden. Bitte versuchen Sie es später erneut.',
     spalteAktionen: 'Aktionen',
+    aktionenFuer: (name: string) => `Aktionen für «${name}»`,
   },
   verwaltung: {
     titel: 'Dokumentarten und Konfiguration',
