@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="152-gmail-label-fortschritt" author="archiv">
+        <sql>
+            create table gmail_label_fortschritt (
+                quelle_id uuid primary key references quelle(id),
+                label text not null,
+                uid_validity bigint not null check (uid_validity &gt; 0),
+                letzte_uid bigint not null default 0 check (letzte_uid &gt;= 0),
+                geaendert timestamptz not null default clock_timestamp()
+            )
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from gmail_label_fortschritt) then
+                        raise exception 'Rollback 152-gmail-label-fortschritt nur ohne gespeicherten Fortschritt';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <dropTable tableName="gmail_label_fortschritt"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -17,6 +17,7 @@
         <!-- dieselben Versionen wie backend/pom.xml -->
         <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
         <assertj.version>3.27.7</assertj.version>
+        <wiremock.version>3.13.2</wiremock.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
@@ -53,6 +54,12 @@
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
             <version>${assertj.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>${wiremock.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>
