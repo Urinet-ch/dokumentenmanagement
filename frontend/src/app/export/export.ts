@@ -10,6 +10,7 @@ import {
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Export as ExportEintrag, ExporteService } from '../gemeinsam/api';
+import { Info } from '../gemeinsam/info';
 import { Symbol, SymbolName } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { groesse, zahl, zeit } from '../importe/import-logik';
@@ -32,7 +33,7 @@ import {
  */
 @Component({
   selector: 'app-export',
-  imports: [MatButtonModule, MatProgressBarModule, Symbol],
+  imports: [Info, MatButtonModule, MatProgressBarModule, Symbol],
   templateUrl: './export.html',
   styleUrl: './export.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
