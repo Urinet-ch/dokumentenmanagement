@@ -46,14 +46,15 @@ describe('Info', () => {
   });
 
   it('nennt den Knopf nach seinem Bezug und beschreibt ihn mit dem Tooltip, der immer im DOM steht', () => {
-    expect(knopf.getAttribute('aria-label')).toBe('Hinweis zu «Tags»');
+    expect(knopf.textContent?.trim()).toBe('Hinweis zu «Tags»');
+    expect(knopf.hasAttribute('aria-label')).toBe(false);
     expect(knopf.getAttribute('aria-describedby')).toBe('tags-hinweis');
     expect(blase.getAttribute('role')).toBe('tooltip');
     expect(blase.textContent).toBe('Mehrere Tags mit Komma trennen.');
     expect(offen()).toBe(false);
 
     const ohneBezug = element.querySelectorAll<HTMLButtonElement>('app-info button')[1];
-    expect(ohneBezug.getAttribute('aria-label')).toBe('Hinweis');
+    expect(ohneBezug.textContent?.trim()).toBe('Hinweis');
     const eigeneId = ohneBezug.getAttribute('aria-describedby')!;
     expect(eigeneId).toMatch(/^info-\d+$/);
     expect(element.querySelector('#' + eigeneId)!.textContent).toBe('Ohne Bezug.');

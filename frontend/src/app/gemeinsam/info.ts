@@ -27,6 +27,8 @@ const SCHLIESSEN_NACH_MS = 200;
  * nicht nötig ist. Öffnet bei Fokus, beim Überfahren mit der Maus und beim Tippen oder Klicken; schliesst mit Escape,
  * beim Verlassen und beim Tippen daneben (WCAG 1.4.13). Der Text steht immer im DOM (`role="tooltip"`), der Knopf
  * verweist mit `aria-describedby` darauf; ein Eingabefeld kann über `kennung` auf denselben Text verweisen.
+ * Der Name des Knopfs («Hinweis zu …») steht als Text im Knopf, nicht in `aria-label`: So bleibt das Feld daneben das
+ * einzige Element, das seine Beschriftung als Label trägt.
  * Die Blase liegt als Popover in der obersten Ebene des Browsers, damit kein Rahmen mit `overflow` sie abschneidet.
  * Pflichthinweise, Fehlermeldungen, Rückfragen und Hinweise zum Rechtsstatus gehören NICHT hinein, sie bleiben sichtbar.
  */
@@ -37,12 +39,11 @@ const SCHLIESSEN_NACH_MS = 200;
       #knopf
       type="button"
       class="knopf"
-      [attr.aria-label]="name()"
       [attr.aria-describedby]="id()"
       (click)="klick($event)"
       (keydown.escape)="escape($event)"
     >
-      <app-symbol name="info" /></button
+      <app-symbol name="info" /><span class="nur-screenreader">{{ name() }}</span></button
     ><span
       #blase
       class="blase"
@@ -58,6 +59,7 @@ const SCHLIESSEN_NACH_MS = 200;
       vertical-align: middle;
     }
     .knopf {
+      position: relative;
       display: inline-grid;
       place-items: center;
       width: 1.75rem;
@@ -259,10 +261,12 @@ export class Info {
     const mitte = knopf.left + knopf.width / 2 - breite / 2;
     const links = Math.max(RAND, Math.min(mitte, fensterBreite - breite - RAND));
     const unten = knopf.bottom + ABSTAND;
-    const oben =
+    const wunsch =
       unten + hoehe > fensterHoehe - RAND && knopf.top - ABSTAND - hoehe >= RAND
         ? knopf.top - ABSTAND - hoehe
         : unten;
+    // auch senkrecht im Fenster, wenn der Knopf am Rand oder halb ausserhalb liegt
+    const oben = Math.max(RAND, Math.min(wunsch, fensterHoehe - hoehe - RAND));
     blase.style.left = `${links - ursprung.left}px`;
     blase.style.top = `${oben - ursprung.top}px`;
   }

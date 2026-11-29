@@ -11,8 +11,9 @@ When(/^ich das Info-Symbol zu «(.+)» mit der Tastatur ansteuere$/, async funct
   await symbol(this.seite, zu).focus();
 });
 
-// Tippen ohne Mauszeiger: nur der Klick, kein Überfahren davor
+// Tippen ohne Mauszeiger: nur der Klick, kein Überfahren davor. Wer tippt, hat das Symbol vor sich: zuerst hinscrollen.
 When(/^ich das Info-Symbol zu «(.+)» antippe$/, async function (zu) {
+  await symbol(this.seite, zu).scrollIntoViewIfNeeded();
   await symbol(this.seite, zu).dispatchEvent('click');
 });
 
@@ -42,6 +43,7 @@ Then(/^zeigt das Info-Symbol den Hinweis «(.+)»$/, async function (text) {
 Then(/^ist der Info-Hinweis «(.+)» verborgen$/, async function (text) {
   // im DOM (für aria-describedby), aber nicht sichtbar
   const blase = this.seite.locator('[role=tooltip]').filter({ hasText: text });
+  await blase.first().waitFor({ state: 'attached' });
   assert.equal(await blase.count(), 1);
   await blase.waitFor({ state: 'hidden' });
 });
