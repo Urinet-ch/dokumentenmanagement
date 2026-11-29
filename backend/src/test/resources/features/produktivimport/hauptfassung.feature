@@ -14,7 +14,9 @@ Funktionalität: Hauptfassungen in Auswertungen
     Wenn «inhaber-urinet» im Chat die Kennzahl «EINNAHMEN» von «2076-01-01» bis «2076-12-31» nach «KEINE» auf Basis «BELEGDATUM» abfragt
     Dann ist die Summe der Kennzahl «CHF 100.00» bei 1 Belegen und der Datenstand lautet «nach Rechnungsdatum, 1 Rechnung»
     Und die Kennzahl nennt 0 ausgeschlossene Fremdwährungsbelege und die Belege «QUELLE_GENERATOR»
-    Dann findet «inhaber-urinet» mit dokumente_suchen zu «Synthetische Rechnung Hauptteil» die Treffer «QUELLE_GENERATOR»
+    Dann findet «inhaber-urinet» mit dokumente_suchen diese Treffer:
+      | frage                            | partner | art               | neueste | treffer           |
+      | Synthetische Rechnung Hauptteil |         | AUSGANGSRECHNUNG |         | QUELLE_GENERATOR |
     Wenn «inhaber-urinet» im Chat die offenen Posten zum Stichtag «2076-06-01» für «EINNAHME» abfragt
     Dann lauten die offenen Posten der Reihe nach:
       | dokument         | belegnummer | partner                  | betrag       | faelligkeit | ueberfaellig | zahlstatus |
