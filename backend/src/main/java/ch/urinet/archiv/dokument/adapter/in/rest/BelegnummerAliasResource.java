@@ -57,6 +57,7 @@ public class BelegnummerAliasResource {
     }
 
     @GET
+    @RolesAllowed("inhaber")
     @ErfordertAktion(Aktion.A11)
     @Operation(summary = "Belegnummer-Aliasse lesen")
     @APIResponse(responseCode = "200", description = "Aliasse des Mandanten")
@@ -66,6 +67,7 @@ public class BelegnummerAliasResource {
     }
 
     @PUT
+    @RolesAllowed("inhaber")
     @Consumes(MediaType.APPLICATION_JSON)
     @ErfordertAktion(Aktion.A11)
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
@@ -89,6 +91,7 @@ public class BelegnummerAliasResource {
 
     @DELETE
     @Path("/{art}/{alias}")
+    @RolesAllowed("inhaber")
     @ErfordertAktion(Aktion.A11)
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Belegnummer-Alias entfernen")

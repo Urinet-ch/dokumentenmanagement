@@ -73,6 +73,7 @@ public class DublettenResource {
     }
 
     @GET
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @AlleArchivRollen
     @Operation(summary = "Offene Dubletten eines sichtbaren Dokuments lesen",
             description = "Unsichtbare Gegenstücke werden ohne ID als allgemeiner Hinweis gemeldet (Spec 09, Req 11.4).")
@@ -90,6 +91,7 @@ public class DublettenResource {
 
     @POST
     @Path("/{id}/entscheiden")
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @AlleArchivRollen
     @Consumes(MediaType.APPLICATION_JSON)
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
