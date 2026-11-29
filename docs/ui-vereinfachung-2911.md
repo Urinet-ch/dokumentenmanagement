@@ -52,7 +52,7 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 | Dokument | Kopf mit Status und bis zu 3 Aktionen, Vorschau mit Download-Hinweis, Metadaten, Aufbewahrung, Versionen mit Hinweis, Wissen | Download- und Versionenhinweis hinter das Info-Symbol; im Bearbeiten-Formular der Tags-Hinweis | Aufbewahrung, Sperre, Frist-Warnung und Regelwarnungen sind Rechtsstatus (Spec 01, 9.8; Spec 05, 5.2). Die Wissensquelle-Knöpfe bleiben (Spec 04, 20.1) | Dokument |
 | Chat | Einleitung, Gesprächsliste, Modus-Segment, Verlauf mit Quellen und Bewertung, Eingabe mit Tastenhinweis | Tastenhinweis hinter das Info-Symbol | Quellen, Modus und Bewertung sind Pflicht (Spec 02, 4.1, 15.1; Spec 04, 21.4). Der Datenschutzsatz der Bewertung bleibt (Spec 02, 15.9) | Chat |
 | Chat-Auswertung | Filter, Kennzahlen, Verteilung, schlechte Antworten, Export mit Schwärzungshinweis | unverändert | Schwärzung, Klartext-Warnung und Step-up sind Pflicht (Spec 02, 15.7, 15.8) | – |
-| Trennblätter | Einleitung, Tabelle der Arten mit Hinweis, Ordner-Deckblätter mit Hinweis, Summenhinweis, Druckhinweis | Hinweise zu Trennblättern, Ordnern und Summe hinter das Info-Symbol; Einleitung ohne die Doppelung | Spec 09, 6.3 verlangt den Farbpapier-Hinweis im PDF, nicht auf der Seite; kein Szenario prüft die Texte | später |
+| Trennblätter | Einleitung, Tabelle der Arten mit Hinweis, Ordner-Deckblätter mit Hinweis, Summenhinweis, Druckhinweis | Hinweise zu Trennblättern, Ordnern und Summe hinter das Info-Symbol; Einleitung ohne die Doppelung | Spec 09, 6.3 verlangt den Farbpapier-Hinweis im PDF, nicht auf der Seite; kein Szenario prüft die Texte. Der Druckhinweis bleibt sichtbar (wie gedruckt wird, entscheidet über die Erkennung) | Bestand |
 
 ### Bestand
 
@@ -64,8 +64,8 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 | Wissen, Seite | Angaben, Text, Verweise, Versionen | unverändert | Alle Angaben zählt Spec 04, 16.2 auf | – |
 | Wissensentwürfe | je Änderung sechs Abschnitte, auch leere («Keine») | siehe «Offen für Fabian» | Spec 04, 16.3 verlangt alle Teile je Änderung | – |
 | Wissen, Import und Einstellungen | Cloud-Hinweis, Budgets, Zeitplan mit Formathinweis, Export | Formathinweise hinter das Info-Symbol | Der Cloud-Hinweis ist Pflicht und steht vor dem Exportknopf (Spec 04, 19.24, 19.25, 19.28) | später |
-| Importe | Einleitung mit Formatangaben, Grenze 5 MiB, Vollexport-Haken mit Hinweis, Läufe; Lauf mit Zuordnung, Zählern, Vorschau, Rückfrage | Grenze und Profilhinweis hinter das Info-Symbol | Zähler und Rückfrage sind Pflicht (Spec 01, 13.3, 13.6, 13.7); der Vollexport-Hinweis warnt vor Datenverlust und bleibt | später |
-| Jahresexport | lange Einleitung, Jahr mit Hinweis, Block «Inhalt des ZIP», Liste der Exporte | Jahreshinweis hinter das Info-Symbol; «Inhalt des ZIP» einklappen | «Download bis …» und Fehlerart bleiben (Spec 02, 7.2); der Inhalt des ZIP steht auch in der Anleitung | später |
+| Importe | Einleitung mit Formatangaben, Grenze 5 MiB, Vollexport-Haken mit Hinweis, Läufe; Lauf mit Zuordnung, Zählern, Vorschau, Rückfrage | Grenze und Profilhinweis hinter das Info-Symbol | Zähler und Rückfrage sind Pflicht (Spec 01, 13.3, 13.6, 13.7); der Vollexport-Hinweis warnt vor Datenverlust und bleibt | Bestand |
+| Jahresexport | lange Einleitung, Jahr mit Hinweis, Block «Inhalt des ZIP», Liste der Exporte | Jahreshinweis hinter das Info-Symbol; «Inhalt des ZIP» einklappen | «Download bis …» und Fehlerart bleiben (Spec 02, 7.2); der Inhalt des ZIP steht auch in der Anleitung | Bestand |
 
 ### Verwaltung
 
@@ -76,7 +76,7 @@ Mein Konto #794, Dokumentarten #791, Chat #795. Die Bereichs-PRs bauen auf #788 
 | Benutzer | Einladeformular dauerhaft offen, Liste, Anträge, Rechte je Rolle; Detail mit drei Aktionskarten | Suchhinweis und Profilhinweis hinter das Info-Symbol; Rest siehe «Offen für Fabian» | Token-Hinweis, Rollenkonflikt und alle Dialogtexte sind Pflicht (Spec 06, 4.5, 4.13, 8.4) | später |
 | API-Tokens | Tabelle mit 7 Spalten, Ablaufdatum-Feld bei jedem Token | unverändert | Warnhinweise sind Pflicht (Spec 01, design «API-Tokens»); ein Zeilenmenü ändert den Bedienweg zweier Szenarien am echten Archiv | später |
 | Zugriffsprotokoll | Filter, Tabelle, darunter Benutzerverzeichnis | Segment «Einträge / Benutzerverzeichnis» | Filter nach Zeitraum, Benutzer und Dokument verlangt Spec 01, 10.5; das Verzeichnis 10.10 | später |
-| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | später |
+| Quellen | je Quelle Karte mit Zählern, «Bearbeiten», Geheimnisfeld mit Hinweis, zwei Laufknöpfen, Tabelle der Läufe mit 10 Spalten | Hinweis zum Geheimnis hinter das Info-Symbol | Status, Zähler, «Geheimnis gesetzt» und die Warnung vor dem echten Lauf sind Pflicht (Spec 09, 10.8) | Bestand |
 | Mein Konto | sechs Karten, je mit Erklärsatz | Erklärsätze zu Darstellung und Hilfe hinter das Info-Symbol | Der Satz zu den Angaben, der Offline-Hinweis, die Zahl der Aufnahmen und die Rückfrage sind Pflicht (Spec 06, 11.3, 11.4, 11.8, 11.9); alle Abschnitte bleiben nebeneinander (11.11). «Anmeldung und Sicherheit» bleibt unverändert: Die Karte enthält offline nur die vier deaktivierten Einstiege (Prüfungen zu 11.4), und der Satz kündigt den neuen Tab an | Mein Konto |
 
 ## Offen für Fabian
@@ -109,7 +109,7 @@ Diese Vereinfachungen berühren eine Anforderung oder den Bedienweg eines Szenar
 ## Noch nicht umgesetzt («später»)
 
 Reine Hilfetexte ohne Bezug zu einer Anforderung, je ein kleiner PR nach dem Muster von «UI Suche»:
-Trennblätter, Importe, Jahresexport, Quellen (nur der Hinweis zum Geheimnis), Kontakte (Suchhinweis), Wissen
+Kontakte (Suchhinweis), Wissen
 (Einleitungen, Formathinweise), Benutzer (Suchhinweis, Profilhinweis), Erfassen am Handy (Hinweis zur Warteschlange),
 Eingangskorb (Partnersuche, nach #777). Dazu die Segmente «Seiten / Wissensquellen» (Wissen) und «Einträge /
 Benutzerverzeichnis» (Zugriffsprotokoll): Sie brauchen angepasste Schritte wie bei «UI Dokumentarten».

@@ -23,6 +23,14 @@ p {
 }
 
 .angaben,
+// Kontrollkästchen mit Info-Symbol daneben
+.mit-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.125rem;
+}
+
 .nebentext {
   color: var(--text-gedaempft);
 }

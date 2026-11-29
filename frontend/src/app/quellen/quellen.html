@@ -105,9 +105,17 @@
         }
 
         <div class="geheimnis-formular">
-          <label [for]="'geheimnis-' + quelle.code">{{ texte.geheimnis }}</label>
-          <input #geheimnis [id]="'geheimnis-' + quelle.code" type="password" autocomplete="new-password" />
-          <p>{{ texte.geheimnisHinweis }}</p>
+          <span class="mit-info">
+            <label [for]="'geheimnis-' + quelle.code">{{ texte.geheimnis }}</label>
+            <app-info [text]="texte.geheimnisHinweis" [zu]="texte.geheimnis" [kennung]="'geheimnis-hinweis-' + quelle.code" />
+          </span>
+          <input
+            #geheimnis
+            [id]="'geheimnis-' + quelle.code"
+            type="password"
+            autocomplete="new-password"
+            [attr.aria-describedby]="'geheimnis-hinweis-' + quelle.code"
+          />
           <button
             mat-button
             type="button"

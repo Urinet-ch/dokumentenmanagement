@@ -41,8 +41,8 @@
       (change)="gewaehlt(dateiwahl)"
     />
     <span class="dateiname" data-test="dateiname">{{ datei()?.name ?? texte.keineDatei }}</span>
+    <app-info [text]="texte.grenze" [zu]="texte.dateiwahl" />
   </div>
-  <p class="nebentext">{{ texte.grenze }}</p>
   <div>
     <button mat-flat-button type="button" (click)="hochladen()" [disabled]="laeuft() || !datei()">
       <app-symbol name="importe" />

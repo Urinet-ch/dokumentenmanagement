@@ -15,6 +15,7 @@ import {
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { zeitpunkt } from '../gemeinsam/format';
+import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
 interface LaufErgebnis {
@@ -65,7 +66,7 @@ const ZAEHLERFELDER: readonly (keyof Quellzaehler)[] = [
 
 @Component({
   selector: 'app-quellen',
-  imports: [MatButtonModule, MatProgressBarModule],
+  imports: [Info, MatButtonModule, MatProgressBarModule],
   templateUrl: './quellen.html',
   styleUrl: './quellen.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

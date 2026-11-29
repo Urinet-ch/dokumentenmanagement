@@ -85,6 +85,12 @@ label {
 .geheimnis-formular {
   display: grid;
   gap: 0.75rem;
+
+  .mit-info {
+    display: flex;
+    align-items: center;
+    gap: 0.125rem;
+  }
 }
 
 label {
