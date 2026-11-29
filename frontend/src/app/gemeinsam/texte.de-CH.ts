@@ -1023,6 +1023,8 @@ export const TEXTE = {
     geheimnisGesetzt: 'Geheimnis ist gespeichert.',
     geheimnisNichtGesetzt: 'Kein Geheimnis gespeichert.',
     geheimnisHinweis: 'Das gespeicherte Geheimnis wird nie angezeigt. Ein neuer Wert ersetzt es.',
+    geheimnisAendern: 'Geheimnis ändern …',
+    geheimnisSchliessen: 'Geheimnisänderung abbrechen',
     geheimnisSpeichern: 'Geheimnis speichern',
     bearbeiten: 'Quelle bearbeiten',
     bearbeitenAbbrechen: 'Bearbeitung abbrechen',

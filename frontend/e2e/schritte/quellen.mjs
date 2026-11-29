@@ -81,13 +81,26 @@ Then('kann ich Quellen pflegen', async function () {
   await this.seite.getByRole('button', { name: 'Quelle hinzufügen', exact: true }).waitFor();
   await this.seite.getByRole('button', { name: 'Quelle bearbeiten', exact: true }).waitFor();
   await this.seite.getByRole('button', { name: 'Trockenlauf starten', exact: true }).waitFor();
+  await this.seite.getByRole('button', { name: 'Echten Lauf starten', exact: true }).waitFor();
+  assert.equal(await this.seite.locator('input[type="password"]').count(), 0);
+  const oeffnen = this.seite.getByRole('button', { name: 'Geheimnis ändern …', exact: true });
+  assert.equal(await oeffnen.getAttribute('aria-expanded'), 'false');
+  await oeffnen.focus();
+  await this.seite.keyboard.press('Enter');
   await this.seite.getByLabel('Geheimnis', { exact: true }).waitFor();
+  await this.seite.getByLabel('Geheimnis', { exact: true }).fill('synthetischer-testwert');
+  await this.seite.getByRole('button', { name: 'Geheimnisänderung abbrechen' }).click();
+  assert.equal(await this.seite.locator('input[type="password"]').count(), 0);
+  await this.seite.getByRole('button', { name: 'Geheimnis ändern …' }).click();
+  assert.equal(await this.seite.getByLabel('Geheimnis', { exact: true }).inputValue(), '');
 });
 
 Then('kann ich Quellen nicht pflegen', async function () {
   assert.equal(await this.seite.getByRole('button', { name: 'Quelle hinzufügen', exact: true }).count(), 0);
   assert.equal(await this.seite.getByRole('button', { name: 'Quelle bearbeiten', exact: true }).count(), 0);
   assert.equal(await this.seite.getByRole('button', { name: 'Trockenlauf starten', exact: true }).count(), 0);
+  assert.equal(await this.seite.getByRole('button', { name: 'Echten Lauf starten', exact: true }).count(), 0);
+  assert.equal(await this.seite.getByRole('button', { name: 'Geheimnis ändern …', exact: true }).count(), 0);
   assert.equal(await this.seite.locator('input[type="password"]').count(), 0);
 });
 
