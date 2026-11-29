@@ -36,7 +36,6 @@ p {
   overflow-wrap: anywhere;
 }
 
-.sprungmarken,
 .datei-aktionen,
 .bestaetigung,
 .zuordnungsliste li,
@@ -47,22 +46,29 @@ p {
   gap: 0.5rem;
 }
 
-.sprungmarken a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 2.75rem;
-  padding: 0 0.85rem;
-  border: 1px solid var(--linie);
-  border-radius: 99px;
-  background: var(--karte);
-  color: var(--text-2);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
+// Segment der Bereiche: bei 375 px scrollt die Zeile selbst, nicht die Seite
+.bereiche {
+  max-width: 100%;
+  overflow-x: auto;
+  // Platz für den Fokusrahmen der Knöpfe im scrollenden Rahmen
+  padding: 3px;
+  margin: -3px;
+}
 
-  &:hover {
-    border-color: var(--linie-stark);
-    color: var(--text);
+// Bereiche ausserhalb der Wahl: `section { display: grid }` unten hebt das Attribut sonst auf
+section[hidden] {
+  display: none;
+}
+
+// Feld mit Info-Symbol oben rechts neben der Beschriftung (das Symbol steht nicht im <label>)
+.feld-info {
+  position: relative;
+  min-width: 0;
+
+  app-info {
+    position: absolute;
+    top: -0.3rem;
+    right: 0;
   }
 }
 

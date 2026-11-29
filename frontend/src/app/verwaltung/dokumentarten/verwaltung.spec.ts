@@ -168,6 +168,66 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(element.textContent).toContain(TEXTE.verwaltung.datei.titel);
   });
 
+  it('zeigt einen Bereich; das Segment wechselt ihn, die anderen bleiben mit hidden im DOM', async () => {
+    await starten();
+    const ids = ['dokumentarten', 'klassifikationen', 'regeln', 'versionen', 'konfigurationsdatei'];
+    const sichtbar = () => ids.filter((id) => !element.querySelector<HTMLElement>('#' + id)!.hidden);
+    const segment = element.querySelector('[data-test=bereiche]')!;
+    const gedrueckt = () =>
+      [...segment.querySelectorAll('button')]
+        .filter((eintrag) => eintrag.getAttribute('aria-pressed') === 'true')
+        .map((eintrag) => eintrag.textContent?.trim());
+
+    expect(segment.getAttribute('role')).toBe('group');
+    expect(segment.getAttribute('aria-label')).toBe(TEXTE.verwaltung.navigation);
+    expect([...segment.querySelectorAll('button')].map((b) => b.getAttribute('aria-controls'))).toEqual(ids);
+    expect(sichtbar()).toEqual(['dokumentarten']);
+    expect(gedrueckt()).toEqual([TEXTE.verwaltung.bereiche.arten]);
+
+    // Eingabe im ersten Bereich bleibt beim Wechsel stehen
+    knopf(TEXTE.verwaltung.dokumentarten.neu).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const name = eingabe(TEXTE.verwaltung.dokumentarten.name);
+    name.value = 'Entwurf';
+    name.dispatchEvent(new Event('input'));
+
+    knopf(TEXTE.verwaltung.bereiche.regeln).click();
+    fixture.detectChanges();
+    expect(sichtbar()).toEqual(['regeln']);
+    expect(gedrueckt()).toEqual([TEXTE.verwaltung.bereiche.regeln]);
+
+    knopf(TEXTE.verwaltung.bereiche.arten).click();
+    fixture.detectChanges();
+    expect(sichtbar()).toEqual(['dokumentarten']);
+    expect(eingabe(TEXTE.verwaltung.dokumentarten.name).value).toBe('Entwurf');
+  });
+
+  it('legt die Formathinweise hinter das Info-Symbol und beschreibt die Felder weiter damit', async () => {
+    await starten();
+    knopf(TEXTE.verwaltung.dokumentarten.neu).click();
+    knopf(TEXTE.verwaltung.regeln.neueRegel).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    for (const [feld, hinweis] of [
+      [TEXTE.verwaltung.dokumentarten.pflichtfelder, TEXTE.verwaltung.dokumentarten.pflichtfelderHinweis],
+      [TEXTE.verwaltung.dokumentarten.belegnummerMuster, TEXTE.verwaltung.dokumentarten.belegnummerMusterHinweis],
+      [TEXTE.verwaltung.dokumentarten.kiFelder, TEXTE.verwaltung.dokumentarten.kiFelderHinweis],
+      [TEXTE.verwaltung.regeln.parameter, TEXTE.verwaltung.regeln.parameterHinweis],
+    ]) {
+      const bereich = textbereich(feld);
+      const blase = element.querySelector('#' + bereich.getAttribute('aria-describedby'))!;
+      expect(blase.getAttribute('role')).toBe('tooltip');
+      expect(blase.textContent).toBe(hinweis);
+      // nicht im <label>: Der Hinweis gehört nicht zum Namen des Felds
+      expect(bereich.closest('label')!.textContent).not.toContain(hinweis);
+    }
+    // Pflicht- und Zustandshinweise bleiben sichtbar, nicht im Tooltip
+    const tooltips = [...element.querySelectorAll('[role=tooltip]')].map((t) => t.textContent);
+    expect(tooltips).not.toContain(TEXTE.verwaltung.dokumentarten.gruppeFreiHinweis);
+    expect(element.textContent).toContain(TEXTE.verwaltung.dokumentarten.gruppeFreiHinweis);
+  });
+
   it('besteht die axe-Prüfung für die Verwaltungsseite', async () => {
     await starten();
 

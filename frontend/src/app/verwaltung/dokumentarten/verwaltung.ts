@@ -26,6 +26,7 @@ import {
   Versionsaenderung,
   zusatzPflichtfelder,
 } from './verwaltung-logik';
+import { Info } from '../../gemeinsam/info';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
 import { DokumentKlassifikationenService } from '../../dokument/klassifikationen';
 
@@ -342,7 +343,7 @@ function analysiereAntwort(wert: unknown): KonfigurationsdateiAnalyse | null {
 @Component({
   selector: 'app-verwaltung-dokumentarten',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, Info],
   templateUrl: './verwaltung.html',
   styleUrl: './verwaltung.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -350,6 +351,15 @@ function analysiereAntwort(wert: unknown): KonfigurationsdateiAnalyse | null {
 export class Verwaltung implements OnInit {
   protected readonly texte = TEXTE.verwaltung;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
+  /** Bereiche der Seite: Das Segment zeigt einen davon, die anderen bleiben mit `hidden` im DOM. */
+  protected readonly bereiche = [
+    { id: 'dokumentarten', titel: TEXTE.verwaltung.bereiche.arten },
+    { id: 'klassifikationen', titel: TEXTE.verwaltung.bereiche.klassifikationen },
+    { id: 'regeln', titel: TEXTE.verwaltung.bereiche.regeln },
+    { id: 'versionen', titel: TEXTE.verwaltung.bereiche.versionen },
+    { id: 'konfigurationsdatei', titel: TEXTE.verwaltung.bereiche.datei },
+  ] as const;
+  protected readonly bereich = signal<(typeof this.bereiche)[number]['id']>('dokumentarten');
   protected readonly arten = signal<Dokumentart[] | null>(null);
   protected readonly ausgewaehlteArt = signal<string | null>(null);
   protected readonly klassifikationen = signal<Klassifikation[] | null>(null);

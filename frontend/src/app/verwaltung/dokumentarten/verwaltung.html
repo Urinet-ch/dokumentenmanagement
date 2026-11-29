@@ -15,15 +15,23 @@
     <p class="hinweis ok" role="status" aria-live="polite">{{ meldung() }}</p>
   }
 
-  <nav [attr.aria-label]="texte.navigation" class="sprungmarken">
-    <a href="#dokumentarten">{{ texte.dokumentarten.titel }}</a>
-    <a href="#klassifikationen">{{ texte.klassifikationen.titel }}</a>
-    <a href="#regeln">{{ texte.regeln.titel }}</a>
-    <a href="#versionen">{{ texte.versionen.titel }}</a>
-    <a href="#konfigurationsdatei">{{ texte.datei.titel }}</a>
-  </nav>
+  <!-- Ein Bereich sichtbar; die anderen bleiben im DOM (hidden), damit ihr Zustand und offene Eingaben erhalten bleiben -->
+  <div class="bereiche">
+    <div class="segment" role="group" [attr.aria-label]="texte.navigation" data-test="bereiche">
+      @for (eintrag of bereiche; track eintrag.id) {
+        <button
+          type="button"
+          [attr.aria-pressed]="bereich() === eintrag.id"
+          [attr.aria-controls]="eintrag.id"
+          (click)="bereich.set(eintrag.id)"
+        >
+          {{ eintrag.titel }}
+        </button>
+      }
+    </div>
+  </div>
 
-  <section id="dokumentarten" class="karte" aria-labelledby="dokumentarten-titel">
+  <section id="dokumentarten" class="karte" [hidden]="bereich() !== 'dokumentarten'" aria-labelledby="dokumentarten-titel">
     <h2 id="dokumentarten-titel">{{ texte.dokumentarten.titel }}</h2>
     <div class="zweispaltig">
       <aside aria-label="{{ texte.dokumentarten.liste }}">
@@ -93,15 +101,25 @@
             <p class="nebentext">{{ texte.dokumentarten.gruppeFreiHinweis }}</p>
           </fieldset>
 
-          <label>
-            {{ texte.dokumentarten.pflichtfelder }}
-            <textarea [(ngModel)]="artForm.pflichtfelder" rows="3"></textarea>
-            <span class="nebentext">{{
-              artForm.schema.modus === 'json'
-                ? texte.dokumentarten.pflichtfelderHinweisJson
-                : texte.dokumentarten.pflichtfelderHinweis
-            }}</span>
-          </label>
+          <div class="feld-info">
+            <label>
+              {{ texte.dokumentarten.pflichtfelder }}
+              <textarea
+                [(ngModel)]="artForm.pflichtfelder"
+                rows="3"
+                aria-describedby="art-pflichtfelder-hinweis"
+              ></textarea>
+            </label>
+            <app-info
+              [text]="
+                artForm.schema.modus === 'json'
+                  ? texte.dokumentarten.pflichtfelderHinweisJson
+                  : texte.dokumentarten.pflichtfelderHinweis
+              "
+              [zu]="texte.dokumentarten.pflichtfelder"
+              kennung="art-pflichtfelder-hinweis"
+            />
+          </div>
 
           <fieldset>
             <legend>{{ texte.dokumentarten.zusatzSchema }}</legend>
@@ -251,11 +269,21 @@
             <input type="checkbox" [(ngModel)]="artForm.selbstAusgestellt" />
             {{ texte.dokumentarten.selbstAusgestellt }}
           </label>
-          <label>
-            {{ texte.dokumentarten.belegnummerMuster }}
-            <textarea [(ngModel)]="artForm.belegnummerMuster" rows="3"></textarea>
-            <span class="nebentext">{{ texte.dokumentarten.belegnummerMusterHinweis }}</span>
-          </label>
+          <div class="feld-info">
+            <label>
+              {{ texte.dokumentarten.belegnummerMuster }}
+              <textarea
+                [(ngModel)]="artForm.belegnummerMuster"
+                rows="3"
+                aria-describedby="art-belegnummer-hinweis"
+              ></textarea>
+            </label>
+            <app-info
+              [text]="texte.dokumentarten.belegnummerMusterHinweis"
+              [zu]="texte.dokumentarten.belegnummerMuster"
+              kennung="art-belegnummer-hinweis"
+            />
+          </div>
           <label>
             {{ texte.dokumentarten.fremdbelegArt }}
             <select [(ngModel)]="artForm.fremdbelegArt">
@@ -282,11 +310,21 @@
             <input type="checkbox" [(ngModel)]="artForm.kiVorschlag" />
             {{ texte.dokumentarten.kiVorschlag }}
           </label>
-          <label>
-            {{ texte.dokumentarten.kiFelder }}
-            <textarea [(ngModel)]="artForm.kiFelder" rows="3"></textarea>
-            <span class="nebentext">{{ texte.dokumentarten.kiFelderHinweis }}</span>
-          </label>
+          <div class="feld-info">
+            <label>
+              {{ texte.dokumentarten.kiFelder }}
+              <textarea
+                [(ngModel)]="artForm.kiFelder"
+                rows="3"
+                aria-describedby="art-ki-felder-hinweis"
+              ></textarea>
+            </label>
+            <app-info
+              [text]="texte.dokumentarten.kiFelderHinweis"
+              [zu]="texte.dokumentarten.kiFelder"
+              kennung="art-ki-felder-hinweis"
+            />
+          </div>
           <label>
             {{ texte.dokumentarten.kiHinweise }}
             <textarea [(ngModel)]="artForm.kiHinweise" rows="3"></textarea>
@@ -419,7 +457,7 @@
     }
   </section>
 
-  <section id="klassifikationen" class="karte" aria-labelledby="klassifikationen-titel">
+  <section id="klassifikationen" class="karte" [hidden]="bereich() !== 'klassifikationen'" aria-labelledby="klassifikationen-titel">
     <h2 id="klassifikationen-titel">{{ texte.klassifikationen.titel }}</h2>
     <p>{{ texte.klassifikationen.einleitung }}</p>
     <div class="zweispaltig">
@@ -639,7 +677,7 @@
     </div>
   </section>
 
-  <section id="regeln" class="karte" aria-labelledby="regeln-titel">
+  <section id="regeln" class="karte" [hidden]="bereich() !== 'regeln'" aria-labelledby="regeln-titel">
     <h2 id="regeln-titel">{{ texte.regeln.titel }}</h2>
     <p>{{ texte.regeln.einleitung }}</p>
     <div class="zweispaltig">
@@ -698,11 +736,22 @@
               }
             </select>
           </label>
-          <label>
-            {{ texte.regeln.parameter }}
-            <textarea [(ngModel)]="regelForm.parameter" rows="8" spellcheck="false"></textarea>
-            <span class="nebentext">{{ texte.regeln.parameterHinweis }}</span>
-          </label>
+          <div class="feld-info">
+            <label>
+              {{ texte.regeln.parameter }}
+              <textarea
+                [(ngModel)]="regelForm.parameter"
+                rows="8"
+                spellcheck="false"
+                aria-describedby="regel-parameter-hinweis"
+              ></textarea>
+            </label>
+            <app-info
+              [text]="texte.regeln.parameterHinweis"
+              [zu]="texte.regeln.parameter"
+              kennung="regel-parameter-hinweis"
+            />
+          </div>
           <label>
             {{ texte.regeln.schwere }}
             <select [(ngModel)]="regelForm.schwere">
@@ -734,7 +783,7 @@
     </div>
   </section>
 
-  <section id="versionen" class="karte" aria-labelledby="versionen-titel">
+  <section id="versionen" class="karte" [hidden]="bereich() !== 'versionen'" aria-labelledby="versionen-titel">
     <h2 id="versionen-titel">{{ texte.versionen.titel }}</h2>
     <p>{{ texte.versionen.einleitung }}</p>
     @if (!versionenGeladen()) {
@@ -826,7 +875,7 @@
     }
   </section>
 
-  <section id="konfigurationsdatei" class="karte" aria-labelledby="datei-titel">
+  <section id="konfigurationsdatei" class="karte" [hidden]="bereich() !== 'konfigurationsdatei'" aria-labelledby="datei-titel">
     <h2 id="datei-titel">{{ texte.datei.titel }}</h2>
     <p>{{ texte.datei.einleitung }}</p>
     <button type="button" [disabled]="beschaeftigt()" (click)="dateiExportieren()">
