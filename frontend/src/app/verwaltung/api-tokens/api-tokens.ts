@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, OnInit, afterNextRender, inject, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatMenuModule } from '@angular/material/menu';
 import { ApiToken, APITokensService } from '../../gemeinsam/api';
@@ -25,6 +25,8 @@ import {
 })
 export class ApiTokens implements OnInit {
   private readonly apiTokens = inject(APITokensService);
+  private readonly injector = inject(Injector);
+  private readonly ablaufdatum = viewChild<ElementRef<HTMLInputElement>>('ablaufdatum');
 
   protected readonly texte = TEXTE.apiTokens;
   protected readonly gruppe = TEXTE.menueGruppen.verwaltung;
@@ -76,6 +78,7 @@ export class ApiTokens implements OnInit {
     if (this.ablaufBearbeitbar(token) && token.id) {
       this.bestaetigung.set(null);
       this.ablaufOffen.set(token.id);
+      afterNextRender(() => this.ablaufdatum()?.nativeElement.focus(), { injector: this.injector });
     }
   }
 
