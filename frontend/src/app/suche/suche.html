@@ -120,40 +120,6 @@
         <input type="date" name="datumBis" [value]="filter().datumBis" (change)="setzen('datumBis', wert($event))" />
       </label>
 
-      <div class="paar">
-        <label class="feld">
-          <span>{{ texte.betragVon }}</span>
-          <input
-            type="text"
-            inputmode="decimal"
-            name="betragVon"
-            autocomplete="off"
-            [value]="filter().betragVon"
-            (input)="setzen('betragVon', wert($event))"
-          />
-        </label>
-        <label class="feld">
-          <span>{{ texte.betragBis }}</span>
-          <input
-            type="text"
-            inputmode="decimal"
-            name="betragBis"
-            autocomplete="off"
-            [value]="filter().betragBis"
-            (input)="setzen('betragBis', wert($event))"
-          />
-        </label>
-      </div>
-
-      <label class="feld">
-        <span>{{ texte.richtung }}</span>
-        <select name="richtung" (change)="setzen('richtung', $any(wert($event)))">
-          <option value="" [selected]="filter().richtung === ''">{{ texte.alle }}</option>
-          <option value="EINNAHME" [selected]="filter().richtung === 'EINNAHME'">{{ texte.richtungen['EINNAHME'] }}</option>
-          <option value="AUSGABE" [selected]="filter().richtung === 'AUSGABE'">{{ texte.richtungen['AUSGABE'] }}</option>
-        </select>
-      </label>
-
       <label class="feld">
         <span>{{ texte.status }}</span>
         <select name="status" (change)="setzen('status', $any(wert($event)))">
@@ -180,34 +146,83 @@
         />
       </div>
 
-      <label class="feld">
-        <span>{{ texte.geschaeftsjahr }}</span>
-        <input
-          type="text"
-          inputmode="numeric"
-          name="geschaeftsjahr"
-          maxlength="4"
-          autocomplete="off"
-          [value]="filter().geschaeftsjahr"
-          (input)="setzen('geschaeftsjahr', wert($event))"
-        />
-      </label>
+      <!-- Seltene Filter (Entscheid Fabian 29.11.2026): eingeklappt; ein gesetzter Filter hält den Bereich offen -->
+      <div class="weitere-schalter">
+        <button
+          mat-button
+          type="button"
+          [attr.aria-expanded]="weitereOffen()"
+          aria-controls="weitere-filter"
+          [disabled]="weitereGesetzt() > 0"
+          (click)="weitereUmschalten()"
+        >
+          {{ texte.weitereAnzahl(weitereGesetzt()) }} {{ weitereOffen() ? '▲' : '▼' }}
+        </button>
+      </div>
+      <div id="weitere-filter" class="weitere" role="group" [attr.aria-label]="texte.weitere" [hidden]="!weitereOffen()">
+        <div class="paar">
+          <label class="feld">
+            <span>{{ texte.betragVon }}</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              name="betragVon"
+              autocomplete="off"
+              [value]="filter().betragVon"
+              (input)="setzen('betragVon', wert($event))"
+            />
+          </label>
+          <label class="feld">
+            <span>{{ texte.betragBis }}</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              name="betragBis"
+              autocomplete="off"
+              [value]="filter().betragBis"
+              (input)="setzen('betragBis', wert($event))"
+            />
+          </label>
+        </div>
 
-      <div class="feld">
-        <span class="mit-info">
-          <label for="filter-belegnummer">{{ texte.belegnummer }}</label>
-          <app-info [text]="texte.belegnummerHinweis" [zu]="texte.belegnummer" kennung="belegnummer-hinweis" />
-        </span>
-        <input
-          id="filter-belegnummer"
-          type="text"
-          name="belegnummer"
-          maxlength="50"
-          autocomplete="off"
-          aria-describedby="belegnummer-hinweis"
-          [value]="filter().belegnummer"
-          (input)="setzen('belegnummer', wert($event))"
-        />
+        <label class="feld">
+          <span>{{ texte.richtung }}</span>
+          <select name="richtung" (change)="setzen('richtung', $any(wert($event)))">
+            <option value="" [selected]="filter().richtung === ''">{{ texte.alle }}</option>
+            <option value="EINNAHME" [selected]="filter().richtung === 'EINNAHME'">{{ texte.richtungen['EINNAHME'] }}</option>
+            <option value="AUSGABE" [selected]="filter().richtung === 'AUSGABE'">{{ texte.richtungen['AUSGABE'] }}</option>
+          </select>
+        </label>
+
+        <label class="feld">
+          <span>{{ texte.geschaeftsjahr }}</span>
+          <input
+            type="text"
+            inputmode="numeric"
+            name="geschaeftsjahr"
+            maxlength="4"
+            autocomplete="off"
+            [value]="filter().geschaeftsjahr"
+            (input)="setzen('geschaeftsjahr', wert($event))"
+          />
+        </label>
+
+        <div class="feld">
+          <span class="mit-info">
+            <label for="filter-belegnummer">{{ texte.belegnummer }}</label>
+            <app-info [text]="texte.belegnummerHinweis" [zu]="texte.belegnummer" kennung="belegnummer-hinweis" />
+          </span>
+          <input
+            id="filter-belegnummer"
+            type="text"
+            name="belegnummer"
+            maxlength="50"
+            autocomplete="off"
+            aria-describedby="belegnummer-hinweis"
+            [value]="filter().belegnummer"
+            (input)="setzen('belegnummer', wert($event))"
+          />
+        </div>
       </div>
 
       @if (filter().q.trim()) {

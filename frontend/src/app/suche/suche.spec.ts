@@ -238,6 +238,41 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
     });
   });
 
+  it('klappt die seltenen Filter ein; ein gesetzter Filter hält «Weitere Filter» offen (Entscheid Fabian 29.11.2026)', async () => {
+    await oeffnen();
+    const bereich = element.querySelector<HTMLElement>('#weitere-filter')!;
+    const knopf = [...element.querySelectorAll<HTMLButtonElement>('#filterleiste button')].find(
+      (b) => b.getAttribute('aria-controls') === 'weitere-filter',
+    )!;
+    for (const name of ['betragVon', 'betragBis', 'richtung', 'geschaeftsjahr', 'belegnummer']) {
+      expect(bereich.querySelector(`[name=${name}]`)).not.toBeNull();
+    }
+    for (const name of ['art', 'datumVon', 'datumBis', 'status', 'tags']) {
+      expect(bereich.querySelector(`[name=${name}]`)).toBeNull();
+    }
+    expect(bereich.hidden).toBe(true);
+    expect(knopf.getAttribute('aria-expanded')).toBe('false');
+    expect(knopf.disabled).toBe(false);
+
+    knopf.click();
+    fixture.detectChanges();
+    expect(bereich.hidden).toBe(false);
+    knopf.click();
+    fixture.detectChanges();
+    expect(bereich.hidden).toBe(true);
+
+    eingeben('geschaeftsjahr', '2025');
+    fixture.detectChanges();
+    expect(bereich.hidden).toBe(false);
+    expect(knopf.getAttribute('aria-expanded')).toBe('true');
+    expect(knopf.disabled).toBe(true);
+    expect(knopf.textContent).toContain(TEXTE.suche.weitereAnzahl(1));
+
+    eingeben('geschaeftsjahr', '');
+    fixture.detectChanges();
+    expect(knopf.disabled).toBe(false);
+  });
+
   it('übernimmt den Begriff aus der Suche in der Kopfzeile (?q=) und sucht sofort', async () => {
     await antworten(ergebnis());
     await TestBed.inject(Router).navigateByUrl('/?q=Hostpoint');

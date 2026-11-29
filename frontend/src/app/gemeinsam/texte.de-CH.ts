@@ -798,6 +798,9 @@ export const TEXTE = {
     filter: 'Filter',
     filterAnzahl: (anzahl: number) => (anzahl === 0 ? 'Filter' : `Filter (${anzahl})`),
     zuruecksetzen: 'Filter zurücksetzen',
+    /** Seltene Filter, eingeklappt (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere Filter',
+    weitereAnzahl: (anzahl: number) => (anzahl === 0 ? 'Weitere Filter' : `Weitere Filter (${anzahl})`),
     art: 'Dokumentart',
     alle: 'Alle',
     partner: 'Partner',

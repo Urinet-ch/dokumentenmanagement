@@ -68,6 +68,22 @@ Funktionalität: Suche und Dokumentansicht im Browser
       | belegnummer | 2026-123 |
     Und sehe ich genau die Treffer «Rechnung Druckerei»
 
+  # Entscheid Fabian 29.11.2026 (Req 14.2, 14.7 präzisiert): seltene Filter eingeklappt, ein gesetzter bleibt sichtbar
+  @req-14.2 @req-14.7
+  Szenario: Seltene Filter stehen unter «Weitere Filter», ein gesetzter Filter bleibt sichtbar
+    Angenommen ich bin als «treuhaender» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Dann zeigt die Filterleiste «Dokumentart, Belegdatum von, Belegdatum bis, Status, Tags»
+    Und sind die weiteren Filter «Betrag von (CHF), Betrag bis (CHF), Richtung, Geschäftsjahr, Belegnummer» eingeklappt
+    Wenn ich die Filter setze und suche:
+      | filter      | wert     |
+      | Belegnummer | 2026-123 |
+    Dann sehe ich genau die Treffer «Rechnung Druckerei»
+    Und bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
+    Wenn ich den Treffer «Rechnung Druckerei» öffne
+    Und ich den Link «Zurück zur Suche» wähle
+    Dann bleiben die weiteren Filter offen mit «Weitere Filter (1)» und dem Wert «2026-123» unter «Belegnummer»
+
   @req-14.2
   Szenario: Auf dem Handy ist die Filterleiste eingeklappt und nichts ragt seitlich hinaus
     Angenommen das Browserfenster ist 375 Pixel breit
@@ -93,7 +109,8 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Dann zeigt das Info-Symbol den Hinweis «Mehrere durch Komma trennen; alle müssen passen.»
     Wenn ich den Info-Hinweis mit Escape schliesse
     Dann ist der Info-Hinweis «Mehrere durch Komma trennen; alle müssen passen.» verborgen
-    Wenn ich das Info-Symbol zu «Belegnummer» mit der Maus überfahre
+    Wenn ich die weiteren Filter aufklappe
+    Und ich das Info-Symbol zu «Belegnummer» mit der Maus überfahre
     Dann zeigt das Info-Symbol den Hinweis «Exakt, z. B. 2026-003.»
     Wenn ich nach «Seedorf» suche
     Und ich das Info-Symbol zu «Volltext» antippe

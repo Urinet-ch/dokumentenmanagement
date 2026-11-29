@@ -197,9 +197,23 @@ small,
     display: none;
   }
 
-  > :not(legend) {
+  > :not(legend),
+  > .weitere > * {
     padding: 0.75rem 1rem;
     border-bottom: 1px solid var(--linie);
+  }
+
+  // «Weitere Filter»: Die Felder stehen in der Leiste wie die übrigen, der Rahmen selbst zeichnet nichts
+  > .weitere {
+    display: contents;
+
+    &[hidden] {
+      display: none;
+    }
+  }
+
+  > .weitere-schalter {
+    padding-block: 0.25rem;
   }
 
   > :last-child {

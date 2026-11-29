@@ -105,6 +105,16 @@ export class Suche {
   private fehlerAnfrage: Suchanfrage | null = null;
 
   protected readonly anzahlFilter = computed(() => aktiveFilter(this.filter()));
+  /** Seltene Filter unter «Weitere Filter» (Entscheid Fabian 29.11.2026): Zahl der gesetzten. */
+  protected readonly weitereGesetzt = computed(() => {
+    const f = this.filter();
+    return [f.betragVon, f.betragBis, f.richtung, f.geschaeftsjahr, f.belegnummer].filter(
+      (wert) => String(wert ?? '').trim() !== '',
+    ).length;
+  });
+  private readonly weitereGeoeffnet = signal(false);
+  /** Ein gesetzter seltener Filter bleibt immer sichtbar: Der Bereich ist dann offen. */
+  protected readonly weitereOffen = computed(() => this.weitereGeoeffnet() || this.weitereGesetzt() > 0);
   protected readonly artName = computed(() => {
     const namen = new Map(this.arten().map((a) => [a.code, a.name]));
     return (code: string | null | undefined) =>
@@ -197,6 +207,10 @@ export class Suche {
 
   protected wert(ereignis: Event): string {
     return (ereignis.target as HTMLInputElement | HTMLSelectElement).value;
+  }
+
+  protected weitereUmschalten(): void {
+    this.weitereGeoeffnet.set(!this.weitereOffen());
   }
 
   protected filterUmschalten(): void {

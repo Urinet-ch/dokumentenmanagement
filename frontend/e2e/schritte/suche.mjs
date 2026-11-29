@@ -37,6 +37,15 @@ const trefferLink = (welt, name, sonst) => {
   return id ? welt.seite.locator(`[data-test=treffer] a.titel[href="/dokument/${id}"]`) : sonst;
 };
 
+/** Seltene Filter stehen unter «Weitere Filter» (Entscheid Fabian 29.11.2026): bei Bedarf aufklappen. */
+export async function weitereFilterOeffnen(seite) {
+  const schalter = seite.locator('#filterleiste').getByRole('button', { name: /^Weitere Filter/ });
+  if ((await schalter.getAttribute('aria-expanded')) !== 'true') {
+    await schalter.click();
+  }
+  await seite.locator('#weitere-filter').waitFor();
+}
+
 export async function filterOeffnen(seite) {
   const schalter = seite.locator('.filter-schalter');
   if ((await schalter.getAttribute('aria-expanded')) !== 'true') {
@@ -88,6 +97,9 @@ When('ich die Filter setze und suche:', async function (tabelle) {
   const vorher = this.suche.anfragen.length;
   for (const { filter, wert } of tabelle.hashes()) {
     const feld = this.seite.locator(`#filterleiste [name=${FELDER[filter]}]`);
+    if (!(await feld.isVisible())) {
+      await weitereFilterOeffnen(this.seite);
+    }
     if ((await feld.evaluate((e) => e.tagName)) === 'SELECT') {
       await feld.selectOption({ label: wert });
     } else {
@@ -137,6 +149,41 @@ Then(/^zeigt der Treffer «(.+)» die Belegnummer «(.+)» und den Betrag «(.+)
   const eintrag = this.seite.locator('[data-test=treffer]').filter({ has: this.seite.getByRole('link', { name: titel }) });
   assert.equal(await eintrag.locator('[data-test=belegnummer]').innerText(), nummer);
   assert.ok((await eintrag.innerText()).includes(betrag), await eintrag.innerText());
+});
+
+const schalterWeitere = (seite) => seite.locator('#filterleiste').getByRole('button', { name: /^Weitere Filter/ });
+
+When('ich die weiteren Filter aufklappe', async function () {
+  await filterOeffnen(this.seite);
+  await weitereFilterOeffnen(this.seite);
+});
+
+Then(/^zeigt die Filterleiste «(.+)»$/, async function (liste) {
+  await filterOeffnen(this.seite);
+  for (const name of liste.split(', ')) {
+    assert.ok(await this.seite.locator(`#filterleiste [name=${FELDER[name]}]`).isVisible(), `${name} nicht sichtbar`);
+  }
+});
+
+Then(/^sind die weiteren Filter «(.+)» eingeklappt$/, async function (liste) {
+  await filterOeffnen(this.seite);
+  assert.equal(await schalterWeitere(this.seite).getAttribute('aria-expanded'), 'false');
+  for (const name of liste.split(', ')) {
+    const feld = this.seite.locator(`#weitere-filter [name=${FELDER[name]}]`);
+    assert.equal(await feld.count(), 1, `${name} fehlt unter «Weitere Filter»`);
+    assert.equal(await feld.isVisible(), false, `${name} ist sichtbar`);
+  }
+});
+
+Then(/^bleiben die weiteren Filter offen mit «(.+)» und dem Wert «(.+)» unter «(.+)»$/, async function (text, wert, name) {
+  await filterOeffnen(this.seite);
+  const schalter = schalterWeitere(this.seite);
+  assert.equal((await schalter.innerText()).replace(/\s*[▲▼]\s*$/, '').trim(), text);
+  assert.equal(await schalter.getAttribute('aria-expanded'), 'true');
+  assert.equal(await schalter.isDisabled(), true);
+  const feld = this.seite.locator(`#weitere-filter [name=${FELDER[name]}]`);
+  assert.ok(await feld.isVisible(), `${name} nicht sichtbar`);
+  assert.equal(await feld.inputValue(), wert);
 });
 
 Then('ist die Filterleiste eingeklappt', async function () {
