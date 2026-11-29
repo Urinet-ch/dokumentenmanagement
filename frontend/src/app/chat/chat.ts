@@ -100,6 +100,10 @@ export class Chat {
   protected readonly gespraechId = signal<string | null>(null);
   protected readonly modus = signal<ChatModus>('ARCHIV');
   protected readonly nachrichten = signal<Nachricht[]>([]);
+  /** Erste bewertbare Antwort: Nur dort steht der Datenschutzhinweis (Spec 02, 15.9, Entscheid Fabian 29.11.2026). */
+  protected readonly ersteBewertung = computed(
+    () => this.nachrichten().find((n) => n.rolle === 'ASSISTENT' && n.status === 'OK' && n.id)?.id ?? null,
+  );
   protected readonly laedt = signal(false);
   protected readonly laeuft = signal(false);
   protected readonly hinweis = signal<string | null>(null);
