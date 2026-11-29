@@ -346,7 +346,13 @@ class MandantVollexportDbTest {
                 klassifikation.put("code", "kategorie").put("name", "Älter");
                 klassifikation.putNull("mehrfach");
                 klassifikation.putArray("werte").addObject().put("code", "beispiel").put("name", "Wert");
+                abbild.remove("dateinamenRegeln");
                 for (boolean schemaAlsObjekt : List.of(false, true)) {
+                    if (schemaAlsObjekt) {
+                        ObjectNode regel = abbild.putArray("dateinamenRegeln").addObject();
+                        regel.put("nr", 1).put("muster", "(?<belegnummer>.+)").put("art", "QUITTUNG");
+                        regel.putObject("felder").put("belegnummer", "belegnummer");
+                    }
                     ObjectNode schemaJson = json.createObjectNode().put("type", "object");
                     schemaJson.putObject("properties").putObject("titel").put("type", "string");
                     if (schemaAlsObjekt) {
@@ -369,7 +375,8 @@ class MandantVollexportDbTest {
                     }
                     Konfiguration gelesen = json.treeToValue(referenzBaum, Konfiguration.class);
                     Konfiguration referenz = new Konfiguration(gelesen.version(), gelesen.einstellungen(),
-                            gelesen.arten(), gelesen.klassifikationen(), gelesen.regeln(), live);
+                            gelesen.arten(), gelesen.klassifikationen(), gelesen.regeln(), live,
+                            gelesen.dateinamenRegeln());
                     MandantAufloesung aufloesung = new MandantAufloesung(null, null, null) {
                         @Override
                         public String schema() {

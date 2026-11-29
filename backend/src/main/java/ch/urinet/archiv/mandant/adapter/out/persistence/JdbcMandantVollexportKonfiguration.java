@@ -133,6 +133,10 @@ public class JdbcMandantVollexportKonfiguration implements MandantVollexportKonf
                                 'aktiv', coalesce(nullif(r->'aktiv', 'null'::jsonb), 'false'::jsonb))
                                 order by r->>'code' collate "C" nulls first)
                             from jsonb_array_elements(coalesce(nullif(s.inhalt->'regeln', 'null'::jsonb),
+                                '[]'::jsonb)) r), '[]'::jsonb),
+                        'dateinamenRegeln', coalesce((
+                            select jsonb_agg(r order by (r->>'nr')::int)
+                            from jsonb_array_elements(coalesce(nullif(s.inhalt->'dateinamenRegeln', 'null'::jsonb),
                                 '[]'::jsonb)) r), '[]'::jsonb)
                     )::text as json
                     from stand s join %s.ki_texte t on t.id = 1
