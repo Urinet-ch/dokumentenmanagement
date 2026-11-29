@@ -14,6 +14,9 @@
         <p class="hinweis warnung">
           {{ texte.hinweis(texte.stufe[treffer.dublette.stufe ?? ''] ?? texte.unbekannteStufe) }}
         </p>
+        @if (treffer.dublette.regel; as regel) {
+          <p>{{ texte.regel }}: {{ regel }}</p>
+        }
         <div class="dokumente">
           <div class="kachel">
             <h3>{{ texte.aktuellesDokument }}</h3>
@@ -21,7 +24,11 @@
               [anzeige]="titel(dokument().titel, aktuell.titel, dokument().dateiname)"
             />
             @if (vorschauUrl(); as url) {
-              <img class="vorschau" [src]="url" [alt]="texte.vorschau(aktuell.titel || texte.aktuellesDokument)" />
+              <img
+                class="vorschau"
+                [src]="url"
+                [alt]="texte.vorschau(aktuell.titel || texte.aktuellesDokument)"
+              />
             } @else {
               <p>{{ texte.vorschauFehlt }}</p>
             }
@@ -67,6 +74,79 @@
             <a [routerLink]="['/dokument', gegenstueck.id]">{{ texte.oeffnen }}</a>
           </div>
         </div>
+        @if (
+          treffer.dublette.id &&
+          treffer.dublette.entscheidDokumentId &&
+          treffer.dublette.entscheidKandidatId
+        ) {
+          @let id = treffer.dublette.id;
+          @if (treffer.dublette.vorschlag; as vorschlag) {
+            <p>
+              {{ texte.vorschlag }}: {{ texte.aktionen[vorschlag] }} ({{
+                entscheidDokument(treffer.dublette)
+              }})
+            </p>
+          }
+          @if (darfEntscheiden() || darfVerwerfen()) {
+            <div class="entscheid">
+              <p>{{ texte.ziel(entscheidDokument(treffer.dublette)) }}</p>
+              <label>
+                {{ texte.aktion }}
+                <select
+                  [ngModel]="auswahl()[id] || ''"
+                  (ngModelChange)="setzen(id, $event)"
+                  [disabled]="laeuft()"
+                >
+                  <option value="">{{ texte.waehlen }}</option>
+                  @if (darfEntscheiden()) {
+                    <option [value]="aktionen.Fassung">{{ texte.aktionen.FASSUNG }}</option>
+                    <option [value]="aktionen.Unterschrieben">
+                      {{ texte.aktionen.UNTERSCHRIEBEN }}
+                    </option>
+                    <option [value]="aktionen.Anhang">{{ texte.aktionen.ANHANG }}</option>
+                    <option [value]="aktionen.KeinDuplikat">
+                      {{ texte.aktionen.KEIN_DUPLIKAT }}
+                    </option>
+                    <option [value]="aktionen.HauptfassungWechseln">
+                      {{ texte.aktionen.HAUPTFASSUNG_WECHSELN }}
+                    </option>
+                  }
+                  @if (darfVerwerfen()) {
+                    <option [value]="aktionen.Verwerfen">{{ texte.aktionen.VERWERFEN }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                {{ texte.grund }}
+                <textarea
+                  maxlength="1000"
+                  [ngModel]="gruende()[id] || ''"
+                  (ngModelChange)="grundSetzen(id, $event)"
+                  [disabled]="laeuft()"
+                ></textarea>
+              </label>
+              @if (entscheidFehler(); as fehler) {
+                <p class="hinweis gefahr" role="alert">{{ fehler }}</p>
+              }
+              @if (bestaetigung() === id) {
+                <p class="hinweis warnung">
+                  {{ texte.verwerfenBestaetigen(entscheidDokument(treffer.dublette)) }}
+                </p>
+                <button mat-button type="button" (click)="bestaetigung.set(null)">
+                  {{ texte.abbrechen }}
+                </button>
+              }
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="!auswahl()[id] || laeuft()"
+                (click)="entscheiden(treffer.dublette)"
+              >
+                {{ bestaetigung() === id ? texte.verwerfen : texte.entscheiden }}
+              </button>
+            </div>
+          }
+        }
       }
     </section>
   }

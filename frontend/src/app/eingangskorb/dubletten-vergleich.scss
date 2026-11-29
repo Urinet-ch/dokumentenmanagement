@@ -37,3 +37,20 @@ dd {
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.entscheid {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.entscheid label {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.entscheid select,
+.entscheid textarea {
+  box-sizing: border-box;
+  max-width: 100%;
+}

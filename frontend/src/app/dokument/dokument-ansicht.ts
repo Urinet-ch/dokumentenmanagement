@@ -44,6 +44,7 @@ import {
 } from './klassifikationen';
 import { WissenVerwendung } from '../wissen/wissen-verwendung';
 import { Symbol } from '../gemeinsam/symbol';
+import { DokumentBeziehungen } from './dokument-beziehungen';
 
 type Laden = 'laedt' | 'ok' | 'fehlt' | 'fehler' | 'verbindung';
 type Vorschau = 'laedt' | 'ok' | 'fehlt' | 'fehler';
@@ -88,6 +89,7 @@ interface Zusatzfeld {
     TitelAnzeige,
     WissenVerwendung,
     Symbol,
+    DokumentBeziehungen,
   ],
   templateUrl: './dokument-ansicht.html',
   styleUrl: './dokument-ansicht.scss',

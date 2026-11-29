@@ -73,6 +73,33 @@ describe('DublettenVergleich', () => {
     );
   });
 
+  it('aktualisiert später gefundene Dubletten und lädt dieselbe Dokument-ID erneut', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      const fixture = await zeigen();
+      http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([]);
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.vergleich')).toBeNull();
+      await vi.advanceTimersByTimeAsync(30_000);
+      http
+        .expectOne('/api/v1/dubletten?dokumentId=d1')
+        .flush([{ id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' }]);
+      http.expectOne('/api/v1/dokumente/d2').flush({ ...DOKUMENT, id: 'd2', titel: 'Späte Kopie' });
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain('Späte Kopie');
+      fixture.componentRef.setInput('dokument', { ...DOKUMENT });
+      fixture.detectChanges();
+      await fixture.whenStable();
+      http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([]);
+      await fixture.whenStable();
+      expect((fixture.nativeElement as HTMLElement).querySelector('.vergleich')).toBeNull();
+      fixture.destroy();
+      await vi.advanceTimersByTimeAsync(30_000);
+      http.expectNone('/api/v1/dubletten?dokumentId=d1');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it('zeigt bei unsichtbarem Gegenstück nur einen allgemeinen Hinweis', async () => {
     const fixture = await zeigen();
     http
@@ -108,17 +135,23 @@ describe('DublettenVergleich', () => {
     );
     try {
       const fixture = await zeigen();
-      http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
-        { id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' },
-      ]);
+      http
+        .expectOne('/api/v1/dubletten?dokumentId=d1')
+        .flush([{ id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' }]);
       http.expectOne('/api/v1/dokumente/d2').flush({
-        ...DOKUMENT, id: 'd2', titel: 'Testkopie', seiten: 1,
+        ...DOKUMENT,
+        id: 'd2',
+        titel: 'Testkopie',
+        seiten: 1,
       });
       await fixture.whenStable();
       http.expectOne('/api/v1/dokumente/d2/vorschau?seite=1').flush(new Blob(['bild']));
       await fixture.whenStable();
-      expect((fixture.nativeElement as HTMLElement).querySelector('app-dubletten-vorschau img')
-        ?.getAttribute('src')).toBe('blob:test');
+      expect(
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('app-dubletten-vorschau img')
+          ?.getAttribute('src'),
+      ).toBe('blob:test');
       expect(revokeObjectURL).not.toHaveBeenCalled();
       fixture.destroy();
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:test');
@@ -126,4 +159,126 @@ describe('DublettenVergleich', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('zeigt Entscheidrichtung und Vorschlag auch beim Blick vom Gegenstück und verlangt einen Grund', async () => {
+    const fixture = await zeigen();
+    fixture.componentRef.setInput('darfEntscheiden', true);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
+      {
+        id: 't1',
+        dokumentId: 'd1',
+        kandidatId: 'd2',
+        entscheidDokumentId: 'd2',
+        entscheidKandidatId: 'd1',
+        stufe: 'SICHER',
+        vorschlag: 'HAUPTFASSUNG_WECHSELN',
+      },
+    ]);
+    http.expectOne('/api/v1/dokumente/d2').flush({ ...DOKUMENT, id: 'd2', titel: 'Testkopie' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).toContain(
+      'Vorschlag nach Quellenrang: Hauptfassung wechseln (Gefundenes Dokument)',
+    );
+    const select = element.querySelector('select')!;
+    select.value = 'HAUPTFASSUNG_WECHSELN';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    const knopf = [...element.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Entscheid speichern'),
+    )!;
+    knopf.click();
+    await fixture.whenStable();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(
+      'Bitte geben Sie einen Grund',
+    );
+    http.expectNone('/api/v1/dubletten/t1/entscheiden');
+    const grund = element.querySelector('textarea')!;
+    grund.value = 'Bessere Fassung';
+    grund.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    const erledigt: string[] = [];
+    fixture.componentInstance.erledigt.subscribe((meldung) => erledigt.push(meldung));
+    knopf.click();
+    const anfrage = http.expectOne('/api/v1/dubletten/t1/entscheiden');
+    expect(anfrage.request.body).toEqual({
+      aktion: 'HAUPTFASSUNG_WECHSELN',
+      grund: 'Bessere Fassung',
+    });
+    anfrage.flush(null);
+    expect(erledigt).toEqual(['Der Dublettenentscheid wurde gespeichert.']);
+  });
+
+  it('bietet Verwerfen nur mit Recht und verlangt eine ausdrückliche Bestätigung', async () => {
+    const fixture = await zeigen();
+    fixture.componentRef.setInput('darfVerwerfen', true);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
+      {
+        id: 't1',
+        dokumentId: 'd1',
+        kandidatId: 'd2',
+        entscheidDokumentId: 'd2',
+        entscheidKandidatId: 'd1',
+      },
+    ]);
+    http.expectOne('/api/v1/dokumente/d2').flush({ ...DOKUMENT, id: 'd2' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const select = element.querySelector('select')!;
+    expect([...select.options].map((o) => o.value)).toEqual(['', 'VERWERFEN']);
+    select.value = 'VERWERFEN';
+    select.dispatchEvent(new Event('change'));
+    const grund = element.querySelector('textarea')!;
+    grund.value = 'Doppelt erfasst';
+    grund.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Entscheid speichern'))!
+      .click();
+    await fixture.whenStable();
+    expect(element.textContent).toContain('«Gefundenes Dokument» wirklich verwerfen?');
+    http.expectNone('/api/v1/dubletten/t1/entscheiden');
+    [...element.querySelectorAll('button')]
+      .find((b) => b.textContent?.includes('Endgültig verwerfen'))!
+      .click();
+    http.expectOne('/api/v1/dubletten/t1/entscheiden').flush(null);
+  });
+
+  it.each(['FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG', 'KEIN_DUPLIKAT'])(
+    'übermittelt den Entscheid %s und meldet einen Fehler',
+    async (aktion) => {
+      const fixture = await zeigen();
+      fixture.componentRef.setInput('darfEntscheiden', true);
+      http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
+        {
+          id: 't1',
+          dokumentId: 'd1',
+          kandidatId: 'd2',
+          entscheidDokumentId: 'd1',
+          entscheidKandidatId: 'd2',
+        },
+      ]);
+      http.expectOne('/api/v1/dokumente/d2').flush({ ...DOKUMENT, id: 'd2' });
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      const select = element.querySelector('select')!;
+      expect([...select.options].map((o) => o.value)).not.toContain('VERWERFEN');
+      select.value = aktion;
+      select.dispatchEvent(new Event('change'));
+      const grund = element.querySelector('textarea')!;
+      grund.value = aktion === 'KEIN_DUPLIKAT' ? '' : 'Begründung';
+      grund.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      [...element.querySelectorAll('button')]
+        .find((b) => b.textContent?.includes('Entscheid speichern'))!
+        .click();
+      const request = http.expectOne('/api/v1/dubletten/t1/entscheiden');
+      expect(request.request.body).toEqual({ aktion, grund: grund.value });
+      request.flush(null, { status: 409, statusText: 'Konflikt' });
+      await fixture.whenStable();
+      expect(element.querySelector('[role=alert]')?.textContent).toContain(
+        'konnte nicht gespeichert',
+      );
+    },
+  );
 });

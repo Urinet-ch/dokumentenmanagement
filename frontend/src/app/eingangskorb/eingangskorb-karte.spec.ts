@@ -294,6 +294,19 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('app-dubletten-vergleich')?.textContent).toContain('sicher');
   });
 
+  it('bietet während der Bearbeitung keinen Dublettenentscheid an, der den Entwurf verlieren würde', async () => {
+    await zeigen(MIT_VORSCHLAG);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([{
+      id: 't1', dokumentId: 'd1', kandidatId: 'd2',
+      entscheidDokumentId: 'd1', entscheidKandidatId: 'd2',
+    }]);
+    http.expectOne('/api/v1/dokumente/d2').flush(dokument({ id: 'd2', titel: 'Testkopie' }));
+    await fixture.whenStable();
+    expect(element.querySelector('app-dubletten-vergleich select')).not.toBeNull();
+    await klicken('Angaben ändern');
+    expect(element.querySelector('app-dubletten-vergleich select')).toBeNull();
+  });
+
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
     await zeigen(MIT_VORSCHLAG);
     expect(element.textContent).toContain('Rechnung Muster AG');

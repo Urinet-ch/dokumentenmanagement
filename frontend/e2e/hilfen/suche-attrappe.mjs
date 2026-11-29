@@ -209,7 +209,7 @@ export async function sucheAttrappe(welt) {
   if (welt.suche) {
     return welt.suche;
   }
-  const zustand = { rerankerAusfall: false, anfragen: [], downloads: [], abgelehnt: 0, dateiAbrufe: [], aenderungen: [], bilder: [], stand: new Map() };
+  const zustand = { rerankerAusfall: false, anfragen: [], downloads: [], abgelehnt: 0, dateiAbrufe: [], aenderungen: [], bilder: [], beziehungen: [], stand: new Map() };
   welt.suche = zustand;
   const json = (route, status, body) =>
     route.fulfill({ status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' }, body: JSON.stringify(body) });
@@ -247,6 +247,9 @@ export async function sucheAttrappe(welt) {
     }
     if (pfad === '/api/v1/kontakte') {
       return json(route, 200, []);
+    }
+    if (pfad === '/api/v1/dubletten/beziehungen') {
+      return json(route, 200, zustand.beziehungen);
     }
     if (pfad === '/api/v1/wissensseiten') {
       return json(route, 200, { treffer: [], degradiert: false });
