@@ -55,3 +55,9 @@ Then(/^beschreibt der Info-Hinweis «(.+)» das Feld «(.+)»$/, async function 
     `Feld «${feld}» ist nicht mit «${text}» beschrieben, sondern mit ${JSON.stringify(texte)}`,
   );
 });
+
+// Pflichthinweise, Rückfragen und Hinweise zum Rechtsstatus bleiben sichtbar und stehen in keinem Tooltip
+Then(/^steht «(.+)» sichtbar auf der Seite und in keinem Tooltip$/, async function (text) {
+  await this.seite.getByText(text, { exact: true }).first().waitFor();
+  assert.equal(await this.seite.locator('[role=tooltip]').filter({ hasText: text }).count(), 0);
+});
