@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Auswahl der Anhänge und des Textes (Spec 02, Req 1.2, 1.3): eingebettete Bilder sind kein Anhang, angehängte
@@ -38,6 +39,18 @@ class MailTeileTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void gmailBrichtBeiNichtLesbaremAnhangAbStattIhnZuUeberspringen() throws Exception {
+        MimeMultipart gemischt = new MimeMultipart("mixed");
+        gemischt.addBodyPart(datei(PDF, "application/pdf", "synthetisch.pdf", Part.ATTACHMENT, null));
+        MimeMessage nachricht = neuGelesen(nachricht(gemischt));
+        Path fehlendesVerzeichnis = verzeichnis.resolve("fehlt");
+
+        assertThatThrownBy(() -> MailTeile.lesen(nachricht, fehlendesVerzeichnis, SCHWELLE, true))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(MailTeile.lesen(nachricht, fehlendesVerzeichnis, SCHWELLE).anhaenge()).isEmpty();
+    }
 
     @Test
     void htmlOhneMarkupSkripteUndStile() {
