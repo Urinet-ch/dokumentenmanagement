@@ -13,6 +13,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -72,6 +74,14 @@ class MacEingangTest {
                 new PrintWriter(aus, true), new PrintWriter(fehler, true));
     }
 
+    private MacEingang dienst(Path basis, long stabilitaet, Map<String, String> quellen,
+                              MacEingang.DateiKopierer kopierer) throws TokenDatei.Ungueltig {
+        ArchivClient client = new ArchivClient(URI.create(archiv.baseUrl()), TokenDatei.lesen(tokenDatei), dauer -> { });
+        return new MacEingang(basis, new MacEingang.Einstellungen(quellen, stabilitaet), client,
+                Clock.fixed(START, ZoneId.of("Europe/Zurich")), dauer -> { },
+                new PrintWriter(aus, true), new PrintWriter(fehler, true), kopierer);
+    }
+
     private Path datei(String ordner, String name) throws IOException {
         Path datei = wurzel.resolve(ordner).resolve(name);
         Files.writeString(datei, "%PDF-1.4\nsynthetisch\n%%EOF\n", StandardCharsets.UTF_8);
@@ -104,11 +114,17 @@ class MacEingangTest {
     }
 
     @Test
+    void verwendetDreissigSekundenAlsStandardstabilitaet() throws Exception {
+        assertThat(MacEingang.einstellungenLesen(temporaer.resolve("fehlt.properties")).stabilitaetSekunden())
+                .isEqualTo(30);
+    }
+
+    @Test
     void wartetAufStabileDateiUndSendetOrdnerhinweisQuelleUndDateinameGetrennt() throws Exception {
         Path datei = datei("Rechnungen", "Beleg-1.pdf");
         antwort(202, "[{\"datei\":\"Beleg-1.pdf\",\"status\":\"NEU\",\"id\":\"d-1\"}]");
         Path konfiguration = temporaer.resolve("eingang.properties");
-        Files.writeString(konfiguration, "stabilitaet-sekunden=60\nRechnungen=rechnungen\n");
+        Files.writeString(konfiguration, "stabilitaet-sekunden=30\nRechnungen=rechnungen\n");
         MacEingang.Einstellungen einstellungen = MacEingang.einstellungenLesen(konfiguration);
         MacEingang dienst = new MacEingang(wurzel, einstellungen,
                 new ArchivClient(URI.create(archiv.baseUrl()), TokenDatei.lesen(tokenDatei), dauer -> { }),
@@ -116,11 +132,11 @@ class MacEingangTest {
                 new PrintWriter(aus, true), new PrintWriter(fehler, true));
 
         dienst.scannen(START);
-        dienst.scannen(START.plusSeconds(59));
+        dienst.scannen(START.plusSeconds(29));
         archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
         assertThat(datei).exists();
 
-        dienst.scannen(START.plusSeconds(60));
+        dienst.scannen(START.plusSeconds(30));
 
         Path uebernommen = wurzel.resolve("hochgeladen/2026-11/Beleg-1.pdf");
         assertThat(uebernommen).hasContent("%PDF-1.4\nsynthetisch\n%%EOF\n");
@@ -215,20 +231,65 @@ class MacEingangTest {
     }
 
     @Test
-    void ignoriertTeilweiseDownloadsUndSetztStabilitaetBeiAenderungZurueck() throws Exception {
+    void setztStabilitaetNeuWennDateiWaechrendDerWartezeitWaechst() throws Exception {
         Path teil = datei("Rechnungen", "Download.pdf.crdownload");
         Path datei = datei("Rechnungen", "Aendernd.pdf");
         antwort(202, "[{\"datei\":\"Aendernd.pdf\",\"status\":\"NEU\",\"id\":\"d-2\"}]");
-        MacEingang dienst = dienst(60, Map.of());
+        MacEingang dienst = dienst(30, Map.of());
 
         dienst.scannen(START);
-        Files.writeString(datei, "%PDF-1.4\nsynthetisch geändert\n%%EOF\n", StandardCharsets.UTF_8);
-        dienst.scannen(START.plusSeconds(60));
+        dienst.scannen(START.plusSeconds(20));
+        Files.writeString(datei, "wächst noch\n", StandardCharsets.UTF_8, StandardOpenOption.APPEND);
+        dienst.scannen(START.plusSeconds(20));
+        dienst.scannen(START.plusSeconds(49));
         archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
-        dienst.scannen(START.plusSeconds(120));
+        assertThat(datei).exists();
+        dienst.scannen(START.plusSeconds(50));
 
         assertThat(wurzel.resolve("hochgeladen/2026-11/Aendernd.pdf")).exists();
         assertThat(teil).exists();
+    }
+
+    @Test
+    void verwirftKopieWennOriginalWaehrenDesKopierensWaechstUndWartetErneut() throws Exception {
+        Path datei = wurzel.resolve("Rechnungen/Wird-kopiert.pdf");
+        Files.writeString(datei, "%PDF-1.4\n" + "x".repeat(256 * 1024), StandardCharsets.UTF_8);
+        antwort(202, "[{\"datei\":\"Wird-kopiert.pdf\",\"status\":\"NEU\",\"id\":\"d-4\"}]");
+        AtomicInteger kopien = new AtomicInteger();
+        MacEingang.DateiKopierer kopierer = (quelle, ziel) -> {
+            if (kopien.getAndIncrement() > 0) {
+                Files.copy(quelle, ziel, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                        java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                return;
+            }
+            try (var eingabe = Files.newInputStream(quelle);
+                 var ausgabe = Files.newOutputStream(ziel, StandardOpenOption.TRUNCATE_EXISTING)) {
+                byte[] puffer = new byte[1024];
+                int gelesen = eingabe.read(puffer);
+                ausgabe.write(puffer, 0, gelesen);
+                Files.writeString(quelle, "\nwaehrend-der-kopie\n", StandardCharsets.UTF_8,
+                        StandardOpenOption.APPEND);
+                eingabe.transferTo(ausgabe);
+            }
+        };
+        MacEingang dienst = dienst(wurzel, 30, Map.of(), kopierer);
+
+        dienst.scannen(START);
+        dienst.scannen(START.plusSeconds(30));
+
+        assertThat(datei).exists();
+        archiv.verify(0, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+        try (var arbeitskopien = Files.list(wurzel.resolve(".arbeitskopien"))) {
+            assertThat(arbeitskopien.count()).isZero();
+        }
+
+        dienst.scannen(START.plusSeconds(31));
+        dienst.scannen(START.plusSeconds(61));
+
+        assertThat(wurzel.resolve("hochgeladen/2026-11/Wird-kopiert.pdf")).exists();
+        assertThat(body()).contains("waehrend-der-kopie");
+        assertThat(kopien.get()).isEqualTo(2);
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
     }
 
     @Test
@@ -285,7 +346,7 @@ class MacEingangTest {
         assertThat(inhalt).contains("<key>RunAtLoad</key>", "<true/>", "<key>KeepAlive</key>",
                 "eingang", "starten", tokenDatei.toString(), "StandardOutPath", "StandardErrorPath")
                 .doesNotContain(AUTH);
-        assertThat(Files.readString(konfiguration)).contains("stabilitaet-sekunden=60");
+        assertThat(Files.readString(konfiguration)).contains("stabilitaet-sekunden=30");
 
         Files.writeString(konfiguration, "Rechnungen=andere-quelle\n");
         MacEingang.einrichten(eingang, konfiguration, plist, logs, java, jar, tokenDatei,
