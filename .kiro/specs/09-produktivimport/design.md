@@ -172,6 +172,12 @@ stateDiagram-v2
 - Leer: Rand je 5 % abschneiden, Anteil der Pixel mit Grauwert unter 160; unter dem Schwellwert des Mandanten → `LEER`. Seiten mit QR sind nie `LEER`.
 - Ergebnis je Seite in `stapel_seite` (Typ, QR-Inhalt, Tintenanteil).
 
+Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubild aus; für QR-Codes nutzt sie
+`QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
+Die fachliche Einstufung verwendet die übergebene Schwelle und behandelt erkannte Trenn- und Deckblätter nie als leer.
+Produktive PDF-Rasterung mit durchgesetzter Zeit- und Speichergrenze, Mandanteneinstellung, Speicherung und
+Auftragsverdrahtung fehlen noch; der Port `SeitenAnalysePort` ist dafür vorgesehen.
+
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```
 eingabe: profil, seiten[1..n] mit typ ∈ {INHALT, LEER, TRENN(art?), ORDNER(titel)}
