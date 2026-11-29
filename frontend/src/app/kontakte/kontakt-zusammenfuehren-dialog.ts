@@ -20,6 +20,7 @@ import {
   switchMap,
 } from 'rxjs';
 import { Kontakt, KontaktDetail, KontaktVerweise, KontaktZusammengefuehrt } from '../gemeinsam/api';
+import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { KontaktDialog } from './kontakt-dialog';
 import {
@@ -45,7 +46,7 @@ export interface Zusammengefuehrt {
  */
 @Component({
   selector: 'app-kontakt-zusammenfuehren-dialog',
-  imports: [MatButtonModule, KontaktDialog],
+  imports: [Info, MatButtonModule, KontaktDialog],
   template: `
     <app-kontakt-dialog
       [titel]="
@@ -63,9 +64,13 @@ export interface Zusammengefuehrt {
             </button>
           </p>
         } @else {
-          <label class="feld">
-            <span>{{ texte.zielSuchen }}</span>
+          <div class="feld">
+            <span class="mit-info">
+              <label for="ziel-suche">{{ texte.zielSuchen }}</label>
+              <app-info [text]="texte.zielHinweis" [zu]="texte.zielSuchen" kennung="ziel-hinweis" />
+            </span>
             <input
+              id="ziel-suche"
               type="search"
               name="ziel"
               maxlength="200"
@@ -75,8 +80,7 @@ export interface Zusammengefuehrt {
               (input)="zielTippen($any($event.target).value)"
               aria-describedby="ziel-hinweis"
             />
-            <small id="ziel-hinweis">{{ texte.zielHinweis }}</small>
-          </label>
+          </div>
           @if (vorschlaege(); as liste) {
             <ul class="vorschlaege" [attr.aria-label]="texte.zielVorschlaege">
               @for (k of liste; track k.id) {
@@ -205,6 +209,17 @@ export interface Zusammengefuehrt {
     }
     .feld {
       margin: 0.75rem 0 0.25rem;
+    }
+    .mit-info {
+      display: flex;
+      align-items: center;
+      gap: 0.125rem;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-gedaempft);
+    }
+    .mit-info app-info {
+      margin-block: -0.375rem;
     }
   `,
   styleUrl: './kontakte-gemeinsam.scss',

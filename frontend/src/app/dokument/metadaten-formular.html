@@ -91,12 +91,19 @@
           </button>
         </p>
       } @else {
-        <label for="bearbeiten-partner"
-          >{{ korb.partnerSuchen }}
-          @if (pflicht('partnerId')) {
-            <span aria-hidden="true"> *</span>
-          }
-        </label>
+        <span class="mit-info">
+          <label for="bearbeiten-partner"
+            >{{ korb.partnerSuchen }}
+            @if (pflicht('partnerId')) {
+              <span aria-hidden="true"> *</span>
+            }
+          </label>
+          <app-info
+            [text]="korb.partnerSuchenHinweis"
+            [zu]="korb.partnerSuchen"
+            kennung="bearbeiten-partner-hinweis"
+          />
+        </span>
         <input
           id="bearbeiten-partner"
           type="search"
@@ -107,7 +114,6 @@
           [attr.aria-invalid]="ungueltig('partnerId') || null"
           (input)="partnerSuchen(wert($event))"
         />
-        <p class="nebentext" id="bearbeiten-partner-hinweis">{{ korb.partnerSuchenHinweis }}</p>
         @if (treffer(); as liste) {
           <div aria-live="polite">
             @if (liste.length === 0) {
@@ -143,7 +149,10 @@
       />
     </div>
     <div class="feld">
-      <label for="bearbeiten-tags">{{ feldNamen['tags'] }}</label>
+      <span class="mit-info">
+        <label for="bearbeiten-tags">{{ feldNamen['tags'] }}</label>
+        <app-info [text]="texte.tagsHinweis" [zu]="feldNamen['tags']" kennung="bearbeiten-tags-hinweis" />
+      </span>
       <input
         id="bearbeiten-tags"
         type="text"
@@ -152,7 +161,6 @@
         [value]="f.tags"
         (input)="setze('tags', wert($event))"
       />
-      <p class="nebentext" id="bearbeiten-tags-hinweis">{{ texte.tagsHinweis }}</p>
     </div>
     @if (darfVertraulichkeit()) {
       <div class="feld">
@@ -302,12 +310,17 @@
   }
 
   <div class="feld">
-    <label for="bearbeiten-grund"
-      >{{ texte.grund }}
-      @if (archiviert()) {
-        <span aria-hidden="true"> *</span>
+    <span class="mit-info">
+      <label for="bearbeiten-grund"
+        >{{ texte.grund }}
+        @if (archiviert()) {
+          <span aria-hidden="true"> *</span>
+        }
+      </label>
+      @if (!archiviert()) {
+        <app-info [text]="texte.grundFrei" [zu]="texte.grund" kennung="bearbeiten-grund-hinweis" />
       }
-    </label>
+    </span>
     <textarea
       id="bearbeiten-grund"
       rows="3"
@@ -318,9 +331,9 @@
       [value]="f.grund"
       (input)="setze('grund', wert($event))"
     ></textarea>
-    <p class="nebentext" id="bearbeiten-grund-hinweis">
-      {{ archiviert() ? texte.grundPflicht : texte.grundFrei }}
-    </p>
+    @if (archiviert()) {
+      <p class="nebentext" id="bearbeiten-grund-hinweis">{{ texte.grundPflicht }}</p>
+    }
   </div>
 
   <div class="knoepfe">

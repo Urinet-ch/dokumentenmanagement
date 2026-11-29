@@ -12,6 +12,11 @@ export const TEXTE = {
   menueOeffnen: 'Menü öffnen',
   menueSchliessen: 'Menü schliessen',
   seitenleiste: 'Seitenleiste',
+  /** Info-Symbol mit Tooltip (gemeinsam/info.ts): zugänglicher Name des Knopfs. */
+  info: {
+    name: 'Hinweis',
+    zu: (was: string) => `Hinweis zu «${was}»`,
+  },
   /** Platzhalter an Stelle des Titels (Req 8.11, 14.9, 14.10): der Dateiname, kein Titel. */
   titelPlatzhalter: {
     ohneTitel: 'Ohne Titel',
@@ -814,6 +819,9 @@ export const TEXTE = {
     filter: 'Filter',
     filterAnzahl: (anzahl: number) => (anzahl === 0 ? 'Filter' : `Filter (${anzahl})`),
     zuruecksetzen: 'Filter zurücksetzen',
+    /** Seltene Filter, eingeklappt (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere Filter',
+    weitereAnzahl: (anzahl: number) => (anzahl === 0 ? 'Weitere Filter' : `Weitere Filter (${anzahl})`),
     art: 'Dokumentart',
     alle: 'Alle',
     partner: 'Partner',
@@ -1005,6 +1013,8 @@ export const TEXTE = {
     },
     aufbewahrung: 'Aufbewahrung',
     wissensquelleKennzeichen: 'Wissensquelle',
+    /** Menü neben «Metadaten bearbeiten» (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere',
     alsWissensquelleMarkieren: 'Als Wissensquelle verwenden',
     wissensquelleEntfernen: 'Wissensquelle entfernen',
     wissensquelleWirdGeladen: 'Wissensquellenstatus wird geladen …',
@@ -1563,6 +1573,7 @@ export const TEXTE = {
     keinAblauf: 'Kein Ablaufdatum',
     laeuftAbAm: (datum: string | null) => `Läuft ab am ${datum ?? '–'}`,
     ablaufdatumEingeben: 'Gültig bis einschliesslich',
+    ablaufAendern: 'Ablaufdatum ändern',
     ablaufSpeichern: 'Ablaufdatum speichern',
     ablaufEntfernen: 'Ablaufdatum entfernen',
     ablaufGespeichert: 'Das Ablaufdatum wurde gespeichert.',
@@ -1592,6 +1603,7 @@ export const TEXTE = {
     fehlerAblauf:
       'Das Ablaufdatum konnte nicht geändert werden. Bitte versuchen Sie es später erneut.',
     spalteAktionen: 'Aktionen',
+    aktionenFuer: (name: string) => `Aktionen für «${name}»`,
   },
   verwaltung: {
     titel: 'Dokumentarten und Konfiguration',

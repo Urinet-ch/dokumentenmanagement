@@ -32,7 +32,9 @@ public class DateinamenRegelnSchritte {
                         Map.of("belegnummer", "nr")),
                 new Konfiguration.DateinamenRegel(2,
                         "^syn-(?<nr>\\d{4}-\\d{3})_(?<partner>.+)\\.pdf$", art.code(),
-                        Map.of("belegnummer", "nr", "partner", "partner"))));
+                        Map.of("belegnummer", "nr", "partner", "partner")),
+                new Konfiguration.DateinamenRegel(3, "^syn-(?<nr>\\d{4}-\\d{3})_.+\\.pdf$", art.code(),
+                        Map.of("belegnummer", "nr"))));
         assertThat(konfiguration.pruefen()).isEmpty();
     }
 

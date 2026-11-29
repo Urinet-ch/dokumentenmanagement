@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatMenuModule } from '@angular/material/menu';
 import { ApiToken, APITokensService } from '../../gemeinsam/api';
 import { zeitpunkt } from '../../gemeinsam/format';
 import { TEXTE } from '../../gemeinsam/texte.de-CH';
@@ -17,7 +18,7 @@ import {
 
 @Component({
   selector: 'app-api-tokens',
-  imports: [MatButtonModule],
+  imports: [MatButtonModule, MatMenuModule],
   templateUrl: './api-tokens.html',
   styleUrl: './api-tokens.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -43,6 +44,7 @@ export class ApiTokens implements OnInit {
   protected readonly widerrufLaeuft = signal<string | null>(null);
   protected readonly ablaufLaeuft = signal<string | null>(null);
   protected readonly ablaufWerte = signal<Record<string, string>>({});
+  protected readonly ablaufOffen = signal<string | null>(null);
 
   ngOnInit(): void {
     this.laden();
@@ -54,6 +56,7 @@ export class ApiTokens implements OnInit {
     this.apiTokens.apiV1ApiTokensGet().subscribe({
       next: (tokens) => {
         this.ablaufWerte.set({});
+        this.ablaufOffen.set(null);
         this.tokens.set(sortiereApiTokens(tokens));
       },
       error: (fehler: unknown) => this.fehler.set(this.ladeFehlermeldung(fehler)),
@@ -64,7 +67,15 @@ export class ApiTokens implements OnInit {
     if (token.aktiv === true && token.id && !this.widerrufLaeuft()) {
       this.fehler.set(null);
       this.meldung.set(null);
+      this.ablaufOffen.set(null);
       this.bestaetigung.set(token.id);
+    }
+  }
+
+  protected ablaufAnzeigen(token: ApiToken): void {
+    if (this.ablaufBearbeitbar(token) && token.id) {
+      this.bestaetigung.set(null);
+      this.ablaufOffen.set(token.id);
     }
   }
 
