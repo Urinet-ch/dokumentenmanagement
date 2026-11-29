@@ -414,6 +414,12 @@ Korrespondenz ohne Anhang ist optional.
   - `HAUPTFASSUNG_WECHSELN` (A7): Flags tauschen, je eine Metadatenversion mit Grund.
   - Bereits entschieden → 409 `DUBLETTE_STATUS`.
 - Bestätigen im Eingangskorb prüft offene `SICHER`-Dubletten → 409 `DUBLETTE_OFFEN`.
+  - `GET /api/v1/dubletten?dokumentId=…` liefert bei sichtbaren Paaren zusätzlich `entscheidDokumentId` und
+    `entscheidKandidatId` für die ursprünglichen Rollen des Entscheids; bei unsichtbarem Gegenstück bleiben beide leer.
+    `GET /api/v1/dubletten/beziehungen?dokumentId=…` liefert die Beziehungen der zusammenhängenden Belegfamilie mit
+    Typ, aber nur soweit beide Dokumente der jeweiligen Beziehung für den Benutzer sichtbar und ohne Durchgang über
+    unsichtbare Dokumente erreichbar sind. Verworfene Dubletten sind keine Fassungen oder Anhänge und erscheinen nicht
+    in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
 
 ### 10. Vollständigkeit (`vollstaendigkeit/`)

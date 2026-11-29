@@ -26,6 +26,7 @@ export * from './benutzer-anlage-ergebnis';
 export * from './benutzer-ansicht';
 export * from './benutzer-status';
 export * from './bestaetigung';
+export * from './beziehung';
 export * from './branding-dto';
 export * from './chat-auswertung';
 export * from './chat-bewertung';

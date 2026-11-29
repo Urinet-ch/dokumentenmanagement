@@ -157,6 +157,11 @@ class DublettenPruefungTest {
         }
 
         @Override
+        public List<Beziehung> beziehungen(UUID dokumentId) {
+            return List.of();
+        }
+
+        @Override
         public Optional<Dublette> dublette(UUID id) {
             return Optional.empty();
         }
