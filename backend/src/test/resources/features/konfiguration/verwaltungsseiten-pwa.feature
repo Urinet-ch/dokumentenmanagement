@@ -48,4 +48,6 @@ Funktionalität: Verwaltungsseiten für Dokumentarten
     Dann sind die weiteren Angaben der Dokumentart eingeklappt
     Wenn ich unter «Weitere» das Belegnummer-Muster «^R-[0-9]+$» eingebe
     Dann lassen sich die weiteren Angaben der Dokumentart nicht einklappen
+    Wenn ich das Belegnummer-Muster leere
+    Dann bleiben die weiteren Angaben und der Fokus auf dem Belegnummer-Muster
     Und scrollt die Verwaltungsseite nicht horizontal

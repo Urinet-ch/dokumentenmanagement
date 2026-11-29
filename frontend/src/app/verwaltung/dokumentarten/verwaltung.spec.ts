@@ -448,6 +448,49 @@ describe('Verwaltung der Dokumentarten', () => {
     expect(weitere().open).toBe(true);
   });
 
+  it('behält «Weitere» und den Fokus beim Eingeben und Leeren', async () => {
+    await starten();
+    document.body.appendChild(element);
+    element.querySelector<HTMLButtonElement>('.auswahl')!.click();
+    await fixture.whenStable();
+    const weitere = element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!;
+    weitere.querySelector('summary')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await fixture.whenStable();
+    expect(weitere.open).toBe(true);
+    const feld = textbereich(TEXTE.verwaltung.dokumentarten.belegnummerMuster);
+    feld.focus();
+    feld.value = '^R-\\d+$';
+    feld.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    feld.value = '';
+    feld.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(weitere.open).toBe(true);
+    expect(document.activeElement).toBe(feld);
+    weitere.querySelector('summary')!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(weitere.open).toBe(false);
+    element.remove();
+  });
+
+  it('öffnet «Weitere» für eine vom Standard abweichende Reihenfolge und setzt den Zustand beim Wechsel zurück', async () => {
+    const andere: Dokumentart = { ...ART, code: 'ANDERE', name: 'Andere', reihenfolge: 10 };
+    await starten(of(antwort(ART)), [], [ART, andere]);
+    const auswahl = [...element.querySelectorAll<HTMLButtonElement>('.auswahl')];
+    auswahl[1].click();
+    await fixture.whenStable();
+    const weitere = element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!;
+    expect(weitere.open).toBe(true);
+    weitere.querySelector('summary')!.click();
+    expect(weitere.open).toBe(true);
+    auswahl[0].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('.formular h3')!.textContent).toContain(ART.name);
+    expect(element.querySelector<HTMLDetailsElement>('[data-test=art-weitere]')!.open).toBe(false);
+  });
+
   it('zeigt vorhandene required-Felder als nicht änderbare Pflicht an', async () => {
     const requiredArt: Dokumentart = {
       ...ART,

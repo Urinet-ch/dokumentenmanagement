@@ -162,6 +162,8 @@ function regelFormAus(regel: Regel): RegelForm | null {
   };
 }
 
+const STANDARD_REIHENFOLGE = 1;
+
 function artFormLeer(): ArtForm {
   return {
     code: '',
@@ -185,7 +187,7 @@ function artFormLeer(): ArtForm {
     kiVorschlag: false,
     kiFelder: '',
     kiHinweise: '',
-    reihenfolge: '1',
+    reihenfolge: String(STANDARD_REIHENFOLGE),
     grund: '',
   };
 }
@@ -359,11 +361,8 @@ export class Verwaltung implements OnInit {
     { id: 'versionen', titel: TEXTE.verwaltung.bereiche.versionen },
     { id: 'konfigurationsdatei', titel: TEXTE.verwaltung.bereiche.datei },
   ] as const;
-  /**
-   * «Weitere» im Formular der Dokumentart (Entscheid Fabian 29.11.2026): offen, sobald dort ein Wert steht. Die
-   * Reihenfolge hat immer einen Wert; sie zählt nur, wenn sie leer oder keine ganze Zahl ist, damit ein Fehler nie
-   * ein eingeklapptes Feld meint.
-   */
+  protected readonly weitereArtOffen = signal(false);
+
   protected weitereArtGesetzt(): boolean {
     const f = this.artForm;
     const reihenfolge = String(f.reihenfolge ?? '').trim();
@@ -372,23 +371,23 @@ export class Verwaltung implements OnInit {
         (wert) => (wert ?? '').trim() !== '',
       ) ||
       reihenfolge === '' ||
-      !Number.isInteger(Number(reihenfolge))
+      !Number.isInteger(Number(reihenfolge)) ||
+      Number(reihenfolge) !== STANDARD_REIHENFOLGE
     );
   }
 
   /** Ein gesetzter Wert bleibt sichtbar: Einklappen geht nur, solange unter «Weitere» nichts steht. */
   protected weitereArtKlick(ereignis: Event): void {
-    const details = (ereignis.currentTarget as HTMLElement).parentElement as HTMLDetailsElement;
-    if (details.open && this.weitereArtGesetzt()) {
-      ereignis.preventDefault();
+    ereignis.preventDefault();
+    if (!this.weitereArtOffen() || !this.weitereArtGesetzt()) {
+      this.weitereArtOffen.update((offen) => !offen);
     }
   }
 
   protected weitereArtUmgeschaltet(ereignis: Event): void {
     const details = ereignis.target as HTMLDetailsElement;
-    if (!details.open && this.weitereArtGesetzt()) {
-      details.open = true;
-    }
+    // Verzögerte native toggle-Ereignisse dürfen einen inzwischen gewählten Formularzustand nicht überschreiben.
+    details.open = this.weitereArtOffen();
   }
 
   protected readonly bereich = signal<(typeof this.bereiche)[number]['id']>('dokumentarten');
@@ -482,6 +481,7 @@ export class Verwaltung implements OnInit {
     this.ausgewaehlteArt.set(art.code);
     this.artNeu.set(false);
     this.artForm = artFormAus(art);
+    this.weitereArtOffen.set(this.weitereArtGesetzt());
     this.artLoeschenFrage.set(false);
     this.zuordnungBearbeiten = null;
     this.zuordnungForm = { klassifikation: '', pflicht: false, standardWert: '' };
@@ -493,6 +493,7 @@ export class Verwaltung implements OnInit {
     this.artNeu.set(true);
     this.ausgewaehlteArt.set(null);
     this.artForm = artFormLeer();
+    this.weitereArtOffen.set(false);
     this.zuordnungen.set([]);
     this.zuordnungBearbeiten = null;
     this.meldung.set(null);

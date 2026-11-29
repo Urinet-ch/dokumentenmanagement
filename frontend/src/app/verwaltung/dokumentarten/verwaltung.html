@@ -273,11 +273,10 @@
             <input type="checkbox" [(ngModel)]="artForm.kiVorschlag" />
             {{ texte.dokumentarten.kiVorschlag }}
           </label>
-          <!-- Seltene Angaben (Entscheid Fabian 29.11.2026): eingeklappt; ist dort ein Wert gesetzt, ist der Bereich offen -->
           <details
             class="weitere"
             data-test="art-weitere"
-            [open]="weitereArtGesetzt()"
+            [open]="weitereArtOffen()"
             (toggle)="weitereArtUmgeschaltet($event)"
           >
             <summary (click)="weitereArtKlick($event)">{{ texte.dokumentarten.weitere }}</summary>

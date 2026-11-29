@@ -171,6 +171,19 @@ When(/^ich unter «Weitere» das Belegnummer-Muster «(.+)» eingebe$/, async fu
   await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').fill(muster);
 });
 
+When('ich das Belegnummer-Muster leere', async function () {
+  const feld = this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster');
+  await feld.focus();
+  await feld.fill('');
+});
+
+Then('bleiben die weiteren Angaben und der Fokus auf dem Belegnummer-Muster', async function () {
+  const feld = this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster');
+  assert.ok(await weitereArt(this.seite).evaluate((details) => details.open));
+  assert.ok(await feld.isVisible());
+  assert.ok(await feld.evaluate((element) => document.activeElement === element));
+});
+
 Then('lassen sich die weiteren Angaben der Dokumentart nicht einklappen', async function () {
   await weitereArt(this.seite).locator('summary').click();
   assert.equal(await weitereArt(this.seite).evaluate((d) => d.open), true);
