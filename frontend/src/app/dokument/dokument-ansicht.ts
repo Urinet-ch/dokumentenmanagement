@@ -33,6 +33,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DokumentPort, Variante } from './dokument-port';
 import { MetadatenFormular } from './metadaten-formular';
@@ -83,6 +84,7 @@ interface Zusatzfeld {
     MatProgressBarModule,
     RouterLink,
     MetadatenFormular,
+    Info,
     TitelAnzeige,
     WissenVerwendung,
     Symbol,

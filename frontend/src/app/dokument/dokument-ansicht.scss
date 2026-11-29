@@ -201,7 +201,27 @@ dd {
 }
 
 .aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
   margin-top: 0.875rem;
+}
+
+// Kartentitel mit Info-Symbol daneben; der Abstand nach unten gehört der Zeile
+.titelzeile {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+  margin: 0 0 0.875rem;
+
+  h2 {
+    margin: 0;
+  }
+
+  app-info {
+    margin-block: -0.375rem;
+  }
 }
 
 .klein {

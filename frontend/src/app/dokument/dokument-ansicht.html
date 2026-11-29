@@ -147,8 +147,8 @@
                 >
                   <app-symbol name="herunterladen" />{{ texte.herunterladen }}
                 </button>
+                <app-info [text]="texte.downloadHinweis" [zu]="texte.herunterladen" />
               </div>
-              <p class="klein">{{ texte.downloadHinweis }}</p>
             }
             @case ('fehlt') {
               @if (bildUrl(); as url) {
@@ -350,11 +350,15 @@
             </section>
           }
           <section class="karte versionen" aria-labelledby="versionen-titel" data-test="versionen">
-            <h2 id="versionen-titel">{{ texte.versionen }}</h2>
+            <div class="titelzeile">
+              <h2 id="versionen-titel">{{ texte.versionen }}</h2>
+              @if (d.versionen.length > 0) {
+                <app-info [text]="texte.versionenHinweis" [zu]="texte.versionen" />
+              }
+            </div>
             @if (d.versionen.length === 0) {
               <p class="klein">{{ texte.versionenLeer }}</p>
             } @else {
-              <p class="klein">{{ texte.versionenHinweis }}</p>
               <ol>
                 @for (v of d.versionen; track v.version) {
                   <li data-test="version">
