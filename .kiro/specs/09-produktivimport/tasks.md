@@ -188,11 +188,11 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 29.1_
 
 - [x] 29.3 Dateinamen-Regeln, Aliasse und Nachlauf [Backend]
-  - Abschnitt `dateinamenRegeln` der Konfiguration (Schema, Prüfung, Seed-Beispiele mit dem unveränderten Platzhalter
-    `<generator-praefix>`), Tabelle `belegnummer_alias` (A11), `DateinamenErkennung` im Erfassungsweg für Scope
+  - Abschnitt `dateinamenRegeln` der Konfiguration (Schema, Prüfung und Seed mit den von Fabian bestätigten
+    Generatorpräfixen), Tabelle `belegnummer_alias` (A11), `DateinamenErkennung` im Erfassungsweg für Scope
     `import` (ohne passende Regel kein Treffer), `DateinamenAbgleich` nach der OCR.
-  - `archiv_client.py nachlauf` mit `--trocken` und `--quelllauf`; synthetisch getestete Zuordnung über
-    `RechnungGenJsonAdapter` (tatsächliches JSON-Format von Fabian bestätigen lassen, nicht raten).
+  - `archiv_client.py nachlauf` mit `--trocken` und `--quelllauf`; Zuordnung über `RechnungGenJsonAdapter`
+    nach dem von Fabian am 29.11.2026 bestätigten JSON-Format.
   - Anleitung zum Eingangskorb um den Prüfhinweis bei einem Widerspruch zwischen Dateiname und OCR ergänzt.
   - _Anforderungen: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
   - _Abhängig von: 27.1, 29.1_
