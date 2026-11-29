@@ -47,18 +47,24 @@ final class MailTeile {
 
     private final Path verzeichnis;
     private final long eingebettetAb;
+    private final boolean strikt;
     private final List<Anhang> anhaenge = new ArrayList<>();
     private String text;
     private String html;
     private int dateien;
 
-    private MailTeile(Path verzeichnis, long eingebettetAb) {
+    private MailTeile(Path verzeichnis, long eingebettetAb, boolean strikt) {
         this.verzeichnis = verzeichnis;
         this.eingebettetAb = eingebettetAb;
+        this.strikt = strikt;
     }
 
     static MailTeile lesen(MimeMessage nachricht, Path verzeichnis, long eingebettetAb) {
-        MailTeile teile = new MailTeile(verzeichnis, eingebettetAb);
+        return lesen(nachricht, verzeichnis, eingebettetAb, false);
+    }
+
+    static MailTeile lesen(MimeMessage nachricht, Path verzeichnis, long eingebettetAb, boolean strikt) {
+        MailTeile teile = new MailTeile(verzeichnis, eingebettetAb, strikt);
         teile.teil(nachricht, 0, false);
         return teile;
     }
@@ -124,6 +130,9 @@ final class MailTeile {
                 html = inhalt(teil);
             }
         } catch (MessagingException | IOException | RuntimeException e) {
+            if (strikt) {
+                throw new IllegalStateException("Gmail-Nachricht enthält einen nicht lesbaren Teil", e);
+            }
             LOG.infof("Mail-Eingang: ein Teil der Nachricht ist nicht lesbar und fällt weg, ursache=%s",
                     Ursachen.ketteMitMeldung(e));
         }
