@@ -56,6 +56,20 @@ class ComposePruefungTest(unittest.TestCase):
         daten["networks"]["web-archiv"]["external"] = False
         self.assertIn("NETZ_WEB", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
+    def test_internes_netz_bleibt_isoliert_und_eigenstaendig(self):
+        daten = modell()
+        daten["networks"]["extern"] = {"external": True, "name": "anderes-externes-netz"}
+        daten["networks"]["intern"]["name"] = "eigenes-internes-netz"
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+        for name in ("web", "web-archiv", "anderes-externes-netz"):
+            with self.subTest(name=name):
+                daten["networks"]["intern"]["name"] = name
+                self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["networks"]["intern"] = {"internal": False}
+        self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["networks"]["intern"] = {}
+        self.assertIn("NETZ_INTERN", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
     def test_auth_router_darf_nicht_middleware_der_api_nutzen(self):
         daten = modell()
         daten["services"]["api"]["labels"]["traefik.http.middlewares.archiv-sts.headers.stsseconds"] = "86400"
@@ -87,6 +101,7 @@ class ComposePruefungTest(unittest.TestCase):
             ("RESSOURCEN", lambda d: d["services"]["api"].update(cpus="0")),
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
+            ("WEB_ZUGRIFF", lambda d: d["services"]["kc"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["api"]["networks"].update(web={})),
             ("TRAEFIK_NETZ", lambda d: d["services"]["kc"]["labels"].update({"traefik.docker.network": "web"})),
             ("SECRET_ZUGRIFF", lambda d: d["services"]["kc"].update(secrets=[{"source": "archiv_manifest_key"}])),
@@ -94,6 +109,7 @@ class ComposePruefungTest(unittest.TestCase):
                 secrets=[{"source": "archiv_db_postgres", "target": "fremd"}])),
             ("SECRET_VOLUME", lambda d: d["services"]["db"].update(volumes=["./datei:/run/secrets/fremd:ro"])),
             ("PORTS", lambda d: d["services"]["db"].update(ports=["1234:1234"])),
+            ("ENV_FILE", lambda d: d["services"]["db"].update(env_file=["synthetisch.env"])),
             ("IMAGE_DIGEST", lambda d: d["services"]["kc"].update(image="example.invalid/test:latest")),
             ("PUBLIC_ROUTER", lambda d: d["services"]["api"]["labels"].pop(
                 "traefik.http.routers.archiv-public.middlewares")),

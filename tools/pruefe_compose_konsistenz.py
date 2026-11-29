@@ -86,11 +86,16 @@ def pruefe_compose(compose):
     for name in ("api", "db", "kc"):
         if name not in dienste:
             melde("DIENST_FEHLT", name, "Erwarteter Dienst fehlt.")
-    if not netze.get("intern", {}).get("internal"):
+    intern = netze.get("intern") or {}
+    if intern.get("internal") is not True:
         melde("NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
     archivnetz = netze.get("web-archiv") or {}
     if archivnetz.get("external") is not True or archivnetz.get("name", "web-archiv") != "web-archiv":
         melde("NETZ_WEB", "networks.web-archiv", "Externes Netz mit Namen web-archiv erforderlich.")
+    externe_namen = {(netz or {}).get("name", name) for name, netz in netze.items()
+                     if (netz or {}).get("external") is True}
+    if intern.get("name") in {"web", "web-archiv"} | externe_namen:
+        melde("NETZ_INTERN", "networks.intern", "Internes Netz darf nicht auf ein externes Netz zeigen.")
     for name, netz in netze.items():
         if (netz or {}).get("name", name) == "web":
             melde("NETZ_GETEILT", f"networks.{name}", "Das geteilte Netz web ist nicht zulässig.")
@@ -118,6 +123,8 @@ def pruefe_compose(compose):
             melde("WEB_ZUGRIFF", ort, "Dienst ist nicht ausschliesslich mit den vorgesehenen Netzen verbunden.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
+        if "env_file" in dienst:
+            melde("ENV_FILE", ort, "Umgebungsdateien sind nicht vorgesehen.")
         for secret in dienst.get("secrets") or []:
             quelle = secret.get("source") if isinstance(secret, dict) else secret
             ziel = secret.get("target", quelle) if isinstance(secret, dict) else quelle

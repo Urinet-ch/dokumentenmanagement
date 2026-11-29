@@ -105,10 +105,11 @@ class DeployHaertungTest {
         Map<String, Map<String, Object>> dienste = dienste();
         assertThat(fehlerNetzeUndSecrets(dienste)).isEmpty();
         Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
-        assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
         assertThat(fehlerNetznamen(netze)).isEmpty();
         dienste.get("db").put("networks", Map.of("intern", Map.of(), "web-archiv", Map.of()));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Netze");
+        dienste.get("kc").put("networks", Map.of("intern", Map.of()));
+        assertThat(fehlerNetzeUndSecrets(dienste)).contains("kc: Netze");
         dienste.get("db").put("secrets", List.of("archiv_manifest_key"));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Secrets");
         dienste.put("sftp", new TreeMap<>(Map.of(
@@ -135,10 +136,25 @@ class DeployHaertungTest {
         netze.put("web-archiv", Map.of("external", true));
         netze.put("intern", Map.of("internal", true, "name", "web"));
         assertThat(fehlerNetznamen(netze)).contains("intern: geteiltes Netz");
+        netze.put("intern", Map.of("internal", true, "name", "web-archiv"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: externes Netz");
+        netze.put("extern", Map.of("external", true, "name", "anderes-externes-netz"));
+        netze.put("intern", Map.of("internal", true, "name", "anderes-externes-netz"));
+        assertThat(fehlerNetznamen(netze)).contains("intern: externes Netz");
+        netze.put("intern", Map.of("internal", true, "name", "eigenes-internes-netz"));
+        assertThat(fehlerNetznamen(netze)).isEmpty();
+        netze.put("intern", Map.of("internal", false));
+        assertThat(fehlerNetznamen(netze)).contains("intern: nicht isoliert");
+        netze.put("intern", Map.of());
+        assertThat(fehlerNetznamen(netze)).contains("intern: nicht isoliert");
     }
 
     private static List<String> fehlerNetznamen(Map<String, Object> netze) {
         List<String> fehler = new ArrayList<>();
+        Map<String, Object> intern = netze.get("intern") == null ? Map.of() : karte(netze.get("intern"));
+        if (!Boolean.TRUE.equals(intern.get("internal"))) {
+            fehler.add("intern: nicht isoliert");
+        }
         Map<String, Object> archivnetz = karte(netze.get("web-archiv"));
         if (!Boolean.TRUE.equals(archivnetz.get("external"))
                 || !"web-archiv".equals(archivnetz.getOrDefault("name", "web-archiv"))) {
@@ -150,6 +166,15 @@ class DeployHaertungTest {
                 fehler.add(name + ": geteiltes Netz");
             }
         });
+        Object internerName = intern.get("name");
+        if (internerName != null && ("web".equals(internerName) || "web-archiv".equals(internerName)
+                || netze.entrySet().stream().anyMatch(e -> {
+                    Map<String, Object> netz = e.getValue() == null ? Map.of() : karte(e.getValue());
+                    return Boolean.TRUE.equals(netz.get("external"))
+                            && internerName.equals(netz.getOrDefault("name", e.getKey()));
+                }))) {
+            fehler.add("intern: externes Netz");
+        }
         return fehler;
     }
 
