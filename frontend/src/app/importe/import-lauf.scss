@@ -22,8 +22,6 @@ p {
   margin: 0;
 }
 
-.angaben,
-// Kontrollkästchen mit Info-Symbol daneben
 .mit-info {
   display: flex;
   flex-wrap: wrap;
@@ -31,6 +29,7 @@ p {
   gap: 0.125rem;
 }
 
+.angaben,
 .nebentext {
   color: var(--text-gedaempft);
 }
