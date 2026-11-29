@@ -64,7 +64,17 @@ Funktionalität: Mein Konto
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Dann bietet «Mein Konto» die Einstiege «Passkeys verwalten, Passwort ändern, Einmalcode (Authenticator) verwalten, Angemeldete Geräte» in einem neuen Tab
   Und enthält «Mein Konto» kein Eingabefeld für Zugangsdaten
-  Wenn ich den Einstieg «Angemeldete Geräte» auf «Mein Konto» wähle
+  # Die Erklärsätze zu «Darstellung» und «Hilfe und Einführung» stehen hinter dem Info-Symbol (Auftrag Fabian 29.11.2026,
+  # docs/ui-vereinfachung-2911.md). Sichtbar bleiben: wer die Angaben ändert (Req 11.3) und der Satz zum neuen Tab
+  Und ist der Info-Hinweis «Die Wahl gilt sofort und nur in diesem Browser.» verborgen
+  Und steht «Diese Angaben ändert eine Inhaberin oder ein Inhaber Ihres Mandanten in der Verwaltung.» sichtbar auf der Seite und in keinem Tooltip
+  Und steht «Passkeys, Passwort, Einmalcode und angemeldete Geräte verwalten Sie in der Kontoverwaltung der Anmeldung. Sie öffnet sich in einem neuen Tab; das Archiv bleibt hier offen.» sichtbar auf der Seite und in keinem Tooltip
+  Wenn ich das Info-Symbol zu «Darstellung» mit der Tastatur ansteuere
+  Dann zeigt das Info-Symbol den Hinweis «Die Wahl gilt sofort und nur in diesem Browser.»
+  Wenn ich das Info-Symbol zu «Hilfe und Einführung» antippe
+  Dann zeigt das Info-Symbol den Hinweis «Die Einführung zeigt Ihnen in wenigen Schritten, was Sie im Archiv tun können.»
+  Wenn ich den Info-Hinweis mit Escape schliesse
+  Und ich den Einstieg «Angemeldete Geräte» auf «Mein Konto» wähle
   Dann zeigt ein neuer Tab die Kontoverwaltung des Realms unter «account-security/device-activity»
   Und bin ich auf der Seite «/konto»
 
