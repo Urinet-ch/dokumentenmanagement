@@ -41,7 +41,14 @@ def probemodell():
             "api": {"networks": {"intern": {}}},
             "db": {"networks": {"intern": {}}},
             "kc": {"networks": {"intern": {}}},
-            "restore": {"networks": {"intern": {}, "ausgang": {}}},
+            "restore": {
+                "networks": {"intern": {}, "ausgang": {}},
+                "secrets": [
+                    {"source": "archiv_db_app"}, {"source": "archiv_db_owner"},
+                    {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
+                    {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
+                ],
+            },
         },
         "networks": {"intern": {"internal": True}, "ausgang": {}},
     }
@@ -181,6 +188,12 @@ class ComposePruefungTest(unittest.TestCase):
                                             d["services"]["db"]["networks"].update(zusaetzlich={}))),
             ("PROBE_PORTS", lambda d: d["services"]["restore"].update(ports=["synthetisch"])),
             ("PROBE_LABELS", lambda d: d["services"]["kc"].update(labels={"traefik.enable": "true"})),
+            ("PROBE_RESTORE_SECRETS", lambda d: d["services"]["restore"]["secrets"].append(
+                {"source": "archiv_data_key"})),
+            ("PROBE_RESTORE_SECRETS", lambda d: d["services"]["restore"]["secrets"].pop()),
+            ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(secrets=["s3_probe_zugang_id"])),
+            ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(
+                secrets=[{"source": "anderes", "target": "/run/secrets/s3_app_zugang_geheimnis"}])),
         )
         for code, aendern in aenderungen:
             with self.subTest(code=code):

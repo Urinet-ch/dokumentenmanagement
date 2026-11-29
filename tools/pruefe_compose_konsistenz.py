@@ -143,6 +143,10 @@ def pruefe_compose(compose):
 
 def pruefe_probe(compose):
     befunde = []
+    restore_secrets = {"archiv_db_app", "archiv_db_owner", "s3_probe_zugang_id",
+                       "s3_probe_zugang_geheimnis"}
+    s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                  "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})
@@ -176,6 +180,13 @@ def pruefe_probe(compose):
             melde("PROBE_PORTS", ort, "Veröffentlichte Ports sind nicht erlaubt.")
         if dienst.get("labels"):
             melde("PROBE_LABELS", ort, "Labels sind nicht erlaubt.")
+        secrets = dienst.get("secrets") or []
+        quellen = {s.get("source") if isinstance(s, dict) else s for s in secrets}
+        ziele = {Path(s.get("target", "")).name for s in secrets if isinstance(s, dict)}
+        if name == "restore" and quellen != restore_secrets:
+            melde("PROBE_RESTORE_SECRETS", ort, "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
+        if name != "restore" and (quellen | ziele) & s3_secrets:
+            melde("PROBE_S3_SECRETS", ort, "Nur restore darf S3-Secrets erhalten.")
     return befunde
 
 
