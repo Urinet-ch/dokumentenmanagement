@@ -112,7 +112,8 @@ Diese Vorschläge berühren eine Anforderung oder den Bedienweg eines Szenarios 
    erst nach «Geheimnis ändern …» zeigen.
 5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
 6. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
-   sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie.
+   sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie. Entscheid Fabian 29.11.2026:
+   Kontakte, Importe und Jahresexport in #810; Chat in #795.
 
 ## Noch nicht umgesetzt («später»)
 

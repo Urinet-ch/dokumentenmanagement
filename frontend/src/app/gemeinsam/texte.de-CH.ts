@@ -1096,9 +1096,7 @@ export const TEXTE = {
   },
   importe: {
     titel: 'CSV-Import aus 21.CRM',
-    einleitung:
-      'Kontakte oder Verkaufschancen als CSV-Datei (Semikolon oder Komma, UTF-8 oder Windows-1252) bis 5 MiB einlesen. ' +
-      'Das Archiv zeigt zuerst eine Vorschau und übernimmt erst, wenn Sie es bestätigen.',
+    einleitung: 'CSV hochladen, Vorschau prüfen und Übernahme bestätigen.',
     hochladenTitel: 'Datei hochladen',
     art: 'Importart',
     arten: { kontakt: 'Kontakte', verkaufschance: 'Verkaufschancen' } as Record<string, string>,
@@ -1109,7 +1107,7 @@ export const TEXTE = {
     vollexportMarke: 'Vollexport',
     dateiwahl: 'CSV-Datei wählen',
     keineDatei: 'Noch keine Datei gewählt.',
-    grenze: 'Höchstens 5 MiB pro Datei.',
+    grenze: 'Höchstens 5 MiB pro Datei; Semikolon oder Komma, UTF-8 oder Windows-1252.',
     zuGross: (groesse: string) =>
       `Die Datei ist ${groesse} gross und damit grösser als 5 MiB. Bitte in 21.CRM kleiner exportieren (z. B. nach Kategorie).`,
     hochladen: 'Hochladen',
@@ -1289,8 +1287,7 @@ export const TEXTE = {
   kontakte: {
     titel: 'Kontakte',
     einleitung:
-      'Die Kontakte des Archivs, auch die aus dem CRM-Import. Zusammenführen und als inaktiv markieren kann nur der Inhaber; ' +
-      'gelöscht wird nie.',
+      'Kontakte aus Archiv und CRM. Nur der Inhaber führt zusammen oder setzt inaktiv; gelöscht wird nie.',
     suchen: 'Suche',
     suchHinweis: 'Name, Vorname, Ort, E-Mail, PLZ oder Kontakt-ID aus 21.CRM',
     suchUngueltig:
@@ -1460,10 +1457,7 @@ export const TEXTE = {
   /** Seite «Export» (Spec 02, Aufgabe 6.5; Req 7.1, 7.2, 7.5): nur Inhaber und Treuhänder. */
   export: {
     titel: 'Jahresexport',
-    einleitung:
-      'Alle archivierten Belege eines Geschäftsjahres als ZIP: PDF/A-Fassungen (sonst das Original), Belegliste ' +
-      '(CSV für Excel), Prüfsummen und die Manifeste des Jahres. Das Archiv erstellt den Export im Hintergrund und ' +
-      'meldet ihn per E-Mail; der Download-Link gilt 24 Stunden ab Fertigstellung.',
+    einleitung: 'ZIP fürs Geschäftsjahr. Meldung per E-Mail; Download 24 Stunden ab Fertigstellung.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
