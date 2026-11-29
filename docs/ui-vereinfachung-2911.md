@@ -109,7 +109,8 @@ Diese Vorschläge berühren eine Anforderung oder den Bedienweg eines Szenarios 
    Vorschlag: Abschnitte ohne Inhalt als eine Zeile «Keine Befunde, Hinweise oder Widersprüche».
 4. **Quellen: «Bearbeiten», Geheimnis und echten Lauf in ein Menü «Weitere».** Das Szenario zu den Rechten prüft
    die Knöpfe ohne Klick; ein Menü würde die Negativprüfung falsch grün machen. Vorschlag: nur das Geheimnisfeld
-   erst nach «Geheimnis ändern …» zeigen.
+   erst nach «Geheimnis ändern …» zeigen. Entscheid Fabian 29.11.2026: umgesetzt in #807; «Bearbeiten» und
+   «Echten Lauf starten» bleiben sichtbar.
 5. **API-Tokens: Ablaufdatum und Widerruf in ein Zeilenmenü.** Betrifft zwei Szenarien am echten Archiv.
 6. **Seitenkopf: Einleitungssätze kürzen oder streichen** (Kontakte, Importe, Jahresexport, Chat). Der Leitfaden
    sieht den Untertitel vor; die Texte sind Wortlaut, kein Kriterium verlangt sie.
