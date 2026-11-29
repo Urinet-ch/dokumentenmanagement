@@ -271,7 +271,8 @@ if [[ ${MOCK_FAIL_AGE:-0} == 1 ]]; then
   printf 'partial ciphertext\n' > "$output"
   exit 1
 fi
-printf 'synthetic ciphertext\n' > "$output"
+# Je Aufruf anderer Inhalt, damit jedes Chiffrat eine eigene SHA-256 hat (Kette des Lauf-Manifests).
+printf 'synthetic ciphertext %s\n' "$(wc -l < "$MOCK_LOG")" > "$output"
 MOCK
 
 chmod +x "$mock_bin/docker" "$mock_bin/age-mock"
@@ -342,7 +343,7 @@ assert test -s "$run_dir/bucket-vhf-gsk.bin.age"
 assert test -s "$run_dir/inventar-vhf-gsk.jsonl.age"
 assert test ! -e "$run_dir/archiv.dump"
 assert test -s "$run_dir/FERTIG"
-assert test -z "$(find "$run_dir" -type f ! -name '*.age' ! -name 'SHA256SUMS' ! -name 'FERTIG' -print -quit)"
+assert test -z "$(find "$run_dir" -type f ! -name '*.age' ! -name 'SHA256SUMS' ! -name 'FERTIG' ! -name 'LAUF-MANIFEST' -print -quit)"
 if command -v sha256sum >/dev/null 2>&1; then
   (cd "$run_dir" && sha256sum --check SHA256SUMS >/dev/null)
 else
@@ -555,9 +556,8 @@ if "$script" > /dev/null 2> "$temp/register-failure.stderr"; then
   printf 'Register-Fehler hätte fehlschlagen müssen.\n' >&2
   exit 1
 fi
-register_failed_run=$(find "$register_failed_root/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -print -quit)
-assert test -n "$register_failed_run"
-assert test ! -e "$register_failed_run/FERTIG"
+assert test -z "$(find "$register_failed_root/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -print -quit)"
+assert test -z "$(find "$register_failed_root" -type f -name LAUF-MANIFEST -print -quit)"
 assert test ! -e "$register_failed_root/.zustand/aktuell"
 assert grep -q 'SHA-256 konnte nicht im Sicherungsregister festgehalten werden' "$temp/register-failure.stderr"
 export MOCK_FAIL_FESTHALTEN=0
@@ -673,6 +673,8 @@ wait "$toter_prozess" || true
 printf '%s\n' "$toter_prozess" > "$lock_root/.taeglich.lock/pid"
 mkdir -p "$lock_root/.arbeit.ABCD1234/klartext"
 printf 'synthetic-private-sentinel\n' > "$lock_root/.arbeit.ABCD1234/klartext/manifest.key"
+mkdir -p "$lock_root/laeufe/lauf-20000101T000000Z-42"
+printf 'unvollständiges Manifest\n' > "$lock_root/laeufe/lauf-20000101T000000Z-42/LAUF-MANIFEST"
 : > "$MOCK_LOG"
 if ! "$script" 2> "$temp/lock-veraltet.stderr"; then
   cat "$temp/lock-veraltet.stderr" >&2
@@ -680,6 +682,7 @@ if ! "$script" 2> "$temp/lock-veraltet.stderr"; then
 fi
 assert grep -q 'Veraltete Sperre' "$temp/lock-veraltet.stderr"
 assert test ! -e "$lock_root/.arbeit.ABCD1234"
+assert test ! -e "$lock_root/laeufe/lauf-20000101T000000Z-42"
 assert test ! -e "$lock_root/.taeglich.lock"
 assert test -s "$(find "$lock_root/laeufe" -mindepth 2 -maxdepth 2 -name FERTIG -print -quit)"
 start_zeile=$(grep -n 'start kc' "$MOCK_LOG" | head -n 1 | cut -d: -f1)
@@ -762,6 +765,202 @@ assert test -z "$(find "$term_root/laeufe" -mindepth 1 -maxdepth 1 -type d -prin
 assert grep -q 'start kc' "$MOCK_LOG"
 export MOCK_HANG_ZUWACHS=0
 rm -f -- "$MOCK_STARTED" "$MOCK_RELEASE"
+
+# ---- Lauf-Manifest und Kette der Bucket-Zuwächse (Aufgabe 31.12) ----------------------------------------------------
+export ARCHIV_SICHERUNGSVERZEICHNIS="$temp/kette"
+export ARCHIV_MANDANTEN=urinet
+export MOCK_SCHEMAS=$'m_urinet\n'
+: > "$MOCK_LOG"
+
+kill_bin="$temp/kill-bin"
+mkdir -p "$kill_bin"
+MOCK_REAL_MV=$(command -v mv)
+MOCK_REAL_GREP=$(command -v grep)
+export MOCK_REAL_MV MOCK_REAL_GREP
+cat > "$kill_bin/mv" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+quelle=${2:-}
+ziel=${3:-}
+fall=
+case ${MOCK_KILL_AT:-} in
+  manifest-published)
+    [[ $quelle == */LAUF-MANIFEST.tmp && $ziel == */LAUF-MANIFEST ]] && fall=danach
+    ;;
+  fertig-written)
+    [[ $quelle == */FERTIG.tmp && $ziel == */FERTIG ]] && fall=davor
+    ;;
+  fertig-published)
+    [[ $quelle == */FERTIG.tmp && $ziel == */FERTIG ]] && fall=danach
+    ;;
+  before-publish)
+    [[ $quelle == */verschluesselt && $ziel == */laeufe/lauf-* ]] && fall=davor
+    ;;
+  after-publish)
+    [[ $quelle == */verschluesselt && $ziel == */laeufe/lauf-* ]] && fall=danach
+    ;;
+esac
+if [[ $fall == davor ]]; then
+  kill -KILL "$PPID" 2>/dev/null || true
+  exit 0
+fi
+"$MOCK_REAL_MV" "$@"
+if [[ $fall == danach ]]; then
+  kill -KILL "$PPID" 2>/dev/null || true
+fi
+MOCK
+cat > "$kill_bin/grep" <<'MOCK'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ ${MOCK_KILL_AT:-} == manifest-written ]]; then
+  for argument in "$@"; do
+    if [[ $argument == */LAUF-MANIFEST.tmp ]]; then
+      kill -KILL "$PPID" 2>/dev/null || true
+      exit 0
+    fi
+  done
+fi
+exec "$MOCK_REAL_GREP" "$@"
+MOCK
+chmod +x "$kill_bin/mv" "$kill_bin/grep"
+
+sigkill_test() {
+  local punkt=$1 wurzel="$temp/sigkill-$1" pid status=0 manifest lauf
+  export ARCHIV_SICHERUNGSVERZEICHNIS=$wurzel
+  export MOCK_KILL_AT=$punkt
+  PATH="$kill_bin:$PATH" "$script" > /dev/null 2> "$temp/$punkt.stderr" &
+  pid=$!
+  wait "$pid" 2>/dev/null || status=$?
+  assert test "$status" -eq 137
+  manifest=$(find "$wurzel/laeufe" -mindepth 1 -maxdepth 2 -type f -name LAUF-MANIFEST -print -quit)
+  if [[ $punkt == after-publish ]]; then
+    lauf=${manifest%/LAUF-MANIFEST}
+    assert test -n "$manifest"
+    assert test -s "$manifest"
+    assert test -s "$lauf/FERTIG"
+  else
+    assert test -z "$manifest"
+  fi
+}
+
+# Vor dem atomaren Rename bleibt das Manifest verborgen; danach sind Manifest und FERTIG gemeinsam sichtbar.
+for punkt in manifest-written manifest-published fertig-written fertig-published before-publish after-publish; do
+  sigkill_test "$punkt"
+done
+export MOCK_KILL_AT=
+
+# Letzter vollständiger Lauf (mit FERTIG) im Sicherungsverzeichnis.
+neuester_lauf() {
+  find "$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -exec test -e '{}/FERTIG' ';' -print \
+    | LC_ALL=C sort | tail -n 1
+}
+# Summe des Chiffrats einer Datei laut SHA256SUMS.
+summe_von() {
+  awk -v datei="$2" '$2 == datei { print $1 }' "$1/SHA256SUMS"
+}
+# Summen der Kette eines Mandanten im Lauf-Manifest, nach Position geordnet, durch Leerzeichen getrennt.
+kette_im_manifest() {
+  awk -F'\t' -v m="$2" '$1 == "bucket" && $2 == m { print $3 ":" $4 }' "$1/LAUF-MANIFEST" | tr '\n' ' '
+}
+sicherung_lauf() {
+  "$script" 2> "$temp/kette.stderr" || { cat "$temp/kette.stderr" >&2; exit 1; }
+  sleep 1
+}
+
+export ARCHIV_SICHERUNGSVERZEICHNIS="$temp/kette"
+
+# Lauf 1: erster Export, Kette mit Position 0.
+sicherung_lauf
+lauf1=$(neuester_lauf)
+assert test -s "$lauf1/LAUF-MANIFEST"
+assert test "$(dateirechte "$lauf1/LAUF-MANIFEST")" = 600
+assert test "$(head -n 1 "$lauf1/LAUF-MANIFEST")" = "$(printf 'urinet-probe-lauf-v1\t%s' "${lauf1##*/}")"
+assert test "$(wc -l < "$lauf1/LAUF-MANIFEST" | tr -d ' ')" -eq 7
+assert grep -q "$(printf '^db\t-\t-\t%s$' "$(summe_von "$lauf1" archiv.dump.age)")" "$lauf1/LAUF-MANIFEST"
+assert grep -q "$(printf '^keycloak\t-\t-\t%s$' "$(summe_von "$lauf1" keycloak.dump.age)")" "$lauf1/LAUF-MANIFEST"
+assert grep -q "$(printf '^realm\t-\t-\t%s$' "$(summe_von "$lauf1" keycloak-realm.tar.age)")" "$lauf1/LAUF-MANIFEST"
+assert grep -q "$(printf '^schluessel\t-\t-\t%s$' "$(summe_von "$lauf1" manifest.key.age)")" "$lauf1/LAUF-MANIFEST"
+assert grep -q "$(printf '^inventar\turinet\t-\t%s$' "$(summe_von "$lauf1" inventar-urinet.jsonl.age)")" "$lauf1/LAUF-MANIFEST"
+bucket1=$(summe_von "$lauf1" bucket-urinet.bin.age)
+assert test "$(kette_im_manifest "$lauf1" urinet)" = "0:$bucket1 "
+# Keine Dateinamen, Objektschlüssel oder Inhalte.
+assert test -z "$(grep -E '\.age|\.dump|\.bin|synthetic' "$lauf1/LAUF-MANIFEST" || true)"
+# Jede Summe des Manifests steht im Register (festhalten).
+while IFS=$'\t' read -r _ _ _ summe; do
+  [[ ${#summe} -eq 64 ]] || continue
+  assert grep -q -- "--sha256 $summe" "$MOCK_LOG"
+done < "$lauf1/LAUF-MANIFEST"
+
+# Lauf 2 und 3: Die Kette wächst um den Zuwachs des Laufs, Inventar und Dumps sind die des jeweiligen Laufs.
+sicherung_lauf
+lauf2=$(neuester_lauf)
+bucket2=$(summe_von "$lauf2" bucket-urinet.bin.age)
+assert test "$lauf2" != "$lauf1"
+assert test "$(kette_im_manifest "$lauf2" urinet)" = "0:$bucket1 1:$bucket2 "
+assert grep -q "$(printf '^inventar\turinet\t-\t%s$' "$(summe_von "$lauf2" inventar-urinet.jsonl.age)")" "$lauf2/LAUF-MANIFEST"
+assert test "$(wc -l < "$lauf2/LAUF-MANIFEST" | tr -d ' ')" -eq 8
+sicherung_lauf
+lauf3=$(neuester_lauf)
+bucket3=$(summe_von "$lauf3" bucket-urinet.bin.age)
+assert test "$(kette_im_manifest "$lauf3" urinet)" = "0:$bucket1 1:$bucket2 2:$bucket3 "
+
+# Neuer Mandant: eigener Vollexport mit Kette ab 0, die Kette des bisherigen Mandanten wächst weiter.
+export ARCHIV_MANDANTEN='urinet vhf-gsk'
+export MOCK_SCHEMAS=$'m_urinet\nm_vhf_gsk\n'
+sicherung_lauf
+lauf4=$(neuester_lauf)
+bucket4=$(summe_von "$lauf4" bucket-urinet.bin.age)
+bucket4_vhf=$(summe_von "$lauf4" bucket-vhf-gsk.bin.age)
+assert test "$(kette_im_manifest "$lauf4" urinet)" = "0:$bucket1 1:$bucket2 2:$bucket3 3:$bucket4 "
+assert test "$(kette_im_manifest "$lauf4" vhf-gsk)" = "0:$bucket4_vhf "
+assert grep -q "$(printf '^inventar\tvhf-gsk\t-\t' )" "$lauf4/LAUF-MANIFEST"
+
+# Abbruch mitten im Lauf (Register schlägt fehl): kein Lauf-Manifest, der Zustand und damit die Kette bleiben unverändert.
+zustand_vorher=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
+sleep 1
+MOCK_FAIL_FESTHALTEN=1 "$script" 2> "$temp/kette-abbruch.stderr" && { printf 'Abbruch erwartet.\n' >&2; exit 1; }
+assert test "$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")" = "$zustand_vorher"
+abgebrochen=$(find "$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' \
+  ! -exec test -e '{}/FERTIG' ';' -print)
+assert test -z "$(find "$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" -name 'LAUF-MANIFEST*' ! -path "$lauf1/*" ! -path "$lauf2/*" \
+  ! -path "$lauf3/*" ! -path "$lauf4/*" -print -quit)"
+for lauf in $abgebrochen; do
+  assert test ! -e "$lauf/LAUF-MANIFEST"
+  assert test ! -e "$lauf/FERTIG"
+done
+# Abbruch vor der Veröffentlichung (Export schlägt fehl): ebenfalls kein Manifest, kein Lauf.
+sleep 1
+MOCK_FAIL_ZUWACHS=1 "$script" 2> /dev/null && { printf 'Abbruch erwartet.\n' >&2; exit 1; }
+assert test "$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")" = "$zustand_vorher"
+# Der nächste Lauf setzt die Kette lückenlos fort, als hätte es den abgebrochenen Lauf nicht gegeben.
+sleep 1
+sicherung_lauf
+lauf5=$(neuester_lauf)
+bucket5=$(summe_von "$lauf5" bucket-urinet.bin.age)
+assert test "$(kette_im_manifest "$lauf5" urinet)" = "0:$bucket1 1:$bucket2 2:$bucket3 3:$bucket4 4:$bucket5 "
+assert test "$(kette_im_manifest "$lauf5" vhf-gsk)" = "0:$bucket4_vhf 1:$(summe_von "$lauf5" bucket-vhf-gsk.bin.age) "
+
+# Ungültige oder fehlende Kette: Vollexport statt Kette mit Lücke.
+aktueller=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
+printf '1\t%s\n' "$bucket1" > "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller/kette-urinet.tsv"
+rm -- "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$aktueller/kette-vhf-gsk.tsv"
+sleep 1
+sicherung_lauf
+assert grep -q 'Kette der Bucket-Zuwächse fehlt oder ist ungültig für Mandant urinet' "$temp/kette.stderr"
+assert grep -q 'Kette der Bucket-Zuwächse fehlt oder ist ungültig für Mandant vhf-gsk' "$temp/kette.stderr"
+lauf6=$(neuester_lauf)
+assert test "$(kette_im_manifest "$lauf6" urinet)" = "0:$(summe_von "$lauf6" bucket-urinet.bin.age) "
+assert test "$(kette_im_manifest "$lauf6" vhf-gsk)" = "0:$(summe_von "$lauf6" bucket-vhf-gsk.bin.age) "
+
+# Neubeginn nach Vollexport: Die Kette beginnt bei 0, danach wächst sie wieder.
+ARCHIV_VOLLEXPORT=1 sicherung_lauf
+lauf7=$(neuester_lauf)
+bucket7=$(summe_von "$lauf7" bucket-urinet.bin.age)
+assert test "$(kette_im_manifest "$lauf7" urinet)" = "0:$bucket7 "
+sicherung_lauf
+lauf8=$(neuester_lauf)
+assert test "$(kette_im_manifest "$lauf8" urinet)" = "0:$bucket7 1:$(summe_von "$lauf8" bucket-urinet.bin.age) "
+assert test "$(kette_im_manifest "$lauf8" vhf-gsk | wc -w | tr -d ' ')" -eq 2
 
 # ---- Echtes age: beide Identitäten entschlüsseln ------------------------------------------------------------------
 if [[ -n $echtes_age && -n $echtes_age_keygen ]]; then
