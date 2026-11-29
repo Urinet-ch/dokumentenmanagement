@@ -6,10 +6,13 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.font.PDFont;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -19,9 +22,9 @@ import java.util.Map;
 
 /**
  * {@link TextPdfPort} mit PDFBox (Spec 02, Aufgabe 6.1): A4, Helvetica 10 pt, Kopfzeilen fett, Zeilen am Rand
- * umbrochen. Helvetica kennt nur WinAnsi; jedes andere Zeichen wird «?», damit jede Nachricht ein PDF ergibt. Das PDF ist
- * nur die Quelle der Verarbeitung (OCRmyPDF macht daraus das PDF/A), massgebend bleibt die {@code .eml}. Der Text ist
- * bei {@link #erzeugen} auf {@value #MAX_ZEICHEN} Zeichen begrenzt, bei {@link #erzeugenUngekuerzt} nicht.
+ * umbrochen. Für Mails wird Text bei {@link #erzeugen} auf {@value #MAX_ZEICHEN} Zeichen begrenzt und nicht in
+ * Helvetica darstellbare Zeichen werden «?». {@link #erzeugenUngekuerzt} verwendet Liberation Sans und lehnt nicht
+ * darstellbare Zeichen ab, statt sie zu verändern. Bei Mails ist die {@code .eml} massgebend.
  */
 @ApplicationScoped
 public class PdfBoxTextPdf implements TextPdfPort {
@@ -34,28 +37,33 @@ public class PdfBoxTextPdf implements TextPdfPort {
     @Override
     public void erzeugen(List<String> kopf, String text, Path ziel) {
         String inhalt = text.length() > MAX_ZEICHEN ? text.substring(0, MAX_ZEICHEN) + "\n[…]" : text;
-        erzeugenUngekuerzt(kopf, inhalt, ziel);
+        erzeugen(kopf, inhalt, ziel, false);
     }
 
     @Override
     public void erzeugenUngekuerzt(List<String> kopf, String text, Path ziel) {
-        PDType1Font normal = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-        PDType1Font fett = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
-        float breite = PDRectangle.A4.getWidth() - 2 * RAND;
-        Breiten breitenNormal = new Breiten(normal);
-        Breiten breitenFett = new Breiten(fett);
-        List<Zeile> zeilen = new ArrayList<>();
-        for (String k : kopf) {
-            umbrechen(darstellbar(fett, k), breitenFett, breite).forEach(z -> zeilen.add(new Zeile(z, true)));
-        }
-        if (!kopf.isEmpty()) {
-            zeilen.add(new Zeile("", false));
-        }
-        for (String absatz : text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
-            umbrechen(darstellbar(normal, absatz), breitenNormal, breite)
-                    .forEach(z -> zeilen.add(new Zeile(z, false)));
-        }
+        erzeugen(kopf, text, ziel, true);
+    }
+
+    private void erzeugen(List<String> kopf, String text, Path ziel, boolean verlustfrei) {
         try (PDDocument dokument = new PDDocument()) {
+            PDFont normal = verlustfrei ? unicodeSchrift(dokument) : new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDFont fett = verlustfrei ? normal : new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            float breite = PDRectangle.A4.getWidth() - 2 * RAND;
+            Breiten breitenNormal = new Breiten(normal);
+            Breiten breitenFett = new Breiten(fett);
+            List<Zeile> zeilen = new ArrayList<>();
+            for (String k : kopf) {
+                umbrechen(darstellbar(fett, k, verlustfrei), breitenFett, breite)
+                        .forEach(z -> zeilen.add(new Zeile(z, true)));
+            }
+            if (!kopf.isEmpty()) {
+                zeilen.add(new Zeile("", false));
+            }
+            for (String absatz : text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
+                umbrechen(darstellbar(normal, absatz, verlustfrei), breitenNormal, breite)
+                        .forEach(z -> zeilen.add(new Zeile(z, false)));
+            }
             PDPageContentStream seite = null;
             float y = 0;
             try {
@@ -87,18 +95,36 @@ public class PdfBoxTextPdf implements TextPdfPort {
                     seite.close();
                 }
             }
-            dokument.getDocumentInformation().setTitle("E-Mail");
+            dokument.getDocumentInformation().setTitle(
+                    verlustfrei ? (kopf.isEmpty() ? "Text" : kopf.getFirst()) : "E-Mail");
             dokument.save(ziel.toFile());
         } catch (IOException e) {
             throw new UncheckedIOException("Text-PDF nicht erzeugt", e);
         }
     }
 
-    /** Tabulatoren werden Leerzeichen, Steuerzeichen fallen weg, was die Schrift nicht kennt, wird «?». */
-    static String darstellbar(PDType1Font schrift, String text) {
+    private static PDFont unicodeSchrift(PDDocument dokument) throws IOException {
+        try (InputStream ein = PDDocument.class.getResourceAsStream(
+                "/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
+            if (ein == null) {
+                throw new IllegalStateException("Schrift für das Text-PDF fehlt im PDFBox-Artefakt");
+            }
+            return PDType0Font.load(dokument, ein, true);
+        }
+    }
+
+    /** Die strenge Variante lehnt nicht darstellbare Zeichen und Steuerzeichen ab. */
+    static String darstellbar(PDFont schrift, String text, boolean streng) {
         StringBuilder aus = new StringBuilder();
-        text.replace('\t', ' ').codePoints().forEach(c -> {
+        text.codePoints().forEach(c -> {
+            if (c == '\t' && !streng) {
+                aus.append(' ');
+                return;
+            }
             if (Character.isISOControl(c)) {
+                if (streng) {
+                    throw new IllegalArgumentException("Text-PDF enthält nicht darstellbare Zeichen");
+                }
                 return;
             }
             String zeichen = Character.toString(c);
@@ -106,6 +132,9 @@ public class PdfBoxTextPdf implements TextPdfPort {
                 schrift.encode(zeichen);
                 aus.append(zeichen);
             } catch (IOException | IllegalArgumentException e) {
+                if (streng) {
+                    throw new IllegalArgumentException("Text-PDF enthält nicht darstellbare Zeichen", e);
+                }
                 aus.append('?');
             }
         });
@@ -157,10 +186,10 @@ public class PdfBoxTextPdf implements TextPdfPort {
 
     /** Breite je Zeichen einer Schrift in Punkt, zwischengespeichert. */
     static final class Breiten {
-        private final PDType1Font schrift;
+        private final PDFont schrift;
         private final Map<Integer, Float> je = new HashMap<>();
 
-        Breiten(PDType1Font schrift) {
+        Breiten(PDFont schrift) {
             this.schrift = schrift;
         }
 

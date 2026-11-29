@@ -9,6 +9,6 @@ public interface TextPdfPort {
     /** Schreibt ein PDF nach {@code ziel}; nicht darstellbare Zeichen werden «?», langer Text wird gekürzt. */
     void erzeugen(List<String> kopf, String text, Path ziel);
 
-    /** Wie {@link #erzeugen}, aber ohne Kürzung des Texts; nicht darstellbare Zeichen werden ebenfalls «?». */
+    /** Ohne Kürzung oder Zeichenaustausch; nicht darstellbare Zeichen lösen eine Ausnahme aus. */
     void erzeugenUngekuerzt(List<String> kopf, String text, Path ziel);
 }

@@ -4,10 +4,7 @@ import ch.urinet.archiv.integration.application.mail.TextPdfPort;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitPdfPort;
 import jakarta.enterprise.context.ApplicationScoped;
-import org.apache.pdfbox.pdmodel.font.PDType1Font;
-import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
-import java.io.IOException;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -56,31 +53,10 @@ public class PdfBoxVollstaendigkeit implements VollstaendigkeitPdfPort {
             }
         }
         String kopf = "Vollständigkeitsbericht " + bericht.geschaeftsjahr();
-        pruefen(kopf, text);
         pdf.erzeugenUngekuerzt(List.of(kopf), text.toString(), ziel);
     }
 
     private static String jaNein(boolean wert) {
         return wert ? "ja" : "nein";
-    }
-
-    private static void pruefen(String kopf, StringBuilder text) {
-        PDType1Font schrift = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-        String inhalt = kopf + text;
-        for (int i = 0; i < inhalt.length(); ) {
-            int zeichen = inhalt.codePointAt(i);
-            i += Character.charCount(zeichen);
-            if (zeichen == '\n' || zeichen == '\r' || zeichen == '\t') {
-                continue;
-            }
-            if (Character.isISOControl(zeichen)) {
-                throw new IllegalArgumentException("Vollständigkeitsbericht enthält nicht darstellbare Zeichen");
-            }
-            try {
-                schrift.encode(Character.toString(zeichen));
-            } catch (IOException | IllegalArgumentException e) {
-                throw new IllegalArgumentException("Vollständigkeitsbericht enthält nicht darstellbare Zeichen", e);
-            }
-        }
     }
 }

@@ -29,7 +29,7 @@ class PdfBoxVollstaendigkeitTest {
     void pdfEnthaeltStatusOffeneUndBegruendeteLueckenOhneGruppeninhalt() throws Exception {
         UUID gruppe = UUID.randomUUID();
         var begruendung = new VollstaendigkeitBerichtDaten.Begruendung(
-                "Nicht angefallen", "testbenutzer", Instant.parse("2026-11-28T10:00:00Z"));
+                "Nicht angefallen: č und ł", "testbenutzer", Instant.parse("2026-11-28T10:00:00Z"));
         var bericht = bericht(List.of(
                 new VollstaendigkeitBerichtDaten.Luecke(gruppe, "2026-01", begruendung),
                 new VollstaendigkeitBerichtDaten.Luecke(null, "2026-02", null)));
@@ -42,7 +42,7 @@ class PdfBoxVollstaendigkeitTest {
             assertThat(text).contains("Vollständigkeitsbericht 2026", "Status: nicht vollständig",
                     "Quellen offen: 1", "Eingangskorb vollständig einsehbar: nein",
                     "Alle Lücken geprüft: nein", "Regel: monatlich", gruppe.toString(),
-                    "2026-01", "begründet", "Nicht angefallen", "testbenutzer", "28.11.2026 11:00:00",
+                    "2026-01", "begründet", "Nicht angefallen: č und ł", "testbenutzer", "28.11.2026 11:00:00",
                     "2026-02", "offen");
         }
     }
