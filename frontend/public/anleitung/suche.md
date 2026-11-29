@@ -27,7 +27,7 @@ Brauchen Sie alle Treffer, schalten Sie unter dem Suchfeld «Volltext» ein. Die
 
 ## Filtern
 1. Wählen Sie «Filter». Auf dem Handy klappt die Liste der Filter auf, auf breiten Bildschirmen ist sie schon offen.
-2. Legen Sie fest, was Sie brauchen: «Dokumentart», «Partner», «Belegdatum von» und «Belegdatum bis», «Betrag von (CHF)» und «Betrag bis (CHF)», «Richtung», «Status», «Tags», «Geschäftsjahr» und «Belegnummer».
+2. Legen Sie fest, was Sie brauchen: «Dokumentart», «Partner», «Belegdatum von» und «Belegdatum bis», «Status» und «Tags». Seltene Filter klappen Sie mit «Weitere Filter» auf: «Betrag von (CHF)» und «Betrag bis (CHF)», «Richtung», «Geschäftsjahr» und «Belegnummer». Ist einer davon gesetzt, bleibt der Bereich offen, und der Knopf zeigt die Zahl, zum Beispiel «Weitere Filter (1)».
 3. Wählen Sie «Suchen».
 
 Alle Filter gelten zusammen. Mehrere Tags trennen Sie mit Komma; ein Dokument muss alle tragen. Die Belegnummer im Filter muss genau stimmen. Ohne Wahl beim Status zeigt die Suche alle Dokumente ausser den verworfenen. Wie viele Filter gesetzt sind, zeigt der Knopf, zum Beispiel «Filter (2)». Mit «Filter zurücksetzen» heben Sie alle Filter auf; der Suchbegriff bleibt.

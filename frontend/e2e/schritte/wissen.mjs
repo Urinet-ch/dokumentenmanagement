@@ -51,8 +51,44 @@ Given('eine synthetische Wissensquelle für die Markierung ist verfügbar', asyn
   });
 });
 
+// Die Aktion steht im Menü «Weitere» neben «Metadaten bearbeiten» (Entscheid Fabian 29.11.2026, Spec 04, 20.1)
+export async function weitereOeffnen(seite) {
+  const weitere = seite.locator('[data-test=weitere]');
+  if ((await weitere.getAttribute('aria-expanded')) !== 'true') {
+    await weitere.click();
+  }
+  await seite.locator('#dokument-weitere').waitFor();
+}
+
 When('ich die Wissensquelle markiere', async function () {
+  await weitereOeffnen(this.seite);
   await this.seite.getByRole('button', { name: 'Als Wissensquelle verwenden', exact: true }).click();
+});
+
+Then('steht die Aktion «Als Wissensquelle verwenden» im Menü «Weitere» neben «Metadaten bearbeiten»', async function () {
+  const kopf = this.seite.locator('.kopf-aktionen');
+  await kopf.getByRole('button', { name: 'Metadaten bearbeiten', exact: true }).waitFor();
+  const weitere = kopf.getByRole('button', { name: /^Weitere/ });
+  assert.equal(await weitere.getAttribute('aria-expanded'), 'false');
+  // zugeklappt: im DOM, aber nicht sichtbar
+  const aktion = this.seite.locator('#dokument-weitere [data-test=wissensquelle-markieren]');
+  assert.equal(await aktion.count(), 1);
+  assert.equal(await aktion.isVisible(), false);
+  assert.equal(
+    await kopf.evaluate((k) => k.querySelector('[data-test=bearbeiten]')?.nextElementSibling?.classList.contains('weitere-menue')),
+    true,
+    '«Weitere» steht nicht neben «Metadaten bearbeiten»',
+  );
+  await weitere.click();
+  await this.seite.getByRole('button', { name: 'Als Wissensquelle verwenden', exact: true }).waitFor();
+  const liste = await this.seite.locator('#dokument-weitere').boundingBox();
+  const fenster = this.seite.viewportSize();
+  assert.ok(liste.x >= 0 && liste.x + liste.width <= fenster.width, `Menü ragt aus dem Fenster: ${JSON.stringify(liste)}`);
+  await this.seite.keyboard.press('Escape');
+  await aktion.waitFor({ state: 'hidden' });
+  assert.equal(await weitere.getAttribute('aria-expanded'), 'false');
+  // Escape gibt den Fokus an «Weitere» zurück
+  assert.equal(await weitere.evaluate((knopf) => knopf === document.activeElement), true);
 });
 
 Then('ist das Dokument als Wissensquelle gekennzeichnet', async function () {

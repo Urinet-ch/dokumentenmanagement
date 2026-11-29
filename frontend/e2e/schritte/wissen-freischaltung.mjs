@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import axe from 'axe-core';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 import { DOKUMENTE } from '../hilfen/suche-attrappe.mjs';
+import { weitereOeffnen } from './wissen.mjs';
 
 const DOKUMENT = `/dokument/${DOKUMENTE[0].id}`;
 const EINSTELLUNGEN = '/api/v1/mandant/einstellungen';
@@ -69,8 +70,12 @@ Then(/^zeigt die Dokumentansicht (die|keine) Aktion «Als Wissensquelle verwende
   await this.seite.locator('[data-test=status]').waitFor();
   const knopf = this.seite.getByRole('button', { name: 'Als Wissensquelle verwenden', exact: true });
   if (art === 'die') {
+    // im Menü «Weitere» (Entscheid Fabian 29.11.2026, Spec 04, 20.1)
+    await weitereOeffnen(this.seite);
     await knopf.waitFor();
   } else {
+    // auch ein zugeklapptes Menü zählt: die Aktion darf gar nicht im DOM stehen
+    assert.equal(await anzahl(this.seite.locator('[data-test=wissensquelle-markieren]')), 0, 'Aktion «Als Wissensquelle verwenden»');
     assert.equal(await anzahl(knopf), 0, 'Aktion «Als Wissensquelle verwenden»');
     assert.equal(await anzahl(this.seite.locator('app-wissen-verwendung')), 0, 'Wissensseiten in der Dokumentansicht');
   }

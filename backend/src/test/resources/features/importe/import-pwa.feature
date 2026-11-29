@@ -15,6 +15,9 @@ Funktionalität: CSV-Import in der PWA
     Wenn ich die Kontakt-Datei «kontakte.csv» mit der Kopfzeile «Organisation;Vorname;Name;PLZ;Ort;E-Mail» als Vollexport hochlade
     Dann hat das Archiv die Datei «kontakte.csv» als Multipart-Feld «datei» mit «art=kontakt» und «vollexport=true» erhalten
     Und sehe ich den Zuordnungsdialog mit «Profil «21.CRM» verwenden» ausgewählt
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und beschreibt der Info-Hinweis «Das Profil ordnet die Spalten des 21.CRM-Exports zu. Entfernen Sie ein Feld, gilt das Profil nicht mehr.» das Feld «Profil «21.CRM» verwenden»
+    Und ist der Info-Hinweis «Das Profil ordnet die Spalten des 21.CRM-Exports zu. Entfernen Sie ein Feld, gilt das Profil nicht mehr.» verborgen
     Und ist die Spalte «PLZ» dem Feld «PLZ» zugeordnet
     Wenn ich die Spalte «E-Mail» dem Feld «– nicht zuordnen –» zuordne
     Dann ist «Profil «21.CRM» verwenden» nicht mehr ausgewählt
@@ -86,7 +89,11 @@ Funktionalität: CSV-Import in der PWA
     Angenommen die Import-Schnittstelle ist eine Attrappe ohne bekannte Zuordnung
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich im Menü «Importe» wähle
-    Wenn ich eine Kontakt-Datei «gross.csv» über 5 MiB wähle
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Wenn ich das Info-Symbol zu «CSV-Datei wählen» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Höchstens 5 MiB pro Datei.»
+    Wenn ich den Info-Hinweis mit Escape schliesse
+    Und ich eine Kontakt-Datei «gross.csv» über 5 MiB wähle
     Dann sehe ich einen Fehler mit «grösser als 5 MiB»
     Und ist der Knopf «Hochladen» gesperrt
     Und hat das Archiv keinen Upload erhalten

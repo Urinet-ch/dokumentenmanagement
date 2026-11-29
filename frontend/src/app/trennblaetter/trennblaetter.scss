@@ -36,6 +36,17 @@ p {
   gap: 1rem;
 }
 
+// Kartentitel mit Info-Symbol daneben
+.titelzeile {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+
+  app-info {
+    margin-block: -0.375rem;
+  }
+}
+
 .nebentext {
   color: var(--text-gedaempft);
   font-size: 0.875rem;

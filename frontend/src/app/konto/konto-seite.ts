@@ -7,6 +7,7 @@ import { darf } from '../gemeinsam/anmeldung/rechte';
 import { kontoverwaltungEinstiege } from '../gemeinsam/anmeldung/kontoverwaltung';
 import { Farbschema, FarbschemaService } from '../gemeinsam/farbschema';
 import { ONLINE } from '../gemeinsam/online';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EinfuehrungVermerk } from '../hilfe/einfuehrung-vermerk';
@@ -22,7 +23,7 @@ import { LokaleEinstellungen } from './lokale-einstellungen';
  */
 @Component({
   selector: 'app-konto-seite',
-  imports: [MatButtonModule, RouterLink, Symbol],
+  imports: [Info, MatButtonModule, RouterLink, Symbol],
   templateUrl: './konto-seite.html',
   styleUrl: './konto-seite.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

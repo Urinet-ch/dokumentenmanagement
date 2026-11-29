@@ -13,7 +13,13 @@ Funktionalität: Jahresexport in der PWA
     Und die Export-Schnittstelle ist eine Attrappe
     Und ich bin als «<rolle>» im Mandanten «urinet» angemeldet
     Und ich im Menü «Jahresexport» wähle
-    Wenn ich das Geschäftsjahr «2025» wähle und auf «Export starten» klicke
+    # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
+    Und beschreibt der Info-Hinweis «Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.» das Feld «Geschäftsjahr»
+    Wenn ich das Info-Symbol zu «Geschäftsjahr» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.»
+    Und ragt nichts über den Bildschirm hinaus
+    Wenn ich den Info-Hinweis mit Escape schliesse
+    Und ich das Geschäftsjahr «2025» wähle und auf «Export starten» klicke
     Dann hat das Archiv die Anforderung für das Geschäftsjahr 2025 erhalten
     Und sehe ich den Export 2025 mit Status «In Arbeit»
     Und sehe ich den Export 2025 mit Status «Bereit»

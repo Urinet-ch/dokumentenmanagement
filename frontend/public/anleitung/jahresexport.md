@@ -18,6 +18,8 @@ Der Download-Link gilt 24 Stunden ab Fertigstellung. Danach steht der Export auf
 Zusätzlich meldet das Archiv einen fertigen Export per E-Mail an die Adresse, die für Meldungen des Archivs in Ihrem Mandanten eingerichtet ist. Die E-Mail enthält nur einen Link auf diese Seite und die Nummer des Exports, keine Belege. Den Stand sehen Sie auch ohne E-Mail auf dieser Seite.
 
 ## Inhalt des ZIP
+Auf der Seite klappen Sie die Übersicht unter «Inhalt des ZIP» auf. Das ZIP enthält:
+
 - `belege/`: die PDF/A-Fassung jedes archivierten Belegs des Jahres, sonst das Original. Die Dateinamen folgen dem Muster Datum, Art, Belegnummer und Partner.
 - `belegliste.csv`: eine Zeile je Beleg mit ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256 und Dateiname, zum Öffnen in Excel.
 - `pruefsummen.sha256`: die SHA-256 jeder Datei im ZIP.
