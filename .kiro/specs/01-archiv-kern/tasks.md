@@ -718,7 +718,7 @@ Probe»; Req 16.23, 16.28). Sie gehen dem ersten Lauf der Probe in 31.4 voraus.
   - Limits: alle gleichzeitig laufenden Dienste der Probe zusammen höchstens im Anteil von `api` (16.30), geprüft mit `.github/scripts/pruefe-speicherbudget.py`
   - Prüfungen: `DeployStufeTest` (nur P), `DeployHaertungTest` und `tools/pruefe_compose_konsistenz.py`: nur `restore` an einem nicht internen Netz, kein anderer Dienst daran, keine Traefik-Labels, keine Ports, keine externen Netze (`web`, `web-archiv`, Netze des Projekts `archiv`), Secrets nach 16.29; Test des Einstiegs mit synthetischen Daten lokal (MinIO, wie 5.12)
   - _Anforderungen: 15.5, 16.3, 16.23, 16.24, 16.27, 16.28, 16.29, 16.30_
-  - _Abhängig von: 31.12 (Lauf-Manifest und Index), 5.12, Entscheid in design.md «Open Points» (Prüflauf und Dokument öffnen in der Probe); Reihenfolge zu 31.2 (#757) siehe oben_
+  - _Abhängig von: 31.12 (Lauf-Manifest und Index), 5.12; Reihenfolge zu 31.2 (#757) siehe oben_
 
 - [ ] 31.14 maintenance-Workflow der Restore-Probe [Infra] [Fabian]
   - Richtwert bis 16.12.2026. Im maintenance-Repo (Cron und `workflow_dispatch` wie in 5.5, Gruppe `restic`): den jüngsten vollständigen Sicherungslauf wählen, dessen Lauf-Manifest aus der Zweitkopie lesen, jedes Chiffrat mit restic holen (auch die älteren Zuwächse der Kette über ihren Tag) und einzeln an `probe archiv <sha256>` streamen; danach `probe starten <lauf-id>`; bei jedem Fehler abbrechen, ohne `probe starten` aufzurufen (die Sammlung verfällt mit der Sammelfrist)
