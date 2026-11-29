@@ -65,26 +65,6 @@
               <button mat-button type="button" (click)="wissensquellenNeuLaden()">
                 {{ texte.wissensquelleErneutLaden }}
               </button>
-            } @else if (istWissensquelle()) {
-              <button
-                mat-stroked-button
-                type="button"
-                data-test="wissensquelle-entfernen"
-                [disabled]="wissensquelleAktionLaeuft()"
-                (click)="wissensquelleEntfernen()"
-              >
-                {{ wissensquelleAktionLaeuft() ? texte.wissensquelleAktionLaeuft : texte.wissensquelleEntfernen }}
-              </button>
-            } @else if (d.status === 'ARCHIVIERT') {
-              <button
-                mat-stroked-button
-                type="button"
-                data-test="wissensquelle-markieren"
-                [disabled]="wissensquelleAktionLaeuft()"
-                (click)="wissensquelleMarkieren()"
-              >
-                {{ wissensquelleAktionLaeuft() ? texte.wissensquelleAktionLaeuft : texte.alsWissensquelleMarkieren }}
-              </button>
             }
           }
           @if (darfBearbeiten() && !bearbeiten()) {
@@ -96,6 +76,46 @@
             >
               <app-symbol name="bearbeiten" />{{ texte.bearbeiten.knopf }}
             </button>
+          }
+          <!-- Menü «Weitere» (Entscheid Fabian 29.11.2026, Spec 04, 20.1): die Aktion zur Wissensquelle. Die Liste bleibt
+               im DOM (hidden), damit Prüfungen auf «keine Aktion» nicht an einem zugeklappten Menü vorbei gehen. -->
+          @if (darfWissensquelle() && wissensquellenLadezustand() === 'ok' && (istWissensquelle() || d.status === 'ARCHIVIERT')) {
+            <div class="weitere-menue" (focusout)="weitereVerlassen($event)" (keydown.escape)="weitereSchliessen(weitereKnopf)">
+              <button
+                #weitereKnopf
+                mat-stroked-button
+                type="button"
+                data-test="weitere"
+                [attr.aria-expanded]="weitereOffen()"
+                aria-controls="dokument-weitere"
+                (click)="weitereOffen.set(!weitereOffen())"
+              >
+                {{ texte.weitere }} {{ weitereOffen() ? '▲' : '▼' }}
+              </button>
+              <ul id="dokument-weitere" class="weitere-liste" [hidden]="!weitereOffen()">
+                <li>
+                  @if (istWissensquelle()) {
+                    <button
+                      type="button"
+                      data-test="wissensquelle-entfernen"
+                      [disabled]="wissensquelleAktionLaeuft()"
+                      (click)="wissensquelleEntfernen(); weitereSchliessen(weitereKnopf)"
+                    >
+                      {{ wissensquelleAktionLaeuft() ? texte.wissensquelleAktionLaeuft : texte.wissensquelleEntfernen }}
+                    </button>
+                  } @else {
+                    <button
+                      type="button"
+                      data-test="wissensquelle-markieren"
+                      [disabled]="wissensquelleAktionLaeuft()"
+                      (click)="wissensquelleMarkieren(); weitereSchliessen(weitereKnopf)"
+                    >
+                      {{ wissensquelleAktionLaeuft() ? texte.wissensquelleAktionLaeuft : texte.alsWissensquelleMarkieren }}
+                    </button>
+                  }
+                </li>
+              </ul>
+            </div>
           }
         </div>
       </div>
