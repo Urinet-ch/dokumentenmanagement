@@ -141,6 +141,17 @@ a app-symbol {
   letter-spacing: -0.01em;
 }
 
+// Beschriftung mit Info-Symbol daneben
+.mit-info {
+  display: flex;
+  align-items: center;
+  gap: 0.125rem;
+
+  app-info {
+    margin-block: -0.375rem;
+  }
+}
+
 .gedaempft,
 .status {
   color: var(--text-gedaempft);

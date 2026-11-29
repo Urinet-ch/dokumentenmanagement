@@ -2,6 +2,8 @@
 // Anfragen (hilfen/echtes-backend.mjs, Aufgabe 4.10) dieselben Schritte gegen das Archiv im Testmodus.
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import axe from 'axe-core';
 import { DOKUMENTE, S3_PFAD, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
@@ -217,6 +219,24 @@ Then('lässt sich die Seite nicht waagrecht scrollen', async function () {
     fenster: document.documentElement.clientWidth,
   }));
   assert.ok(breiten.inhalt <= breiten.fenster, JSON.stringify(breiten));
+});
+
+Then('ist der Partnerfilter zugänglich und ohne axe-Befund bedienbar', async function () {
+  const knopf = this.seite.getByRole('button', { name: /Nach Partner filtern.*Nur Dokumente von/ }).first();
+  await knopf.waitFor();
+  await this.seite.addScriptTag({ content: axe.source });
+  const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+  })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })));
+  assert.deepEqual(befunde, []);
+  if (process.env.SUCHE_BILDER) {
+    const breite = this.seite.viewportSize().width;
+    const schema = await this.seite.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell');
+    await this.seite.screenshot({ path: join(process.env.SUCHE_BILDER, `suche-${breite}-${schema}.png`), fullPage: true });
+  }
+  await knopf.click();
+  await filterOeffnen(this.seite);
+  await this.seite.locator('[data-test=partnerfilter]').waitFor();
 });
 
 Then(/^sehe ich die Dokumentansicht von «(.+)»$/, async function (titel) {

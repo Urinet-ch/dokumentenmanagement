@@ -208,7 +208,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
   - _Abhängig von: 27.6_
 
-- [x] 29.5 Fachliche Dubletten [Backend]
+- [ ] 29.5 Fachliche Dubletten [Backend]
   - Changesets `dublette`, `dokument_beziehung`, Spalten `hauptfassung`, `text_simhash`; `DublettenPruefung` mit
     drei Stufen und Rang der Quellen; Entscheid-Endpunkt mit allen Aktionen (A7, A9); 409 `DUBLETTE_OFFEN` beim
     Bestätigen; Sichtbarkeit nach 11.4.
@@ -221,7 +221,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 11.4, 11.6_
   - _Abhängig von: 29.5_
 
-- [x] 29.7 Hauptfassung in Auswertungen [Backend]
+- [ ] 29.7 Hauptfassung in Auswertungen [Backend]
   - `kennzahl`, `offene_posten`, `fristen`, Lückenbericht, Regel `EINDEUTIG`, Zähler der Suche und Jahresexport
     (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`) filtern `hauptfassung = true`.
   - Test: derselbe Beleg aus drei Quellen zählt einmal.

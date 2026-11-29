@@ -35,11 +35,12 @@
       <div class="karten">
         @for (eintrag of gruppe.eintraege; track eintrag.schluessel) {
           <article class="karte">
-            <h3>{{ eintrag.name }}
+            <div class="kartenkopf">
+              <h3>{{ eintrag.name }}</h3>
               @if (eintrag.beschreibung; as beschreibung) {
                 <app-info [text]="beschreibung" [zu]="eintrag.name" [kennung]="'hilfe-' + eintrag.schluessel" />
               }
-            </h3>
+            </div>
             <dl>
               <dt>{{ texte.aktuellerWert }}</dt><dd>{{ wert(eintrag.aktuellerWert) }}</dd>
               <dt>{{ texte.standard }}</dt><dd>{{ wert(eintrag.standard) }}</dd>

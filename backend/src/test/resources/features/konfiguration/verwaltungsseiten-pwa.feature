@@ -23,3 +23,31 @@ Funktionalität: Verwaltungsseiten für Dokumentarten
     Und enthält das gesendete Zusatz-Schema die Werte und Beschriftungen des Feld-Editors
     Und führt die gesendete Dokumentart das Zusatzfeld «prioritaet» als Pflichtfeld
     Und scrollt die Verwaltungsseite nicht horizontal
+
+  # Ein Bereich sichtbar statt fünf untereinander; Formathinweise hinter dem Info-Symbol (Auftrag Fabian 29.11.2026,
+  # docs/ui-vereinfachung-2911.md). Die Vorschau der Auswirkungen (7.3) bleibt im Bereich «Konfigurationsdatei» erreichbar.
+  @req-7.3
+  Szenario: Die Verwaltung zeigt einen Bereich, das Segment wechselt ihn
+    Dann zeigt die Verwaltung nur den Bereich «Dokumentarten»
+    Wenn ich in der Verwaltung den Bereich «Versionen» wähle
+    Dann zeigt die Verwaltung nur den Bereich «Versionen»
+    Wenn ich in der Verwaltung den Bereich «Konfigurationsdatei» wähle
+    Dann zeigt die Verwaltung nur den Bereich «Konfigurationsdatei»
+    Und scrollt die Verwaltungsseite nicht horizontal
+    Wenn ich in der Verwaltung den Bereich «Regeln» wähle
+    Und ich den Knopf «Neue Regel» wähle
+    Dann ist der Info-Hinweis «JSON-Objekt mit den Parametern des gewählten Regeltyps.» verborgen
+    Wenn ich das Info-Symbol zu «Parameter (JSON)» antippe
+    Dann zeigt das Info-Symbol den Hinweis «JSON-Objekt mit den Parametern des gewählten Regeltyps.»
+    Und scrollt die Verwaltungsseite nicht horizontal
+
+  # Entscheid Fabian 29.11.2026: seltene Angaben der Dokumentart unter «Weitere»; ein gesetzter Wert bleibt sichtbar
+  @req-7.3
+  Szenario: Seltene Angaben der Dokumentart stehen unter «Weitere», ein gesetzter Wert hält den Bereich offen
+    Wenn ich die Dokumentart «Rechnung» zum Bearbeiten wähle
+    Dann sind die weiteren Angaben der Dokumentart eingeklappt
+    Wenn ich unter «Weitere» das Belegnummer-Muster «^R-[0-9]+$» eingebe
+    Dann lassen sich die weiteren Angaben der Dokumentart nicht einklappen
+    Wenn ich das Belegnummer-Muster leere
+    Dann bleiben die weiteren Angaben und der Fokus auf dem Belegnummer-Muster
+    Und scrollt die Verwaltungsseite nicht horizontal

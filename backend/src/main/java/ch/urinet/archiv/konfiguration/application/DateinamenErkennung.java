@@ -1,6 +1,7 @@
 package ch.urinet.archiv.konfiguration.application;
 
 import ch.urinet.archiv.gemeinsam.domain.RegexZeitgrenze;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.DateinamenRegel;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -30,11 +31,21 @@ public class DateinamenErkennung {
         if (dateiname == null || dateiname.isBlank()) {
             return Optional.empty();
         }
-        List<DateinamenRegel> regeln = konfiguration.aktuell().dateinamenRegeln();
+        Konfiguration aktuell = konfiguration.aktuell();
+        List<DateinamenRegel> regeln = aktuell.dateinamenRegeln();
         for (DateinamenRegel regel : regeln) {
+            if (aktuell.arten().stream().noneMatch(art -> art.aktiv() && art.code().equals(regel.art()))) {
+                continue;
+            }
             Pattern muster = Pattern.compile(regel.muster(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
             List<String> gruppen = regel.felder().values().stream().distinct().toList();
-            RegexZeitgrenze.Ergebnis auswertung = RegexZeitgrenze.pruefen(muster, dateiname, zeitgrenze, gruppen);
+            RegexZeitgrenze.Ergebnis auswertung;
+            try {
+                auswertung = RegexZeitgrenze.pruefen(muster, dateiname, zeitgrenze, gruppen);
+            } catch (IllegalArgumentException e) {
+                LOG.warnf("Dateinamen-Regel %d wegen ungültiger Gruppe übersprungen", regel.nr());
+                continue;
+            }
             if (auswertung.abgebrochen()) {
                 LOG.warnf("Dateinamen-Regel %d wegen Zeitgrenze übersprungen", regel.nr());
                 continue;

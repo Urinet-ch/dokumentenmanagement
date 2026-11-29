@@ -34,6 +34,8 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 
 /** Sichtbare Dublettentreffer und deren menschliche Entscheidung (Spec 09, Requirement 11). */
@@ -63,7 +65,8 @@ public class DublettenResource {
     }
 
     @Schema(name = "DubletteAntwort")
-    public record DubletteDto(UUID id, UUID dokumentId, UUID kandidatId, DubletteStufe stufe, String regel,
+    public record DubletteDto(UUID id, UUID dokumentId, UUID kandidatId, UUID entscheidDokumentId,
+                              UUID entscheidKandidatId, DubletteStufe stufe, String regel,
                               DubletteAktion vorschlag, String hinweis) {
     }
 
@@ -87,6 +90,42 @@ public class DublettenResource {
         berechtigung.dokumentAktion(benutzer, Aktion.A5, dokumentId);
         return entscheidung.offeneFuerDokument(dokumentId).stream()
                 .map(d -> dto(d, dokumentId, benutzer)).toList();
+    }
+
+    @GET
+    @Path("/beziehungen")
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @AlleArchivRollen
+    @Operation(summary = "Sichtbare Fassungen und Anhänge eines Dokuments lesen")
+    @APIResponse(responseCode = "200", description = "Sichtbare Dokumentbeziehungen")
+    public List<DublettenRepository.Beziehung> beziehungen(@QueryParam("dokumentId") UUID dokumentId) {
+        mandant.pruefen();
+        if (dokumentId == null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        Benutzer benutzer = DokumentResource.benutzer(identitaet);
+        berechtigung.dokumentAktion(benutzer, Aktion.A5, dokumentId);
+        List<DublettenRepository.Beziehung> sichtbar = dubletten.beziehungen(dokumentId).stream()
+                .filter(b -> entscheidung.sichtbar(b.vonId(), benutzer) && entscheidung.sichtbar(b.zuId(), benutzer))
+                .toList();
+        return erreichbareBeziehungen(dokumentId, sichtbar);
+    }
+
+    static List<DublettenRepository.Beziehung> erreichbareBeziehungen(
+            UUID dokumentId, List<DublettenRepository.Beziehung> sichtbar) {
+        Set<UUID> erreicht = new HashSet<>();
+        erreicht.add(dokumentId);
+        boolean erweitert;
+        do {
+            erweitert = false;
+            for (DublettenRepository.Beziehung beziehung : sichtbar) {
+                if (erreicht.contains(beziehung.vonId()) || erreicht.contains(beziehung.zuId())) {
+                    erweitert |= erreicht.add(beziehung.vonId());
+                    erweitert |= erreicht.add(beziehung.zuId());
+                }
+            }
+        } while (erweitert);
+        return sichtbar.stream().filter(b -> erreicht.contains(b.vonId()) && erreicht.contains(b.zuId())).toList();
     }
 
     @POST
@@ -123,7 +162,7 @@ public class DublettenResource {
         boolean paarSichtbar = entscheidung.sichtbar(dublette.dokumentId(), benutzer)
                 && entscheidung.sichtbar(dublette.kandidatId(), benutzer);
         if (!paarSichtbar) {
-            return new DubletteDto(null, angefragtesDokument, null, dublette.stufe(), dublette.regel(),
+            return new DubletteDto(null, angefragtesDokument, null, null, null, dublette.stufe(), dublette.regel(),
                     null, UNSICHTBAR);
         }
         Dokument neu = dubletten.dokument(dublette.dokumentId())
@@ -131,8 +170,8 @@ public class DublettenResource {
         Dokument kandidat = dubletten.hauptfassung(dublette.kandidatId())
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         DubletteAktion vorschlag = DublettenVorschlag.ausQuellen(neu.quelle(), kandidat.quelle());
-        return new DubletteDto(dublette.id(), angefragtesDokument, gegenId, dublette.stufe(), dublette.regel(),
-                vorschlag, null);
+        return new DubletteDto(dublette.id(), angefragtesDokument, gegenId, dublette.dokumentId(),
+                dublette.kandidatId(), dublette.stufe(), dublette.regel(), vorschlag, null);
     }
 
 }
