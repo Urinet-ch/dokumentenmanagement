@@ -5,11 +5,12 @@
 
 <form class="suche" role="search" (submit)="absenden($event)" novalidate>
   <div class="suchzeile">
-    <label class="feld begriff">
-      <span class="nur-screenreader">{{ texte.begriff }}</span>
-      <span class="suchfeld">
+    <div class="feld begriff">
+      <div class="suchfeld">
         <app-symbol name="suche" />
+        <label class="nur-screenreader" for="suchbegriff">{{ texte.begriff }}</label>
         <input
+          id="suchbegriff"
           type="search"
           name="q"
           maxlength="200"
@@ -19,9 +20,9 @@
           (input)="setzen('q', wert($event))"
           aria-describedby="begriff-hinweis"
         />
-      </span>
-      <small id="begriff-hinweis">{{ texte.begriffHinweis }}</small>
-    </label>
+        <app-info [text]="texte.begriffHinweis" [zu]="texte.begriff" kennung="begriff-hinweis" />
+      </div>
+    </div>
     <button mat-flat-button type="submit" [disabled]="laeuft()">{{ texte.suchen }}</button>
   </div>
 
@@ -37,7 +38,7 @@
         />
         <span>{{ texte.volltext }}</span>
       </label>
-      <small id="volltext-hinweis">{{ texte.volltextHinweis }}</small>
+      <app-info [text]="texte.volltextHinweis" [zu]="texte.volltext" kennung="volltext-hinweis" />
     </div>
   }
 </form>
@@ -163,9 +164,13 @@
         </select>
       </label>
 
-      <label class="feld">
-        <span>{{ texte.tags }}</span>
+      <div class="feld">
+        <span class="mit-info">
+          <label for="filter-tags">{{ texte.tags }}</label>
+          <app-info [text]="texte.tagsHinweis" [zu]="texte.tags" kennung="tags-hinweis" />
+        </span>
         <input
+          id="filter-tags"
           type="text"
           name="tags"
           autocomplete="off"
@@ -173,8 +178,7 @@
           [value]="filter().tags"
           (input)="setzen('tags', wert($event))"
         />
-        <small id="tags-hinweis">{{ texte.tagsHinweis }}</small>
-      </label>
+      </div>
 
       <label class="feld">
         <span>{{ texte.geschaeftsjahr }}</span>
@@ -189,9 +193,13 @@
         />
       </label>
 
-      <label class="feld">
-        <span>{{ texte.belegnummer }}</span>
+      <div class="feld">
+        <span class="mit-info">
+          <label for="filter-belegnummer">{{ texte.belegnummer }}</label>
+          <app-info [text]="texte.belegnummerHinweis" [zu]="texte.belegnummer" kennung="belegnummer-hinweis" />
+        </span>
         <input
+          id="filter-belegnummer"
           type="text"
           name="belegnummer"
           maxlength="50"
@@ -200,8 +208,7 @@
           [value]="filter().belegnummer"
           (input)="setzen('belegnummer', wert($event))"
         />
-        <small id="belegnummer-hinweis">{{ texte.belegnummerHinweis }}</small>
-      </label>
+      </div>
 
       @if (filter().q.trim()) {
         <label class="feld">

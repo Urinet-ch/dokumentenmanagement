@@ -79,6 +79,39 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Dann sehe ich genau die Treffer «Rechnung Vereinsfest Seedorf, Rechnung Druckerei»
     Und lässt sich die Seite nicht waagrecht scrollen
 
+  # Hilfetexte stehen hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md): verborgen, bis
+  # das Symbol den Fokus hat, überfahren oder angetippt wird; das Feld bleibt mit dem Text beschrieben
+  @req-14.2 @req-14.7
+  Szenario: Die Hinweise zu Suchfeld und Filtern erscheinen über das Info-Symbol
+    Angenommen ich bin als «treuhaender» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Dann ist der Info-Hinweis «Mehrere durch Komma trennen; alle müssen passen.» verborgen
+    Und beschreibt der Info-Hinweis «Mehrere durch Komma trennen; alle müssen passen.» das Feld «Tags»
+    Und beschreibt der Info-Hinweis «Exakt, z. B. 2026-003.» das Feld «Belegnummer»
+    Und beschreibt der Info-Hinweis «Sucht in Volltext, Titel, Partner und Tags.» das Feld «Suchbegriff»
+    Wenn ich das Info-Symbol zu «Tags» mit der Tastatur ansteuere
+    Dann zeigt das Info-Symbol den Hinweis «Mehrere durch Komma trennen; alle müssen passen.»
+    Wenn ich den Info-Hinweis mit Escape schliesse
+    Dann ist der Info-Hinweis «Mehrere durch Komma trennen; alle müssen passen.» verborgen
+    Wenn ich das Info-Symbol zu «Belegnummer» mit der Maus überfahre
+    Dann zeigt das Info-Symbol den Hinweis «Exakt, z. B. 2026-003.»
+    Wenn ich nach «Seedorf» suche
+    Und ich das Info-Symbol zu «Volltext» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Aus: die besten Treffer nach Wortlaut und Bedeutung. Ein: alle Treffer im Volltext, mit Gesamtzahl und Blättern.»
+    Wenn ich neben den Info-Hinweis tippe
+    Dann ist der Info-Hinweis «Aus: die besten Treffer nach Wortlaut und Bedeutung. Ein: alle Treffer im Volltext, mit Gesamtzahl und Blättern.» verborgen
+
+  @req-14.2
+  Szenario: Auf dem Handy öffnet das Tippen den Hinweis, und er bleibt im Fenster
+    Angenommen das Browserfenster ist 375 Pixel breit
+    Und ich bin als «treuhaender» im Mandanten «urinet» angemeldet
+    Und ich die Suche über das Menü öffne
+    Wenn ich das Info-Symbol zu «Suchbegriff» antippe
+    Dann zeigt das Info-Symbol den Hinweis «Sucht in Volltext, Titel, Partner und Tags.»
+    Und lässt sich die Seite nicht waagrecht scrollen
+    Wenn ich das Info-Symbol zu «Suchbegriff» antippe
+    Dann ist der Info-Hinweis «Sucht in Volltext, Titel, Partner und Tags.» verborgen
+
   @req-14.6
   Szenario: Ein Treffer öffnet die Dokumentansicht mit Vorschau und Download über eine vorsignierte Adresse
     Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet

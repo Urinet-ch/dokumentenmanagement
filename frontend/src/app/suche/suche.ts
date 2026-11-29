@@ -31,6 +31,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { AnzeigeTitel, TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { SucheZustand } from './suche-zustand';
@@ -54,7 +55,7 @@ const STATI = [
  */
 @Component({
   selector: 'app-suche',
-  imports: [MatButtonModule, MatProgressBarModule, RouterLink, Symbol, TitelAnzeige],
+  imports: [Info, MatButtonModule, MatProgressBarModule, RouterLink, Symbol, TitelAnzeige],
   templateUrl: './suche.html',
   styleUrl: './suche.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
