@@ -57,6 +57,16 @@ dd {
   margin-bottom: 1rem;
 }
 
+.suche .mit-info {
+  display: flex;
+  align-items: center;
+  gap: .125rem;
+
+  app-info {
+    margin-block: -.375rem;
+  }
+}
+
 .knoepfe {
   display: flex;
   flex-wrap: wrap;

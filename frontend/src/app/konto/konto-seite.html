@@ -76,8 +76,10 @@
   }
 
   <section class="karte" aria-labelledby="konto-darstellung" data-test="konto-darstellung">
-    <h2 id="konto-darstellung">{{ texte.darstellung.titel }}</h2>
-    <p class="nebentext">{{ texte.darstellung.hinweis }}</p>
+    <div class="titelzeile">
+      <h2 id="konto-darstellung">{{ texte.darstellung.titel }}</h2>
+      <app-info [text]="texte.darstellung.hinweis" [zu]="texte.darstellung.titel" />
+    </div>
     <div class="segment" role="group" [attr.aria-label]="texte.darstellung.gruppe">
       @for (schema of farbschemata; track schema.wert) {
         <button
@@ -92,8 +94,10 @@
 
   @if (mitRolle()) {
     <section class="karte" aria-labelledby="konto-hilfe" data-test="konto-hilfe">
-      <h2 id="konto-hilfe">{{ texte.hilfe.titel }}</h2>
-      <p class="nebentext">{{ texte.hilfe.hinweis }}</p>
+      <div class="titelzeile">
+        <h2 id="konto-hilfe">{{ texte.hilfe.titel }}</h2>
+        <app-info [text]="texte.hilfe.hinweis" [zu]="texte.hilfe.titel" />
+      </div>
       <div class="aktionen">
         <a mat-stroked-button routerLink="/" [queryParams]="{ einfuehrung: '' }" (click)="vermerk.neuBeginnen()">{{ erneutText }}</a>
         <a routerLink="/hilfe">{{ texte.hilfe.anleitung }}</a>

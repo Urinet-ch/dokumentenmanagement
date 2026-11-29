@@ -989,6 +989,8 @@ export const TEXTE = {
     },
     aufbewahrung: 'Aufbewahrung',
     wissensquelleKennzeichen: 'Wissensquelle',
+    /** Menü neben «Metadaten bearbeiten» (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere',
     alsWissensquelleMarkieren: 'Als Wissensquelle verwenden',
     wissensquelleEntfernen: 'Wissensquelle entfernen',
     wissensquelleWirdGeladen: 'Wissensquellenstatus wird geladen …',

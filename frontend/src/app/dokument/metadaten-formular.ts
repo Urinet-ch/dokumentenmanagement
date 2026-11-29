@@ -30,6 +30,7 @@ import {
 import { Dokument, Dokumentart, Kontakt } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { anzeigeTitel } from '../gemeinsam/anzeige-titel';
+import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { fehlerAus } from '../eingangskorb/entwurf';
 import {
@@ -84,7 +85,7 @@ const TYPEN: Partial<Record<TextFeld, Eingabe['typ']>> = {
  */
 @Component({
   selector: 'app-metadaten-formular',
-  imports: [MatButtonModule, NgTemplateOutlet, Listenfeld, KlassifikationenFormular],
+  imports: [Info, MatButtonModule, NgTemplateOutlet, Listenfeld, KlassifikationenFormular],
   templateUrl: './metadaten-formular.html',
   styleUrl: './metadaten-formular.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
