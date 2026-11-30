@@ -79,6 +79,12 @@ public class DateinamenErkennung {
         return Optional.empty();
     }
 
+    int cacheGroesse() {
+        synchronized (musterCache) {
+            return musterCache.size();
+        }
+    }
+
     private static Optional<KompiliertesMuster> kompilieren(DateinamenRegel regel) {
         try {
             Pattern pattern = Pattern.compile(regel.muster(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
