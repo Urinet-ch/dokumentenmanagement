@@ -2291,6 +2291,7 @@ export const TEXTE = {
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
       quellen: 'Quellen',
+      vollstaendigkeit: 'Vollständigkeit',
       probleme: 'Wenn etwas nicht klappt',
     } as Record<string, string>,
     laedt: 'Die Anleitung wird geladen …',
