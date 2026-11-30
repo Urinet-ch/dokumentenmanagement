@@ -147,7 +147,9 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3, 4.4, 4.5, 6.4_
   - _Abhängig von: 27.5, 28.7_
 
-- [ ] 28.9 Lebenszyklus Stapel-Original [Backend]
+- [x] 28.9 Lebenszyklus Stapel-Original [Backend]
+  - Umgesetzt in #827; Auslösung durch 28.8 offen bis #813 (Aufrufpunkt `StapelAbschlussAusloesen.stapelGetrennt`
+    nach dem Status `GETRENNT`; die Auslösung über die Statuswechsel der Dokumente besteht).
   - `StapelAbschluss`: Kopie nach `archiv/`, Prüfsummenvergleich, Sperre nach 5.4, Manifest und Prüflauf; bei «alle
     verworfen» Löschen mit Protokoll.
   - Test mit MinIO (Object Lock): archiviertes Stapel-Original nicht löschbar, Manifest enthält es.
