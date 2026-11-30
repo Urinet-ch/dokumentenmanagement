@@ -421,6 +421,8 @@ Korrespondenz ohne Anhang ist optional.
   Nach dem letzten Fehlversuch reiht der Fehler-Hook idempotent einen Folgeauftrag ein und alarmiert den Inhaber;
   ein ersetzter `FEHLER`-Auftrag bleibt erhalten, sperrt aber nicht mehr selbst. Der Folgeauftrag sperrt bis zu
   seinem erfolgreichen Abschluss; ein gescheiterter Alarm wird über die Nachbearbeitung erneut versucht.
+  Changeset 046 reiht für bereits vor diesem Release endgültig gescheiterte Vergleiche ohne Folgeauftrag ebenfalls
+  einen Folgeauftrag ein; diese bleiben beim Rückwechsel erhalten.
   Für unbestätigte Dokumente ergänzen KI-Vorschläge fehlende Art, Belegnummer, Datum, Betrag und Währung;
   bestätigte Werte haben Vorrang. Der Partner wird nur über den bestehenden Kontaktabgleich verglichen.
   - `GET /api/v1/dubletten?dokumentId=…` liefert bei sichtbaren Paaren zusätzlich `entscheidDokumentId` und
