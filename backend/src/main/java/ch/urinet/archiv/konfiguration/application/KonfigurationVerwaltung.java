@@ -187,7 +187,8 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
         return new Konfiguration(version, new Konfiguration.Einstellungen(werte.geschaeftsjahresende().wert(),
                 new Kennungen(werte.uid().isBlank() ? null : werte.uid(), werte.ibans()),
                 bisher == null ? null : bisher.branding(), bisher == null ? null : bisher.chat(),
-                bisher == null ? null : bisher.webseitenChat(), bisher == null ? null : bisher.wissen()),
+                bisher == null ? null : bisher.webseitenChat(), bisher == null ? null : bisher.wissen(),
+                bisher == null ? null : bisher.stapel()),
                 dokumentarten.alle().stream()
                 .map(this::art).toList(), klassifikationen.alle(), regeln.alle(), kiTexteRepository.lesen(),
                 dateinamenRegeln == null ? List.of() : dateinamenRegeln.alle());

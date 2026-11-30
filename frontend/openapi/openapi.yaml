@@ -1740,6 +1740,8 @@ components:
           $ref: "#/components/schemas/WebseitenChatEinstellungen"
         wissen:
           $ref: "#/components/schemas/WissenEinstellungen1"
+        stapel:
+          $ref: "#/components/schemas/StapelEinstellungen"
     EinstellungenBetrieb:
       type: object
       properties:
@@ -1822,6 +1824,10 @@ components:
         maximum:
           type: integer
           format: int32
+        minimumDezimal:
+          type: number
+        maximumDezimal:
+          type: number
         formregel:
           type: string
         standard: {}
@@ -2125,6 +2131,7 @@ components:
       - CHAT
       - WEBSEITEN_CHAT
       - WISSEN
+      - STAPEL
     ImportHerkunft:
       type: object
       properties:
@@ -3632,6 +3639,11 @@ components:
           type: string
         frage:
           type: string
+    StapelEinstellungen:
+      type: object
+      properties:
+        leerSchwelleProzent:
+          type: number
     StatusAnsicht:
       type: object
       properties:
@@ -3848,6 +3860,7 @@ components:
       - FARBE
       - GANZZAHL
       - WOCHENTAG
+      - DEZIMALZAHL
     UUID:
       type: string
       format: uuid

@@ -20,6 +20,8 @@ export interface EinstellungskatalogEintrag {
     einheit?: string;
     minimum?: number;
     maximum?: number;
+    minimumDezimal?: number;
+    maximumDezimal?: number;
     formregel?: string;
     standard?: any | null;
     aktuellerWert?: any | null;
