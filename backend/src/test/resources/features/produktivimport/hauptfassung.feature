@@ -44,3 +44,22 @@ Funktionalität: Hauptfassungen in Auswertungen
       | NEBEN         | QUITTUNG | Sichtbare Anlage    | Eschenanmerkung      | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
     Und die Chat-Dokumente «NEBEN» sind Fassungen von «HAUPT»
     Dann findet «mitarbeiter-urinet» im Volltext zu «Eschenanmerkung» genau den Treffer «NEBEN»
+
+  Szenario: Filter ohne Suchbegriff zeigen eine sichtbare Nebenfassung bei unsichtbarer Hauptfassung
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und im Mandanten «urinet» liegen diese Suchdokumente:
+      | name   | art      | titel               | text              | datum      | vertraulichkeit | bestaetigt | erfasser       | status     |
+      | HAUPT  | QUITTUNG | Vertraulicher Beleg | Anderer Text      | 2076-01-01 | INTERN          | ja         | inhaber-urinet | ARCHIVIERT |
+      | NEBEN  | QUITTUNG | Sichtbare Anlage    | Synthetischer Text | 2076-01-02 | NORMAL         | ja         | inhaber-urinet | ARCHIVIERT |
+      | NEBEN2 | QUITTUNG | Weitere Anlage      | Synthetischer Text | 2076-01-03 | NORMAL         | ja         | inhaber-urinet | ARCHIVIERT |
+    Und die Suchdokumente «NEBEN» sind Fassungen von «HAUPT»
+    Und die Suchdokumente «NEBEN2» sind Fassungen von «NEBEN»
+    Wenn «mitarbeiter-urinet» sucht mit:
+      | geschaeftsjahr | 2076 |
+    Dann ist die Gesamtzahl 1
+    Und lauten die Treffer der Reihe nach «NEBEN2»
+    Und die Treffer enthalten «HAUPT» nicht
+    Wenn «inhaber-urinet» sucht mit:
+      | geschaeftsjahr | 2076 |
+    Dann ist die Gesamtzahl 1
+    Und lauten die Treffer der Reihe nach «HAUPT»

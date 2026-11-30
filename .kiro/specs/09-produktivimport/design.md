@@ -434,6 +434,8 @@ Korrespondenz ohne Anhang ist optional.
   mehrere Fassungen, bevorzugt der Volltext bei gleichem Belegnummerntreffer die Hauptfassung. Die Hybridsuche führt
   Volltext und Vektortreffer je Familie zusammen; eine Fundstelle wird nur für die tatsächlich angezeigte Fassung
   ausgegeben.
+- Ohne Suchbegriff zeigt die gefilterte Suche weiterhin die sichtbare Hauptfassung; ist diese nicht sichtbar, fasst sie
+  die passenden sichtbaren Nebenfassungen je Familie zusammen. Auch Facetten zählen diese Familien nur einmal.
 - Der Jahresexport ordnet archivierte Dateien ihrem eigenen Geschäftsjahr zu; fehlt es bei einer Nebenfassung, gilt das
   Jahr der sichtbaren archivierten Hauptfassung. Ist diese nicht archiviert, nicht bestätigt oder einem anderen Jahr
   zugeordnet, liegt die archivierte Nebenfassung unter `beilagen/zuordnung-offen/`, ohne ID der Hauptfassung und ohne
