@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <!-- Auch vor diesem Release bereits nachbearbeitete Fehler dürfen nicht dauerhaft sperren. -->
+    <changeSet id="046-dublettenpruefung-nachholen" author="archiv">
+        <sql>
+            insert into auftrag (mandant, typ, nutzlast)
+            select a.mandant, a.typ,
+                   jsonb_build_object('dokumentId', a.nutzlast -&gt; 'dokumentId', 'vorgaenger', a.id)
+            from auftrag a
+            where a.typ = 'DUBLETTEN_PRUEFUNG' and a.status = 'FEHLER'
+              and a.nutzlast -&gt;&gt; 'dokumentId' ~*
+                  '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              and not exists (
+                  select 1 from auftrag folge
+                  where folge.mandant = a.mandant and folge.typ = a.typ
+                    and folge.nutzlast -&gt;&gt; 'dokumentId' = a.nutzlast -&gt;&gt; 'dokumentId'
+                    and folge.nutzlast -&gt;&gt; 'vorgaenger' = cast(a.id as text)
+              );
+        </sql>
+        <!-- Folgeaufträge bleiben auch beim Rückwechsel erhalten. -->
+        <rollback><sql>select 1</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

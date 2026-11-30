@@ -12,6 +12,8 @@ import java.util.regex.Pattern;
  */
 public record Befund(Quelle quelle, String gegenstand, String status, Instant erstmals) {
 
+    public static final String DUBLETTENPRUEFUNG_FEHLER = "DUBLETTENPRUEFUNG_FEHLER";
+
     private static final Pattern GEGENSTAND = Pattern.compile("[A-Za-z0-9-]{1,64}");
     private static final Pattern STATUS = Pattern.compile("[A-Z_]{1,40}");
 

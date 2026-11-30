@@ -109,12 +109,7 @@ public class DokumentBestaetigen {
         if (dokument.status() != DokumentStatus.EINGANGSKORB) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
-        if (dubletten.sichereDubletteOffen(id)) {
-            throw new FachFehler(Fehlercode.DUBLETTE_OFFEN);
-        }
-        if (dubletten.pruefungAusstehend(id, aufloesung.pruefen().wert())) {
-            throw new FachFehler(Fehlercode.DUBLETTE_PRUEFUNG_AUSSTEHEND);
-        }
+        dublettenPruefen(id, aufloesung.pruefen().wert());
         Stand stand = status.stand(id, false).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (b.art() == null) {
             throw new PflichtfelderFehlen(List.of("art"));
@@ -183,6 +178,16 @@ public class DokumentBestaetigen {
                 b.waehrung(), b.faelligkeit(), b.qrReferenz(), vertraulichkeit, b.tags())));
         auftraege.einreihen(ARCHIVIEREN, new Nutzlast(Map.of(NUTZLAST_DOKUMENT, id)));
         return erwarteteVersion + 1;
+    }
+
+    void dublettenPruefen(UUID id, String mandant) {
+        // READ COMMITTED: Erst den abgeschlossenen Auftrag sehen, danach die von ihm gespeicherten Treffer.
+        if (dubletten.pruefungAusstehend(id, mandant)) {
+            throw new FachFehler(Fehlercode.DUBLETTE_PRUEFUNG_AUSSTEHEND);
+        }
+        if (dubletten.sichereDubletteOffen(id)) {
+            throw new FachFehler(Fehlercode.DUBLETTE_OFFEN);
+        }
     }
 
     /** Unbekannte oder inaktive Art: 400, weil die Oberfläche nur aktive Arten anbietet. */
