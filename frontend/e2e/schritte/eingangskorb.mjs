@@ -161,6 +161,42 @@ When(
   },
 );
 
+Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis barrierefrei$/, async function (titel) {
+  const karte = eintrag(this, titel);
+  const feld = karte.getByLabel('Partner suchen', { exact: true });
+  const info = karte.getByRole('button', { name: 'Hinweis zu «Partner suchen»', exact: true });
+  const kennungen = (await feld.getAttribute('aria-describedby')).split(' ');
+  assert.equal(kennungen.length, 2);
+  assert.match(await karte.locator(`[id="${kennungen[1]}"]`).innerText(), /Papeterie Muster AG/);
+  const blase = karte.locator(`[id="${kennungen[0]}"]`);
+  assert.equal(await blase.isVisible(), false);
+  await info.click();
+  assert.equal(await blase.innerText(), 'Mindestens 2 Zeichen; höchstens 20 Treffer.');
+  await this.seite.addScriptTag({ content: axe.source });
+  const bildordner = process.env.EINGANGSKORB_BILDER;
+  if (bildordner) await mkdir(bildordner, { recursive: true });
+  for (const breite of [375, 1280]) {
+    await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+    for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
+      await this.seite.emulateMedia({ colorScheme: farbschema });
+      if (!(await blase.isVisible())) {
+        await feld.focus();
+        await info.focus();
+      }
+      assert.equal(await blase.isVisible(), true);
+      const befunde = await this.seite.evaluate(async () =>
+        (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
+          id, targets: nodes.map((node) => node.target),
+        })),
+      );
+      assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+      if (bildordner) {
+        await this.seite.screenshot({ path: join(bildordner, `partnersuche-${breite}-${schema}.png`), fullPage: true });
+      }
+    }
+  }
+});
+
 When(
   /^ich beim Eintrag «([^»]+)» «([^»]+)» mit der Tastatur wähle$/,
   async function (titel, knopf) {

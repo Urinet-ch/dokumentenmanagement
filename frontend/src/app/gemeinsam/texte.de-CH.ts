@@ -1515,7 +1515,7 @@ export const TEXTE = {
   /** Seite «Export» (Spec 02, Aufgabe 6.5; Req 7.1, 7.2, 7.5): nur Inhaber und Treuhänder. */
   export: {
     titel: 'Jahresexport',
-    einleitung: 'ZIP fürs Geschäftsjahr. Meldung per E-Mail; Download 24 Stunden ab Fertigstellung.',
+    einleitung: 'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Nach der Fertigstellung erhalten Sie eine E-Mail; der Download ist 24 Stunden lang verfügbar.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',

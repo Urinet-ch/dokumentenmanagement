@@ -40,6 +40,7 @@ import {
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { httpFehlerText } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
@@ -98,6 +99,7 @@ const IM_FORMULAR: Record<string, string> = {
     Listenfeld,
     KlassifikationenFormular,
     DublettenVergleich,
+    Info,
     Symbol,
   ],
   templateUrl: './eingangskorb-karte.html',

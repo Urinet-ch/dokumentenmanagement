@@ -885,6 +885,23 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       return anfrage;
     }
 
+    it('zeigt den Suchhinweis im Info-Symbol und den erkannten Partner weiterhin sichtbar', async () => {
+      await zeigen(dokument({ vorschlag: { partnerName: 'Muster AG' } }));
+      await klicken(T.aendern);
+      const feld = element.querySelector<HTMLInputElement>('[data-test=partner-suche]')!;
+      expect(feld.getAttribute('aria-describedby')).toBe('d1-partner-hinweis d1-partner-vorschlag');
+      const vorschlag = element.querySelector<HTMLElement>('#d1-partner-vorschlag')!;
+      expect(vorschlag.textContent).toContain(T.partnerVorschlag('Muster AG'));
+      const info = element.querySelector('app-info')!;
+      expect(info.closest('label')).toBeNull();
+      const blase = info.querySelector<HTMLElement>('#d1-partner-hinweis')!;
+      expect(blase.textContent).toBe(T.partnerSuchenHinweis);
+      expect(blase.classList.contains('offen')).toBe(false);
+      info.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+      expect(blase.classList.contains('offen')).toBe(true);
+    });
+
     it('zeigt nach Wählen und Entfernen keine Antwort eines noch laufenden Abrufs (wie Review #107)', async () => {
       await oeffnen();
       vi.useFakeTimers();
