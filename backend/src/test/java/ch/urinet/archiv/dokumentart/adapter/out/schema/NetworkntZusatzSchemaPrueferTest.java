@@ -814,6 +814,26 @@ class NetworkntZusatzSchemaPrueferTest {
                 "{\"type\":\"object\",\"title\":\"" + feld + "\"}")).isTrue();
     }
 
+    @Test
+    void reservierteFeldpruefungVerwendetJeweilsDieGesamteApiOderSeedFrist() {
+        String muster = java.util.stream.IntStream.range(0, 60)
+                .mapToObj(i -> "\"^unbekannt" + i + "$\":{}")
+                .collect(java.util.stream.Collectors.joining(","));
+        String schema = "{\"type\":\"object\",\"patternProperties\":{" + muster + "}}";
+
+        TestUhr apiUhr = new TestUhr();
+        apiUhr.schritt(Duration.ofMillis(1));
+        var apiPruefer = new NetworkntZusatzSchemaPruefer(
+                GRENZE, SEED_GRENZE, () -> Uhren.eine(apiUhr));
+        assertThat(apiPruefer.reservierteFelderGueltig(schema)).isFalse();
+
+        TestUhr seedUhr = new TestUhr();
+        seedUhr.schritt(Duration.ofMillis(1));
+        var seedPruefer = new NetworkntZusatzSchemaPruefer(
+                GRENZE, SEED_GRENZE, () -> Uhren.eine(seedUhr));
+        assertThat(seedPruefer.seedReservierteFelderGueltig(schema)).isTrue();
+    }
+
     private static String musterSchema(String muster) {
         return "{\"type\":\"object\",\"properties\":{\"x\":{\"type\":\"string\",\"pattern\":\"" + muster + "\"}}}";
     }

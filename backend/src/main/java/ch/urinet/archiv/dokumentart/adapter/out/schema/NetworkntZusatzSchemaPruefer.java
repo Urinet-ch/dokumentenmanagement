@@ -424,6 +424,15 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
 
     @Override
     public boolean reservierteFelderGueltig(String schemaJson) {
+        return mitFrist(zeitgrenzeNanos, () -> reservierteFelderGueltigInner(schemaJson));
+    }
+
+    @Override
+    public boolean seedReservierteFelderGueltig(String schemaJson) {
+        return mitFrist(seedZeitgrenzeNanos, () -> reservierteFelderGueltigInner(schemaJson));
+    }
+
+    private boolean reservierteFelderGueltigInner(String schemaJson) {
         try {
             JsonNode schema = StrengesJson.lesen(schemaJson);
             if (schema == null || !schema.isObject()) {
@@ -526,14 +535,14 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
     }
 
     /** Trifft ein Schlüssel von patternProperties eines der reservierten Felder (oder ist er kein gültiges Muster)? */
-    private static boolean patternProperties(JsonNode muster) {
+    private boolean patternProperties(JsonNode muster) {
         if (!muster.isObject()) {
             return !muster.isMissingNode();
         }
         for (Iterator<String> it = muster.fieldNames(); it.hasNext(); ) {
             try {
-                Pattern p = Pattern.compile(it.next());
-                if (p.matcher("zugriff").find() || p.matcher("veroeffentlicht").find()) {
+                RegularExpression p = muster(it.next());
+                if (p.matches("zugriff") || p.matches("veroeffentlicht")) {
                     return true;
                 }
             } catch (PatternSyntaxException e) {
