@@ -96,6 +96,8 @@ class KonfigurationMigrationSeedTest {
             }
             verbindung.commit();
 
+            assertThat(wert(befehl, "select wer from konfiguration_version order by version desc limit 1"))
+                    .isEqualTo("system:migration:156-lohn-dateinamen-regel-periode");
             Konfiguration migriert = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc limit 1"));
             Konfiguration.KiTexte live = new Konfiguration.KiTexte(wert(befehl, "select rolle from ki_texte"),

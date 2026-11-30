@@ -215,6 +215,11 @@ class JsonKonfigurationsdateiCodecTest {
             }
 
             @Override
+            public boolean seedReservierteFelderGueltig(String schemaJson) {
+                return true;
+            }
+
+            @Override
             public boolean datumsfeldGueltig(String schemaJson, String feld) {
                 return true;
             }

@@ -100,6 +100,22 @@ public class ExportSchritte {
             TestAblage.loeschen(b.mandant(), "archiv/" + b.jahr() + "/" + b.id() + "/", k -> true);
         }
         for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
+            try (Connection verbindung = datenbank.get().getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (Statement befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                    try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + schema(e.getKey())
+                            + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                        loeschen.setArray(1, verbindung.createArrayOf("uuid", e.getValue().toArray()));
+                        loeschen.setArray(2, verbindung.createArrayOf("uuid", e.getValue().toArray()));
+                        loeschen.executeUpdate();
+                    }
+                    verbindung.commit();
+                } catch (SQLException fehler) {
+                    verbindung.rollback();
+                    throw fehler;
+                }
+            }
             Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
         }
         for (String[] m : manifeste) {
@@ -169,6 +185,34 @@ public class ExportSchritte {
     public void belegMarkieren(String name) throws SQLException {
         Beleg beleg = belege.get(name);
         Testdokumente.alsWissensquelleMarkieren(datenbank.get(), beleg.mandant(), beleg.id());
+    }
+
+    @Angenommen("«{word}» ist die unbestätigte Hauptfassung von «{word}» mit Geschäftsjahr {int}")
+    public void hauptfassungImEingang(String neu, String alt, int jahr) throws SQLException {
+        Beleg haupt = belege.get(neu);
+        Beleg fassung = belege.get(alt);
+        String s = schema(haupt.mandant());
+        ausfuehren("update " + s + ".dokument set hauptfassung = false where id = ?", fassung.id());
+        ausfuehren("update " + s + ".dokument set bestaetigt = null, geschaeftsjahr = ? where id = ?",
+                jahr == 0 ? null : jahr, haupt.id());
+        ausfuehren("insert into " + s + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                        + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
+                UUID.randomUUID(), fassung.id(), haupt.id());
+    }
+
+    @Dann("das ZIP verrät nichts über das Dokument «{word}»")
+    public void dokumentNichtImZip(String name) throws Exception {
+        String id = belege.get(name).id().toString();
+        for (Map.Entry<String, byte[]> datei : zip().entrySet()) {
+            assertThat(datei.getKey()).doesNotContain(id);
+            assertThat(new String(datei.getValue(), StandardCharsets.UTF_8)).doesNotContain(id);
+        }
+    }
+
+    @Dann("die Belegliste enthält das Dokument «{word}» nicht")
+    public void dokumentNichtInBelegliste(String name) throws Exception {
+        assertThat(new String(zip().get("belegliste.csv"), StandardCharsets.UTF_8))
+                .doesNotContain(belege.get(name).id().toString());
     }
 
     @Angenommen("im Mandanten «{word}» liegen die Manifeste vom {word} und vom {word} mit Zeitstempel «{word}»")
