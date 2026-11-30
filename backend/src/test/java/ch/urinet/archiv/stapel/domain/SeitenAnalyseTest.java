@@ -1,6 +1,8 @@
 package ch.urinet.archiv.stapel.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 
@@ -8,6 +10,21 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SeitenAnalyseTest {
+    @ParameterizedTest
+    @CsvSource({
+            "0, LEER, false",
+            "0.001, LEER, true",
+            "0.005, INHALT, false"
+    })
+    void markiertMessbareSeitenUnterDerLeerschwelleAlsKnappLeer(String anteil, AnalysierteSeite.Typ typ,
+                                                                boolean knappLeer) {
+        AnalysierteSeite seite = SeitenAnalyse.einstufen(1, null, new BigDecimal(anteil),
+                new BigDecimal("0.005"));
+
+        assertThat(seite.typ()).isEqualTo(typ);
+        assertThat(seite.knappLeer()).isEqualTo(knappLeer);
+    }
+
     @Test
     void schwelleGiltStriktUndIstJeMandantVorgegeben() {
         BigDecimal anteil = new BigDecimal("0.005");
