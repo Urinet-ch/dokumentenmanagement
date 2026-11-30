@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Korrigiert Regel 3, ohne bestehende oder angepasste Konfigurationen zu überschreiben. -->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="156-lohn-dateinamen-regel-periode" author="archiv">
+        <sql splitStatements="false"><![CDATA[
+            with aktuelle_konfiguration as (
+                select version, inhalt
+                from konfiguration_version
+                order by version desc
+                limit 1
+            ), aktualisierte_regel as (
+                update dateinamen_regel
+                set muster = '^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$'
+                where current_schema() = 'm_urinet'
+                    and nr = 3
+                    and muster = '^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$'
+                    and exists (
+                        select 1
+                        from aktuelle_konfiguration,
+                            jsonb_array_elements(aktuelle_konfiguration.inhalt->'dateinamenRegeln') as regel
+                        where regel->>'nr' = '3'
+                            and regel->>'muster' =
+                                '^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$'
+                    )
+                returning nr
+            ), neue_konfiguration as (
+                select aktuell.version + 1 as version,
+                    aktuell.inhalt || jsonb_build_object(
+                        'version', aktuell.version + 1,
+                        'dateinamenRegeln',
+                        (
+                            select jsonb_agg(
+                                case
+                                    when regel->>'nr' = '3' and regel->>'muster' =
+                                        '^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$'
+                                    then jsonb_set(regel, '{muster}',
+                                        to_jsonb('^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$'::text))
+                                    else regel
+                                end
+                                order by position
+                            )
+                            from jsonb_array_elements(aktuell.inhalt->'dateinamenRegeln')
+                                with ordinality as regeln(regel, position)
+                        )
+                    ) as inhalt
+                from aktuelle_konfiguration aktuell
+                where exists (select 1 from aktualisierte_regel)
+            )
+            insert into konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+            select version, 'system:migration', 'Dateinamen-Regel 3: gültige Lohnperiode', 'MIGRATION', inhalt,
+                encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+            from neue_konfiguration
+        ]]></sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                with aktuelle_konfiguration as (
+                    select version, inhalt
+                    from konfiguration_version
+                    order by version desc
+                    limit 1
+                ), aktualisierte_regel as (
+                    update dateinamen_regel
+                    set muster = '^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$'
+                    where current_schema() = 'm_urinet'
+                        and nr = 3
+                        and muster = '^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$'
+                        and exists (
+                            select 1
+                            from aktuelle_konfiguration,
+                                jsonb_array_elements(aktuelle_konfiguration.inhalt->'dateinamenRegeln') as regel
+                            where regel->>'nr' = '3'
+                                and regel->>'muster' =
+                                    '^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$'
+                        )
+                    returning nr
+                ), neue_konfiguration as (
+                    select aktuell.version + 1 as version,
+                        aktuell.inhalt || jsonb_build_object(
+                            'version', aktuell.version + 1,
+                            'dateinamenRegeln',
+                            (
+                                select jsonb_agg(
+                                    case
+                                        when regel->>'nr' = '3' and regel->>'muster' =
+                                            '^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$'
+                                        then jsonb_set(regel, '{muster}',
+                                            to_jsonb('^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$'::text))
+                                        else regel
+                                    end
+                                    order by position
+                                )
+                                from jsonb_array_elements(aktuell.inhalt->'dateinamenRegeln')
+                                    with ordinality as regeln(regel, position)
+                            )
+                        ) as inhalt
+                    from aktuelle_konfiguration aktuell
+                    where exists (select 1 from aktualisierte_regel)
+                )
+                insert into konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+                select version, 'system:migration', 'Rollback Dateinamen-Regel 3', 'MIGRATION', inhalt,
+                    encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                from neue_konfiguration
+            ]]></sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

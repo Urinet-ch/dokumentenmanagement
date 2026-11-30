@@ -148,3 +148,20 @@ Der Trockenlauf braucht ebenfalls das Import-Token: Er fragt die SHA-256-Prüfsu
 Dokumentdatei an und schliesst den Quelllauf mit Zählern ab. Der echte Lauf lädt die PDF-Datei mit der Quelllauf-ID
 hoch und meldet danach die vom Archiv bestätigten Zähler. Generator-Aufrufe bleiben davon getrennt und verwenden
 weiterhin den Scope `generator`.
+
+### Generator-Nachlauf
+
+```sh
+python3 tools/archiv_client.py nachlauf --rechnungen <ausgabeordner> [--quelllauf <id>]
+python3 tools/archiv_client.py nachlauf --rechnungen <ausgabeordner> --trocken
+```
+
+Der Nachlauf sendet die PDF-Dateien aus den JSON-Einträgen von `rechnung_gen.py`. Bei einem anderen Fehler als
+409 `BELEGNUMMER_VERGEBEN` bricht er beim ersten betroffenen Eintrag ab, zählt ihn als Fehler und gibt den
+Zwischenstand bis zu diesem Eintrag als JSON auf `stdout` aus; die Fehlermeldung steht auf `stderr` und der
+Befehl endet mit einem Fehlercode. Der Zähler `gefunden` umfasst im Zwischenstand nur die bis dahin bearbeiteten
+Einträge.
+
+Der lokale Nachlauf zählt 409 `BELEGNUMMER_VERGEBEN` als «schon vorhanden». Das Archiv lehnt diesen Upload jedoch
+vor der Zuordnung zum Quelllauf ab und erhöht dessen Zähler nicht. Darum können die lokalen Zähler des Nachlaufs
+und die Zähler des serverseitigen Quelllaufs voneinander abweichen; die Nummernkonflikte bleiben im Ausgabeordner.
