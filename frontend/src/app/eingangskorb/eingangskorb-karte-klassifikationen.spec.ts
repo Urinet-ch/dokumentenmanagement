@@ -145,7 +145,12 @@ describe('EingangskorbKarte Klassifikationen (Req 18.4)', () => {
     fixture.detectChanges();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
+      if (!anfrage.cancelled) anfrage.flush([]);
+    });
+    http.verify();
+  });
 
   it('bearbeitet Klassifikationswerte und sendet sie vor der Bestätigung', async () => {
     const bulletin = art('BULLETIN');

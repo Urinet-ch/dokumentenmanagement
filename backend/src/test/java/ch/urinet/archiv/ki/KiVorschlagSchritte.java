@@ -15,7 +15,11 @@ import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
+import ch.urinet.archiv.verarbeitung.application.Auftrag;
+import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
+import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -85,6 +89,9 @@ public class KiVorschlagSchritte {
 
     @Inject
     AuftragArbeiter arbeiter;
+
+    @Inject
+    DublettenPruefungHandler dublettenHandler;
 
     @Inject
     Instance<AgroalDataSource> datenbank;
@@ -332,7 +339,17 @@ public class KiVorschlagSchritte {
         bestaetigungErgibt("DUBLETTE_PRUEFUNG_AUSSTEHEND");
         auftraege.aendern(vergleich, "status = 'FEHLER'");
         bestaetigungErgibt("DUBLETTE_PRUEFUNG_AUSSTEHEND");
-        auftraege.aendern(vergleich, "status = 'OFFEN'");
+        Auftrag fehlgeschlagen = new Auftrag(vergleich, new MandantCode(MANDANT), DublettenPruefung.TYP,
+                new Nutzlast(Map.of("dokumentId", id)), 3);
+        try (var worker = Executors.newSingleThreadExecutor()) {
+            worker.submit(() -> mandantKontext.mit(new MandantCode(MANDANT), () -> {
+                dublettenHandler.nachLetztemFehlversuch(fehlgeschlagen, UUID.randomUUID());
+                dublettenHandler.nachLetztemFehlversuch(fehlgeschlagen, UUID.randomUUID());
+            })).get();
+        }
+        List<Long> vergleiche = hilfe.auftraege("DUBLETTEN_PRUEFUNG", id);
+        assertThat(vergleiche).hasSize(2).contains(vergleich);
+        bestaetigungErgibt("DUBLETTE_PRUEFUNG_AUSSTEHEND");
         hilfe.abarbeiten();
         bestaetigungErgibt("DUBLETTE_OFFEN");
 

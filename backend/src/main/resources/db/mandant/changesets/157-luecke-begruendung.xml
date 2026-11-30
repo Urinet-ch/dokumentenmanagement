@@ -2,7 +2,7 @@
 <databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
-    <changeSet id="156-luecke-begruendung" author="archiv">
+    <changeSet id="157-luecke-begruendung" author="archiv">
         <sql>
             create table luecke_begruendung (
                 regel_code text not null,
@@ -27,7 +27,7 @@
                 do $$
                 begin
                     if exists (select 1 from luecke_begruendung) then
-                        raise exception 'Rollback 156-luecke-begruendung nur vor der ersten Nutzung';
+                        raise exception 'Rollback 157-luecke-begruendung nur vor der ersten Nutzung';
                     end if;
                 end
                 $$

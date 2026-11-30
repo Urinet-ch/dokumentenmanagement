@@ -67,6 +67,12 @@ class DokumentartPruefungTest {
         }
 
         @Override
+        public boolean seedReservierteFelderGueltig(String schemaJson) {
+            aufrufe.add("seedReservierteFelderGueltig");
+            return reservierteFelderGueltig;
+        }
+
+        @Override
         public boolean datumsfeldGueltig(String schemaJson, String feld) {
             throw new UnsupportedOperationException();
         }
@@ -86,7 +92,7 @@ class DokumentartPruefungTest {
     @Test
     void seedPrueftMitDerSeedFrist() {
         pruefung.seedPruefen(ART);
-        assertThat(aufrufe).containsExactly("seedSchemaPruefen", "reservierteFelderGueltig");
+        assertThat(aufrufe).containsExactly("seedSchemaPruefen", "seedReservierteFelderGueltig");
     }
 
     @Test

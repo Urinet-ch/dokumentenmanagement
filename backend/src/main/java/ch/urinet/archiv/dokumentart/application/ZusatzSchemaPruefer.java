@@ -63,6 +63,9 @@ public interface ZusatzSchemaPruefer {
     /** Prüft die festen Definitionen der reservierten Felder, sofern sie im Schema vorkommen. */
     boolean reservierteFelderGueltig(String schemaJson);
 
+    /** Wie {@link #reservierteFelderGueltig}, aber mit der Seed-Frist. */
+    boolean seedReservierteFelderGueltig(String schemaJson);
+
     boolean datumsfeldGueltig(String schemaJson, String feld);
 
     /** Fehlend, null oder leer ergibt kein Datum; andere ungültige Werte ergeben ZUSATZ_UNGUELTIG. */

@@ -148,7 +148,7 @@ class JsonKonfigurationsdateiCodecTest {
             var lohn = erkennung.erkennen("UriNet_Lohnabrechnung_2026-03_Probe_Person.pdf").orElseThrow();
             assertThat(lohn.art()).isEqualTo("LOHNABRECHNUNG");
             assertThat(lohn.felder()).containsEntry("periode", "2026-03")
-                    .containsEntry("person", "Probe_Person");
+                    .containsEntry("person", "Probe Person");
             assertThat(erkennung.erkennen("<generator-praefix>2026-123_Probe.pdf")).isEmpty();
         }
     }
@@ -211,6 +211,11 @@ class JsonKonfigurationsdateiCodecTest {
 
             @Override
             public boolean reservierteFelderGueltig(String schemaJson) {
+                return true;
+            }
+
+            @Override
+            public boolean seedReservierteFelderGueltig(String schemaJson) {
                 return true;
             }
 

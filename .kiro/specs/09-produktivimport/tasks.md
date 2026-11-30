@@ -214,8 +214,13 @@ zu den Wellen 27 bis 29.
     Bestätigen; Sichtbarkeit nach 11.4.
   - _Anforderungen: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.10_
   - _Abhängig von: 29.3_
+  - [x] 29.5a Volltexte nur laden, wenn der Hash fehlt (Folgearbeit vor Produktivimport; Soll 3 aus Review #776).
+    - _Anforderungen: 11.2_
+  - [x] 29.5b Tests für die Entscheidaktionen FASSUNG, UNTERSCHRIEBEN, ANHANG und VERWERFEN (Folgearbeit vor
+    Produktivimport; Soll 4 aus Review #776).
+    - _Anforderungen: 11.6_
 
-- [ ] 29.6 Dubletten im Eingangskorb [Frontend]
+- [x] 29.6 Dubletten im Eingangskorb [Frontend]
   - Hinweis «Dublette von …» mit Stufe, beide Dokumente nebeneinander, Vorschlag nach Rang, Aktionen mit Grund; im
     Dokument die Liste der Fassungen und Anhänge. Anleitung nachgeführt.
   - _Anforderungen: 11.4, 11.6_

@@ -160,7 +160,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
                 where c.aktiv and c.suchfilter and w.aktiv
                 group by c.code, c.name, w.code, w.name, w.reihenfolge
                 order by c.code, w.reihenfolge, w.code
-                """.formatted(anfrage.begriff() == null ? "d.id" : SuchFilter.familie(regel),
+                """.formatted(SuchFilter.familie(regel),
                 String.join("\n      and ", bedingungen),
                 klassifikationsFilter.isEmpty() ? "" : "and " + String.join("\n      and ", klassifikationsFilter));
         // Die Filter der übrigen Klassifikationen stehen in der Join-Bedingung: Werte ohne Treffer bleiben mit Anzahl 0
@@ -207,9 +207,8 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         parameter.put("groesse", a.groesse());
         parameter.put("start", a.seite() * a.groesse());
         String ordnung = a.wirksameSortierung() == Sortierung.RELEVANZ ? RELEVANZ : DATUM;
-        String familienOrdnung = a.wirksameSortierung() == Sortierung.RELEVANZ
-                ? "belegtreffer desc, hauptfassung desc, rang desc, eingang desc, id desc"
-                : "hauptfassung desc, " + DATUM;
+        String familienOrdnung = "belegtreffer desc, hauptfassung desc, "
+                + (a.wirksameSortierung() == Sortierung.RELEVANZ ? "rang desc, eingang desc, id desc" : DATUM);
         return """
                 with roh as materialized (
                     select d.id, d.datum, d.eingang, d.hauptfassung, %s as rang, %s as belegtreffer, %s as familie
@@ -238,7 +237,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
                 order by %s""".formatted(
                 mitBegriff ? "ts_rank_cd(" + vektor + ", " + TSQ + ")" : "cast(0 as real)",
                 mitBegriff ? "coalesce(f.belegnummer = :begriff, false)" : "false",
-                mitBegriff ? SuchFilter.familie(regel) : "d.id",
+                SuchFilter.familie(regel),
                 String.join("\n      and ", bedingungen),
                 familienOrdnung,
                 ordnung,

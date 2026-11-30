@@ -398,7 +398,9 @@ Korrespondenz ohne Anhang ist optional.
 - `archiv_client.py nachlauf --rechnungen <ordner> [--trocken] [--quelllauf <id>]`: liest die JSON-Dateien von `rechnung_gen.py`, ordnet sie den Feldern der Generator-Schnittstelle zu (genaue Zuordnung aus dem JSON-Format von `rechnung_gen.py`, das ausserhalb dieses Repos liegt; fehlt ein Feld, Abbruch mit Liste statt Raten) und sendet je PDF; 409 `BELEGNUMMER_VERGEBEN` und 200 (gleiche SHA-256) zählen als «schon vorhanden». Unterschied zu `--nachsenden`: `nachlauf` arbeitet auf dem Ausgabeordner, `--nachsenden` nur auf `archiv-ausstehend/`.
 - Der Adapter `RechnungGenJsonAdapter` liest das von Fabian am 29.11.2026 bestätigte JSON-Format mit den Feldern `pdf` und `metadaten`. Fehlende oder ungültige Werte brechen vor dem ersten Upload ab. Der Trockenlauf braucht ein Token vom Scope `import` für die Prüfsummen-Abfrage; echte Generator-Uploads verwenden ein Token vom Scope `generator`.
 - Ist `--quelllauf` gesetzt, übergibt der Client die ID als Formularfeld an die Generator-Schnittstelle. Diese ordnet neue Dokumente und idempotente Dubletten dem offenen Lauf der Quelle `generatoren` zu; der Quelllauf muss vorher mit Scope `import` angelegt worden sein.
-- Changeset `154-dateinamen-regeln` übernimmt die sechs Seed-Regeln in bestehende `urinet`-Mandanten, sofern alle vier benötigten Arten aktiv sind, und legt dafür eine neue Konfigurationsversion an. Bei fehlenden oder inaktiven Arten bleibt die Regelliste leer; andere Mandanten bleiben unverändert. Neue Mandanten erhalten ihre Regeln über den Seed.
+- Changeset `154-dateinamen-regeln` übernimmt die sechs Seed-Regeln in bestehende `urinet`-Mandanten, sofern alle vier benötigten Arten aktiv sind, und legt dafür eine neue Konfigurationsversion an. Bei fehlenden oder inaktiven Arten bleibt die Regelliste leer; andere Mandanten bleiben unverändert. Neue Mandanten erhalten ihre Regeln über den Seed. Da dieses Changeset die Startwerte in der versionierten Konfiguration festschreibt, korrigiert Changeset 156 Regel 3 nur dann, wenn sie noch dem ursprünglichen Seed-Muster entspricht; die angehängte Konfigurationsversion bewahrt alle übrigen Einstellungen und frühere Fassungen. Das bestehende Changeset 154 bleibt wegen seiner Liquibase-Prüfsumme unverändert.
+- Ausnahme von der Regel «bestehende Changesets nie ändern» (Entscheid Fabian 30.11.2026): Changeset 156 wurde nach dem Merge (#816), aber vor jedem Deploy angepasst; es war auf keiner Umgebung ausser den frischen CI-Datenbanken gelaufen. Lief die alte Fassung doch auf einer Datenbank, etwa einer lokalen mit festem Volume, bricht der Start mit einem Prüfsummenfehler ab; Abhilfe: Volume neu aufsetzen oder `update <schema>.databasechangelog set md5sum = null where id = '156-lohn-dateinamen-regel-periode'`.
+- Changeset 156 kennzeichnet seine Konfigurationsversion mit einem eigenen `wer`. Sein Rollback setzt Regel 3 nur zurück, wenn diese Version noch aktuell ist und sowohl die gespeicherte Regel als auch die Version unverändert das neue Muster tragen. So bleiben spätere Änderungen und Mandanten mit dem neuen Seed unberührt.
 - Der Rollback von 154 ist nur vor Nutzung durch Aliasse oder Dokumente zulässig; die Regeln selbst werden beim Entfernen ihrer Tabelle gelöscht.
 
 ### 9. Fachliche Dubletten und Hauptfassung (`dokument/`, ADR-019)
@@ -418,6 +420,14 @@ Korrespondenz ohne Anhang ist optional.
   Solange ein Vergleichsauftrag für das Dokument noch nicht erfolgreich abgeschlossen ist (auch bei `FEHLER`),
   verweigert das Archiv die Bestätigung mit 409 `DUBLETTE_PRUEFUNG_AUSSTEHEND`. Der Auftrag und der KI-Vorschlag
   werden gemeinsam gespeichert, sodass der Eingangskorb nie ohne den zugehörigen Auftrag sichtbar wird.
+  Nach dem letzten Fehlversuch reiht der Fehler-Hook höchstens zwei idempotente Folgeaufträge ein; `runde` in der
+  Nutzlast zählt die Wiederholungen. Beim ersten Folgeauftrag und beim Einreihen der letzten Runde wird der
+  Inhaber alarmiert. Scheitert auch die letzte Runde, bleibt das Dokument gesperrt und die letzte Mail fordert dazu
+  auf, den Betreiber zu benachrichtigen; ab dann wird weder erneut eingereiht noch alarmiert. Ein ersetzter
+  `FEHLER`-Auftrag bleibt erhalten, sperrt aber nicht mehr selbst. Der Folgeauftrag sperrt bis zu seinem
+  erfolgreichen Abschluss; ein gescheiterter Alarm wird über die Nachbearbeitung erneut versucht.
+  Changeset 046 reiht für bereits vor diesem Release endgültig gescheiterte Vergleiche ohne Folgeauftrag ebenfalls
+  einen Folgeauftrag ein; diese bleiben beim Rückwechsel erhalten.
   Für unbestätigte Dokumente ergänzen KI-Vorschläge fehlende Art, Belegnummer, Datum, Betrag und Währung;
   bestätigte Werte haben Vorrang. Der Partner wird nur über den bestehenden Kontaktabgleich verglichen.
   - `GET /api/v1/dubletten?dokumentId=…` liefert bei sichtbaren Paaren zusätzlich `entscheidDokumentId` und
@@ -428,18 +438,44 @@ Korrespondenz ohne Anhang ist optional.
     in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
 
+#### Nachtrag (Aufgaben 29.5a/b)
+- Der Vergleich liest den Volltext nur bei fehlendem SimHash und verwendet sonst den gespeicherten Hash. Fehlende
+  Hashes werden beim nächsten Vergleich auch für Kandidaten mit sicherem oder wahrscheinlichem Treffer nachgerüstet;
+  Texte ohne berechenbaren Hash bleiben unverändert. Gesperrte Dokumentzeilen werden bei der Nachrüstung mit
+  `FOR NO KEY UPDATE SKIP LOCKED` übersprungen; der berechnete Hash wird dennoch für den Vergleich verwendet und
+  kann bei einem späteren Vergleich gespeichert werden. So warten parallele Vergleiche bei der Nachrüstung nicht
+  zyklisch aufeinander. Eine Migration ist nicht nötig.
+- Alias-Ketten werden beim Anlegen und Ändern abgelehnt; eine transaktionale Sperre je Mandant und Dokumentart
+  verhindert gleichzeitig angelegte Ketten.
+- `dubletten.feature` prüft alle drei Verknüpfungsarten, die Metadatenversion mit Grund, erfolgreiches Verwerfen und
+  die Ablehnung eines zweiten Entscheids. `DublettenVergleichIntegrationTest` prüft Mandantentrennung, bedingtes
+  Laden, Nachrüstung und 2'000 synthetische Kandidaten mit einer Grenze von einem Drittel der Auftragszeitgrenze.
+- Gleichzeitige Entscheide innerhalb derselben Belegfamilie und offene Treffer beim normalen Verwerfen bleiben als
+  Kann-Punkte aus #776 offen; ihre korrekte Sperr- und Statuskoordination gehört nicht zur Hash-Optimierung.
+
+#### Umsetzung (Aufgabe 29.6)
+- Der Eingangskorb zeigt sichtbare Treffer mit Vorschau, Stufe und Vorschlag; Entscheide folgen A7 beziehungsweise A9.
+  Unsichtbare Gegenstücke bleiben ohne Kennung. Offene Vergleiche werden alle 30 Sekunden und beim Neuladen
+  aktualisiert. Die Dokumentansicht zeigt sichtbare Fassungen und Anhänge.
+- Beim Neuladen nach einem Entscheid bleiben bearbeitete Karten und ihre ursprüngliche Version erhalten, auch wenn
+  sie nicht mehr auf der ersten Seite stehen. Eine zwischenzeitliche Änderung wird beim Speichern als Versionskonflikt
+  behandelt; ein bewusstes Neuladen nach einem Konflikt ersetzt die betroffene Karte.
+
 #### Umsetzung (Aufgabe 29.7)
 - Suchbegriffe treffen auch sichtbare Nebenfassungen. Für Treffer und Zähler fasst die Suche verbundene, für den
   Benutzer sichtbare Dokumente zu einer Familie zusammen; unsichtbare Dokumente werden dabei nicht durchlaufen. Treffen
-  mehrere Fassungen, bevorzugt der Volltext bei gleichem Belegnummerntreffer die Hauptfassung. Die Hybridsuche führt
+  mehrere Fassungen, bevorzugt der Volltext einen exakten Belegnummerntreffer; sonst bevorzugt er die passende
+  Hauptfassung. Die Hybridsuche führt
   Volltext und Vektortreffer je Familie zusammen; eine Fundstelle wird nur für die tatsächlich angezeigte Fassung
   ausgegeben.
+- Die gefilterte Suche wählt mit und ohne Suchbegriff aus den passenden sichtbaren Fassungen je Familie einen Treffer:
+  die exakt zur Belegnummer passende Fassung, falls vorhanden, sonst die Hauptfassung, falls sie passt, sonst eine
+  Nebenfassung. Auch Facetten zählen diese Familien nur einmal.
 - Der Jahresexport ordnet archivierte Dateien ihrem eigenen Geschäftsjahr zu; fehlt es bei einer Nebenfassung, gilt das
   Jahr der sichtbaren archivierten Hauptfassung. Ist diese nicht archiviert, nicht bestätigt oder einem anderen Jahr
   zugeordnet, liegt die archivierte Nebenfassung unter `beilagen/zuordnung-offen/`, ohne ID der Hauptfassung und ohne
   Zeile in der Belegliste. So bleibt ein Wechsel im Eingangskorb auch für den Treuhänder vollständig, ohne eine
   unbestätigte Hauptfassung offenzulegen.
-
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
 - Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
@@ -447,7 +483,7 @@ Korrespondenz ohne Anhang ist optional.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
 
 #### Teilstand (Aufgabe 29.8)
-- Changeset `156-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
+- Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
   aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
   Anwendungsdienst, Protokollierung und Endpunkte sind noch nicht angeschlossen.
 

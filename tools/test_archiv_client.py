@@ -12,8 +12,10 @@ import sys
 import tempfile
 import threading
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from email.parser import BytesParser
 from email.policy import HTTP
+from io import StringIO
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -250,6 +252,29 @@ class ArchivClientTest(unittest.TestCase):
         self.assertTrue(all((self.ausgabe / f"{name}.pdf").is_file()
                             for name in ("erste", "zweite", "dritte")))
         self.assertFalse((self.ausgabe / archiv_client.KONFLIKT).exists())
+
+    def test_nachlauf_zaehlt_fehler_und_gibt_bei_abbruch_den_zwischenstand_aus(self):
+        self.rechnung_gen("erste.json", metadaten=self.metadaten("2026-901"))
+        self.rechnung_gen("zweite.json", metadaten=self.metadaten("2026-902"))
+        self.rechnung_gen("dritte.json", metadaten=self.metadaten("2026-903"))
+        _Archiv.antworten = [
+            (202, {"id": "d-1", "status": "NEU"}),
+            (422, {"fehlercode": "PFLICHTFELD_FEHLT", "felder": ["betrag"]}),
+        ]
+        os.environ["ARCHIV_URL"] = self.url
+        ausgabe = StringIO()
+        fehlerausgabe = StringIO()
+
+        with redirect_stdout(ausgabe), redirect_stderr(fehlerausgabe):
+            status = archiv_client.main(["nachlauf", "--rechnungen", str(self.ausgabe)])
+
+        zwischenstand = json.loads(ausgabe.getvalue())
+        self.assertEqual(1, status)
+        self.assertEqual({"gefunden": 2, "neu": 1, "schonVorhanden": 0, "fehler": 1},
+                         zwischenstand["anzahl"])
+        self.assertEqual(["NEU", "FEHLER"], [eintrag["status"] for eintrag in zwischenstand["ergebnisse"]])
+        self.assertEqual(2, len(_Archiv.empfangen))
+        self.assertIn("PFLICHTFELD_FEHLT", fehlerausgabe.getvalue())
 
     def test_nachlauf_trocken_prueft_pruefsummen_und_sendet_nichts(self):
         self.rechnung_gen("rechnung.json")

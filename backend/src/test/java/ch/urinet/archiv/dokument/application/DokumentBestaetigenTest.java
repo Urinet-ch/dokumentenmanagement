@@ -7,11 +7,15 @@ import ch.urinet.archiv.dokumentart.domain.Aufbewahrungsregel;
 import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.PflichtfelderFehlen;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -26,6 +30,27 @@ class DokumentBestaetigenTest {
     private static final Dokumentart ART = new Dokumentart("SPENDE", "Spende", null, List.of("finanz", "frei"),
             List.of("titel", "datum", "vertraulichkeit", "betrag", "waehrung", "zusatz.zweck"), Dokumentart.OHNE_ZUSATZ,
             Vertraulichkeit.INTERN, new Aufbewahrungsregel(10, AufbewahrungAb.GESCHAEFTSJAHR), true, true);
+
+    @Test
+    void prueftErstDenAuftragUndDanachDenInzwischenGespeichertenTreffer() {
+        List<String> aufrufe = new ArrayList<>();
+        DublettenRepository dubletten = (DublettenRepository) Proxy.newProxyInstance(
+                DublettenRepository.class.getClassLoader(), new Class<?>[]{DublettenRepository.class},
+                (proxy, methode, args) -> {
+                    aufrufe.add(methode.getName());
+                    return switch (methode.getName()) {
+                        case "pruefungAusstehend" -> false;
+                        case "sichereDubletteOffen" -> true;
+                        default -> throw new AssertionError(methode.getName());
+                    };
+                });
+        var service = new DokumentBestaetigen(null, dubletten, null, null, null, null, null, null, null, null,
+                null, null, null);
+        FachFehler fehler = catchThrowableOfType(FachFehler.class,
+                () -> service.dublettenPruefen(UUID.randomUUID(), "urinet"));
+        assertThat(fehler.code()).isEqualTo(Fehlercode.DUBLETTE_OFFEN);
+        assertThat(aufrufe).containsExactly("pruefungAusstehend", "sichereDubletteOffen");
+    }
 
     @Test
     void nenntAlleFehlendenFelderInDerReihenfolgeDerArt() {
