@@ -202,6 +202,38 @@ bilanz: inhalt + trenn + ordner + leer == n und jedes Dokument hat >= 1 Seite
 - Alle entschieden und mindestens eines archiviert: Kopie nach `archiv/<jahr>/stapel/<stapelId>.pdf` über `AblagePort` (wie `S3Ablage.copyObject`), Prüfsummenvergleich, Sperre GOVERNANCE nur wenn ein archiviertes Dokument eine Art mit `gesetzliche_pflicht` hat, bis zum spätesten `aufbewahren_bis` dieser Dokumente; Löschen in `eingang/`, Status `ABGESCHLOSSEN`. Das Manifest nimmt das Objekt auf (`JdbcManifestDaten.eintraege()` erweitert um archivierte Stapel), der Prüflauf prüft es mit (5.6).
 - Alle verworfen: Original löschen, Protokoll mit Prüfsumme, Status `VERWORFEN`.
 
+Umsetzung (Aufgabe 28.9, 30.11.2026):
+- `StapelEntscheid` (Domain, reine Funktion): offen, solange ein Dokument weder `ARCHIVIERT` noch `VERWORFEN` ist oder
+  der Stapel kein Dokument hat (dann wird nichts gelöscht, weil 5.5 «alle Dokumente verworfen» verlangt); archivieren
+  mit Sperre nur bei gesetzlicher Pflicht bis zum spätesten `aufbewahren_bis` dieser Dokumente (eines unbefristet: das
+  Original auch); verwerfen, wenn alle verworfen sind. Unbekannte Art gilt wie beim Archivieren der Dokumente als Pflicht.
+- `StapelAbschluss` (Handler `STAPEL_ABSCHLUSS`, Zeitgrenze `archiv.auftrag.zeitgrenze.STAPEL_ABSCHLUSS` 10 min) entscheidet
+  nur Stapel in `GETRENNT`. Reihenfolge wie bei `ARCHIVIEREN`: Schlüssel `archiv/<jahr>/stapel/<stapelId>.pdf` vormerken
+  (`stapel.archiv_schluessel`), über `AblagePort.archivierenStapel` kopieren, SHA-256 vergleichen und sperren (dieselbe
+  Kopier-, Übernahme- und Sperrlogik wie `archivieren`, im S3-Adapter gemeinsam genutzt), danach Versions-ID,
+  `sperre_bis`, Vorgabe (`gesetzliche_pflicht`, `aufbewahren_bis`), Status `ABGESCHLOSSEN` und `abgeschlossen` in einer
+  Transaktion mit gesichertem Anspruch festhalten, erst dann `eingang/stapel/` löschen. Bei «alle verworfen» zuerst
+  Status `VERWORFEN` mit Meldung samt Prüfsumme im Stapelprotokoll (`stapel.meldungen`), dann löschen. `<jahr>` ist das
+  Jahr von `empfangen` in Europe/Zurich. Eine abweichende Prüfsumme oder nicht gesetzte Sperre bricht ab und wird nach
+  der Auftragsregel wiederholt; nach dem letzten Versuch steht eine Meldung mit Fehler-ID im Stapelprotokoll, der Stapel
+  bleibt `GETRENNT` und das Original unter `eingang/`.
+- Idempotent und serialisiert: Ein Stapel in `ABGESCHLOSSEN` oder `VERWORFEN` räumt nur `eingang/stapel/` auf; ein neuer
+  Versuch übernimmt eine korrekte Kopie unter `archiv/`. Läufe desselben Stapels serialisiert dieselbe
+  sitzungsgebundene Sperre wie beim Archivieren der Dokumente (mit der Stapel-ID).
+- Auslösung (`StapelAbschlussAusloesen`, immer in der Transaktion des Statuswechsels, ohne Entdoppeln, weil ein
+  laufender Auftrag die Dokumente vor diesem Commit gelesen haben kann): `ArchivierungSpeichern.festhalten` und
+  `DokumentVerwerfen` für Dokumente mit `stapel_id`; `stapelGetrennt` ist der Aufrufpunkt für 28.8 (Status `GETRENNT`)
+  und 28.10 («als ein Dokument übernehmen»).
+- Manifest und Prüflauf (5.6): `JdbcManifestDaten.eintraege()` nimmt Stapel in `ABGESCHLOSSEN` mit `abgeschlossen` im
+  Fenster als Eintrag `{"dokument": <stapelId>, "variante": "stapel", "nr": 1, …}` auf, `fristen()` ihr
+  `aufbewahren_bis`. Der Prüflauf liest sie über `DokumentPrueflaufPort.archivierte` in derselben ID-Reihenfolge wie
+  Dokumente und meldet Abweichungen mit der Stapel-ID; eine vorgemerkte, noch nicht festgehaltene Kopie
+  (`DokumentPrueflaufPort.inArchivierung`) gilt nicht als fremde Version.
+- Schema: Changeset `157-stapel-abschluss` (Spalten `archiv_schluessel`, `archiv_version`, `sperre_bis`,
+  `gesetzliche_pflicht`, `aufbewahren_bis`; `ABGESCHLOSSEN` nur mit Version, Zeitpunkt und Vorgabe).
+- Nachweis: `stapel-abschluss.feature` (`@req-5.3` bis `@req-5.6`, `@req-5.8`) gegen MinIO mit Object Lock,
+  `StapelEntscheidTest`, `StapelAbschlussTest`, `PrueflaufHandlerTest`.
+
 **REST** (`StapelResource`, Aktionen A25, A26):
 
 | Methode | Pfad | Zweck | Recht |
