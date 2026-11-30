@@ -1609,6 +1609,10 @@ export const TEXTE = {
         name: 'belegliste.csv',
         text: 'ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256, Dateiname',
       },
+      vollstaendigkeit: {
+        name: 'vollstaendigkeit.json und vollstaendigkeit.pdf',
+        text: 'Vollständigkeitsbericht mit Lücken und Begründungen',
+      },
       pruefsummen: { name: 'pruefsummen.sha256', text: 'SHA-256 jeder Datei im ZIP' },
       manifeste: {
         name: 'manifeste/',

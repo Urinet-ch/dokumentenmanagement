@@ -116,7 +116,7 @@ describe('Vollständigkeitsseite', () => {
     http.expectOne((req) => req.url === '/api/v1/vollstaendigkeit').flush({ geschaeftsjahr: 2026 });
     fixture.detectChanges();
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.ladeFehler);
-    expect(element.textContent).not.toContain(TEXTE.vollstaendigkeit.vollstaendig);
+    expect(element.querySelector('h2')).toBeNull();
   });
 
   it('zeigt Schreibfehler und bewahrt die Eingabe', () => {
