@@ -299,6 +299,12 @@ public class KonfigurationsVersionSchritte {
         if (!eigeneArten.contains(code)) {
             eigeneArten.add(code);
         }
+
+    }
+
+    @Wenn("die Art «{word}» in der Datei das Zusatzfeld «{word}» enthält")
+    public void artZusatzfeld(String code, String feld) {
+        ((ObjectNode) art(code).path("zusatzSchema").path("properties")).putObject(feld).put("type", "string");
     }
 
     @Wenn("in der Datei die Art «{word}» als Fremdbeleg auf «{word}» verweist")

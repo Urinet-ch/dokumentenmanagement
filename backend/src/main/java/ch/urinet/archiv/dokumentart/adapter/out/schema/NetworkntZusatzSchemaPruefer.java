@@ -440,6 +440,9 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
                     || patternProperties(schema.path("patternProperties"))) {
                 return false;
             }
+            if (vorschlagsfelderVerwendet(schema, schema, Collections.newSetFromMap(new IdentityHashMap<>()))) {
+                return false;
+            }
             JsonNode properties = schema.path("properties");
             if (properties.isMissingNode()) {
                 return true;
@@ -454,7 +457,7 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
                     List.of("oeffentlich", "mitglieder", "vorstand"), List.of("mitglieder", "vorstand"))
                     && reserviertesFeldGueltig(properties, schema.path("required"), "veroeffentlicht", "boolean",
                     List.of(), List.of());
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException | FristAbgelaufen | MusterZuLang e) {
             return false;
         }
     }
@@ -538,6 +541,28 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
             }
         }
         return false;
+    }
+
+    private boolean vorschlagsfelderVerwendet(JsonNode schema, JsonNode wurzel, Set<JsonNode> besucht) {
+        if (!schema.isObject() || !besucht.add(schema)) {
+            return false;
+        }
+        JsonNode properties = schema.path("properties");
+        if (properties.has("herkunft") || properties.has("bittePruefen")) {
+            return true;
+        }
+        JsonNode muster = schema.path("patternProperties");
+        for (Iterator<String> it = muster.fieldNames(); it.hasNext(); ) {
+            try {
+                RegularExpression pattern = muster(it.next());
+                if (pattern.matches("herkunft") || pattern.matches("bittePruefen")) {
+                    return true;
+                }
+            } catch (PatternSyntaxException e) {
+                return true;
+            }
+        }
+        return amOrt(schema, wurzel).stream().anyMatch(teil -> vorschlagsfelderVerwendet(teil, wurzel, besucht));
     }
 
     /** Typgenau: Text aus {@code standardWerte}; ohne Liste der JSON-Wahrheitswert {@code false} (kein String). */

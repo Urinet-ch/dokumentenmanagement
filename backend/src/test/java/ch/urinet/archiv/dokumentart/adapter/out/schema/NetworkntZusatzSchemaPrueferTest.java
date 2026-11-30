@@ -788,10 +788,30 @@ class NetworkntZusatzSchemaPrueferTest {
                  "if":{"properties":{"x":{"const":1}}},"then":{"$ref":"#/$defs/z"}}""")) {
             assertThat(pruefer.reservierteFelderGueltig(schema)).as(schema).isFalse();
         }
+
         // unverdächtige Kombinatoren und patternProperties bleiben erlaubt
         assertThat(pruefer.reservierteFelderGueltig("""
                 {"type":"object","patternProperties":{"^x_":{"type":"string"}},
                  "anyOf":[{"required":["a"]}],"properties":{"a":{"type":"string"}}}""")).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"herkunft", "bittePruefen"})
+    void kiVorschlagsmetadatenSindKeineZusatzfelder(String feld) {
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"properties\":{\"" + feld + "\":{\"type\":\"string\"}}}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"" + feld + "\":{}}}]}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"patternProperties\":{\"^" + feld + "$\":{}}}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"$ref\":\"#/$defs/teil\",\"$defs\":{\"teil\":{\"properties\":{\""
+                        + feld + "\":{}}}}}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"properties\":{\"anderes\":{\"type\":\"object\",\"properties\":{\""
+                        + feld + "\":{}}}}}")).isTrue();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"title\":\"" + feld + "\"}")).isTrue();
     }
 
     private static String musterSchema(String muster) {
