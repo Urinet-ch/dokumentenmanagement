@@ -73,7 +73,7 @@ public class VollstaendigkeitSchritte {
     private record Kontakt(String mandant, String name, UUID id) {
     }
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper JSON = new ObjectMapper().findAndRegisterModules();
     private static final String ABANINJA = "Lieferantenbelege ohne Archivdokument: nur mit AbaNinja";
 
     @Inject
@@ -454,7 +454,8 @@ public class VollstaendigkeitSchritte {
         String api = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .queryParam("geschaeftsjahr", 2003).get("/api/v1/vollstaendigkeit")
                 .then().statusCode(200).extract().asString();
-        assertThat(antwort.path("bericht")).isEqualTo(JSON.readTree(api));
+        assertThat(JSON.treeToValue(antwort.path("bericht"), VollstaendigkeitBerichtDaten.class))
+                .isEqualTo(JSON.readValue(api, VollstaendigkeitBerichtDaten.class));
         JsonNode grund = findeBerichtsLuecke(wert).path("begruendung");
         assertThat(grund.path("text").asText()).isEqualTo(text);
         assertThat(grund.path("benutzer").asText()).isNotBlank();
