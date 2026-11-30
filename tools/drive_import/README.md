@@ -73,6 +73,8 @@ Nach fünf fehlgeschlagenen Versuchen zeigt `eingang status` die Anzahl vorüber
 der Dienst versucht sie weiter. Versteckte Dateien, `hochgeladen/`,
 `fehler/` sowie Dateien mit den Endungen `.download`, `.crdownload` und `.part` werden ignoriert. Der Dienst löscht
 keine Dateien und schreibt das Token weder in die launchd-Konfiguration noch in Protokolle.
+Bei HTTP 401 oder 403 wird die betroffene Datei auch ohne Fehlercode in der Antwort nach `fehler/` verschoben;
+die Grunddatei nennt den Status und weist auf das zu prüfende Token hin.
 
 ## Aufruf
 
@@ -102,7 +104,7 @@ java -jar tools/drive_import/target/drive-import-0.1.0-SNAPSHOT.jar --altbestand
 | `-h`, `--hilfe` | Hilfe |
 
 Exit-Codes: `0` alles übertragen oder schon vorhanden, `1` mindestens eine Datei abgelehnt, `2` Aufruf oder
-Token-Datei ungültig, `3` Lauf abgebrochen (Token abgelehnt, 401/403).
+Token-Datei ungültig, `3` Lauf abgebrochen (Token abgelehnt, 401/403, auch ohne Fehlercode).
 
 Ein zweiter Lauf über denselben Ordner ist unschädlich: Dateien, die schon im Archiv liegen, zählen als «schon
 vorhanden» (Req 12.4). Antwortet das Archiv mit 503 oder 429, wartet das Werkzeug (`Retry-After`, höchstens 60 s) und

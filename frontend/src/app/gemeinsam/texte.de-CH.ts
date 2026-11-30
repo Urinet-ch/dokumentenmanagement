@@ -176,6 +176,7 @@ export const TEXTE = {
       BRANDING: 'Branding',
       CHAT: 'Chat',
       WEBSEITEN_CHAT: 'Webseiten-Chat',
+      STAPEL: 'Stapelverarbeitung',
       WISSEN: 'Wissensbasis',
     } as Record<string, string>,
   },

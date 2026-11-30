@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration.domain;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -116,6 +117,12 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                     einstellungen.wissen().monatsbudgetTokens());
             zahlPruefen(befunde, Einstellungskatalog.Zahl.WISSEN_LINT_STUNDE,
                     einstellungen.wissen().lintZeitplan().stunde());
+            BigDecimal schwelle = einstellungen.stapel().leerSchwelleProzent();
+            if (schwelle != null && (schwelle.compareTo(Einstellungskatalog.STAPEL_LEER_MIN) < 0
+                    || schwelle.compareTo(Einstellungskatalog.STAPEL_LEER_MAX) > 0)) {
+                befunde.add(new Befund("einstellungen.stapel.leerSchwelleProzent", "WERT_UNGUELTIG",
+                        "Die Leerseiten-Schwelle muss zwischen 0.1 und 3 Prozent liegen."));
+            }
         }
         Set<String> codes = new HashSet<>();
         Map<String, Art> nachCode = nachCode(arten);
@@ -541,6 +548,8 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                 einstellungen.wissen().lintZeitplan().wochentag(), neu.einstellungen.wissen().lintZeitplan().wochentag());
         feld(aenderungen, "einstellungen.wissen.lintZeitplan.stunde",
                 einstellungen.wissen().lintZeitplan().stunde(), neu.einstellungen.wissen().lintZeitplan().stunde());
+        feld(aenderungen, "einstellungen.stapel.leerSchwelleProzent",
+                einstellungen.stapel().leerSchwelleProzent(), neu.einstellungen.stapel().leerSchwelleProzent());
         feld(aenderungen, "kiTexte.rolle", kiTexte.rolle(), neu.kiTexte.rolle());
         feld(aenderungen, "kiTexte.feldregeln", kiTexte.feldregeln(), neu.kiTexte.feldregeln());
         feld(aenderungen, "kiTexte.kiFreigegeben", kiTexte.kiFreigegeben(), neu.kiTexte.kiFreigegeben());
@@ -748,9 +757,15 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
 
     public record Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
                                 ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
-                                WissenEinstellungen wissen) {
+                                WissenEinstellungen wissen, StapelEinstellungen stapel) {
         public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen) {
-            this(geschaeftsjahrEnde, kennungen, null, null, null, null);
+            this(geschaeftsjahrEnde, kennungen, null, null, null, null, null);
+        }
+
+        public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
+                             ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
+                             WissenEinstellungen wissen) {
+            this(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, wissen, null);
         }
 
         public Einstellungen {
@@ -759,11 +774,12 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             chat = chat == null ? new ChatEinstellungen(null) : chat;
             webseitenChat = webseitenChat == null ? new WebseitenChatEinstellungen(null) : webseitenChat;
             wissen = wissen == null ? new WissenEinstellungen(null, null, null, null) : wissen;
+            stapel = stapel == null ? new StapelEinstellungen(null) : stapel;
         }
 
         /** Dieselben Einstellungen mit anderen Einstellungen der Wissensbasis. */
         public Einstellungen mitWissen(WissenEinstellungen andere) {
-            return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere);
+            return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere, stapel);
         }
     }
 
@@ -774,6 +790,13 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
     }
 
     public record WebseitenChatEinstellungen(Integer aufbewahrungTage) {
+    }
+
+    public record StapelEinstellungen(BigDecimal leerSchwelleProzent) {
+        public BigDecimal leerSchwelle() {
+            return (leerSchwelleProzent == null ? Einstellungskatalog.STAPEL_LEER_STANDARD : leerSchwelleProzent)
+                    .movePointLeft(2);
+        }
     }
 
     public record WissenEinstellungen(Integer budgetTokens, Integer lintBudgetTokens, Integer monatsbudgetTokens,
