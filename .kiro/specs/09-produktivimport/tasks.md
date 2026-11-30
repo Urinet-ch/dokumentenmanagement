@@ -226,7 +226,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 11.4, 11.6_
   - _Abhängig von: 29.5_
 
-- [ ] 29.7 Hauptfassung in Auswertungen [Backend]
+- [x] 29.7 Hauptfassung in Auswertungen [Backend]
   - `kennzahl`, `offene_posten`, `fristen`, Lückenbericht, Regel `EINDEUTIG`, Zähler der Suche und Jahresexport
     (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`) filtern `hauptfassung = true`.
   - Test: derselbe Beleg aus drei Quellen zählt einmal.

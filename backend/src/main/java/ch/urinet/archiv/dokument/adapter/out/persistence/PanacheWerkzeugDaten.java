@@ -33,8 +33,10 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
     private static final String ISO = "'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'";
     private static final String DATUM = "'^[0-9]{4}-(0[1-9]|1[0-2])-[0-9]{2}$'";
     private static final String MONAT = "'^[0-9]{4}-(0[1-9]|1[0-2])$'";
-    private static final String BESTAETIGT = "d.status = 'ARCHIVIERT' and d.bestaetigt is not null";
-    private static final String REGEL_BESTAETIGT = "d.status in ('ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT') "
+    private static final String BESTAETIGT = "d.hauptfassung = true and d.status = 'ARCHIVIERT' "
+            + "and d.bestaetigt is not null";
+    private static final String REGEL_BESTAETIGT = "d.hauptfassung = true "
+            + "and d.status in ('ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT') "
             + "and d.bestaetigt is not null";
     private static final String ZUSATZ = "zusatz.";
     private static final java.util.regex.Pattern FELD = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{0,62}$");
@@ -52,7 +54,8 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         }
         @SuppressWarnings("unchecked")
         List<UUID> zeilen = em().createNativeQuery("select d.id from dokument d where d.id in (:ids) "
-                + "and d.bestaetigt is not null").setParameter("ids", List.copyOf(ids)).getResultList();
+                + "and d.hauptfassung = true and d.bestaetigt is not null")
+                .setParameter("ids", List.copyOf(ids)).getResultList();
         return new HashSet<>(zeilen);
     }
 
@@ -252,7 +255,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         parameter.put("von", von);
         parameter.put("bis", bis);
         parameter.put("hoechstens", hoechstens);
-        String basis = "d.status = 'ARCHIVIERT' and " + sicht.bedingung();
+        String basis = "d.hauptfassung = true and d.status = 'ARCHIVIERT' and " + sicht.bedingung();
         List<String> teile = new ArrayList<>(List.of(
                 quelle("v.naechste_frist", Quelle.KUENDIGUNGSFRIST, "join dokument_vertrag v on v.dokument_id = d.id",
                         basis),
