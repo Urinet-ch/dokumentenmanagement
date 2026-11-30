@@ -177,8 +177,10 @@ Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes b
 sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
 `SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
 Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. Den Status ändert erst der spätere Auftrag.
-Produktive PDF-Rasterung mit durchgesetzter Zeit- und Speichergrenze, Mandanteneinstellung und Auftragsverdrahtung
-fehlen noch; der Port `SeitenAnalysePort` ist für die Rasterung vorgesehen.
+Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
+`StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
+sichtbar, wirkt aber erst mit der Auftragsverdrahtung. Produktive PDF-Rasterung mit durchgesetzter Zeit- und
+Speichergrenze und Auftragsverdrahtung fehlen noch; der Port `SeitenAnalysePort` ist für die Rasterung vorgesehen.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```

@@ -171,6 +171,7 @@ model/reihe.ts
 model/rolle.ts
 model/rollen-aenderung.ts
 model/schlechte-antwort-dto.ts
+model/stapel-einstellungen.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
 model/suchergebnis.ts

@@ -16,6 +16,7 @@ export const Gruppe = {
     Chat: 'CHAT',
     WebseitenChat: 'WEBSEITEN_CHAT',
     Wissen: 'WISSEN',
+    Stapel: 'STAPEL',
 } as const;
 export type Gruppe = typeof Gruppe[keyof typeof Gruppe];
 
