@@ -113,3 +113,17 @@ Funktionalität: Hauptfassungen in Auswertungen
       | q | 2076-001 |
     Dann ist die Gesamtzahl 2
     Und lauten die Treffer der Reihe nach «NEBEN,KONKURRENT»
+
+  Szenario: Exakter Belegnummerntreffer in der Nebenfassung bleibt bei Datumssortierung erhalten
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und im Mandanten «urinet» liegen diese Suchdokumente:
+      | name        | art      | titel            | text                   | datum      | vertraulichkeit | bestaetigt | erfasser       | status     | belegnummer |
+      | HAUPT_DATUM | QUITTUNG | Hauptdokument    | Rechnung 2076-001      | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
+      | NEBEN_DATUM | QUITTUNG | Nebenfassung     | Abweichender Inhalt    | 2076-01-02 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | 2076-001    |
+      | NEU_DATUM   | QUITTUNG | Konkurrenzbeleg  | Hinweis zu 2076-001    | 2076-01-03 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
+    Und die Suchdokumente «NEBEN_DATUM» sind Fassungen von «HAUPT_DATUM»
+    Wenn «inhaber-urinet» sucht mit:
+      | q          | 2076-001 |
+      | sortierung | DATUM    |
+    Dann ist die Gesamtzahl 2
+    Und lauten die Treffer der Reihe nach «NEU_DATUM,NEBEN_DATUM»
