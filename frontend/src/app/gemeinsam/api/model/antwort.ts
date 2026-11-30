@@ -9,6 +9,7 @@
  */
 import { Kategorie } from './kategorie';
 import { Datenstand } from './datenstand';
+import { VollstaendigkeitBerichtDaten } from './vollstaendigkeit-bericht-daten';
 
 
 export interface Antwort { 
@@ -17,5 +18,6 @@ export interface Antwort {
     nichtGeprueft?: Array<string>;
     datenstand?: Datenstand;
     hinweis?: string;
+    bericht?: VollstaendigkeitBerichtDaten;
 }
 

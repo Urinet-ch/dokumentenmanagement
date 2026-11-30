@@ -54,7 +54,12 @@ class VollstaendigkeitBerichtTest {
         var sicht = Sichtregel.fuer(new Benutzer("testbenutzer", Rolle.INHABER));
 
         var bericht = dienst.erstellen(new MandantCode("urinet"), 2026, sicht);
+        var gesamt = dienst.mitLueckenbericht(new MandantCode("urinet"), 2026, sicht);
 
+        assertThat(gesamt.bericht()).isEqualTo(bericht);
+        assertThat(gesamt.lueckenbericht().kategorien().getFirst().reihen().getFirst().gruppe())
+                .isEqualTo(bericht.kategorien().getFirst().luecken().getFirst().gruppe().toString())
+                .isNotEqualTo("gruppe");
         assertThat(bericht.vollstaendig()).isTrue();
         assertThat(bericht.bestand()).isEqualTo(stand);
         assertThat(bericht.kategorien()).singleElement().satisfies(k ->

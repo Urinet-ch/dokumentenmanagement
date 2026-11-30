@@ -1,10 +1,11 @@
-import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
-import { Subscription } from 'rxjs';
+import { Subscription, map } from 'rxjs';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { VollstndigkeitService } from '../gemeinsam/api/api/vollstndigkeit.service';
+import { VollstaendigkeitBerichtDaten } from '../gemeinsam/api/model/vollstaendigkeit-bericht-daten';
 import { zeitpunkt } from '../gemeinsam/format';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
@@ -46,6 +47,59 @@ interface Bearbeitung {
   text: string;
 }
 
+function berichtAusApi(daten: VollstaendigkeitBerichtDaten): Bericht {
+  const bestand = daten?.bestand;
+  if (typeof daten?.geschaeftsjahr !== 'number' || typeof daten.vollstaendig !== 'boolean'
+    || typeof daten.nichtVollstaendigGeprueft !== 'boolean' || !Array.isArray(daten.kategorien)
+    || typeof bestand?.quellenOffen !== 'number' || typeof bestand.eingangskorbSichtbar !== 'number'
+    || typeof bestand.eingangskorbVollstaendigEinsehbar !== 'boolean'
+    || typeof bestand.stapelAngehalten !== 'number') {
+    throw new Error('Unvollständiger Berichtsvertrag');
+  }
+  const kategorien = daten.kategorien.map((kategorie): Kategorie => {
+    if (typeof kategorie?.regel !== 'string' || typeof kategorie.art !== 'string'
+      || !Array.isArray(kategorie.luecken)) {
+      throw new Error('Unvollständige Kategorie');
+    }
+    return {
+      regel: kategorie.regel,
+      art: kategorie.art,
+      luecken: kategorie.luecken.map((luecke): Luecke => {
+        if (typeof luecke?.schluessel !== 'string' || typeof luecke.wert !== 'string'
+          || (luecke.gruppe != null && typeof luecke.gruppe !== 'string')) {
+          throw new Error('Unvollständige Lücke');
+        }
+        const grund = luecke.begruendung;
+        let begruendung: Begruendung | null = null;
+        if (grund != null) {
+          if (typeof grund.text !== 'string' || typeof grund.benutzer !== 'string' || typeof grund.zeit !== 'string') {
+            throw new Error('Unvollständige Begründung');
+          }
+          begruendung = { text: grund.text, benutzer: grund.benutzer, zeit: grund.zeit };
+        }
+        return {
+          schluessel: luecke.schluessel,
+          gruppe: luecke.gruppe ?? null,
+          wert: luecke.wert,
+          begruendung,
+        };
+      }),
+    };
+  });
+  return {
+    geschaeftsjahr: daten.geschaeftsjahr,
+    bestand: {
+      quellenOffen: bestand.quellenOffen,
+      eingangskorbSichtbar: bestand.eingangskorbSichtbar,
+      eingangskorbVollstaendigEinsehbar: bestand.eingangskorbVollstaendigEinsehbar,
+      stapelAngehalten: bestand.stapelAngehalten,
+    },
+    vollstaendig: daten.vollstaendig,
+    nichtVollstaendigGeprueft: daten.nichtVollstaendigGeprueft,
+    kategorien,
+  };
+}
+
 @Component({
   selector: 'app-vollstaendigkeit',
   imports: [MatButtonModule, MatProgressBarModule],
@@ -54,7 +108,7 @@ interface Bearbeitung {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class VollstaendigkeitSeite implements OnInit {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(VollstndigkeitService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly zerstoert = inject(DestroyRef);
   private ladeanfrage?: Subscription;
@@ -101,9 +155,8 @@ export class VollstaendigkeitSeite implements OnInit {
     this.bearbeitung.set(null);
     this.rueckfrage.set(null);
     this.laedt.set(true);
-    this.ladeanfrage = this.http.get<Bericht>('/api/v1/vollstaendigkeit', {
-      params: { geschaeftsjahr: jahr },
-    }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    this.ladeanfrage = this.api.apiV1VollstaendigkeitGet(jahr)
+      .pipe(map(berichtAusApi), takeUntilDestroyed(this.zerstoert)).subscribe({
       next: (bericht) => {
         this.bericht.set(bericht);
         this.laedt.set(false);
@@ -146,8 +199,9 @@ export class VollstaendigkeitSeite implements OnInit {
     }
     this.aktionLaeuft.set(true);
     this.fehler.set(null);
-    this.http.put(this.pfad(bearbeitung.regel, bericht.geschaeftsjahr, bearbeitung.schluessel),
-      { text: bearbeitung.text }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+    this.api.apiV1VollstaendigkeitRegelJahrLueckenSchluesselPut(
+      bericht.geschaeftsjahr, bearbeitung.regel, bearbeitung.schluessel, { text: bearbeitung.text },
+    ).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => this.erfolgreich(),
       error: () => this.aktionsfehler(),
     });
@@ -165,15 +219,11 @@ export class VollstaendigkeitSeite implements OnInit {
     if (!this.darfBegruenden() || !bericht || this.rueckfrage() !== schluessel || this.aktionLaeuft()) return;
     this.aktionLaeuft.set(true);
     this.fehler.set(null);
-    this.http.delete(this.pfad(regel, bericht.geschaeftsjahr, schluessel))
+    this.api.apiV1VollstaendigkeitRegelJahrLueckenSchluesselDelete(bericht.geschaeftsjahr, regel, schluessel)
       .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
         next: () => this.erfolgreich(),
         error: () => this.aktionsfehler(),
       });
-  }
-
-  private pfad(regel: string, jahr: number, schluessel: string): string {
-    return `/api/v1/vollstaendigkeit/${encodeURIComponent(regel)}/${jahr}/luecken/${encodeURIComponent(schluessel)}`;
   }
 
   private erfolgreich(): void {

@@ -6,6 +6,7 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
@@ -15,6 +16,9 @@ import java.util.stream.Collectors;
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)
 public class VollstaendigkeitBericht {
+
+    public record Gesamt(VollstaendigkeitBerichtDaten bericht, Lueckenbericht.Bericht lueckenbericht) {
+    }
 
     private final Lueckenbericht.Intern luecken;
     private final VollstaendigkeitBestand bestand;
@@ -29,6 +33,33 @@ public class VollstaendigkeitBericht {
 
     public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
         Lueckenbericht.BerichtIntern quelle = luecken.erstellenIntern(mandant, jahr, sicht);
+        return auswerten(quelle, jahr, sicht);
+    }
+
+    /** Beide Sichten beruhen auf derselben Abfrage; die ältere Chat-Sicht enthält nur Gruppenkennungen. */
+    public Gesamt mitLueckenbericht(MandantCode mandant, int jahr, Sichtregel sicht) {
+        Lueckenbericht.BerichtIntern quelle = luecken.erstellenIntern(mandant, jahr, sicht);
+        var kategorien = new ArrayList<Lueckenbericht.Kategorie>();
+        for (var intern : quelle.kategorien()) {
+            var kategorie = intern.kategorie();
+            var reihen = new ArrayList<Lueckenbericht.Reihe>();
+            for (int i = 0; i < kategorie.reihen().size(); i++) {
+                var reihe = kategorie.reihen().get(i);
+                String schluessel = intern.gruppenSchluessel().get(i);
+                String gruppe = schluessel.isEmpty() ? null : VollstaendigkeitIdentitaet.gruppe(
+                        new VollstaendigkeitAuswertung.Gruppe(intern.regelCode(), kategorie.art(), schluessel))
+                        .toString();
+                reihen.add(new Lueckenbericht.Reihe(gruppe, reihe.ab(), reihe.hoechste(), reihe.vorhanden(),
+                        reihe.anzahlFehlend(), reihe.fehlend()));
+            }
+            kategorien.add(new Lueckenbericht.Kategorie(kategorie.regel(), kategorie.art(), kategorie.je(),
+                    kategorie.hinweis(), kategorie.belege(), kategorie.ohneZuordnung(), kategorie.reihenGesamt(), reihen));
+        }
+        return new Gesamt(auswerten(quelle, jahr, sicht),
+                new Lueckenbericht.Bericht(jahr, kategorien, quelle.belege()));
+    }
+
+    private VollstaendigkeitBerichtDaten auswerten(Lueckenbericht.BerichtIntern quelle, int jahr, Sichtregel sicht) {
         VollstaendigkeitBestand.Stand stand = bestand.lesen(sicht);
         Map<VollstaendigkeitBegruendungen.Schluessel, VollstaendigkeitBegruendungen.Eintrag> aktiv =
                 begruendungen.aktive(jahr).stream().collect(Collectors.toMap(

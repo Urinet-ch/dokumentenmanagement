@@ -154,6 +154,8 @@ components:
           $ref: "#/components/schemas/Datenstand"
         hinweis:
           type: string
+        bericht:
+          $ref: "#/components/schemas/VollstaendigkeitBerichtDaten"
     Antwort1:
       type: object
       properties:

@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { BASE_PATH } from '../gemeinsam/api/variables';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { VollstaendigkeitSeite } from './vollstaendigkeit';
 
@@ -29,6 +30,7 @@ describe('Vollständigkeitsseite', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        { provide: BASE_PATH, useValue: '' },
         { provide: AnmeldungService, useValue: { darf: () => rolle === 'inhaber' } },
       ],
     });
@@ -106,6 +108,15 @@ describe('Vollständigkeitsseite', () => {
     fixture.detectChanges();
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.ladeFehler);
     expect(element.textContent).not.toContain('2026-01');
+  });
+
+  it('meldet einen unvollständigen API-Bericht statt einen vollständigen Stand anzuzeigen', () => {
+    starten('inhaber');
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    http.expectOne((req) => req.url === '/api/v1/vollstaendigkeit').flush({ geschaeftsjahr: 2026 });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.ladeFehler);
+    expect(element.textContent).not.toContain(TEXTE.vollstaendigkeit.vollstaendig);
   });
 
   it('zeigt Schreibfehler und bewahrt die Eingabe', () => {

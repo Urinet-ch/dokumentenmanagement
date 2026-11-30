@@ -177,6 +177,9 @@
           },
           "hinweis" : {
             "type" : "string"
+          },
+          "bericht" : {
+            "$ref" : "#/components/schemas/VollstaendigkeitBerichtDaten"
           }
         }
       },

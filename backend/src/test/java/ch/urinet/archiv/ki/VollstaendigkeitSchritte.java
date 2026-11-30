@@ -19,10 +19,15 @@ import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.math.BigDecimal;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -46,6 +51,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static io.restassured.RestAssured.given;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.1c (Req 3.6, 4.2, 5.2): synthetische Dokumente per JDBC, das Werkzeug
@@ -85,9 +91,20 @@ public class VollstaendigkeitSchritte {
     private final Map<String, String> antworten = new LinkedHashMap<>();
     private JsonNode antwort;
     private String antwortText;
+    private String begruendeteRegel;
+    private String begruendeterSchluessel;
 
     @After
     public void aufraeumen() throws SQLException {
+        if (begruendeterSchluessel != null) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from m_urinet.luecke_begruendung where regel_code = ? and geschaeftsjahr = 2003 and schluessel = ?")) {
+                loeschen.setString(1, begruendeteRegel);
+                loeschen.setString(2, begruendeterSchluessel);
+                loeschen.executeUpdate();
+            }
+        }
         laeufe.forEach(register::entfernen);
         laeufe.clear();
         Map<String, List<UUID>> jeMandant = new HashMap<>();
@@ -279,6 +296,65 @@ public class VollstaendigkeitSchritte {
         return id;
     }
 
+    @Wenn("der Inhaber die Rechnungslücke «{}» mit «{}» begründet")
+    public void lueckeBegruenden(String wert, String text) {
+        for (JsonNode kategorie : antwort.path("bericht").path("kategorien")) {
+            if ("AUSGANGSRECHNUNG".equals(kategorie.path("art").asText())) {
+                for (JsonNode luecke : kategorie.path("luecken")) {
+                    if (wert.equals(luecke.path("wert").asText())) {
+                        begruendeteRegel = kategorie.path("regel").asText();
+                        begruendeterSchluessel = luecke.path("schluessel").asText();
+                    }
+                }
+            }
+        }
+        assertThat(begruendeterSchluessel).isNotBlank();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of("text", text)).put(begruendungsPfad()).then().statusCode(204);
+    }
+
+    @Wenn("der Inhaber die Begründung der Rechnungslücke zurückzieht")
+    public void begruendungZurueckziehen() {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).delete(begruendungsPfad())
+                .then().statusCode(204);
+    }
+
+    @Dann("enthält der Chat denselben Bericht wie die API und die Rechnungslücke «{}» ist mit «{}» begründet")
+    public void chatUndApiGleich(String wert, String text) throws Exception {
+        String api = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .queryParam("geschaeftsjahr", 2003).get("/api/v1/vollstaendigkeit")
+                .then().statusCode(200).extract().asString();
+        assertThat(antwort.path("bericht")).isEqualTo(JSON.readTree(api));
+        JsonNode grund = findeBerichtsLuecke(wert).path("begruendung");
+        assertThat(grund.path("text").asText()).isEqualTo(text);
+        assertThat(grund.path("benutzer").asText()).isNotBlank();
+        assertThat(grund.path("zeit").asText()).isNotBlank();
+        assertThat(antwortText).doesNotContain("Lückenprüfung AUSGANGSRECHNUNG");
+    }
+
+    @Dann("ist die Rechnungslücke «{}» im Chat wieder offen")
+    public void chatLueckeOffen(String wert) {
+        assertThat(findeBerichtsLuecke(wert).path("begruendung").isMissingNode()
+                || findeBerichtsLuecke(wert).path("begruendung").isNull()).isTrue();
+    }
+
+    private JsonNode findeBerichtsLuecke(String wert) {
+        for (JsonNode kategorie : antwort.path("bericht").path("kategorien")) {
+            if ("AUSGANGSRECHNUNG".equals(kategorie.path("art").asText())) {
+                for (JsonNode luecke : kategorie.path("luecken")) {
+                    if (wert.equals(luecke.path("wert").asText())) {
+                        return luecke;
+                    }
+                }
+            }
+        }
+        throw new AssertionError("Rechnungslücke fehlt: " + wert);
+    }
+
+    private String begruendungsPfad() {
+        return "/api/v1/vollstaendigkeit/" + begruendeteRegel + "/2003/luecken/" + begruendeterSchluessel;
+    }
+
     private static <T> T imFremdenThread(Callable<T> aufruf) {
         ExecutorService thread = Executors.newSingleThreadExecutor();
         try {
@@ -303,16 +379,45 @@ public class VollstaendigkeitSchritte {
     // --- Ergebnis ---------------------------------------------------------------------------------------------------
 
     private JsonNode reihe(String art, String gruppe) {
+        String kennung = gruppe == null ? null : gruppenKennung(art, gruppe);
         for (JsonNode kategorie : antwort.path("kategorien")) {
             if (art.equals(kategorie.path("art").asText())) {
                 for (JsonNode reihe : kategorie.path("reihen")) {
-                    if (gruppe == null ? !reihe.has("gruppe") : gruppe.equals(reihe.path("gruppe").asText(null))) {
+                    if (kennung == null ? !reihe.has("gruppe") : kennung.equals(reihe.path("gruppe").asText(null))) {
+                        if (gruppe != null) {
+                            assertThat(antwortText).doesNotContain(gruppe);
+                        }
                         return reihe;
                     }
                 }
             }
         }
         throw new AssertionError("keine Reihe " + art + "/" + gruppe + " in " + antwortText);
+    }
+
+    private String gruppenKennung(String art, String gruppe) {
+        String regel = null;
+        for (JsonNode kategorie : antwort.path("bericht").path("kategorien")) {
+            if (art.equals(kategorie.path("art").asText())) {
+                regel = kategorie.path("regel").asText();
+                break;
+            }
+        }
+        assertThat(regel).as("Regel für " + art).isNotNull();
+        String schluessel = kontakte.values().stream().filter(k -> k.name().equals(gruppe))
+                .map(k -> k.id().toString()).findFirst().orElse(gruppe.trim().toLowerCase(Locale.ROOT));
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            for (String teil : List.of(regel, art, schluessel)) {
+                byte[] bytes = teil.getBytes(StandardCharsets.UTF_8);
+                digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+                digest.update(bytes);
+            }
+            ByteBuffer hash = ByteBuffer.wrap(digest.digest());
+            return new UUID(hash.getLong(), hash.getLong()).toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 ist nicht verfügbar", e);
+        }
     }
 
     private static List<String> fehlend(JsonNode reihe) {
@@ -349,10 +454,11 @@ public class VollstaendigkeitSchritte {
 
     @Dann("hat die Art «{word}» keine Reihe für «{}»")
     public void keineReihe(String art, String gruppe) {
+        String kennung = gruppenKennung(art, gruppe);
         for (JsonNode kategorie : antwort.path("kategorien")) {
             if (art.equals(kategorie.path("art").asText())) {
                 for (JsonNode reihe : kategorie.path("reihen")) {
-                    assertThat(reihe.path("gruppe").asText()).as(antwortText).isNotEqualTo(gruppe);
+                    assertThat(reihe.path("gruppe").asText()).as(antwortText).isNotEqualTo(kennung);
                 }
             }
         }
@@ -383,7 +489,14 @@ public class VollstaendigkeitSchritte {
     }
 
     private static String ohneZeitpunkt(String text) {
-        return text.replaceAll("\"zeitpunkt\":\"[^\"]*\"", "");
+        try {
+            ObjectNode ergebnis = (ObjectNode) JSON.readTree(text);
+            ergebnis.remove("bericht");
+            ((ObjectNode) ergebnis.path("datenstand")).remove("zeitpunkt");
+            return JSON.writeValueAsString(ergebnis);
+        } catch (Exception e) {
+            throw new IllegalStateException("Antwort ist kein gültiger Bericht", e);
+        }
     }
 
     @Dann("nennt der Datenstand die Zahl der bestätigten Belege der Arten «{}» im Mandanten «{word}»")

@@ -65,4 +65,6 @@ Funktionalität: Wissensquelle als Markierung
       | belege/2025-03-14_QUITTUNG_{WQ_EXPORT}_ohne-partner.pdf  |
       | belege/2025-04-02_QUITTUNG_{B_NORMAL}_Baeckerei-Beispiel.pdf |
       | belegliste.csv                                           |
+      | vollstaendigkeit.json                                    |
+      | vollstaendigkeit.pdf                                     |
       | pruefsummen.sha256                                       |
