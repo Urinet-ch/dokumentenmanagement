@@ -44,6 +44,8 @@ Funktionstest; die Aufbewahrung nach Req 16.2 gilt erst ab Stufe B (Req 16.19).
    aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
    Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
    verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig:
+   Die Artefakte des Sicherungslaufs und das Lauf-Manifest sind in der
+   [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
 
    ```sh
    archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl \
