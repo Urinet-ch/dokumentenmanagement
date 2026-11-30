@@ -47,7 +47,8 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
     }
     if (wert == null) {
       eingaben[eintrag.schluessel] = null;
-    } else if (typeof wert === 'string' || (typeof wert === 'number' && Number.isSafeInteger(wert))) {
+    } else if (typeof wert === 'string' || (typeof wert === 'number'
+        && (eintrag.typ === 'DEZIMALZAHL' ? Number.isFinite(wert) : Number.isSafeInteger(wert)))) {
       eingaben[eintrag.schluessel] = String(wert);
     } else if (Array.isArray(wert) && wert.every((element) => typeof element === 'string')) {
       eingaben[eintrag.schluessel] = wert.join('\n');

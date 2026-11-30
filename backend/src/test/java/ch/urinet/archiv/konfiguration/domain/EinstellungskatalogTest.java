@@ -28,7 +28,8 @@ class EinstellungskatalogTest {
                 .containsExactlyInAnyOrder("geschaeftsjahrEnde", "kennungen.uid", "kennungen.ibans",
                         "branding.name", "branding.primaerfarbe", "chat.aufbewahrungMonate",
                         "webseitenChat.aufbewahrungTage", "wissen.budgetTokens", "wissen.lintBudgetTokens",
-                        "wissen.monatsbudgetTokens", "wissen.lintZeitplan.wochentag", "wissen.lintZeitplan.stunde");
+                        "wissen.monatsbudgetTokens", "wissen.lintZeitplan.wochentag", "wissen.lintZeitplan.stunde",
+                        "stapel.leerSchwelleProzent");
     }
 
     @Test

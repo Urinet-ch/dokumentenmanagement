@@ -76,7 +76,7 @@ public class MandantEinstellungenSchritte {
     public void katalogPruefen() {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         assertThat(antwort.header("ETag")).isEqualTo(etag);
-        assertThat(antwort.jsonPath().<Map<String, Object>>getList("katalog")).hasSize(12).allSatisfy(eintrag ->
+        assertThat(antwort.jsonPath().<Map<String, Object>>getList("katalog")).hasSize(13).allSatisfy(eintrag ->
                 assertThat(eintrag).containsKeys("schluessel", "gruppe", "name", "beschreibung", "typ", "einheit",
                         "minimum", "maximum", "standard", "aktuellerWert", "eigenerWert", "riskant", "wirksamAb"));
         assertThat(antwort.jsonPath().getMap("betrieb.oeffentlicherChat"))
