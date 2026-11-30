@@ -14,7 +14,6 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.SocketAddress;
 import java.nio.file.CopyOption;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.util.Collection;
@@ -87,21 +86,6 @@ final class Protokoll implements SessionListener, SftpEventListener {
     }
 
     @Override
-    public void closed(ServerSession session, String remoteHandle, Handle handle, Throwable fehler) {
-        if (handle instanceof FileHandle datei && datei.getOpenOptions().contains(StandardOpenOption.WRITE)) {
-            Path pfad = datei.getFile();
-            Long groesse = null;
-            try {
-                groesse = Files.size(pfad);
-            } catch (IOException e) {
-                // Datei schon weg; die Grösse bleibt offen
-            }
-            log.ereignis("datei", "benutzer", session.getUsername(), "unterordner", unterordner(pfad),
-                    "dateiname", name(pfad), "groesse", groesse, "ergebnis", fehler == null ? "ok" : "fehler");
-        }
-    }
-
-    @Override
     public void created(ServerSession session, Path pfad, Map<String, ?> attrs, Throwable fehler) {
         operation(session, "verzeichnis-anlegen", pfad, null, fehler);
     }
@@ -142,7 +126,7 @@ final class Protokoll implements SessionListener, SftpEventListener {
         return n == null ? "" : n.toString();
     }
 
-    private static String adresse(Session session) {
+    static String adresse(Session session) {
         SocketAddress a = session.getIoSession().getRemoteAddress();
         if (a instanceof InetSocketAddress i && i.getAddress() != null) {
             return i.getAddress().getHostAddress();

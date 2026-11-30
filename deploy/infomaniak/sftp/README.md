@@ -1,38 +1,43 @@
-# Dienst `sftp` – Scan-Eingang (Prototyp, Aufgabe 27.3)
+# Dienst `sftp` – Scan-Eingang
 Eingang für den Netzwerkscanner nach Spec 09, design.md Abschnitt 1 und
 [ADR-016](../../../docs/adr/ADR-016-scan-eingang-sftp.md): ein kleines Java-Programm auf Basis von Apache MINA SSHD,
 ohne Quarkus, ohne Root, ohne Shell. Der Scanner legt über SFTP ein PDF ab; alles Weitere (Trennen, OCR, Erfassung)
 macht später der Worker des Archivs (Spec 09, Welle 28).
 
-Dieser Stand ist der **Prototyp für den Spike 27.4**: Er dient dazu, am Gerät herauszufinden, welche SSH-Verfahren,
-Dateinamen und SFTP-Operationen der Scanner braucht. Er läuft nur lokal auf dem Mac im Heimnetz und gehört noch
-nicht in `deploy/infomaniak/compose.yml` (Aufgaben 28.2 bis 28.4).
+Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Die Compose- und Workflow-Einbindung folgen getrennt mit
+den Aufgaben 28.3 und 28.4.
 
-## Was der Prototyp kann
+## Funktionen
 - Anmeldung nur mit öffentlichem Schlüssel; Passwort, Keyboard-Interactive, GSS und Host-basierte Anmeldung sind aus
   (Requirement 1.2).
 - Nur das Subsystem SFTP: keine Shell, kein Befehl (`exec`), keine Weiterleitung von Ports, kein Agent, kein X11
   (Requirement 1.3).
 - Je Benutzer `scan-<mandant>` eine eigene Wurzel `<wurzel>/scan-<mandant>` mit den Unterordnern `stapel`,
   `einzeln`, `glas`, beim Start angelegt; ein Pfad ausserhalb der Wurzel ist nicht erreichbar.
+- Erlaubt sind nur Verzeichnislisten sowie neue Dateien direkt in diesen drei Unterordnern. Lesen, Überschreiben,
+  Löschen, Umbenennen, Verzeichnisse, Links und Pfade mit `..` sind gesperrt.
+- Neue Dateien werden zunächst in `.sftp-staging` geschrieben, das weder in SFTP-Verzeichnislisten noch in den
+  Profil-Unterordnern des Workers erscheint. Erst nach erfolgreichem SFTP-Schliessen werden sie atomar unter dem
+  vom Scanner angeforderten Endnamen sichtbar. Bei Sitzungsabbruch oder Fehler wird die Teildatei entfernt und
+  protokolliert; Reste nach einem Dienstneustart werden ebenfalls entfernt.
+- Fehlanmeldungen werden je Quelladresse begrenzt; Sitzungen haben Leerlauf-, Gesamtdauer- und Parallelitätsgrenzen.
+  Neue Dateien sind auf 200 MiB beschränkt.
 - Host-Schlüssel nur aus der Datei; fehlt sie, startet der Dienst nicht (er erzeugt nie selbst einen Schlüssel).
 - Log als eine JSON-Zeile je Ereignis auf stdout (Requirement 1.7): Start mit den angebotenen Verfahren, je
   Verbindung die ausgehandelten Verfahren (oder bei fehlender Einigung das Angebot des Geräts), jede Anmeldung, jede
   geschriebene Datei mit Unterordner, Dateiname und Grösse, und jede SFTP-Operation, die den Eingang verändert.
   Inhalte von Dateien und Schlüssel kommen nie ins Log. Meldungen von MINA SSHD selbst (ab Warnung) gehen auf stderr.
 
-**Noch nicht (Aufgabe 28.2):** Im Prototyp darf der Benutzer in seiner eigenen Wurzel alle SFTP-Operationen ausführen
-(auch umbenennen, löschen, Verzeichnisse anlegen); das Log zeigt, welche der Scanner tatsächlich braucht. Die
-Einschränkung nach Requirement 1.4, die Sperre je Quelladresse, Sitzungs- und Grössengrenzen (1.6) und der Healthcheck
-kommen nach dem Spike.
-
 ## Verfahren
 Standard sind die Voreinstellungen von MINA SSHD (unter anderem Ed25519, ECDSA, RSA mit SHA-2, curve25519,
 AES-GCM, ChaCha20) ohne die Verfahren mit SHA-1, die MINA aus Verträglichkeit noch anbietet (`ssh-rsa`, `hmac-sha1`,
-`hmac-sha1-etm@openssh.com`). Ältere Verfahren kommen nur über die Liste `ARCHIV_SFTP_AELTERE_VERFAHREN` hinzu
-(kommagetrennt, Standard leer), jeweils mit der niedrigsten Priorität. Ein Name, den MINA SSHD nicht kennt, bricht
-den Start ab. Welche Namen nötig sind, hält der Spike-Bericht aus Aufgabe 27.4 (`09-scanner-sftp.md` unter `docs/spikes/`) fest; nur diese
-gehören später in die Konfiguration des Deploys, je mit Begründung in diesem README (Requirement 1.5).
+`hmac-sha1-etm@openssh.com`). Für den Betrieb ist die Liste genau `ssh-rsa`: Der Scanner benötigt die RSA-Signatur
+mit SHA-1 sowohl für den RSA-Host-Schlüssel als auch für seine RSA-Client-Anmeldung. Schlüsseltausch,
+Verschlüsselung und MAC werden mit den vom Dienst standardmässig angebotenen Verfahren ausgehandelt. Andere alte
+Verfahren wie `ssh-dss`, `diffie-hellman-group14-sha1`, CBC und `hmac-sha1` gehören nicht zur Deploy-Liste und
+bleiben im Betrieb gesperrt. Die Ausnahme gilt nur für diesen Dienst; der SSH-Zugang der VPS bleibt unverändert.
+Ein unbekannter oder nicht unterstützter Eintrag in
+`ARCHIV_SFTP_AELTERE_VERFAHREN` bricht den Start ab.
 
 ## Konfiguration
 Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
@@ -43,7 +48,19 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_WURZEL` | `/srv/eingang` | Wurzel des Eingangs (später Volume `archiv_eingang`) |
 | `ARCHIV_SFTP_HOSTSCHLUESSEL` | `/run/secrets/archiv_sftp_hostkey` | privater Host-Schlüssel; mehrere Schlüssel (z. B. Ed25519 und RSA) hintereinander in einer Datei |
 | `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<mandant> <typ> <schlüssel> [kommentar]` |
-| `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer | ausdrücklich erlaubte ältere Verfahren |
+| `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer; im Betrieb `ssh-rsa` | einzige vom Spike verlangte ältere Signatur |
+| `ARCHIV_SFTP_MAX_FEHLANMELDUNGEN` | `5` | Fehlversuche je Quelladresse |
+| `ARCHIV_SFTP_FEHLANMELDE_FENSTER` | `PT10M` | Zeitfenster für Fehlversuche |
+| `ARCHIV_SFTP_FEHLANMELDE_SPERRZEIT` | `PT1H` | Sperrdauer nach fünf Fehlversuchen |
+| `ARCHIV_SFTP_SITZUNGS_LEERLAUF` | `PT2M` | Leerlaufgrenze |
+| `ARCHIV_SFTP_SITZUNGS_MAX_DAUER` | `PT30M` | absolute Sitzungsdauer |
+| `ARCHIV_SFTP_MAX_SITZUNGEN` | `4` | gleichzeitige Sitzungen |
+| `ARCHIV_SFTP_MAX_DATEIGROESSE_BYTES` | `209715200` | maximale Grösse einer Datei (200 MiB) |
+
+Die Schlüsseldateien werden ausschliesslich als schreibgeschützte Datei-Mounts unter `/run/secrets/` bereitgestellt.
+Umgebungsvariablen enthalten nur Dateipfade und Konfigurationswerte, nie Schlüssel oder deren Inhalte; Schlüssel
+liegen weder im Image noch im Repository. Die absolute Sitzungsdauer ist in design.md nicht festgelegt; 30 Minuten
+ist die technische Auslegung für diese Aufgabe und kann über `ARCHIV_SFTP_SITZUNGS_MAX_DAUER` angepasst werden.
 
 ## Bauen und testen
 ```sh
@@ -59,7 +76,8 @@ beiden Maven-Projekten gleich.
 Nur mit Testseiten, nie mit echten Belegen (Requirement 0.4). Schlüssel und Eingang liegen in einem Ordner ausserhalb
 des Repos und werden nie committet.
 
-1. Testschlüssel erzeugen (Docker Desktop teilt den Benutzerordner mit den Containern):
+1. Testschlüssel erzeugen (Docker Desktop teilt den Benutzerordner mit den Containern). Der Host-Key enthält
+   Ed25519 und RSA; im Betrieb wird beides in `archiv_sftp_hostkey` als Secret-Datei gemountet:
    ```sh
    mkdir -p ~/archiv-sftp-spike/eingang && cd ~/archiv-sftp-spike
    ssh-keygen -q -t ed25519 -N "" -C archiv-sftp-spike -f host-ed25519
@@ -87,9 +105,8 @@ des Repos und werden nie committet.
 4. Gegenprobe vom Mac aus: `sftp -P 2222 -i geraet scan-urinet@<adresse-des-macs>`, dann `put test.pdf /stapel/`.
 5. Am Scanner ein Profil «Archiv Stapel» anlegen: Ziel die Adresse des Macs, Port `2222`, Benutzer `scan-urinet`,
    Ordner `/stapel`, Host-Schlüssel bzw. Fingerabdruck aus Schritt 1. Testscan mit Testseiten senden.
-6. Scheitert die Verbindung, zeigt das Ereignis `verfahren` mit `"ergebnis":"keine Einigung"` das Angebot des
-   Geräts. Dann gezielt nur das fehlende Verfahren freigeben und neu starten, z. B.
-   `-e ARCHIV_SFTP_AELTERE_VERFAHREN=ssh-rsa` (Signatur RSA mit SHA-1) oder `diffie-hellman-group14-sha1`.
+6. Im Betrieb wird ausschliesslich `ARCHIV_SFTP_AELTERE_VERFAHREN=ssh-rsa` gesetzt. Weitere Verfahren aus einem
+   fehlgeschlagenen lokalen Test dürfen nicht in den Deploy übernommen werden.
 7. Auswerten: `docker logs archiv-sftp-spike 2>/dev/null | jq -c 'select(.ereignis=="sftp" or .ereignis=="datei")'`
    zeigt Dateiname beim Schreiben, Umbenennen und weitere Operationen; `select(.ereignis=="verfahren")` die
    ausgehandelten Verfahren.

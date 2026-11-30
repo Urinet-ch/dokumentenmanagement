@@ -121,6 +121,9 @@ zu den Wellen 27 bis 29.
     lokal, Auftrag `STAPEL_ANALYSE`), Zuordnung Verzeichnis → Mandant aus der Konfiguration, Benachrichtigung bei
     Fehlern.
   - Integrationstest mit dem Dienst aus 28.2 und MINA-Client; zwei Mandanten.
+  - Der Scanner schreibt direkt unter dem Endnamen. Der Dienst aus 28.2 veröffentlicht die Datei deshalb erst nach
+    erfolgreichem SFTP-Schliessen atomar; der Worker liest nur abgeschlossene Profil-Dateien und ignoriert
+    `.sftp-staging`. Ein Sitzungsabbruch vor dem Schliessen darf keine übernehmbare Datei hinterlassen.
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
   - _Abhängig von: 28.1, 28.2_
 

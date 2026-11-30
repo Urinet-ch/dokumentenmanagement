@@ -9,13 +9,14 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Konfiguration, Schlüsseldatei, Host-Schlüssel und Liste älterer Verfahren (Aufgabe 27.3). */
+/** Konfiguration, Schlüsseldatei, Host-Schlüssel und Liste älterer Verfahren (Aufgabe 28.2). */
 class KonfigurationTest {
 
     @TempDir
@@ -31,6 +32,37 @@ class KonfigurationTest {
         assertThat(k.aeltereVerfahren()).isEmpty();
         assertThat(Konfiguration.aus(Map.of(Konfiguration.AELTERE_VERFAHREN, " ssh-rsa, ,hmac-sha1 "))
                 .aeltereVerfahren()).containsExactly("ssh-rsa", "hmac-sha1");
+        assertThat(k.maxFehlanmeldungen()).isEqualTo(5);
+        assertThat(k.fehlanmeldeFenster()).isEqualTo(Duration.ofMinutes(10));
+        assertThat(k.fehlanmeldeSperre()).isEqualTo(Duration.ofHours(1));
+        assertThat(k.sitzungsLeerlauf()).isEqualTo(Duration.ofMinutes(2));
+        assertThat(k.sitzungsMaxDauer()).isEqualTo(Duration.ofMinutes(30));
+        assertThat(k.maxSitzungen()).isEqualTo(4);
+        assertThat(k.maxDateigroesseBytes()).isEqualTo(200L * 1024 * 1024);
+    }
+
+    @Test
+    void sicherheitsgrenzenSindKonfigurierbarUndValidiert() {
+        Konfiguration k = Konfiguration.aus(Map.of(
+                Konfiguration.MAX_FEHLANMELDUNGEN, "3",
+                Konfiguration.FEHLANMELDE_FENSTER, "PT5M",
+                Konfiguration.FEHLANMELDE_SPERRZEIT, "PT2H",
+                Konfiguration.SITZUNGS_LEERLAUF, "PT1M",
+                Konfiguration.SITZUNGS_MAX_DAUER, "PT20M",
+                Konfiguration.MAX_SITZUNGEN, "2",
+                Konfiguration.MAX_DATEIGROESSE, "1024"));
+        assertThat(k.maxFehlanmeldungen()).isEqualTo(3);
+        assertThat(k.fehlanmeldeFenster()).isEqualTo(Duration.ofMinutes(5));
+        assertThat(k.fehlanmeldeSperre()).isEqualTo(Duration.ofHours(2));
+        assertThat(k.sitzungsLeerlauf()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(k.sitzungsMaxDauer()).isEqualTo(Duration.ofMinutes(20));
+        assertThat(k.maxSitzungen()).isEqualTo(2);
+        assertThat(k.maxDateigroesseBytes()).isEqualTo(1024);
+
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_SITZUNGEN, "0")))
+                .hasMessageContaining(Konfiguration.MAX_SITZUNGEN);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.SITZUNGS_LEERLAUF, "PT0S")))
+                .hasMessageContaining(Konfiguration.SITZUNGS_LEERLAUF);
     }
 
     @Test

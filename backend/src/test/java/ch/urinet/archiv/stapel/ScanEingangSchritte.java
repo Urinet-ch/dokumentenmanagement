@@ -198,7 +198,7 @@ public class ScanEingangSchritte {
                     .map(SftpClient.DirEntry::getFilename).filter(n -> !n.equals(".") && !n.equals("..")).sorted()
                     .toList();
             assertThat(namen).containsExactly(ordner.split(",\\s*"));
-            assertThat(sftp.canonicalPath("/../..")).isEqualTo("/");
+            assertThatThrownBy(() -> sftp.canonicalPath("/../..")).isInstanceOf(IOException.class);
         }
         assertThat(session.getUsername()).isEqualTo(benutzer);
     }

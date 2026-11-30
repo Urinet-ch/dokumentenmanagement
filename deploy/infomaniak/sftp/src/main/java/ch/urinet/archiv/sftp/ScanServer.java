@@ -1,9 +1,13 @@
 package ch.urinet.archiv.sftp;
 
+import org.apache.sshd.common.AttributeRepository;
 import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.file.virtualfs.VirtualFileSystemFactory;
 import org.apache.sshd.common.keyprovider.FileKeyPairProvider;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
+import org.apache.sshd.common.session.Session;
+import org.apache.sshd.common.session.SessionListener;
+import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.server.auth.pubkey.UserAuthPublicKeyFactory;
 import org.apache.sshd.server.forward.RejectAllForwardingFilter;
@@ -28,6 +32,8 @@ public final class ScanServer {
 
     /** Unterordner je Scanprofil (Requirement 1.3); {@code fehler} schreibt nur der Worker. */
     public static final List<String> UNTERORDNER = List.of("stapel", "einzeln", "glas");
+    private static final AttributeRepository.AttributeKey<Boolean> FEHLVERSUCH_VERBUCHT =
+            new AttributeRepository.AttributeKey<>();
 
     private ScanServer() {
     }
@@ -44,6 +50,8 @@ public final class ScanServer {
         SshServer server = SshServer.setUpDefaultServer();
         server.setPort(konfiguration.port());
         server.setKeyPairProvider(KeyPairProvider.wrap(hostSchluessel));
+        CoreModuleProperties.IDLE_TIMEOUT.set(server, konfiguration.sitzungsLeerlauf());
+        CoreModuleProperties.MAX_CONCURRENT_SESSIONS.set(server, konfiguration.maxSitzungen());
 
         // Anmeldung nur mit Schlüssel: keine Passwort-, Keyboard-Interactive-, GSS- oder Host-basierte Anmeldung
         server.setUserAuthFactories(List.of(UserAuthPublicKeyFactory.INSTANCE));
@@ -51,15 +59,49 @@ public final class ScanServer {
         server.setKeyboardInteractiveAuthenticator(null);
         server.setGSSAuthenticator(null);
         server.setHostBasedAuthenticator(null);
+        AnmeldeSperre anmeldeSperre = new AnmeldeSperre(konfiguration);
         server.setPublickeyAuthenticator((benutzer, key, session) -> {
             session.setAttribute(Protokoll.BENUTZER, benutzer);
+            if (anmeldeSperre.gesperrt(session.getIoSession().getRemoteAddress())) {
+                session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
+                return false;
+            }
             List<PublicKey> erlaubt = schluessel.get(benutzer);
             boolean bekannt = erlaubt != null && erlaubt.stream().anyMatch(k -> KeyUtils.compareKeys(k, key));
             if (bekannt) {
                 session.setAttribute(Protokoll.SCHLUESSELTYP, KeyUtils.getKeyType(key));
+                anmeldeSperre.erfolgreich(session.getIoSession().getRemoteAddress());
+            } else {
+                anmeldeSperre.fehlgeschlagen(session.getIoSession().getRemoteAddress());
+                session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
             }
             return bekannt;
         });
+        server.addSessionListener(new SessionListener() {
+            @Override
+            public void sessionCreated(Session session) {
+                if (anmeldeSperre.gesperrt(session.getIoSession().getRemoteAddress())) {
+                    session.close(true);
+                }
+            }
+
+            @Override
+            public void sessionEvent(Session session, Event event) {
+                if (event == Event.Authenticated) {
+                    session.removeAttribute(FEHLVERSUCH_VERBUCHT);
+                }
+            }
+
+            @Override
+            public void sessionClosed(Session session) {
+                if (!session.isAuthenticated()
+                        && session.getAttribute(FEHLVERSUCH_VERBUCHT) == null) {
+                    anmeldeSperre.fehlgeschlagen(session.getIoSession().getRemoteAddress());
+                    session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
+                }
+            }
+        });
+        server.addSessionListener(new SitzungsWaechter(konfiguration.sitzungsMaxDauer(), log));
 
         // Nur SFTP: ohne Shell- und Command-Factory lehnt MINA «shell» und «exec» ab; keine Weiterleitung, kein Agent
         server.setShellFactory(null);
@@ -68,23 +110,31 @@ public final class ScanServer {
         server.setAgentFactory(null);
 
         Protokoll protokoll = new Protokoll(log);
-        SftpSubsystemFactory sftp = new SftpSubsystemFactory.Builder().build();
+        SftpDateisystemAccessor accessor = new SftpDateisystemAccessor(
+                konfiguration.wurzel(), konfiguration.maxDateigroesseBytes(), log);
+        SftpSubsystemFactory sftp = new SftpSubsystemFactory.Builder()
+                .withFileSystemAccessor(accessor)
+                .build();
         sftp.addSftpEventListener(protokoll);
+        sftp.addSftpEventListener(accessor);
         server.setSubsystemFactories(List.of(sftp));
         server.addSessionListener(protokoll);
+        server.addSessionListener(accessor);
 
         VirtualFileSystemFactory dateisystem = new VirtualFileSystemFactory();
-        for (String benutzer : schluessel.keySet()) {
+        List<String> benutzerNamen = schluessel.keySet().stream().sorted().toList();
+        for (String benutzer : benutzerNamen) {
             Path home = konfiguration.wurzel().resolve(benutzer);
             for (String unterordner : UNTERORDNER) {
                 Files.createDirectories(home.resolve(unterordner));
             }
             dateisystem.setUserHomeDir(benutzer, home);
         }
+        accessor.vorbereiten(benutzerNamen);
         server.setFileSystemFactory(dateisystem);
 
         Verfahren.anwenden(server, konfiguration.aeltereVerfahren());
-        return new Eingang(server, schluessel.keySet().stream().sorted().toList());
+        return new Eingang(server, benutzerNamen);
     }
 
     /** Liest den Host-Schlüssel; fehlt er, startet der Dienst nicht (er erzeugt nie selbst einen). */

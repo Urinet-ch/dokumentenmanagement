@@ -1,9 +1,9 @@
 # language: de
 @spec-09
-Funktionalität: Scan-Eingang per SFTP (Prototyp des Dienstes «sftp»)
+Funktionalität: Scan-Eingang per SFTP
   Der Dienst aus deploy/infomaniak/sftp läuft in-process an einem freien Port, mit Schlüsseln, die nur für den Test
-  erzeugt werden (Aufgabe 27.3). Die Rechte im Eingang (1.4), die Sperre je Quelladresse (1.6) und die
-  Secret-Dateien im Deploy (1.10) folgen mit Aufgabe 28.2; Agent- und X11-Weiterleitung prüft 28.2 mit.
+  erzeugt werden. Der Dienst erlaubt nur Listen und neue Uploads in den Profilordnern; Teiluploads werden erst nach
+  erfolgreichem Schliessen sichtbar.
 
   Hintergrund:
     Angenommen der Scan-Eingang läuft mit den Benutzern «scan-urinet» und «scan-vhf-gsk»
