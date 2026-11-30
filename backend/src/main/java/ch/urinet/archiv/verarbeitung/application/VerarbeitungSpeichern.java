@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.application;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsergebnis;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsstand;
+import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
@@ -87,6 +88,10 @@ public class VerarbeitungSpeichern {
                 return false;
             }
             if (status == DokumentStatus.ARCHIVIERUNG) {
+                if (auftraege.hatHandler(DublettenPruefung.TYP)) {
+                    auftraege.einreihen(DublettenPruefung.TYP,
+                            new Nutzlast(Map.of(VerarbeitenHandler.DOKUMENT_ID, id)));
+                }
                 auftraege.einreihen(ArchivierenHandler.TYP,
                         new Nutzlast(Map.of(VerarbeitenHandler.DOKUMENT_ID, id)));
             }

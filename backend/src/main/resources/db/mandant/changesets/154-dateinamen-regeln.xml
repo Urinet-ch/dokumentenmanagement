@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Spec 09, Aufgabe 29.3: versionierte Dateinamen-Regeln, Belegnummer-Aliasse und Erkennungsergebnis am Dokument. -->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="154-dateinamen-regeln" author="archiv">
+        <sql>
+            create table dateinamen_regel (
+                nr int primary key constraint dateinamen_regel_nr_ck check (nr &gt; 0),
+                muster text not null constraint dateinamen_regel_muster_ck check (length(muster) between 1 and 1000),
+                art text not null constraint dateinamen_regel_art_fk references dokumentart (code),
+                felder jsonb not null
+                    constraint dateinamen_regel_felder_ck check (jsonb_typeof(felder) = 'object')
+            );
+            create table belegnummer_alias (
+                art text not null constraint belegnummer_alias_art_fk references dokumentart (code),
+                alias text not null constraint belegnummer_alias_alias_ck check (length(alias) between 1 and 100),
+                belegnummer text not null
+                    constraint belegnummer_alias_belegnummer_ck check (length(belegnummer) between 1 and 100),
+                erstellt_von text not null,
+                zeit timestamptz not null,
+                primary key (art, alias)
+            );
+            alter table dokument add column dateiname_regel jsonb;
+        </sql>
+        <sql>
+            insert into dateinamen_regel (nr, muster, art, felder)
+            select v.nr, v.muster, v.art, v.felder::jsonb
+            from (values
+                (1, '^UriNet_Rechnung_(?&lt;belegnummer&gt;\d{4}-\d{3})_(?&lt;partner&gt;.+)\.pdf$',
+                    'AUSGANGSRECHNUNG', '{"belegnummer":"belegnummer","partner":"partner"}'),
+                (2, '^UriNet_Offerte_(?&lt;belegnummer&gt;O-\d{4}-\d{3})_(?&lt;partner&gt;.+)\.pdf$',
+                    'OFFERTE', '{"belegnummer":"belegnummer","partner":"partner"}'),
+                (3, '^UriNet_Lohnabrechnung_(?&lt;periode&gt;\d{4}-\d{2})_(?&lt;person&gt;.+)\.pdf$',
+                    'LOHNABRECHNUNG', '{"periode":"periode","person":"person"}'),
+                (4, '^(?&lt;belegnummer&gt;F\d{4})[_ ](?&lt;partner&gt;.+)\.pdf$',
+                    'LIEFERANTENBELEG', '{"belegnummer":"belegnummer","partner":"partner"}'),
+                (5, '^(?&lt;belegnummer&gt;R\d{4})[_ ](?&lt;partner&gt;.+)\.pdf$',
+                    'AUSGANGSRECHNUNG', '{"belegnummer":"belegnummer","partner":"partner"}'),
+                (6, '^(?&lt;belegnummer&gt;\d{4}-\d{3})[_ ](?&lt;partner&gt;.+)\.pdf$',
+                    'AUSGANGSRECHNUNG', '{"belegnummer":"belegnummer","partner":"partner"}')
+            ) as v(nr, muster, art, felder)
+            where current_schema() = 'm_urinet'
+                and exists (select 1 from konfiguration_version)
+                and (select count(*) from dokumentart where code in
+                    ('AUSGANGSRECHNUNG', 'OFFERTE', 'LOHNABRECHNUNG', 'LIEFERANTENBELEG') and aktiv) = 4;
+
+            with vorher as (
+                select version, inhalt from konfiguration_version order by version desc limit 1
+            ), regeln as (
+                select jsonb_agg(jsonb_build_object('nr', nr, 'muster', muster, 'art', art, 'felder', felder)
+                    order by nr) as wert from dateinamen_regel
+            ), abbild as (
+                select vorher.version + 1 as version,
+                    vorher.inhalt || jsonb_build_object('version', vorher.version + 1,
+                        'dateinamenRegeln', regeln.wert) as inhalt
+                from vorher, regeln where regeln.wert is not null
+            )
+            insert into konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+            select version, 'system:migration', 'Dateinamen-Regeln aus dem Seed', 'MIGRATION', inhalt,
+                encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex') from abbild;
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from belegnummer_alias)
+                        or exists (select 1 from dokument where dateiname_regel is not null) then
+                        raise exception 'Rollback 154-dateinamen-regeln nur vor der ersten Nutzung';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                alter table dokument drop column dateiname_regel;
+                drop table belegnummer_alias;
+                drop table dateinamen_regel
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

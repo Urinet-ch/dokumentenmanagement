@@ -66,6 +66,9 @@ Then('Beschreibung und Verlauf der Einstellungen sind über ihre Bedienelemente 
   const eingabe = this.seite.getByLabel('Neuer Wert: Chat-Aufbewahrung');
   const info = this.seite.getByRole('button', { name: 'Hinweis zu «Chat-Aufbewahrung»' });
   const beschreibung = this.seite.locator('[id="hilfe-chat.aufbewahrungMonate"]');
+  const ueberschrift = this.seite.getByRole('heading', { name: 'Chat-Aufbewahrung', exact: true });
+  assert.equal(await ueberschrift.locator('app-info').count(), 0);
+  assert.equal(await ueberschrift.locator('xpath=following-sibling::app-info').count(), 1);
   await beschreibung.waitFor({ state: 'hidden', timeout: 5000 });
   await info.focus();
   await beschreibung.waitFor({ state: 'visible', timeout: 5000 });

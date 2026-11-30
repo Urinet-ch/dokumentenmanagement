@@ -2,6 +2,7 @@ package ch.urinet.archiv.verarbeitung.application;
 
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.KiStand;
+import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
@@ -69,6 +70,11 @@ public class KiVorschlagSpeichern {
         }
         if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag), sicherheit(vorschlag),
                 partnerId, partnerName)) {
+            if (auftraege.hatHandler(DublettenPruefung.TYP)) {
+                auftraege.einreihen(DublettenPruefung.TYP,
+                        new ch.urinet.archiv.verarbeitung.domain.Nutzlast(
+                                Map.of(VerarbeitenHandler.DOKUMENT_ID, stand.id())));
+            }
             return true;
         }
         dokumente.ohneVorschlagWeiter(stand.id());
@@ -109,6 +115,12 @@ public class KiVorschlagSpeichern {
             werte.put("tags", v.tags());
         }
         werte.putAll(v.dynamischeWerte());
+        if (!v.herkunft().isEmpty()) {
+            werte.put("herkunft", v.herkunft());
+        }
+        if (!v.bittePruefen().isEmpty()) {
+            werte.put("bittePruefen", v.bittePruefen());
+        }
         return werte;
     }
 

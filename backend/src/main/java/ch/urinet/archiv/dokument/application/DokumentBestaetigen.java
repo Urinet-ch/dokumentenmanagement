@@ -65,6 +65,7 @@ public class DokumentBestaetigen {
     private static final int GESCHAEFTSJAHR_MAX = 2999;
 
     private final DokumentRepository repository;
+    private final DublettenRepository dubletten;
     private final DokumentStatusPort status;
     private final FristKennzeichen frist;
     private final DokumentartVerwaltung arten;
@@ -77,12 +78,14 @@ public class DokumentBestaetigen {
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
 
-    public DokumentBestaetigen(DokumentRepository repository, DokumentStatusPort status, FristKennzeichen frist,
+    public DokumentBestaetigen(DokumentRepository repository, DublettenRepository dubletten,
+                               DokumentStatusPort status, FristKennzeichen frist,
                                DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                                MandantEinstellungen einstellungen, AuftragService auftraege,
                                KorrekturLernen lernen, KlassifikationVerwaltung klassifikationen,
                                RegelPruefung regelPruefung, DokumentEreignisse ereignisse) {
         this.repository = repository;
+        this.dubletten = dubletten;
         this.status = status;
         this.frist = frist;
         this.arten = arten;
@@ -106,6 +109,7 @@ public class DokumentBestaetigen {
         if (dokument.status() != DokumentStatus.EINGANGSKORB) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+        dublettenPruefen(id, aufloesung.pruefen().wert());
         Stand stand = status.stand(id, false).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (b.art() == null) {
             throw new PflichtfelderFehlen(List.of("art"));
@@ -174,6 +178,16 @@ public class DokumentBestaetigen {
                 b.waehrung(), b.faelligkeit(), b.qrReferenz(), vertraulichkeit, b.tags())));
         auftraege.einreihen(ARCHIVIEREN, new Nutzlast(Map.of(NUTZLAST_DOKUMENT, id)));
         return erwarteteVersion + 1;
+    }
+
+    void dublettenPruefen(UUID id, String mandant) {
+        // READ COMMITTED: Erst den abgeschlossenen Auftrag sehen, danach die von ihm gespeicherten Treffer.
+        if (dubletten.pruefungAusstehend(id, mandant)) {
+            throw new FachFehler(Fehlercode.DUBLETTE_PRUEFUNG_AUSSTEHEND);
+        }
+        if (dubletten.sichereDubletteOffen(id)) {
+            throw new FachFehler(Fehlercode.DUBLETTE_OFFEN);
+        }
     }
 
     /** Unbekannte oder inaktive Art: 400, weil die Oberfläche nur aktive Arten anbietet. */

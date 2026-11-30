@@ -47,7 +47,7 @@ Die Bereichs-PRs bauen auf #788 auf.
 | Seite | Ist | Vorschlag | Begründung | PR |
 | --- | --- | --- | --- | --- |
 | Eingangskorb, Liste | Seitenkopf mit Einleitung, Zähler, Karten | unverändert | Kurz; Zähler ist Zustand | – |
-| Eingangskorb, Karte | Vorschlag als Kacheln, bis zu 7 Warnhinweise, 4 Aktionen, Formular mit bis zu 15 Feldern; Hilfetexte nur «Name oder Ort eingeben …» (Partnersuche) und «Pflicht, höchstens 1000 Zeichen» (Verwerfen) | nur den Hilfetext der Partnersuche hinter das Info-Symbol; Warnungen, Rückfragen und Aktionen bleiben | Warnungen sind Pflicht (PDF/A, Frist, Belegnummer, Regeln: Spec 01, 9.8; Spec 05, 5.2). Der Vermerk beim Grund ist der einzige Pflichtvermerk des Felds. #777 (Dubletten im Eingangskorb) ändert Karte, Komponente und Tests: darum erst nach dessen Merge, eine Zeile im Template und der Import von `Info` | später (nach #777) |
+| Eingangskorb, Karte | Vorschlag als Kacheln, bis zu 7 Warnhinweise, 4 Aktionen, Formular mit bis zu 15 Feldern; Hilfetexte zur Partnersuche und «Pflicht, höchstens 1000 Zeichen» (Verwerfen) | nur den Hilfetext der Partnersuche hinter das Info-Symbol; Warnungen, Rückfragen und Aktionen bleiben | Warnungen sind Pflicht (PDF/A, Frist, Belegnummer, Regeln: Spec 01, 9.8; Spec 05, 5.2). Der Vermerk beim Grund ist der einzige Pflichtvermerk des Felds. Der erkannte Partnervorschlag bleibt sichtbar. | #818 |
 | Erfassen, Dateien | Einleitung, Ablagefläche, Liste, Haken «als ein Dokument» mit Hinweis | unverändert | Haken und Hinweis verlangt Spec 01, 3.5; die Einleitung ist ein Satz | – |
 | Erfassen, Handy | Kamera, Warteschlange mit Zählern und Zusatz «wird auch offline gehalten», Rückfrage zu fremden Aufnahmen | unverändert | Zähler, «wartet», «Nicht hochgeladen» und die Rückfrage sind Pflicht (Spec 01, 4.4, 4.10, 4.11); der Zusatz ist vier Wörter lang, ein Info-Symbol dafür vereinfacht nichts | – |
 | Suche | Suchfeld mit Hinweis, Umschalter «Volltext» mit zwei Sätzen, 11 Filter (unter 960 px eingeklappt) mit zwei Formathinweisen, Karte «Wissen», Treffer | vier Hilfetexte hinter das Info-Symbol; Hinweise aus den `<label>` nehmen | Die Hinweise erklären nur Umfang und Format (Spec 01, 14.1, 14.7 verlangen das Verhalten, nicht den Satz). «Nur im Volltext gesucht», «Die besten Treffer», Auszug und Vertraulichkeit bleiben (Spec 02, 2.7; Spec 01, 14.4, 14.5) | Suche |
@@ -125,7 +125,3 @@ Abgelehnte Vorschläge sind als solche gekennzeichnet.
    Kontakte, Importe und Jahresexport in #810; Chat in #795.
 7. **Wissen: Segment «Seiten / Wissensquellen».** Abgelehnt (Entscheid Fabian 29.11.2026).
 8. **Zugriffsprotokoll: Segment «Einträge / Benutzerverzeichnis».** Abgelehnt (Entscheid Fabian 29.11.2026).
-
-## Noch nicht umgesetzt («später»)
-
-Eingangskorb: Hilfetext der Partnersuche nach #777.

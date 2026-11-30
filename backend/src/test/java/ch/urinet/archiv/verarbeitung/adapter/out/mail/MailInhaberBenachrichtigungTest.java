@@ -168,6 +168,28 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void fehlgeschlageneDublettenpruefungMeldetWiederholungUndSperre() {
+        var post = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
+        assertThat(post.dublettenPruefungFehlgeschlagen(MANDANT, DOKUMENT, false)).isTrue();
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).contains("Dublettenprüfung", DOKUMENT.toString(), "fehlgeschlagen");
+            assertThat(mail.getText()).contains(DOKUMENT.toString(), "erneut eingereiht", "Bestätigung gesperrt")
+                    .doesNotContain("keine weitere Mail", "Wiederholen» wählen");
+        });
+    }
+
+    @Test
+    void letzteAutomatischeRundeWeistAufBleibendeSperreHin() {
+        var post = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
+
+        assertThat(post.dublettenPruefungFehlgeschlagen(MANDANT, DOKUMENT, true)).isTrue();
+
+        assertThat(gesendet).singleElement().satisfies(mail -> assertThat(mail.getText())
+                .contains("letzte automatische Runde wurde eingereiht", "bleibt das Dokument gesperrt",
+                        "Betreiber benachrichtigen"));
+    }
+
+    @Test
     @Tag("req-16.5")
     @Tag("req-16.7")
     void sicherungsalarmNenntNurMandantSicherungscodeUndBefund() {
