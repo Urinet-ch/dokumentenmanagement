@@ -1,10 +1,10 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
 import ch.urinet.archiv.ablage.domain.Stufe;
-import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -21,16 +21,14 @@ public class PrueflaufKommando {
 
     public static final String AUFRUF = "Aufruf: archiv sicherung prueflauf --mandant <code>";
 
-    private final PrueflaufHandler prueflauf;
-    private final MandantKontext kontext;
+    private final PrueflaufProbe prueflauf;
     private final MandantRegister register;
     private final ObjectMapper json;
     private final Stufe stufe;
 
-    public PrueflaufKommando(PrueflaufHandler prueflauf, MandantKontext kontext, MandantRegister register,
-                                 ObjectMapper json, @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
+    public PrueflaufKommando(PrueflaufProbe prueflauf, MandantRegister register,
+                             ObjectMapper json, @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
         this.prueflauf = prueflauf;
-        this.kontext = kontext;
         this.register = register;
         this.json = json;
         this.stufe = Stufe.aus(stufe);
@@ -63,14 +61,7 @@ public class PrueflaufKommando {
                 fehler.println("Unbekannter oder inaktiver Mandant.");
                 return 3;
             }
-            PrueflaufHandler.ErgebnisProbe ergebnis = kontext.mit(mandant.get(), () -> {
-                try {
-                    return prueflauf.probe(mandant.get());
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException("Prüflauf unterbrochen", e);
-                }
-            });
+            PrueflaufHandler.ErgebnisProbe ergebnis = prueflauf.ausfuehren(mandant.get());
             aus.println(json.writeValueAsString(Map.of("laufId", ergebnis.laufId(), "zaehler", ergebnis.zaehler())));
             if (aus.checkError()) {
                 fehler.println("Prüflaufstatus nicht schreibbar.");

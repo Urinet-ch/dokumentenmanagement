@@ -1,11 +1,15 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
-import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -38,20 +42,25 @@ public class RestoreProbeKommando {
 
     private final SicherungKommando sicherung;
     private final SperrpruefungKommando sperrpruefung;
-    private final PrueflaufKommando prueflauf;
+    private final PrueflaufProbe prueflauf;
+    private final MandantRegister mandanten;
+    private final ObjectMapper json;
     private final ManifestSchluessel manifestSchluessel;
     private final Path verzeichnis;
     private final boolean stufeP;
 
     @Inject
     public RestoreProbeKommando(SicherungKommando sicherung, SperrpruefungKommando sperrpruefung,
-                                PrueflaufKommando prueflauf, ManifestSchluessel manifestSchluessel,
+                                PrueflaufProbe prueflauf, MandantRegister mandanten, ObjectMapper json,
+                                ManifestSchluessel manifestSchluessel,
                                 @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
                                 Path verzeichnis,
                                 @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
         this.sicherung = sicherung;
         this.sperrpruefung = sperrpruefung;
         this.prueflauf = prueflauf;
+        this.mandanten = mandanten;
+        this.json = json;
         this.manifestSchluessel = manifestSchluessel;
         this.verzeichnis = verzeichnis;
         this.stufeP = stufe.filter("P"::equals).isPresent();
@@ -98,8 +107,7 @@ public class RestoreProbeKommando {
                 }
             }
             for (var eintrag : mandanten) {
-                int exit = aufrufen(prueflauf::ausfuehren,
-                        List.of("prueflauf", "--mandant", eintrag.getKey().wert()), aus, fehler);
+                int exit = prueflauf(eintrag.getKey(), aus, fehler);
                 if (exit != 0) {
                     return exit;
                 }
@@ -107,6 +115,28 @@ public class RestoreProbeKommando {
             return aus.checkError() ? 3 : 0;
         } catch (IOException | RuntimeException e) {
             fehler.println("Restore-Probe fehlgeschlagen.");
+            return 3;
+        }
+    }
+
+    private int prueflauf(MandantCode mandant, PrintStream aus, PrintStream fehler) {
+        try {
+            if (mandanten.aktive().stream().noneMatch(m -> m.code().equals(mandant))) {
+                fehler.println("Unbekannter oder inaktiver Mandant.");
+                return 3;
+            }
+            PrueflaufHandler.ErgebnisProbe ergebnis = prueflauf.ausfuehren(mandant);
+            aus.println(json.writeValueAsString(Map.of("laufId", ergebnis.laufId(), "zaehler", ergebnis.zaehler())));
+            if (aus.checkError()) {
+                fehler.println("Prüflaufstatus nicht schreibbar.");
+                return 3;
+            }
+            if (ergebnis.prueffehler()) {
+                return 3;
+            }
+            return ergebnis.zaehler().abweichungen() == 0 ? 0 : 1;
+        } catch (JsonProcessingException | RuntimeException e) {
+            fehler.println("Prüflauf fehlgeschlagen.");
             return 3;
         }
     }

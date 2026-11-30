@@ -1,10 +1,10 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.kommando;
 
-import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -16,7 +16,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -60,19 +59,11 @@ class PrueflaufKommandoTest {
     }
 
     private PrueflaufKommando kommando(String stufe, PrueflaufHandler.ErgebnisProbe ergebnis) {
-        PrueflaufHandler handler = new PrueflaufHandler(null, null, null, null, Optional.of("P"),
-                Optional.empty(), Optional.empty(), 100, 500, 5) {
+        PrueflaufProbe prueflauf = new PrueflaufProbe(null, null) {
             @Override
-            public ErgebnisProbe probe(MandantCode mandant) {
+            public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
                 assertThat(mandant).isEqualTo(CODE);
                 return ergebnis;
-            }
-        };
-        MandantKontext kontext = new MandantKontext(null, null, null) {
-            @Override
-            public <T> T mit(MandantCode code, Supplier<T> arbeit) {
-                assertThat(code).isEqualTo(CODE);
-                return arbeit.get();
             }
         };
         MandantRegister register = (MandantRegister) Proxy.newProxyInstance(MandantRegister.class.getClassLoader(),
@@ -82,7 +73,7 @@ class PrueflaufKommandoTest {
                     }
                     throw new AssertionError("Unerwarteter Registerzugriff");
                 });
-        return new PrueflaufKommando(handler, kontext, register, json, Optional.of(stufe));
+        return new PrueflaufKommando(prueflauf, register, json, Optional.of(stufe));
     }
 
     private static PrintStream stream(ByteArrayOutputStream aus) {
