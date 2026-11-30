@@ -97,7 +97,9 @@ final class VollstaendigkeitAuswertung {
                         Begruendung grund = l.begruendung();
                         var begruendung = grund == null ? null : new VollstaendigkeitBerichtDaten.Begruendung(
                                 grund.text(), grund.benutzer(), grund.zeit());
-                        return new VollstaendigkeitBerichtDaten.Luecke(gruppe, schluessel.fehlend(), begruendung);
+                        return new VollstaendigkeitBerichtDaten.Luecke(
+                                VollstaendigkeitIdentitaet.luecke(schluessel).luecke(), gruppe,
+                                schluessel.fehlend(), begruendung);
                     }).toList();
             kategorien.add(new VollstaendigkeitBerichtDaten.Kategorie(regel, art, luecken));
         }

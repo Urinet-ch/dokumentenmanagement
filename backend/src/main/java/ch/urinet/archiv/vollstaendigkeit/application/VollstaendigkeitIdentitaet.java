@@ -21,6 +21,8 @@ final class VollstaendigkeitIdentitaet {
 
     static VollstaendigkeitBegruendungen.Schluessel luecke(VollstaendigkeitAuswertung.Schluessel schluessel) {
         MessageDigest digest = sha256();
+        teil(digest, schluessel.regel());
+        digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(schluessel.geschaeftsjahr()).array());
         teil(digest, schluessel.art());
         teil(digest, schluessel.gruppe());
         teil(digest, schluessel.fehlend());

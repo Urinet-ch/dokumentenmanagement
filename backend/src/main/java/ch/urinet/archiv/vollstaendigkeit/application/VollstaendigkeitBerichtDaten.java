@@ -24,7 +24,7 @@ public record VollstaendigkeitBerichtDaten(int geschaeftsjahr, VollstaendigkeitB
         }
     }
 
-    public record Luecke(UUID gruppe, String wert, Begruendung begruendung) {
+    public record Luecke(String schluessel, UUID gruppe, String wert, Begruendung begruendung) {
     }
 
     public record Begruendung(String text, String benutzer, Instant zeit) {

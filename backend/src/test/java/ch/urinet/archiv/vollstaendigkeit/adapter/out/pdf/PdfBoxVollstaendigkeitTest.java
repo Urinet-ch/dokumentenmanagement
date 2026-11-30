@@ -31,8 +31,8 @@ class PdfBoxVollstaendigkeitTest {
         var begruendung = new VollstaendigkeitBerichtDaten.Begruendung(
                 "Nicht angefallen: č und ł", "testbenutzer", Instant.parse("2026-11-28T10:00:00Z"));
         var bericht = bericht(List.of(
-                new VollstaendigkeitBerichtDaten.Luecke(gruppe, "2026-01", begruendung),
-                new VollstaendigkeitBerichtDaten.Luecke(null, "2026-02", null)));
+                new VollstaendigkeitBerichtDaten.Luecke("eins", gruppe, "2026-01", begruendung),
+                new VollstaendigkeitBerichtDaten.Luecke("zwei", null, "2026-02", null)));
         Path ziel = verzeichnis.resolve("bericht.pdf");
 
         pdf.schreiben(bericht, ziel);
@@ -51,7 +51,7 @@ class PdfBoxVollstaendigkeitTest {
     void unvollstaendigeErgebnisseKoennenNichtAlsVollstaendigAusgegebenWerden() {
         var offenerBestand = new VollstaendigkeitBestand.Stand(1, 0, true, 0);
         var kategorie = new VollstaendigkeitBerichtDaten.Kategorie("folge", "BELEG",
-                List.of(new VollstaendigkeitBerichtDaten.Luecke(null, "123", null)));
+                List.of(new VollstaendigkeitBerichtDaten.Luecke("eins", null, "123", null)));
         assertThatThrownBy(() -> new VollstaendigkeitBerichtDaten(2026, offenerBestand, true, false,
                 List.of(kategorie))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new VollstaendigkeitBerichtDaten(2026,
@@ -62,7 +62,7 @@ class PdfBoxVollstaendigkeitTest {
     @Test
     void alleLueckenStehenAuchBeiMehrseitigemBerichtImPdf() throws Exception {
         var luecken = IntStream.range(0, 200)
-                .mapToObj(i -> new VollstaendigkeitBerichtDaten.Luecke(null, "SYN-" + i, null)).toList();
+                .mapToObj(i -> new VollstaendigkeitBerichtDaten.Luecke("key-" + i, null, "SYN-" + i, null)).toList();
         Path ziel = verzeichnis.resolve("mehrseitig.pdf");
         pdf.schreiben(bericht(luecken), ziel);
 
@@ -76,7 +76,7 @@ class PdfBoxVollstaendigkeitTest {
     void langeBerichteWerdenNichtGekuerzt() throws Exception {
         var grund = new VollstaendigkeitBerichtDaten.Begruendung("x".repeat(200_001), "test", Instant.EPOCH);
         Path ziel = verzeichnis.resolve("lang.pdf");
-        pdf.schreiben(bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke(null, "2026-01", grund))), ziel);
+        pdf.schreiben(bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke("eins", null, "2026-01", grund))), ziel);
 
         try (PDDocument dokument = Loader.loadPDF(ziel.toFile())) {
             long anzahl = new PDFTextStripper().getText(dokument).chars().filter(c -> c == 'x').count();
@@ -87,7 +87,7 @@ class PdfBoxVollstaendigkeitTest {
     @Test
     void nichtDarstellbareBegruendungenWerdenNichtStillErsetzt() {
         var grund = new VollstaendigkeitBerichtDaten.Begruendung("Nicht angefallen \uD83D\uDE00", "test", Instant.EPOCH);
-        var bericht = bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke(null, "2026-01", grund)));
+        var bericht = bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke("eins", null, "2026-01", grund)));
         Path ziel = verzeichnis.resolve("ungueltig.pdf");
 
         assertThatThrownBy(() -> pdf.schreiben(bericht, ziel)).isInstanceOf(IllegalArgumentException.class);
