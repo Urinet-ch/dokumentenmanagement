@@ -320,13 +320,16 @@ class DeployStufeTest {
         Map<String, Map<String, Object>> alleDienste = composeDienste(compose);
         Map<String, Map<String, String>> dienste = archivDienste(PROBE);
 
-        assertThat(alleDienste.keySet()).contains("api", "worker", "db", "kc");
+        assertThat(alleDienste.keySet()).contains("api", "restore", "db", "kc");
         for (var dienst : alleDienste.entrySet()) {
             assertThat(dienst.getValue()).as("Dienst %s", dienst.getKey())
                     .doesNotContainKeys("labels", "ports");
         }
         for (var dienst : dienste.entrySet()) {
             Map<String, String> umgebung = dienst.getValue();
+            String pflichtSecrets = dienst.getKey().equals("restore")
+                    ? "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis"
+                    : "archiv_db_app,archiv_db_owner";
             assertThat(pruefen(umgebung, true)).as("Dienst %s", dienst.getKey()).isEmpty();
             assertThat(umgebung).containsEntry("ARCHIV_STUFE", "P")
                     .containsEntry("ARCHIV_ABLAGE_BUCKET_PRAEFIX", Stufenregel.PRAEFIX_STUFE_P)
@@ -336,8 +339,7 @@ class DeployStufeTest {
                     .containsEntry("ARCHIV_TSA_DIENSTE", "")
                     .containsEntry("ARCHIV_MANIFEST_BEIM_START", "false")
                     .containsEntry("ARCHIV_MANIFEST_ZEITPLAN", "off")
-                    .containsEntry("ARCHIV_SECRETS_PFLICHT",
-                            "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis")
+                    .containsEntry("ARCHIV_SECRETS_PFLICHT", pflichtSecrets)
                     .containsEntry("ARCHIV_ALARM_EMPFAENGER_URINET", "");
             assertThat(alleDienste.get(dienst.getKey()).get("secrets").toString())
                     .doesNotContain("infomaniak_ai_token", "archiv_smtp_passwort", "archiv_manifest_key");
@@ -349,8 +351,15 @@ class DeployStufeTest {
                 .contains("probe-kc:8080");
 
         Map<?, ?> netzwerke = (Map<?, ?>) compose.get("networks");
-        assertThat(netzwerke).hasSize(1);
+        assertThat(netzwerke.keySet()).isEqualTo(Set.of("intern", "ausgang"));
         assertThat(((Map<?, ?>) netzwerke.get("intern")).get("internal")).isEqualTo(true);
+        for (var dienst : alleDienste.entrySet()) {
+            Object erwarteteNetze = dienst.getKey().equals("restore")
+                    ? List.of("intern", "ausgang")
+                    : List.of("intern");
+            assertThat(dienst.getValue().get("networks")).as("Netze von %s", dienst.getKey())
+                    .isEqualTo(erwarteteNetze);
+        }
         assertThat(compose).doesNotContainKey("ports");
     }
 

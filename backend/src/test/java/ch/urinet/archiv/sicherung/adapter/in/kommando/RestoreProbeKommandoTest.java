@@ -1,10 +1,14 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.mandant.application.MandantRegister;
+import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
-import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -16,11 +20,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -53,15 +59,16 @@ class RestoreProbeKommandoTest {
                         return 0;
                     }
                 };
-        PrueflaufKommando prueflauf =
-                new PrueflaufKommando(null, null, null, new ObjectMapper(), Optional.of("P")) {
+        PrueflaufProbe prueflauf =
+                new PrueflaufProbe(null, null) {
                     @Override
-                    public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                    public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
+                        assertThat(mandant).isEqualTo(new MandantCode("probe"));
                         schritte.add("prueflauf");
-                        assertThat(argumente).containsExactly("prueflauf", "--mandant", "probe");
-                        return 0;
+                        return new PrueflaufHandler.ErgebnisProbe(UUID.randomUUID(), Zaehler.NULL, false);
                     }
                 };
+        MandantRegister mandanten = mandanten();
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         ManifestSchluessel manifest = new ManifestSchluessel() {
             @Override
@@ -75,8 +82,8 @@ class RestoreProbeKommandoTest {
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
-        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, manifest,
-                artefakte, Optional.of("P"));
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
+                new ObjectMapper(), manifest, artefakte, Optional.of("P"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
@@ -84,7 +91,8 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isZero();
         assertThat(schritte).containsExactly("bucket-leer", "restore", "sperren", "prueflauf");
-        assertThat(ausgabe.toString(StandardCharsets.UTF_8)).isEmpty();
+        assertThat(ausgabe.toString(StandardCharsets.UTF_8))
+                .contains("\"laufId\"", "\"zaehler\"", "\"abweichungen\":0");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
@@ -103,7 +111,7 @@ class RestoreProbeKommandoTest {
             index = RestoreIndex.lesen(leser);
         }
         Files.delete(artefakte.resolve(index.allgemein().get(SicherungsArt.DB)));
-        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null,
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, null, null,
                 new ManifestSchluessel() {
                     @Override
                     public java.security.PrivateKey privat() {
@@ -126,7 +134,7 @@ class RestoreProbeKommandoTest {
 
     @Test
     void verweigertRestoreAusserhalbStufePVorDemDateizugriff(@TempDir Path temp) {
-        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null,
+        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null, null, null,
                 temp.resolve("nicht-vorhanden"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
@@ -165,6 +173,16 @@ class RestoreProbeKommandoTest {
 
     private static String hash(int wert) {
         return "%064x".formatted(wert);
+    }
+
+    private static MandantRegister mandanten() {
+        return (MandantRegister) Proxy.newProxyInstance(MandantRegister.class.getClassLoader(),
+                new Class<?>[]{MandantRegister.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("aktive")) {
+                        return List.of(new Mandant(new MandantCode("probe"), "Probe", "probe", "probe", null, true));
+                    }
+                    throw new AssertionError("Unerwarteter Registerzugriff");
+                });
     }
 
     private static PrintStream stream(ByteArrayOutputStream aus) {
