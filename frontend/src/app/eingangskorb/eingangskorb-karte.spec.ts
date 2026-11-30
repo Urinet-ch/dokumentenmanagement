@@ -229,7 +229,12 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     await fixture.whenStable();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
+      if (!anfrage.cancelled) anfrage.flush([]);
+    });
+    http.verify();
+  });
 
   const knoepfe = () => [...element.querySelectorAll('button')].map((b) => b.textContent?.trim());
 
@@ -276,6 +281,30 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       vertraulichkeit: null,
     },
     unsicher: ['betrag'],
+  });
+
+  it('zeigt einen sichtbaren Dublettentreffer direkt auf der Eingangskorbkarte', async () => {
+    await zeigen(MIT_VORSCHLAG);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([
+      { id: 't1', dokumentId: 'd1', kandidatId: 'd2', stufe: 'SICHER' },
+    ]);
+    http.expectOne('/api/v1/dokumente/d2').flush(dokument({ id: 'd2', titel: 'Testkopie' }));
+    await fixture.whenStable();
+    expect(element.querySelector('app-dubletten-vergleich')?.textContent).toContain('Testkopie');
+    expect(element.querySelector('app-dubletten-vergleich')?.textContent).toContain('sicher');
+  });
+
+  it('bietet während der Bearbeitung keinen Dublettenentscheid an, der den Entwurf verlieren würde', async () => {
+    await zeigen(MIT_VORSCHLAG);
+    http.expectOne('/api/v1/dubletten?dokumentId=d1').flush([{
+      id: 't1', dokumentId: 'd1', kandidatId: 'd2',
+      entscheidDokumentId: 'd1', entscheidKandidatId: 'd2',
+    }]);
+    http.expectOne('/api/v1/dokumente/d2').flush(dokument({ id: 'd2', titel: 'Testkopie' }));
+    await fixture.whenStable();
+    expect(element.querySelector('app-dubletten-vergleich select')).not.toBeNull();
+    await klicken('Angaben ändern');
+    expect(element.querySelector('app-dubletten-vergleich select')).toBeNull();
   });
 
   it('zeigt den Vorschlag mit «bitte prüfen» und bestätigt in einem Tipp mit dem ganzen Body', async () => {
@@ -592,6 +621,27 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector<HTMLInputElement>('#d1-titel')?.value).toBe('Bleibt');
     expect(element.querySelector('[data-test=konflikt-neu-laden]')).toBeNull();
   });
+
+  it.each(['DUBLETTE_OFFEN', 'DUBLETTE_PRUEFUNG_AUSSTEHEND'])(
+    'erklärt den Dublettenfehler %s und erhält die Eingaben',
+    async (code) => {
+      await zeigen({ ...MIT_VORSCHLAG, partnerId: 'k1' });
+      await klicken(T.aendern);
+      const titel = element.querySelector<HTMLInputElement>('#d1-titel')!;
+      titel.value = 'Bleibt';
+      titel.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await klicken(T.bestaetigen);
+      await antworten('/api/v1/dokumente/d1/bestaetigen', { fehlercode: code }, 409, 'Conflict');
+      expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(T.fehlercode[code]);
+      if (code === 'DUBLETTE_OFFEN') {
+        expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(
+          'ziehen Sie den Inhaber bei',
+        );
+      }
+      expect(element.querySelector<HTMLInputElement>('#d1-titel')?.value).toBe('Bleibt');
+    },
+  );
 
   it('zeigt bei 429 Retry-After an und erlaubt das Wiederholen', async () => {
     await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));

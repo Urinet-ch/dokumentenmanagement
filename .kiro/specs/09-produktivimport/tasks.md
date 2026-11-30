@@ -215,7 +215,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.10_
   - _Abhängig von: 29.3_
 
-- [ ] 29.6 Dubletten im Eingangskorb [Frontend]
+- [x] 29.6 Dubletten im Eingangskorb [Frontend]
   - Hinweis «Dublette von …» mit Stufe, beide Dokumente nebeneinander, Vorschlag nach Rang, Aktionen mit Grund; im
     Dokument die Liste der Fassungen und Anhänge. Anleitung nachgeführt.
   - _Anforderungen: 11.4, 11.6_

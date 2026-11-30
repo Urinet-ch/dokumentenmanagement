@@ -127,6 +127,13 @@
       </p>
     }
 
+    @if (imKorb()) {
+      <app-dubletten-vergleich [dokument]="d" [vorschauUrl]="vorschauUrl()"
+        [darfEntscheiden]="darfBestaetigen() && modus() === 'ansicht'"
+        [darfVerwerfen]="darfVerwerfen() && modus() === 'ansicht'"
+        (erledigt)="dublettenEntschieden.emit($event)" />
+    }
+
     @if (fehler()) {
       <div class="hinweis gefahr" role="alert" tabindex="-1" data-test="fehler">
         <app-symbol name="warnung" />
