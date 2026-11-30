@@ -11,6 +11,7 @@ Funktionalität: Einstellungen in der PWA verwalten
     Wenn ich die Seite «/verwaltung/einstellungen» öffne
     Und ich mich anmelde
     Dann sind die Einstellungen ohne Überlauf und axe-Befund sichtbar
+    Und Beschreibung und Verlauf der Einstellungen sind über ihre Bedienelemente erreichbar
     Wenn ich die Chat-Aufbewahrung prüfe und bestätige
     Dann wird die Änderung nach Step-up genau einmal wiederholt
 

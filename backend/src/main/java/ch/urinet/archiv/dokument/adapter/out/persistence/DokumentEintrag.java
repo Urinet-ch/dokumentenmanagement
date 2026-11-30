@@ -40,6 +40,12 @@ public class DokumentEintrag extends PanacheEntityBase {
     @Column(name = "quelle", nullable = false)
     public String quelle;
 
+    @Column(name = "hauptfassung", nullable = false)
+    public boolean hauptfassung;
+
+    @Column(name = "text_simhash")
+    public Long textSimhash;
+
     @Column(name = "partner_id")
     public UUID partnerId;
 
@@ -124,6 +130,10 @@ public class DokumentEintrag extends PanacheEntityBase {
     /** Nur beim Eingang gesetzt, nie geändert (Req 3.11, 3.14). */
     @Column(name = "dateiname", updatable = false)
     public String dateiname;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "dateiname_regel", updatable = false, columnDefinition = "jsonb")
+    public String dateinameRegel;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "zusatz", columnDefinition = "jsonb")

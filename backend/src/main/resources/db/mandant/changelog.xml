@@ -78,4 +78,6 @@
     <include file="changesets/151-mail-eingang-herkunft.xml" relativeToChangelogFile="true"/>
     <include file="changesets/152-gmail-label-fortschritt.xml" relativeToChangelogFile="true"/>
     <include file="changesets/153-gmail-ablehnung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/154-dateinamen-regeln.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/155-dubletten-hauptfassung.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

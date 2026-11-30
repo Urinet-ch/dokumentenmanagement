@@ -141,11 +141,55 @@ Then('sehe ich das nie genutzte API-Token vor dem genutzten', async function () 
   assert.ok((await ungenutzt.innerText()).includes('Aktiv'));
 });
 
+Then('ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich', async function () {
+  const { default: axe } = await import('axe-core');
+  const { join } = await import('node:path');
+  const zeile = this.seite.locator('[data-test=token]').filter({ hasText: this.apiTokens.nie.name });
+  const knopf = zeile.getByRole('button', { name: `Aktionen für «${this.apiTokens.nie.name}»` });
+  await knopf.focus();
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('menuitem', { name: 'Ablaufdatum ändern' }).waitFor();
+  const widerrufen = this.seite.getByRole('menuitem', { name: 'Token widerrufen' });
+  assert.ok(await widerrufen.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--gefahr)';
+    element.append(probe);
+    const farbe = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(element.querySelector('.mat-mdc-menu-item-text')).color === farbe;
+  }), 'Widerruf ist nicht in Gefahrfarbe');
+  await this.seite.addScriptTag({ content: axe.source });
+  const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
+    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+  })).violations.map(({ id }) => id));
+  assert.deepEqual(befunde, []);
+  if (process.env.API_TOKEN_BILDER) {
+    const breite = this.seite.viewportSize().width;
+    const schema = await this.seite.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell');
+    await this.seite.screenshot({ path: join(process.env.API_TOKEN_BILDER, `api-tokens-${breite}-${schema}.png`), fullPage: true });
+  }
+  await this.seite.keyboard.press('Escape');
+  assert.equal(await knopf.evaluate((element) => document.activeElement === element), true);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('menuitem', { name: 'Ablaufdatum ändern' }).click();
+  const eingabe = zeile.getByLabel('Gültig bis einschliesslich');
+  await eingabe.waitFor();
+  await this.seite.waitForFunction(() => document.activeElement?.matches('input[type=date]'));
+  assert.equal(await eingabe.evaluate((element) => document.activeElement === element), true);
+});
+
+When('ich die Aktionen des genutzten API-Tokens öffne', async function () {
+  const zeile = this.seite
+    .locator('[data-test=token]')
+    .filter({ hasText: this.apiTokens.genutzt.name });
+  await zeile.getByRole('button', { name: `Aktionen für «${this.apiTokens.genutzt.name}»` }).click();
+});
+
 When('ich das genutzte API-Token mit Bestätigung widerrufe', async function () {
   const zeile = this.seite
     .locator('[data-test=token]')
     .filter({ hasText: this.apiTokens.genutzt.name });
-  await zeile.getByRole('button', { name: 'Token widerrufen', exact: true }).click();
+  await this.seite.getByRole('menuitem', { name: 'Token widerrufen', exact: true }).click();
   await zeile.getByRole('button', { name: 'Widerruf bestätigen', exact: true }).click();
   await this.seite
     .getByRole('status')
@@ -153,10 +197,18 @@ When('ich das genutzte API-Token mit Bestätigung widerrufe', async function () 
     .waitFor();
 });
 
+When('ich die Aktionen des nie genutzten API-Tokens öffne', async function () {
+  const zeile = this.seite
+    .locator('[data-test=token]')
+    .filter({ hasText: this.apiTokens.nie.name });
+  await zeile.getByRole('button', { name: `Aktionen für «${this.apiTokens.nie.name}»` }).click();
+});
+
 When('ich dem nie genutzten API-Token ein Ablaufdatum gebe', async function () {
   const zeile = this.seite
     .locator('[data-test=token]')
     .filter({ hasText: this.apiTokens.nie.name });
+  await this.seite.getByRole('menuitem', { name: 'Ablaufdatum ändern', exact: true }).click();
   const eingabe = zeile.getByLabel('Gültig bis einschliesslich');
   const heute = await eingabe.getAttribute('min');
   assert.ok(heute, 'Datumsfeld hat kein frühestes Datum');
@@ -175,6 +227,8 @@ Then('sehe ich das Ablaufdatum des API-Tokens und es ist gespeichert', async fun
     .filter({ hasText: this.apiTokens.nie.name });
   await zeile.waitFor();
   assert.ok((await zeile.innerText()).includes('Läuft ab am'));
+  await zeile.getByRole('button', { name: `Aktionen für «${this.apiTokens.nie.name}»` }).click();
+  await this.seite.getByRole('menuitem', { name: 'Ablaufdatum ändern', exact: true }).click();
   const eingabe = zeile.getByLabel('Gültig bis einschliesslich');
   const gespeichert = await eingabe.inputValue();
   assert.equal(gespeichert, this.apiTokenAblauf, 'Ablaufdatum wurde nicht zurückgeladen');
@@ -189,9 +243,11 @@ Then('das API-Token ist widerrufen und erhält bei Verwendung HTTP 401', async f
   assert.equal(await apiTokenVerwenden(this.apiTokens.genutzt.token), 401);
 });
 
-Then('hat die PWA die API-Tokens nicht abgerufen', function () {
+Then('hat die PWA die API-Tokens nicht abgerufen', async function () {
   const abrufe = (this.apiAnfragen ?? []).filter(
     (url) => new URL(url).pathname === '/api/v1/api-tokens',
   );
   assert.deepEqual(abrufe, []);
+  assert.equal(await this.seite.getByRole('button', { name: /^Aktionen für «/ }).count(), 0);
+  assert.equal(await this.seite.getByRole('menuitem', { name: /Token widerrufen|Ablaufdatum ändern/ }).count(), 0);
 });

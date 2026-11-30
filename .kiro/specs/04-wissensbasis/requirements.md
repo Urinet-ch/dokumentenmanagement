@@ -349,7 +349,8 @@ Entschieden von Fabian am 18.11.2026 (verbindlich): (1) Ein lokales Modell darf 
 29. Abnahme: Die Tests SOLLEN nachweisen: ein gültiges Paket ergibt einen Entwurf `IMPORT` mit richtigen Aktionen `NEU`, `AENDERN` und «unverändert»; Paket zweimal → HTTP 409 mit der ID des Entwurfs; unbekannte `sha256` → `QUELLE_UNBEKANNT`, nach Hochladen der Quelle und «Prüfung wiederholen» ohne Befund; Quelle `PERSONAL` → `QUELLE_PERSONAL`; erfundener Auszug → `AUSZUG_NICHT_GEFUNDEN`; fehlender Auszug → `AUSZUG_FEHLT`; Prüfsumme eines Dokuments eines anderen Mandanten → `QUELLE_UNBEKANNT`; Paket mit tieferer Stufe als die Quelle → Stufe der Quelle; Zip-Slip, Symlink, Zip-Bombe, doppelte Namen, Entpackgrösse, unbekannte Dateitypen, YAML mit Tag, Anker und Alias, Rohhtml und externer Link → abgelehnt bzw. Befund; `mitarbeiter` und `treuhaender` → 403; API-Token → 403; `erzeugt_mit: cloud` mit `kontext_stufe: INTERN` → abgelehnt; ein Export einer Instanz mit Profil `lokal` ist importierbar; das Prüfwerkzeug und der Import kommen auf allen Beispielpaketen zum selben Ergebnis (Gleichheitstest); die Logs enthalten keine Inhalte. Zusätzlich SOLL der Isolationstest (11.5) den Import umfassen.
 
 ### Requirement 20: Wissensquelle als Markierung statt als Dokumentart (ohne Konzept-ID, Entscheid Fabian 21.11.2026)
-**User Story:** Als Inhaber möchte ich ein bereits archiviertes Dokument mit einem Knopf als Wissensquelle verwenden können,
+**User Story:** Als Inhaber möchte ich ein bereits archiviertes Dokument mit einer Aktion als Wissensquelle verwenden können
+(geändert 29.11.2026, Entscheid Fabian),
 ohne seine Dokumentart zu ändern, damit eine Rechnung, ein Vertrag oder eine Fachunterlage Quelle der Wissensbasis sein kann und
 ihre Aufbewahrung, ihr Export und ihre Sperren unverändert bleiben.
 
@@ -359,9 +360,10 @@ Dokumentart `WISSENSQUELLE` **entfällt** als wählbare Art; die Markierung erse
 bis 1.6 und 5.1: Wo dort «Dokument der Art `WISSENSQUELLE`» steht, gilt «markiertes Dokument».
 
 #### Acceptance Criteria
-1. Das Archiv SOLL in der Dokumentansicht für Benutzer mit Recht A16 einen Knopf «Als Wissensquelle verwenden» zeigen, wenn das
+1. Das Archiv SOLL in der Dokumentansicht für Benutzer mit Recht A16 eine Aktion «Als Wissensquelle verwenden» zeigen, wenn das
    Dokument den Status `ARCHIVIERT` hat und nicht markiert ist, und «Wissensquelle entfernen», wenn es markiert ist. Die
-   Dokumentart wird dabei nicht geändert.
+   Dokumentart wird dabei nicht geändert. Die Aktion steht im Menü «Weitere» neben «Metadaten bearbeiten»
+   (geändert 29.11.2026, Entscheid Fabian: «eine Aktion» statt «einen Knopf»).
 2. WENN ein Benutzer mit Recht A16 «Als Wissensquelle verwenden» wählt, DANN SOLL das Archiv die Markierung mandantengetrennt
    speichern (Dokument, Benutzer, Zeitpunkt; höchstens eine aktive Markierung je Dokument; Protokoll `WISSENSQUELLE_MARKIERT`
    ohne Titel und Inhalte) und einen Auftrag `WISSEN_INGEST` für das Dokument einreihen (Requirement 5 gilt unverändert,
