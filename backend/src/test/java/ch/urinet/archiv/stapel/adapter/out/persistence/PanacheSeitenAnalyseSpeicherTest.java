@@ -65,7 +65,7 @@ class PanacheSeitenAnalyseSpeicherTest {
         worker.shutdownNow();
         try (Connection verbindung = datenbank.get().getConnection()) {
             for (MandantCode mandant : List.of(A, B)) {
-                for (String tabelle : List.of("stapel_seite", "stapel")) {
+                for (String tabelle : List.of("stapel_seite", "dokument", "stapel")) {
                     String spalte = tabelle.equals("stapel") ? "id" : "stapel_id";
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
                             "delete from " + mandant.schema() + "." + tabelle + " where " + spalte + " = ?")) {
@@ -107,6 +107,27 @@ class PanacheSeitenAnalyseSpeicherTest {
                      "update " + A.schema() + ".stapel set status = 'GETRENNT' where id = ?")) {
             update.setObject(1, stapel);
             update.executeUpdate();
+        }
+        assertThatThrownBy(() -> speichern(A, List.of(leer))).isInstanceOf(IllegalStateException.class);
+        assertThat(seiten(A)).containsExactly("1:LEER:");
+    }
+
+    @Test
+    void angehaltenerStapelMitDokumentverweisWirdNichtUeberschrieben() throws SQLException {
+        var leer = new AnalysierteSeite(1, AnalysierteSeite.Typ.LEER, null, BigDecimal.ZERO);
+        speichern(A, List.of(leer));
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update " + A.schema() + ".stapel set status = 'ANGEHALTEN' where id = ?");
+             PreparedStatement insert = verbindung.prepareStatement("""
+                     insert into %s.dokument (id, quelle, erstellt_von, status, stapel_id, stapel_von, stapel_bis)
+                     values (?, 'SCAN', 'test', 'EINGANGSKORB', ?, 1, 1)
+                     """.formatted(A.schema()))) {
+            update.setObject(1, stapel);
+            update.executeUpdate();
+            insert.setObject(1, UUID.randomUUID());
+            insert.setObject(2, stapel);
+            insert.executeUpdate();
         }
         assertThatThrownBy(() -> speichern(A, List.of(leer))).isInstanceOf(IllegalStateException.class);
         assertThat(seiten(A)).containsExactly("1:LEER:");
