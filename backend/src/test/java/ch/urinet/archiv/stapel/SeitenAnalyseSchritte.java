@@ -143,7 +143,7 @@ public class SeitenAnalyseSchritte {
     }
 
     private Response einstellungen(String benutzer) {
-        Response antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).get(EINSTELLUNGEN);
+        Response antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).get("/api/v1/konfiguration");
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
         return antwort;
     }
