@@ -415,6 +415,11 @@ Korrespondenz ohne Anhang ist optional.
   - `HAUPTFASSUNG_WECHSELN` (A7): Flags tauschen, je eine Metadatenversion mit Grund.
   - Bereits entschieden → 409 `DUBLETTE_STATUS`.
 - Bestätigen im Eingangskorb prüft offene `SICHER`-Dubletten → 409 `DUBLETTE_OFFEN`.
+  Solange ein Vergleichsauftrag für das Dokument noch nicht erfolgreich abgeschlossen ist (auch bei `FEHLER`),
+  verweigert das Archiv die Bestätigung mit 409 `DUBLETTE_PRUEFUNG_AUSSTEHEND`. Der Auftrag und der KI-Vorschlag
+  werden gemeinsam gespeichert, sodass der Eingangskorb nie ohne den zugehörigen Auftrag sichtbar wird.
+  Für unbestätigte Dokumente ergänzen KI-Vorschläge fehlende Art, Belegnummer, Datum, Betrag und Währung;
+  bestätigte Werte haben Vorrang. Der Partner wird nur über den bestehenden Kontaktabgleich verglichen.
   - `GET /api/v1/dubletten?dokumentId=…` liefert bei sichtbaren Paaren zusätzlich `entscheidDokumentId` und
     `entscheidKandidatId` für die ursprünglichen Rollen des Entscheids; bei unsichtbarem Gegenstück bleiben beide leer.
     `GET /api/v1/dubletten/beziehungen?dokumentId=…` liefert die Beziehungen der zusammenhängenden Belegfamilie mit
@@ -559,6 +564,7 @@ Abhängigkeiten (Maven): neu nur Apache MINA SSHD (`org.apache.sshd:sshd-core`, 
 | --- | --- | --- |
 | `STAPEL_STATUS` | 409 | Aktion passt nicht zum Status des Stapels |
 | `DUBLETTE_OFFEN` | 409 | Bestätigen bei offener Dublette `SICHER` |
+| `DUBLETTE_PRUEFUNG_AUSSTEHEND` | 409 | Bestätigen vor erfolgreichem Abschluss der Dublettenprüfung |
 | `DUBLETTE_STATUS` | 409 | Dublette ist schon entschieden |
 | `QUELLE_LAEUFT` | 409 | Lauf startet, während ein Lauf der Quelle läuft |
 | `QUELLE_ANMELDUNG` | 502 | Anmeldung bei Gmail scheitert |

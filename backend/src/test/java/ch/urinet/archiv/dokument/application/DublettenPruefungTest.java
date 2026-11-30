@@ -152,6 +152,11 @@ class DublettenPruefungTest {
         }
 
         @Override
+        public boolean pruefungAusstehend(UUID dokumentId, String mandant) {
+            return false;
+        }
+
+        @Override
         public List<Dublette> offeneFuerDokument(UUID dokumentId) {
             return List.of();
         }

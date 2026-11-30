@@ -49,6 +49,8 @@ public interface DublettenRepository {
 
     boolean sichereDubletteOffen(UUID dokumentId);
 
+    boolean pruefungAusstehend(UUID dokumentId, String mandant);
+
     List<Dublette> offeneFuerDokument(UUID dokumentId);
 
     List<Beziehung> beziehungen(UUID dokumentId);
