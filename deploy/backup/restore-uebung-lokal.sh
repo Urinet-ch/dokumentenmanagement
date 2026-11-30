@@ -119,7 +119,8 @@ while IFS= read -r image; do
   fi
 done <<< "$images"
 
-mkdir -p "$temp/secrets" "$temp/backup" "$temp/entschluesselt" "$temp/entschluesselt-probe"
+mkdir -p "$temp/secrets" "$temp/backup" "$temp/entschluesselt" \
+  "$temp/entschluesselt-vergleich" "$temp/entschluesselt-probe"
 
 geheimnis_erzeugen() {
   openssl rand -hex 32 > "$temp/secrets/$1"
@@ -136,6 +137,8 @@ printf '%s' synthetischer-test-token > "$temp/secrets/infomaniak_ai_token"
 printf '%s' '${archiv_db_app}' > "$temp/secrets/quarkus.datasource.password"
 printf '%s' '${archiv_db_owner}' > "$temp/secrets/quarkus.liquibase.password"
 openssl genpkey -algorithm Ed25519 -out "$temp/secrets/archiv_manifest_key" >/dev/null 2>&1
+openssl pkey -in "$temp/secrets/archiv_manifest_key" -pubout \
+  -out "$temp/secrets/archiv_manifest_public_key" >/dev/null 2>&1
 chmod 444 "$temp"/secrets/*
 
 age-keygen -o "$temp/sicherung.agekey" >/dev/null 2>&1
@@ -394,8 +397,8 @@ for artefakt in "$lauf"/*.age; do
   dateiname=${artefakt##*/}
   age --decrypt --identity "$temp/sicherung.agekey" --output "$temp/entschluesselt/${dateiname%.age}" "$artefakt"
   age --decrypt --identity "$temp/probe.agekey" \
-    --output "$temp/entschluesselt-probe/${dateiname%.age}" "$artefakt"
-  cmp -- "$temp/entschluesselt/${dateiname%.age}" "$temp/entschluesselt-probe/${dateiname%.age}" \
+    --output "$temp/entschluesselt-vergleich/${dateiname%.age}" "$artefakt"
+  cmp -- "$temp/entschluesselt/${dateiname%.age}" "$temp/entschluesselt-vergleich/${dateiname%.age}" \
     || fehler "Sicherungs- und Probe-Schlüssel liefern verschiedene Exportdateien."
 done
 pruefe_mandantendateien

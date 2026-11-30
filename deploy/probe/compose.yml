@@ -98,8 +98,8 @@ services:
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
-        -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
-        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+        -Xmx64m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=8m -XX:MaxDirectMemorySize=8m
+        -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
       - source: s3_probe_zugang_id
@@ -275,17 +275,16 @@ services:
       - |
         set -euo pipefail
         set +x
+        trap 'status=$$?; trap - ERR; printf "Restore fehlgeschlagen: Phase «Realm-Import», Exit-Code %s.\n" "$$status" >&2; exit "$$status"' ERR
         realm_dump=$$(awk -F '\t' '$$1 == "realm" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
         [[ "$$realm_dump" =~ ^[0-9a-f]{64}$$ ]]
         mkdir -p /tmp/realm-import
         tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
         test -s /tmp/realm-import/urinet-archiv-realm.json
         export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
-        if ! /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true \
-          >/dev/null 2>&1; then
-          echo "Keycloak-Realm konnte nicht importiert werden." >&2
-          exit 1
-        fi
+        /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true \
+          >/dev/null 2>&1
+        trap - ERR
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: keycloak
@@ -359,6 +358,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 256m

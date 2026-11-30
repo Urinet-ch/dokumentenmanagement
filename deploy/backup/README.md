@@ -180,11 +180,16 @@ Wegwerf-Schlüsseln.
 Der lokale Prüflauf startet den gesamten Restore über denselben einzelnen Einstieg wie die Probe:
 `docker compose run --rm restore`. Abhängigkeiten spielen die Archiv- und Keycloak-Dumps als `archiv_app` bzw.
 `keycloak` in neue Datenbanken ein, importieren danach den Realm-Export mit `kc.sh import` und starten Keycloak sowie
-die wiederhergestellte API. `restore_auth` erzeugt je Lauf einen synthetischen Benutzer mit zufälligem Passwort,
-meldet ihn an und ruft einen geschützten Dokument-Endpunkt auf; geprüft werden Dokumentmetadaten, es wird keine Datei
-heruntergeladen. Benutzer und temporärer Client werden anschliessend gelöscht. Das Passwort wird weder als
-Prozessargument noch in der Ausgabe geführt. Erst danach spielt `restore` den Bucket-Strom ein, prüft die Sperren und
-führt den Prüflauf aus. Eine absichtlich unvollständige Inventarliste ohne Manifest wird vorher zurückgewiesen. Die
+die wiederhergestellte API. `restore_auth` erzeugt je Lauf einen synthetischen Benutzer mit zufälligem Passwort
+und zufälligem TOTP-Geheimnis,
+legt einen nur für diesen Lauf aktivierten Direct-Grant-Client im wiederhergestellten Realm an und sendet Passwort
+und aktuellen TOTP-Code an den bestehenden MFA-Flow. Der Client und der Benutzer werden anschliessend gelöscht;
+Realm-Vorlage und dauerhafte Clients bleiben unverändert. Danach ruft der Schritt einen geschützten
+Dokument-Endpunkt auf; geprüft werden Dokumentmetadaten, es wird keine Datei heruntergeladen. Passwort, OTP-Geheimnis
+und Token werden weder als Prozessargument noch in der Ausgabe geführt. Fehlermeldungen nennen die Phase,
+HTTP-Status beziehungsweise Exit-Code und ausschliesslich einen geprüften Fehlercode, nie Antwortinhalte.
+Erst danach spielt `restore` den Bucket-Strom ein, prüft die Sperren und führt den Prüflauf aus. Eine absichtlich
+unvollständige Inventarliste ohne Manifest wird vorher zurückgewiesen. Die
 Quarkus-Testanwendung startet anschliessend gegen die wiederhergestellte Archivdatenbank und vergleicht je Mandant die
 vor der Sicherung erfassten Zahlen für Dokumente, Wissensseiten, Seitenversionen und Quelleneinträge mit dem Restore. Sie
 prüft zusätzlich IDs, SHA-256 und Lesbarkeit der Dateien. Zudem prüft

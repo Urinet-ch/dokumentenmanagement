@@ -41,6 +41,22 @@ keycloak_sicherheitsvorgaben() {
   ' "$1"
 }
 
+service_hat_arbeit_tmpfs() {
+  awk -v ziel="$1" '
+    /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
+    dienst && /^      - \/var\/lib\/archiv\/arbeit:size=16m,uid=10001,gid=10001,mode=0700$/ { gefunden = 1 }
+    END { exit !gefunden }
+  ' "$2"
+}
+
+service_hat_restore_speicher() {
+  awk -v ziel="$1" '
+    /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
+    dienst && /-XX:MaxMetaspaceSize=112m/ { gefunden = 1 }
+    END { exit !gefunden }
+  ' "$2"
+}
+
 keycloak_sicherheitsvorgaben "$compose_file" > "$temp/kc-test-sicherheit"
 keycloak_sicherheitsvorgaben "$production_compose_file" > "$temp/kc-produktion-sicherheit"
 if ! cmp -s "$temp/kc-test-sicherheit" "$temp/kc-produktion-sicherheit"; then
@@ -54,6 +70,10 @@ if grep -Eq 'sha256:[0-9a-f]{64}' "$script"; then
   printf 'Das Übungsskript darf keine eigenen Image-Digests führen.\n' >&2
   exit 1
 fi
+assert grep -q 'entschluesselt-vergleich/${dateiname%.age}' "$script"
+assert grep -q 'archiv_manifest_public_key' "$compose_file"
+assert grep -q 'openssl pkey -in .*archiv_manifest_key.*-pubout' "$script"
+assert grep -q 'archiv_manifest_public_key.*>/dev/null 2>&1' "$script"
 minio_restore=$(compose_images | grep '/minio:')
 minio_dev=$(awk '$1 == "image:" && $2 ~ /\/minio:/ { print $2 }' "$repo_root/backend/compose-devservices.yml")
 assert test -n "$minio_restore"
@@ -67,8 +87,14 @@ assert grep -q 'archiv_db_owner)' "$compose_file"
 assert grep -q 'quarkus.datasource.username=archiv_app' "$properties_file"
 assert grep -q 'quarkus.liquibase.username=archiv_owner' "$properties_file"
 assert grep -q 'databasechangeloglock.*RETURNING id' "$compose_file"
-assert grep -q '/var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700' "$compose_file"
-assert grep -q '/var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700' "$repo_root/deploy/probe/compose.yml"
+service_hat_arbeit_tmpfs api_restore "$compose_file"
+service_hat_arbeit_tmpfs restore_auth "$compose_file"
+service_hat_arbeit_tmpfs restore "$compose_file"
+service_hat_arbeit_tmpfs api "$repo_root/deploy/probe/compose.yml"
+service_hat_arbeit_tmpfs restore-auth "$repo_root/deploy/probe/compose.yml"
+service_hat_arbeit_tmpfs restore "$repo_root/deploy/probe/compose.yml"
+service_hat_restore_speicher restore "$compose_file"
+service_hat_restore_speicher restore "$repo_root/deploy/probe/compose.yml"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$compose_file"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$repo_root/deploy/probe/compose.yml"
 if grep -Eq 'grant (connect, )?create on (database|schema) archiv_restore to archiv_app|grant create on (database|schema) archiv to archiv_app' \
@@ -85,6 +111,11 @@ netzpruefung=$(awk '
   /^[^ #]/ { bereich = $1; dienst = ""; netz = "" }
   bereich == "services:" && /^  [a-z_]+:$/ { dienst = $1; sub(/:$/, "", dienst); dienste[dienst] = 1 }
   bereich == "services:" && dienst != "" && /^    ports:/ { ports[dienst] = 1 }
+  bereich == "services:" && dienst != "" && /^    networks:$/ { erweitert[dienst] = 1 }
+  bereich == "services:" && erweitert[dienst] && /^      [A-Za-z0-9_-]+:$/ {
+    netze[dienst] = $1; sub(/:$/, "", netze[dienst])
+    erweitert[dienst] = 0
+  }
   bereich == "services:" && dienst != "" && /^    networks: \[/ {
     liste = $0; sub(/^.*\[/, "", liste); sub(/\].*$/, "", liste); gsub(/ /, "", liste); netze[dienst] = liste
   }
@@ -332,6 +363,7 @@ assert grep -q 'restore anmeldung' "$compose_file"
 assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
 for datei in "$compose_file" "$repo_root/deploy/probe/compose.yml"; do
   assert grep -q 'kc.sh import --optimized ' "$datei"
+  assert grep -Fq 'Phase «Realm-Import», Exit-Code %s.' "$datei"
 done
 # deploy/infomaniak/keycloak/start.sh bricht ohne HTTPS-ARCHIV_BASIS_URL ab; beide Keycloak-Dienste brauchen sie.
 for dienst in kc kc_restore; do

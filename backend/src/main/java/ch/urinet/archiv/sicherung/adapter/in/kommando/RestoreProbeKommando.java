@@ -75,30 +75,38 @@ public class RestoreProbeKommando {
             fehler.println("Restore ist nur in Stufe P zulässig.");
             return 3;
         }
+        String phase = "Artefakte prüfen";
         try {
             Path wurzel = verzeichnis.toAbsolutePath().normalize();
             Path indexPfad = wurzel.resolve(INDEX_DATEI);
+            phase = "Restore-Verzeichnis prüfen";
             pruefeDateien(wurzel, indexPfad);
             RestoreIndex.Inhalt index;
+            phase = "Restore-Index lesen";
             try (var leser = Files.newBufferedReader(indexPfad, StandardCharsets.UTF_8)) {
                 index = RestoreIndex.lesen(leser);
             }
+            phase = "Artefaktliste prüfen";
             Set<String> erwarteteDateien = dateinamen(index);
             pruefeDateien(wurzel, indexPfad, erwarteteDateien);
+            phase = "Manifest-Schlüssel prüfen";
             pruefeManifestSchluessel(pfad(wurzel, index.allgemein().get(SicherungsArt.SCHLUESSEL)));
 
             List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
                     index.mandanten().entrySet().stream()
                             .sorted(Map.Entry.comparingByKey(Comparator.comparing(MandantCode::wert)))
                             .toList();
+            phase = "Probe-Bucket prüfen";
             sicherung.probeZieleLeer(mandanten.stream().map(Map.Entry::getKey).toList());
 
+            phase = "Bucket-Kette wiederherstellen";
             for (var eintrag : mandanten) {
                 int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), aus, fehler);
                 if (exit != 0) {
                     return exit;
                 }
             }
+            phase = "Sperren prüfen";
             for (var eintrag : mandanten) {
                 int exit = aufrufen(sperrpruefung::ausfuehren,
                         List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()), aus, fehler);
@@ -106,6 +114,7 @@ public class RestoreProbeKommando {
                     return exit;
                 }
             }
+            phase = "Prüflauf ausführen";
             for (var eintrag : mandanten) {
                 int exit = prueflauf(eintrag.getKey(), aus, fehler);
                 if (exit != 0) {
@@ -114,7 +123,14 @@ public class RestoreProbeKommando {
             }
             return aus.checkError() ? 3 : 0;
         } catch (IOException | RuntimeException e) {
-            fehler.println("Restore-Probe fehlgeschlagen.");
+            if (e instanceof ArtefaktlisteAbweichung abweichung) {
+                fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Artefaktliste abweichend "
+                                + "(fehlend %d, überzählig %d).%n",
+                        phase, abweichung.fehlend(), abweichung.ueberzaehlig());
+            } else {
+                fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
+                        phase, e.getClass().getSimpleName());
+            }
             return 3;
         }
     }
@@ -220,7 +236,9 @@ public class RestoreProbeKommando {
                 vorhanden.add(name);
             }
             if (!vorhanden.equals(erwartet) || !erwartet.contains(indexPfad.getFileName().toString())) {
-                throw new IllegalArgumentException("Restore-Artefakte sind unvollständig oder überzählig.");
+                int fehlend = (int) erwartet.stream().filter(name -> !vorhanden.contains(name)).count();
+                int ueberzaehlig = (int) vorhanden.stream().filter(name -> !erwartet.contains(name)).count();
+                throw new ArtefaktlisteAbweichung(fehlend, ueberzaehlig);
             }
         }
         for (String name : dateinamen) {
@@ -236,6 +254,24 @@ public class RestoreProbeKommando {
             throw new IllegalArgumentException("Ungültiger Restore-Artefaktname.");
         }
         return pfad;
+    }
+
+    private static final class ArtefaktlisteAbweichung extends IllegalArgumentException {
+        private final int fehlend;
+        private final int ueberzaehlig;
+
+        private ArtefaktlisteAbweichung(int fehlend, int ueberzaehlig) {
+            this.fehlend = fehlend;
+            this.ueberzaehlig = ueberzaehlig;
+        }
+
+        private int fehlend() {
+            return fehlend;
+        }
+
+        private int ueberzaehlig() {
+            return ueberzaehlig;
+        }
     }
 
     @FunctionalInterface

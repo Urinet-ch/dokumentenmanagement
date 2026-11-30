@@ -114,7 +114,7 @@ services:
       KC_DB_URL_DATABASE: keycloak_restore
       KC_DB_USERNAME: keycloak
       KC_BOOTSTRAP_ADMIN_USERNAME: archiv-admin
-      KC_HOSTNAME: http://kc_restore:8080
+      KC_HOSTNAME: http://kc-restore:8080
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
@@ -122,7 +122,9 @@ services:
     secrets:
       - keycloak_db
       - keycloak_admin
-    networks: [intern]
+    networks:
+      intern:
+        aliases: [kc-restore]
     depends_on:
       db:
         condition: service_healthy
@@ -228,13 +230,16 @@ services:
       - |
         set -euo pipefail
         set +x
+        trap 'status=$$?; trap - ERR; printf "Restore fehlgeschlagen: Phase «Realm-Import», Exit-Code %s.\n" "$$status" >&2; exit "$$status"' ERR
         realm_dump=$$(awk -F '\t' '$$1 == "realm" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
         [[ "$$realm_dump" =~ ^[0-9a-f]{64}$$ ]]
         mkdir -p /tmp/realm-import
         tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
         test -s /tmp/realm-import/urinet-archiv-realm.json
         export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
-        exec /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true
+        /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true \
+          >/dev/null 2>&1
+        trap - ERR
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: db
@@ -263,7 +268,7 @@ services:
     environment:
       SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS: /run/secrets
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
-      QUARKUS_OIDC_AUTH_SERVER_URL: http://kc_restore:8080/realms/urinet-archiv
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://kc-restore:8080/realms/urinet-archiv
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: api
@@ -298,7 +303,9 @@ services:
         condition: service_healthy
       restore_db:
         condition: service_completed_successfully
-    networks: [intern]
+    networks:
+      intern:
+        aliases: [api-restore]
     healthcheck:
       test:
         - CMD
@@ -336,8 +343,8 @@ services:
       ARCHIV_SECRETS_PFLICHT: archiv_db_app
       ARCHIV_RESTORE_VERZEICHNIS: /run/restore
       ARCHIV_RESTORE_KEYCLOAK_ADMIN_DATEI: /run/secrets/keycloak_admin
-      ARCHIV_RESTORE_KEYCLOAK_URL: http://kc_restore:8080
-      ARCHIV_RESTORE_API_URL: http://api_restore:8080
+      ARCHIV_RESTORE_KEYCLOAK_URL: http://kc-restore:8080
+      ARCHIV_RESTORE_API_URL: http://api-restore:8080
       ARCHIV_TSA_DIENSTE: ""
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
@@ -369,6 +376,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     mem_limit: 256m
     command:
       - sh
@@ -391,15 +399,17 @@ services:
       ARCHIV_TSA_DIENSTE: ""
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
+      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/secrets/archiv_manifest_public_key
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
-        -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
-        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+        -Xmx64m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=8m -XX:MaxDirectMemorySize=8m
+        -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
+      - archiv_manifest_public_key
     volumes:
       - type: bind
         source: ${ARCHIV_RESTORE_TMP:?}/entschluesselt-probe
@@ -427,6 +437,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/infomaniak_ai_token
   archiv_manifest_key:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_manifest_key
+  archiv_manifest_public_key:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_manifest_public_key
   keycloak_db:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_db
   keycloak_admin:
