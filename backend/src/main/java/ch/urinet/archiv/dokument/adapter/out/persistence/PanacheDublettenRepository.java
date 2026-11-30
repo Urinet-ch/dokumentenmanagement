@@ -161,9 +161,14 @@ public class PanacheDublettenRepository implements DublettenRepository {
     @Override
     public boolean pruefungAusstehend(UUID dokumentId, String mandant) {
         return (boolean) em().createNativeQuery("""
-                select exists(select 1 from public.auftrag
-                    where mandant = :mandant and typ = 'DUBLETTEN_PRUEFUNG'
-                      and nutzlast ->> 'dokumentId' = :id and status <> 'FERTIG')
+                select exists(select 1 from public.auftrag a
+                    where a.mandant = :mandant and a.typ = 'DUBLETTEN_PRUEFUNG'
+                      and a.nutzlast ->> 'dokumentId' = :id and a.status <> 'FERTIG'
+                      and (a.status <> 'FEHLER' or not exists (
+                          select 1 from public.auftrag folge
+                          where folge.mandant = a.mandant and folge.typ = a.typ
+                            and folge.nutzlast ->> 'dokumentId' = :id
+                            and folge.nutzlast ->> 'vorgaenger' = cast(a.id as text))))
                 """).setParameter("mandant", mandant).setParameter("id", dokumentId.toString()).getSingleResult();
     }
 
