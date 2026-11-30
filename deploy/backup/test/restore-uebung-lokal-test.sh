@@ -133,6 +133,33 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
     summe=$(openssl dgst -sha256 -r "$artefakt" | awk '{ print $1 }')
     printf '%s  %s\n' "$summe" "${artefakt##*/}" >> "$lauf/SHA256SUMS"
   done
+  {
+    printf 'urinet-probe-lauf-v1\t%s\n' "${lauf##*/}"
+    for artefakt in "$lauf"/*.age; do
+      datei=${artefakt##*/}
+      summe=$(openssl dgst -sha256 -r "$artefakt" | awk '{ print $1 }')
+      mandant=-
+      position=-
+      case "$datei" in
+        archiv.dump.age) art=db ;;
+        keycloak.dump.age) art=keycloak ;;
+        keycloak-realm.tar.age) art=realm ;;
+        manifest.key.age) art=schluessel ;;
+        inventar-*.jsonl.age)
+          art=inventar
+          mandant=${datei#inventar-}
+          mandant=${mandant%.jsonl.age}
+          ;;
+        bucket-*.bin.age)
+          art=bucket
+          mandant=${datei#bucket-}
+          mandant=${mandant%.bin.age}
+          position=0
+          ;;
+      esac
+      printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$summe"
+    done
+  } > "$lauf/LAUF-MANIFEST"
   if [[ ${MOCK_SUMS_LUECKE:-0} == 1 ]]; then
     sed -i.alt '$d' "$lauf/SHA256SUMS" && rm -f "$lauf/SHA256SUMS.alt"
   fi
@@ -188,7 +215,9 @@ if [[ ${1:-} == compose ]]; then
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" ps --quiet db "*) printf 'mock-container\n' ;;
     *" exec -T db psql "*)
-      if [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == vhf-gsk ]]; then
+      if [[ $* == *"--command create extension if not exists vector"* ]]; then
+        exit 0
+      elif [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == vhf-gsk ]]; then
         exit 0
       fi
       if [[ $* == *"to_regclass('m_urinet.dokument')"* ]]; then
@@ -232,7 +261,7 @@ MOCK
 cat > "$bin/mvn" <<'MOCK'
 #!/bin/bash
 printf 'mvn cwd=%s %s\n' "$PWD" "$*" >> "$MOCK_LOG"
-if [[ ${MOCK_FAIL_MVN:-0} == 1 && " $* " == *" -Darchiv.restore.phase=ziel "* ]]; then
+if [[ ${MOCK_FAIL_MVN:-0} == 1 && " $* " == *" -Darchiv.restore.phase=probe "* ]]; then
   printf '[ERROR] Restore-Zählvergleich je Mandant fehlgeschlagen: urinet.quellen erwartet 2, gefunden 1\n' >&2
   exit 1
 fi
@@ -289,8 +318,11 @@ fi
 assert grep -q '^OK      Shelltests des täglichen Exports' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"
-assert grep -q '^OK      Archiv-Datenbankdump in neue Datenbank einspielen' "$temp/erfolg.stdout"
-assert grep -q '^OK      Keycloak-Datenbankdump in neue Datenbank einspielen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Archiv-Datenbankdump ohne Superuser einspielen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Keycloak-Datenbankdump ohne Superuser einspielen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben' "$temp/erfolg.stdout"
+assert grep -q '^OK      Fehlendes Artefakt vor dem Start von restore zurückweisen' "$temp/erfolg.stdout"
+assert grep -q '^OK      compose run --rm restore und Prüflauf' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
 assert grep -q 'OIDC-Testdienstkonto mit Mandant und Rolle vorbereiten' "$temp/erfolg.stdout"
@@ -298,9 +330,9 @@ assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.http.test-port=0 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=ziel' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=ziel' "$MOCK_LOG"
+assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.oidc-client=archiv-restore-' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.oidc-client-secret-datei=' "$MOCK_LOG"
@@ -357,7 +389,7 @@ else
   assert test "$status" -eq 3
 fi
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/fehler.stdout"
-assert grep -q '^FEHLER  Sicherungs-Roundtrip Phase ziel (Exit 1)' "$temp/fehler.stdout"
+assert grep -q '^FEHLER  Sicherungs-Roundtrip Phase probe (Exit 1)' "$temp/fehler.stdout"
 assert grep -q 'Restore-Zählvergleich je Mandant fehlgeschlagen: urinet.quellen erwartet 2, gefunden 1' \
   "$temp/fehler.stderr"
 assert grep -q 'down --remove-orphans' "$MOCK_LOG"
