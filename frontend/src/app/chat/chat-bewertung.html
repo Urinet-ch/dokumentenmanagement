@@ -1,5 +1,7 @@
 <div class="bewertung" data-test="bewertung">
-  <p>{{ texte.datenschutz }}</p>
+  @if (datenschutz()) {
+    <p data-test="bewertung-datenschutz">{{ texte.datenschutz }}</p>
+  }
   @if (laedt()) {
     <p role="status">{{ texte.laden }}</p>
   } @else if (fehler() === texte.ladenFehler) {

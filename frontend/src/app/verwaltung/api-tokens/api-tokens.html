@@ -64,22 +64,24 @@
               </td>
               <td class="rechts">
                 @if (token.aktiv === true && bestaetigung() !== token.id) {
-                  <button
-                    mat-button
-                    type="button"
-                    class="gefahr"
-                    [disabled]="widerrufLaeuft() !== null || !token.id"
-                    (click)="bestaetigungAnzeigen(token)"
-                  >
-                    {{ texte.widerrufen }}
+                  <button mat-button type="button" [matMenuTriggerFor]="aktionen"
+                          [attr.aria-label]="texte.aktionenFuer(token.name ?? '')"
+                          [disabled]="widerrufLaeuft() !== null || !token.id">
+                    {{ texte.spalteAktionen }}
                   </button>
+                  <mat-menu #aktionen="matMenu">
+                    @if (ablaufBearbeitbar(token)) {
+                      <button mat-menu-item type="button" (click)="ablaufAnzeigen(token)">{{ texte.ablaufAendern }}</button>
+                    }
+                    <button mat-menu-item type="button" class="gefahr" (click)="bestaetigungAnzeigen(token)">{{ texte.widerrufen }}</button>
+                  </mat-menu>
                 }
               </td>
             </tr>
             @if (
               (token.aktiv === true && !token.gueltigBis && langeUngenutzt(token)) ||
               tokenStatus(token) === 'abgelaufen' ||
-              ablaufBearbeitbar(token) ||
+              (ablaufBearbeitbar(token) && ablaufOffen() === token.id) ||
               (token.aktiv === true && bestaetigung() === token.id)
             ) {
               <tr class="zusatz">
@@ -91,11 +93,12 @@
                     @if (tokenStatus(token) === 'abgelaufen') {
                       <p class="gefahrtext">{{ texte.hinweisAbgelaufen }}</p>
                     }
-                    @if (ablaufBearbeitbar(token)) {
+                    @if (ablaufBearbeitbar(token) && ablaufOffen() === token.id) {
                       <div class="ablauf">
                         <label class="label" [for]="'ablaufdatum-' + token.id">{{ texte.ablaufdatumEingeben }}</label>
                         <div class="knoepfe">
                           <input
+                            #ablaufdatum
                             [id]="'ablaufdatum-' + token.id"
                             type="date"
                             [value]="ablaufWert(token)"

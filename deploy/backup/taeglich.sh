@@ -120,8 +120,8 @@ realm_container=
 realm_container_angelegt=0
 realm_export_volume=
 realm_export_volume_angelegt=0
-lauf_veroeffentlicht=0
-registrierung_begonnen=0
+letzte_summe=
+kette_vorher=()
 zustand_angelegt=0
 zustand_aktiv=0
 
@@ -160,9 +160,24 @@ verschluesseln() {
   fi
   [[ -s $verschluesselt/$dateiname.age ]] || fehler 3 "Verschlüsseltes Exportartefakt ist leer."
   summe=$(sha256_datei "$verschluesselt/$dateiname.age") || fehler 3 "SHA-256 konnte nicht berechnet werden."
+  letzte_summe=$summe
   printf '%s  %s\n' "$summe" "$dateiname.age" >> "$verschluesselt/SHA256SUMS"
   printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$dateiname.age" "$summe" >> "$registrierungen"
   rm -f -- "$quelle"
+}
+
+# Liest die Kette der Bucket-Zuwächse eines Mandanten aus dem Zustand des Vorlaufs (Zeilen «Position<TAB>SHA-256», ab 0
+# lückenlos) in kette_vorher. Fehlt sie oder ist sie ungültig, folgt ein Vollexport statt einer Kette mit Lücke.
+lese_kette() {
+  local pos summe rest erwartet=0
+  kette_vorher=()
+  [[ -f $1 && ! -L $1 ]] || return 1
+  while IFS=$'\t' read -r pos summe rest; do
+    [[ $pos == "$erwartet" && $summe =~ ^[0-9a-f]{64}$ && -z $rest ]] || return 1
+    kette_vorher+=("$summe")
+    erwartet=$((erwartet + 1))
+  done < "$1"
+  (( erwartet > 0 ))
 }
 
 cleanup() {
@@ -199,12 +214,6 @@ cleanup() {
       (( status != 0 )) || status=3
     fi
   fi
-  if (( lauf_veroeffentlicht && ! registrierung_begonnen )) && [[ -d $ziel ]]; then
-    if ! rm -rf -- "$ziel"; then
-      printf 'Fehler: Unregistrierter Sicherungslauf konnte nicht entfernt werden.\n' >&2
-      (( status != 0 )) || status=3
-    fi
-  fi
   if (( sperre_aktiv )); then
     rm -f -- "$sperre/pid"
     rmdir -- "$sperre" 2>/dev/null || {
@@ -226,6 +235,12 @@ if (( veraltete_sperre )); then
   for verwaist in "$sicherungswurzel"/.arbeit.????????; do
     [[ -d $verwaist && ! -L $verwaist && -O $verwaist ]] || continue
     rm -rf -- "$verwaist" || fehler 3 "Verwaistes Arbeitsverzeichnis konnte nicht entfernt werden."
+  done
+  for verwaist in "$laeufe"/lauf-*; do
+    [[ -d $verwaist && ! -L $verwaist && -O $verwaist ]] || continue
+    [[ ${verwaist##*/} =~ ^lauf-[0-9]{8}T[0-9]{6}Z-[0-9]+$ ]] || continue
+    [[ -f $verwaist/FERTIG && ! -L $verwaist/FERTIG && -s $verwaist/FERTIG ]] && continue
+    rm -rf -- "$verwaist" || fehler 3 "Unvollständiger Sicherungslauf konnte nicht entfernt werden."
   done
 fi
 
@@ -417,13 +432,23 @@ for mandant in "${mandanten[@]}"; do
     vorheriges_inventar=$vorheriger_pfad
   fi
 
+  inkrementell=0
+  mandant_grund=$vollexport_grund
   if [[ -n $vorheriges_inventar ]] && (( ! vollexport )); then
+    if lese_kette "$zustandslaeufe/$vorheriger_lauf/kette-$mandant.tsv"; then
+      inkrementell=1
+    else
+      mandant_grund="Kette der Bucket-Zuwächse fehlt oder ist ungültig"
+    fi
+  fi
+
+  if (( inkrementell )); then
     if ! cat -- "$vorheriges_inventar" \
       | api_kommando sicherung zuwachs --mandant "$mandant" --inventar-vorher - > "$bucket"; then
       fehler 3 "Bucket-Zuwachs konnte nicht exportiert werden."
     fi
   else
-    printf 'Hinweis: %s für Mandant %s; vollständiger Bucket-Export.\n' "$vollexport_grund" "$mandant" >&2
+    printf 'Hinweis: %s für Mandant %s; vollständiger Bucket-Export.\n' "$mandant_grund" "$mandant" >&2
     if ! api_kommando sicherung zuwachs --mandant "$mandant" > "$bucket" < /dev/null; then
       fehler 3 "Vollständiger Bucket-Export konnte nicht erstellt werden."
     fi
@@ -432,17 +457,24 @@ for mandant in "${mandanten[@]}"; do
   chmod 600 "$neuer_zustand/inventar-$mandant.jsonl"
   verschluesseln inventar "$mandant" "$inventar"
   verschluesseln bucket "$mandant" "$bucket"
+  # Kette der Zuwächse seit dem letzten Vollexport: nur SHA-256 der Chiffrate, Position 0 ist der Vollexport.
+  if (( inkrementell )); then
+    kette=("${kette_vorher[@]}" "$letzte_summe")
+  else
+    kette=("$letzte_summe")
+  fi
+  : > "$neuer_zustand/kette-$mandant.tsv"
+  for position in "${!kette[@]}"; do
+    printf '%s\t%s\n' "$position" "${kette[$position]}" >> "$neuer_zustand/kette-$mandant.tsv"
+  done
 done
 
-mv -- "$verschluesselt" "$ziel" || fehler 3 "Verschlüsselter Sicherungslauf konnte nicht atomar veröffentlicht werden."
-lauf_veroeffentlicht=1
 mv -- "$neuer_zustand" "$zustandsziel" || fehler 3 "Neuer Sicherungszustand konnte nicht gespeichert werden."
 zustand_angelegt=1
 
 # Eigener Dateideskriptor: Kein Aufruf in der Schleife kann die restlichen Zeilen von stdin verbrauchen.
 while IFS=$'\t' read -r -u 3 art mandant dateiname summe; do
   [[ -n $art && -n $dateiname && -n $summe ]] || fehler 3 "Interne SHA-256-Liste ist ungültig."
-  registrierung_begonnen=1
   if [[ $mandant == - ]]; then
     if ! api_kommando sicherung festhalten --art "$art" --sha256 "$summe" >/dev/null < /dev/null; then
       fehler 3 "SHA-256 konnte nicht im Sicherungsregister festgehalten werden."
@@ -454,8 +486,30 @@ while IFS=$'\t' read -r -u 3 art mandant dateiname summe; do
   fi
 done 3< "$registrierungen"
 
-printf 'Vollständig verschlüsselt und registriert.\n' > "$ziel/FERTIG.tmp"
-mv -- "$ziel/FERTIG.tmp" "$ziel/FERTIG" || fehler 3 "Sicherungslauf konnte nicht als vollständig markiert werden."
+# Lauf-Manifest (design.md «Lauf mit mehreren Artefakten»): erst nach der Registrierung, vor FERTIG. Nur Art, Mandant,
+# Position und SHA-256, keine Dateinamen.
+{
+  printf 'urinet-probe-lauf-v1\t%s\n' "$laufname"
+  while IFS=$'\t' read -r -u 3 art mandant dateiname summe; do
+    if [[ $art == bucket ]]; then
+      while IFS=$'\t' read -r position kettensumme; do
+        printf 'bucket\t%s\t%s\t%s\n' "$mandant" "$position" "$kettensumme"
+      done < "$zustandsziel/kette-$mandant.tsv"
+    else
+      printf '%s\t%s\t-\t%s\n' "$art" "$mandant" "$summe"
+    fi
+  done 3< "$registrierungen"
+} > "$verschluesselt/LAUF-MANIFEST.tmp" || fehler 3 "Lauf-Manifest konnte nicht geschrieben werden."
+while IFS=$'\t' read -r _ _ _ summe; do
+  grep -qF -- "$summe" "$verschluesselt/LAUF-MANIFEST.tmp" || fehler 3 "Lauf-Manifest ist unvollständig."
+done < "$registrierungen"
+mv -- "$verschluesselt/LAUF-MANIFEST.tmp" "$verschluesselt/LAUF-MANIFEST" \
+  || fehler 3 "Lauf-Manifest konnte nicht veröffentlicht werden."
+
+printf 'Vollständig verschlüsselt und registriert.\n' > "$verschluesselt/FERTIG.tmp"
+mv -- "$verschluesselt/FERTIG.tmp" "$verschluesselt/FERTIG" \
+  || fehler 3 "Sicherungslauf konnte nicht als vollständig markiert werden."
+mv -- "$verschluesselt" "$ziel" || fehler 3 "Sicherungslauf konnte nicht atomar veröffentlicht werden."
 printf '%s\n' "$laufname" > "$arbeitsverzeichnis/aktuell"
 mv -f -- "$arbeitsverzeichnis/aktuell" "$zustand/aktuell" || fehler 3 "Sicherungszustand konnte nicht atomar aktualisiert werden."
 zustand_aktiv=1

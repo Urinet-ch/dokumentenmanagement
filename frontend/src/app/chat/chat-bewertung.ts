@@ -15,6 +15,8 @@ import { TEXTE } from '../gemeinsam/texte.de-CH';
 })
 export class ChatBewertung {
   readonly nachrichtId = input.required<string>();
+  /** Datenschutzhinweis nur bei der ersten Bewertung der Seite (Spec 02, 15.9, präzisiert 29.11.2026, Entscheid Fabian). */
+  readonly datenschutz = input(true);
   protected readonly texte = TEXTE.chat.bewertung;
   protected readonly zahlen = [1, 2, 3, 4, 5];
   protected readonly sterne = signal(0);

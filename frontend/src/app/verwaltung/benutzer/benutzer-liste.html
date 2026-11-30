@@ -9,12 +9,14 @@
 }
 <div>
   <form role="search" class="karte suche" (submit)="$event.preventDefault(); suchen(suchfeld.value)">
-    <label for="benutzer-suche">{{ texte.suchen }}</label>
+    <span class="mit-info">
+      <label for="benutzer-suche">{{ texte.suchen }}</label>
+      <app-info [text]="texte.suchHinweis" [zu]="texte.suchen" kennung="such-hinweis" />
+    </span>
     <div class="knoepfe">
       <input id="benutzer-suche" #suchfeld type="search" maxlength="40" aria-describedby="such-hinweis" />
       <button mat-stroked-button type="submit">{{ texte.suchenKnopf }}</button>
     </div>
-    <small id="such-hinweis">{{ texte.suchHinweis }}</small>
     <label for="benutzer-passkey-filter">{{ texte.passkeyFilter }}</label>
     <select id="benutzer-passkey-filter" (change)="passkeyFiltern($any($event.target).value)">
       <option value="">{{ texte.passkeyFilterAlle }}</option>

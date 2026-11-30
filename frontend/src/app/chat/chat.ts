@@ -15,6 +15,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Subscription, map, switchMap } from 'rxjs';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -64,7 +65,7 @@ interface Chip {
  */
 @Component({
   selector: 'app-chat',
-  imports: [MatButtonModule, RouterLink, Symbol, ChatBewertung],
+  imports: [Info, MatButtonModule, RouterLink, Symbol, ChatBewertung],
   templateUrl: './chat.html',
   styleUrl: './chat.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -99,6 +100,10 @@ export class Chat {
   protected readonly gespraechId = signal<string | null>(null);
   protected readonly modus = signal<ChatModus>('ARCHIV');
   protected readonly nachrichten = signal<Nachricht[]>([]);
+  /** Erste bewertbare Antwort: Nur dort steht der Datenschutzhinweis (Spec 02, 15.9, Entscheid Fabian 29.11.2026). */
+  protected readonly ersteBewertung = computed(
+    () => this.nachrichten().find((n) => n.rolle === 'ASSISTENT' && n.status === 'OK' && n.id)?.id ?? null,
+  );
   protected readonly laedt = signal(false);
   protected readonly laeuft = signal(false);
   protected readonly hinweis = signal<string | null>(null);

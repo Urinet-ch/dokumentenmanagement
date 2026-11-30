@@ -8,6 +8,8 @@ import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
+import jakarta.persistence.EntityManager;
 
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +17,12 @@ import java.util.Optional;
 /** {@link DokumentartRepository} über {@link DokumentartEintrag} im Schema des Mandanten der Anfrage (ADR-002). */
 @ApplicationScoped
 public class PanacheDokumentartRepository implements DokumentartRepository {
+
+    private final Instance<EntityManager> em;
+
+    public PanacheDokumentartRepository(Instance<EntityManager> em) {
+        this.em = em;
+    }
 
     @Override
     public List<Dokumentart> alle() {
@@ -30,6 +38,14 @@ public class PanacheDokumentartRepository implements DokumentartRepository {
     @Override
     public boolean existiert(String code) {
         return DokumentartEintrag.count("code", code) > 0;
+    }
+
+    @Override
+    public boolean hatDateinamenRegelOderAlias(String code) {
+        return (Boolean) em.get().createNativeQuery("""
+                select exists (select 1 from dateinamen_regel where art = :code)
+                    or exists (select 1 from belegnummer_alias where art = :code)
+                """).setParameter("code", code).getSingleResult();
     }
 
     @Override

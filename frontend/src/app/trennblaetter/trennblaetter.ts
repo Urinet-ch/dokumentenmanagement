@@ -12,6 +12,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { DokumentartenService, TrennblaetterService } from '../gemeinsam/api';
 import { httpFehlerMeldung, httpFehlercode } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import {
@@ -42,7 +43,7 @@ interface ArtZeile {
  */
 @Component({
   selector: 'app-trennblaetter',
-  imports: [MatButtonModule, Symbol],
+  imports: [Info, MatButtonModule, Symbol],
   templateUrl: './trennblaetter.html',
   styleUrl: './trennblaetter.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

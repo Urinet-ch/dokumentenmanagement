@@ -43,6 +43,7 @@ Mischfarben nur mit `color-mix()` aus Tokens. Ein neues Token gehört nach `styl
 | **Hinweis** | Global `.hinweis` mit Variante `warnung`, `gefahr`, `info` oder `ok`: Box auf der weichen Zustandsfläche, Symbol links (erstes Kind `<app-symbol>`), Text rechts in `--text-2`; ohne Symbol einspaltig, Text in Zustandsfarbe. Fehler mit `role="alert"` (setzt die Seite). `<div class="hinweis warnung" role="status"><app-symbol name="warnung" /><p><b>Bitte prüfen:</b> …</p></div>` | `eingangskorb/eingangskorb-karte.*` |
 | **Kachel** | Global `.kachel` mit `.beschriftung` oben und `.wert` bzw. `.kennzahl` (gross, Ziffern gleich breit); auffällige Werte mit `warnung` oder `gefahr` (Rahmen und Fläche) **und** Text. Als Filterknopf `button.kachel` mit `aria-pressed`. `<div class="kachel warnung"><dt class="beschriftung">Betrag</dt><dd class="wert">…</dd></div>` | Eingangskorb, Import-Lauf |
 | **Segment** | Global `.segment`: Umschalter-Gruppe aus `<button aria-pressed>`; der gewählte Knopf liegt auf `--karte` mit Schatten. `<div class="segment" role="group" aria-label="…"><button aria-pressed="true">Aktiv</button>…</div>` | `kontakte/kontakte.*` |
+| **Info** | `<app-info text="…" zu="<Feld oder Abschnitt>" />` aus `gemeinsam/info.ts`: Info-Symbol, das einen Hilfetext als Tooltip zeigt (Fokus, Überfahren, Tippen; Escape schliesst). Nur für reine Bedienhilfen (Format, Erklärung). Pflichthinweise, Fehlermeldungen, Rückfragen und Hinweise zum Rechtsstatus bleiben sichtbar. Steht neben der Beschriftung, nie in einem `<label>`; das Feld verweist mit `aria-describedby` auf die `kennung`. `<label for="tags">Tags</label><app-info [text]="texte.tagsHinweis" [zu]="texte.tags" kennung="tags-hinweis" />` | `gemeinsam/info.spec.ts` |
 | **Mono** | Global `.mono` (`--schrift-mono`, 0.86em) für Belegnummern, IDs, Pfade, Prüfsummen, Scopes und Aktionscodes | Dokumentansicht, Protokoll |
 | **Knöpfe** | Hauptaktion `mat-flat-button` (gelb, Text schwarz); Nebenaktion umrandet; gefährliche Aktion als dezenter Textknopf in `--gefahr`, immer mit Rückfrage; Symbol links, wo es hilft | Eingangskorb |
 | **Symbole** | `<app-symbol name="…">` aus `gemeinsam/symbol.ts` (nur Pfade, 24×24, Strich 1.7). Neue Symbole am Ende von `SYMBOLE` anhängen; keine Icon-Schrift, kein CDN | Seitenleiste |
@@ -50,6 +51,12 @@ Mischfarben nur mit `color-mix()` aus Tokens. Ein neues Token gehört nach `styl
 | **Leer, Laden, Fehler** | Leerzustand global `.leer` (ein Satz, was hier erscheint, zentriert und gedämpft) oder als Karte mit Symbol; Laden mit `mat-progress-bar`; Fehler als `.hinweis gefahr` mit «Erneut versuchen» | Eingangskorb, Kontakte, Suche |
 
 Seitenleiste, Kopfzeile, Farbschema-Knopf und Kopfzeilen-Suche gehören dem App-Rahmen (`app.*`). Seiten ändern ihn nicht. Angemeldet zeigt die Kopfzeile rechts nur «Hilfe» und das Benutzerelement (Link zu «Mein Konto»); den Farbschema-Knopf gibt es nur ohne Anmeldung (Spec 06, Req 11.2). Ein neuer Menüpunkt kommt mit Gruppe und Symbol in `gemeinsam/navigation.ts`.
+
+## Nur zeigen, was nötig ist
+Auftrag Fabian 29.11.2026, Bestandsaufnahme und offene Punkte in [`../ui-vereinfachung-2911.md`](../ui-vereinfachung-2911.md).
+- **Hilfetexte** stehen nicht dauerhaft auf der Seite, sondern hinter dem Baustein «Info». Sichtbar bleibt, was eine Anforderung sichtbar verlangt, dazu Pflichthinweise, Fehlermeldungen, Rückfragen und Hinweise zum Rechtsstatus.
+- **Varianten bündeln:** mehrere Abschnitte einer Seite über ein Segment umschalten, statt sie untereinander zu zeigen; seltene Optionen in `<details>` («Weitere»). Umgeschaltete Abschnitte bleiben im DOM (`hidden`).
+- **Tests:** Ein Szenario, das einen Hilfetext prüft, öffnet zuerst das Info-Symbol; ein Schritt in einem umgeschalteten Abschnitt wählt ihn zuerst.
 
 ## Layout und Barrierefreiheit
 - **Mobile first:** Jede Seite ist bei 375 px ohne horizontales Scrollen bedienbar. Breite Inhalte scrollen in einem eigenen Container. Ab 960 px steht die Seitenleiste fest; zweispaltige Seiten ab etwa 1100–1180 px.

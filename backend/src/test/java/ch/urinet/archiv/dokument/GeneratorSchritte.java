@@ -2,6 +2,8 @@ package ch.urinet.archiv.dokument;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
@@ -96,9 +98,28 @@ public class GeneratorSchritte {
     private Path skript;
     private String clientZustand;
     private String clientId;
+    private String clientImportToken;
+    private UUID generatorLauf;
+    private JsonNode nachlaufAntwort;
+    private String dublettenAlias;
+    private String dublettenBelegnummer;
+    private String dublettenAltName;
+    private String dublettenNeuName;
+    private UUID dublettenId;
+    private UUID bestaetigungsDokument;
+    private String bestaetigungsStatus;
+    private Map<String, Integer> dublettenVersionen;
 
     @After
     public void aufraeumen() throws Exception {
+        if (dublettenAlias != null && mandant != null) {
+            ausfuehren("delete from " + schema(mandant) + ".belegnummer_alias "
+                    + "where art = 'AUSGANGSRECHNUNG' and alias = ?", dublettenAlias);
+        }
+        if (bestaetigungsDokument != null && bestaetigungsStatus != null && mandant != null) {
+            ausfuehren("update " + schema(mandant) + ".dokument set status = ? where id = ?",
+                    bestaetigungsStatus, bestaetigungsDokument);
+        }
         for (String pdf : clientPdfs) {
             for (String id : dokumenteZurPdf(mandant, pdf)) {
                 dokumente.putIfAbsent("client " + id, new Ort(mandant, UUID.fromString(id)));
@@ -124,6 +145,11 @@ public class GeneratorSchritte {
         for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
             Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
         }
+        if (generatorLauf != null) {
+            ausfuehren("update " + schema(mandant) + ".quelle set letzter_lauf = null where letzter_lauf = ?",
+                    generatorLauf);
+            ausfuehren("delete from " + schema(mandant) + ".quelle_lauf where id = ?", generatorLauf);
+        }
         for (Ort kontakt : kontakte) {
             ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?", kontakt.id());
         }
@@ -146,6 +172,196 @@ public class GeneratorSchritte {
         mandant = code;
     }
 
+    @Angenommen("der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer")
+    public void dublettenAliasAnlegen() {
+        dublettenBelegnummer = "2026-" + (100 + java.util.concurrent.ThreadLocalRandom.current().nextInt(900));
+        dublettenAlias = "ALT-" + UUID.randomUUID().toString().substring(0, 8);
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON)
+                .body(Map.of("art", "AUSGANGSRECHNUNG", "alias", dublettenAlias,
+                        "belegnummer", dublettenBelegnummer))
+                .when().put("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+        Response aliases = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("art", "AUSGANGSRECHNUNG").when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(aliases.statusCode()).as(aliases.asString()).isEqualTo(200);
+        assertThat(aliases.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+    }
+
+    @Wenn("der Generator legt beide Dublettenkandidaten ab")
+    public void dublettenAnlegen() throws Exception {
+        dublettenAltName = "dublette-alt-" + UUID.randomUUID();
+        dublettenNeuName = "dublette-neu-" + UUID.randomUUID();
+        String alt = metadatenFuerBeleg(dublettenAlias);
+        String neu = metadatenFuerBeleg(dublettenBelegnummer);
+        antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)),
+                dublettenAltName, alt);
+        neu(dublettenAltName);
+        Ort altOrt = ort(dublettenAltName);
+        verarbeitung.abarbeiten();
+        ausfuehren("update " + schema(mandant) + ".dokument set quelle = 'SCAN' where id = ?", altOrt.id());
+        antwort = senden(given().header("Authorization", "Bearer " + tokenJeMandant.get(mandant)),
+                dublettenNeuName, neu);
+        neu(dublettenNeuName);
+    }
+
+    @Dann("wird ein sicherer Dublettentreffer mit Hauptfassungswechsel vorgeschlagen")
+    public void dublettenTrefferPruefen() throws SQLException {
+        Ort neu = ort(dublettenNeuName);
+        Ort alt = ort(dublettenAltName);
+        ausfuehren("update " + schema(mandant)
+                + ".dokument set vertraulichkeit = 'NORMAL' where id in (?, ?)", alt.id(), neu.id());
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getList("id")).hasSize(1);
+        assertThat(antwort.jsonPath().getString("[0].stufe")).isEqualTo("SICHER");
+        assertThat(antwort.jsonPath().getString("[0].dokumentId")).isEqualTo(neu.id().toString());
+        assertThat(antwort.jsonPath().getString("[0].kandidatId")).isEqualTo(alt.id().toString());
+        assertThat(antwort.jsonPath().getString("[0].entscheidDokumentId")).isEqualTo(neu.id().toString());
+        assertThat(antwort.jsonPath().getString("[0].entscheidKandidatId")).isEqualTo(alt.id().toString());
+        assertThat(antwort.jsonPath().getString("[0].vorschlag")).isEqualTo("HAUPTFASSUNG_WECHSELN");
+        Response umgekehrt = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("dokumentId", alt.id()).when().get("/api/v1/dubletten");
+        assertThat(umgekehrt.statusCode()).as(umgekehrt.asString()).isEqualTo(200);
+        assertThat(umgekehrt.jsonPath().getString("[0].dokumentId")).isEqualTo(alt.id().toString());
+        assertThat(umgekehrt.jsonPath().getString("[0].kandidatId")).isEqualTo(neu.id().toString());
+        assertThat(umgekehrt.jsonPath().getString("[0].entscheidDokumentId")).isEqualTo(neu.id().toString());
+        assertThat(umgekehrt.jsonPath().getString("[0].entscheidKandidatId")).isEqualTo(alt.id().toString());
+        dublettenId = UUID.fromString(antwort.jsonPath().getString("[0].id"));
+        dublettenVersionen = Map.of(dublettenAltName, ((Number) zeile(alt, "version").get("version")).intValue(),
+                dublettenNeuName, ((Number) zeile(neu, "version").get("version")).intValue());
+    }
+
+    @Dann("sind Alias und Dublettenentscheid vom anderen Mandanten getrennt")
+    public void fremdeDublettenUndAliasseNichtErreichbar() {
+        String fremderToken = Testanmeldung.token("inhaber-vhf-gsk");
+        Response alias = given().auth().oauth2(fremderToken)
+                .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + dublettenAlias);
+        Response unbekannterAlias = given().auth().oauth2(fremderToken)
+                .when().delete("/api/v1/dokumente/belegnummer-aliase/AUSGANGSRECHNUNG/" + UUID.randomUUID());
+        assertThat(ProblemDetails.pruefen(alias, 404)).as(alias.asString())
+                .isEqualTo(ProblemDetails.pruefen(unbekannterAlias, 404)).isEqualTo("NICHT_GEFUNDEN");
+        Response entscheid = given().auth().oauth2(fremderToken)
+                .contentType(ContentType.JSON).body(Map.of("aktion", "KEIN_DUPLIKAT"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        Response unbekannterEntscheid = given().auth().oauth2(fremderToken)
+                .contentType(ContentType.JSON).body(Map.of("aktion", "KEIN_DUPLIKAT"))
+                .when().post("/api/v1/dubletten/" + UUID.randomUUID() + "/entscheiden");
+        assertThat(ProblemDetails.pruefen(entscheid, 404)).as(entscheid.asString())
+                .isEqualTo(ProblemDetails.pruefen(unbekannterEntscheid, 404)).isEqualTo("NICHT_GEFUNDEN");
+        Response vorhanden = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("art", "AUSGANGSRECHNUNG").when().get("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(vorhanden.statusCode()).as(vorhanden.asString()).isEqualTo(200);
+        assertThat(vorhanden.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+    }
+
+    @Dann("weist das Archiv unerlaubte A7- und A9-Entscheide ab")
+    public void rechteFuerDublettenEntscheidePruefen() {
+        for (String aktion : List.of("KEIN_DUPLIKAT", "VERWERFEN")) {
+            Map<String, String> angaben = aktion.equals("VERWERFEN")
+                    ? Map.of("aktion", aktion, "grund", "Synthetischer Rechte-Test")
+                    : Map.of("aktion", aktion);
+            Response antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                    .contentType(ContentType.JSON).body(angaben)
+                    .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+            assertThat(ProblemDetails.pruefen(antwort, 403)).as(antwort.asString()).isEqualTo("NICHT_ERLAUBT");
+        }
+    }
+
+    @Dann("zeigt das Archiv unsichtbare Dubletten ohne Gegenstück-ID")
+    public void sichtbarkeitFuerDublettenPruefen() throws SQLException {
+        Ort kandidat = ort(dublettenAltName);
+        Ort dokument = ort(dublettenNeuName);
+        ausfuehren("update " + schema(mandant)
+                        + ".dokument set vertraulichkeit = 'PERSONAL', person_benutzer = ? where id = ?",
+                Testanmeldung.sub("inhaber-" + mandant), kandidat.id());
+        Response antwort = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                .queryParam("dokumentId", dokument.id()).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getList("id")).hasSize(1);
+        assertThat(antwort.jsonPath().getString("[0].id")).isNull();
+        assertThat(antwort.jsonPath().getString("[0].kandidatId")).isNull();
+        assertThat(antwort.jsonPath().getString("[0].entscheidDokumentId")).isNull();
+        assertThat(antwort.jsonPath().getString("[0].entscheidKandidatId")).isNull();
+        assertThat(antwort.jsonPath().getString("[0].hinweis"))
+                .isEqualTo("Dublette eines Dokuments, das du nicht sehen darfst");
+
+        Response entscheid = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                .contentType(ContentType.JSON).body(Map.of("aktion", "KEIN_DUPLIKAT"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        assertThat(ProblemDetails.pruefen(entscheid, 404)).as(entscheid.asString()).isEqualTo("NICHT_GEFUNDEN");
+    }
+
+    @Dann("verweigert das Archiv die Bestätigung mit DUBLETTE_OFFEN")
+    public void sichereDubletteBlockiertBestaetigung() throws SQLException {
+        Ort dokument = ort(dublettenNeuName);
+        bestaetigungsDokument = dokument.id();
+        bestaetigungsStatus = String.valueOf(zeile(dokument, "status").get("status"));
+        int version = ((Number) zeile(dokument, "version").get("version")).intValue();
+        ausfuehren("update " + schema(mandant) + ".dokument set status = 'EINGANGSKORB' where id = ?",
+                dokument.id());
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .header("If-Match", "\"" + version + "\"").contentType(ContentType.JSON).body(Map.of())
+                .when().post("/api/v1/dokumente/" + dokument.id() + "/bestaetigen");
+        assertThat(ProblemDetails.pruefen(antwort, 409)).as(antwort.asString()).isEqualTo("DUBLETTE_OFFEN");
+        ausfuehren("update " + schema(mandant) + ".dokument set status = ? where id = ?",
+                bestaetigungsStatus, dokument.id());
+        bestaetigungsDokument = null;
+        bestaetigungsStatus = null;
+    }
+
+    @Wenn("der Inhaber den Hauptfassungswechsel entscheidet")
+    public void hauptfassungWechseln() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON)
+                .body(Map.of("aktion", "HAUPTFASSUNG_WECHSELN", "grund", "Synthetischer Dublettentest"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+    }
+
+    @Dann("sind die Hauptfassungen und Metadatenversionen korrekt gespeichert")
+    public void hauptfassungenPruefen() throws SQLException {
+        Ort alt = ort(dublettenAltName);
+        Ort neu = ort(dublettenNeuName);
+        assertThat(zeile(alt, "hauptfassung").get("hauptfassung")).isEqualTo(false);
+        assertThat(zeile(neu, "hauptfassung").get("hauptfassung")).isEqualTo(true);
+        assertThat(((Number) zeile(alt, "version").get("version")).intValue())
+                .isEqualTo(dublettenVersionen.get(dublettenAltName) + 1);
+        assertThat(((Number) zeile(neu, "version").get("version")).intValue())
+                .isEqualTo(dublettenVersionen.get(dublettenNeuName) + 1);
+        assertThat(abfragen("select typ from " + schema(mandant)
+                + ".dokument_beziehung where von_id = ? and zu_id = ?", alt.id(), neu.id()))
+                .containsExactly("FASSUNG");
+        assertThat(abfragen("select count(*) from " + schema(mandant)
+                + ".dokument_version where dokument_id in (?, ?) and grund = ?",
+                alt.id(), neu.id(), "Synthetischer Dublettentest")).containsExactly("2");
+        assertThat(abfragen("select status from " + schema(mandant) + ".dublette where id = ?", dublettenId))
+                .containsExactly("ENTSCHIEDEN");
+        Response beziehungen = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
+        assertThat(beziehungen.statusCode()).as(beziehungen.asString()).isEqualTo(200);
+        assertThat(beziehungen.jsonPath().getList("typ", String.class)).containsExactly("FASSUNG");
+        assertThat(beziehungen.jsonPath().getString("[0].vonId")).isEqualTo(alt.id().toString());
+        assertThat(beziehungen.jsonPath().getString("[0].zuId")).isEqualTo(neu.id().toString());
+        Response unsichtbar = given().auth().oauth2(Testanmeldung.token("mitarbeiter-" + mandant))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
+        assertThat(unsichtbar.statusCode()).as(unsichtbar.asString()).isEqualTo(200);
+        assertThat(unsichtbar.jsonPath().getList("$")).isEmpty();
+        Response fremd = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
+        assertThat(ProblemDetails.pruefen(fremd, 404)).as(fremd.asString()).isEqualTo("NICHT_GEFUNDEN");
+    }
+
+    private static String metadatenFuerBeleg(String belegnummer) {
+        return """
+                {"art":"AUSGANGSRECHNUNG","titel":"Synthetische Dublettenrechnung",
+                 "partner":{"crmId":"K-SYNTH-DUBLETTE-295"},
+                 "datum":"2026-03-10","finanz":{"belegnummer":"%s","richtung":"EINNAHME",
+                 "betrag":"100.00","waehrung":"CHF"}}
+                """.formatted(belegnummer);
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es den CRM-Kontakt «{}» mit der crmId «{word}»")
     public void kontakt(String code, String name, String crmId) throws SQLException {
         UUID id = UUID.randomUUID();
@@ -153,6 +369,84 @@ public class GeneratorSchritte {
         ausfuehren("insert into " + schema(code) + ".kontakt (id, typ, name, name_normalisiert, quelle, crm_id) "
                 + "values (?, 'ORGANISATION', ?, ?, 'TEST', ?)", id, name, name.toLowerCase(), crmId);
         kontakte.add(new Ort(code, id));
+    }
+
+    @Angenommen("es gibt einen offenen Generator-Quelllauf")
+    public void generatorQuelllauf() {
+        ApiTokenVerwaltung.Erstellt erstellt = tokens.erstellen(mandant, "Probe Generator Quelllauf", "import");
+        tokenIds.add(erstellt.token().id());
+        Response laufAntwort = given().header("Authorization", "Bearer " + erstellt.token().text())
+                .contentType(ContentType.JSON).body(Map.of("art", "ECHT")).when()
+                .post("/api/v1/quellen/generatoren/laeufe");
+        assertThat(laufAntwort.statusCode()).as(laufAntwort.asString()).isEqualTo(201);
+        generatorLauf = UUID.fromString(laufAntwort.jsonPath().getString("id"));
+    }
+
+    @Angenommen("das Skript hat ein API-Token vom Scope «import»")
+    public void importToken() {
+        ApiTokenVerwaltung.Erstellt erstellt = tokens.erstellen(mandant, "Probe Nachlauf Trockenlauf", "import");
+        tokenIds.add(erstellt.token().id());
+        clientImportToken = erstellt.token().text();
+    }
+
+    @Angenommen("der Nachlaufordner enthält die synthetische PDF «{word}»")
+    public void nachlaufOrdner(String pdf) throws Exception {
+        nachlaufEintrag(pdf, "{\"art\":\"PROJEKTDOKUMENT\",\"titel\":\"Synthetischer Nachlauf\","
+                + "\"projekt\":\"Probe\"}");
+    }
+
+    @Angenommen("der Nachlaufordner enthält die PDF «{word}» mit diesen Metadaten:")
+    public void nachlaufRechnung(String pdf, String metadaten) throws Exception {
+        nachlaufEintrag(pdf, metadaten);
+    }
+
+    @Wenn("der Python-Nachlauf den Ausgabeordner mit dem offenen Quelllauf sendet")
+    public void pythonNachlaufMitQuelllauf() throws Exception {
+        nachlaufAufrufen(false, tokenJeMandant.get(mandant), true);
+    }
+
+    @Wenn("der Python-Nachlauf die Dateien «{}» mit diesen Metadaten sendet:")
+    public void pythonNachlauf(String dateien, String metadaten) throws Exception {
+        for (String datei : dateien.split(",\\s*")) {
+            nachlaufEintrag(datei, metadaten);
+        }
+        nachlaufAufrufen(false, tokenJeMandant.get(mandant), true);
+    }
+
+    @Wenn("der Python-Nachlauf den Ordner im Trockenlauf prüft")
+    public void pythonNachlaufTrocken() throws Exception {
+        nachlaufAufrufen(true, clientImportToken, false);
+    }
+
+    @Dann("meldet der Nachlauf {int} neue und {int} schon vorhandene Dokumente")
+    public void nachlaufZaehler(int neu, int schonVorhanden) {
+        assertThat(nachlaufAntwort.path("anzahl").path("neu").asInt()).isEqualTo(neu);
+        assertThat(nachlaufAntwort.path("anzahl").path("schonVorhanden").asInt()).isEqualTo(schonVorhanden);
+    }
+
+    @Dann("bleibt die PDF «{word}» im Nachlaufordner und nicht in archiv-konflikt")
+    public void nachlaufDateiBleibt(String name) {
+        assertThat(skript.resolve("rechnung-gen").resolve(name + ".pdf")).isRegularFile();
+        assertThat(skript.resolve("archiv-konflikt")).doesNotExist();
+    }
+
+    @Dann("ist die neue Nachlauf-PDF dem offenen Generator-Quelllauf zugeordnet")
+    public void nachlaufQuelllaufZuordnung() throws Exception {
+        String sha256 = VerarbeitungTestHilfe.sha256(pdfs.get("nachlauf-neu"));
+        assertThat(abfragen("select quelle_lauf_id::text || ':' || quelle from " + schema(mandant)
+                        + ".dokument where id in (select dokument_id from " + schema(mandant)
+                        + ".dokument_datei where sha256 = ? and rolle = 'ORIGINAL')", sha256))
+                .containsExactly(generatorLauf + ":GENERATOR");
+    }
+
+    @Dann("meldet der Trockenlauf die Datei als «{word}» ohne Upload")
+    public void nachlaufTrockenErgebnis(String status) throws Exception {
+        assertThat(nachlaufAntwort.path("ergebnisse").get(0).path("status").asText()).isEqualTo(status);
+        assertThat(nachlaufAntwort.path("anzahl").path("neu").asInt())
+                .isEqualTo("WIRD_GESENDET".equals(status) ? 1 : 0);
+        assertThat(nachlaufAntwort.path("anzahl").path("schonVorhanden").asInt())
+                .isEqualTo("SCHON_VORHANDEN".equals(status) ? 1 : 0);
+        assertThat(dokumenteZurPdf(mandant, "nachlauf-trocken")).isEmpty();
     }
 
     @Wenn("der Generator die PDF «{word}» mit diesen Metadaten sendet:")
@@ -413,6 +707,55 @@ public class GeneratorSchritte {
         String[] teile = ausgabe.split(" ", 2);
         clientZustand = teile[0];
         clientId = teile.length > 1 ? teile[1].strip() : "";
+    }
+
+    private void nachlaufEintrag(String name, String metadaten) throws Exception {
+        if (skript == null) {
+            skript = Files.createTempDirectory("generator-nachlauf");
+        }
+        Path ordner = skript.resolve("rechnung-gen");
+        Files.createDirectories(ordner);
+        Path pdfDatei = ordner.resolve(name + ".pdf");
+        Files.write(pdfDatei, pdf(name));
+        clientPdfs.add(name);
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode jsonMetadaten = mapper.readTree(metadaten);
+        Files.writeString(ordner.resolve(name + ".json"),
+                mapper.writeValueAsString(Map.of("pdf", pdfDatei.getFileName().toString(),
+                        "metadaten", jsonMetadaten)), StandardCharsets.UTF_8);
+    }
+
+    private void nachlaufAufrufen(boolean trocken, String apiToken, boolean mitQuelllauf) throws Exception {
+        Path tokenDatei = skript.resolve(trocken ? ".token-import" : ".token");
+        if (!Files.exists(tokenDatei)) {
+            Files.createFile(tokenDatei,
+                    PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        }
+        Files.writeString(tokenDatei, apiToken, StandardCharsets.UTF_8);
+        Path fehler = skript.resolve(".fehler-nachlauf");
+        List<String> befehl = new ArrayList<>(List.of("python3", TOOLS.resolve("archiv_client.py").toString(),
+                "nachlauf", "--rechnungen", skript.resolve("rechnung-gen").toString()));
+        if (trocken) {
+            befehl.add("--trocken");
+        }
+        if (mitQuelllauf) {
+            befehl.add("--quelllauf");
+            befehl.add(generatorLauf.toString());
+        }
+        ProcessBuilder aufruf = new ProcessBuilder(befehl).redirectError(fehler.toFile());
+        Map<String, String> umgebung = aufruf.environment();
+        umgebung.put("PYTHONPATH", TOOLS.toString());
+        umgebung.put("PYTHONDONTWRITEBYTECODE", "1");
+        umgebung.put("ARCHIV_URL", "http://localhost:" + RestAssured.port);
+        umgebung.put("ARCHIV_TOKEN_DATEI", tokenDatei.toString());
+        umgebung.put("NO_PROXY", "localhost,127.0.0.1");
+        umgebung.put("no_proxy", "localhost,127.0.0.1");
+        Process prozess = aufruf.start();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        assertThat(prozess.waitFor(60, TimeUnit.SECONDS)).as("Python-Nachlauf beendet").isTrue();
+        assertThat(prozess.exitValue()).as("Exit-Code des Python-Nachlaufs: " + Files.readString(fehler)
+                + ", Ausgabe: " + ausgabe).isZero();
+        nachlaufAntwort = new ObjectMapper().readTree(ausgabe);
     }
 
     private byte[] pdf(String pdf) {

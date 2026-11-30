@@ -336,6 +336,26 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(element.querySelector('[data-test=partner]')!.textContent).toContain('Muster Garage AG');
   });
 
+  it('zeigt die Aktion zur Wissensquelle im Menü «Weitere» neben «Metadaten bearbeiten» (Spec 04, 20.1)', async () => {
+    await oeffnen();
+    const weitere = element.querySelector<HTMLButtonElement>('[data-test=weitere]')!;
+    const liste = element.querySelector<HTMLElement>('#dokument-weitere')!;
+    expect(weitere.textContent).toContain(TEXTE.dokument.weitere);
+    expect(weitere.getAttribute('aria-expanded')).toBe('false');
+    expect(weitere.getAttribute('aria-controls')).toBe('dokument-weitere');
+    expect(liste.hidden).toBe(true);
+    expect(liste.contains(element.querySelector('[data-test=wissensquelle-markieren]'))).toBe(true);
+    expect(weitere.closest('.weitere-menue')!.previousElementSibling?.getAttribute('data-test')).toBe('bearbeiten');
+
+    weitere.click();
+    fixture.detectChanges();
+    expect(weitere.getAttribute('aria-expanded')).toBe('true');
+    expect(liste.hidden).toBe(false);
+    element.querySelector('.weitere-menue')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    fixture.detectChanges();
+    expect(liste.hidden).toBe(true);
+  });
+
   it('zeigt Markierung, Status und Aktionen der Wissensquelle nach A16', async () => {
     await oeffnen();
     expect(element.querySelector('[data-test=wissensquelle-markieren]')?.textContent?.trim())
@@ -405,6 +425,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(element.querySelector('[data-test=wissensquelle-kennzeichen]')).not.toBeNull();
     expect(element.querySelector('[data-test=wissensquelle-markieren]')).toBeNull();
     expect(element.querySelector('[data-test=wissensquelle-entfernen]')).toBeNull();
+    expect(element.querySelector('[data-test=weitere]')).toBeNull();
   });
 
   it('bietet Markieren nur bei archivierten Dokumenten an', async () => {
@@ -412,6 +433,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     await oeffnen();
 
     expect(element.querySelector('[data-test=wissensquelle-markieren]')).toBeNull();
+    expect(element.querySelector('[data-test=weitere]')).toBeNull();
   });
 
   it('zeigt die Zeile «Dateiname» nur mit gespeichertem Namen (Req 14.10)', async () => {

@@ -6,12 +6,13 @@ import { RouterLink } from '@angular/router';
 import { WissenEinstellungen, WissenExport, WissensbasisService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { zeit } from '../importe/import-logik';
 
 @Component({
   selector: 'app-wissen-einstellungen',
-  imports: [RouterLink, MatButtonModule],
+  imports: [Info, RouterLink, MatButtonModule],
   templateUrl: './wissen-einstellungen.html',
   styleUrl: './wissen.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
