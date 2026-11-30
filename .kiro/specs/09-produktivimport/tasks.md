@@ -149,7 +149,9 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3, 4.4, 4.5, 6.4_
   - _Abhängig von: 27.5, 28.7_
 
-- [ ] 28.9 Lebenszyklus Stapel-Original [Backend]
+- [x] 28.9 Lebenszyklus Stapel-Original [Backend]
+  - Umgesetzt in #827; Auslösung durch 28.8 offen bis #813 (Aufrufpunkt `StapelAbschlussAusloesen.stapelGetrennt`
+    nach dem Status `GETRENNT`; die Auslösung über die Statuswechsel der Dokumente besteht).
   - `StapelAbschluss`: Kopie nach `archiv/`, Prüfsummenvergleich, Sperre nach 5.4, Manifest und Prüflauf; bei «alle
     verworfen» Löschen mit Protokoll.
   - Test mit MinIO (Object Lock): archiviertes Stapel-Original nicht löschbar, Manifest enthält es.
@@ -172,6 +174,14 @@ zu den Wellen 27 bis 29.
 - [ ]* 28.12 Scanqualität [Backend] [Frontend]
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
   - _Anforderungen: 13.1, 13.2, 13.3_
+
+- [ ] 28.13 Sperre des Stapel-Originals nachführen [Backend]
+  - Ändert sich nach dem Abschluss die Vorgabe eines archivierten Dokuments des Stapels (späteres `aufbewahren_bis`,
+    unbefristet, Wechsel zu einer Art mit `gesetzliche_pflicht`, Spec 01, Req 9.7), die Sperre des archivierten
+    Stapel-Originals in derselben Änderung über `AblagePort.sperreVerlaengern` mitführen (nie verkürzen) und
+    `stapel.sperre_bis`, `gesetzliche_pflicht`, `aufbewahren_bis` nachtragen (Auslegung in design.md, Umsetzung 28.9).
+  - _Anforderungen: 5.4_
+  - _Abhängig von: 28.9_
 
 ## Welle 29 — Quellen, Dubletten und Vollständigkeit
 - [x] 29.1 Quellen in Werkzeugen und Web-App [Backend] [Frontend]

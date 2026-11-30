@@ -230,6 +230,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         return switch (befund.quelle()) {
             case DOKUMENT -> Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                     ? "UriNet Archiv: Dublettenprüfung für Dokument " + befund.gegenstand() + " fehlgeschlagen"
+                    : Befund.STAPEL_ABSCHLUSS_OFFEN.equals(befund.status())
+                    ? "UriNet Archiv: Stapel " + befund.gegenstand() + " nicht abgeschlossen"
                     : "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
             case MANIFEST -> "UriNet Archiv: Manifest " + befund.gegenstand() + " für " + mandant.wert() + " "
                     + befund.status();
@@ -253,6 +255,11 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                             + "gesperrt; Betreiber benachrichtigen."
                         : "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen und wird "
                             + "erneut eingereiht. Bis zur erfolgreichen Prüfung ist die Bestätigung gesperrt."
+                    : Befund.STAPEL_ABSCHLUSS_OFFEN.equals(befund.status())
+                    ? "Alle Dokumente des Stapels " + befund.gegenstand() + " sind entschieden, aber das Stapel-Original "
+                        + "ist länger als die eingestellte Grenze (archiv.ueberwachung.grenze) nicht abgeschlossen. Es "
+                        + "liegt ungesperrt unter eingang/.\n\nIm Stapelprotokoll und im Log nach der Stapel-ID suchen "
+                        + "(Auftrag STAPEL_ABSCHLUSS) und Betreiber benachrichtigen."
                     : "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
                         + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
                         + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
