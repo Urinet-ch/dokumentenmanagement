@@ -7,6 +7,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBegruendungen;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -31,9 +32,58 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class JpaVollstaendigkeitBestandTest {
 
     @Inject VollstaendigkeitBestand bestand;
+    @Inject VollstaendigkeitBegruendungen begruendungen;
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
+
+    @Test
+    void begruendungenAnlegenUndZurueckziehenBleibtMandantengetrennt() throws Exception {
+        for (String code : new String[] {"urinet", "vhf-gsk"}) {
+            if (!imRegister(code)) {
+                provisionierung.anlegen(code, null, null);
+            }
+        }
+        var schluessel = new VollstaendigkeitBegruendungen.Schluessel("testregel", 2026,
+                UUID.randomUUID().toString());
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            try {
+                assertThat(in(thread, "urinet", () -> begruendungen.anlegen(schluessel, "Testgrund", "testbenutzer")))
+                        .isTrue();
+                assertThat(in(thread, "urinet", () -> begruendungen.anlegen(schluessel, "Anderer Grund", "testbenutzer")))
+                        .isFalse();
+                assertThat(in(thread, "vhf-gsk", () -> begruendungen.aktive(2026)))
+                        .noneMatch(e -> e.schluessel().equals(schluessel));
+                assertThat(in(thread, "vhf-gsk", () -> begruendungen.anlegen(schluessel, "Zweiter Grund", "testbenutzer")))
+                        .isTrue();
+                assertThat(in(thread, "urinet", () -> begruendungen.aktive(2026)))
+                        .filteredOn(e -> e.schluessel().equals(schluessel))
+                        .singleElement().satisfies(e -> {
+                            assertThat(e.text()).isEqualTo("Testgrund");
+                            assertThat(e.benutzer()).isEqualTo("testbenutzer");
+                            assertThat(e.zeit()).isNotNull();
+                        });
+                assertThat(in(thread, "urinet", () -> begruendungen.zurueckziehen(schluessel))).isTrue();
+                assertThat(in(thread, "urinet", () -> begruendungen.zurueckziehen(schluessel))).isFalse();
+                assertThat(in(thread, "urinet", () -> begruendungen.aktive(2026)))
+                        .noneMatch(e -> e.schluessel().equals(schluessel));
+                assertThat(in(thread, "vhf-gsk", () -> begruendungen.aktive(2026)))
+                        .anyMatch(e -> e.schluessel().equals(schluessel) && e.text().equals("Zweiter Grund"));
+                assertThat(in(thread, "urinet", () -> begruendungen.anlegen(schluessel, "Neuer Grund", "testbenutzer")))
+                        .isTrue();
+            } finally {
+                try (Connection verbindung = datenbank.getConnection()) {
+                    for (String schema : new String[] {"m_urinet", "m_vhf_gsk"}) {
+                        try (PreparedStatement p = verbindung.prepareStatement(
+                                "delete from " + schema + ".luecke_begruendung where schluessel = ?")) {
+                            p.setString(1, schluessel.luecke());
+                            p.executeUpdate();
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     @Test
     void begruendungenSindJeMandantGetrenntUndNurEinmalAktiv() throws Exception {

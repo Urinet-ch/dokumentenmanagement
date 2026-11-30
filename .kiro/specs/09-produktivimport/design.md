@@ -485,6 +485,7 @@ Korrespondenz ohne Anhang ist optional.
 #### Teilstand (Aufgabe 29.8)
 - Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
   aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
+  Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
   Anwendungsdienst, Protokollierung und Endpunkte sind noch nicht angeschlossen.
 
 ### 11. Scanqualität (Option, `stapel/`)
