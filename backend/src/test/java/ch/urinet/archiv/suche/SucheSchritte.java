@@ -67,6 +67,26 @@ public class SucheSchritte {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
         for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
+            try (Connection verbindung = datenbank.get().getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + new MandantCode(eintrag.getKey()).schema()
+                                    + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                        var ids = verbindung.createArrayOf("uuid", eintrag.getValue().toArray());
+                        loeschen.setArray(1, ids);
+                        loeschen.setArray(2, ids);
+                        loeschen.executeUpdate();
+                    }
+                    verbindung.commit();
+                } catch (SQLException e) {
+                    verbindung.rollback();
+                    throw e;
+                } finally {
+                    verbindung.setAutoCommit(true);
+                }
+            }
             Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
         }
         dokumente.clear();
@@ -85,6 +105,30 @@ public class SucheSchritte {
                 }
                 dokumente.put(zeile.get("name"), new Ort(mandant, id));
                 namen.put(id, zeile.get("name"));
+            }
+        }
+    }
+
+    @Angenommen("die Suchdokumente «{}» sind Fassungen von «{word}»")
+    public void fassungenVerknuepfen(String fassungen, String hauptfassung) throws SQLException {
+        Ort haupt = dokumente.get(hauptfassung);
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            for (String name : liste(fassungen)) {
+                Ort fassung = dokumente.get(name);
+                assertThat(fassung.mandant()).isEqualTo(haupt.mandant());
+                String schema = new MandantCode(haupt.mandant()).schema();
+                try (PreparedStatement aendern = verbindung.prepareStatement(
+                        "update " + schema + ".dokument set hauptfassung = false where id = ?");
+                     PreparedStatement verknuepfen = verbindung.prepareStatement(
+                             "insert into " + schema + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                                     + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')")) {
+                    aendern.setObject(1, fassung.id());
+                    aendern.executeUpdate();
+                    verknuepfen.setObject(1, UUID.randomUUID());
+                    verknuepfen.setObject(2, haupt.id());
+                    verknuepfen.setObject(3, fassung.id());
+                    verknuepfen.executeUpdate();
+                }
             }
         }
     }

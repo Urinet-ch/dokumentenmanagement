@@ -35,7 +35,8 @@ public class PanacheDublettenRepository implements DublettenRepository {
                    coalesce(d.datum, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'datum')::date end),
                    coalesce(f.betrag, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'betrag')::numeric end),
                    coalesce(f.waehrung, case when d.bestaetigt is null then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
-                   d.volltext, d.text_simhash, d.status, d.version, d.hauptfassung
+                   case when d.text_simhash is null then d.volltext end,
+                   d.text_simhash, d.status, d.version, d.hauptfassung
             from dokument d left join dokument_finanz f on f.dokument_id = d.id
             """;
 
@@ -101,13 +102,20 @@ public class PanacheDublettenRepository implements DublettenRepository {
 
     @Override
     public void belegnummerAliasSetzen(String art, String alias, String belegnummer, String benutzer) {
+        em().createNativeQuery("""
+                        select 1 from pg_advisory_xact_lock(
+                            hashtextextended(current_schema() || ':belegnummer-alias:' || :art, 0))
+                        """).setParameter("art", art).getSingleResult();
         boolean bekannteArt = (boolean) em().createNativeQuery(
                         "select exists(select 1 from dokumentart where code = :art)")
                 .setParameter("art", art).getSingleResult();
         boolean zielIstAlias = (boolean) em().createNativeQuery("""
                         select exists(select 1 from belegnummer_alias where art = :art and alias = :belegnummer)
                         """).setParameter("art", art).setParameter("belegnummer", belegnummer).getSingleResult();
-        if (!bekannteArt || alias.equals(belegnummer) || zielIstAlias) {
+        boolean aliasIstZiel = (boolean) em().createNativeQuery("""
+                        select exists(select 1 from belegnummer_alias where art = :art and belegnummer = :alias)
+                        """).setParameter("art", art).setParameter("alias", alias).getSingleResult();
+        if (!bekannteArt || alias.equals(belegnummer) || zielIstAlias || aliasIstZiel) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         em().createNativeQuery("""
@@ -132,7 +140,13 @@ public class PanacheDublettenRepository implements DublettenRepository {
 
     @Override
     public void textSimhashSetzen(UUID id, long hash) {
-        em().createNativeQuery("update dokument set text_simhash = :hash where id = :id and text_simhash is null")
+        em().createNativeQuery("""
+                        update dokument set text_simhash = :hash
+                        where id = (
+                            select id from dokument where id = :id and text_simhash is null
+                            for no key update skip locked
+                        ) and text_simhash is null
+                        """)
                 .setParameter("hash", hash).setParameter("id", id).executeUpdate();
     }
 
@@ -161,9 +175,14 @@ public class PanacheDublettenRepository implements DublettenRepository {
     @Override
     public boolean pruefungAusstehend(UUID dokumentId, String mandant) {
         return (boolean) em().createNativeQuery("""
-                select exists(select 1 from public.auftrag
-                    where mandant = :mandant and typ = 'DUBLETTEN_PRUEFUNG'
-                      and nutzlast ->> 'dokumentId' = :id and status <> 'FERTIG')
+                select exists(select 1 from public.auftrag a
+                    where a.mandant = :mandant and a.typ = 'DUBLETTEN_PRUEFUNG'
+                      and a.nutzlast ->> 'dokumentId' = :id and a.status <> 'FERTIG'
+                      and (a.status <> 'FEHLER' or not exists (
+                          select 1 from public.auftrag folge
+                          where folge.mandant = a.mandant and folge.typ = a.typ
+                            and folge.nutzlast ->> 'dokumentId' = :id
+                            and folge.nutzlast ->> 'vorgaenger' = cast(a.id as text))))
                 """).setParameter("mandant", mandant).setParameter("id", dokumentId.toString()).getSingleResult();
     }
 

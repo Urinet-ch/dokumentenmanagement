@@ -37,6 +37,12 @@ public interface InhaberBenachrichtigung {
     /** Alarm der Überwachung (Req 16.5); {@code true} nur, wenn die Mail zugestellt wurde. */
     boolean alarm(MandantCode mandant, Befund befund);
 
+    /** Fehlgeschlagene Dublettenprüfung; die letzte automatische Runde kündigt die bleibende Sperre an. */
+    default boolean dublettenPruefungFehlgeschlagen(MandantCode mandant, UUID dokumentId, boolean letzteRunde) {
+        return alarm(mandant, new Befund(Befund.Quelle.DOKUMENT, dokumentId.toString(),
+                Befund.DUBLETTENPRUEFUNG_FEHLER));
+    }
+
     /**
      * Der Abruf des Postfachs ist {@code fehlschlaege}-mal in Folge gescheitert (Spec 02, design.md «Error Handling»);
      * {@code true} nur, wenn die Mail zugestellt wurde. Nur Mandant und Anzahl, keine Zugangsdaten (Req 16.7).

@@ -76,6 +76,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
   const zustaendig = (url) =>
     url.origin === origin &&
     (url.pathname === '/api/v1/eingangskorb' ||
+      url.pathname === '/api/v1/dubletten' ||
       url.pathname === '/api/v1/mandant/funktionen' ||
       url.pathname === '/api/v1/wissensentwuerfe' ||
       url.pathname === '/api/v1/dokumentarten' ||
@@ -108,6 +109,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       const seite = Number(url.searchParams.get('seite') ?? 0);
       const eintraege = archiv.eintraege.slice(seite * groesse, (seite + 1) * groesse);
       return json(route, 200, { eintraege, gesamt: archiv.eintraege.length, seite, groesse });
+    }
+    if (url.pathname === '/api/v1/dubletten') {
+      return json(route, 200, []);
     }
     if (url.pathname === '/api/v1/wissensentwuerfe') {
       return json(route, 200, []);

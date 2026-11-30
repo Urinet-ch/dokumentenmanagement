@@ -1,0 +1,191 @@
+@let stand = zustand();
+@if (stand.status === 'fehler') {
+  <p class="hinweis gefahr" role="alert">{{ texte.fehlerLaden }}</p>
+} @else if (stand.status === 'ok') {
+  @for (treffer of stand.treffer; track $index) {
+    <section class="vergleich" [attr.aria-label]="texte.titel">
+      @if (treffer.dublette.hinweis) {
+        <p class="hinweis warnung">{{ texte.unsichtbar }}</p>
+      } @else if (treffer.fehler) {
+        <p class="hinweis gefahr" role="alert">{{ texte.fehlerGegenstueck }}</p>
+      } @else if (treffer.gegenstueck; as gegenstueck) {
+        @let aktuell = aktuellerEntwurf();
+        @let anderes = entwurf(gegenstueck);
+        <p class="hinweis warnung">
+          {{ texte.hinweis(texte.stufe[treffer.dublette.stufe ?? ''] ?? texte.unbekannteStufe) }}
+        </p>
+        @if (treffer.dublette.regel; as regel) {
+          <p>{{ texte.regel }}: {{ regel }}</p>
+        }
+        <div class="dokumente">
+          <div class="kachel">
+            <h3>{{ texte.aktuellesDokument }}</h3>
+            <app-titel-anzeige
+              [anzeige]="titel(dokument().titel, aktuell.titel, dokument().dateiname)"
+            />
+            @if (vorschauUrl(); as url) {
+              <img
+                class="vorschau"
+                [src]="url"
+                [alt]="texte.vorschau(aktuell.titel || texte.aktuellesDokument)"
+              />
+            } @else {
+              <p>{{ texte.vorschauFehlt }}</p>
+            }
+            <dl>
+              <dt>{{ felder['art'] }}</dt>
+              <dd>{{ aktuell.art || '–' }}</dd>
+              <dt>{{ felder['datum'] }}</dt>
+              <dd>{{ datum(aktuell.datum) || '–' }}</dd>
+              <dt>{{ felder['partner'] }}</dt>
+              <dd>{{ aktuell.partnerName || '–' }}</dd>
+              <dt>{{ felder['belegnummer'] }}</dt>
+              <dd>{{ aktuell.belegnummer || '–' }}</dd>
+              <dt>{{ felder['betrag'] }}</dt>
+              <dd>{{ aktuell.betrag ? betrag(aktuell.betrag, aktuell.waehrung) : '–' }}</dd>
+              <dt>{{ texte.quelle }}</dt>
+              <dd>{{ texte.quellen[dokument().quelle] ?? dokument().quelle }}</dd>
+            </dl>
+          </div>
+          <div class="kachel">
+            <h3>{{ texte.gefundenesDokument }}</h3>
+            <app-titel-anzeige
+              [anzeige]="titel(gegenstueck.titel, anderes.titel, gegenstueck.dateiname)"
+            />
+            <app-dubletten-vorschau
+              [id]="gegenstueck.id"
+              [seiten]="gegenstueck.seiten"
+              [titel]="anderes.titel || texte.gefundenesDokument"
+            />
+            <dl>
+              <dt>{{ felder['art'] }}</dt>
+              <dd>{{ anderes.art || '–' }}</dd>
+              <dt>{{ felder['datum'] }}</dt>
+              <dd>{{ datum(anderes.datum) || '–' }}</dd>
+              <dt>{{ felder['partner'] }}</dt>
+              <dd>{{ anderes.partnerName || '–' }}</dd>
+              <dt>{{ felder['belegnummer'] }}</dt>
+              <dd>{{ anderes.belegnummer || '–' }}</dd>
+              <dt>{{ felder['betrag'] }}</dt>
+              <dd>{{ anderes.betrag ? betrag(anderes.betrag, anderes.waehrung) : '–' }}</dd>
+              <dt>{{ texte.quelle }}</dt>
+              <dd>{{ texte.quellen[gegenstueck.quelle] ?? gegenstueck.quelle }}</dd>
+            </dl>
+            <a [routerLink]="['/dokument', gegenstueck.id]">{{ texte.oeffnen }}</a>
+          </div>
+        </div>
+        @if (
+          treffer.dublette.id &&
+          treffer.dublette.entscheidDokumentId &&
+          treffer.dublette.entscheidKandidatId
+        ) {
+          @let id = treffer.dublette.id;
+          @if (treffer.dublette.vorschlag; as vorschlag) {
+            <p>
+              {{ texte.vorschlag }}: {{ texte.aktionen[vorschlag] }} ({{
+                entscheidDokument(treffer.dublette)
+              }})
+            </p>
+          }
+          @if (darfEntscheiden() || darfVerwerfen()) {
+            <div class="entscheid">
+              <p>{{ texte.ziel(entscheidDokument(treffer.dublette)) }}</p>
+              <label [for]="'dublette-aktion-' + dokument().id + '-' + id">{{
+                texte.aktion
+              }}</label>
+              <select
+                [id]="'dublette-aktion-' + dokument().id + '-' + id"
+                [ngModel]="auswahl()[id] || ''"
+                (ngModelChange)="setzen(id, $event)"
+                [disabled]="laeuft()"
+              >
+                <option value="">{{ texte.waehlen }}</option>
+                @if (darfEntscheiden()) {
+                  <option [value]="aktionen.Fassung">{{ texte.aktionen.FASSUNG }}</option>
+                  <option [value]="aktionen.Unterschrieben">
+                    {{ texte.aktionen.UNTERSCHRIEBEN }}
+                  </option>
+                  <option [value]="aktionen.Anhang">{{ texte.aktionen.ANHANG }}</option>
+                  <option [value]="aktionen.KeinDuplikat">
+                    {{ texte.aktionen.KEIN_DUPLIKAT }}
+                  </option>
+                  <option [value]="aktionen.HauptfassungWechseln">
+                    {{ texte.aktionen.HAUPTFASSUNG_WECHSELN }}
+                  </option>
+                }
+                @if (darfVerwerfen()) {
+                  <option [value]="aktionen.Verwerfen">{{ texte.aktionen.VERWERFEN }}</option>
+                }
+              </select>
+              <label [for]="'dublette-grund-' + dokument().id + '-' + id">{{ texte.grund }}</label>
+              <textarea
+                [id]="'dublette-grund-' + dokument().id + '-' + id"
+                maxlength="1000"
+                [attr.aria-required]="grundErforderlich(id) ? 'true' : null"
+                [attr.aria-invalid]="grundUngueltig(id) ? 'true' : null"
+                [attr.aria-describedby]="
+                  grundUngueltig(id) ? 'dublette-grund-fehler-' + dokument().id + '-' + id : null
+                "
+                [ngModel]="gruende()[id] || ''"
+                (ngModelChange)="grundSetzen(id, $event)"
+                [disabled]="laeuft()"
+              ></textarea>
+              @if (entscheidFehler(); as fehler) {
+                <p
+                  class="hinweis gefahr"
+                  role="alert"
+                  [id]="
+                    grundUngueltig(id) ? 'dublette-grund-fehler-' + dokument().id + '-' + id : null
+                  "
+                >
+                  {{ fehler }}
+                </p>
+              }
+              @if (bestaetigung() === id) {
+                <div
+                  class="hinweis warnung"
+                  [id]="'dublette-verwerfen-bestaetigen-' + dokument().id + '-' + id"
+                  role="group"
+                  [attr.aria-labelledby]="'dublette-verwerfen-frage-' + dokument().id + '-' + id"
+                  tabindex="-1"
+                >
+                  <p [id]="'dublette-verwerfen-frage-' + dokument().id + '-' + id">
+                    {{ texte.verwerfenBestaetigen(entscheidDokument(treffer.dublette)) }}
+                  </p>
+                  <div class="knoepfe">
+                    <button
+                      mat-flat-button
+                      class="gefahr"
+                      type="button"
+                      [disabled]="laeuft()"
+                      (click)="endgueltigVerwerfen(treffer.dublette)"
+                    >
+                      {{ texte.verwerfen }}
+                    </button>
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="laeuft()"
+                      (click)="bestaetigung.set(null)"
+                    >
+                      {{ texte.abbrechen }}
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="!auswahl()[id] || laeuft()"
+                  (click)="entscheiden(treffer.dublette)"
+                >
+                  {{ texte.entscheiden }}
+                </button>
+              }
+            </div>
+          }
+        }
+      }
+    </section>
+  }
+}

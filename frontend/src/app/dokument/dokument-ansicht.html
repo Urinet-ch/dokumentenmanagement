@@ -133,6 +133,7 @@
           <app-symbol name="warnung" /><span>{{ warnung.meldung || warnung.code }}</span>
         </p>
       }
+      <app-dokument-beziehungen [dokumentId]="d.id" />
       <div class="spalten">
         <section class="karte vorschau" aria-labelledby="vorschau-titel">
           <h2 id="vorschau-titel">{{ texte.vorschau }}</h2>

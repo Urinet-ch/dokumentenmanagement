@@ -80,4 +80,5 @@
     <include file="changesets/153-gmail-ablehnung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/154-dateinamen-regeln.xml" relativeToChangelogFile="true"/>
     <include file="changesets/155-dubletten-hauptfassung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/156-lohn-dateinamen-regel-periode.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
