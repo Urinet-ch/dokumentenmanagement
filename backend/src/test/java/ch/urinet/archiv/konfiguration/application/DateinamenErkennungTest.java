@@ -88,12 +88,12 @@ class DateinamenErkennungTest {
         var erkennung = new DateinamenErkennung(
                 () -> konfiguration(List.of(lohn), List.of(regel)), Duration.ofMillis(100));
 
-        var treffer = erkennung.erkennen("UriNet_Lohnabrechnung_2026-03_Joel_Aschwanden.pdf");
+        var treffer = erkennung.erkennen("UriNet_Lohnabrechnung_2026-03_Probe_Person.pdf");
 
         assertThat(treffer).isPresent();
         assertThat(treffer.orElseThrow().felder())
-                .containsExactlyInAnyOrderEntriesOf(Map.of("periode", "2026-03", "person", "Joel Aschwanden"));
-        assertThat(erkennung.erkennen("UriNet_Lohnabrechnung_2026-13_Joel_Aschwanden.pdf")).isEmpty();
+                .containsExactlyInAnyOrderEntriesOf(Map.of("periode", "2026-03", "person", "Probe Person"));
+        assertThat(erkennung.erkennen("UriNet_Lohnabrechnung_2026-13_Probe_Person.pdf")).isEmpty();
     }
 
     @Test
