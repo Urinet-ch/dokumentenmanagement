@@ -114,16 +114,17 @@ Funktionalität: Hauptfassungen in Auswertungen
     Dann ist die Gesamtzahl 2
     Und lauten die Treffer der Reihe nach «NEBEN,KONKURRENT»
 
-  Szenario: Exakter Belegnummerntreffer in der Nebenfassung bleibt bei Datumssortierung erhalten
+  @req-11.8
+  Szenario: Bei Datumssortierung vertritt der exakte Belegnummerntreffer die Familie
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und im Mandanten «urinet» liegen diese Suchdokumente:
-      | name        | art      | titel            | text                   | datum      | vertraulichkeit | bestaetigt | erfasser       | status     | belegnummer |
-      | HAUPT_DATUM | QUITTUNG | Hauptdokument    | Rechnung 2076-001      | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
-      | NEBEN_DATUM | QUITTUNG | Nebenfassung     | Abweichender Inhalt    | 2076-01-02 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | 2076-001    |
-      | NEU_DATUM   | QUITTUNG | Konkurrenzbeleg  | Hinweis zu 2076-001    | 2076-01-03 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
-    Und die Suchdokumente «NEBEN_DATUM» sind Fassungen von «HAUPT_DATUM»
+      | name       | art      | titel           | text                | datum      | vertraulichkeit | bestaetigt | erfasser       | status     | belegnummer |
+      | HAUPT      | QUITTUNG | Hauptdokument   | Rechnung 2076-001   | 2076-01-04 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
+      | NEBEN      | QUITTUNG | Nebenfassung    | Abweichender Inhalt | 2076-01-02 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | 2076-001    |
+      | KONKURRENT | QUITTUNG | Konkurrenzbeleg | Hinweis zu 2076-001 | 2076-01-03 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
+    Und die Suchdokumente «NEBEN» sind Fassungen von «HAUPT»
     Wenn «inhaber-urinet» sucht mit:
       | q          | 2076-001 |
       | sortierung | DATUM    |
     Dann ist die Gesamtzahl 2
-    Und lauten die Treffer der Reihe nach «NEU_DATUM,NEBEN_DATUM»
+    Und lauten die Treffer der Reihe nach «KONKURRENT,NEBEN»
