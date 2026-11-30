@@ -57,7 +57,7 @@ minio_restore=$(compose_images | grep '/minio:')
 minio_dev=$(awk '$1 == "image:" && $2 ~ /\/minio:/ { print $2 }' "$repo_root/backend/compose-devservices.yml")
 assert test -n "$minio_restore"
 assert test "$minio_restore" = "$minio_dev"
-db_restore=$(compose_images | grep '^pgvector/')
+db_restore=$(compose_images | grep '^pgvector/' | head -n 1)
 db_deploy=$(from_images "$repo_root/deploy/infomaniak/db/Dockerfile")
 assert test -n "$db_restore"
 assert test "$db_restore" = "$db_deploy"
@@ -132,6 +132,18 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for artefakt in "$lauf"/*.age; do
     summe=$(openssl dgst -sha256 -r "$artefakt" | awk '{ print $1 }')
     printf '%s  %s\n' "$summe" "${artefakt##*/}" >> "$lauf/SHA256SUMS"
+    case "${artefakt##*/}" in
+      archiv.dump.age) art=db; mandant=-; position=- ;;
+      keycloak.dump.age) art=keycloak; mandant=-; position=- ;;
+      keycloak-realm.tar.age) art=realm; mandant=-; position=- ;;
+      manifest.key.age) art=schluessel; mandant=-; position=- ;;
+      inventar-*.jsonl.age) art=inventar; mandant=${artefakt##*/inventar-}; mandant=${mandant%.jsonl.age}; position=- ;;
+      bucket-*.bin.age) art=bucket; mandant=${artefakt##*/bucket-}; mandant=${mandant%.bin.age}; position=0 ;;
+    esac
+    if [[ ! -s $lauf/LAUF-MANIFEST ]]; then
+      printf 'urinet-probe-lauf-v1\t%s\n' "${lauf##*/}" > "$lauf/LAUF-MANIFEST"
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$summe" >> "$lauf/LAUF-MANIFEST"
   done
   if [[ ${MOCK_SUMS_LUECKE:-0} == 1 ]]; then
     sed -i.alt '$d' "$lauf/SHA256SUMS" && rm -f "$lauf/SHA256SUMS.alt"
@@ -209,7 +221,6 @@ if [[ ${1:-} == compose ]]; then
     # Wie Docker bei Diensten ohne veröffentlichten Port: Exit 0 mit Port 0.
     *" port db 5432 "*) printf '127.0.0.1:25432\n' ;;
     *" port minio 9000 "*) [[ ${MOCK_PORT_NULL:-0} == 1 ]] && printf ':0\n' || printf '127.0.0.1:29000\n' ;;
-    *" port kc_restore 8080 "*) printf '127.0.0.1:%s\n' "$ARCHIV_RESTORE_KC_PORT" ;;
     *" port "*) printf ':0\n' ;;
     *" exec -T db timeout "*" bash -c "*)
       dienst=${*: -3:1}
@@ -232,7 +243,7 @@ MOCK
 cat > "$bin/mvn" <<'MOCK'
 #!/bin/bash
 printf 'mvn cwd=%s %s\n' "$PWD" "$*" >> "$MOCK_LOG"
-if [[ ${MOCK_FAIL_MVN:-0} == 1 && " $* " == *" -Darchiv.restore.phase=ziel "* ]]; then
+if [[ ${MOCK_FAIL_MVN:-0} == 1 && " $* " == *" -Darchiv.restore.phase=probe-ohne-oidc "* ]]; then
   printf '[ERROR] Restore-Zählvergleich je Mandant fehlgeschlagen: urinet.quellen erwartet 2, gefunden 1\n' >&2
   exit 1
 fi
@@ -289,27 +300,21 @@ fi
 assert grep -q '^OK      Shelltests des täglichen Exports' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"
-assert grep -q '^OK      Archiv-Datenbankdump in neue Datenbank einspielen' "$temp/erfolg.stdout"
-assert grep -q '^OK      Keycloak-Datenbankdump in neue Datenbank einspielen' "$temp/erfolg.stdout"
+assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
+assert grep -q '^OK      Einziger Restore-Einstieg: docker compose run --rm restore' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
-assert grep -q 'OIDC-Testdienstkonto mit Mandant und Rolle vorbereiten' "$temp/erfolg.stdout"
 assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.http.test-port=0 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=ziel' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=ziel' "$MOCK_LOG"
+assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
+assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
-assert grep -q -- '-Darchiv.restore.oidc-client=archiv-restore-' "$MOCK_LOG"
-assert grep -q -- '-Darchiv.restore.oidc-client-secret-datei=' "$MOCK_LOG"
-assert grep -q 'create clients .*restore_oidc_client' "$MOCK_LOG"
-assert grep -q 'service-account-user' "$MOCK_LOG"
-assert grep -q 'update users/synthetic-service-account-id .*restore_oidc_service_account' "$MOCK_LOG"
-assert grep -q 'add-roles .*service-account-archiv-restore-' "$MOCK_LOG"
-assert grep -q 'client_credentials' "$repo_root/backend/src/test/java/ch/urinet/archiv/sicherung/SicherungPaketRoundtripTest.java"
-assert grep -q 'restore_oidc_service_account' "$compose_file"
+assert grep -q 'restore anmeldung' "$compose_file"
+assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
 # deploy/infomaniak/keycloak/start.sh bricht ohne HTTPS-ARCHIV_BASIS_URL ab; beide Keycloak-Dienste brauchen sie.
 for dienst in kc kc_restore; do
   basis_url=$(awk -v dienst="$dienst" '
@@ -323,9 +328,9 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q 'add-roles ' "$MOCK_LOG"
 assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
+assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert grep -q 'down --remove-orphans' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
@@ -333,10 +338,7 @@ assert grep -q 'docker image rm archiv:restore-roundtrip-archiv-restore-' "$MOCK
 assert grep -q 'docker image rm archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q '^OK      SHA256SUMS des Sicherungspakets prüfen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Manipulierte SHA256SUMS zurückweisen' "$temp/erfolg.stdout"
-assert grep -q '^OK      Wiederhergestellter Keycloak-Realm erreichbar' "$temp/erfolg.stdout"
-assert grep -q 'port kc_restore 8080$' "$MOCK_LOG"
-for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready' 'kc_restore 9000 /health/ready' \
-  'kc_restore 8080 /realms/urinet-archiv/.well-known/openid-configuration'; do
+for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready'; do
   assert grep -q "exec -T db timeout 3 bash -c .* _ $ziel\$" "$MOCK_LOG"
 done
 if grep -Eq ' port (kc|api) ' "$MOCK_LOG"; then
@@ -357,7 +359,7 @@ else
   assert test "$status" -eq 3
 fi
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/fehler.stdout"
-assert grep -q '^FEHLER  Sicherungs-Roundtrip Phase ziel (Exit 1)' "$temp/fehler.stdout"
+assert grep -q '^FEHLER  Sicherungs-Roundtrip Phase probe-ohne-oidc (Exit 1)' "$temp/fehler.stdout"
 assert grep -q 'Restore-Zählvergleich je Mandant fehlgeschlagen: urinet.quellen erwartet 2, gefunden 1' \
   "$temp/fehler.stderr"
 assert grep -q 'down --remove-orphans' "$MOCK_LOG"
@@ -390,7 +392,6 @@ erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien' MO
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1
 erwarte_abbruch 3 'Sicherungspaket für Mandant vhf-gsk ist unvollständig (bucket-vhf-gsk.bin fehlt)' \
   MOCK_FEHLENDER_BUCKET=vhf-gsk
-erwarte_abbruch 3 'Wiederhergestelltes Schema für Mandant vhf-gsk fehlt' MOCK_FEHLENDES_SCHEMA=vhf-gsk
 
 # Dieselbe Übung mit «shasum» statt «sha256sum» (macOS ohne coreutils): PATH ohne sha256sum nachbauen.
 if command -v shasum >/dev/null 2>&1; then
