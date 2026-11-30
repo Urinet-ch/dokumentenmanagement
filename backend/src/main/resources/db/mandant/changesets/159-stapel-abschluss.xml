@@ -9,7 +9,7 @@
         Abschluss hat begonnen, die Kopie ist noch nicht festgehalten (der Prüflauf meldet sie dann nicht als fremd).
         Nur neue, leere Spalten: ältere Releases lesen sie nicht (tech.md Regel 11).
     -->
-    <changeSet id="157-stapel-abschluss" author="claude">
+    <changeSet id="159-stapel-abschluss" author="claude">
         <sql>
             alter table stapel
                 add column archiv_schluessel text,
@@ -28,7 +28,7 @@
                 do $$
                 begin
                     if exists (select 1 from stapel where archiv_schluessel is not null) then
-                        raise exception 'Rollback 157-stapel-abschluss nur vor dem ersten Abschluss eines Stapels';
+                        raise exception 'Rollback 159-stapel-abschluss nur vor dem ersten Abschluss eines Stapels';
                     end if;
                 end
                 $$

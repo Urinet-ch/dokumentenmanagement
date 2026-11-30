@@ -229,7 +229,7 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   `aufbewahren_bis`. Der Prüflauf liest sie über `DokumentPrueflaufPort.archivierte` in derselben ID-Reihenfolge wie
   Dokumente und meldet Abweichungen mit der Stapel-ID; eine vorgemerkte, noch nicht festgehaltene Kopie
   (`DokumentPrueflaufPort.inArchivierung`) gilt nicht als fremde Version.
-- Schema: Changeset `157-stapel-abschluss` (Spalten `archiv_schluessel`, `archiv_version`, `sperre_bis`,
+- Schema: Changeset `159-stapel-abschluss` (Spalten `archiv_schluessel`, `archiv_version`, `sperre_bis`,
   `gesetzliche_pflicht`, `aufbewahren_bis`; `ABGESCHLOSSEN` nur mit Version, Zeitpunkt und Vorgabe).
 - Nachweis: `stapel-abschluss.feature` (`@req-5.3` bis `@req-5.6`, `@req-5.8`) gegen MinIO mit Object Lock,
   `StapelEntscheidTest`, `StapelAbschlussTest`, `PrueflaufHandlerTest`.
