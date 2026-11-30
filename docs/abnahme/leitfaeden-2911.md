@@ -1,6 +1,7 @@
 # Leitfäden für offene Abnahmen
 
-Stand: freigegebene Aufgabenlisten vom 29.11.2026. Die Durchführung und der Entscheid liegen bei Fabian.
+Stand: freigegebene Aufgabenlisten und Bedienwege auf `main` vom 30.11.2026. Die Durchführung und der Entscheid
+liegen bei Fabian.
 
 - [Spec 04, 25.6: Wissen je Mandant](04-25.6-wissen.md)
 - [Spec 06, 26.5: Mein Konto auf iPhone und Mac](06-26.5-mein-konto.md)
