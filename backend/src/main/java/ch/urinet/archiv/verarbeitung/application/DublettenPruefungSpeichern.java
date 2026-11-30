@@ -4,6 +4,10 @@ import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** Kurze Transaktion des Dublettenhandlers; ohne Anspruch werden keine Treffer gespeichert. */
@@ -22,5 +26,14 @@ public class DublettenPruefungSpeichern {
     public void pruefen(Auftrag auftrag, UUID dokumentId) {
         auftraege.anspruchSichern(auftrag);
         pruefung.pruefen(dokumentId);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void nachFehlerEinreihen(Auftrag auftrag, UUID dokumentId) {
+        auftraege.offen(DublettenPruefung.TYP, Optional.empty(), true);
+        if (!auftraege.nachfolgerVorhanden(auftrag, "vorgaenger")) {
+            auftraege.einreihen(DublettenPruefung.TYP, new Nutzlast(Map.of(
+                    VerarbeitenHandler.DOKUMENT_ID, dokumentId, "vorgaenger", auftrag.id())));
+        }
     }
 }

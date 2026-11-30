@@ -230,9 +230,13 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String text(MandantCode mandant, Befund befund) {
         String was = switch (befund.quelle()) {
-            case DOKUMENT -> "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
-                    + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
-                    + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
+            case DOKUMENT -> "DUBLETTENPRUEFUNG_FEHLER".equals(befund.status())
+                    ? "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen und wird "
+                        + "erneut eingereiht. Bis zur erfolgreichen Prüfung ist die Bestätigung gesperrt. "
+                        + "Bleibt der Fehler bestehen, den Betreiber benachrichtigen."
+                    : "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
+                        + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
+                        + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
             case MANIFEST -> "Das Tages-Manifest vom " + befund.gegenstand() + " fehlt (Befund " + befund.status()
                     + "). Bis es nachgeholt ist, fehlt der Nachweis für diesen und alle folgenden Tage.\n\n"
                     + "Erreichbarkeit der Zeitstempeldienste und des Object Storage prüfen, im Log nach dem Datum "
@@ -254,8 +258,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "\nVorgang: " + befund.gegenstand()
                     + "\n\nDen Betreiber zur Klärung benachrichtigen.";
         };
-        return "Mandant: " + mandant.wert() + "\n" + was + "\n\nZu diesem Befund kommt keine weitere Mail, bis er "
-                + "behoben ist.\n";
+        return "Mandant: " + mandant.wert() + "\n" + was
+                + ("DUBLETTENPRUEFUNG_FEHLER".equals(befund.status()) ? "\n"
+                : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
     }
 
     static String betreff(UUID dokumentId) {
