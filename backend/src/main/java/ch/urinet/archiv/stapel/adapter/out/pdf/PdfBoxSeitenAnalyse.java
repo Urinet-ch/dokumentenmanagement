@@ -78,10 +78,10 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
             throws IOException, InterruptedException {
         List<String> befehl = new ArrayList<>();
         if (System.getProperty("os.name").startsWith("Linux")) {
-            befehl.addAll(List.of("/usr/bin/prlimit", "--as=1610612736", "--data=335544320", "--"));
+            befehl.addAll(List.of("/usr/bin/prlimit", "--as=2147483648", "--data=603979776", "--"));
         }
         befehl.addAll(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
-                "-Xmx96m", "-XX:MaxMetaspaceSize=96m", "-XX:CompressedClassSpaceSize=32m",
+                "-Xmx192m", "-XX:MaxMetaspaceSize=96m", "-XX:CompressedClassSpaceSize=32m",
                 "-XX:ReservedCodeCacheSize=32m", "-XX:MaxDirectMemorySize=16m", "-XX:ActiveProcessorCount=2",
                 "-Xss512k", "-Djava.awt.headless=true", "-Djava.io.tmpdir=" + arbeit,
                 "-cp", klassenpfad(), SeitenAnalyseWorker.class.getName(), datei.toString(),
@@ -97,7 +97,14 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
                 throw new IOException("Zeitgrenze der Seitenanalyse überschritten");
             }
             if (prozess.exitValue() != 0) {
-                throw new IOException("Seitenanalyse fehlgeschlagen (Exit " + prozess.exitValue() + ")");
+                String ursache = switch (prozess.exitValue()) {
+                    case SeitenAnalyseWorker.EXIT_HEAP -> "Arbeitsspeichergrenze überschritten";
+                    case SeitenAnalyseWorker.EXIT_RENDER -> "PDF-Seite konnte nicht gerendert werden";
+                    case SeitenAnalyseWorker.EXIT_PDF -> "PDF konnte nicht gelesen oder ausgewertet werden";
+                    default -> "unbekannter Workerfehler";
+                };
+                throw new IOException("Seitenanalyse fehlgeschlagen: " + ursache
+                        + " (Exit " + prozess.exitValue() + ")");
             }
             byte[] daten = prozess.getInputStream().readNBytes(MAX_ANTWORT + 1);
             if (daten.length > MAX_ANTWORT) {

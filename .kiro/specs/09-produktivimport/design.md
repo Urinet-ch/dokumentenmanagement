@@ -167,6 +167,8 @@ stateDiagram-v2
 
 **`SeitenAnalyse`** (Auftrag `STAPEL_ANALYSE`, Domain ohne I/O, Adapter mit PDFBox und ZXing):
 - PDF aus S3 in eine Temp-Datei, je Seite `PDFRenderer.renderImageWithDPI(i, 150, ImageType.GRAY)`, Bild nach der Seite freigeben (Requirement 2.9).
+- Der Renderer bricht bei Fehlern eines PDF-Operators ab; eine nicht dekodierbare Seite wird nie als `LEER` gewertet. JBIG2 wird mit `org.apache.pdfbox:jbig2-imageio` dekodiert. Für JPX (`JPXDecode`) wird absichtlich kein zusätzlicher Codec mitgeliefert; wenn PDFBox das Bild nicht dekodieren kann, bricht die Analyse mit einem unterscheidbaren Renderfehler ab.
+- PDFBox darf Quellbilder beim Rendern subsamplen. So werden A4-Farbscans mit 300 oder 600 dpi für die 150-dpi-Analyse ohne das vollständige hochauflösende Quellraster im Worker-Heap verarbeitet.
 - QR: ZXing `QRCodeReader` mit `TRY_HARDER` und `POSSIBLE_FORMATS=QR_CODE`, zweiter Versuch invertiert. Nur Inhalte mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` werden als Trenn- oder Deckblatt eingestuft; andere erkannte QR-Codes (einschliesslich Swiss QR) bleiben Inhalt (3.1). Der bestehende `ZxingQrLeser` (Swiss QR) bleibt unverändert; beide teilen nur die Bibliothek.
 - Leer: Rand je 5 % abschneiden, Anteil der Pixel mit Grauwert unter 160; unter dem Schwellwert des Mandanten → `LEER`. Seiten mit einem erkannten QR-Code sind nie `LEER`.
 - Ergebnis je Seite in `stapel_seite` (Typ, QR-Inhalt, Tintenanteil).
@@ -181,7 +183,9 @@ Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
 rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Unter Linux begrenzen `prlimit` und JVM-Einstellungen den Adressraum, Datenspeicher und Heap;
+von 30 Sekunden je Seite. Der Worker unterscheidet Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben
+des PDF-Inhalts werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
+Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
 Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
