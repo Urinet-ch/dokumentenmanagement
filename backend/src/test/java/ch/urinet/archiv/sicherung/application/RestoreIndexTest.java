@@ -50,11 +50,14 @@ class RestoreIndexTest {
                 gueltig() + "db\t-\t-\t" + hash('1') + "\n",
                 gueltig() + "bucket\tprobe\t0\t" + hash('1') + "\n",
                 gueltig().replace("bucket\tprobe\t1\t", "bucket\tprobe\t01\t"),
-                gueltig().replace("keycloak\t-\t-\t", "keycloak\tprobe\t-\t"));
+                gueltig().replace("keycloak\t-\t-\t", "keycloak\tprobe\t-\t"),
+                gueltig() + "\n");
         for (String index : ungueltig) {
             assertThatThrownBy(() -> RestoreIndex.lesen(new StringReader(index)))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("Der Restore-Index ist unvollständig oder ungültig.");
+                    .hasMessageContaining("Der Restore-Index ist unvollständig oder ungültig");
         }
+        assertThatThrownBy(() -> RestoreIndex.lesen(new StringReader(gueltig() + "\n")))
+                .hasMessageContaining("(Zeile 8).");
     }
 }

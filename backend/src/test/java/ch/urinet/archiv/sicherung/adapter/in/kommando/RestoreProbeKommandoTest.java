@@ -1,0 +1,173 @@
+package ch.urinet.archiv.sicherung.adapter.in.kommando;
+
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
+import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.domain.SicherungsArt;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class RestoreProbeKommandoTest {
+
+    @Test
+    void stelltAlleArtefakteWiederHerUndFuehrtSperrpruefungVorPrueflaufAus(@TempDir Path temp) throws Exception {
+        List<String> schritte = new ArrayList<>();
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+                assertThat(mandanten).containsExactly(new MandantCode("probe"));
+                schritte.add("bucket-leer");
+            }
+
+            @Override
+            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                schritte.add("restore");
+                assertThat(argumente).contains("wiederherstellen", "--mandant", "probe", "--kappen");
+                assertThat(argumente).containsSubsequence("--inventar", "--strom");
+                return 0;
+            }
+        };
+        SperrpruefungKommando sperrpruefung =
+                new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
+                    @Override
+                    public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                        schritte.add("sperren");
+                        assertThat(argumente).containsExactly("sperren-pruefen", "--mandant", "probe");
+                        return 0;
+                    }
+                };
+        PrueflaufKommando prueflauf =
+                new PrueflaufKommando(null, null, null, new ObjectMapper(), Optional.of("P")) {
+                    @Override
+                    public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                        schritte.add("prueflauf");
+                        assertThat(argumente).containsExactly("prueflauf", "--mandant", "probe");
+                        return 0;
+                    }
+                };
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        ManifestSchluessel manifest = new ManifestSchluessel() {
+            @Override
+            public java.security.PrivateKey privat() {
+                throw new AssertionError("Der Restore benötigt den privaten Konfigurationsschlüssel nicht.");
+            }
+
+            @Override
+            public java.security.PublicKey oeffentlich() {
+                return schluessel.getPublic();
+            }
+        };
+        Path artefakte = artefakteAnlegen(temp, schluessel);
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, manifest,
+                artefakte, Optional.of("P"));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(ausgabe), stream(fehler));
+
+        assertThat(exit).isZero();
+        assertThat(schritte).containsExactly("bucket-leer", "restore", "sperren", "prueflauf");
+        assertThat(ausgabe.toString(StandardCharsets.UTF_8)).isEmpty();
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+    }
+
+    @Test
+    void unvollstaendigeArtefaktsammlungBrichtVorDemBucketzugriffAb(@TempDir Path temp) throws Exception {
+        int[] bucketZugriffe = {0};
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+                bucketZugriffe[0]++;
+            }
+        };
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        RestoreIndex.Inhalt index;
+        try (var leser = Files.newBufferedReader(artefakte.resolve(RestoreProbeKommando.INDEX_DATEI))) {
+            index = RestoreIndex.lesen(leser);
+        }
+        Files.delete(artefakte.resolve(index.allgemein().get(SicherungsArt.DB)));
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null,
+                new ManifestSchluessel() {
+                    @Override
+                    public java.security.PrivateKey privat() {
+                        throw new AssertionError();
+                    }
+
+                    @Override
+                    public java.security.PublicKey oeffentlich() {
+                        throw new AssertionError();
+                    }
+                }, artefakte, Optional.of("P"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(bucketZugriffe[0]).isZero();
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Restore-Probe fehlgeschlagen.");
+    }
+
+    @Test
+    void verweigertRestoreAusserhalbStufePVorDemDateizugriff(@TempDir Path temp) {
+        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null,
+                temp.resolve("nicht-vorhanden"), Optional.of("A"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("nur in Stufe P");
+    }
+
+    private static Path artefakteAnlegen(Path temp, KeyPair schluessel) throws Exception {
+        Path artefakte = Files.createDirectory(temp.resolve("restore"));
+        Map<String, String> dateien = Map.of(
+                "db\t-\t-", hash(1),
+                "keycloak\t-\t-", hash(2),
+                "realm\t-\t-", hash(3),
+                "schluessel\t-\t-", hash(4),
+                "inventar\tprobe\t-", hash(5),
+                "bucket\tprobe\t0", hash(6));
+        StringBuilder index = new StringBuilder();
+        dateien.forEach((zeile, dateiname) -> {
+            index.append(zeile).append('\t').append(dateiname).append('\n');
+            try {
+                String inhalt = zeile.startsWith("schluessel\t")
+                    ? "-----BEGIN " + "PRIVATE KEY-----\n"
+                        + Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(schluessel.getPrivate().getEncoded())
+                    + "\n-----END " + "PRIVATE KEY-----\n"
+                        : "synthetisches Artefakt";
+                Files.writeString(artefakte.resolve(dateiname), inhalt, StandardCharsets.US_ASCII);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        Files.writeString(artefakte.resolve(RestoreProbeKommando.INDEX_DATEI), index, StandardCharsets.UTF_8);
+        return artefakte;
+    }
+
+    private static String hash(int wert) {
+        return "%064x".formatted(wert);
+    }
+
+    private static PrintStream stream(ByteArrayOutputStream aus) {
+        return new PrintStream(aus, true, StandardCharsets.UTF_8);
+    }
+}

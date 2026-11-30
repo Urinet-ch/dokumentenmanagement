@@ -43,18 +43,20 @@ public final class RestoreIndex {
         Map<MandantCode, String> inventare = new LinkedHashMap<>();
         Map<MandantCode, TreeMap<Integer, String>> ketten = new LinkedHashMap<>();
         Set<String> dateinamen = new HashSet<>();
+        int zeilennummer = 0;
         try (BufferedReader zeilen = new BufferedReader(quelle)) {
             String zeile;
             while ((zeile = zeilen.readLine()) != null) {
+                int aktuelleZeile = ++zeilennummer;
                 String[] felder = zeile.split("\t", -1);
                 if (felder.length != 4 || !HASH.matcher(felder[3]).matches() || !dateinamen.add(felder[3])) {
-                    throw ungueltig();
+                    throw ungueltig(aktuelleZeile);
                 }
-                SicherungsArt art = SicherungsArt.aus(felder[0]).orElseThrow(RestoreIndex::ungueltig);
+                SicherungsArt art = SicherungsArt.aus(felder[0]).orElseThrow(() -> ungueltig(aktuelleZeile));
                 if (!art.mandantPflicht()) {
                     if (!felder[1].equals("-") || !felder[2].equals("-")
                             || allgemein.putIfAbsent(art, felder[3]) != null) {
-                        throw ungueltig();
+                        throw ungueltig(aktuelleZeile);
                     }
                     continue;
                 }
@@ -62,25 +64,25 @@ public final class RestoreIndex {
                 try {
                     mandant = new MandantCode(felder[1]);
                 } catch (IllegalArgumentException e) {
-                    throw ungueltig();
+                    throw ungueltig(aktuelleZeile);
                 }
                 if (art == SicherungsArt.INVENTAR) {
                     if (!felder[2].equals("-") || inventare.putIfAbsent(mandant, felder[3]) != null) {
-                        throw ungueltig();
+                        throw ungueltig(aktuelleZeile);
                     }
                 } else {
                     if (!POSITION.matcher(felder[2]).matches()) {
-                        throw ungueltig();
+                        throw ungueltig(aktuelleZeile);
                     }
                     int position;
                     try {
                         position = Integer.parseInt(felder[2]);
                     } catch (NumberFormatException e) {
-                        throw ungueltig();
+                        throw ungueltig(aktuelleZeile);
                     }
                     if (ketten.computeIfAbsent(mandant, ignoriert -> new TreeMap<>())
                             .putIfAbsent(position, felder[3]) != null) {
-                        throw ungueltig();
+                        throw ungueltig(aktuelleZeile);
                     }
                 }
             }
@@ -105,6 +107,11 @@ public final class RestoreIndex {
             mandanten.put(eintrag.getKey(), new MandantArtefakte(eintrag.getValue(), bucket));
         }
         return new Inhalt(allgemein, mandanten);
+    }
+
+    private static IllegalArgumentException ungueltig(int zeilennummer) {
+        return new IllegalArgumentException("Der Restore-Index ist unvollständig oder ungültig (Zeile "
+                + zeilennummer + ").");
     }
 
     private static IllegalArgumentException ungueltig() {

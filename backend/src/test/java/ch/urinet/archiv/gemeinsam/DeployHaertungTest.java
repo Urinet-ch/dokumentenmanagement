@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Härtung des Deploys nach der Compose-Policy der VPS (tech.md «Plattform und Betrieb», Aufgabe 1.9, Review PR #42
  * S1 und S2). Die Policy des Infra-Repos prüft Limits, {@code cap_drop}, {@code no-new-privileges} und die uid nur für
  * Apps auf {@code -api}, nicht für {@code archiv}; darum prüft das Repo sie selbst – auch für die Restore-Probe
- * ({@code deploy/probe/compose.yml}) mit ihrem eigenständigen Dienst {@code worker} (Aufgabe 2.6, Review PR #266, M2).
+ * ({@code deploy/probe/compose.yml}).
  */
 class DeployHaertungTest {
 
@@ -82,7 +82,7 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
-    /** Auch der eigenständige Worker der Restore-Probe läuft nie als root (Aufgabe 2.6, Review PR #266, M2). */
+    /** Ein allfälliger Worker läuft nie als root; die Restore-Probe selbst hat keinen Worker. */
     @ParameterizedTest
     @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml"})
     void workerDienstLaeuftMitNumerischerNichtRootUid(String datei) throws IOException {
@@ -90,8 +90,46 @@ class DeployHaertungTest {
                 .filter(e -> hatWorkerRolle(e.getValue()))
                 .toList();
 
-        assertThat(worker).isNotEmpty().allSatisfy(e ->
+        if (datei.equals("deploy/probe/compose.yml")) {
+            assertThat(worker).isEmpty();
+        } else {
+            assertThat(worker).isNotEmpty();
+        }
+        assertThat(worker).allSatisfy(e ->
                 assertThat(String.valueOf(e.getValue().get("user"))).as(e.getKey()).matches(UID));
+    }
+
+    @Test
+    void restoreIstEinzigerDienstMitAusgangsnetzUndS3ProbeZugang() throws IOException {
+        Map<String, Object> compose = yaml(REPO.resolve("deploy/probe/compose.yml"));
+        Map<String, Map<String, Object>> services = dienste(REPO.resolve("deploy/probe/compose.yml"));
+        Map<String, Object> restore = services.get("restore");
+        Map<String, Object> api = services.get("api");
+        Map<String, Object> netze = karte(compose.get("networks"));
+        Map<String, Object> restoreUmgebung = karte(restore.get("environment"));
+
+        assertThat(services).containsKey("restore").doesNotContainKey("worker");
+        assertThat(restore.get("restart")).isEqualTo("no");
+        assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_STUFE", "P");
+        assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
+        assertThat(netze).containsKey("ausgang");
+        assertThat(restore.get("networks")).isEqualTo(List.of("intern", "ausgang"));
+        assertThat(api.get("networks")).isEqualTo(List.of("intern"));
+        assertThat(restore.get("ports")).isNull();
+        assertThat(restore.get("labels")).isNull();
+        assertThat((List<?>) restore.get("volumes")).anySatisfy(volume ->
+                assertThat(karte(volume)).containsEntry("source", "arbeit")
+                        .containsEntry("target", "/var/lib/archiv/arbeit"));
+        assertThat(karte(compose.get("volumes"))).containsKey("arbeit");
+
+        List<String> secrets = ((List<?>) restore.get("secrets")).stream()
+                .map(secret -> secret instanceof Map<?, ?> map
+                        ? String.valueOf(map.get("source")) : String.valueOf(secret))
+                .toList();
+        assertThat(secrets).contains("s3_probe_zugang_id", "s3_probe_zugang_geheimnis");
+        assertThat(((List<?>) api.get("secrets")).stream().map(String::valueOf))
+                .noneMatch(secret -> secret.contains("s3_"));
     }
 
     @Test

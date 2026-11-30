@@ -1,0 +1,215 @@
+package ch.urinet.archiv.sicherung.adapter.in.kommando;
+
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
+import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
+import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.domain.SicherungsArt;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.KeyFactory;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/** Führt den S3-Teil der Restore-Probe über den vom Gate bereitgestellten, vollständigen Artefaktindex aus. */
+@ApplicationScoped
+public class RestoreProbeKommando {
+
+    public static final String INDEX_DATEI = "RESTORE-INDEX.tsv";
+    public static final String AUFRUF = "Aufruf: archiv restore";
+    private static final byte[] SCHLUESSEL_PROBE = "manifest-schluessel".getBytes(StandardCharsets.US_ASCII);
+
+    private final SicherungKommando sicherung;
+    private final SperrpruefungKommando sperrpruefung;
+    private final PrueflaufKommando prueflauf;
+    private final ManifestSchluessel manifestSchluessel;
+    private final Path verzeichnis;
+    private final boolean stufeP;
+
+    @Inject
+    public RestoreProbeKommando(SicherungKommando sicherung, SperrpruefungKommando sperrpruefung,
+                                PrueflaufKommando prueflauf, ManifestSchluessel manifestSchluessel,
+                                @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
+                                Path verzeichnis,
+                                @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
+        this.sicherung = sicherung;
+        this.sperrpruefung = sperrpruefung;
+        this.prueflauf = prueflauf;
+        this.manifestSchluessel = manifestSchluessel;
+        this.verzeichnis = verzeichnis;
+        this.stufeP = stufe.filter("P"::equals).isPresent();
+    }
+
+    public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        if (!argumente.isEmpty()) {
+            fehler.println(AUFRUF);
+            return 2;
+        }
+        if (!stufeP) {
+            fehler.println("Restore ist nur in Stufe P zulässig.");
+            return 3;
+        }
+        try {
+            Path wurzel = verzeichnis.toAbsolutePath().normalize();
+            Path indexPfad = wurzel.resolve(INDEX_DATEI);
+            pruefeDateien(wurzel, indexPfad);
+            RestoreIndex.Inhalt index;
+            try (var leser = Files.newBufferedReader(indexPfad, StandardCharsets.UTF_8)) {
+                index = RestoreIndex.lesen(leser);
+            }
+            Set<String> erwarteteDateien = dateinamen(index);
+            pruefeDateien(wurzel, indexPfad, erwarteteDateien);
+            pruefeManifestSchluessel(pfad(wurzel, index.allgemein().get(SicherungsArt.SCHLUESSEL)));
+
+            List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
+                    index.mandanten().entrySet().stream()
+                            .sorted(Map.Entry.comparingByKey(Comparator.comparing(MandantCode::wert)))
+                            .toList();
+            sicherung.probeZieleLeer(mandanten.stream().map(Map.Entry::getKey).toList());
+
+            for (var eintrag : mandanten) {
+                int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), aus, fehler);
+                if (exit != 0) {
+                    return exit;
+                }
+            }
+            for (var eintrag : mandanten) {
+                int exit = aufrufen(sperrpruefung::ausfuehren,
+                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()), aus, fehler);
+                if (exit != 0) {
+                    return exit;
+                }
+            }
+            for (var eintrag : mandanten) {
+                int exit = aufrufen(prueflauf::ausfuehren,
+                        List.of("prueflauf", "--mandant", eintrag.getKey().wert()), aus, fehler);
+                if (exit != 0) {
+                    return exit;
+                }
+            }
+            return aus.checkError() ? 3 : 0;
+        } catch (IOException | RuntimeException e) {
+            fehler.println("Restore-Probe fehlgeschlagen.");
+            return 3;
+        }
+    }
+
+    private int wiederherstellen(Path wurzel, MandantCode mandant, RestoreIndex.MandantArtefakte artefakte,
+                                 PrintStream aus, PrintStream fehler) {
+        List<String> argumente = new ArrayList<>(List.of("wiederherstellen", "--mandant", mandant.wert(),
+                "--inventar", pfad(wurzel, artefakte.inventar()).toString()));
+        for (String hash : artefakte.bucket()) {
+            argumente.add("--strom");
+            argumente.add(pfad(wurzel, hash).toString());
+        }
+        argumente.add("--kappen");
+        return aufrufen(sicherung::ausfuehren, argumente, aus, fehler);
+    }
+
+    private static int aufrufen(Kommando kommando, List<String> argumente, PrintStream aus, PrintStream fehler) {
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        ByteArrayOutputStream fehlermeldung = new ByteArrayOutputStream();
+        int exit = kommando.ausfuehren(argumente, new PrintStream(ausgabe, true, StandardCharsets.UTF_8),
+                new PrintStream(fehlermeldung, true, StandardCharsets.UTF_8));
+        if (ausgabe.size() > 0) {
+            aus.print(ausgabe.toString(StandardCharsets.UTF_8));
+        }
+        if (fehlermeldung.size() > 0) {
+            fehler.print(fehlermeldung.toString(StandardCharsets.UTF_8));
+        }
+        if (aus.checkError() || fehler.checkError()) {
+            return 3;
+        }
+        return exit;
+    }
+
+    private void pruefeManifestSchluessel(Path schluesselDatei) throws IOException {
+        String pem = Files.readString(schluesselDatei, StandardCharsets.US_ASCII);
+        String anfang = "-----BEGIN PRIVATE KEY-----";
+        String ende = "-----END PRIVATE KEY-----";
+        int start = pem.indexOf(anfang);
+        int stop = pem.indexOf(ende);
+        if (start < 0 || stop < start) {
+            throw new IllegalArgumentException("Ungültiger Manifest-Schlüssel.");
+        }
+        byte[] kodiert = Base64.getMimeDecoder().decode(pem.substring(start + anfang.length(), stop));
+        try {
+            var privat = KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(kodiert));
+            if (!ManifestSignatur.pruefen(manifestSchluessel.oeffentlich(), SCHLUESSEL_PROBE,
+                    ManifestSignatur.signieren(privat, SCHLUESSEL_PROBE))) {
+                throw new IllegalArgumentException("Manifest-Schlüssel passt nicht zum öffentlichen Schlüssel.");
+            }
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalArgumentException("Ungültiger Manifest-Schlüssel.", e);
+        }
+    }
+
+    private static Set<String> dateinamen(RestoreIndex.Inhalt index) {
+        Set<String> dateinamen = new HashSet<>(index.allgemein().values());
+        for (RestoreIndex.MandantArtefakte mandant : index.mandanten().values()) {
+            dateinamen.add(mandant.inventar());
+            dateinamen.addAll(mandant.bucket());
+        }
+        return dateinamen;
+    }
+
+    private static void pruefeDateien(Path wurzel, Path indexPfad) throws IOException {
+        if (Files.isSymbolicLink(wurzel) || !Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)
+                || Files.isSymbolicLink(indexPfad) || !Files.isRegularFile(indexPfad, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("Restore-Artefakte fehlen.");
+        }
+    }
+
+    private static void pruefeDateien(Path wurzel, Path indexPfad, Set<String> dateinamen) throws IOException {
+        Set<String> erwartet = new HashSet<>(dateinamen);
+        erwartet.add(INDEX_DATEI);
+        try (var eintraege = Files.list(wurzel)) {
+            Set<String> vorhanden = new HashSet<>();
+            for (Path eintrag : eintraege.toList()) {
+                String name = eintrag.getFileName().toString();
+                if (Files.isSymbolicLink(eintrag) || !Files.isRegularFile(eintrag, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IllegalArgumentException("Restore-Artefakte sind ungültig.");
+                }
+                vorhanden.add(name);
+            }
+            if (!vorhanden.equals(erwartet) || !erwartet.contains(indexPfad.getFileName().toString())) {
+                throw new IllegalArgumentException("Restore-Artefakte sind unvollständig oder überzählig.");
+            }
+        }
+        for (String name : dateinamen) {
+            if (!Files.isRegularFile(pfad(wurzel, name), LinkOption.NOFOLLOW_LINKS)) {
+                throw new IllegalArgumentException("Restore-Artefakt fehlt.");
+            }
+        }
+    }
+
+    private static Path pfad(Path wurzel, String name) {
+        Path pfad = wurzel.resolve(name).normalize();
+        if (!pfad.getParent().equals(wurzel) || !name.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Ungültiger Restore-Artefaktname.");
+        }
+        return pfad;
+    }
+
+    @FunctionalInterface
+    private interface Kommando {
+        int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler);
+    }
+}

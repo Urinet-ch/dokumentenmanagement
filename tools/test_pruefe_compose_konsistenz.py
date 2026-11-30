@@ -44,7 +44,7 @@ def probemodell():
             "restore": {
                 "networks": {"intern": {}, "ausgang": {}},
                 "secrets": [
-                    {"source": "archiv_db_app"}, {"source": "archiv_db_owner"},
+                    {"source": "archiv_db_app"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
                     {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
                 ],

@@ -143,8 +143,7 @@ def pruefe_compose(compose):
 
 def pruefe_probe(compose):
     befunde = []
-    restore_secrets = {"archiv_db_app", "archiv_db_owner", "s3_probe_zugang_id",
-                       "s3_probe_zugang_geheimnis"}
+    restore_secrets = {"archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
     s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
                   "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
 
