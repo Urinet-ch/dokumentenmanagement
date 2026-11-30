@@ -75,9 +75,9 @@ Funktionalität: Hauptfassungen in Auswertungen
     Wenn «inhaber-urinet» ordnet die Klassifikation «fachgebiet» der Dokumentart «PROJEKTDOKUMENT» mit dem Standardwert «bau» zu
     Dann antwortet die Klassifikationsverwaltung mit Status 201
     Angenommen im Mandanten «urinet» liegen diese Suchdokumente:
-      | name  | art             | titel         | text            | datum        | vertraulichkeit | bestaetigt | erfasser       | status     | klassifikationen | belegnummer     |
-      | HAUPT | PROJEKTDOKUMENT | Hauptdokument | Zirbelanmerkung | <hauptdatum> | <stufe>         | ja         | inhaber-urinet | ARCHIVIERT | fachgebiet=bau   |                 |
-      | NEBEN | PROJEKTDOKUMENT | Nebenfassung  | Zirbelanmerkung | 2076-01-02   | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | fachgebiet=bau   | Zirbelanmerkung |
+      | name  | art             | titel         | text            | datum        | vertraulichkeit | bestaetigt | erfasser       | status     | klassifikationen | belegnummer |
+      | HAUPT | PROJEKTDOKUMENT | Hauptdokument | Zirbelanmerkung | <hauptdatum> | <stufe>         | ja         | inhaber-urinet | ARCHIVIERT | fachgebiet=bau   |             |
+      | NEBEN | PROJEKTDOKUMENT | Nebenfassung  | Zirbelanmerkung | 2076-01-02   | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | fachgebiet=bau   |             |
     Und die Suchdokumente «NEBEN» sind Fassungen von «HAUPT»
     Wenn «<benutzer>» sucht mit:
       | geschaeftsjahr | 2076 |
@@ -100,3 +100,16 @@ Funktionalität: Hauptfassungen in Auswertungen
       | 2075-01-01 | NORMAL | inhaber-urinet     | NEBEN   |
       | 2076-01-01 | NORMAL | inhaber-urinet     | HAUPT   |
       | 2076-01-01 | INTERN | mitarbeiter-urinet | NEBEN   |
+
+  Szenario: Exakter Belegnummerntreffer in der Nebenfassung bleibt vor konkurrierenden Volltexttreffern
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und im Mandanten «urinet» liegen diese Suchdokumente:
+      | name        | art      | titel            | text                   | datum      | vertraulichkeit | bestaetigt | erfasser       | status     | belegnummer |
+      | HAUPT       | QUITTUNG | Hauptdokument    | Rechnung 2076-001      | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
+      | NEBEN       | QUITTUNG | Nebenfassung     | Abweichender Inhalt    | 2076-01-02 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | 2076-001    |
+      | KONKURRENT  | QUITTUNG | Konkurrenzbeleg  | Hinweis zu 2076-001    | 2076-01-03 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |             |
+    Und die Suchdokumente «NEBEN» sind Fassungen von «HAUPT»
+    Wenn «inhaber-urinet» sucht mit:
+      | q | 2076-001 |
+    Dann ist die Gesamtzahl 2
+    Und lauten die Treffer der Reihe nach «NEBEN,KONKURRENT»

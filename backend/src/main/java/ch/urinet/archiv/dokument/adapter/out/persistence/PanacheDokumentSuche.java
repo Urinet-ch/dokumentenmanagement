@@ -207,9 +207,8 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         parameter.put("groesse", a.groesse());
         parameter.put("start", a.seite() * a.groesse());
         String ordnung = a.wirksameSortierung() == Sortierung.RELEVANZ ? RELEVANZ : DATUM;
-        String familienOrdnung = a.wirksameSortierung() == Sortierung.RELEVANZ
-                ? "hauptfassung desc, belegtreffer desc, rang desc, eingang desc, id desc"
-                : "hauptfassung desc, " + DATUM;
+        String familienOrdnung = "belegtreffer desc, hauptfassung desc, "
+                + (a.wirksameSortierung() == Sortierung.RELEVANZ ? "rang desc, eingang desc, id desc" : DATUM);
         return """
                 with roh as materialized (
                     select d.id, d.datum, d.eingang, d.hauptfassung, %s as rang, %s as belegtreffer, %s as familie
