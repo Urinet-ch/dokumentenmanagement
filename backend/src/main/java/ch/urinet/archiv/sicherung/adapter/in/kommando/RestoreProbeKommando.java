@@ -36,7 +36,7 @@ import java.util.Set;
 @ApplicationScoped
 public class RestoreProbeKommando {
 
-    public static final String INDEX_DATEI = "RESTORE-INDEX.tsv";
+    public static final String INDEX_DATEI = "index";
     public static final String AUFRUF = "Aufruf: archiv restore";
     private static final byte[] SCHLUESSEL_PROBE = "manifest-schluessel".getBytes(StandardCharsets.US_ASCII);
 

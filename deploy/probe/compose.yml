@@ -114,7 +114,7 @@ services:
       - intern
       - ausgang
     healthcheck:
-      test: [CMD-SHELL, test -r /run/restore/RESTORE-INDEX.tsv]
+      test: [CMD-SHELL, test -r /run/restore/index]
       interval: 15s
       timeout: 5s
       retries: 4
