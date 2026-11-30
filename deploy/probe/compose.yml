@@ -256,7 +256,7 @@ services:
         tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
         test -s /tmp/realm-import/urinet-archiv-realm.json
         export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
-        if ! /opt/keycloak/bin/kc.sh import --file /tmp/realm-import/urinet-archiv-realm.json --override true \
+        if ! /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true \
           >/dev/null 2>&1; then
           echo "Keycloak-Realm konnte nicht importiert werden." >&2
           exit 1

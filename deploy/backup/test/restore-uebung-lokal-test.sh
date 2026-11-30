@@ -315,6 +315,9 @@ assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
 assert grep -q 'restore anmeldung' "$compose_file"
 assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
+for datei in "$compose_file" "$repo_root/deploy/probe/compose.yml"; do
+  assert grep -q 'kc.sh import --optimized ' "$datei"
+done
 # deploy/infomaniak/keycloak/start.sh bricht ohne HTTPS-ARCHIV_BASIS_URL ab; beide Keycloak-Dienste brauchen sie.
 for dienst in kc kc_restore; do
   basis_url=$(awk -v dienst="$dienst" '
