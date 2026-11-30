@@ -56,6 +56,9 @@ public interface DokumentAenderungPort {
     /** Sichert die aktuelle Fassung mit Benutzer, Zeit und Grund in {@code dokument_version} (Req 10.1). */
     void versionSichern(UUID id, String benutzer, String grund);
 
+    /** Ändert das Hauptfassungskennzeichen mit einer append-only Metadatenversion. */
+    void hauptfassungSetzen(UUID id, boolean hauptfassung, String benutzer, String grund);
+
     /**
      * Zusammenführen von Kontakten (Req 17.8): hängt jedes Dokument mit Partner {@code quelle} an {@code ziel} wie eine
      * Änderung des Partners durch {@link DokumentAendern}: neue Version, bei archivierten die vorherige Fassung mit

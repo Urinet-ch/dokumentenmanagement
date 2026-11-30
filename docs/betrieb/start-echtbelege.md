@@ -47,7 +47,7 @@ Checkboxen bleiben offen, bis Fabian den Betriebsnachweis geprüft hat.
 - [ ] **Aufgabe 31.1 – Entscheide:** Am 28.11.2026 entschieden von Fabian: Leistungsmessung vor dem Stichtag,
   verfehlte Ziele als Entscheid an Fabian (16.17, 16.26); eigenes Netz für Traefik und das Archiv (16.28);
   Zugangsdaten und Schlüssel der Stufe A bleiben (16.29); Restore-Probe mit angehaltener API im Wartungsfenster
-  (16.30); Spec 09, E11. Offen: Zielzeit für den Wiederanlauf (16.31). Beleg: datierte Einträge in der Spec.
+  (16.30); Spec 09, E11. Zielzeit für den Wiederanlauf: ein Arbeitstag (16.31, 30.11.2026). Beleg: datierte Einträge in der Spec.
 
 ### Plattform, Daten und Deploy
 
@@ -126,7 +126,7 @@ Checkboxen bleiben offen, bis Fabian den Betriebsnachweis geprüft hat.
 
 | Bis | Schritt |
 | --- | --- |
-| 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf (übrige Entscheide gefallen am 28.11.2026) |
+| 02.12.2026 | 31.1 Zielzeit für den Wiederanlauf – erledigt: ein Arbeitstag (entschieden 30.11.2026) |
 | 09.12.2026 | 31.10 eigenes Netz für Traefik und das Archiv (Infra-Repo) |
 | 11.12.2026 | 31.2 Stufenwerte und Prüfungen im Repo; 31.3 Speichermessung und Schutzmassnahmen |
 | 18.12.2026 | 31.4 Sicherung und Restore-Probe; 31.5 Überwachung |

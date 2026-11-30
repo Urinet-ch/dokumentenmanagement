@@ -149,7 +149,7 @@ public class DokumentartVerwaltung {
     public void loeschen(String code, int version, String wer, String grund) {
         konfiguration.aenderungStarten(version);
         finden(code);
-        if (zaehler.anzahl(code) > 0) {
+        if (zaehler.anzahl(code) > 0 || repository.hatDateinamenRegelOderAlias(code)) {
             throw new FachFehler(Fehlercode.DOKUMENTART_IN_GEBRAUCH);
         }
         // Fremdschlüssel fremdbeleg_art / ohne_zahlungsdaten_art: vorab fachlich ablehnen statt als DB-Fehler (500)

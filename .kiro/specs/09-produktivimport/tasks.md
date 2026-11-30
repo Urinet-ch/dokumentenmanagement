@@ -190,12 +190,13 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7_
   - _Abhängig von: 29.1_
 
-- [ ] 29.3 Dateinamen-Regeln, Aliasse und Nachlauf [Backend]
-  - Abschnitt `dateinamenRegeln` der Konfiguration (Schema, Prüfung, Seed-Beispiele mit `<generator-praefix>` erst mit
-    Wert von Fabian), Tabelle `belegnummer_alias` (A11), `DateinamenErkennung` im Erfassungsweg für Scope `import`,
-    `DateinamenAbgleich` nach der OCR.
-  - `archiv_client.py nachlauf` mit `--trocken` und `--quelllauf`; Zuordnung der JSON-Felder aus `rechnung_gen.py`
-    (Format von Fabian bestätigen lassen, nicht raten).
+- [x] 29.3 Dateinamen-Regeln, Aliasse und Nachlauf [Backend]
+  - Abschnitt `dateinamenRegeln` der Konfiguration (Schema, Prüfung und Seed mit den von Fabian bestätigten
+    Generatorpräfixen), Tabelle `belegnummer_alias` (A11), `DateinamenErkennung` im Erfassungsweg für Scope
+    `import` (ohne passende Regel kein Treffer), `DateinamenAbgleich` nach der OCR.
+  - `archiv_client.py nachlauf` mit `--trocken` und `--quelllauf`; Zuordnung über `RechnungGenJsonAdapter`
+    nach dem von Fabian am 29.11.2026 bestätigten JSON-Format.
+  - Anleitung zum Eingangskorb um den Prüfhinweis bei einem Widerspruch zwischen Dateiname und OCR ergänzt.
   - _Anforderungen: 9.1, 9.2, 9.3, 9.4, 9.5, 9.6_
   - _Abhängig von: 27.1, 29.1_
 
@@ -210,14 +211,19 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
   - _Abhängig von: 27.6_
 
-- [ ] 29.5 Fachliche Dubletten [Backend]
+- [x] 29.5 Fachliche Dubletten [Backend]
   - Changesets `dublette`, `dokument_beziehung`, Spalten `hauptfassung`, `text_simhash`; `DublettenPruefung` mit
     drei Stufen und Rang der Quellen; Entscheid-Endpunkt mit allen Aktionen (A7, A9); 409 `DUBLETTE_OFFEN` beim
     Bestätigen; Sichtbarkeit nach 11.4.
   - _Anforderungen: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.10_
   - _Abhängig von: 29.3_
+  - [ ] 29.5a Volltexte nur laden, wenn der Hash fehlt (Folgearbeit vor Produktivimport; Soll 3 aus Review #776).
+    - _Anforderungen: 11.2_
+  - [ ] 29.5b Tests für die Entscheidaktionen FASSUNG, UNTERSCHRIEBEN, ANHANG und VERWERFEN (Folgearbeit vor
+    Produktivimport; Soll 4 aus Review #776).
+    - _Anforderungen: 11.6_
 
-- [ ] 29.6 Dubletten im Eingangskorb [Frontend]
+- [x] 29.6 Dubletten im Eingangskorb [Frontend]
   - Hinweis «Dublette von …» mit Stufe, beide Dokumente nebeneinander, Vorschlag nach Rang, Aktionen mit Grund; im
     Dokument die Liste der Fassungen und Anhänge. Anleitung nachgeführt.
   - _Anforderungen: 11.4, 11.6_

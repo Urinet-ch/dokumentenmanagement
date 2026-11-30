@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Spec 09, Aufgabe 29.5: fachliche Dubletten, Beziehungen und Hauptfassung. -->
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="155-dubletten-hauptfassung" author="archiv">
+        <sql>
+            alter table dokument add column hauptfassung boolean not null default true;
+            alter table dokument add column text_simhash bigint;
+            create index dokument_text_simhash_ix on dokument (text_simhash);
+
+            create table dublette (
+                id uuid not null constraint dublette_pk primary key,
+                dokument_id uuid not null constraint dublette_dokument_fk references dokument (id),
+                kandidat_id uuid not null constraint dublette_kandidat_fk references dokument (id),
+                stufe text not null constraint dublette_stufe_ck
+                    check (stufe in ('SICHER', 'WAHRSCHEINLICH', 'MOEGLICH')),
+                regel text not null,
+                status text not null default 'OFFEN'
+                    constraint dublette_status_ck check (status in ('OFFEN', 'ENTSCHIEDEN')),
+                entschieden_von text,
+                aktion text constraint dublette_aktion_ck
+                    check (aktion is null or aktion in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG', 'KEIN_DUPLIKAT',
+                        'HAUPTFASSUNG_WECHSELN', 'VERWERFEN')),
+                grund text,
+                zeit timestamptz,
+                constraint dublette_kein_selbstbezug_ck check (dokument_id &lt;&gt; kandidat_id)
+            );
+            create unique index dublette_paar_uk on dublette
+                (least(dokument_id, kandidat_id), greatest(dokument_id, kandidat_id));
+            create index dublette_dokument_status_ix on dublette (dokument_id, status, stufe);
+            create index dublette_kandidat_status_ix on dublette (kandidat_id, status, stufe);
+
+            create table dokument_beziehung (
+                id uuid not null constraint dokument_beziehung_pk primary key,
+                von_id uuid not null constraint dokument_beziehung_von_fk references dokument (id),
+                zu_id uuid not null constraint dokument_beziehung_zu_fk references dokument (id),
+                typ text not null constraint dokument_beziehung_typ_ck
+                    check (typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG', 'DUBLETTE_VERWORFEN')),
+                erstellt_von text not null,
+                zeit timestamptz not null default clock_timestamp(),
+                constraint dokument_beziehung_kein_selbstbezug_ck check (von_id &lt;&gt; zu_id)
+            );
+            create index dokument_beziehung_von_ix on dokument_beziehung (von_id, zeit desc, id desc);
+            create index dokument_beziehung_zu_ix on dokument_beziehung (zu_id);
+        </sql>
+        <sql splitStatements="false">
+            create function dokument_beziehung_nur_einfuegen() returns trigger language plpgsql as $$
+            begin
+                raise exception 'dokument_beziehung: nur Einfügen erlaubt (% verweigert)', tg_op
+                    using errcode = 'insufficient_privilege';
+            end
+            $$
+        </sql>
+        <sql>
+            create trigger dokument_beziehung_nur_einfuegen before update or delete on dokument_beziehung
+                for each row execute function dokument_beziehung_nur_einfuegen();
+            create trigger dokument_beziehung_kein_truncate before truncate on dokument_beziehung
+                for each statement execute function dokument_beziehung_nur_einfuegen();
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from dublette)
+                        or exists (select 1 from dokument_beziehung)
+                        or exists (select 1 from dokument where not hauptfassung or text_simhash is not null) then
+                        raise exception 'Rollback 155-dubletten-hauptfassung nur vor der ersten Nutzung';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                drop trigger dokument_beziehung_kein_truncate on dokument_beziehung;
+                drop trigger dokument_beziehung_nur_einfuegen on dokument_beziehung;
+                drop function dokument_beziehung_nur_einfuegen();
+                drop table dokument_beziehung;
+                drop index dublette_paar_uk;
+                drop table dublette;
+                drop index dokument_text_simhash_ix;
+                alter table dokument drop column text_simhash;
+                alter table dokument drop column hauptfassung;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

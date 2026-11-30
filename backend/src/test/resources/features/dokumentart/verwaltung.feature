@@ -235,6 +235,16 @@ Funktionalität: Dokumentarten verwalten
     Dann enthält die Liste der Dokumentarten «PROBE_DA_FREMD» mit diesen Werten:
       | aktiv | true |
 
+  @req-9.4
+  Szenario: Eine Seed-Art mit Dateinamen-Regel lässt sich deaktivieren
+    Wenn «inhaber-urinet» die Dokumentart «OFFERTE» ändert:
+      """
+      {"aktiv": false}
+      """
+    Dann antwortet die Dokumentart-Verwaltung mit Status 200
+    Und hat die Dokumentart in der Antwort diese Werte:
+      | aktiv | false |
+
   @req-2.17
   Szenariogrundriss: Ohne Rolle «inhaber» keine Pflege der Dokumentarten, jede Verweigerung wird protokolliert
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt

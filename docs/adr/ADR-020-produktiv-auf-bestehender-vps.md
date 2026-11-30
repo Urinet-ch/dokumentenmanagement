@@ -33,8 +33,8 @@ Löst ADR-010 teilweise ab (Punkte 5 und 6 sowie die Alternative «Dauerhaft auf
 5. **Entscheide vom 28.11.2026 zu den offenen Punkten** (Fabian): Leistungsmessung vor dem Stichtag, verfehlte
    Ziele als Entscheid an Fabian, kein automatischer Stopp; eigenes Netz für Traefik und das Archiv im Infra-Repo;
    Zugangsdaten und Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API
-   im Wartungsfenster, ohne Zusatzbudget; Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11). Offen: Zielzeit für den
-   Wiederanlauf (Req 16.31).
+   im Wartungsfenster, ohne Zusatzbudget; Budget 2144 MiB / 1.6 CPU inklusive `sftp` (E11). Zielzeit für den
+   Wiederanlauf: ein Arbeitstag (Req 16.31, entschieden 30.11.2026).
 6. **Aufbau wie Stufe A:** API und Worker in einem Container, Deploy-Ziel und DNS unverändert. Ein getrennter Worker
    braucht einen Entscheid über das Budget.
 
