@@ -118,6 +118,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly arten = input<ReadonlyMap<string, Dokumentart>>(new Map());
   /** Aktion gelungen; die Seite zeigt die Meldung und lädt neu. */
   readonly erledigt = output<string>();
+  readonly dublettenEntschieden = output<string>();
   /** Der Benutzer hat nach einem Konflikt das Neuladen bestätigt. */
   readonly veraltet = output<string>();
 
@@ -155,6 +156,10 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   private vertraulichkeitGewaehlt = false;
   private zurueck: Modus = 'ansicht';
   private readonly suche = new Subject<string>();
+
+  schuetztEntwurf(): boolean {
+    return this.modus() !== 'ansicht' || this.entwurfWiederhergestellt();
+  }
 
   protected readonly id = computed(() => this.dokument().id);
   /** Titel, Vorschlag oder Dateiname als Platzhalter (Req 8.11); der Dateiname geht nie in `titel` des Entwurfs. */

@@ -131,7 +131,7 @@
       <app-dubletten-vergleich [dokument]="d" [vorschauUrl]="vorschauUrl()"
         [darfEntscheiden]="darfBestaetigen() && modus() === 'ansicht'"
         [darfVerwerfen]="darfVerwerfen() && modus() === 'ansicht'"
-        (erledigt)="erledigt.emit($event)" />
+        (erledigt)="dublettenEntschieden.emit($event)" />
     }
 
     @if (fehler()) {

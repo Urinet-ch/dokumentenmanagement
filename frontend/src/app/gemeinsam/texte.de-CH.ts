@@ -799,6 +799,10 @@ export const TEXTE = {
         'Das Dokument gibt es nicht mehr. Ihre Eingaben bleiben erhalten. Sie können den Eingangskorb neu laden.',
       BELEGNUMMER_VERGEBEN:
         'Diese Belegnummer ist für diese Art schon vergeben. Bitte die Belegnummer prüfen und korrigieren.',
+      DUBLETTE_OFFEN:
+        'Eine sichere Dublette ist noch offen. Entscheiden Sie die Dublette auf der Karte. Beim Schliessen des Formulars werden nicht gespeicherte Angaben verworfen.',
+      DUBLETTE_PRUEFUNG_AUSSTEHEND:
+        'Die Dublettenprüfung ist noch nicht abgeschlossen. Bitte versuchen Sie die Bestätigung später erneut.',
       PARTNER_UNBEKANNT:
         'Der gewählte Partner ist nicht mehr bekannt. Bitte einen anderen Partner wählen.',
       ANFRAGE_UNGUELTIG: 'Eine Angabe ist ungültig. Bitte die Angaben prüfen.',

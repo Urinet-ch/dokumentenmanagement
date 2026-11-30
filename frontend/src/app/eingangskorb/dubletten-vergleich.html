@@ -90,41 +90,41 @@
           @if (darfEntscheiden() || darfVerwerfen()) {
             <div class="entscheid">
               <p>{{ texte.ziel(entscheidDokument(treffer.dublette)) }}</p>
-              <label>
-                {{ texte.aktion }}
-                <select
-                  [ngModel]="auswahl()[id] || ''"
-                  (ngModelChange)="setzen(id, $event)"
-                  [disabled]="laeuft()"
-                >
-                  <option value="">{{ texte.waehlen }}</option>
-                  @if (darfEntscheiden()) {
-                    <option [value]="aktionen.Fassung">{{ texte.aktionen.FASSUNG }}</option>
-                    <option [value]="aktionen.Unterschrieben">
-                      {{ texte.aktionen.UNTERSCHRIEBEN }}
-                    </option>
-                    <option [value]="aktionen.Anhang">{{ texte.aktionen.ANHANG }}</option>
-                    <option [value]="aktionen.KeinDuplikat">
-                      {{ texte.aktionen.KEIN_DUPLIKAT }}
-                    </option>
-                    <option [value]="aktionen.HauptfassungWechseln">
-                      {{ texte.aktionen.HAUPTFASSUNG_WECHSELN }}
-                    </option>
-                  }
-                  @if (darfVerwerfen()) {
-                    <option [value]="aktionen.Verwerfen">{{ texte.aktionen.VERWERFEN }}</option>
-                  }
-                </select>
-              </label>
-              <label>
-                {{ texte.grund }}
-                <textarea
-                  maxlength="1000"
-                  [ngModel]="gruende()[id] || ''"
-                  (ngModelChange)="grundSetzen(id, $event)"
-                  [disabled]="laeuft()"
-                ></textarea>
-              </label>
+              <label [for]="'dublette-aktion-' + dokument().id + '-' + id">{{
+                texte.aktion
+              }}</label>
+              <select
+                [id]="'dublette-aktion-' + dokument().id + '-' + id"
+                [ngModel]="auswahl()[id] || ''"
+                (ngModelChange)="setzen(id, $event)"
+                [disabled]="laeuft()"
+              >
+                <option value="">{{ texte.waehlen }}</option>
+                @if (darfEntscheiden()) {
+                  <option [value]="aktionen.Fassung">{{ texte.aktionen.FASSUNG }}</option>
+                  <option [value]="aktionen.Unterschrieben">
+                    {{ texte.aktionen.UNTERSCHRIEBEN }}
+                  </option>
+                  <option [value]="aktionen.Anhang">{{ texte.aktionen.ANHANG }}</option>
+                  <option [value]="aktionen.KeinDuplikat">
+                    {{ texte.aktionen.KEIN_DUPLIKAT }}
+                  </option>
+                  <option [value]="aktionen.HauptfassungWechseln">
+                    {{ texte.aktionen.HAUPTFASSUNG_WECHSELN }}
+                  </option>
+                }
+                @if (darfVerwerfen()) {
+                  <option [value]="aktionen.Verwerfen">{{ texte.aktionen.VERWERFEN }}</option>
+                }
+              </select>
+              <label [for]="'dublette-grund-' + dokument().id + '-' + id">{{ texte.grund }}</label>
+              <textarea
+                [id]="'dublette-grund-' + dokument().id + '-' + id"
+                maxlength="1000"
+                [ngModel]="gruende()[id] || ''"
+                (ngModelChange)="grundSetzen(id, $event)"
+                [disabled]="laeuft()"
+              ></textarea>
               @if (entscheidFehler(); as fehler) {
                 <p class="hinweis gefahr" role="alert">{{ fehler }}</p>
               }

@@ -622,6 +622,22 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('[data-test=konflikt-neu-laden]')).toBeNull();
   });
 
+  it.each(['DUBLETTE_OFFEN', 'DUBLETTE_PRUEFUNG_AUSSTEHEND'])(
+    'erklärt den Dublettenfehler %s und erhält die Eingaben',
+    async (code) => {
+      await zeigen({ ...MIT_VORSCHLAG, partnerId: 'k1' });
+      await klicken(T.aendern);
+      const titel = element.querySelector<HTMLInputElement>('#d1-titel')!;
+      titel.value = 'Bleibt';
+      titel.dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+      await klicken(T.bestaetigen);
+      await antworten('/api/v1/dokumente/d1/bestaetigen', { fehlercode: code }, 409, 'Conflict');
+      expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(T.fehlercode[code]);
+      expect(element.querySelector<HTMLInputElement>('#d1-titel')?.value).toBe('Bleibt');
+    },
+  );
+
   it('zeigt bei 429 Retry-After an und erlaubt das Wiederholen', async () => {
     await zeigen(dokument({ status: 'FEHLER', fehler: 'OCR fehlgeschlagen' }));
     await klicken(T.erneutVerarbeiten);

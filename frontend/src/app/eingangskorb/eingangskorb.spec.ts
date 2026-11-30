@@ -147,6 +147,89 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
     expect(document.activeElement?.tagName).toBe('H1');
   });
 
+  it.each([true, false])(
+    'behält den Entwurf einer anderen Karte nach einem Dublettenentscheid (auf erster Seite: %s)',
+    async (aufErsterSeite) => {
+      const erstes = dokument('a', 'Erster Beleg');
+      const zweites = dokument('b', 'Zweiter Beleg');
+      await seite(0, [erstes, zweites], 2);
+      http.expectOne('/api/v1/dubletten?dokumentId=a').flush([{
+        id: 'vergleich',
+        dokumentId: 'a',
+        kandidatId: 'b',
+        entscheidDokumentId: 'a',
+        entscheidKandidatId: 'b',
+        stufe: 'SICHER',
+      }]);
+      http.expectOne('/api/v1/dubletten?dokumentId=b').flush([]);
+      http.expectOne('/api/v1/dokumente/b').flush(zweites);
+      await fixture.whenStable();
+
+      const karten = element.querySelectorAll<HTMLElement>('[data-test=eintrag]');
+      [...karten[1].querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === T.aendern)!.click();
+      await fixture.whenStable();
+      const eingabe = karten[1].querySelector<HTMLInputElement>('#b-titel')!;
+      eingabe.value = 'Ungespeicherter Entwurf';
+      eingabe.dispatchEvent(new Event('input'));
+      const auswahl = karten[0].querySelector<HTMLSelectElement>('.entscheid select')!;
+      auswahl.value = 'KEIN_DUPLIKAT';
+      auswahl.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
+      [...karten[0].querySelectorAll('button')]
+        .find((button) => button.textContent?.trim() === T.dubletten.entscheiden)!.click();
+      http.expectOne('/api/v1/dubletten/vergleich/entscheiden').flush(null, {
+        status: 204,
+        statusText: 'No Content',
+      });
+      await fixture.whenStable();
+      await seite(0, aufErsterSeite ? [{ ...erstes }, { ...zweites, version: 2 }] : [{ ...erstes }], 2);
+
+      expect(element.querySelector<HTMLInputElement>('#b-titel')?.value).toBe('Ungespeicherter Entwurf');
+      expect(element.querySelectorAll('[data-test=eintrag]')).toHaveLength(2);
+      element.querySelector<HTMLInputElement>('#b-titel')!.closest('form')!
+        .querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+      const bestaetigung = http.expectOne('/api/v1/dokumente/b/bestaetigen');
+      expect(bestaetigung.request.headers.get('If-Match')).toBe('"1"');
+      bestaetigung.flush({ fehlercode: 'VERSION_KONFLIKT' }, { status: 409, statusText: 'Conflict' });
+      await fixture.whenStable();
+      expect(element.querySelector<HTMLInputElement>('#b-titel')?.value).toBe('Ungespeicherter Entwurf');
+    },
+  );
+
+  it('erhält den Entwurf, wenn die Bearbeitung während eines Dublettenentscheids geöffnet wird', async () => {
+    const erstes = dokument('a', 'Erster Beleg');
+    const zweites = dokument('b', 'Zweiter Beleg');
+    await seite(0, [erstes], 1);
+    http.expectOne('/api/v1/dubletten?dokumentId=a').flush([{
+      id: 'vergleich',
+      dokumentId: 'a',
+      kandidatId: 'b',
+      entscheidDokumentId: 'a',
+      entscheidKandidatId: 'b',
+      stufe: 'SICHER',
+    }]);
+    http.expectOne('/api/v1/dokumente/b').flush(zweites);
+    await fixture.whenStable();
+    const auswahl = element.querySelector<HTMLSelectElement>('.entscheid select')!;
+    auswahl.value = 'KEIN_DUPLIKAT';
+    auswahl.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === T.dubletten.entscheiden)!.click();
+    const entscheid = http.expectOne('/api/v1/dubletten/vergleich/entscheiden');
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === T.aendern)!.click();
+    await fixture.whenStable();
+    const eingabe = element.querySelector<HTMLInputElement>('#a-titel')!;
+    eingabe.value = 'Noch nicht gespeichert';
+    eingabe.dispatchEvent(new Event('input'));
+    entscheid.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    await seite(0, [{ ...erstes, version: 2 }], 1);
+    expect(element.querySelector<HTMLInputElement>('#a-titel')?.value).toBe('Noch nicht gespeichert');
+  });
+
   it.each([
     [0, TEXTE.httpFehler.verbindung],
     [401, TEXTE.anmeldung.abgelaufen],

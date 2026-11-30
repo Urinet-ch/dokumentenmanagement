@@ -10,6 +10,7 @@ import {
   inject,
   signal,
   viewChild,
+  viewChildren,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
@@ -39,6 +40,7 @@ export class Eingangskorb implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly ueberschrift = viewChild.required<ElementRef<HTMLElement>>('ueberschrift');
+  private readonly karten = viewChildren(EingangskorbKarte);
 
   protected readonly texte = TEXTE.eingangskorb;
   protected readonly treuhaender = computed(() => this.anmeldung.benutzer()?.rolle === 'treuhaender');
@@ -70,7 +72,7 @@ export class Eingangskorb implements OnInit {
       });
   }
 
-  protected laden(weitere = false): void {
+  protected laden(weitere = false, aktualisiertId?: string): void {
     const seite = weitere ? this.seite + 1 : 0;
     this.laedt.set(true);
     this.fehlerLaden.set(null);
@@ -84,7 +86,16 @@ export class Eingangskorb implements OnInit {
           // Ändert sich die Liste zwischen zwei Seiten, liefert der Offset Dokumente doppelt (NG0955).
           this.eintraege.update((alt) => {
             if (!weitere) {
-              return antwort.eintraege;
+              // Bearbeitete Karten behalten auch ihre alte Version für die Konfliktprüfung beim Speichern.
+              const geschuetzt = new Set(
+                this.karten()
+                  .filter((karte) => karte.dokument().id !== aktualisiertId && karte.schuetztEntwurf())
+                  .map((karte) => karte.dokument().id),
+              );
+              const bisher = new Map(alt.filter((d) => geschuetzt.has(d.id)).map((d) => [d.id, d]));
+              const neu = antwort.eintraege.map((d) => bisher.get(d.id) ?? d);
+              const vorhanden = new Set(neu.map((d) => d.id));
+              return [...neu, ...alt.filter((d) => geschuetzt.has(d.id) && !vorhanden.has(d.id))];
             }
             const bekannt = new Set(alt.map((d) => d.id));
             return [...alt, ...antwort.eintraege.filter((d) => !bekannt.has(d.id))];
@@ -100,10 +111,10 @@ export class Eingangskorb implements OnInit {
       });
   }
 
-  protected neuLaden(meldung: string): void {
+  protected neuLaden(meldung: string, dokumentId?: string): void {
     this.meldung.set(meldung);
     this.zaehler.auffrischen();
-    this.laden();
+    this.laden(false, dokumentId);
     afterNextRender(() => this.ueberschrift().nativeElement.focus(), { injector: this.injector });
   }
 }

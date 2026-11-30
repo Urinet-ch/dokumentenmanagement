@@ -95,8 +95,11 @@ async function pruefen(welt, name, selektor) {
     await welt.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
     await welt.seite.waitForFunction((viewport) => {
       const navigation = document.querySelector('mat-sidenav');
+      const inhalt = document.querySelector('mat-sidenav-content');
       return navigation && !navigation.classList.contains('mat-drawer-animating')
-        && (viewport < 960 || navigation.classList.contains('mat-drawer-opened'));
+        && (viewport < 960
+          ? !navigation.classList.contains('mat-drawer-opened') && getComputedStyle(inhalt).marginLeft === '0px'
+          : navigation.classList.contains('mat-drawer-opened'));
     }, breite);
     for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
       await welt.seite.emulateMedia({ colorScheme: farbschema });
@@ -108,10 +111,12 @@ async function pruefen(welt, name, selektor) {
           id, targets: nodes.map((node) => node.target),
         })),
       }));
+      if (bildordner) {
+        await welt.seite.screenshot({ path: join(bildordner, `${name}-${breite}-${schema}.png`), fullPage: true });
+      }
       assert.equal(ergebnis.ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
       assert.deepEqual(ergebnis.befunde, [], `${schema}, ${breite}px: ${JSON.stringify(ergebnis.befunde)}`);
       if (bildordner) {
-        await welt.seite.screenshot({ path: join(bildordner, `${name}-${breite}-${schema}.png`), fullPage: true });
         await welt.seite.locator(selektor).screenshot({
           path: join(bildordner, `${name}-ausschnitt-${breite}-${schema}.png`),
         });
