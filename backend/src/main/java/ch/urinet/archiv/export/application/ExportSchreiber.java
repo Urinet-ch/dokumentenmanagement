@@ -33,9 +33,10 @@ import java.util.zip.ZipOutputStream;
 /**
  * Schreibt das ZIP eines Jahresexports stromweise (Spec 02, Req 7.1, 7.4; design.md «Jahresexport»):
  * <ol>
- *     <li>{@code belege/<name>} je Datei der Belege des Geschäftsjahres (Status {@code ARCHIVIERT}; PDF/A, bei
- *     {@code pdfa_fehlt} die Originale), seitenweise gelesen und je Datei direkt aus dem Object Storage in das ZIP
- *     kopiert; weicht die SHA-256 von der Datenbank ab, bricht der Export ab.</li>
+ *     <li>{@code belege/<name>} je Datei der Hauptfassungen des Geschäftsjahres und {@code beilagen/<haupt-id>/...}
+ *     für verknüpfte Fassungen und Anhänge (Status {@code ARCHIVIERT}; PDF/A, bei {@code pdfa_fehlt} die Originale),
+ *     seitenweise gelesen und je Datei direkt aus dem Object Storage in das ZIP kopiert; weicht die SHA-256 von der
+ *     Datenbank ab, bricht der Export ab.</li>
  *     <li>{@code manifeste/<datum>.<teil>}: die Tages-Manifeste vom ersten Tag des Geschäftsjahres oder, falls früher,
  *     vom Tag der ersten Archivierung eines exportierten Belegs bis zum letzten Tag des Geschäftsjahres oder, falls
  *     später, bis zum Tag der letzten Archivierung (Europe/Zurich), damit jeder exportierte Beleg seinen Nachweis hat
@@ -52,6 +53,7 @@ import java.util.zip.ZipOutputStream;
 public class ExportSchreiber {
 
     public static final String BELEGE = "belege/";
+    public static final String BEILAGEN = "beilagen/";
     public static final String MANIFESTE = "manifeste/";
     static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
     private static final HexFormat HEX = HexFormat.of();
@@ -68,8 +70,9 @@ public class ExportSchreiber {
     }
 
     /**
-     * Ergebnis: Zahl der Belege (Dokumente), der Dateien unter {@code belege/} und {@code manifeste/} und der Belege,
-     * deren Archivierungstag (noch) kein Tages-Manifest hat.
+     * Ergebnis: Zahl der Hauptfassungen, der Beleg- und Beilagendateien sowie der Dateien unter {@code manifeste/};
+     * zusätzlich die Zahl der exportierten Hauptfassungen und Beilagen, deren Archivierungstag (noch) kein
+     * Tages-Manifest hat.
      */
     public record Ergebnis(int belege, int belegdateien, int manifestdateien, int ohneManifest) {
     }
@@ -104,12 +107,36 @@ public class ExportSchreiber {
         LocalDate bis = jahr.letzterTag();
         Map<LocalDate, Integer> archivierungstage = new HashMap<>();
         int anzahl = 0;
+        int belegdateien = 0;
         Optional<UUID> nach = Optional.empty();
         while (true) {
             List<ExportBelege.Beleg> liste = belege.seite(jahr.jahr(), nach, seite);
             for (ExportBelege.Beleg beleg : liste) {
                 if (beleg.dateien().isEmpty()) {
                     throw new IllegalStateException("Archiviertes Dokument ohne Datei: " + beleg.id());
+                }
+                if (!beleg.hauptfassung()) {
+                    for (int i = 0; i < beleg.dateien().size(); i++) {
+                        unterbrochen();
+                        ExportBelege.Datei datei = beleg.dateien().get(i);
+                        String name = beleg.id() + (beleg.dateien().size() == 1 ? "" : "-" + (i + 1))
+                                + "." + datei.endung();
+                        String ordner = beleg.beilageZu() == null ? "zuordnung-offen" : beleg.beilageZu().toString();
+                        String pfad = BEILAGEN + ordner + "/" + name;
+                        Kopie kopie = eintrag(zip, pfad, beleg.archiviert(), datei.schluessel(), datei.versionId());
+                        if (!kopie.sha256().equalsIgnoreCase(datei.sha256())) {
+                            throw new PruefsummeWeichtAb("Dokument " + beleg.id() + ", " + datei.schluessel());
+                        }
+                        summen.add(new String[]{kopie.sha256(), pfad});
+                        belegdateien++;
+                    }
+                    if (beleg.archiviert() != null) {
+                        LocalDate archiviert = LocalDate.ofInstant(beleg.archiviert(), ZUERICH);
+                        von = archiviert.isBefore(von) ? archiviert : von;
+                        bis = archiviert.isAfter(bis) ? archiviert : bis;
+                        archivierungstage.merge(archiviert, 1, Integer::sum);
+                    }
+                    continue;
                 }
                 LocalDate datum = beleg.datum() != null ? beleg.datum() : LocalDate.ofInstant(beleg.eingang(), ZUERICH);
                 boolean mehrere = beleg.dateien().size() > 1;
@@ -127,12 +154,38 @@ public class ExportSchreiber {
                             beleg.belegnummer(), beleg.richtung(), beleg.betrag(), beleg.waehrung(), kopie.sha256(),
                             pfad));
                     summen.add(new String[]{kopie.sha256(), pfad});
+                    belegdateien++;
                 }
                 if (beleg.archiviert() != null) {
                     LocalDate archiviert = LocalDate.ofInstant(beleg.archiviert(), ZUERICH);
                     von = archiviert.isBefore(von) ? archiviert : von;
                     bis = archiviert.isAfter(bis) ? archiviert : bis;
                     archivierungstage.merge(archiviert, 1, Integer::sum);
+                }
+                for (ExportBelege.Beilage beilage : beleg.beilagen()) {
+                    if (beilage.dateien().isEmpty()) {
+                        throw new IllegalStateException("Verknüpfte Fassung ohne Datei: " + beilage.id());
+                    }
+                    for (int i = 0; i < beilage.dateien().size(); i++) {
+                        unterbrochen();
+                        ExportBelege.Datei datei = beilage.dateien().get(i);
+                        String name = beilage.id() + (beilage.dateien().size() == 1 ? "" : "-" + (i + 1))
+                                + "." + datei.endung();
+                        String pfad = BEILAGEN + beleg.id() + "/" + name;
+                        Kopie kopie = eintrag(zip, pfad, beilage.archiviert(), datei.schluessel(),
+                                datei.versionId());
+                        if (!kopie.sha256().equalsIgnoreCase(datei.sha256())) {
+                            throw new PruefsummeWeichtAb("Dokument " + beilage.id() + ", " + datei.schluessel());
+                        }
+                        summen.add(new String[]{kopie.sha256(), pfad});
+                        belegdateien++;
+                    }
+                    if (beilage.archiviert() != null) {
+                        LocalDate archiviert = LocalDate.ofInstant(beilage.archiviert(), ZUERICH);
+                        von = archiviert.isBefore(von) ? archiviert : von;
+                        bis = archiviert.isAfter(bis) ? archiviert : bis;
+                        archivierungstage.merge(archiviert, 1, Integer::sum);
+                    }
                 }
                 anzahl++;
             }
@@ -172,7 +225,7 @@ public class ExportSchreiber {
         zip.flush();
         int ohneManifest = archivierungstage.entrySet().stream().filter(t -> !mitManifest.contains(t.getKey()))
                 .mapToInt(Map.Entry::getValue).sum();
-        return new Ergebnis(anzahl, zeilen.size(), manifestdateien, ohneManifest);
+        return new Ergebnis(anzahl, belegdateien, manifestdateien, ohneManifest);
     }
 
     private Kopie eintrag(ZipOutputStream zip, String pfad, Instant zeit, String schluessel, String versionId)
