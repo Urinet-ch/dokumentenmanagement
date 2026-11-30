@@ -39,6 +39,12 @@ bleiben im Betrieb gesperrt. Die Ausnahme gilt nur für diesen Dienst; der SSH-Z
 Ein unbekannter oder nicht unterstützter Eintrag in
 `ARCHIV_SFTP_AELTERE_VERFAHREN` bricht den Start ab.
 
+Ergebnis des Spikes 27.4: Nötig ist nur `ssh-rsa` (RSA-Signatur mit SHA-1). Der Scanner signiert RSA ausschliesslich
+so und bietet sonst nur `ssh-dss`; Schlüsseltausch (`diffie-hellman-group-exchange-sha256`), Verschlüsselung (`aes*-ctr`)
+und MAC (`hmac-sha2-256`) kommen aus dem Standardangebot. Für diesen Eingang ist das vertretbar: keine bekannte
+praktische Fälschung der Authentisierung, Zugang nur aus dem Heimnetz (E10), nur Schlüssel. Der Host-Schlüssel muss
+deshalb auch einen RSA-Schlüssel enthalten. Alle anderen älteren Verfahren bleiben gesperrt.
+
 ## Konfiguration
 Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 
