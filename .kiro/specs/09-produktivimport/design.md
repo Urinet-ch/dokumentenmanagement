@@ -431,11 +431,11 @@ Korrespondenz ohne Anhang ist optional.
 #### Umsetzung (Aufgabe 29.7)
 - Suchbegriffe treffen auch sichtbare Nebenfassungen. Für Treffer und Zähler fasst die Suche verbundene, für den
   Benutzer sichtbare Dokumente zu einer Familie zusammen; unsichtbare Dokumente werden dabei nicht durchlaufen. Treffen
-  mehrere Fassungen, bevorzugt der Volltext bei gleichem Belegnummerntreffer die Hauptfassung. Die Hybridsuche führt
+  mehrere Fassungen, bevorzugt der Volltext die passende Hauptfassung. Die Hybridsuche führt
   Volltext und Vektortreffer je Familie zusammen; eine Fundstelle wird nur für die tatsächlich angezeigte Fassung
   ausgegeben.
-- Ohne Suchbegriff zeigt die gefilterte Suche weiterhin die sichtbare Hauptfassung; ist diese nicht sichtbar, fasst sie
-  die passenden sichtbaren Nebenfassungen je Familie zusammen. Auch Facetten zählen diese Familien nur einmal.
+- Die gefilterte Suche wählt mit und ohne Suchbegriff aus den passenden sichtbaren Fassungen je Familie einen Treffer:
+  die Hauptfassung, falls sie passt, sonst eine Nebenfassung. Auch Facetten zählen diese Familien nur einmal.
 - Der Jahresexport ordnet archivierte Dateien ihrem eigenen Geschäftsjahr zu; fehlt es bei einer Nebenfassung, gilt das
   Jahr der sichtbaren archivierten Hauptfassung. Ist diese nicht archiviert, nicht bestätigt oder einem anderen Jahr
   zugeordnet, liegt die archivierte Nebenfassung unter `beilagen/zuordnung-offen/`, ohne ID der Hauptfassung und ohne

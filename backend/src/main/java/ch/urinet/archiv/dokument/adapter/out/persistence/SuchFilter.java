@@ -30,10 +30,6 @@ final class SuchFilter {
         parameter.putAll(sicht.parameter());
         List<String> bedingungen = new ArrayList<>();
         bedingungen.add(sicht.bedingung());
-        if (a.begriff() == null) {
-            bedingungen.add("(d.hauptfassung or not exists (select 1 from dokument h where h.id = "
-                    + familie(regel) + " and h.hauptfassung))");
-        }
         filter(bedingungen, parameter, "d.art = :art", "art", a.art());
         filter(bedingungen, parameter, "d.partner_id = :partner", "partner", a.partner());
         filter(bedingungen, parameter, "d.datum >= :datumVon", "datumVon", a.datumVon());

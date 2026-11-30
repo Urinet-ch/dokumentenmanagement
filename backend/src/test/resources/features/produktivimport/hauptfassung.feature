@@ -63,3 +63,40 @@ Funktionalität: Hauptfassungen in Auswertungen
       | geschaeftsjahr | 2076 |
     Dann ist die Gesamtzahl 1
     Und lauten die Treffer der Reihe nach «HAUPT»
+
+  Szenariogrundriss: Gefilterte Suche wählt und zählt passende sichtbare Fassungen
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Wenn «inhaber-urinet» legt die Klassifikation mit dem aktuellen Stand an:
+      """
+      {"code":"fachgebiet","name":"Fachgebiet","werte":[{"code":"bau","name":"Bau"}],
+       "mehrfach":true,"kiVorschlag":false,"suchfilter":true,"oeffentlichFilter":false}
+      """
+    Dann antwortet die Klassifikationsverwaltung mit Status 201
+    Wenn «inhaber-urinet» ordnet die Klassifikation «fachgebiet» der Dokumentart «PROJEKTDOKUMENT» mit dem Standardwert «bau» zu
+    Dann antwortet die Klassifikationsverwaltung mit Status 201
+    Angenommen im Mandanten «urinet» liegen diese Suchdokumente:
+      | name  | art             | titel         | text            | datum        | vertraulichkeit | bestaetigt | erfasser       | status     | klassifikationen | belegnummer     |
+      | HAUPT | PROJEKTDOKUMENT | Hauptdokument | Zirbelanmerkung | <hauptdatum> | <stufe>         | ja         | inhaber-urinet | ARCHIVIERT | fachgebiet=bau   |                 |
+      | NEBEN | PROJEKTDOKUMENT | Nebenfassung  | Zirbelanmerkung | 2076-01-02   | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT | fachgebiet=bau   | Zirbelanmerkung |
+    Und die Suchdokumente «NEBEN» sind Fassungen von «HAUPT»
+    Wenn «<benutzer>» sucht mit:
+      | geschaeftsjahr | 2076 |
+    Dann ist die Gesamtzahl 1
+    Und lauten die Treffer der Reihe nach «<treffer>»
+    Und zeigt die Suche diese Klassifikationsfacetten:
+      | klassifikation | name       | wert | wertName | anzahl |
+      | fachgebiet     | Fachgebiet | bau  | Bau      | 1      |
+    Wenn «<benutzer>» sucht mit:
+      | q              | Zirbelanmerkung |
+      | geschaeftsjahr | 2076            |
+    Dann ist die Gesamtzahl 1
+    Und lauten die Treffer der Reihe nach «<treffer>»
+    Und zeigt die Suche diese Klassifikationsfacetten:
+      | klassifikation | name       | wert | wertName | anzahl |
+      | fachgebiet     | Fachgebiet | bau  | Bau      | 1      |
+
+    Beispiele:
+      | hauptdatum | stufe  | benutzer           | treffer |
+      | 2075-01-01 | NORMAL | inhaber-urinet     | NEBEN   |
+      | 2076-01-01 | NORMAL | inhaber-urinet     | HAUPT   |
+      | 2076-01-01 | INTERN | mitarbeiter-urinet | NEBEN   |
