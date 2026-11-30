@@ -61,6 +61,7 @@ class VollstaendigkeitResourceTest {
             String treuhaender = Testanmeldung.token("treuhaender-urinet");
             String mitarbeiter = Testanmeldung.token("mitarbeiter-urinet");
             String geschaeftsstelle = Testanmeldung.token("geschaeftsstelle-vhf-gsk");
+            String inhaberVhf = Testanmeldung.token("inhaber-vhf-gsk");
             long verweigertUrinet = verweigerungen("m_urinet");
             long verweigertVhf = verweigerungen("m_vhf_gsk");
             given().auth().oauth2(inhaber).queryParam("geschaeftsjahr", 2003)
@@ -80,9 +81,15 @@ class VollstaendigkeitResourceTest {
                     .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(204);
             given().auth().oauth2(inhaber).contentType(ContentType.JSON)
                     .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(409);
+            given().auth().oauth2(inhaberVhf).delete(pfad).then().statusCode(404);
+            given().auth().oauth2(inhaberVhf).contentType(ContentType.JSON)
+                    .body("{\"text\":\"Anderer synthetischer Grund\"}").put(pfad).then().statusCode(204);
+            given().auth().oauth2(inhaberVhf).delete(pfad).then().statusCode(204);
+            given().auth().oauth2(inhaber).contentType(ContentType.JSON)
+                    .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(409);
             try (Connection c = datenbank.getConnection();
                  PreparedStatement s = c.prepareStatement("select count(*) from m_vhf_gsk.luecke_begruendung "
-                         + "where schluessel = ?")) {
+                         + "where schluessel = ? and zurueckgezogen is null")) {
                 s.setString(1, schluessel);
                 try (var zeilen = s.executeQuery()) {
                     assertThat(zeilen.next()).isTrue();

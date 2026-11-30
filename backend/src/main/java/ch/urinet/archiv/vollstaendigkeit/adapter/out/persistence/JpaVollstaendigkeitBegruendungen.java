@@ -2,6 +2,7 @@ package ch.urinet.archiv.vollstaendigkeit.adapter.out.persistence;
 
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBegruendungen;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
@@ -15,16 +16,16 @@ import java.util.List;
 @Transactional(Transactional.TxType.MANDATORY)
 public class JpaVollstaendigkeitBegruendungen implements VollstaendigkeitBegruendungen {
 
-    private final EntityManager em;
+    private final Instance<EntityManager> em;
 
-    public JpaVollstaendigkeitBegruendungen(EntityManager em) {
+    public JpaVollstaendigkeitBegruendungen(Instance<EntityManager> em) {
         this.em = em;
     }
 
     @Override
     public List<Eintrag> aktive(int geschaeftsjahr) {
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = em.createNativeQuery("""
+        List<Object[]> zeilen = em.get().createNativeQuery("""
                 select regel_code, schluessel, text, benutzer, zeit
                 from luecke_begruendung
                 where geschaeftsjahr = :jahr and zurueckgezogen is null
@@ -36,7 +37,7 @@ public class JpaVollstaendigkeitBegruendungen implements VollstaendigkeitBegruen
 
     @Override
     public boolean anlegen(Schluessel schluessel, String text, String benutzer) {
-        Query abfrage = em.createNativeQuery("""
+        Query abfrage = em.get().createNativeQuery("""
                 insert into luecke_begruendung (regel_code, geschaeftsjahr, schluessel, text, benutzer, zeit)
                 values (:regel, :jahr, :luecke, :text, :benutzer,
                     greatest(clock_timestamp(), coalesce(
@@ -50,7 +51,7 @@ public class JpaVollstaendigkeitBegruendungen implements VollstaendigkeitBegruen
 
     @Override
     public boolean zurueckziehen(Schluessel schluessel) {
-        Query abfrage = em.createNativeQuery("""
+        Query abfrage = em.get().createNativeQuery("""
                 update luecke_begruendung set zurueckgezogen = greatest(clock_timestamp(), zeit)
                 where regel_code = :regel and geschaeftsjahr = :jahr and schluessel = :luecke
                   and zurueckgezogen is null
