@@ -218,7 +218,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String betreff(MandantCode mandant, Befund befund) {
         return switch (befund.quelle()) {
-            case DOKUMENT -> "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
+            case DOKUMENT -> "DUBLETTENPRUEFUNG_FEHLER".equals(befund.status())
+                    ? "UriNet Archiv: Dublettenprüfung für Dokument " + befund.gegenstand() + " fehlgeschlagen"
+                    : "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
             case MANIFEST -> "UriNet Archiv: Manifest " + befund.gegenstand() + " für " + mandant.wert() + " "
                     + befund.status();
             case SICHERUNG -> "UriNet Archiv: Sicherung " + befund.gegenstand() + " " + befund.status();

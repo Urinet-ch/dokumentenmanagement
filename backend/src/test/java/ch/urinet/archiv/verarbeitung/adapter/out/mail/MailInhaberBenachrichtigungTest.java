@@ -168,6 +168,18 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void fehlgeschlageneDublettenpruefungMeldetWiederholungUndSperre() {
+        var befund = new Befund(Befund.Quelle.DOKUMENT, DOKUMENT.toString(), "DUBLETTENPRUEFUNG_FEHLER");
+        var post = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
+        assertThat(post.alarm(MANDANT, befund)).isTrue();
+        assertThat(gesendet).singleElement().satisfies(mail -> {
+            assertThat(mail.getSubject()).contains("Dublettenprüfung", DOKUMENT.toString(), "fehlgeschlagen");
+            assertThat(mail.getText()).contains(DOKUMENT.toString(), "erneut eingereiht", "Bestätigung gesperrt")
+                    .doesNotContain("keine weitere Mail", "Wiederholen» wählen");
+        });
+    }
+
+    @Test
     @Tag("req-16.5")
     @Tag("req-16.7")
     void sicherungsalarmNenntNurMandantSicherungscodeUndBefund() {

@@ -418,6 +418,9 @@ Korrespondenz ohne Anhang ist optional.
   Solange ein Vergleichsauftrag für das Dokument noch nicht erfolgreich abgeschlossen ist (auch bei `FEHLER`),
   verweigert das Archiv die Bestätigung mit 409 `DUBLETTE_PRUEFUNG_AUSSTEHEND`. Der Auftrag und der KI-Vorschlag
   werden gemeinsam gespeichert, sodass der Eingangskorb nie ohne den zugehörigen Auftrag sichtbar wird.
+  Nach dem letzten Fehlversuch reiht der Fehler-Hook idempotent einen Folgeauftrag ein und alarmiert den Inhaber;
+  ein ersetzter `FEHLER`-Auftrag bleibt erhalten, sperrt aber nicht mehr selbst. Der Folgeauftrag sperrt bis zu
+  seinem erfolgreichen Abschluss; ein gescheiterter Alarm wird über die Nachbearbeitung erneut versucht.
   Für unbestätigte Dokumente ergänzen KI-Vorschläge fehlende Art, Belegnummer, Datum, Betrag und Währung;
   bestätigte Werte haben Vorrang. Der Partner wird nur über den bestehenden Kontaktabgleich verglichen.
   - `GET /api/v1/dubletten?dokumentId=…` liefert bei sichtbaren Paaren zusätzlich `entscheidDokumentId` und
