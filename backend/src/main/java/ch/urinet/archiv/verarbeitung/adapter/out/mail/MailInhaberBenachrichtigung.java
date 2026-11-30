@@ -168,6 +168,16 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     @Override
     public boolean alarm(MandantCode mandant, Befund befund) {
+        return alarm(mandant, befund, false);
+    }
+
+    @Override
+    public boolean dublettenPruefungFehlgeschlagen(MandantCode mandant, UUID dokumentId, boolean letzteRunde) {
+        return alarm(mandant, new Befund(Befund.Quelle.DOKUMENT, dokumentId.toString(),
+                Befund.DUBLETTENPRUEFUNG_FEHLER), letzteRunde);
+    }
+
+    private boolean alarm(MandantCode mandant, Befund befund, boolean letzteRunde) {
         Optional<String> empfaenger = empfaenger(mandant);
         if (empfaenger.isEmpty()) {
             LOG.warnf("Alarm %s (Mandant %s) nicht versandt: kein Empfänger konfiguriert", befund.schluessel(),
@@ -175,7 +185,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             return false;
         }
         try {
-            mailer.send(Mail.withText(empfaenger.get(), betreff(mandant, befund), text(mandant, befund)));
+            mailer.send(Mail.withText(empfaenger.get(), betreff(mandant, befund), text(mandant, befund, letzteRunde)));
             LOG.infof("Alarm %s (Mandant %s) an den Inhaber versandt", befund.schluessel(), mandant.wert());
             return true;
         } catch (RuntimeException e) {
@@ -218,7 +228,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
 
     static String betreff(MandantCode mandant, Befund befund) {
         return switch (befund.quelle()) {
-            case DOKUMENT -> "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
+            case DOKUMENT -> Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
+                    ? "UriNet Archiv: Dublettenprüfung für Dokument " + befund.gegenstand() + " fehlgeschlagen"
+                    : "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
             case MANIFEST -> "UriNet Archiv: Manifest " + befund.gegenstand() + " für " + mandant.wert() + " "
                     + befund.status();
             case SICHERUNG -> "UriNet Archiv: Sicherung " + befund.gegenstand() + " " + befund.status();
@@ -229,10 +241,21 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
     }
 
     static String text(MandantCode mandant, Befund befund) {
+        return text(mandant, befund, false);
+    }
+
+    static String text(MandantCode mandant, Befund befund, boolean letzteRunde) {
         String was = switch (befund.quelle()) {
-            case DOKUMENT -> "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
-                    + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
-                    + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
+            case DOKUMENT -> Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
+                    ? letzteRunde
+                        ? "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen. "
+                            + "Die letzte automatische Runde wurde eingereiht. Schlägt sie fehl, bleibt das Dokument "
+                            + "gesperrt; Betreiber benachrichtigen."
+                        : "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen und wird "
+                            + "erneut eingereiht. Bis zur erfolgreichen Prüfung ist die Bestätigung gesperrt."
+                    : "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
+                        + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
+                        + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
             case MANIFEST -> "Das Tages-Manifest vom " + befund.gegenstand() + " fehlt (Befund " + befund.status()
                     + "). Bis es nachgeholt ist, fehlt der Nachweis für diesen und alle folgenden Tage.\n\n"
                     + "Erreichbarkeit der Zeitstempeldienste und des Object Storage prüfen, im Log nach dem Datum "
@@ -254,8 +277,9 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + "\nVorgang: " + befund.gegenstand()
                     + "\n\nDen Betreiber zur Klärung benachrichtigen.";
         };
-        return "Mandant: " + mandant.wert() + "\n" + was + "\n\nZu diesem Befund kommt keine weitere Mail, bis er "
-                + "behoben ist.\n";
+        return "Mandant: " + mandant.wert() + "\n" + was
+                + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status()) ? "\n"
+                : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
     }
 
     static String betreff(UUID dokumentId) {
