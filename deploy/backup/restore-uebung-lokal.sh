@@ -419,8 +419,8 @@ probe_sammlung_vollstaendig() {
   local erwartete vorhanden
   erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
   vorhanden=$(find "$temp/probe-sammlung" -mindepth 1 -maxdepth 1 -type f \
-    ! -name RESTORE-INDEX.tsv -exec basename {} \; | LC_ALL=C sort)
-  [[ -s $temp/probe-sammlung/RESTORE-INDEX.tsv && $erwartete == "$vorhanden" ]]
+    ! -name index -exec basename {} \; | LC_ALL=C sort)
+  [[ -s $temp/probe-sammlung/index && $erwartete == "$vorhanden" ]]
 }
 
 simuliere_probe_gate() {
@@ -434,7 +434,7 @@ simuliere_probe_gate() {
     || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind nicht vollständig deckungsgleich."
 
   chmod 755 "$temp/probe-sammlung"
-  : > "$temp/probe-sammlung/RESTORE-INDEX.tsv"
+  : > "$temp/probe-sammlung/index"
   while IFS=$'\t' read -r art mandant position hash extra; do
     [[ -n $art && -n $mandant && -n $position && -z ${extra:-} \
       && $hash =~ ^[0-9a-f]{64}$ ]] || fehler "Lauf-Manifest enthält eine ungültige Artefaktzeile."
@@ -444,10 +444,10 @@ simuliere_probe_gate() {
       --output "$temp/probe-sammlung/$hash" "$lauf/$dateiname"
     chmod 444 "$temp/probe-sammlung/$hash"
     printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$hash" \
-      >> "$temp/probe-sammlung/RESTORE-INDEX.tsv"
+      >> "$temp/probe-sammlung/index"
     ((zeilen += 1))
   done < <(awk 'NR > 1' "$lauf/LAUF-MANIFEST")
-  chmod 444 "$temp/probe-sammlung/RESTORE-INDEX.tsv"
+  chmod 444 "$temp/probe-sammlung/index"
   [[ $zeilen -eq $(awk 'END {print NR - 1}' "$lauf/LAUF-MANIFEST") ]] \
     || fehler "Gate-Simulation hat nicht alle Manifest-Artefakte gesammelt."
   probe_sammlung_vollstaendig || fehler "Gate-Simulation hat keine vollständige Artefaktsammlung erzeugt."
