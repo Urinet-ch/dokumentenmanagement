@@ -197,26 +197,6 @@ Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
 
-Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubild aus; für QR-Codes nutzt sie
-`QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
-Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
-sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
-`SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
-Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. Den Status ändert erst der spätere Auftrag.
-Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
-`StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
-sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
-rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Unter Linux begrenzen `prlimit` und JVM-Einstellungen den Adressraum, Datenspeicher und Heap;
-auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
-temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
-Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
-Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
-Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
-Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
-`features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
-Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
-
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```
 eingabe: profil, seiten[1..n] mit typ ∈ {INHALT, LEER, TRENN(art?), ORDNER(titel)}
@@ -238,9 +218,18 @@ bilanz: inhalt + trenn + ordner + leer == n und jedes Dokument hat >= 1 Seite
 - Aufeinanderfolgende Trenn- oder Deckblattseiten erzeugen so kein leeres Dokument; ein Trennblatt direkt nach einem Deckblatt übernimmt den Ordner-Hinweis und setzt die Art.
 - Ein Trennblatt mit Art, die im Mandanten nicht aktiv ist: Art `null`, Meldung im Protokoll (3.4).
 
-Teilumsetzung in #813: Der reine Trenner prüft die Seitenzahl und die lückenlose Reihenfolge, liefert Dokumente,
-Bilanz und Meldungen und wird mit 21 Tabellenfällen getestet. Der Aufrufer muss einen Bilanzfehler als Anhalten
-behandeln; die Dokumenterzeugung und der Rundlauf folgen nach 28.5.
+Umsetzung 28.8: `StapelDokumentErzeuger` lädt die per Prüfsumme und Versions-ID festgehaltene Version des
+Stapel-Originals in das Arbeitsverzeichnis. Je Dokument entstehen die Originalseiten mit PDFBox `importPage`, ohne
+Rasterung; Auszüge über 50 MiB halten den Stapel vor einer Dokumenterfassung an. Erst nach Erstellung sämtlicher
+Auszüge werden sie über `DokumentErfassen.imKontextErfassen` mit Quelle `SCAN`, ohne Dateinamen und mit Art-Hinweis
+erfasst. Seitenbereiche, Seitenzuordnungen, Bilanz, `knapp_leer`-Meldungen und Status `GETRENNT` werden in derselben
+Transaktion festgehalten; ein Fehler rollt Dokumente und Upload-Objekte zurück. Der Hinweis enthält zusätzlich
+`ohneTrennblatt`, damit Seiten vor dem ersten Trennblatt entsprechend Requirement 3.6 gekennzeichnet sind.
+
+Der Abschluss-Port `StapelAbschlussAusloesen.stapelGetrennt(UUID)` wird nach dem Speichern aufgerufen. PR #827
+(Aufgabe 28.9) ist beim Stand der Umsetzung noch offen; bis dessen Merge protokolliert der Default-Adapter, dass der
+Abschlussauftrag noch nicht registriert ist. Nach dem Merge wird dieser Adapter durch die Lebenszyklus-Implementierung
+ersetzt.
 
 **`StapelDokumentErzeuger`** (Auftrag `STAPEL_TRENNEN`):
 - Je Dokument neues `PDDocument`, Seiten mit `importPage` aus dem Original (verlustfrei, keine neue Rasterung); ist ein Auszug grösser als 50 MB → Stapel `ANGEHALTEN` (3.8).

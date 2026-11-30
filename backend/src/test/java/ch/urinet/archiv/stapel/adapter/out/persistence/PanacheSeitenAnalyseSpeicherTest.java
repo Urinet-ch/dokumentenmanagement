@@ -3,8 +3,10 @@ package ch.urinet.archiv.stapel.adapter.out.persistence;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.application.StapelTrennungSpeicher;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.stapel.domain.TrennblattCode;
+import ch.urinet.archiv.stapel.domain.StapelTrenner;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
@@ -38,6 +40,7 @@ class PanacheSeitenAnalyseSpeicherTest {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     @Inject PanacheSeitenAnalyseSpeicher speicher;
+    @Inject PanacheStapelTrennungSpeicher trennungSpeicher;
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
     @Inject Instance<AgroalDataSource> datenbank;
@@ -141,6 +144,143 @@ class PanacheSeitenAnalyseSpeicherTest {
         }
         assertThatThrownBy(() -> speichern(A, List.of(leer))).isInstanceOf(IllegalStateException.class);
         assertThat(seiten(A)).containsExactly("1:LEER:");
+    }
+
+    @Test
+    void trenntDokumenteUndSeitenAtomarNurImAktuellenMandanten() throws SQLException {
+        UUID dokumentA = UUID.randomUUID();
+        UUID dokumentB = UUID.randomUUID();
+        for (MandantCode mandant : List.of(A, B)) {
+            vorbereitenFuerTrennung(mandant, mandant.equals(A) ? dokumentA : dokumentB);
+        }
+
+        List<AnalysierteSeite> analysierteSeiten = List.of(
+                new AnalysierteSeite(1, AnalysierteSeite.Typ.INHALT, null, new BigDecimal("0.12")),
+                new AnalysierteSeite(2, AnalysierteSeite.Typ.INHALT, null, new BigDecimal("0.08")),
+                new AnalysierteSeite(3, AnalysierteSeite.Typ.LEER, null, new BigDecimal("0.000001")));
+        StapelTrenner.Ergebnis ergebnis = StapelTrenner.trennen(StapelTrenner.Profil.STAPEL, 3,
+                analysierteSeiten, java.util.Set.of());
+
+        assertThatThrownBy(() -> trennen(A, ergebnis, List.of(
+                new StapelTrennungSpeicher.Zuordnung(dokumentA, List.of(1)),
+                new StapelTrennungSpeicher.Zuordnung(UUID.randomUUID(), List.of(2)))))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(stapelStatus(A)).isEqualTo("ANALYSIERT");
+        assertThat(dokumentBereich(A, dokumentA)).isEqualTo("null:null:null");
+        assertThat(seitenDokument(A)).containsExactly("1:null", "2:null", "3:null");
+
+        trennen(A, ergebnis, List.of(new StapelTrennungSpeicher.Zuordnung(dokumentA, List.of(1, 2))));
+
+        assertThat(stapelStatus(A)).isEqualTo("GETRENNT");
+        assertThat(stapelStatus(B)).isEqualTo("ANALYSIERT");
+        assertThat(dokumentBereich(A, dokumentA)).isEqualTo(stapel + ":1:2");
+        assertThat(dokumentBereich(B, dokumentB)).isEqualTo("null:null:null");
+        assertThat(seitenDokument(A)).containsExactly("1:" + dokumentA, "2:" + dokumentA, "3:null");
+        assertThat(seitenDokument(B)).containsExactly("1:null", "2:null", "3:null");
+        assertThat(stapelMeldungen(A).replace(" ", ""))
+                .contains("\"code\":\"SEITE_KNAPP_LEER\",\"seite\":3");
+        assertThat(stapelMeldungen(B)).isEqualTo("[]");
+    }
+
+    private void vorbereitenFuerTrennung(MandantCode mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement status = verbindung.prepareStatement(
+                     "update " + mandant.schema() + ".stapel set status = 'ANALYSIERT' where id = ?");
+             PreparedStatement seite = verbindung.prepareStatement("""
+                     insert into %s.stapel_seite
+                         (stapel_id, nr, typ, tinte_anteil, tinte_anteil_genau, knapp_leer)
+                     values (?, ?, ?, ?, ?, ?)
+                     """.formatted(mandant.schema()));
+             PreparedStatement dokumentInsert = verbindung.prepareStatement("""
+                     insert into %s.dokument (id, quelle, erstellt_von, status)
+                     values (?, 'SCAN', 'scan-test', 'NEU')
+                     """.formatted(mandant.schema()))) {
+            status.setObject(1, stapel);
+            status.executeUpdate();
+            List<AnalysierteSeite> seiten = List.of(
+                    new AnalysierteSeite(1, AnalysierteSeite.Typ.INHALT, null, new BigDecimal("0.12")),
+                    new AnalysierteSeite(2, AnalysierteSeite.Typ.INHALT, null, new BigDecimal("0.08")),
+                    new AnalysierteSeite(3, AnalysierteSeite.Typ.LEER, null, new BigDecimal("0.000001")));
+            for (AnalysierteSeite analysierte : seiten) {
+                seite.setObject(1, stapel);
+                seite.setInt(2, analysierte.nummer());
+                seite.setString(3, analysierte.typ().name());
+                seite.setBigDecimal(4, analysierte.tintenanteil());
+                seite.setBigDecimal(5, analysierte.tintenanteil());
+                seite.setBoolean(6, analysierte.knappLeer());
+                seite.executeUpdate();
+            }
+            dokumentInsert.setObject(1, dokument);
+            dokumentInsert.executeUpdate();
+        }
+    }
+
+    private void trennen(MandantCode mandant, StapelTrenner.Ergebnis ergebnis,
+                         List<StapelTrennungSpeicher.Zuordnung> zuordnungen) {
+        try {
+            CompletableFuture.runAsync(() -> kontext.mit(mandant, () -> trennungSpeicher.getrennt(stapel,
+                    ergebnis, zuordnungen, List.of(new StapelTrennungSpeicher.Meldung("SEITE_KNAPP_LEER", 3)))),
+                    worker).get(1, TimeUnit.MINUTES);
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException fehler ? fehler : new IllegalStateException(e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (TimeoutException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private String stapelStatus(MandantCode mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select status from " + mandant.schema() + ".stapel where id = ?")) {
+            abfrage.setObject(1, stapel);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getString(1);
+            }
+        }
+    }
+
+    private String dokumentBereich(MandantCode mandant, UUID dokument) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select stapel_id, stapel_von, stapel_bis from " + mandant.schema() + ".dokument where id = ?")) {
+            abfrage.setObject(1, dokument);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getString(1) + ":" + ergebnis.getString(2) + ":" + ergebnis.getString(3);
+            }
+        }
+    }
+
+    private List<String> seitenDokument(MandantCode mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select nr, dokument_id from " + mandant.schema()
+                             + ".stapel_seite where stapel_id = ? order by nr")) {
+            abfrage.setObject(1, stapel);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                var zeilen = new java.util.ArrayList<String>();
+                while (ergebnis.next()) {
+                    zeilen.add(ergebnis.getInt(1) + ":" + ergebnis.getString(2));
+                }
+                return List.copyOf(zeilen);
+            }
+        }
+    }
+
+    private String stapelMeldungen(MandantCode mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select meldungen::text from " + mandant.schema() + ".stapel where id = ?")) {
+            abfrage.setObject(1, stapel);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getString(1);
+            }
+        }
     }
 
     private void speichern(MandantCode mandant, List<AnalysierteSeite> seiten) {

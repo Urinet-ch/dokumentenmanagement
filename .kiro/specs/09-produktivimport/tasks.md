@@ -148,12 +148,12 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 3.1, 4.1, 4.2_
   - _Abhängig von: 28.5_
 
-- [ ] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend]
-  - `StapelTrenner` als reine Funktion mit mindestens 15 tabellengetriebenen Fällen (design.md, Abschnitt 3).
-  - Der reine Trenner liegt als Teilumsetzung in #813; Dokumenterzeugung und Rundlauf bleiben offen.
+- [x] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend] – umgesetzt in #813.
+  - `StapelTrenner` als reine Funktion mit 21 tabellengetriebenen Fällen (design.md, Abschnitt 3).
   - `StapelDokumentErzeuger`: `importPage` verlustfrei, Erfassung über `DokumentErfassen.imKontextErfassen` mit
     Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze 50 MB je Auszug.
-  - Rundlauftest mit Trennblättern aus 27.5 (synthetischer Stapel, gedrehte Seiten, Swiss-QR-Seite).
+  - Rundlauftest mit synthetischem Stapel, gedrehten Seiten, Swiss-QR-Seite und knapp leerer Rückseite; zusätzlich
+    Abbruch-, Auszugsgrenzen- und Stapelprotokolltests.
   - _Anforderungen: 2.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3, 4.4, 4.5, 6.4_
   - _Abhängig von: 27.5, 28.7_
 
