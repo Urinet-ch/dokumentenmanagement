@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -191,14 +193,16 @@ class BrowserBackendTest {
             if (auftrag.nutzlast().uuid(ExportJahrHandler.EXPORT_ID).filter(exportId::equals).isEmpty()) {
                 throw new IllegalStateException("Ein anderer Exportauftrag wurde geholt");
             }
-            mandanten.mit(auftrag.mandant(), () -> {
-                try {
-                    export.ausfuehren(auftrag);
-                } catch (Exception e) {
-                    throw new IllegalStateException("Exportauftrag fehlgeschlagen", e);
-                }
-            });
-        } catch (RuntimeException e) {
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> mandanten.mit(auftrag.mandant(), () -> {
+                    try {
+                        export.ausfuehren(auftrag);
+                    } catch (Exception e) {
+                        throw new IllegalStateException("Exportauftrag fehlgeschlagen", e);
+                    }
+                })).get(30, TimeUnit.SECONDS);
+            }
+        } catch (Exception e) {
             if (!auftraege.freigeben(auftrag)) {
                 e.addSuppressed(new IllegalStateException("Exportauftrag nicht freigegeben"));
             }
