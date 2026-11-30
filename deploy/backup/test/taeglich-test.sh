@@ -848,6 +848,7 @@ for punkt in manifest-written manifest-published fertig-written fertig-published
   sigkill_test "$punkt"
 done
 export MOCK_KILL_AT=
+export ARCHIV_SICHERUNGSVERZEICHNIS="$temp/kette"
 # Letzter vollständiger Lauf (mit FERTIG) im Sicherungsverzeichnis.
 neuester_lauf() {
   find "$ARCHIV_SICHERUNGSVERZEICHNIS/laeufe" -mindepth 1 -maxdepth 1 -type d -name 'lauf-*' -exec test -e '{}/FERTIG' ';' -print \

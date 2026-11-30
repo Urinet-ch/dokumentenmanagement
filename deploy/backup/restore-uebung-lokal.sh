@@ -7,7 +7,8 @@ backend="$repo_root/backend"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
 mandanten=(urinet vhf-gsk)
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-restore.XXXXXX")
-chmod 700 "$temp"
+chmod 711 "$temp"
+mkdir -p "$temp/probe-sammlung" "$temp/realm-import"
 suffix=$(printf '%s' "${temp##*.}" | tr '[:upper:]' '[:lower:]')
 project="archiv-restore-$$-$suffix"
 oidc_client="$project"
@@ -113,7 +114,6 @@ kc_restore_port=$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0
 kc_restore_base_url="http://127.0.0.1:$kc_restore_port"
 export ARCHIV_RESTORE_KC_PORT="$kc_restore_port"
 export ARCHIV_RESTORE_KC_BASE_URL="$kc_restore_base_url"
-compose config --quiet || fehler "Restore-Compose-Konfiguration ist ungültig."
 images=$(erwartete_images | LC_ALL=C sort -u) || fehler "Test-Images konnten nicht ermittelt werden."
 [[ -n $images ]] || fehler "Test-Images konnten nicht ermittelt werden."
 while IFS= read -r image; do
@@ -154,13 +154,17 @@ jq -e '.clientId and .enabled and .serviceAccountsEnabled and (.secret | length 
 printf '{}' > "$temp/secrets/restore_oidc_service_account.json"
 printf '%s' archiv-dev > "$temp/secrets/s3_app_zugang_id"
 printf '%s' archiv-dev-zugang > "$temp/secrets/s3_app_zugang_geheimnis"
+cp -- "$temp/secrets/s3_app_zugang_id" "$temp/secrets/s3_probe_zugang_id"
+cp -- "$temp/secrets/s3_app_zugang_geheimnis" "$temp/secrets/s3_probe_zugang_geheimnis"
 printf '%s' archiv-dev > "$temp/secrets/zugang_id"
 printf '%s' archiv-dev-zugang > "$temp/secrets/zugang_geheimnis"
 printf '%s' synthetischer-test-token > "$temp/secrets/infomaniak_ai_token"
 printf '%s' '${archiv_db_app}' > "$temp/secrets/quarkus.datasource.password"
 printf '%s' '${archiv_db_owner}' > "$temp/secrets/quarkus.liquibase.password"
 openssl genpkey -algorithm Ed25519 -out "$temp/secrets/archiv_manifest_key" >/dev/null 2>&1
+openssl pkey -in "$temp/secrets/archiv_manifest_key" -pubout -out "$temp/secrets/manifest-public.pem" >/dev/null 2>&1
 chmod 444 "$temp"/secrets/*
+compose config --quiet || fehler "Restore-Compose-Konfiguration ist ungültig."
 
 age-keygen -o "$temp/sicherung.agekey" >/dev/null 2>&1
 age-keygen -o "$temp/probe.agekey" >/dev/null 2>&1
@@ -180,7 +184,7 @@ fi
 
 baue_maven() {
   local start=$SECONDS
-  if (cd "$backend" && mvn -ntp -Dquarkus.http.test-port=0 \
+  if (cd "$backend" && mvn -o -ntp -Dquarkus.http.test-port=0 \
     "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi" -DskipTests package) >"$temp/package.log" 2>&1; then
     bericht OK "Quarkus-Artefakt bauen" "$((SECONDS - start))"
   else
@@ -345,6 +349,7 @@ test_maven() {
   local phase=$1 stufe=$2 praefix=$3 datenbank=$4
   local start=$SECONDS
   local args=(
+    -o
     -ntp
     -Dtest=SicherungPaketRoundtripTest
     -Dquarkus.http.test-port=0
@@ -355,6 +360,8 @@ test_maven() {
     "-Darchiv.restore.bucket-praefix=$praefix"
     "-Darchiv.restore.state=$temp/zustand.properties"
     "-Darchiv.restore.verzeichnis=$temp/entschluesselt"
+    "-Darchiv.restore.manifest.key-file=$temp/secrets/archiv_manifest_key"
+    "-Darchiv.restore.manifest.public-file=$temp/secrets/manifest-public.pem"
     "-Dsmallrye.config.source.file.locations=$temp/secrets"
     "-Dquarkus.datasource.jdbc.url=jdbc:postgresql://127.0.0.1:$db_port/$datenbank"
     "-Dquarkus.datasource.username=archiv_app"
@@ -362,7 +369,7 @@ test_maven() {
     "-Dquarkus.s3.endpoint-override=http://127.0.0.1:$minio_port"
     "-Dquarkus.s3.aws.region=us-east-1"
   )
-  if [[ $phase == ziel ]]; then
+  if [[ $phase == ziel || $phase == probe ]]; then
     args+=(
       "-Darchiv.restore.oidc-url=$kc_restore_base_url/realms/urinet-archiv"
       "-Darchiv.restore.oidc-client=$oidc_client"
@@ -370,7 +377,9 @@ test_maven() {
     )
   fi
   if (cd "$backend" && mvn "${args[@]}" test) >"$temp/$phase-test.log" 2>&1; then
-    if [[ $phase == ziel ]]; then
+    if [[ $phase == probe-buckets ]]; then
+      bericht OK "Leere Probe-Buckets mit Object Lock und Versionierung vorbereiten" "$((SECONDS - start))"
+    elif [[ $phase == ziel || $phase == probe ]]; then
       bericht OK "Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen" "$((SECONDS - start))"
     else
       bericht OK "Echter Sicherungs-Roundtrip: Phase $phase" "$((SECONDS - start))"
@@ -379,7 +388,7 @@ test_maven() {
     local status=$?
     bericht FEHLER "Sicherungs-Roundtrip Phase $phase (Exit $status)" "$((SECONDS - start))"
     grep -E 'Tests run:|BUILD FAILURE|\[ERROR\]' "$temp/$phase-test.log" | tail -n 12 >&2 || true
-    if [[ $phase == ziel ]]; then
+    if [[ $phase == ziel || $phase == probe ]]; then
       compose logs --no-color --tail 60 kc_restore >&2 || true
     fi
     exit 3
@@ -404,6 +413,53 @@ pruefe_schema() {
     || fehler "Schema für Mandant $mandant konnte nach der Wiederherstellung nicht geprüft werden."
   [[ $relation == "$schema.dokument" ]] \
     || fehler "Wiederhergestelltes Schema für Mandant $mandant fehlt."
+}
+
+probe_sammlung_vollstaendig() {
+  local erwartete vorhanden
+  erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
+  vorhanden=$(find "$temp/probe-sammlung" -mindepth 1 -maxdepth 1 -type f \
+    ! -name RESTORE-INDEX.tsv -exec basename {} \; | LC_ALL=C sort)
+  [[ -s $temp/probe-sammlung/RESTORE-INDEX.tsv && $erwartete == "$vorhanden" ]]
+}
+
+simuliere_probe_gate() {
+  local format lauf_id hash dateiname zeilen=0 erwartete quellen
+  [[ -s $lauf/LAUF-MANIFEST ]] || fehler "Lauf-Manifest fehlt."
+  IFS=$'\t' read -r format lauf_id < "$lauf/LAUF-MANIFEST"
+  [[ $format == urinet-probe-lauf-v1 && $lauf_id == lauf-* ]] || fehler "Lauf-Manifest hat ein ungültiges Format."
+  erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
+  quellen=$(awk '{print $1}' "$lauf/SHA256SUMS" | LC_ALL=C sort)
+  [[ -n $erwartete && $erwartete == "$quellen" ]] \
+    || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind nicht vollständig deckungsgleich."
+
+  chmod 755 "$temp/probe-sammlung"
+  : > "$temp/probe-sammlung/RESTORE-INDEX.tsv"
+  while IFS=$'\t' read -r art mandant position hash extra; do
+    [[ -n $art && -n $mandant && -n $position && -z ${extra:-} \
+      && $hash =~ ^[0-9a-f]{64}$ ]] || fehler "Lauf-Manifest enthält eine ungültige Artefaktzeile."
+    dateiname=$(awk -v erwartet="$hash" '$1 == erwartet {sub(/^\*/, "", $2); print $2}' "$lauf/SHA256SUMS")
+    [[ -n $dateiname && -s $lauf/$dateiname ]] || fehler "Verschlüsseltes Artefakt aus dem Manifest fehlt."
+    age --decrypt --identity "$temp/probe.agekey" \
+      --output "$temp/probe-sammlung/$hash" "$lauf/$dateiname"
+    chmod 444 "$temp/probe-sammlung/$hash"
+    printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$hash" \
+      >> "$temp/probe-sammlung/RESTORE-INDEX.tsv"
+    ((zeilen += 1))
+  done < <(awk 'NR > 1' "$lauf/LAUF-MANIFEST")
+  chmod 444 "$temp/probe-sammlung/RESTORE-INDEX.tsv"
+  [[ $zeilen -eq $(awk 'END {print NR - 1}' "$lauf/LAUF-MANIFEST") ]] \
+    || fehler "Gate-Simulation hat nicht alle Manifest-Artefakte gesammelt."
+  probe_sammlung_vollstaendig || fehler "Gate-Simulation hat keine vollständige Artefaktsammlung erzeugt."
+  bericht OK "Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben" 0
+}
+
+probe_gate_start() {
+  if ! probe_sammlung_vollstaendig; then
+    return 2
+  fi
+  printf 'aufgerufen\n' > "$temp/restore-gestartet"
+  compose run --rm restore
 }
 
 start_dienste db minio kc
@@ -488,12 +544,19 @@ openssl pkey -in "$temp/entschluesselt/manifest.key" -noout >/dev/null 2>&1 \
   || fehler "Wiederhergestellter Manifest-Schlüssel ist ungültig."
 bericht OK "Alle Sicherungsartefakte mit beiden Wegwerf-Schlüsseln entschlüsseln" 0
 
+compose stop --timeout 20 api kc >/dev/null \
+  || fehler "Quell-Anwendung und Quell-Keycloak konnten nach der Sicherung nicht angehalten werden."
+
 compose exec -T db createdb --username=postgres --owner=archiv_owner archiv_restore \
   || fehler "Leere Ziel-Datenbank konnte nicht angelegt werden."
-if compose exec -T db pg_restore --no-password --username=postgres --dbname=archiv_restore \
-  --exit-on-error --single-transaction < "$temp/entschluesselt/archiv.dump" \
+compose exec -T db psql --no-psqlrc --username=postgres --dbname=archiv_restore \
+  --command 'create extension if not exists vector; create extension if not exists pg_trgm;' \
+  || fehler "Erweiterungen der Archiv-Datenbank konnten nicht vorbereitet werden."
+if compose exec -T db pg_restore --no-password --username=archiv_owner --dbname=archiv_restore \
+  --exit-on-error --single-transaction --no-owner --no-comments \
+  < "$temp/entschluesselt/archiv.dump" \
   >"$temp/archiv-pg-restore.log" 2>&1; then
-  bericht OK "Archiv-Datenbankdump in neue Datenbank einspielen" 0
+  bericht OK "Archiv-Datenbankdump ohne Superuser einspielen" 0
 else
   tail -n 12 "$temp/archiv-pg-restore.log" >&2 || true
   fehler "Archiv-Datenbankdump konnte nicht eingespielt werden."
@@ -504,14 +567,22 @@ done
 
 compose exec -T db createdb --username=postgres --owner=keycloak keycloak_restore \
   || fehler "Leere Keycloak-Ziel-Datenbank konnte nicht angelegt werden."
-if compose exec -T db pg_restore --no-password --username=postgres --dbname=keycloak_restore \
-  --exit-on-error --single-transaction < "$temp/entschluesselt/keycloak.dump" \
+if compose exec -T db pg_restore --no-password --username=keycloak --dbname=keycloak_restore \
+  --exit-on-error --single-transaction --no-owner --no-acl --no-comments \
+  < "$temp/entschluesselt/keycloak.dump" \
   >"$temp/keycloak-pg-restore.log" 2>&1; then
-  bericht OK "Keycloak-Datenbankdump in neue Datenbank einspielen" 0
+  bericht OK "Keycloak-Datenbankdump ohne Superuser einspielen" 0
 else
   tail -n 12 "$temp/keycloak-pg-restore.log" >&2 || true
   fehler "Keycloak-Datenbankdump konnte nicht eingespielt werden."
 fi
+
+mkdir -p "$temp/realm-import"
+tar -xf "$temp/entschluesselt/keycloak-realm.tar" -C "$temp/realm-import" --strip-components=1 \
+  || fehler "Keycloak-Realm-Export konnte nicht für den Import vorbereitet werden."
+compose run --rm realm_import \
+  || fehler "Keycloak-Realm konnte in der wiederhergestellten Datenbank nicht importiert werden."
+bericht OK "Keycloak-Realm in der wiederhergestellten Datenbank importieren" 0
 
 start_dienste kc_restore
 [[ $(dienstport kc_restore 8080) == "$kc_restore_port" ]] \
@@ -519,6 +590,28 @@ start_dienste kc_restore
 warte_intern kc_restore 9000 /health/ready "Wiederhergestelltes Keycloak bereit"
 warte_keycloak_realm
 
-test_maven ziel P urinet-archiv-p- archiv_restore
+test_maven probe-buckets P urinet-archiv-p- archiv_restore
+simuliere_probe_gate
+fehlender_hash=$(awk -F '\t' 'NR > 1 {print $4; exit}' "$lauf/LAUF-MANIFEST")
+mv -- "$temp/probe-sammlung/$fehlender_hash" "$temp/fehlendes-artefakt"
+if probe_gate_start >"$temp/probe-fehlt.log" 2>&1; then
+  fehler "Unvollständige Probe-Sammlung wurde nicht zurückgewiesen."
+fi
+[[ ! -e $temp/restore-gestartet ]] || fehler "Restore wurde trotz fehlendem Artefakt gestartet."
+mv -- "$temp/fehlendes-artefakt" "$temp/probe-sammlung/$fehlender_hash"
+probe_sammlung_vollstaendig || fehler "Probe-Sammlung konnte für den vollständigen Lauf nicht repariert werden."
+bericht OK "Fehlendes Artefakt vor dem Start von restore zurückweisen" 0
+
+start=$SECONDS
+if probe_gate_start >"$temp/probe-restore.log" 2>&1; then
+  bericht OK "compose run --rm restore und Prüflauf" "$((SECONDS - start))"
+else
+  status=$?
+  bericht FEHLER "compose run --rm restore (Exit $status)" "$((SECONDS - start))"
+  tail -n 20 "$temp/probe-restore.log" >&2 || true
+  exit 3
+fi
+
+test_maven probe P urinet-archiv-p- archiv_restore
 
 bericht OK "Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen" "$((SECONDS))"
