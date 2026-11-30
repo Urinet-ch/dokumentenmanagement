@@ -173,7 +173,8 @@ stateDiagram-v2
 
 Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubild aus; für QR-Codes nutzt sie
 `QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
-Die fachliche Einstufung verwendet die übergebene Schwelle und behandelt erkannte Trenn- und Deckblätter nie als leer.
+Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
+sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
 Produktive PDF-Rasterung mit durchgesetzter Zeit- und Speichergrenze, Mandanteneinstellung, Speicherung und
 Auftragsverdrahtung fehlen noch; der Port `SeitenAnalysePort` ist dafür vorgesehen.
 

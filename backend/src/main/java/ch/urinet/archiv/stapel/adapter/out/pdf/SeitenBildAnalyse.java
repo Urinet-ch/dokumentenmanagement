@@ -50,19 +50,25 @@ public final class SeitenBildAnalyse {
         }
         long pixel = (long) (rechts - links) * (unten - oben);
         BigDecimal anteil = BigDecimal.valueOf(dunkel).divide(BigDecimal.valueOf(pixel), 12, RoundingMode.HALF_UP);
-        return SeitenAnalyse.einstufen(nummer, trennblatt(bild).orElse(null), anteil, schwelle);
+        QrErgebnis qr = trennblatt(bild);
+        return SeitenAnalyse.einstufen(nummer, qr.code().orElse(null), qr.erkannt(), anteil, schwelle);
     }
 
-    private static Optional<TrennblattCode> trennblatt(BufferedImage bild) {
+    private record QrErgebnis(boolean erkannt, Optional<TrennblattCode> code) {
+    }
+
+    private static QrErgebnis trennblatt(BufferedImage bild) {
         LuminanceSource quelle = new BufferedImageLuminanceSource(bild);
+        boolean erkannt = false;
         for (LuminanceSource variante : List.of(quelle, quelle.invert())) {
             for (BinaryBitmap bitmap : List.of(new BinaryBitmap(new HybridBinarizer(variante)),
                     new BinaryBitmap(new GlobalHistogramBinarizer(variante)))) {
                 try {
                     for (Result ergebnis : new QRCodeMultiReader().decodeMultiple(bitmap, HINWEISE)) {
+                        erkannt = true;
                         Optional<TrennblattCode> code = TrennblattCode.lesen(ergebnis.getText());
                         if (code.isPresent()) {
-                            return code;
+                            return new QrErgebnis(true, code);
                         }
                     }
                 } catch (NotFoundException e) {
@@ -70,6 +76,6 @@ public final class SeitenBildAnalyse {
                 }
             }
         }
-        return Optional.empty();
+        return new QrErgebnis(erkannt, Optional.empty());
     }
 }

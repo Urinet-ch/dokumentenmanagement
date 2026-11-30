@@ -91,6 +91,7 @@ class SeitenBildAnalyseTest {
                 for (int x = 0; x < 100; x++) {
                     fotoflaeche.getRaster().setSample(x, y, 0, (x * 37 + y * 73) % 192);
                 }
+
             }
             try (PDPageContentStream inhalt = new PDPageContentStream(dokument, foto)) {
                 inhalt.drawImage(LosslessFactory.createFromImage(dokument, fotoflaeche), 250, 400, 75, 75);
@@ -116,5 +117,26 @@ class SeitenBildAnalyseTest {
             assertThat(SeitenBildAnalyse.analysieren(3, renderer.renderImageWithDPI(2, 150, ImageType.GRAY), SCHWELLE)
                     .typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
         }
+    }
+
+    @Test
+    void kleinerSwissQrUnterDerLeerschwelleBleibtInhalt() throws Exception {
+        var matrix = new QRCodeWriter().encode("SPC\n0200\n1\nCH4431999123000889012",
+                BarcodeFormat.QR_CODE, 90, 90);
+        BufferedImage bild = new BufferedImage(1200, 1600, BufferedImage.TYPE_BYTE_GRAY);
+        var raster = bild.getRaster();
+        for (int y = 0; y < bild.getHeight(); y++) {
+            for (int x = 0; x < bild.getWidth(); x++) {
+                raster.setSample(x, y, 0, 255);
+            }
+        }
+        for (int y = 0; y < matrix.getHeight(); y++) {
+            for (int x = 0; x < matrix.getWidth(); x++) {
+                raster.setSample(8 + x, 8 + y, 0, matrix.get(x, y) ? 0 : 255);
+            }
+        }
+        var seite = SeitenBildAnalyse.analysieren(1, bild, SCHWELLE);
+        assertThat(seite.tintenanteil()).isLessThan(SCHWELLE);
+        assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
     }
 }
