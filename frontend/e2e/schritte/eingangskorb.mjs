@@ -179,7 +179,10 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis barrieref
     await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
     for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
       await this.seite.emulateMedia({ colorScheme: farbschema });
-      if (!(await blase.isVisible())) await info.click();
+      if (!(await blase.isVisible())) {
+        await feld.focus();
+        await info.focus();
+      }
       assert.equal(await blase.isVisible(), true);
       const befunde = await this.seite.evaluate(async () =>
         (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
