@@ -167,8 +167,8 @@ stateDiagram-v2
 
 **`SeitenAnalyse`** (Auftrag `STAPEL_ANALYSE`, Domain ohne I/O, Adapter mit PDFBox und ZXing):
 - PDF aus S3 in eine Temp-Datei, je Seite `PDFRenderer.renderImageWithDPI(i, 150, ImageType.GRAY)`, Bild nach der Seite freigeben (Requirement 2.9).
-- QR: ZXing `QRCodeReader` mit `TRY_HARDER` und `POSSIBLE_FORMATS=QR_CODE`, zweiter Versuch invertiert; nur Inhalte mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` zählen (Swiss QR bleibt Inhalt, 3.1). Der bestehende `ZxingQrLeser` (Swiss QR) bleibt unverändert; beide teilen nur die Bibliothek.
-- Leer: Rand je 5 % abschneiden, Anteil der Pixel mit Grauwert unter 160; unter dem Schwellwert des Mandanten → `LEER`. Seiten mit QR sind nie `LEER`.
+- QR: ZXing `QRCodeReader` mit `TRY_HARDER` und `POSSIBLE_FORMATS=QR_CODE`, zweiter Versuch invertiert. Nur Inhalte mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` werden als Trenn- oder Deckblatt eingestuft; andere erkannte QR-Codes (einschliesslich Swiss QR) bleiben Inhalt (3.1). Der bestehende `ZxingQrLeser` (Swiss QR) bleibt unverändert; beide teilen nur die Bibliothek.
+- Leer: Rand je 5 % abschneiden, Anteil der Pixel mit Grauwert unter 160; unter dem Schwellwert des Mandanten → `LEER`. Seiten mit einem erkannten QR-Code sind nie `LEER`.
 - Ergebnis je Seite in `stapel_seite` (Typ, QR-Inhalt, Tintenanteil).
 
 Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubild aus; für QR-Codes nutzt sie
@@ -188,6 +188,8 @@ Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je geraste
 Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
 Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
 Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
+`features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
+Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```
