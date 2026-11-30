@@ -28,7 +28,13 @@ import java.util.UUID;
 public class PanacheDublettenRepository implements DublettenRepository {
 
     private static final String DOKUMENT_SQL = """
-            select d.id, d.art, f.belegnummer, d.partner_id, d.datum, f.betrag, f.waehrung, d.quelle,
+            select d.id,
+                   coalesce(d.art, case when d.bestaetigt is null then d.ki_vorschlag ->> 'art' end),
+                   coalesce(f.belegnummer, case when d.bestaetigt is null then d.ki_vorschlag ->> 'belegnummer' end),
+                   d.partner_id,
+                   coalesce(d.datum, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'datum')::date end),
+                   coalesce(f.betrag, case when d.bestaetigt is null then (d.ki_vorschlag ->> 'betrag')::numeric end),
+                   coalesce(f.waehrung, case when d.bestaetigt is null then d.ki_vorschlag ->> 'waehrung' end), d.quelle,
                    d.volltext, d.text_simhash, d.status, d.version, d.hauptfassung
             from dokument d left join dokument_finanz f on f.dokument_id = d.id
             """;
@@ -62,7 +68,8 @@ public class PanacheDublettenRepository implements DublettenRepository {
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = em().createNativeQuery(DOKUMENT_SQL + """
                 where d.id <> :id and d.status in ('EINGANGSKORB','ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT')
-                  and ((cast(:art as text) is not null and d.art = cast(:art as text))
+                  and ((cast(:art as text) is not null
+                        and coalesce(d.art, case when d.bestaetigt is null then d.ki_vorschlag ->> 'art' end) = cast(:art as text))
                     or (cast(:partner as uuid) is not null and d.partner_id = cast(:partner as uuid)))
                 """)
                 .setParameter("id", dokumentId).setParameter("art", d.art()).setParameter("partner", d.partnerId())
@@ -149,6 +156,15 @@ public class PanacheDublettenRepository implements DublettenRepository {
                         select count(*) from dublette where status = 'OFFEN' and stufe = 'SICHER'
                           and (dokument_id = :id or kandidat_id = :id)
                         """).setParameter("id", dokumentId).getSingleResult()).longValue() > 0;
+    }
+
+    @Override
+    public boolean pruefungAusstehend(UUID dokumentId, String mandant) {
+        return (boolean) em().createNativeQuery("""
+                select exists(select 1 from public.auftrag
+                    where mandant = :mandant and typ = 'DUBLETTEN_PRUEFUNG'
+                      and nutzlast ->> 'dokumentId' = :id and status <> 'FERTIG')
+                """).setParameter("mandant", mandant).setParameter("id", dokumentId.toString()).getSingleResult();
     }
 
     @Override

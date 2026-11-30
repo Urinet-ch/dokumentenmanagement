@@ -35,12 +35,13 @@ public interface ExportBelege {
     }
 
     /**
-     * Ein Dokument im Status {@code ARCHIVIERT} mit seinen Dateien für den Export: die PDF/A-Fassung, bei
-     * {@code pdfa_fehlt} (Spec 01, Req 5.9) die aktiven Originale in ihrer Reihenfolge.
+     * Ein archiviertes Dokument mit seinen Dateien: die PDF/A-Fassung, bei {@code pdfa_fehlt} die aktiven Originale.
+     * Eine Nebenfassung wird unter {@code beilageZu} abgelegt; ohne sichtbare archivierte Hauptfassung ist der
+     * Verweis {@code null}.
      */
     record Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
                  String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien,
-                 List<Beilage> beilagen) {
+                 List<Beilage> beilagen, boolean hauptfassung, UUID beilageZu) {
 
         public Beleg {
             Objects.requireNonNull(id, "id");
@@ -54,6 +55,13 @@ public interface ExportBelege {
             this(id, art, datum, eingang, archiviert, partner, belegnummer, richtung, betrag, waehrung, dateien,
                     List.of());
         }
+
+        public Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
+                     String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien,
+                     List<Beilage> beilagen) {
+            this(id, art, datum, eingang, archiviert, partner, belegnummer, richtung, betrag, waehrung, dateien,
+                    beilagen, true, null);
+        }
     }
 
     /**
@@ -63,7 +71,7 @@ public interface ExportBelege {
     record Manifestdatei(LocalDate datum, String endung, String schluessel, String versionId, String sha256) {
     }
 
-    /** Höchstens {@code anzahl} Belege des Geschäftsjahres nach ID geordnet, nach {@code nach}. */
+    /** Höchstens {@code anzahl} archivierte Dokumente des Geschäftsjahres nach ID geordnet, nach {@code nach}. */
     List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl);
 
     /** Alle Dateien der Manifeste mit Datum von {@code von} bis {@code bis} (beide inklusive), nach Datum. */

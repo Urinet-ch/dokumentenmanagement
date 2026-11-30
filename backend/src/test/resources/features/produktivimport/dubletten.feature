@@ -17,3 +17,17 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Und verweigert das Archiv die Bestätigung mit DUBLETTE_OFFEN
     Wenn der Inhaber den Hauptfassungswechsel entscheidet
     Dann sind die Hauptfassungen und Metadatenversionen korrekt gespeichert
+
+  @req-11.1 @req-11.2 @req-11.10
+  Szenario: KI-Vorschläge werden verglichen und ein verzögerter Vergleich sperrt die Bestätigung
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei synthetische Belege denselben KI-Vorschlag erhalten und der Vergleich verzögert wird
+    Dann erkennt das Archiv den archivierten und den unbestätigten Beleg als sichere Dubletten
+
+  @req-11.1 @req-11.2
+  Szenario: Betrag und Datum aus zwei KI-Vorschlägen ergeben eine wahrscheinliche Dublette
+    Angenommen die Verarbeitung ist bereit
+    Und das Sprachmodell ist bereit
+    Wenn zwei synthetische Belege mit gleichem Partner und unterschiedlichen Nummern KI-Vorschläge erhalten
+    Dann erkennt das Archiv die unbestätigten Belege als wahrscheinliche Dubletten
