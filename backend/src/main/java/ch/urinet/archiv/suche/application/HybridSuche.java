@@ -140,24 +140,30 @@ public class HybridSuche {
         List<Abschnitttreffer> abschnitte = transaktion.ausfuehren(
                 () -> vektor.naechste(frage.get(), anfrage, regel, VEKTOR));
         Map<UUID, Suchtreffer> ausVolltext = volltextTreffer.stream()
-                .collect(Collectors.toMap(Suchtreffer::id, Function.identity(), (a, b) -> a, LinkedHashMap::new));
+                .collect(Collectors.toMap(Suchtreffer::familie, Function.identity(), (a, b) -> a, LinkedHashMap::new));
         Map<UUID, Abschnitttreffer> ausVektor = abschnitte.stream()
-                .collect(Collectors.toMap(Abschnitttreffer::dokumentId, Function.identity(), (a, b) -> a,
+                .collect(Collectors.toMap(Abschnitttreffer::familie, Function.identity(), (a, b) -> a,
                         LinkedHashMap::new));
         // exakte Belegnummer (Req 14.7) zuerst wie im Volltext, ohne Reranker
         Set<UUID> belegnummern = volltextTreffer.stream()
-                .filter(t -> anfrage.begriff().equals(t.belegnummer())).map(Suchtreffer::id)
+                .filter(t -> anfrage.begriff().equals(t.belegnummer())).map(Suchtreffer::familie)
                 .collect(Collectors.toCollection(LinkedHashSet::new));
         List<UUID> kandidaten = Rrf.auswahl(Rrf.ordnen(List.copyOf(ausVolltext.keySet()),
                 List.copyOf(ausVektor.keySet())), belegnummern, RERANKER);
 
-        List<UUID> nurVolltext = kandidaten.stream().filter(id -> !ausVektor.containsKey(id)).toList();
+        List<UUID> nurVolltext = kandidaten.stream().filter(ausVolltext::containsKey)
+                .filter(id -> !ausVektor.containsKey(id)
+                        || !ausVektor.get(id).dokumentId().equals(ausVolltext.get(id).id()))
+                .map(id -> ausVolltext.get(id).id()).toList();
         Map<UUID, String> volltextTexte = nurVolltext.isEmpty() ? Map.of()
                 : transaktion.ausfuehren(() -> vektor.texte(nurVolltext, anfrage, regel, TEXT_ZEICHEN));
         List<UUID> gesendet = new ArrayList<>();
         List<String> texte = new ArrayList<>();
         for (UUID id : kandidaten) {
-            String text = ausVektor.containsKey(id) ? ausVektor.get(id).text() : volltextTexte.get(id);
+            Suchtreffer dokument = ausVolltext.get(id);
+            Abschnitttreffer abschnitt = ausVektor.get(id);
+            String text = abschnitt != null && (dokument == null || abschnitt.dokumentId().equals(dokument.id()))
+                    ? abschnitt.text() : volltextTexte.get(dokument.id());
             if (text != null) {
                 gesendet.add(id);
                 texte.add(text);
@@ -184,7 +190,7 @@ public class HybridSuche {
                         .map(ausVektor::get).toList();
                 if (!nachladen.isEmpty()) {
                     transaktion.ausfuehren(() -> vektor.details(nachladen, anfrage, regel, mitDateiname))
-                            .forEach(t -> details.put(t.id(), t));
+                            .forEach(t -> details.put(t.familie(), t));
                 }
                 Map<UUID, LocalDate> daten = new HashMap<>();
                 rerankerIds.forEach(id -> {
@@ -204,14 +210,15 @@ public class HybridSuche {
                 .map(ausVektor::get).toList();
         if (!nachladen.isEmpty()) {
             transaktion.ausfuehren(() -> vektor.details(nachladen, anfrage, regel, mitDateiname))
-                    .forEach(t -> details.put(t.id(), t));
+                    .forEach(t -> details.put(t.familie(), t));
         }
         List<Hybridtreffer> ergebnis = new ArrayList<>();
         for (UUID id : beste) {
             Suchtreffer t = ausVolltext.containsKey(id) ? ausVolltext.get(id) : details.get(id);
             if (t != null) {
                 Abschnitttreffer abschnitt = ausVektor.get(id);
-                ergebnis.add(new Hybridtreffer(t, abschnitt == null ? null : abschnitt.fundstelle(),
+                ergebnis.add(new Hybridtreffer(t, abschnitt == null || !abschnitt.dokumentId().equals(t.id())
+                        ? null : abschnitt.fundstelle(),
                         relevanzen.get(id)));
             }
         }

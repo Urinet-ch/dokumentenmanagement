@@ -28,10 +28,10 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Inhalt eines Jahresexports aus {@code m_<code>} (Spec 02, Req 7.1): Dokumente im Status {@code ARCHIVIERT} mit
- * {@code geschaeftsjahr}, ihre PDF/A-Fassung oder bei {@code pdfa_fehlt} (bzw. ohne PDF/A) die aktiven Originale, sowie
- * die Dateien der Tages-Manifeste. Nur Dateien unter {@code archiv/} bzw. {@code manifest/} mit Versions-ID; jede
- * Anweisung mit eigener Zeitgrenze.
+ * Inhalt eines Jahresexports aus {@code m_<code>} (Spec 02, Req 7.1): archivierte Dokumente des Geschäftsjahres mit
+ * PDF/A oder aktiven Originalen sowie die Dateien der Tages-Manifeste. Nebenfassungen ohne eigenes Geschäftsjahr
+ * folgen einer bestätigten archivierten Hauptfassung; andere folgen ihrem eigenen Jahr. Nur Dateien unter
+ * {@code archiv/} bzw. {@code manifest/} mit Versions-ID; jede Anweisung mit eigener Zeitgrenze.
  */
 @ApplicationScoped
 public class JdbcExportBelege implements ExportBelege {
@@ -52,11 +52,8 @@ public class JdbcExportBelege implements ExportBelege {
 
     private record Kopf(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
                         String belegnummer, String richtung, BigDecimal betrag, String waehrung,
-                        boolean pdfaFehlt, String pdfa, String pdfaVersion, String pdfaSha256) {
-    }
-
-    private record BeilageKopf(UUID hauptId, UUID id, Instant archiviert, boolean pdfaFehlt, String pdfa,
-                               String pdfaVersion, String pdfaSha256) {
+                        boolean pdfaFehlt, String pdfa, String pdfaVersion, String pdfaSha256,
+                        boolean hauptfassung, UUID beilageZu) {
     }
 
     @Override
@@ -65,37 +62,59 @@ public class JdbcExportBelege implements ExportBelege {
         try (Connection v = datenquelle.get().getConnection()) {
             List<Kopf> koepfe = new ArrayList<>();
             // UUID-Ordnung von PostgreSQL ist bytweise; dieselbe Ordnung nutzt «id > ?»
-            try (PreparedStatement p = v.prepareStatement("select d.id, d.art, d.datum, d.eingang, d.archiviert, "
-                    + "d.partner_name, f.belegnummer, f.richtung, f.betrag, f.waehrung, d.pdfa_fehlt, d.s3_pdfa, "
-                    + "d.s3_version_pdfa, d.sha256_pdfa from " + s + ".dokument d left join " + s
-                    + ".dokument_finanz f on f.dokument_id = d.id where d.hauptfassung = true "
-                    + "and d.status = 'ARCHIVIERT' "
-                    + "and d.geschaeftsjahr = ? and d.id > ? order by d.id limit ?")) {
+            String sql = """
+                    select d.id, d.art, d.datum, d.eingang, d.archiviert, d.partner_name, f.belegnummer,
+                        f.richtung, f.betrag, f.waehrung, d.pdfa_fehlt, d.s3_pdfa, d.s3_version_pdfa,
+                        d.sha256_pdfa, d.hauptfassung, h.id
+                    from %s.dokument d
+                    left join %s.dokument_finanz f on f.dokument_id = d.id
+                    left join lateral (
+                        with recursive familie(id) as (
+                            select d.id
+                            union
+                            select n.id
+                            from familie x
+                            join %s.dokument_beziehung b on b.von_id = x.id or b.zu_id = x.id
+                            join %s.dokument n on n.id = case when b.von_id = x.id then b.zu_id else b.von_id end
+                            where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
+                              and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
+                        )
+                        select n.id from familie x join %s.dokument n on n.id = x.id
+                        where n.hauptfassung and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
+                          and n.geschaeftsjahr = ?
+                        limit 1
+                    ) h on not d.hauptfassung
+                    where d.status = 'ARCHIVIERT'
+                      and (d.geschaeftsjahr = ? or (d.geschaeftsjahr is null and h.id is not null))
+                      and d.id > ?
+                    order by d.id limit ?
+                    """.formatted(s, s, s, s, s);
+            try (PreparedStatement p = v.prepareStatement(sql)) {
                 p.setQueryTimeout(JdbcExportRepository.ZEITGRENZE_S);
                 p.setInt(1, geschaeftsjahr);
-                p.setObject(2, nach.orElse(VOR_ALLEN), Types.OTHER);
-                p.setInt(3, anzahl);
+                p.setInt(2, geschaeftsjahr);
+                p.setObject(3, nach.orElse(VOR_ALLEN), Types.OTHER);
+                p.setInt(4, anzahl);
                 try (ResultSet z = p.executeQuery()) {
                     while (z.next()) {
                         koepfe.add(new Kopf(z.getObject(1, UUID.class), z.getString(2),
                                 z.getObject(3, LocalDate.class), zeit(z.getTimestamp(4)), zeit(z.getTimestamp(5)),
                                 z.getString(6), z.getString(7), z.getString(8), z.getBigDecimal(9), z.getString(10),
-                                z.getBoolean(11), z.getString(12), z.getString(13), z.getString(14)));
+                                z.getBoolean(11), z.getString(12), z.getString(13), z.getString(14),
+                                z.getBoolean(15), z.getObject(16, UUID.class)));
                     }
                 }
             }
-            List<UUID> hauptIds = koepfe.stream().map(Kopf::id).toList();
             Map<UUID, List<Datei>> originale = originale(v, s, koepfe.stream()
                     .filter(k -> k.pdfaFehlt() || k.pdfa() == null).map(Kopf::id).toList());
-            Map<UUID, List<Beilage>> beilagen = beilagen(v, s, hauptIds);
             List<Beleg> belege = new ArrayList<>();
             for (Kopf k : koepfe) {
                 List<Datei> dateien = !k.pdfaFehlt() && k.pdfa() != null
                         ? List.of(new Datei(k.pdfa(), version(k.pdfaVersion(), k.pdfa()), k.pdfaSha256(), "pdf"))
                         : originale.getOrDefault(k.id(), List.of());
                 belege.add(new Beleg(k.id(), k.art(), k.datum(), k.eingang(), k.archiviert(), k.partner(),
-                        k.belegnummer(), k.richtung(), k.betrag(), k.waehrung(), dateien,
-                        beilagen.getOrDefault(k.id(), List.of())));
+                        k.belegnummer(), k.richtung(), k.betrag(), k.waehrung(), dateien, List.of(),
+                        k.hauptfassung(), k.beilageZu()));
             }
             return belege;
         } catch (SQLException e) {
@@ -123,52 +142,6 @@ public class JdbcExportBelege implements ExportBelege {
             }
         }
         return dateien;
-    }
-
-    private static Map<UUID, List<Beilage>> beilagen(Connection v, String s, List<UUID> hauptIds)
-            throws SQLException {
-        Map<UUID, List<BeilageKopf>> koepfeJeHaupt = new LinkedHashMap<>();
-        if (hauptIds.isEmpty()) {
-            return Map.of();
-        }
-        String sql = """
-                with recursive familie(haupt_id, id) as (
-                    select d.id, d.id from %s.dokument d where d.id = any (?)
-                    union
-                    select f.haupt_id, case when b.von_id = f.id then b.zu_id else b.von_id end
-                    from familie f
-                    join %s.dokument_beziehung b on b.von_id = f.id or b.zu_id = f.id
-                    where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
-                )
-                select f.haupt_id, d.id, d.archiviert, d.pdfa_fehlt, d.s3_pdfa, d.s3_version_pdfa, d.sha256_pdfa
-                from familie f join %s.dokument d on d.id = f.id
-                where f.haupt_id <> d.id and d.hauptfassung = false and d.status = 'ARCHIVIERT'
-                order by f.haupt_id, d.id
-                """.formatted(s, s, s);
-        try (PreparedStatement p = v.prepareStatement(sql)) {
-            p.setQueryTimeout(JdbcExportRepository.ZEITGRENZE_S);
-            p.setArray(1, v.createArrayOf("uuid", hauptIds.toArray()));
-            try (ResultSet z = p.executeQuery()) {
-                while (z.next()) {
-                    BeilageKopf kopf = new BeilageKopf(z.getObject(1, UUID.class), z.getObject(2, UUID.class),
-                            zeit(z.getTimestamp(3)), z.getBoolean(4), z.getString(5), z.getString(6), z.getString(7));
-                    koepfeJeHaupt.computeIfAbsent(kopf.hauptId(), ignored -> new ArrayList<>()).add(kopf);
-                }
-            }
-        }
-        List<UUID> ids = koepfeJeHaupt.values().stream().flatMap(List::stream).map(BeilageKopf::id).distinct().toList();
-        Map<UUID, List<Datei>> originale = originale(v, s, ids);
-        Map<UUID, List<Beilage>> ergebnis = new LinkedHashMap<>();
-        for (Map.Entry<UUID, List<BeilageKopf>> eintrag : koepfeJeHaupt.entrySet()) {
-            List<Beilage> dateien = eintrag.getValue().stream().map(k -> {
-                List<Datei> dateiliste = !k.pdfaFehlt() && k.pdfa() != null
-                        ? List.of(new Datei(k.pdfa(), version(k.pdfaVersion(), k.pdfa()), k.pdfaSha256(), "pdf"))
-                        : originale.getOrDefault(k.id(), List.of());
-                return new Beilage(k.id(), k.archiviert(), dateiliste);
-            }).toList();
-            ergebnis.put(eintrag.getKey(), dateien);
-        }
-        return ergebnis;
     }
 
     @Override

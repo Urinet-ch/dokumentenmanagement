@@ -100,6 +100,23 @@ class HybridSucheTest {
     }
 
     @Test
+    void volltextUndVektorAusVerschiedenenFassungenErgebenEinenTrefferOhneFalscheFundstelle() {
+        UUID haupt = dokument("Hauptfassung");
+        UUID neben = dokument("Nebenfassung");
+        volltext.treffer = List.of(new Suchtreffer(haupt, "VERSICHERUNG", titel.get(haupt), null, Instant.EPOCH,
+                "ARCHIVIERT", "NORMAL", List.of(), null, null, null, null, null, null, null,
+                List.of(new AuszugTeil("Volltext", true)), null, haupt));
+        vektor.abschnitte = List.of(new Abschnitttreffer(neben, 2, 3, 4, 0.1,
+                "Nebenfassung\n\nAbschnitt", "Abschnitt", haupt));
+
+        Hybridergebnis ergebnis = suche.suchen(anfrage("Versicherung"), REGEL, false, 30);
+
+        assertThat(ids(ergebnis)).containsExactly(haupt);
+        assertThat(ergebnis.treffer().getFirst().fundstelle()).isNull();
+        assertThat(reranker.texte).containsExactly("Hauptfassung\n\nVolltext");
+    }
+
+    @Test
     void aktualitaetOrdnetTrefferBeiGleicherRerankerRelevanzNeu() {
         UUID alt = UUID.fromString("00000000-0000-0000-0000-000000000001");
         UUID neu = UUID.fromString("00000000-0000-0000-0000-000000000002");

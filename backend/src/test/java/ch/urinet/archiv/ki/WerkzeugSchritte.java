@@ -454,6 +454,20 @@ public class WerkzeugSchritte {
                 .containsExactlyInAnyOrderElementsOf(liste(erwartet));
     }
 
+    @Dann("findet «{word}» im Volltext zu «{}» genau den Treffer «{word}»")
+    public void fassungTreffer(String benutzer, String frage, String erwartet) {
+        JsonNode suche = suchen(benutzer, frage, null, null, true);
+        assertThat(trefferNamen(suche)).as(antwortText).containsExactly(erwartet);
+        assertThat(suche.path("gesamt").asLong()).as(antwortText).isEqualTo(1);
+    }
+
+    @Dann("findet «{word}» im Volltext zu «{}» keine Treffer")
+    public void keineVolltextTreffer(String benutzer, String frage) {
+        JsonNode suche = suchen(benutzer, frage, null, null, true);
+        assertThat(suche.path("treffer").size()).as(antwortText).isZero();
+        assertThat(suche.path("gesamt").asLong()).as(antwortText).isZero();
+    }
+
     @Dann("keine Antwort von dokumente_suchen zu «{}» oder von dokument_zeigen für «{word}» und «{word}» enthält den Dateinamen")
     public void ohneDateiname(String frage, String erstes, String zweites) {
         List<String> antworten = new ArrayList<>();

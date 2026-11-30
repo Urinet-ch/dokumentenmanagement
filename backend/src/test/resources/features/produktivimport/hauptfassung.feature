@@ -21,3 +21,26 @@ Funktionalität: Hauptfassungen in Auswertungen
     Dann lauten die offenen Posten der Reihe nach:
       | dokument         | belegnummer | partner                  | betrag       | faelligkeit | ueberfaellig | zahlstatus |
       | QUELLE_GENERATOR | 2076-001    | Synthetischer Aussteller | CHF 100.00   | 30.05.2076  | ja           | UNBEKANNT  |
+
+  Szenario: Ein Suchbegriff nur in der Nebenfassung bleibt unter Wahrung der Sichtrechte auffindbar
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Angenommen im Mandanten «urinet» liegen diese Chat-Dokumente:
+      | name          | art      | titel               | text                 | datum      | vertraulichkeit | bestaetigt | erfasser       | status     |
+      | HAUPT         | QUITTUNG | Hauptdokument       | Synthetischer Beleg  | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
+      | NEBEN         | QUITTUNG | Weitere Fassung     | Zirbelanmerkung      | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
+      | GEHEIM        | QUITTUNG | Vertrauliche Anlage | Eibenanmerkung       | 2076-01-01 | INTERN          | ja         | inhaber-urinet | ARCHIVIERT |
+    Und im Mandanten «vhf-gsk» liegen diese Chat-Dokumente:
+      | name   | art      | titel           | text            | datum      | vertraulichkeit | bestaetigt | erfasser           | status     |
+      | FREMD  | BULLETIN | Fremder Treffer | Zirbelanmerkung | 2076-01-01 | NORMAL          | ja         | inhaber-vhf-gsk    | ARCHIVIERT |
+    Und die Chat-Dokumente «NEBEN,GEHEIM» sind Fassungen von «HAUPT»
+    Dann findet «inhaber-urinet» im Volltext zu «Zirbelanmerkung» genau den Treffer «NEBEN»
+    Und findet «mitarbeiter-urinet» im Volltext zu «Eibenanmerkung» keine Treffer
+
+  Szenario: Eine sichtbare Nebenfassung verrät keine unsichtbare Hauptfassung
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Angenommen im Mandanten «urinet» liegen diese Chat-Dokumente:
+      | name          | art      | titel               | text                 | datum      | vertraulichkeit | bestaetigt | erfasser       | status     |
+      | HAUPT         | QUITTUNG | Vertraulicher Beleg | Anderer Text         | 2076-01-01 | INTERN          | ja         | inhaber-urinet | ARCHIVIERT |
+      | NEBEN         | QUITTUNG | Sichtbare Anlage    | Eschenanmerkung      | 2076-01-01 | NORMAL          | ja         | inhaber-urinet | ARCHIVIERT |
+    Und die Chat-Dokumente «NEBEN» sind Fassungen von «HAUPT»
+    Dann findet «mitarbeiter-urinet» im Volltext zu «Eschenanmerkung» genau den Treffer «NEBEN»

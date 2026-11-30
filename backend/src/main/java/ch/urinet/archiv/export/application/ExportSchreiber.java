@@ -115,6 +115,29 @@ public class ExportSchreiber {
                 if (beleg.dateien().isEmpty()) {
                     throw new IllegalStateException("Archiviertes Dokument ohne Datei: " + beleg.id());
                 }
+                if (!beleg.hauptfassung()) {
+                    for (int i = 0; i < beleg.dateien().size(); i++) {
+                        unterbrochen();
+                        ExportBelege.Datei datei = beleg.dateien().get(i);
+                        String name = beleg.id() + (beleg.dateien().size() == 1 ? "" : "-" + (i + 1))
+                                + "." + datei.endung();
+                        String ordner = beleg.beilageZu() == null ? "zuordnung-offen" : beleg.beilageZu().toString();
+                        String pfad = BEILAGEN + ordner + "/" + name;
+                        Kopie kopie = eintrag(zip, pfad, beleg.archiviert(), datei.schluessel(), datei.versionId());
+                        if (!kopie.sha256().equalsIgnoreCase(datei.sha256())) {
+                            throw new PruefsummeWeichtAb("Dokument " + beleg.id() + ", " + datei.schluessel());
+                        }
+                        summen.add(new String[]{kopie.sha256(), pfad});
+                        belegdateien++;
+                    }
+                    if (beleg.archiviert() != null) {
+                        LocalDate archiviert = LocalDate.ofInstant(beleg.archiviert(), ZUERICH);
+                        von = archiviert.isBefore(von) ? archiviert : von;
+                        bis = archiviert.isAfter(bis) ? archiviert : bis;
+                        archivierungstage.merge(archiviert, 1, Integer::sum);
+                    }
+                    continue;
+                }
                 LocalDate datum = beleg.datum() != null ? beleg.datum() : LocalDate.ofInstant(beleg.eingang(), ZUERICH);
                 boolean mehrere = beleg.dateien().size() > 1;
                 for (int i = 0; i < beleg.dateien().size(); i++) {
