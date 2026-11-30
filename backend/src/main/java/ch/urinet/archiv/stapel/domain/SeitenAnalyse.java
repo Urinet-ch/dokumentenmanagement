@@ -13,6 +13,11 @@ public final class SeitenAnalyse {
 
     public static AnalysierteSeite einstufen(int nummer, TrennblattCode code, BigDecimal tintenanteil,
                                             BigDecimal schwelle) {
+        return einstufen(nummer, code, code != null, tintenanteil, schwelle);
+    }
+
+    public static AnalysierteSeite einstufen(int nummer, TrennblattCode code, boolean qrErkannt,
+                                            BigDecimal tintenanteil, BigDecimal schwelle) {
         Objects.requireNonNull(schwelle, "schwelle");
         Objects.requireNonNull(tintenanteil, "tintenanteil");
         if (schwelle.compareTo(MIN_SCHWELLE) < 0 || schwelle.compareTo(MAX_SCHWELLE) > 0) {
@@ -23,7 +28,8 @@ public final class SeitenAnalyse {
                     case TRENN -> AnalysierteSeite.Typ.TRENN;
                     case ORDNER -> AnalysierteSeite.Typ.ORDNER;
                 }
-                : tintenanteil.compareTo(schwelle) < 0 ? AnalysierteSeite.Typ.LEER : AnalysierteSeite.Typ.INHALT;
+                : !qrErkannt && tintenanteil.compareTo(schwelle) < 0
+                        ? AnalysierteSeite.Typ.LEER : AnalysierteSeite.Typ.INHALT;
         return new AnalysierteSeite(nummer, typ, code, tintenanteil);
     }
 }
