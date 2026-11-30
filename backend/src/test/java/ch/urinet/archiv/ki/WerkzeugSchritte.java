@@ -98,6 +98,9 @@ public class WerkzeugSchritte {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
         for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
+            beziehungenLoeschen(eintrag.getKey(), eintrag.getValue());
+        }
+        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
             Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
         }
         try (Connection verbindung = datenbank.get().getConnection()) {
@@ -143,6 +146,22 @@ public class WerkzeugSchritte {
         try (Connection verbindung = datenbank.get().getConnection()) {
             for (Map<String, String> zeile : tabelle.asMaps()) {
                 dokumentEinfuegen(verbindung, mandant, zeile);
+            }
+        }
+    }
+
+    @Angenommen("die Chat-Dokumente «{}» sind Fassungen von «{word}»")
+    public void fassungenVerknuepfen(String fassungen, String hauptfassung) throws SQLException {
+        Ort haupt = dokumente.get(hauptfassung);
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            for (String name : liste(fassungen)) {
+                Ort fassung = dokumente.get(name);
+                ausfuehren(verbindung, "update " + schema(fassung.mandant())
+                        + ".dokument set hauptfassung = false where id = ?", fassung.id());
+                ausfuehren(verbindung, "insert into " + schema(haupt.mandant())
+                        + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                        + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
+                        UUID.randomUUID(), haupt.id(), fassung.id());
             }
         }
     }
@@ -217,9 +236,10 @@ public class WerkzeugSchritte {
         Ort kontakt = partner == null ? null : kontakte.get(partner);
         ausfuehren(verbindung, "insert into " + schema + ".dokument (id, art, titel, datum, quelle, partner_id, "
                         + "partner_name, tags, vertraulichkeit, person_benutzer, erstellt_von, status, bestaetigt, "
-                        + "bestaetigt_von, geschaeftsjahr, volltext, dateiname) values (?, ?, ?, ?, 'UPLOAD', ?, ?, "
+                        + "bestaetigt_von, geschaeftsjahr, volltext, dateiname) values (?, ?, ?, ?, ?, ?, ?, "
                         + "cast('{}' as text[]), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                id, z.get("art"), z.get("titel"), datum, kontakt == null ? null : kontakt.id(), partner,
+                id, z.get("art"), z.get("titel"), datum, z.getOrDefault("quelle", "UPLOAD"),
+                kontakt == null ? null : kontakt.id(), partner,
                 z.get("vertraulichkeit"), z.get("person") == null ? null : Testanmeldung.sub(z.get("person")),
                 Testanmeldung.sub(z.get("erfasser")), z.get("status"), bestaetigt ? OffsetDateTime.now() : null,
                 bestaetigt ? "probe" : null, datum == null ? null : datum.getYear(), z.get("text"), z.get("dateiname"));
@@ -432,6 +452,20 @@ public class WerkzeugSchritte {
     public void treffer(String benutzer, String frage, String erwartet) {
         assertThat(trefferNamen(suchen(benutzer, frage, null, null, null))).as(antwortText)
                 .containsExactlyInAnyOrderElementsOf(liste(erwartet));
+    }
+
+    @Dann("findet «{word}» im Volltext zu «{}» genau den Treffer «{word}»")
+    public void fassungTreffer(String benutzer, String frage, String erwartet) {
+        JsonNode suche = suchen(benutzer, frage, null, null, true);
+        assertThat(trefferNamen(suche)).as(antwortText).containsExactly(erwartet);
+        assertThat(suche.path("gesamt").asLong()).as(antwortText).isEqualTo(1);
+    }
+
+    @Dann("findet «{word}» im Volltext zu «{}» keine Treffer")
+    public void keineVolltextTreffer(String benutzer, String frage) {
+        JsonNode suche = suchen(benutzer, frage, null, null, true);
+        assertThat(suche.path("treffer").size()).as(antwortText).isZero();
+        assertThat(suche.path("gesamt").asLong()).as(antwortText).isZero();
     }
 
     @Dann("keine Antwort von dokumente_suchen zu «{}» oder von dokument_zeigen für «{word}» und «{word}» enthält den Dateinamen")
@@ -859,6 +893,27 @@ public class WerkzeugSchritte {
                 }
             }
             befehl.executeUpdate();
+        }
+    }
+
+    private void beziehungenLoeschen(String mandant, List<UUID> ids) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + schema(mandant)
+                        + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                    loeschen.setArray(1, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.setArray(2, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
         }
     }
 }

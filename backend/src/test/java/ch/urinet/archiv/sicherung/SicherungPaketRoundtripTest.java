@@ -71,7 +71,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Lokaler Export-/Datenbank-/Bucket-Roundtrip (Req 16.3, Teilnachweis Spec 04 Req 4.7). */
@@ -215,53 +214,22 @@ class SicherungPaketRoundtripTest {
 
     @Test
     void wiederhergestellteAnwendungUndManifestPruefen() throws Exception {
-        Assumptions.assumeTrue(restoreZielPhase());
+        Assumptions.assumeTrue(wiederhergestellteDatenPhase());
 
         for (String code : MANDANTEN) {
             wiederhergestelltenMandantenPruefen(code);
         }
     }
 
-    @Test
-    void wiederhergestellteOidcAnmeldungPruefen() throws Exception {
-        Assumptions.assumeTrue(restoreZielPhase());
-
-        String oidcUrl = erforderlicheEigenschaft("archiv.restore.oidc-url");
-        String client = erforderlicheEigenschaft("archiv.restore.oidc-client");
-        String secretDatei = erforderlicheEigenschaft("archiv.restore.oidc-client-secret-datei");
-        String secret = Files.readString(Path.of(secretDatei), StandardCharsets.UTF_8).trim();
-        var anmeldung = given().formParam("grant_type", "client_credentials")
-                .formParam("client_id", client)
-                .formParam("client_secret", secret)
-                .when().post(oidcUrl + "/protocol/openid-connect/token");
-        assertThat(anmeldung.statusCode()).as("Anmeldung am wiederhergestellten Realm: " + anmeldung.asString())
-                .isEqualTo(200);
-        String token = anmeldung.path("access_token");
-        assertThat(token).isNotBlank();
-        String dokumentId = zustandLaden().getProperty("urinet.dokument.id");
-        var dokument = given().auth().oauth2(token).when().get("/api/v1/dokumente/" + dokumentId);
-        assertThat(dokument.statusCode()).as(dokument::asString).isEqualTo(200);
-        assertThat(dokument.path("id").toString()).isEqualTo(dokumentId);
-    }
-
-    private static String erforderlicheEigenschaft(String name) {
-        String wert = System.getProperty(name);
-        if (wert == null || wert.isBlank()) {
-            throw new IllegalStateException("Erforderliche Restore-Testeigenschaft fehlt: " + name);
-        }
-        return wert;
-    }
-
-    private static boolean restoreZielPhase() {
-        String phase = System.getProperty("archiv.restore.phase");
-        return "ziel".equals(phase) || "probe".equals(phase);
+    private static boolean wiederhergestellteDatenPhase() {
+        return "probe-ohne-oidc".equals(System.getProperty("archiv.restore.phase"));
     }
 
     private void wiederhergestelltenMandantenPruefen(String code) throws Exception {
         MandantCode mandant = new MandantCode(code);
         String schema = mandant.schema();
         String zielBucket = mandant.bucket(ZIEL_PRAEFIX);
-        boolean externWiederhergestellt = "probe".equals(System.getProperty("archiv.restore.phase"));
+        boolean externWiederhergestellt = wiederhergestellteDatenPhase();
         if (!externWiederhergestellt) {
             s3.createBucket(b -> b.bucket(zielBucket).objectLockEnabledForBucket(true));
             s3.putBucketVersioning(b -> b.bucket(zielBucket)
@@ -678,7 +646,6 @@ class SicherungPaketRoundtripTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             boolean probe = "P".equals(System.getProperty("archiv.restore.stufe"));
-            boolean ziel = restoreZielPhase();
             Map<String, String> konfiguration = new HashMap<>(Map.ofEntries(
                     Map.entry("archiv.rolle", "api"),
                     Map.entry("archiv.stufe", probe ? "P" : "A"),
@@ -697,15 +664,6 @@ class SicherungPaketRoundtripTest {
                     Map.entry("quarkus.oidc.tenant-enabled", "false"),
                     Map.entry("quarkus.oidc.health.enabled", "false"),
                     Map.entry("quarkus.mailer.mock", "true")));
-            if (ziel) {
-                String oidcUrl = System.getProperty("archiv.restore.oidc-url");
-                if (oidcUrl == null || oidcUrl.isBlank()) {
-                    throw new IllegalStateException("OIDC-URL des wiederhergestellten Keycloak fehlt");
-                }
-                konfiguration.put("quarkus.oidc.auth-server-url", oidcUrl);
-                konfiguration.put("quarkus.oidc.tenant-enabled", "true");
-                konfiguration.put("quarkus.oidc.health.enabled", "true");
-            }
             String oeffentlicherSchluessel = System.getProperty("archiv.restore.manifest.public-file");
             if (oeffentlicherSchluessel != null && !oeffentlicherSchluessel.isBlank()) {
                 konfiguration.put("archiv.manifest.oeffentlicher-schluessel-datei", oeffentlicherSchluessel);

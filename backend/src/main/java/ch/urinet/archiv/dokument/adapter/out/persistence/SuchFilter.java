@@ -79,6 +79,25 @@ final class SuchFilter {
         return bedingungen;
     }
 
+    static String familie(Sichtregel regel) {
+        String sicht = VertraulichkeitFilter.sql(regel, "n").bedingung();
+        return """
+                case when d.hauptfassung then d.id else coalesce((
+                    with recursive familie(id) as (
+                        select d.id
+                        union
+                        select n.id
+                        from familie x
+                        join dokument_beziehung b on b.von_id = x.id or b.zu_id = x.id
+                        join dokument n on n.id = case when b.von_id = x.id then b.zu_id else b.von_id end
+                        where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG') and %s
+                    )
+                    select n.id from familie x join dokument n on n.id = x.id
+                    order by n.hauptfassung desc, n.id limit 1
+                ), d.id) end
+                """.formatted(sicht);
+    }
+
     private static void filter(List<String> bedingungen, Map<String, Object> parameter, String bedingung, String name,
                                Object wert) {
         if (wert != null) {

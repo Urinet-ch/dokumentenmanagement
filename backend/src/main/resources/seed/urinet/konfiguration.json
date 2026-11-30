@@ -483,7 +483,7 @@
     },
     {
       "nr": 3,
-      "muster": "^UriNet_Lohnabrechnung_(?<periode>\\d{4}-\\d{2})_(?<person>.+)\\.pdf$",
+      "muster": "^UriNet_Lohnabrechnung_(?<periode>\\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\\.pdf$",
       "art": "LOHNABRECHNUNG",
       "felder": {
         "periode": "periode",

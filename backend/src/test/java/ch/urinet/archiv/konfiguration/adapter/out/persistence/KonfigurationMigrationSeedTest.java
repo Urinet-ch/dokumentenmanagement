@@ -96,6 +96,8 @@ class KonfigurationMigrationSeedTest {
             }
             verbindung.commit();
 
+            assertThat(wert(befehl, "select wer from konfiguration_version order by version desc limit 1"))
+                    .isEqualTo("system:migration:156-lohn-dateinamen-regel-periode");
             Konfiguration migriert = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc limit 1"));
             Konfiguration.KiTexte live = new Konfiguration.KiTexte(wert(befehl, "select rolle from ki_texte"),
@@ -107,12 +109,16 @@ class KonfigurationMigrationSeedTest {
                     migriert.einstellungen(), migriert.arten(), migriert.klassifikationen(), migriert.regeln(), live,
                     migriert.dateinamenRegeln())));
             JsonNode erwartet = vergleichbar(codec.schreiben(seed.lesen(new MandantCode("urinet"))));
-            Konfiguration vorDateinamenmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
+            Konfiguration vorDateinamenkorrektur = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 1 limit 1"));
-            Konfiguration vorEinstellungsmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
+            Konfiguration vorDateinamenmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 2 limit 1"));
+            Konfiguration vorEinstellungsmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
+                    wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 3 limit 1"));
             assertThat(vorDateinamenmigration.dateinamenRegeln()).isEmpty();
             assertThat(vorEinstellungsmigration.dateinamenRegeln()).isEmpty();
+            assertThat(vorDateinamenkorrektur.dateinamenRegeln().get(2).muster())
+                    .isEqualTo("^UriNet_Lohnabrechnung_(?<periode>\\d{4}-\\d{2})_(?<person>.+)\\.pdf$");
             JsonNode vorher = vergleichbar(codec.schreiben(new Konfiguration(vorEinstellungsmigration.version(),
                     vorEinstellungsmigration.einstellungen(), vorEinstellungsmigration.arten(),
                     vorEinstellungsmigration.klassifikationen(), vorEinstellungsmigration.regeln(), live)));
@@ -125,7 +131,8 @@ class KonfigurationMigrationSeedTest {
             erwartetVorher.set("dateinamenRegeln", json.createArrayNode());
             assertThat(vorher).isEqualTo(erwartetVorher);
             assertThat(vorDateinamenmigration.version()).isEqualTo(vorEinstellungsmigration.version() + 1);
-            assertThat(migriert.version()).isEqualTo(vorDateinamenmigration.version() + 1);
+            assertThat(vorDateinamenkorrektur.version()).isEqualTo(vorDateinamenmigration.version() + 1);
+            assertThat(migriert.version()).isEqualTo(vorDateinamenkorrektur.version() + 1);
             ((ObjectNode) export.path("einstellungen")).remove(List.of("branding", "chat", "webseitenChat", "wissen"));
             ((ObjectNode) erwartet.path("einstellungen")).remove(List.of("branding", "chat", "webseitenChat", "wissen"));
             assertThat(export).isEqualTo(erwartet);

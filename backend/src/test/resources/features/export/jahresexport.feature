@@ -56,6 +56,25 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und der Worker die Aufträge abarbeitet
     Dann folgt jeder Name unter «belege/» im ZIP dem Muster «<datum>_<art>_<belegnummer|id>_<partner>.pdf» nur mit ASCII ohne Leerzeichen
 
+  Szenariogrundriss: Eine archivierte Fassung bleibt beim Wechsel im Geschäftsjahr erhalten (<jahr>)
+    Angenommen «B_EINGANG» ist die unbestätigte Hauptfassung von «B_RECHNUNG» mit Geschäftsjahr <jahr>
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 2 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/zuordnung-offen/{B_RECHNUNG}.pdf |
+    Und im ZIP hat «beilagen/zuordnung-offen/{B_RECHNUNG}.pdf» den Inhalt «PDF/A B_RECHNUNG»
+    Und die Belegliste enthält das Dokument «B_RECHNUNG» nicht
+    Und das ZIP verrät nichts über das Dokument «B_EINGANG»
+    Und «pruefsummen.sha256» im ZIP nennt jede andere Datei des ZIP mit ihrer SHA-256
+
+    Beispiele:
+      | jahr |
+      | 2025 |
+      | 2024 |
+      | 0    |
+
   @req-7.2 @req-7.6
   Szenario: Der fertige Export ist 24 Stunden lang über eine Adresse abrufbar und wird ohne Inhalte per E-Mail gemeldet
     Wenn «inhaber-urinet» den Jahresexport 2025 anfordert

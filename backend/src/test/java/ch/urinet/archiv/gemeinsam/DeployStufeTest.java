@@ -327,9 +327,11 @@ class DeployStufeTest {
         }
         for (var dienst : dienste.entrySet()) {
             Map<String, String> umgebung = dienst.getValue();
-            String pflichtSecrets = dienst.getKey().equals("restore")
-                    ? "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis"
-                    : "archiv_db_app,archiv_db_owner";
+            String pflichtSecrets = switch (dienst.getKey()) {
+                case "restore" -> "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
+                case "restore-auth" -> "archiv_db_app";
+                default -> "archiv_db_app,archiv_db_owner";
+            };
             assertThat(pruefen(umgebung, true)).as("Dienst %s", dienst.getKey()).isEmpty();
             assertThat(umgebung).containsEntry("ARCHIV_STUFE", "P")
                     .containsEntry("ARCHIV_ABLAGE_BUCKET_PRAEFIX", Stufenregel.PRAEFIX_STUFE_P)
@@ -345,10 +347,10 @@ class DeployStufeTest {
                     .doesNotContain("infomaniak_ai_token", "archiv_smtp_passwort", "archiv_manifest_key");
         }
         assertThat(dienste.get("api").toString())
-                .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "probe-kc:8080")
+                .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "kc:8080")
                 .contains("ARCHIV_ALARM_EMPFAENGER_URINET");
         assertThat(alleDienste.get("kc").get("environment").toString()).contains("KC_HOSTNAME")
-                .contains("probe-kc:8080");
+                .contains("kc:8080");
 
         Map<?, ?> netzwerke = (Map<?, ?>) compose.get("networks");
         assertThat(netzwerke.keySet()).isEqualTo(Set.of("intern", "ausgang"));

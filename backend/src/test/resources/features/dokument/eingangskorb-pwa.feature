@@ -54,6 +54,11 @@ Funktionalität: Eingangskorb in der PWA
     Dann hat das Archiv «Rechnung Bürobedarf» bestätigt mit:
       | partnerId | k-1 |
 
+  Szenario: Der Suchhinweis steht im Info-Symbol, der erkannte Partner bleibt sichtbar
+    Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
+    Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
+    Dann ist die Partnersuche beim Eintrag «Rechnung Bürobedarf» mit Info-Hinweis barrierefrei
+
   @req-8.3
   Szenario: Fehlt ein Pflichtfeld, markiert das Formular das Feld
     Angenommen das Archiv verweigert das Bestätigen, weil «betrag» fehlt

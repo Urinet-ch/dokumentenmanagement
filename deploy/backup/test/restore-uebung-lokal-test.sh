@@ -57,7 +57,7 @@ minio_restore=$(compose_images | grep '/minio:')
 minio_dev=$(awk '$1 == "image:" && $2 ~ /\/minio:/ { print $2 }' "$repo_root/backend/compose-devservices.yml")
 assert test -n "$minio_restore"
 assert test "$minio_restore" = "$minio_dev"
-db_restore=$(compose_images | grep '^pgvector/')
+db_restore=$(compose_images | grep '^pgvector/' | head -n 1)
 db_deploy=$(from_images "$repo_root/deploy/infomaniak/db/Dockerfile")
 assert test -n "$db_restore"
 assert test "$db_restore" = "$db_deploy"
@@ -180,27 +180,6 @@ if [[ ${1:-} == image && ${2:-} == inspect ]]; then
   grep -Fxq -- "${3:-}" "$MOCK_IMAGES"
   exit
 fi
-if [[ ${1:-} == image && ${2:-} == inspect ]]; then
-  image=${3:-}
-  case "$image" in
-    archiv:restore-roundtrip|archiv:restore-roundtrip-kc) exit 1 ;;
-  esac
-  if awk '$1 == "image:" { print $2 }' "$MOCK_COMPOSE_FILE" | grep -Fxq "$image"; then
-    exit 0
-  fi
-  if awk '
-    $1 == "FROM" {
-      pos = 2
-      if ($pos ~ /^--/) pos++
-      image = $pos
-      if (image != "scratch" && !(image in stages)) print image
-      if ($(pos + 1) == "AS") stages[$(pos + 2)] = 1
-    }
-  ' "$MOCK_API_DOCKERFILE" "$MOCK_KEYCLOAK_DOCKERFILE" | grep -Fxq "$image"; then
-    exit 0
-  fi
-  exit 1
-fi
 if [[ ${1:-} == inspect ]]; then
   printf 'healthy\n'
   exit 0
@@ -214,31 +193,9 @@ if [[ ${1:-} == compose ]]; then
   case " $* " in
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" ps --quiet db "*) printf 'mock-container\n' ;;
-    *" exec -T db psql "*)
-      if [[ $* == *"--command create extension if not exists vector"* ]]; then
-        exit 0
-      elif [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == vhf-gsk ]]; then
-        exit 0
-      fi
-      if [[ $* == *"to_regclass('m_urinet.dokument')"* ]]; then
-        printf 'm_urinet.dokument\n'
-      elif [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* ]]; then
-        printf 'm_vhf_gsk.dokument\n'
-      else
-        exit 1
-      fi
-      ;;
-    *" exec -T kc "*)
-      if [[ $* == *" get clients/"*"/service-account-user "* ]]; then
-        printf '{"id":"synthetic-service-account-id","username":"service-account-%s"}\n' "$ARCHIV_RESTORE_OIDC_CLIENT"
-      elif [[ $* == *" get clients "* ]]; then
-        printf '[{"id":"synthetic-client-id","clientId":"%s"}]\n' "$ARCHIV_RESTORE_OIDC_CLIENT"
-      fi
-      ;;
     # Wie Docker bei Diensten ohne veröffentlichten Port: Exit 0 mit Port 0.
     *" port db 5432 "*) printf '127.0.0.1:25432\n' ;;
     *" port minio 9000 "*) [[ ${MOCK_PORT_NULL:-0} == 1 ]] && printf ':0\n' || printf '127.0.0.1:29000\n' ;;
-    *" port kc_restore 8080 "*) printf '127.0.0.1:%s\n' "$ARCHIV_RESTORE_KC_PORT" ;;
     *" port "*) printf ':0\n' ;;
     *" exec -T db timeout "*" bash -c "*)
       dienst=${*: -3:1}
@@ -248,9 +205,6 @@ if [[ ${1:-} == compose ]]; then
         *) exit 1 ;;
       esac
       printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n'
-      if [[ $pfad == */.well-known/openid-configuration ]]; then
-        printf '{"issuer":"%s/realms/urinet-archiv"}\n' "$ARCHIV_RESTORE_KC_BASE_URL"
-      fi
       ;;
   esac
   exit 0
@@ -261,7 +215,7 @@ MOCK
 cat > "$bin/mvn" <<'MOCK'
 #!/bin/bash
 printf 'mvn cwd=%s %s\n' "$PWD" "$*" >> "$MOCK_LOG"
-if [[ ${MOCK_FAIL_MVN:-0} == 1 && " $* " == *" -Darchiv.restore.phase=probe "* ]]; then
+if [[ ${MOCK_FAIL_MVN:-0} == 1 && " $* " == *" -Darchiv.restore.phase=probe-ohne-oidc "* ]]; then
   printf '[ERROR] Restore-Zählvergleich je Mandant fehlgeschlagen: urinet.quellen erwartet 2, gefunden 1\n' >&2
   exit 1
 fi
@@ -302,9 +256,6 @@ MOCK
 
 cat > "$bin/curl" <<'MOCK'
 #!/bin/bash
-if [[ "$*" == *'.well-known/openid-configuration'* ]]; then
-  printf '{"issuer":"%s/realms/urinet-archiv"}\n' "$ARCHIV_RESTORE_KC_BASE_URL"
-fi
 exit 0
 MOCK
 
@@ -318,30 +269,23 @@ fi
 assert grep -q '^OK      Shelltests des täglichen Exports' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/erfolg.stdout"
 assert grep -q '^OK      Echter täglicher Export' "$temp/erfolg.stdout"
-assert grep -q '^OK      Archiv-Datenbankdump ohne Superuser einspielen' "$temp/erfolg.stdout"
-assert grep -q '^OK      Keycloak-Datenbankdump ohne Superuser einspielen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben' "$temp/erfolg.stdout"
 assert grep -q '^OK      Fehlendes Artefakt vor dem Start von restore zurückweisen' "$temp/erfolg.stdout"
 assert grep -q '^OK      compose run --rm restore und Prüflauf' "$temp/erfolg.stdout"
+assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase probe-buckets' "$temp/erfolg.stdout"
 assert grep -q '^OK      Restore-Zählvergleich je Mandant: Wissensseiten, Versionen, Quellen, Dokumente, Webfreigaben, öffentliche Fragen, Benutzereinladungen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Vollständiger lokaler Sicherungs-Roundtrip abgeschlossen' "$temp/erfolg.stdout"
-assert grep -q 'OIDC-Testdienstkonto mit Mandant und Rolle vorbereiten' "$temp/erfolg.stdout"
 assert grep -q "shelltest $MOCK_BACKUP_TEST" "$MOCK_LOG"
 assert grep -q "taeglich $MOCK_TAEGLICH_SCRIPT" "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -ntp -Dquarkus.http.test-port=0 -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi -DskipTests package' "$MOCK_LOG"
 assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe' "$MOCK_LOG"
+assert grep -Eq 'mvn cwd=.* -Dquarkus.smallrye-openapi.store-schema-directory=[^ ]+/openapi .* -Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=quelle' "$MOCK_LOG"
-assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe' "$MOCK_LOG"
+assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-buckets' "$MOCK_LOG"
+assert grep -q 'mvn cwd=.*-Darchiv.restore.phase=probe-ohne-oidc' "$MOCK_LOG"
 assert grep -q -- '-Darchiv.restore.verzeichnis=' "$MOCK_LOG"
-assert grep -q -- '-Darchiv.restore.oidc-client=archiv-restore-' "$MOCK_LOG"
-assert grep -q -- '-Darchiv.restore.oidc-client-secret-datei=' "$MOCK_LOG"
-assert grep -q 'create clients .*restore_oidc_client' "$MOCK_LOG"
-assert grep -q 'service-account-user' "$MOCK_LOG"
-assert grep -q 'update users/synthetic-service-account-id .*restore_oidc_service_account' "$MOCK_LOG"
-assert grep -q 'add-roles .*service-account-archiv-restore-' "$MOCK_LOG"
-assert grep -q 'client_credentials' "$repo_root/backend/src/test/java/ch/urinet/archiv/sicherung/SicherungPaketRoundtripTest.java"
-assert grep -q 'restore_oidc_service_account' "$compose_file"
+assert grep -q 'restore anmeldung' "$compose_file"
+assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
 # deploy/infomaniak/keycloak/start.sh bricht ohne HTTPS-ARCHIV_BASIS_URL ab; beide Keycloak-Dienste brauchen sie.
 for dienst in kc kc_restore; do
   basis_url=$(awk -v dienst="$dienst" '
@@ -355,9 +299,9 @@ for dienst in kc kc_restore; do
     exit 1
   fi
 done
-assert grep -q 'add-roles ' "$MOCK_LOG"
 assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
+assert grep -q 'run --rm restore' "$MOCK_LOG"
 assert grep -q 'down --remove-orphans' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
@@ -365,10 +309,7 @@ assert grep -q 'docker image rm archiv:restore-roundtrip-archiv-restore-' "$MOCK
 assert grep -q 'docker image rm archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q '^OK      SHA256SUMS des Sicherungspakets prüfen' "$temp/erfolg.stdout"
 assert grep -q '^OK      Manipulierte SHA256SUMS zurückweisen' "$temp/erfolg.stdout"
-assert grep -q '^OK      Wiederhergestellter Keycloak-Realm erreichbar' "$temp/erfolg.stdout"
-assert grep -q 'port kc_restore 8080$' "$MOCK_LOG"
-for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready' 'kc_restore 9000 /health/ready' \
-  'kc_restore 8080 /realms/urinet-archiv/.well-known/openid-configuration'; do
+for ziel in 'kc 9000 /health/ready' 'api 8080 /q/health/ready'; do
   assert grep -q "exec -T db timeout 3 bash -c .* _ $ziel\$" "$MOCK_LOG"
 done
 if grep -Eq ' port (kc|api) ' "$MOCK_LOG"; then
@@ -389,7 +330,7 @@ else
   assert test "$status" -eq 3
 fi
 assert grep -q '^OK      Echter Sicherungs-Roundtrip: Phase quelle' "$temp/fehler.stdout"
-assert grep -q '^FEHLER  Sicherungs-Roundtrip Phase probe (Exit 1)' "$temp/fehler.stdout"
+assert grep -q '^FEHLER  Sicherungs-Roundtrip Phase probe-ohne-oidc (Exit 1)' "$temp/fehler.stdout"
 assert grep -q 'Restore-Zählvergleich je Mandant fehlgeschlagen: urinet.quellen erwartet 2, gefunden 1' \
   "$temp/fehler.stderr"
 assert grep -q 'down --remove-orphans' "$MOCK_LOG"
@@ -422,7 +363,6 @@ erwarte_abbruch 3 'SHA256SUMS nennt nicht genau die verschlüsselten Dateien' MO
 erwarte_abbruch 3 'Compose-Port von minio fehlt' MOCK_PORT_NULL=1
 erwarte_abbruch 3 'Sicherungspaket für Mandant vhf-gsk ist unvollständig (bucket-vhf-gsk.bin fehlt)' \
   MOCK_FEHLENDER_BUCKET=vhf-gsk
-erwarte_abbruch 3 'Wiederhergestelltes Schema für Mandant vhf-gsk fehlt' MOCK_FEHLENDES_SCHEMA=vhf-gsk
 
 # Dieselbe Übung mit «shasum» statt «sha256sum» (macOS ohne coreutils): PATH ohne sha256sum nachbauen.
 if command -v shasum >/dev/null 2>&1; then

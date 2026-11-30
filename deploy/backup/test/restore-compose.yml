@@ -5,6 +5,7 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_DB: postgres
       POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      ARCHIV_PROBE_RESTORE: "true"
     secrets:
       - postgres_password
       - archiv_db_owner
@@ -60,9 +61,6 @@ services:
     secrets:
       - keycloak_db
       - keycloak_admin
-      - restore_oidc_client_secret
-      - restore_oidc_client
-      - restore_oidc_service_account
     depends_on:
       db:
         condition: service_healthy
@@ -105,101 +103,6 @@ services:
         condition: service_started
     networks: [intern]
 
-  restore:
-    image: archiv:restore-roundtrip-${COMPOSE_PROJECT_NAME:?}
-    restart: "no"
-    user: "10001:10001"
-    read_only: true
-    tmpfs:
-      - /tmp:size=16m
-      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges]
-    mem_limit: 512m
-    cpus: 1
-    init: true
-    command:
-      - sh
-      - -c
-      - exec java $$JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar restore
-    environment:
-      SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS: /run/secrets
-      QUARKUS_PROFILE: prod
-      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
-      QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
-      QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
-      QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
-      QUARKUS_S3_AWS_REGION: us-east-1
-      ARCHIV_ROLLE: kommando
-      ARCHIV_STUFE: P
-      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
-      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
-      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
-      ARCHIV_ABLAGE_MANIFEST_SPERRMODUS: COMPLIANCE
-      ARCHIV_SECRETS_PFLICHT: archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis
-      ARCHIV_RESTORE_VERZEICHNIS: /run/restore
-      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/secrets/manifest-public.pem
-      ARCHIV_TSA_DIENSTE: ""
-      ARCHIV_MANIFEST_BEIM_START: "false"
-      ARCHIV_MANIFEST_ZEITPLAN: "off"
-      ARCHIV_ALARM_EMPFAENGER_URINET: ""
-      JAVA_OPTS_APPEND: >-
-        -Xmx64m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=16m
-        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
-    secrets:
-      - archiv_db_app
-      - source: s3_probe_zugang_id
-        target: s3_app_zugang_id
-      - source: s3_probe_zugang_geheimnis
-        target: s3_app_zugang_geheimnis
-      - source: manifest_public
-        target: manifest-public.pem
-    volumes:
-      - type: bind
-        source: ${ARCHIV_RESTORE_TMP:?}/probe-sammlung
-        target: /run/restore
-        read_only: true
-    depends_on:
-      db:
-        condition: service_healthy
-      minio:
-        condition: service_started
-    networks: [intern]
-
-  realm_import:
-    image: archiv:restore-roundtrip-kc-${COMPOSE_PROJECT_NAME:?}
-    restart: "no"
-    user: "1000:1000"
-    read_only: true
-    tmpfs:
-      - /tmp:size=16m
-      - /opt/keycloak/data/tmp:size=16m,uid=1000,gid=1000,mode=0700
-    cap_drop: [ALL]
-    security_opt: [no-new-privileges]
-    mem_limit: 768m
-    cpus: 0.5
-    init: true
-    entrypoint: ["/bin/bash", "-euo", "pipefail", "-c"]
-    command:
-      - export KC_DB_PASSWORD="$(< /run/secrets/keycloak_db)"; exec /opt/keycloak/bin/kc.sh import --optimized --dir /run/realm --override true
-    environment:
-      JAVA_OPTS_KC_HEAP: -XX:MaxRAMPercentage=50 -XX:InitialRAMPercentage=25
-      KC_DB: postgres
-      KC_DB_URL_HOST: db
-      KC_DB_URL_DATABASE: keycloak_restore
-      KC_DB_USERNAME: keycloak
-    secrets:
-      - keycloak_db
-    volumes:
-      - type: bind
-        source: ${ARCHIV_RESTORE_TMP:?}/realm-import
-        target: /run/realm
-        read_only: true
-    depends_on:
-      db:
-        condition: service_healthy
-    networks: [intern]
-
   kc_restore:
     image: archiv:restore-roundtrip-kc-${COMPOSE_PROJECT_NAME:?}
     # Speichergrenze, damit drei JVMs in eine kleine Docker-VM passen (z. B. Colima mit 6 GB)
@@ -211,7 +114,7 @@ services:
       KC_DB_URL_DATABASE: keycloak_restore
       KC_DB_USERNAME: keycloak
       KC_BOOTSTRAP_ADMIN_USERNAME: archiv-admin
-      KC_HOSTNAME: ${ARCHIV_RESTORE_KC_BASE_URL:?}
+      KC_HOSTNAME: http://kc_restore:8080
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
@@ -219,12 +122,268 @@ services:
     secrets:
       - keycloak_db
       - keycloak_admin
+    networks: [intern]
     depends_on:
       db:
         condition: service_healthy
-    networks: [intern, hostzugang]
-    ports:
-      - "127.0.0.1:${ARCHIV_RESTORE_KC_PORT:?}:8080"
+      realm_import:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 180s
+
+  restore_db:
+    image: pgvector/pgvector:0.8.7-pg17-trixie@sha256:89947206f52eac3a9df9b663df7e76987cbdc623be6576b3a524953d568700d7
+    user: "999:999"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,uid=999,gid=999,mode=0700
+    command:
+      - bash
+      - -eu
+      - -c
+      - |
+        set +x
+        umask 077
+        passfile=/tmp/restore.pgpass
+        escape_pgpass() {
+          sed 's/\\/\\\\/g; s/:/\\:/g' "$1" | tr -d '\n'
+        }
+        printf 'db:5432:archiv_restore:archiv_app:%s\n' "$$(escape_pgpass /run/secrets/archiv_db_app)" > "$$passfile"
+        printf 'db:5432:keycloak_restore:keycloak:%s\n' "$$(escape_pgpass /run/secrets/keycloak_db)" >> "$$passfile"
+        export PGPASSFILE="$$passfile"
+        archiv_dump=$$(awk -F '\t' '$$1 == "db" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
+        keycloak_dump=$$(awk -F '\t' '$$1 == "keycloak" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
+        [[ "$$archiv_dump" =~ ^[0-9a-f]{64}$$ && "$$keycloak_dump" =~ ^[0-9a-f]{64}$$ ]]
+        pg_restore --list "/run/restore/$$archiv_dump" > /tmp/archiv.list
+        sed -E -i '/ (EXTENSION -|COMMENT - EXTENSION )/d' /tmp/archiv.list
+        if ! pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+          --username=archiv_app --role=archiv_app --host=db --dbname=archiv_restore \
+          --use-list=/tmp/archiv.list < "/run/restore/$$archiv_dump" >/dev/null 2>&1; then
+          echo "Archiv-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
+          exit 1
+        fi
+        pg_restore --list "/run/restore/$$keycloak_dump" > /tmp/keycloak.list
+        sed -E -i '/ (EXTENSION -|COMMENT - EXTENSION )/d' /tmp/keycloak.list
+        if ! pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
+          --username=keycloak --role=keycloak --host=db --dbname=keycloak_restore \
+          --use-list=/tmp/keycloak.list < "/run/restore/$$keycloak_dump" >/dev/null 2>&1; then
+          echo "Keycloak-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
+          exit 1
+        fi
+    secrets:
+      - archiv_db_app
+      - keycloak_db
+    volumes:
+      - type: bind
+        source: ${ARCHIV_RESTORE_TMP:?}/entschluesselt-probe
+        target: /run/restore
+        read_only: true
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [intern]
+
+  realm_import:
+    image: archiv:restore-roundtrip-kc-${COMPOSE_PROJECT_NAME:?}
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m,uid=1000,gid=1000,mode=0700
+      - /opt/keycloak/data/tmp:size=32m,uid=1000,gid=1000,mode=0700
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -euo pipefail
+        set +x
+        realm_dump=$$(awk -F '\t' '$$1 == "realm" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
+        [[ "$$realm_dump" =~ ^[0-9a-f]{64}$$ ]]
+        mkdir -p /tmp/realm-import
+        tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
+        test -s /tmp/realm-import/urinet-archiv-realm.json
+        export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
+        exec /opt/keycloak/bin/kc.sh import --file /tmp/realm-import/urinet-archiv-realm.json --override true
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: db
+      KC_DB_URL_DATABASE: keycloak_restore
+      KC_DB_USERNAME: keycloak
+    secrets:
+      - keycloak_db
+    volumes:
+      - type: bind
+        source: ${ARCHIV_RESTORE_TMP:?}/entschluesselt-probe
+        target: /run/restore
+        read_only: true
+    depends_on:
+      restore_db:
+        condition: service_completed_successfully
+    networks: [intern]
+
+  api_restore:
+    image: archiv:restore-roundtrip-${COMPOSE_PROJECT_NAME:?}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 768m
+    environment:
+      SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS: /run/secrets
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://kc_restore:8080/realms/urinet-archiv
+      QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
+      QUARKUS_S3_AWS_REGION: us-east-1
+      ARCHIV_ROLLE: api
+      ARCHIV_STUFE: P
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
+      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_SPERRMODUS: COMPLIANCE
+      ARCHIV_SECRETS_PFLICHT: archiv_db_app,archiv_db_owner
+      ARCHIV_TSA_DIENSTE: ""
+      ARCHIV_MANIFEST_BEIM_START: "false"
+      ARCHIV_MANIFEST_ZEITPLAN: "off"
+      ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx192m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=16m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+    secrets:
+      - archiv_db_app
+      - archiv_db_owner
+      - s3_app_zugang_id
+      - s3_app_zugang_geheimnis
+      - archiv_manifest_key
+      - infomaniak_ai_token
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      kc_restore:
+        condition: service_healthy
+      restore_db:
+        condition: service_completed_successfully
+    networks: [intern]
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /q/health/ready HTTP/1.0\r\nHost: localhost\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 120s
+
+  restore_auth:
+    image: archiv:restore-roundtrip-${COMPOSE_PROJECT_NAME:?}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    command:
+      - sh
+      - -c
+      - exec java $$JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar restore anmeldung
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
+      QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
+      ARCHIV_ROLLE: kommando
+      ARCHIV_STUFE: P
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
+      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_SPERRMODUS: COMPLIANCE
+      ARCHIV_SECRETS_PFLICHT: archiv_db_app
+      ARCHIV_RESTORE_VERZEICHNIS: /run/restore
+      ARCHIV_RESTORE_KEYCLOAK_ADMIN_DATEI: /run/secrets/keycloak_admin
+      ARCHIV_RESTORE_KEYCLOAK_URL: http://kc_restore:8080
+      ARCHIV_RESTORE_API_URL: http://api_restore:8080
+      ARCHIV_TSA_DIENSTE: ""
+      ARCHIV_MANIFEST_BEIM_START: "false"
+      ARCHIV_MANIFEST_ZEITPLAN: "off"
+      ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+    secrets:
+      - archiv_db_app
+      - keycloak_admin
+    volumes:
+      - type: bind
+        source: ${ARCHIV_RESTORE_TMP:?}/entschluesselt-probe
+        target: /run/restore
+        read_only: true
+    depends_on:
+      api_restore:
+        condition: service_healthy
+      kc_restore:
+        condition: service_healthy
+      restore_db:
+        condition: service_completed_successfully
+    networks: [intern]
+
+  restore:
+    image: archiv:restore-roundtrip-${COMPOSE_PROJECT_NAME:?}
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 256m
+    command:
+      - sh
+      - -c
+      - exec java $$JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar restore
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
+      QUARKUS_PROFILE: prod
+      QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
+      QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
+      QUARKUS_S3_AWS_REGION: us-east-1
+      ARCHIV_ROLLE: kommando
+      ARCHIV_STUFE: P
+      ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
+      ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_MAX_SPERRFRIST: P1D
+      ARCHIV_ABLAGE_MANIFEST_SPERRMODUS: COMPLIANCE
+      ARCHIV_SECRETS_PFLICHT: archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis
+      ARCHIV_RESTORE_VERZEICHNIS: /run/restore
+      ARCHIV_TSA_DIENSTE: ""
+      ARCHIV_MANIFEST_BEIM_START: "false"
+      ARCHIV_MANIFEST_ZEITPLAN: "off"
+      ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      JAVA_OPTS_APPEND: >-
+        -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+        -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
+        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+    secrets:
+      - archiv_db_app
+      - s3_app_zugang_id
+      - s3_app_zugang_geheimnis
+    volumes:
+      - type: bind
+        source: ${ARCHIV_RESTORE_TMP:?}/entschluesselt-probe
+        target: /run/restore
+        read_only: true
+    depends_on:
+      db:
+        condition: service_healthy
+      restore_auth:
+        condition: service_completed_successfully
+    networks: [intern]
 
 secrets:
   postgres_password:
@@ -237,10 +396,6 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/s3_app_zugang_id
   s3_app_zugang_geheimnis:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/s3_app_zugang_geheimnis
-  s3_probe_zugang_id:
-    file: ${ARCHIV_RESTORE_TMP:?}/secrets/s3_probe_zugang_id
-  s3_probe_zugang_geheimnis:
-    file: ${ARCHIV_RESTORE_TMP:?}/secrets/s3_probe_zugang_geheimnis
   infomaniak_ai_token:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/infomaniak_ai_token
   archiv_manifest_key:
@@ -251,18 +406,9 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_admin
   keycloak_verwaltung_secret:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_verwaltung_secret
-  restore_oidc_client_secret:
-    file: ${ARCHIV_RESTORE_TMP:?}/secrets/restore_oidc_client_secret
-  restore_oidc_client:
-    file: ${ARCHIV_RESTORE_TMP:?}/secrets/restore_oidc_client.json
-  restore_oidc_service_account:
-    file: ${ARCHIV_RESTORE_TMP:?}/secrets/restore_oidc_service_account.json
-  manifest_public:
-    file: ${ARCHIV_RESTORE_TMP:?}/secrets/manifest-public.pem
-
 # Docker veröffentlicht auf einem Netz mit «internal: true» keine Ports. Darum hängen nur PostgreSQL und MinIO, die die
-# Maven-Phasen vom Host aus brauchen, zusätzlich an «hostzugang» (Ports nur an 127.0.0.1). Keycloak und die API bleiben
-# allein im internen Netz; das Skript prüft sie über den Datenbank-Container.
+# Maven-Phasen vom Host aus brauchen, zusätzlich an «hostzugang» (Ports nur an 127.0.0.1). Keycloak und APIs bleiben
+# allein im internen Netz; ihre HTTP-Prüfungen laufen aus Containern des Stacks.
 networks:
   intern:
     internal: true
