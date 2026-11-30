@@ -60,12 +60,21 @@ class VollstaendigkeitResourceTest {
             String inhaber = Testanmeldung.token("inhaber-urinet");
             String treuhaender = Testanmeldung.token("treuhaender-urinet");
             String mitarbeiter = Testanmeldung.token("mitarbeiter-urinet");
+            String geschaeftsstelle = Testanmeldung.token("geschaeftsstelle-vhf-gsk");
+            long verweigertUrinet = verweigerungen("m_urinet");
+            long verweigertVhf = verweigerungen("m_vhf_gsk");
             given().auth().oauth2(inhaber).queryParam("geschaeftsjahr", 2003)
                     .get("/api/v1/vollstaendigkeit").then().statusCode(200)
                     .body("kategorien[0].luecken[0].schluessel", equalTo(schluessel));
+            given().auth().oauth2(treuhaender).queryParam("geschaeftsjahr", 2003)
+                    .get("/api/v1/vollstaendigkeit").then().statusCode(200);
+            given().auth().oauth2(geschaeftsstelle).queryParam("geschaeftsjahr", 2003)
+                    .get("/api/v1/vollstaendigkeit").then().statusCode(200);
             given().auth().oauth2(mitarbeiter).queryParam("geschaeftsjahr", 2003)
                     .get("/api/v1/vollstaendigkeit").then().statusCode(403);
             given().auth().oauth2(treuhaender).contentType(ContentType.JSON)
+                    .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(403);
+            given().auth().oauth2(mitarbeiter).contentType(ContentType.JSON)
                     .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(403);
             given().auth().oauth2(inhaber).contentType(ContentType.JSON)
                     .body("{\"text\":\"Synthetischer Grund\"}").put(pfad).then().statusCode(204);
@@ -80,6 +89,13 @@ class VollstaendigkeitResourceTest {
                     assertThat(zeilen.getInt(1)).isZero();
                 }
             }
+            given().auth().oauth2(geschaeftsstelle).contentType(ContentType.JSON)
+                    .body("{\"text\":\"Anderer synthetischer Grund\"}").put(pfad).then().statusCode(403);
+            given().auth().oauth2(treuhaender).delete(pfad).then().statusCode(403);
+            given().auth().oauth2(mitarbeiter).delete(pfad).then().statusCode(403);
+            given().auth().oauth2(geschaeftsstelle).delete(pfad).then().statusCode(403);
+            assertThat(verweigerungen("m_urinet")).isEqualTo(verweigertUrinet + 4);
+            assertThat(verweigerungen("m_vhf_gsk")).isEqualTo(verweigertVhf + 2);
             given().auth().oauth2(inhaber).delete(pfad).then().statusCode(204);
             given().auth().oauth2(inhaber).delete(pfad).then().statusCode(404);
             try (Connection c = datenbank.getConnection();
@@ -97,11 +113,26 @@ class VollstaendigkeitResourceTest {
             }
         } finally {
             QuarkusMock.installMockForType(original, VollstaendigkeitBericht.class);
-            try (Connection c = datenbank.getConnection();
-                 PreparedStatement s = c.prepareStatement("delete from m_urinet.luecke_begruendung where schluessel = ?")) {
-                s.setString(1, schluessel);
-                s.executeUpdate();
+            try (Connection c = datenbank.getConnection()) {
+                for (String schema : List.of("m_urinet", "m_vhf_gsk")) {
+                    try (PreparedStatement s = c.prepareStatement(
+                            "delete from " + schema + ".luecke_begruendung where schluessel = ?")) {
+                        s.setString(1, schluessel);
+                        s.executeUpdate();
+                    }
+                }
             }
+        }
+    }
+
+    private long verweigerungen(String schema) throws Exception {
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement s = c.prepareStatement("select count(*) from " + schema + ".zugriff_protokoll "
+                     + "where aktion = 'VERWEIGERT' and details->>'grund' = 'A29' "
+                     + "and details->>'fehlercode' = 'NICHT_ERLAUBT'");
+             var zeilen = s.executeQuery()) {
+            assertThat(zeilen.next()).isTrue();
+            return zeilen.getLong(1);
         }
     }
 }

@@ -10,6 +10,8 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugKontextRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitPdfPort;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -22,10 +24,14 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
@@ -82,6 +88,9 @@ public class VollstaendigkeitSchritte {
     @Inject
     WerkzeugKontextRegister register;
 
+    @Inject
+    VollstaendigkeitPdfPort pdf;
+
     private final String lauf = "luecken-" + UUID.randomUUID();
     private final List<Ort> dokumente = new ArrayList<>();
     private final Map<String, Kontakt> kontakte = new HashMap<>();
@@ -93,9 +102,31 @@ public class VollstaendigkeitSchritte {
     private String antwortText;
     private String begruendeteRegel;
     private String begruendeterSchluessel;
+    private int protokollVorher;
+    private int berichtStatus;
+    private UUID bestandsQuelle;
+    private UUID bestandsDokument;
+    private UUID bestandsStapel;
+    private JsonNode bestandVorher;
 
     @After
     public void aufraeumen() throws SQLException {
+        if (bestandsQuelle != null) {
+            try (Connection verbindung = datenbank.get().getConnection()) {
+                for (String tabelle : List.of("stapel", "dokument", "quelle")) {
+                    UUID id = switch (tabelle) {
+                        case "stapel" -> bestandsStapel;
+                        case "dokument" -> bestandsDokument;
+                        default -> bestandsQuelle;
+                    };
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from m_urinet." + tabelle + " where id = ?")) {
+                        loeschen.setObject(1, id);
+                        loeschen.executeUpdate();
+                    }
+                }
+            }
+        }
         if (begruendeterSchluessel != null) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement loeschen = verbindung.prepareStatement(
@@ -139,6 +170,104 @@ public class VollstaendigkeitSchritte {
     }
 
     // --- Daten ------------------------------------------------------------------------------------------------------
+
+    @Wenn("«{word}» den Vollständigkeitsbericht für das Geschäftsjahr {int} über die API abfragt")
+    public void berichtUeberApiAbfragen(String benutzer, int jahr) {
+        berichtStatus = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .queryParam("geschaeftsjahr", jahr).get("/api/v1/vollstaendigkeit").statusCode();
+    }
+
+    @Dann("antwortet der Vollständigkeitsbericht mit HTTP {int}")
+    public void berichtStatusPruefen(int status) {
+        assertThat(berichtStatus).isEqualTo(status);
+    }
+
+    @Wenn("eine offene Quelle, ein Dokument im Eingangskorb und ein angehaltener Stapel hinzukommen")
+    public void bestandAnlegen() throws SQLException {
+        bestandVorher = antwort.path("bericht").path("bestand").deepCopy();
+        bestandsQuelle = UUID.randomUUID();
+        bestandsDokument = UUID.randomUUID();
+        bestandsStapel = UUID.randomUUID();
+        try (Connection c = datenbank.get().getConnection()) {
+            try (PreparedStatement p = c.prepareStatement(
+                    "insert into m_urinet.quelle (id, code, name, typ) values (?, ?, 'Test', 'ORDNER')")) {
+                p.setObject(1, bestandsQuelle);
+                p.setString(2, "test-" + bestandsQuelle.toString().substring(0, 8));
+                p.executeUpdate();
+            }
+            try (PreparedStatement p = c.prepareStatement(
+                    "insert into m_urinet.dokument (id, quelle, erstellt_von, status, titel, volltext) "
+                            + "values (?, 'UPLOAD', 'test-erfasser', 'EINGANGSKORB', "
+                            + "'Synthetischer Dokumenttitel', 'Synthetischer Dokumentinhalt')")) {
+                p.setObject(1, bestandsDokument);
+                p.executeUpdate();
+            }
+            try (PreparedStatement p = c.prepareStatement(
+                    "insert into m_urinet.stapel (id, profil, eingang, sha256, groesse, s3_schluessel, "
+                            + "status, empfangen) values (?, 'STAPEL', 'SFTP', ?, 1, 'test', 'ANGEHALTEN', now())")) {
+                p.setObject(1, bestandsStapel);
+                p.setString(2, bestandsStapel.toString().replace("-", "") + "0".repeat(32));
+                p.executeUpdate();
+            }
+        }
+    }
+
+    @Dann("zeigt der Bericht die Rechnungslücke «{}» und alle drei offenen Bestandsprüfungen")
+    public void bestandUndLueckePruefen(String wert) {
+        assertThat(findeBerichtsLuecke(wert).isMissingNode()).isFalse();
+        assertThat(antwort.path("bericht").path("kategorien").findValuesAsText("wert")).contains("2003-02");
+        JsonNode stand = antwort.path("bericht").path("bestand");
+        for (String feld : List.of("quellenOffen", "eingangskorbSichtbar", "stapelAngehalten")) {
+            assertThat(stand.path(feld).asLong()).as(feld).isEqualTo(bestandVorher.path(feld).asLong() + 1);
+        }
+        assertThat(antwort.path("bericht").path("vollstaendig").asBoolean()).isFalse();
+    }
+
+    @Dann("enthalten JSON und PDF keine synthetischen Dokumentinhalte oder Gruppennamen")
+    public void berichtOhneDokumentinhalt() throws Exception {
+        JsonNode bericht = antwort.path("bericht");
+        assertThat(bericht.toString()).doesNotContain("Synthetische Person", "Synthetischer Dokumenttitel",
+                "Synthetischer Dokumentinhalt");
+        Path datei = Files.createTempFile("vollstaendigkeit-", ".pdf");
+        try {
+            pdf.schreiben(JSON.treeToValue(bericht, VollstaendigkeitBerichtDaten.class), datei);
+            try (var dokument = Loader.loadPDF(datei.toFile())) {
+                assertThat(new PDFTextStripper().getText(dokument)).contains("2003-02", "2003-002")
+                        .doesNotContain("Synthetische Person", "Synthetischer Dokumenttitel",
+                                "Synthetischer Dokumentinhalt");
+            }
+        } finally {
+            Files.deleteIfExists(datei);
+        }
+    }
+
+    @Wenn("die Quelle läuft und Dokument und Stapel erledigt sind")
+    public void bestandErledigen() throws SQLException {
+        try (Connection c = datenbank.get().getConnection()) {
+            for (var eintrag : Map.of("quelle", bestandsQuelle, "dokument", bestandsDokument,
+                    "stapel", bestandsStapel).entrySet()) {
+                String status = switch (eintrag.getKey()) {
+                    case "quelle" -> "LAUFEND";
+                    case "dokument" -> "VERWORFEN";
+                    default -> "ABGESCHLOSSEN";
+                };
+                try (PreparedStatement p = c.prepareStatement(
+                        "update m_urinet." + eintrag.getKey() + " set status = ? where id = ?")) {
+                    p.setString(1, status);
+                    p.setObject(2, eintrag.getValue());
+                    p.executeUpdate();
+                }
+            }
+        }
+    }
+
+    @Dann("sind die drei Bestandszähler wieder auf dem vorherigen Stand")
+    public void bestandErledigtPruefen() {
+        JsonNode stand = antwort.path("bericht").path("bestand");
+        for (String feld : List.of("quellenOffen", "eingangskorbSichtbar", "stapelAngehalten")) {
+            assertThat(stand.path(feld).asLong()).as(feld).isEqualTo(bestandVorher.path(feld).asLong());
+        }
+    }
 
     @Angenommen("im Mandanten «{word}» gibt es für die Lückenprüfung die Kontakte «{}» und «{}»")
     public void kontakteAnlegen(String mandant, String erster, String zweiter) throws SQLException {
@@ -297,7 +426,7 @@ public class VollstaendigkeitSchritte {
     }
 
     @Wenn("der Inhaber die Rechnungslücke «{}» mit «{}» begründet")
-    public void lueckeBegruenden(String wert, String text) {
+    public void lueckeBegruenden(String wert, String text) throws SQLException {
         for (JsonNode kategorie : antwort.path("bericht").path("kategorien")) {
             if ("AUSGANGSRECHNUNG".equals(kategorie.path("art").asText())) {
                 for (JsonNode luecke : kategorie.path("luecken")) {
@@ -309,6 +438,7 @@ public class VollstaendigkeitSchritte {
             }
         }
         assertThat(begruendeterSchluessel).isNotBlank();
+        protokollVorher = anzahlAenderungen();
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
                 .body(Map.of("text", text)).put(begruendungsPfad()).then().statusCode(204);
     }
@@ -330,6 +460,38 @@ public class VollstaendigkeitSchritte {
         assertThat(grund.path("benutzer").asText()).isNotBlank();
         assertThat(grund.path("zeit").asText()).isNotBlank();
         assertThat(antwortText).doesNotContain("Lückenprüfung AUSGANGSRECHNUNG");
+    }
+
+    @Dann("können die übrigen Rollen die Begründung weder ändern noch zurückziehen")
+    public void begruendungNurMitA29() {
+        for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
+            String token = Testanmeldung.token(benutzer);
+            given().auth().oauth2(token).contentType(ContentType.JSON)
+                    .body(Map.of("text", "Anderer synthetischer Grund")).put(begruendungsPfad())
+                    .then().statusCode(403);
+            given().auth().oauth2(token).delete(begruendungsPfad()).then().statusCode(403);
+        }
+    }
+
+    @Dann("sind Begründen und Zurückziehen ohne Text protokolliert")
+    public void begruendungProtokolliert() throws SQLException {
+        assertThat(anzahlAenderungen()).isEqualTo(protokollVorher + 2);
+    }
+
+    private int anzahlAenderungen() throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement p = c.prepareStatement("select details::text from m_urinet.zugriff_protokoll "
+                     + "where aktion = 'AENDERN' and details->>'sha256' = ?")) {
+            p.setString(1, begruendeterSchluessel);
+            try (ResultSet zeilen = p.executeQuery()) {
+                int anzahl = 0;
+                while (zeilen.next()) {
+                    assertThat(zeilen.getString(1)).doesNotContain("Synthetischer Grund");
+                    anzahl++;
+                }
+                return anzahl;
+            }
+        }
     }
 
     @Dann("ist die Rechnungslücke «{}» im Chat wieder offen")
