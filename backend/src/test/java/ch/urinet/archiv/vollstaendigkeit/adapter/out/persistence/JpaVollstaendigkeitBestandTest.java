@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -33,6 +34,68 @@ class JpaVollstaendigkeitBestandTest {
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
+
+    @Test
+    void begruendungenSindJeMandantGetrenntUndNurEinmalAktiv() throws Exception {
+        for (String code : new String[] {"urinet", "vhf-gsk"}) {
+            if (!imRegister(code)) {
+                provisionierung.anlegen(code, null, null);
+            }
+        }
+        String schluessel = UUID.randomUUID().toString();
+        try (Connection verbindung = datenbank.getConnection()) {
+            try {
+                for (String schema : new String[] {"m_urinet", "m_vhf_gsk"}) {
+                    try (PreparedStatement p = verbindung.prepareStatement(
+                            "insert into " + schema + ".luecke_begruendung "
+                                    + "(regel_code, geschaeftsjahr, schluessel, text, benutzer, zeit) "
+                                    + "values ('testregel', 2026, ?, 'Testgrund', 'testbenutzer', "
+                                    + "'2026-01-01 00:00:00+00')")) {
+                        p.setString(1, schluessel);
+                        p.executeUpdate();
+                    }
+                }
+                try (PreparedStatement p = verbindung.prepareStatement(
+                        "insert into m_urinet.luecke_begruendung "
+                                + "(regel_code, geschaeftsjahr, schluessel, text, benutzer, zeit) "
+                                + "values ('testregel', 2026, ?, 'Weiterer Grund', 'testbenutzer', "
+                                + "'2026-01-02 00:00:00+00')")) {
+                    p.setString(1, schluessel);
+                    assertThatThrownBy(p::executeUpdate).isInstanceOf(SQLException.class);
+                }
+                try (PreparedStatement p = verbindung.prepareStatement(
+                        "update m_urinet.luecke_begruendung set zurueckgezogen = '2026-01-03 00:00:00+00' "
+                                + "where schluessel = ?")) {
+                    p.setString(1, schluessel);
+                    assertThat(p.executeUpdate()).isEqualTo(1);
+                }
+                try (PreparedStatement p = verbindung.prepareStatement(
+                        "insert into m_urinet.luecke_begruendung "
+                                + "(regel_code, geschaeftsjahr, schluessel, text, benutzer, zeit) "
+                                + "values ('testregel', 2026, ?, 'Neuer Grund', 'testbenutzer', "
+                                + "'2026-01-04 00:00:00+00')")) {
+                    p.setString(1, schluessel);
+                    assertThat(p.executeUpdate()).isEqualTo(1);
+                }
+                try (PreparedStatement p = verbindung.prepareStatement(
+                        "select zurueckgezogen from m_vhf_gsk.luecke_begruendung where schluessel = ?")) {
+                    p.setString(1, schluessel);
+                    try (ResultSet zeile = p.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        assertThat(zeile.getObject(1)).isNull();
+                    }
+                }
+            } finally {
+                for (String schema : new String[] {"m_urinet", "m_vhf_gsk"}) {
+                    try (PreparedStatement p = verbindung.prepareStatement(
+                            "delete from " + schema + ".luecke_begruendung where schluessel = ?")) {
+                        p.setString(1, schluessel);
+                        p.executeUpdate();
+                    }
+                }
+            }
+        }
+    }
 
     @Test
     void zaehltBestandJeMandantUndBeruecksichtigtSicht() throws Exception {
