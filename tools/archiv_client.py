@@ -34,7 +34,8 @@ Aufruf von der Kommandozeile:
 Der Generator-Aufruf verwendet Scope `generator`; `--import-quelle` verwendet Scope `import`, fragt im Trockenlauf
 Prüfsummen ab und ordnet Upload und Zähler einem Quelllauf zu (Spec 09, Req 10.7).
 `nachlauf` liest über `RechnungGenJsonAdapter` die Zuordnung `pdf`/`metadaten`, fragt im Trockenlauf
-Prüfsummen ab und verschiebt PDFs bei keinem Ergebnis nicht.
+Prüfsummen ab und verschiebt PDFs bei keinem Ergebnis nicht. 409 `BELEGNUMMER_VERGEBEN` zählt lokal als
+«schon vorhanden»; die Quelllauf-Zähler des Archivs erfassen diese abgewiesenen Uploads nicht.
 """
 
 from __future__ import annotations
@@ -108,6 +109,16 @@ class _NichtErreichbar(Exception):
     pass
 
 
+class NachlaufAbbruch(ArchivFehler):
+    """Ein Nachlauf-Fehler mit Zählerstand bis einschliesslich der fehlgeschlagenen Datei."""
+
+    def __init__(self, grund: ArchivFehler | _NichtErreichbar, zwischenstand: Mapping[str, Any]):
+        super().__init__(str(grund), status=getattr(grund, "status", None), code=getattr(grund, "code", None),
+                         felder=getattr(grund, "felder", None))
+        self.zwischenstand = zwischenstand
+        self.nicht_erreichbar = isinstance(grund, _NichtErreichbar)
+
+
 class RechnungGenJsonAdapter:
     """Zuordnung des synthetisch dokumentierten RechnungGen-Formats zur Generator-Schnittstelle."""
 
@@ -161,22 +172,29 @@ def nachlauf(rechnungen: str | os.PathLike, *, trocken: bool = False, quelllauf:
             vorhanden.update(_pruefsummen_abfragen(adresse, token, pruefsummen[start:start + 1000]))
 
     ergebnisse = []
-    anzahl = {"gefunden": len(eintraege), "neu": 0, "schonVorhanden": 0, "fehler": 0}
+    anzahl = {"gefunden": 0, "neu": 0, "schonVorhanden": 0, "fehler": 0}
     for (json_datei, pdf, metadaten), pruefsumme in zip(eintraege, pruefsummen):
-        if trocken:
-            status = "SCHON_VORHANDEN" if pruefsumme in vorhanden else "WIRD_GESENDET"
-            anzahl["schonVorhanden" if pruefsumme in vorhanden else "neu"] += 1
-        else:
-            code, antwort = _senden(adresse, token, pdf, metadaten, quelllauf=quelllauf)
-            if code in (200, 201, 202):
-                status = "SCHON_VORHANDEN" if code == 200 else "NEU"
-                anzahl["schonVorhanden" if code == 200 else "neu"] += 1
-            elif code == 409 and antwort.get("fehlercode") == "BELEGNUMMER_VERGEBEN":
-                status = "SCHON_VORHANDEN"
-                anzahl["schonVorhanden"] += 1
+        anzahl["gefunden"] += 1
+        try:
+            if trocken:
+                status = "SCHON_VORHANDEN" if pruefsumme in vorhanden else "WIRD_GESENDET"
+                anzahl["schonVorhanden" if pruefsumme in vorhanden else "neu"] += 1
             else:
-                raise ArchivFehler(_meldung(code, antwort), status=code, code=antwort.get("fehlercode"),
-                                   felder=antwort.get("felder"))
+                code, antwort = _senden(adresse, token, pdf, metadaten, quelllauf=quelllauf)
+                if code in (200, 201, 202):
+                    status = "SCHON_VORHANDEN" if code == 200 else "NEU"
+                    anzahl["schonVorhanden" if code == 200 else "neu"] += 1
+                elif code == 409 and antwort.get("fehlercode") == "BELEGNUMMER_VERGEBEN":
+                    status = "SCHON_VORHANDEN"
+                    anzahl["schonVorhanden"] += 1
+                else:
+                    raise ArchivFehler(_meldung(code, antwort), status=code, code=antwort.get("fehlercode"),
+                                       felder=antwort.get("felder"))
+        except (ArchivFehler, _NichtErreichbar) as fehler:
+            anzahl["fehler"] += 1
+            ergebnisse.append({"json": json_datei.name, "pdf": pdf.name, "status": "FEHLER"})
+            zwischenstand = {"anzahl": anzahl.copy(), "ergebnisse": list(ergebnisse)}
+            raise NachlaufAbbruch(fehler, zwischenstand) from fehler
         ergebnisse.append({"json": json_datei.name, "pdf": pdf.name, "status": status})
     return {"anzahl": anzahl, "ergebnisse": ergebnisse}
 
@@ -545,6 +563,10 @@ def main(argumente: list[str]) -> int:
             return 2
         metadaten = json.loads(Path(argumente[1]).read_text(encoding="utf-8"))
         ergebnis = archivieren(argumente[0], metadaten)
+    except NachlaufAbbruch as fehler:
+        print(json.dumps(fehler.zwischenstand, ensure_ascii=False))
+        print(f"archiv_client: {fehler}", file=sys.stderr)
+        return 3 if fehler.nicht_erreichbar else 1
     except ArchivFehler as fehler:
         print(f"archiv_client: {fehler}", file=sys.stderr)
         return 1
