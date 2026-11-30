@@ -1,6 +1,8 @@
 package ch.urinet.archiv.ki;
 
 import ch.urinet.archiv.ablage.domain.DateiRolle;
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.adapter.out.langchain4j.AntwortSchema;
 import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
@@ -9,8 +11,10 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
+import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,12 +31,15 @@ import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import io.agroal.api.AgroalDataSource;
 import io.restassured.http.ContentType;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +83,15 @@ public class KiVorschlagSchritte {
     @Inject
     MandantKontext mandantKontext;
 
+    @Inject
+    AuftragArbeiter arbeiter;
+
+    @Inject
+    Instance<AgroalDataSource> datenbank;
+
+    @Inject
+    AblagePort ablage;
+
     private WireMock modell;
     private UUID id;
     private long verbrauchStand;
@@ -90,6 +106,9 @@ public class KiVorschlagSchritte {
     private int versionNachVerarbeitung;
     /** Zweiter Kontakt aus dem Szenario, wird danach gelöscht. */
     private UUID andererKontakt;
+    private UUID dublettenArchiv;
+    private UUID dublettenErster;
+    private UUID dublettenZweiter;
 
     /** Ohne Korrekturbeispiele früherer Szenarien: Sie kämen sonst in den Prompt (Aufgabe 3.3). */
     @Angenommen("das Sprachmodell ist bereit")
@@ -105,6 +124,30 @@ public class KiVorschlagSchritte {
     @After
     public void sprachmodellZuruecksetzen() {
         KiWireMock.zuruecksetzen();
+    }
+
+    @After
+    public void dublettenAufraeumen() throws Exception {
+        if (dublettenArchiv == null && dublettenErster == null && dublettenZweiter == null) {
+            return;
+        }
+        List<UUID> ids = new ArrayList<>();
+        if (dublettenArchiv != null) {
+            ids.add(dublettenArchiv);
+        }
+        for (UUID dokument : new UUID[]{dublettenErster, dublettenZweiter}) {
+            if (dokument != null) {
+                ids.add(dokument);
+                ablage.loeschenEingang(new MandantCode(MANDANT), VerarbeitungTestHilfe.JAHR, dokument);
+            }
+        }
+        for (UUID dokument : ids) {
+            auftraege.ausfuehren("delete from m_urinet.dublette where dokument_id = '" + dokument
+                    + "' or kandidat_id = '" + dokument + "'");
+            auftraege.ausfuehren("delete from public.auftrag where mandant = 'urinet' and nutzlast ->> 'dokumentId' = '"
+                    + dokument + "'");
+        }
+        Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
     }
 
     @After
@@ -267,6 +310,97 @@ public class KiVorschlagSchritte {
     public void schlaegtVor(String art, String belegnummer, String vertraulichkeit) throws Exception {
         modell.register(post(urlPathEqualTo(PFAD)).willReturn(okJson(antwort(modellVorschlag(art, belegnummer,
                 vertraulichkeit)))));
+    }
+
+    @Wenn("zwei synthetische Belege denselben KI-Vorschlag erhalten und der Vergleich verzögert wird")
+    public void kiDublettenMitVerzoegertemAuftrag() throws Exception {
+        String nummer = "SYN-" + UUID.randomUUID();
+        dublettenArchiv = hilfe.anlegen(MANDANT, "UPLOAD", "ARCHIVIERT", List.of());
+        auftraege.ausfuehren("update m_urinet.dokument set art = 'LIEFERANTENBELEG', "
+                + "bestaetigt = now() where id = '" + dublettenArchiv + "'");
+        auftraege.ausfuehren("insert into m_urinet.dokument_finanz (dokument_id, belegnummer) values ('"
+                + dublettenArchiv + "', '" + nummer + "')");
+        schlaegtVor("LIEFERANTENBELEG", nummer, "INTERN");
+        digitalesPdf("Synthetischer Beleg eins", nummer);
+        dublettenErster = id;
+        bisVorschlag();
+
+        long vergleich = hilfe.auftraege("DUBLETTEN_PRUEFUNG", id).getFirst();
+        assertThat(auftraege.zeile(vergleich).status()).isEqualTo("OFFEN");
+        bestaetigungErgibt("DUBLETTE_PRUEFUNG_AUSSTEHEND");
+        auftraege.aendern(vergleich, "status = 'LAEUFT'");
+        bestaetigungErgibt("DUBLETTE_PRUEFUNG_AUSSTEHEND");
+        auftraege.aendern(vergleich, "status = 'FEHLER'");
+        bestaetigungErgibt("DUBLETTE_PRUEFUNG_AUSSTEHEND");
+        auftraege.aendern(vergleich, "status = 'OFFEN'");
+        hilfe.abarbeiten();
+        bestaetigungErgibt("DUBLETTE_OFFEN");
+
+        digitalesPdf("Synthetischer Beleg zwei", nummer);
+        dublettenZweiter = id;
+        hilfe.abarbeiten();
+        assertThat(vorschlag().path("belegnummer").asText()).isEqualTo(nummer);
+    }
+
+    @Dann("erkennt das Archiv den archivierten und den unbestätigten Beleg als sichere Dubletten")
+    public void kiDublettenErkannt() {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .queryParam("dokumentId", dublettenZweiter).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getList("kandidatId", String.class))
+                .contains(dublettenArchiv.toString(), dublettenErster.toString());
+        assertThat(antwort.jsonPath().getList("stufe", String.class)).containsOnly("SICHER");
+    }
+
+    @Wenn("zwei synthetische Belege mit gleichem Partner und unterschiedlichen Nummern KI-Vorschläge erhalten")
+    public void wahrscheinlicheKiDubletten() throws Exception {
+        String name = "Synthetischer Partner " + UUID.randomUUID();
+        kontakt = hilfe.kontaktAnlegen(MANDANT, name, null);
+        for (int nr = 1; nr <= 2; nr++) {
+            modell = KiWireMock.zuruecksetzen();
+            ObjectNode vorschlag = (ObjectNode) JSON.readTree(
+                    modellVorschlag("LIEFERANTENBELEG", "SYN-" + UUID.randomUUID(), "INTERN"));
+            vorschlag.put("partnerName", name);
+            modell.register(post(urlPathEqualTo(PFAD))
+                    .willReturn(okJson(antwort(JSON.writeValueAsString(vorschlag)))));
+            digitalesPdf("Synthetischer Beleg " + nr, name);
+            if (nr == 1) {
+                dublettenErster = id;
+            } else {
+                dublettenZweiter = id;
+            }
+            hilfe.abarbeiten();
+            assertThat(hilfe.kiVorschlag(MANDANT, id)).containsEntry("partner_id", kontakt.toString());
+        }
+    }
+
+    @Dann("erkennt das Archiv die unbestätigten Belege als wahrscheinliche Dubletten")
+    public void wahrscheinlicheKiDublettenErkannt() {
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .queryParam("dokumentId", dublettenZweiter).when().get("/api/v1/dubletten");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(antwort.jsonPath().getList("kandidatId", String.class)).contains(dublettenErster.toString());
+        assertThat(antwort.jsonPath().getList("stufe", String.class)).containsOnly("WAHRSCHEINLICH");
+    }
+
+    private void bisVorschlag() throws Exception {
+        for (int runde = 0; runde < 20; runde++) {
+            if (hilfe.kiVorschlag(MANDANT, id).get("ki_vorschlag") != null) {
+                return;
+            }
+            List<CompletableFuture<Void>> laeufe = arbeiter.abholen();
+            assertThat(laeufe).as("Verarbeitung bis zum KI-Vorschlag").isNotEmpty();
+            CompletableFuture.allOf(laeufe.toArray(CompletableFuture[]::new)).get(5, TimeUnit.MINUTES);
+        }
+        throw new IllegalStateException("KI-Vorschlag wurde nicht gespeichert");
+    }
+
+    private void bestaetigungErgibt(String code) throws Exception {
+        int version = ((Number) hilfe.kiVorschlag(MANDANT, id).get("version")).intValue();
+        var antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + MANDANT))
+                .header("If-Match", "\"" + version + "\"").contentType(ContentType.JSON).body(Map.of())
+                .when().post("/api/v1/dokumente/" + id + "/bestaetigen");
+        assertThat(ProblemDetails.pruefen(antwort, 409)).as(antwort.asString()).isEqualTo(code);
     }
 
     @Angenommen("das Sprachmodell schlägt «{word}» mit Belegnummer «{}» und Vertraulichkeit «{word}» erst nach {int} Sekunden vor")
