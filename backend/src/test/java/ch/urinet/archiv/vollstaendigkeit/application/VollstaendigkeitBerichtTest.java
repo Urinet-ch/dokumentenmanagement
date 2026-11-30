@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -31,8 +32,9 @@ class VollstaendigkeitBerichtTest {
                 return quelle;
             }
         };
-        var schluessel = VollstaendigkeitIdentitaet.luecke(
-                new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "ART", "gruppe", "2026-01"));
+        byte[] geheimnis = new byte[32];
+        var identitaet = new HmacVollstaendigkeitIdentitaet();
+        var schluessel = identitaet.luecke(geheimnis, "regel", 2026, "ART", "gruppe", "2026-01");
         VollstaendigkeitBegruendungen begruendungen = new VollstaendigkeitBegruendungen() {
             @Override
             public List<Eintrag> aktive(int jahr) {
@@ -50,7 +52,8 @@ class VollstaendigkeitBerichtTest {
             }
         };
         var stand = new VollstaendigkeitBestand.Stand(0, 0, true, 0);
-        var dienst = new VollstaendigkeitBericht(luecken, sicht -> stand, begruendungen);
+        var dienst = new VollstaendigkeitBericht(luecken, sicht -> stand, begruendungen,
+                () -> geheimnis.clone(), identitaet);
         var sicht = Sichtregel.fuer(new Benutzer("testbenutzer", Rolle.INHABER));
 
         var bericht = dienst.erstellen(new MandantCode("urinet"), 2026, sicht);
@@ -65,8 +68,7 @@ class VollstaendigkeitBerichtTest {
         assertThat(bericht.kategorien()).singleElement().satisfies(k ->
                 assertThat(k.luecken()).singleElement().satisfies(l -> {
                     assertThat(l.wert()).isEqualTo("2026-01");
-                    assertThat(l.gruppe()).isEqualTo(VollstaendigkeitIdentitaet.gruppe(
-                            new VollstaendigkeitAuswertung.Gruppe("regel", "ART", "gruppe")));
+                    assertThat(l.gruppe()).isEqualTo(identitaet.gruppe(geheimnis, "regel", "ART", "gruppe"));
                     assertThat(l.begruendung().text()).isEqualTo("Nicht angefallen");
                 }));
     }

@@ -20,7 +20,14 @@
             );
             create unique index luecke_begruendung_aktiv_ux
                 on luecke_begruendung (regel_code, geschaeftsjahr, schluessel)
-                where zurueckgezogen is null
+                where zurueckgezogen is null;
+
+            create table vollstaendigkeit_identitaet_schluessel (
+                id smallint primary key constraint vollstaendigkeit_identitaet_schluessel_id_ck check (id = 1),
+                geheimnis bytea not null
+                    constraint vollstaendigkeit_identitaet_schluessel_geheimnis_ck
+                        check (octet_length(geheimnis) = 32)
+            )
         </sql>
         <rollback>
             <sql splitStatements="false"><![CDATA[
@@ -32,6 +39,7 @@
                 end
                 $$
             ]]></sql>
+            <sql>drop table vollstaendigkeit_identitaet_schluessel</sql>
             <sql>drop table luecke_begruendung</sql>
         </rollback>
     </changeSet>

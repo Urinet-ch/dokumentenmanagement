@@ -486,6 +486,16 @@ Korrespondenz ohne Anhang ist optional.
 - Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
   aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
   Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
+- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 256-Bit-Geheimnis aus dem jeweiligen
+  Mandantenschema gebildet. Der Schlüssel wird beim ersten Bericht atomar angelegt und danach unverändert verwendet;
+  die Anlage läuft in einer eigenen schreibbaren Transaktion, damit auch der schreibgeschützte Chatbericht die
+  Kennungen erstmals verwenden kann. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
+  Datenbankadapter bezieht den `EntityManager` verzögert, damit die PWA-Auslieferung ohne Datenbank starten kann.
+  Getrennte Kennungen für Gruppen und Lücken erhalten unterschiedliche Präfixe.
+  Das Geheimnis liegt ausschliesslich
+  in der Mandantendatenbank, nicht in der Konfiguration oder im Repository. Changeset 157 wird vor dem Merge von #779
+  um die Tabelle für dieses Geheimnis ergänzt. Eine Übernahme alter IDs ist nicht nötig: Changeset 157 und seine
+  Begründungstabelle sind Teil dieses noch nicht gemergten PR und wurden nicht produktiv verwendet.
 - Der Bericht verbindet Lücken, Bestand und aktive Begründungen; Chat, API, PDF und Jahresexport verwenden denselben
   Dienst. Nicht vollständig einsehbare oder abgeschnittene Ergebnisse und fehlende Zuordnungen verhindern eine
   Vollständigmeldung. Die Endpunkte begründen und ziehen innerhalb derselben Transaktion zurück und protokollieren

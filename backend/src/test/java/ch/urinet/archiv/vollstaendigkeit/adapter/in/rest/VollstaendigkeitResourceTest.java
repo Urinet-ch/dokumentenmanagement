@@ -1,12 +1,15 @@
 package ch.urinet.archiv.vollstaendigkeit.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.ki.adapter.out.chat.KonfigurierteLuecken;
+import ch.urinet.archiv.ki.application.chat.Lueckenbericht;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
@@ -30,6 +33,41 @@ class VollstaendigkeitResourceTest {
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
     @Inject VollstaendigkeitBericht bericht;
+    @Inject KonfigurierteLuecken luecken;
+
+    @Test
+    void kennungenBleibenImMandantenStabilUndSindZwischenMandantenVerschieden() throws Exception {
+        mandantenAnlegen();
+        KonfigurierteLuecken original = ClientProxy.unwrap(luecken);
+        var kategorie = new Lueckenbericht.Kategorie(Lueckenbericht.Regel.ERWARTET, "TEST", "MONAT",
+                null, 0, null, 1, List.of(new Lueckenbericht.Reihe(null, null, null, 0, 1, List.of("2003-02"))));
+        var quelle = new Lueckenbericht.BerichtIntern(2003,
+                List.of(new Lueckenbericht.KategorieIntern(kategorie, "synthetische_regel",
+                        List.of("synthetische gruppe"))), 0);
+        QuarkusMock.installMockForType(new KonfigurierteLuecken(null, null, null) {
+            @Override
+            public Bericht erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
+                return quelle.extern();
+            }
+
+            @Override
+            public BerichtIntern erstellenIntern(MandantCode mandant, int jahr, Sichtregel sicht) {
+                return quelle;
+            }
+        }, KonfigurierteLuecken.class);
+        try {
+            var urinet = kennungen(Testanmeldung.token("inhaber-urinet"));
+            var urinetErneut = kennungen(Testanmeldung.token("inhaber-urinet"));
+            var vhf = kennungen(Testanmeldung.token("inhaber-vhf-gsk"));
+
+            assertThat(urinet).isEqualTo(urinetErneut);
+            assertThat(urinet.gruppe()).isNotEqualTo(vhf.gruppe());
+            assertThat(urinet.luecke()).isNotEqualTo(vhf.luecke());
+            assertThat(geheimnis("m_urinet")).hasSize(32).isNotEqualTo(geheimnis("m_vhf_gsk"));
+        } finally {
+            QuarkusMock.installMockForType(original, KonfigurierteLuecken.class);
+        }
+    }
 
     @Test
     void rechtePersistenzUndProtokollierung() throws Exception {
@@ -47,7 +85,8 @@ class VollstaendigkeitResourceTest {
         String teil = UUID.randomUUID().toString().replace("-", "");
         String schluessel = teil + teil;
         VollstaendigkeitBericht original = ClientProxy.unwrap(bericht);
-        QuarkusMock.installMockForType(new VollstaendigkeitBericht(null, null, null) {
+        QuarkusMock.installMockForType(new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
             @Override
             public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
                 return new VollstaendigkeitBerichtDaten(jahr, new VollstaendigkeitBestand.Stand(0, 0, true, 0),
@@ -141,5 +180,39 @@ class VollstaendigkeitResourceTest {
             assertThat(zeilen.next()).isTrue();
             return zeilen.getLong(1);
         }
+    }
+
+    private Kennungen kennungen(String token) {
+        var antwort = given().auth().oauth2(token).queryParam("geschaeftsjahr", 2003)
+                .get("/api/v1/vollstaendigkeit").then().statusCode(200).extract().jsonPath();
+        return new Kennungen(antwort.getString("kategorien[0].luecken[0].gruppe"),
+                antwort.getString("kategorien[0].luecken[0].schluessel"));
+    }
+
+    private byte[] geheimnis(String schema) throws Exception {
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement s = c.prepareStatement("select geheimnis from " + schema
+                     + ".vollstaendigkeit_identitaet_schluessel where id = 1");
+             var zeilen = s.executeQuery()) {
+            assertThat(zeilen.next()).isTrue();
+            return zeilen.getBytes(1);
+        }
+    }
+
+    private void mandantenAnlegen() throws Exception {
+        for (String code : List.of("urinet", "vhf-gsk")) {
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement("select 1 from public.mandant where code = ?")) {
+                s.setString(1, code);
+                try (var zeilen = s.executeQuery()) {
+                    if (!zeilen.next()) {
+                        provisionierung.anlegen(code, null, null);
+                    }
+                }
+            }
+        }
+    }
+
+    private record Kennungen(String gruppe, String luecke) {
     }
 }

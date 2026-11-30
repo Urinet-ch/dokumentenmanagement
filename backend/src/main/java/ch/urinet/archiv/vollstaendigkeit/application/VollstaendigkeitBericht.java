@@ -23,22 +23,29 @@ public class VollstaendigkeitBericht {
     private final Lueckenbericht.Intern luecken;
     private final VollstaendigkeitBestand bestand;
     private final VollstaendigkeitBegruendungen begruendungen;
+    private final VollstaendigkeitIdentitaetsschluessel identitaetsschluessel;
+    private final VollstaendigkeitIdentitaetPort identitaet;
 
     public VollstaendigkeitBericht(Lueckenbericht.Intern luecken, VollstaendigkeitBestand bestand,
-                                   VollstaendigkeitBegruendungen begruendungen) {
+                                   VollstaendigkeitBegruendungen begruendungen,
+                                   VollstaendigkeitIdentitaetsschluessel identitaetsschluessel,
+                                   VollstaendigkeitIdentitaetPort identitaet) {
         this.luecken = luecken;
         this.bestand = bestand;
         this.begruendungen = begruendungen;
+        this.identitaetsschluessel = identitaetsschluessel;
+        this.identitaet = identitaet;
     }
 
     public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
         Lueckenbericht.BerichtIntern quelle = luecken.erstellenIntern(mandant, jahr, sicht);
-        return auswerten(quelle, jahr, sicht);
+        return auswerten(quelle, jahr, sicht, identitaetsschluessel.lesenOderErstellen());
     }
 
     /** Beide Sichten beruhen auf derselben Abfrage; die ältere Chat-Sicht enthält nur Gruppenkennungen. */
     public Gesamt mitLueckenbericht(MandantCode mandant, int jahr, Sichtregel sicht) {
         Lueckenbericht.BerichtIntern quelle = luecken.erstellenIntern(mandant, jahr, sicht);
+        byte[] geheimnis = identitaetsschluessel.lesenOderErstellen();
         var kategorien = new ArrayList<Lueckenbericht.Kategorie>();
         for (var intern : quelle.kategorien()) {
             var kategorie = intern.kategorie();
@@ -46,8 +53,8 @@ public class VollstaendigkeitBericht {
             for (int i = 0; i < kategorie.reihen().size(); i++) {
                 var reihe = kategorie.reihen().get(i);
                 String schluessel = intern.gruppenSchluessel().get(i);
-                String gruppe = schluessel.isEmpty() ? null : VollstaendigkeitIdentitaet.gruppe(
-                        new VollstaendigkeitAuswertung.Gruppe(intern.regelCode(), kategorie.art(), schluessel))
+                String gruppe = schluessel.isEmpty() ? null : identitaet.gruppe(geheimnis,
+                        intern.regelCode(), kategorie.art(), schluessel)
                         .toString();
                 reihen.add(new Lueckenbericht.Reihe(gruppe, reihe.ab(), reihe.hoechste(), reihe.vorhanden(),
                         reihe.anzahlFehlend(), reihe.fehlend()));
@@ -55,11 +62,12 @@ public class VollstaendigkeitBericht {
             kategorien.add(new Lueckenbericht.Kategorie(kategorie.regel(), kategorie.art(), kategorie.je(),
                     kategorie.hinweis(), kategorie.belege(), kategorie.ohneZuordnung(), kategorie.reihenGesamt(), reihen));
         }
-        return new Gesamt(auswerten(quelle, jahr, sicht),
+        return new Gesamt(auswerten(quelle, jahr, sicht, geheimnis),
                 new Lueckenbericht.Bericht(jahr, kategorien, quelle.belege()));
     }
 
-    private VollstaendigkeitBerichtDaten auswerten(Lueckenbericht.BerichtIntern quelle, int jahr, Sichtregel sicht) {
+    private VollstaendigkeitBerichtDaten auswerten(Lueckenbericht.BerichtIntern quelle, int jahr, Sichtregel sicht,
+                                                   byte[] geheimnis) {
         VollstaendigkeitBestand.Stand stand = bestand.lesen(sicht);
         Map<VollstaendigkeitBegruendungen.Schluessel, VollstaendigkeitBegruendungen.Eintrag> aktiv =
                 begruendungen.aktive(jahr).stream().collect(Collectors.toMap(
@@ -67,12 +75,20 @@ public class VollstaendigkeitBericht {
         Map<VollstaendigkeitAuswertung.Schluessel, VollstaendigkeitAuswertung.Begruendung> zugeordnet =
                 new HashMap<>();
         for (var luecke : VollstaendigkeitAuswertung.auswerten(quelle, stand, Map.of()).luecken()) {
-            var eintrag = aktiv.get(VollstaendigkeitIdentitaet.luecke(luecke.schluessel()));
+            var eintrag = aktiv.get(lueckenSchluessel(geheimnis, luecke.schluessel()));
             if (eintrag != null) {
                 zugeordnet.put(luecke.schluessel(), new VollstaendigkeitAuswertung.Begruendung(
                         eintrag.text(), eintrag.benutzer(), eintrag.zeit()));
             }
         }
-        return VollstaendigkeitAuswertung.bericht(quelle, stand, zugeordnet, VollstaendigkeitIdentitaet::gruppe);
+        return VollstaendigkeitAuswertung.bericht(quelle, stand, zugeordnet,
+                gruppe -> identitaet.gruppe(geheimnis, gruppe.regel(), gruppe.art(), gruppe.schluessel()),
+                schluessel -> lueckenSchluessel(geheimnis, schluessel).luecke());
+    }
+
+    private VollstaendigkeitBegruendungen.Schluessel lueckenSchluessel(
+            byte[] geheimnis, VollstaendigkeitAuswertung.Schluessel schluessel) {
+        return identitaet.luecke(geheimnis, schluessel.regel(), schluessel.geschaeftsjahr(),
+                schluessel.art(), schluessel.gruppe(), schluessel.fehlend());
     }
 }

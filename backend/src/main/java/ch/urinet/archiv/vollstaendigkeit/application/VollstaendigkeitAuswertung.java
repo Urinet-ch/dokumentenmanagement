@@ -80,7 +80,8 @@ final class VollstaendigkeitAuswertung {
     static VollstaendigkeitBerichtDaten bericht(Lueckenbericht.BerichtIntern quelle,
                                                 VollstaendigkeitBestand.Stand bestand,
                                                 Map<Schluessel, Begruendung> begruendungen,
-                                                Function<Gruppe, UUID> gruppenId) {
+                                                Function<Gruppe, UUID> gruppenId,
+                                                Function<Schluessel, String> lueckenId) {
         Ergebnis auswertung = auswerten(quelle, bestand, begruendungen);
         List<VollstaendigkeitBerichtDaten.Kategorie> kategorien = new ArrayList<>();
         Map<Gruppe, UUID> gruppen = new HashMap<>();
@@ -98,7 +99,7 @@ final class VollstaendigkeitAuswertung {
                         var begruendung = grund == null ? null : new VollstaendigkeitBerichtDaten.Begruendung(
                                 grund.text(), grund.benutzer(), grund.zeit());
                         return new VollstaendigkeitBerichtDaten.Luecke(
-                                VollstaendigkeitIdentitaet.luecke(schluessel).luecke(), gruppe,
+                                lueckenId.apply(schluessel), gruppe,
                                 schluessel.fehlend(), begruendung);
                     }).toList();
             kategorien.add(new VollstaendigkeitBerichtDaten.Kategorie(regel, art, luecken));

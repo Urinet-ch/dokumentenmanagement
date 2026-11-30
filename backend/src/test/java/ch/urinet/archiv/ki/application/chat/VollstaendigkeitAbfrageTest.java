@@ -7,6 +7,7 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -29,7 +30,8 @@ class VollstaendigkeitAbfrageTest {
     private List<Lueckenbericht.Kategorie> kategorien = List.of();
 
     private VollstaendigkeitAbfrage abfrage() {
-        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null) {
+        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
             @Override
             public Gesamt mitLueckenbericht(MandantCode mandant, int jahr, Sichtregel sicht) {
                 aufrufe.add(mandant.wert() + ":" + jahr);

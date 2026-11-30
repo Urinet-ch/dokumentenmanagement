@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitPdfPort;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -28,12 +29,8 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 
 import java.math.BigDecimal;
-import java.nio.ByteBuffer;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -541,7 +538,7 @@ public class VollstaendigkeitSchritte {
 
     // --- Ergebnis ---------------------------------------------------------------------------------------------------
 
-    private JsonNode reihe(String art, String gruppe) {
+    private JsonNode reihe(String art, String gruppe) throws SQLException {
         String kennung = gruppe == null ? null : gruppenKennung(art, gruppe);
         for (JsonNode kategorie : antwort.path("kategorien")) {
             if (art.equals(kategorie.path("art").asText())) {
@@ -558,7 +555,7 @@ public class VollstaendigkeitSchritte {
         throw new AssertionError("keine Reihe " + art + "/" + gruppe + " in " + antwortText);
     }
 
-    private String gruppenKennung(String art, String gruppe) {
+    private String gruppenKennung(String art, String gruppe) throws SQLException {
         String regel = null;
         for (JsonNode kategorie : antwort.path("bericht").path("kategorien")) {
             if (art.equals(kategorie.path("art").asText())) {
@@ -569,17 +566,14 @@ public class VollstaendigkeitSchritte {
         assertThat(regel).as("Regel für " + art).isNotNull();
         String schluessel = kontakte.values().stream().filter(k -> k.name().equals(gruppe))
                 .map(k -> k.id().toString()).findFirst().orElse(gruppe.trim().toLowerCase(Locale.ROOT));
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            for (String teil : List.of(regel, art, schluessel)) {
-                byte[] bytes = teil.getBytes(StandardCharsets.UTF_8);
-                digest.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
-                digest.update(bytes);
-            }
-            ByteBuffer hash = ByteBuffer.wrap(digest.digest());
-            return new UUID(hash.getLong(), hash.getLong()).toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 ist nicht verfügbar", e);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select geheimnis from m_urinet.vollstaendigkeit_identitaet_schluessel where id = 1");
+             ResultSet zeilen = abfrage.executeQuery()) {
+            assertThat(zeilen.next()).as("Mandantengeheimnis für Vollständigkeitskennungen").isTrue();
+            byte[] geheimnis = zeilen.getBytes(1);
+            assertThat(geheimnis).hasSize(32);
+            return new HmacVollstaendigkeitIdentitaet().gruppe(geheimnis, regel, art, schluessel).toString();
         }
     }
 
@@ -590,33 +584,33 @@ public class VollstaendigkeitSchritte {
     }
 
     @Dann("fehlen bei den Ausgangsrechnungen die Nummern «{}»")
-    public void fehlendeNummern(String erwartet) {
+    public void fehlendeNummern(String erwartet) throws SQLException {
         JsonNode reihe = reihe("AUSGANGSRECHNUNG", null);
         assertThat(fehlend(reihe)).as(antwortText).containsExactlyElementsOf(liste(erwartet));
         assertThat(reihe.path("anzahlFehlend").asInt()).isEqualTo(liste(erwartet).size());
     }
 
     @Dann("fehlen bei den Ausgangsrechnungen keine Nummern, die höchste ist «{}»")
-    public void keineFehlendenNummern(String hoechste) {
+    public void keineFehlendenNummern(String hoechste) throws SQLException {
         JsonNode reihe = reihe("AUSGANGSRECHNUNG", null);
         assertThat(fehlend(reihe)).as(antwortText).isEmpty();
         assertThat(reihe.path("hoechste").asText()).isEqualTo(hoechste);
     }
 
     @Dann("fehlen bei der Art «{word}» für «{}» die Monate «{}»")
-    public void fehlendeMonate(String art, String gruppe, String erwartet) {
+    public void fehlendeMonate(String art, String gruppe, String erwartet) throws SQLException {
         JsonNode reihe = reihe(art, gruppe);
         assertThat(fehlend(reihe)).as(antwortText).containsExactlyElementsOf(liste(erwartet));
         assertThat(reihe.path("anzahlFehlend").asInt()).isEqualTo(liste(erwartet).size());
     }
 
     @Dann("hat die Art «{word}» für «{}» keine fehlenden Monate")
-    public void keineFehlendenMonate(String art, String gruppe) {
+    public void keineFehlendenMonate(String art, String gruppe) throws SQLException {
         assertThat(fehlend(reihe(art, gruppe))).as(antwortText).isEmpty();
     }
 
     @Dann("hat die Art «{word}» keine Reihe für «{}»")
-    public void keineReihe(String art, String gruppe) {
+    public void keineReihe(String art, String gruppe) throws SQLException {
         String kennung = gruppenKennung(art, gruppe);
         for (JsonNode kategorie : antwort.path("kategorien")) {
             if (art.equals(kategorie.path("art").asText())) {
@@ -628,7 +622,7 @@ public class VollstaendigkeitSchritte {
     }
 
     @Dann("beginnt die Reihe der Art «{word}» für «{}» mit dem Monat «{}»")
-    public void beginntMit(String art, String gruppe, String monat) {
+    public void beginntMit(String art, String gruppe, String monat) throws SQLException {
         assertThat(reihe(art, gruppe).path("ab").asText()).as(antwortText).isEqualTo(monat);
     }
 

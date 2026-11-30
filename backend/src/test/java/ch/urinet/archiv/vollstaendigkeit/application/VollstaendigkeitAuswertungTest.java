@@ -93,7 +93,7 @@ class VollstaendigkeitAuswertungTest {
                     aufrufe[0]++;
                     assertThat(gruppe).isEqualTo(new VollstaendigkeitAuswertung.Gruppe("regel", "ART", interneGruppe));
                     return id;
-                });
+                }, luecke -> "synthetische-kennung");
 
         assertThat(ausgabe.vollstaendig()).isTrue();
         assertThat(aufrufe[0]).isEqualTo(1);
@@ -113,25 +113,6 @@ class VollstaendigkeitAuswertungTest {
     }
 
     @Test
-    void identitaetenSindStabilUndUnterscheidenAlleSchluesselbestandteile() {
-        var gruppe = new VollstaendigkeitAuswertung.Gruppe("regel", "art", "synthetische gruppe");
-        assertThat(VollstaendigkeitIdentitaet.gruppe(gruppe))
-                .isEqualTo(VollstaendigkeitIdentitaet.gruppe(gruppe))
-                .isNotEqualTo(VollstaendigkeitIdentitaet.gruppe(
-                        new VollstaendigkeitAuswertung.Gruppe("regel", "art", "andere gruppe")))
-                .isNotEqualTo(VollstaendigkeitIdentitaet.gruppe(
-                        new VollstaendigkeitAuswertung.Gruppe("regel", "andere art", "synthetische gruppe")));
-        var luecke = new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "art", "synthetische gruppe", "01");
-        assertThat(VollstaendigkeitIdentitaet.luecke(luecke).luecke())
-                .doesNotContain("synthetische gruppe")
-                .isEqualTo(VollstaendigkeitIdentitaet.luecke(luecke).luecke())
-                .isNotEqualTo(VollstaendigkeitIdentitaet.luecke(
-                        new VollstaendigkeitAuswertung.Schluessel("regel", 2026, "art", "synthetische gruppe", "02"))
-                        .luecke());
-        assertThat(VollstaendigkeitIdentitaet.gruppe(new VollstaendigkeitAuswertung.Gruppe("ab", "c", "d")))
-                .isNotEqualTo(VollstaendigkeitIdentitaet.gruppe(new VollstaendigkeitAuswertung.Gruppe("a", "bc", "d")));
-    }
-
     private static Lueckenbericht.Reihe reihe(long anzahl, String fehlend) {
         return new Lueckenbericht.Reihe(null, null, null, 0, anzahl, List.of(fehlend));
     }

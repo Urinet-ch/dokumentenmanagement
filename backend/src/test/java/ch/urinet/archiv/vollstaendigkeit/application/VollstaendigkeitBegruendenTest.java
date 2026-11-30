@@ -6,6 +6,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -20,7 +21,8 @@ class VollstaendigkeitBegruendenTest {
     @Test
     void nurVorhandeneLueckenMitTextBegruendenUndZurueckziehen() {
         var speicher = new Speicher();
-        var bericht = new VollstaendigkeitBericht(null, null, null) {
+        var bericht = new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
             @Override
             public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
                 return new VollstaendigkeitBerichtDaten(jahr, new VollstaendigkeitBestand.Stand(0, 0, true, 0),

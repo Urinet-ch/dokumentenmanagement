@@ -9,6 +9,7 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -42,7 +43,8 @@ class VollstaendigkeitExportAdapterTest {
                     }
                     return null;
                 });
-        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null) {
+        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
             @Override
             public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
                 assertThat(lesend).isTrue();
