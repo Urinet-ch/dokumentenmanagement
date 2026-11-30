@@ -53,7 +53,7 @@ public class PdfBoxVollstaendigkeit implements VollstaendigkeitPdfPort {
             }
         }
         String kopf = "Vollständigkeitsbericht " + bericht.geschaeftsjahr();
-        pdf.erzeugenUngekuerzt(List.of(kopf), text.toString(), ziel);
+        pdf.erzeugenMitZeichenhinweis(List.of(kopf), text.toString(), ziel);
     }
 
     private static String jaNein(boolean wert) {

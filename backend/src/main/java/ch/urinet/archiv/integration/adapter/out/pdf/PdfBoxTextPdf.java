@@ -18,13 +18,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
  * {@link TextPdfPort} mit PDFBox (Spec 02, Aufgabe 6.1): A4, Helvetica 10 pt, Kopfzeilen fett, Zeilen am Rand
  * umbrochen. Für Mails wird Text bei {@link #erzeugen} auf {@value #MAX_ZEICHEN} Zeichen begrenzt und nicht in
- * Helvetica darstellbare Zeichen werden «?». {@link #erzeugenUngekuerzt} verwendet Liberation Sans und lehnt nicht
- * darstellbare Zeichen ab, statt sie zu verändern. Bei Mails ist die {@code .eml} massgebend.
+ * Helvetica darstellbare Zeichen werden «?». {@link #erzeugenMitZeichenhinweis} verwendet Liberation Sans und gibt
+ * nicht darstellbare Zeichen mit Hinweis als Unicode-Codepunkte aus. Bei Mails ist die {@code .eml} massgebend.
  */
 @ApplicationScoped
 public class PdfBoxTextPdf implements TextPdfPort {
@@ -41,27 +42,32 @@ public class PdfBoxTextPdf implements TextPdfPort {
     }
 
     @Override
-    public void erzeugenUngekuerzt(List<String> kopf, String text, Path ziel) {
+    public void erzeugenMitZeichenhinweis(List<String> kopf, String text, Path ziel) {
         erzeugen(kopf, text, ziel, true);
     }
 
-    private void erzeugen(List<String> kopf, String text, Path ziel, boolean verlustfrei) {
+    private void erzeugen(List<String> kopf, String text, Path ziel, boolean kodiert) {
         try (PDDocument dokument = new PDDocument()) {
-            PDFont normal = verlustfrei ? unicodeSchrift(dokument) : new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-            PDFont fett = verlustfrei ? normal : new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            PDFont normal = kodiert ? unicodeSchrift(dokument) : new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDFont fett = kodiert ? normal : new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            if (kodiert) {
+                kopf = kopf.stream().map(k -> kodieren(fett, k)).toList();
+                text = "Hinweis: Nicht darstellbare Zeichen stehen als \\u{HEX}; "
+                        + "ein umgekehrter Schrägstrich wird als \\\\ dargestellt.\n\n" + kodieren(normal, text);
+            }
             float breite = PDRectangle.A4.getWidth() - 2 * RAND;
             Breiten breitenNormal = new Breiten(normal);
             Breiten breitenFett = new Breiten(fett);
             List<Zeile> zeilen = new ArrayList<>();
             for (String k : kopf) {
-                umbrechen(darstellbar(fett, k, verlustfrei), breitenFett, breite)
+                umbrechen(darstellbar(fett, k, kodiert), breitenFett, breite)
                         .forEach(z -> zeilen.add(new Zeile(z, true)));
             }
             if (!kopf.isEmpty()) {
                 zeilen.add(new Zeile("", false));
             }
             for (String absatz : text.replace("\r\n", "\n").replace('\r', '\n').split("\n", -1)) {
-                umbrechen(darstellbar(normal, absatz, verlustfrei), breitenNormal, breite)
+                umbrechen(darstellbar(normal, absatz, kodiert), breitenNormal, breite)
                         .forEach(z -> zeilen.add(new Zeile(z, false)));
             }
             PDPageContentStream seite = null;
@@ -96,11 +102,35 @@ public class PdfBoxTextPdf implements TextPdfPort {
                 }
             }
             dokument.getDocumentInformation().setTitle(
-                    verlustfrei ? (kopf.isEmpty() ? "Text" : kopf.getFirst()) : "E-Mail");
+                    kodiert ? (kopf.isEmpty() ? "Text" : kopf.getFirst()) : "E-Mail");
             dokument.save(ziel.toFile());
         } catch (IOException e) {
             throw new UncheckedIOException("Text-PDF nicht erzeugt", e);
         }
+    }
+
+    private static String kodieren(PDFont schrift, String text) {
+        StringBuilder aus = new StringBuilder();
+        text.codePoints().forEach(c -> {
+            if (c == '\n') {
+                aus.append('\n');
+            } else if (c == '\\') {
+                aus.append("\\\\");
+            } else if (Character.isISOControl(c)) {
+                aus.append("\\u{").append(Integer.toHexString(c).toUpperCase(Locale.ROOT)).append('}');
+            } else {
+                String zeichen = Character.toString(c);
+                try {
+                    schrift.encode(zeichen);
+                    aus.append(zeichen);
+                } catch (IllegalArgumentException e) {
+                    aus.append("\\u{").append(Integer.toHexString(c).toUpperCase(Locale.ROOT)).append('}');
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        });
+        return aus.toString();
     }
 
     private static PDFont unicodeSchrift(PDDocument dokument) throws IOException {

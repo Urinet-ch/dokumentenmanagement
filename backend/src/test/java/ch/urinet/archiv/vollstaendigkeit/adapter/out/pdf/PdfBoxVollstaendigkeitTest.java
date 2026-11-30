@@ -85,13 +85,18 @@ class PdfBoxVollstaendigkeitTest {
     }
 
     @Test
-    void nichtDarstellbareBegruendungenWerdenNichtStillErsetzt() {
-        var grund = new VollstaendigkeitBerichtDaten.Begruendung("Nicht angefallen \uD83D\uDE00", "test", Instant.EPOCH);
+    void nichtDarstellbareBegruendungenWerdenMitHinweisEindeutigKodiert() throws Exception {
+        var grund = new VollstaendigkeitBerichtDaten.Begruendung(
+                "Nicht angefallen \uD83D\uDE00\t\\u{1F600}", "test", Instant.EPOCH);
         var bericht = bericht(List.of(new VollstaendigkeitBerichtDaten.Luecke("eins", null, "2026-01", grund)));
-        Path ziel = verzeichnis.resolve("ungueltig.pdf");
+        Path ziel = verzeichnis.resolve("kodiert.pdf");
 
-        assertThatThrownBy(() -> pdf.schreiben(bericht, ziel)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(ziel).doesNotExist();
+        pdf.schreiben(bericht, ziel);
+
+        try (PDDocument dokument = Loader.loadPDF(ziel.toFile())) {
+            assertThat(new PDFTextStripper().getText(dokument))
+                    .contains("Nicht darstellbare Zeichen", "\\u{1F600}\\u{9}\\\\u{1F600}");
+        }
     }
 
     private static VollstaendigkeitBerichtDaten bericht(List<VollstaendigkeitBerichtDaten.Luecke> luecken) {

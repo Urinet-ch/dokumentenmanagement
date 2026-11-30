@@ -195,8 +195,8 @@ public class GmailErfassungSchritte {
             }
 
             @Override
-            public void erzeugenUngekuerzt(List<String> kopf, String text, Path ziel) {
-                throw new AssertionError("Für Mails wird kein ungekürztes PDF erwartet");
+            public void erzeugenMitZeichenhinweis(List<String> kopf, String text, Path ziel) {
+                throw new AssertionError("Für Mails wird kein PDF mit Zeichenhinweis erwartet");
             }
         };
     }
