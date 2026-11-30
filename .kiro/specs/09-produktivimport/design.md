@@ -179,8 +179,15 @@ sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbere
 Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. Den Status ändert erst der spätere Auftrag.
 Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
-sichtbar, wirkt aber erst mit der Auftragsverdrahtung. Produktive PDF-Rasterung mit durchgesetzter Zeit- und
-Speichergrenze und Auftragsverdrahtung fehlen noch; der Port `SeitenAnalysePort` ist für die Rasterung vorgesehen.
+sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
+rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
+von 30 Sekunden je Seite. Unter Linux begrenzen `prlimit` und JVM-Einstellungen den Adressraum, Datenspeicher und Heap;
+auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
+temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
+Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
+Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
+Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
+Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```

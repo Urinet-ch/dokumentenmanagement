@@ -136,8 +136,8 @@ zu den Wellen 27 bis 29.
   - `SeitenAnalyse` im Auftrag `STAPEL_ANALYSE`: Rastern mit 150 dpi seitenweise, QR mit ZXing (normal und
     invertiert, Swiss QR bleibt Inhalt), Leerseiten mit Rand 5 % und Schwelle des Mandanten (Einstellung Spec 06,
     Klasse (a)), Ergebnis in `stapel_seite`.
-  - Fachliche Seiteneinstufung, Bildauswertung, Wertobjekt, Speicheradapter und Mandanteneinstellung als Teilkern
-    in #811; produktive PDF-Rasterung und Auftragsverdrahtung sind noch offen.
+  - Kern umgesetzt in #811: Seiteneinstufung, PDF-Rasterung, Bildauswertung, Speicheradapter und
+    Mandanteneinstellung. Die Auftragsverdrahtung bleibt bis 28.5 offen.
   - _Anforderungen: 3.1, 4.1, 4.2_
   - _Abhängig von: 28.5_
 
