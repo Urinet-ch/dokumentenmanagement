@@ -210,7 +210,7 @@ services:
         tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
         test -s /tmp/realm-import/urinet-archiv-realm.json
         export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
-        exec /opt/keycloak/bin/kc.sh import --file /tmp/realm-import/urinet-archiv-realm.json --override true
+        exec /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: db
