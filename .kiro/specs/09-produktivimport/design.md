@@ -229,6 +229,20 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   `aufbewahren_bis`. Der Prüflauf liest sie über `DokumentPrueflaufPort.archivierte` in derselben ID-Reihenfolge wie
   Dokumente und meldet Abweichungen mit der Stapel-ID; eine vorgemerkte, noch nicht festgehaltene Kopie
   (`DokumentPrueflaufPort.inArchivierung`) gilt nicht als fremde Version.
+- Überwachung (Nachbesserung Review #827): Ein Stapel in `GETRENNT`, dessen Dokumente alle entschieden sind und dessen
+  letzter Entscheid länger als `archiv.ueberwachung.grenze` zurückliegt, ist ein Befund `STAPEL_ABSCHLUSS_OFFEN` der
+  bestehenden Überwachung (Quelle `DOKUMENT`, Gegenstand die Stapel-ID, eine Mail je Befund an den Inhaber), analog zu
+  `ARCHIVIERUNG_FEHLER` (Spec 01, Req 6.4). Die Meldung nach dem letzten Fehlversuch steht nur im Stapelprotokoll,
+  solange der Stapel `GETRENNT` ist.
+- Wiederherstellung (Nachbesserung Review #827): `JdbcWiederherstellungsReferenz` schreibt auch `stapel.archiv_version`
+  (über `archiv_schluessel`) und `stapel.s3_version` (über `s3_schluessel`) auf die neuen Versions-IDs um; Prüflauf und
+  Restore-Probe lesen die Stapel-Originale danach mit den Versionen des Ziel-Buckets.
+- Auslegung: Die Sperre des archivierten Originals wird beim Abschluss festgelegt. Verlängert sich später das
+  `aufbewahren_bis` eines archivierten Dokuments des Stapels, wird es unbefristet oder wechselt es zu einer Art mit
+  `gesetzliche_pflicht` (Spec 01, Req 9.7), verlängert `sperreVerlaengern` bisher nur die Dateien des Dokuments; das
+  Nachführen der Sperre des Stapel-Originals ist Folgeaufgabe 28.13. Ebenso gilt ein vorgemerkter Archivschlüssel eines
+  endgültig gescheiterten Abschlusses im Prüflauf weiter als «in Archivierung», bis der Stapel abgeschlossen ist; den
+  Fall meldet die Überwachung.
 - Schema: Changeset `159-stapel-abschluss` (Spalten `archiv_schluessel`, `archiv_version`, `sperre_bis`,
   `gesetzliche_pflicht`, `aufbewahren_bis`; `ABGESCHLOSSEN` nur mit Version, Zeitpunkt und Vorgabe).
 - Nachweis: `stapel-abschluss.feature` (`@req-5.3` bis `@req-5.6`, `@req-5.8`) gegen MinIO mit Object Lock,

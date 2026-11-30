@@ -140,7 +140,7 @@ public class JdbcStapelAbschluss implements StapelAbschlussPort {
     @Override
     public void melden(UUID stapelId, String meldung) {
         aendern("update " + schema() + ".stapel set meldungen = meldungen || jsonb_build_array(?::text) "
-                + "where id = ? and not meldungen @> jsonb_build_array(?::text)", s -> {
+                + "where id = ? and status = 'GETRENNT' and not meldungen @> jsonb_build_array(?::text)", s -> {
             s.setString(1, meldung);
             s.setObject(2, stapelId);
             s.setString(3, meldung);

@@ -12,7 +12,12 @@ import ch.urinet.archiv.stapel.application.StapelAbschluss;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
+import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.verarbeitung.application.Auftrag;
+import ch.urinet.archiv.verarbeitung.application.DokumentUeberwachung;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
+import ch.urinet.archiv.verarbeitung.domain.Befund;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -39,6 +44,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -93,6 +99,15 @@ public class StapelAbschlussSchritte {
 
     @Inject
     S3Client s3;
+
+    @Inject
+    DokumentUeberwachung ueberwachung;
+
+    @Inject
+    StapelAbschluss abschluss;
+
+    @Inject
+    MandantKontext kontext;
 
     @ConfigProperty(name = "archiv.ablage.bucket-praefix")
     String bucketPraefix;
@@ -204,6 +219,39 @@ public class StapelAbschlussSchritte {
     @Wenn("die Aufträge abgearbeitet sind")
     public void abarbeiten() throws Exception {
         auftraege.abarbeiten();
+    }
+
+    @Wenn("ein doppelter Abschluss des Stapels «{word}» nach dem letzten Fehlversuch aufgibt")
+    public void doppelterAbschlussGibtAuf(String name) throws Exception {
+        Stapel s = stapel(name);
+        Auftrag auftrag = new Auftrag(0, new MandantCode(s.mandant()), StapelAbschluss.TYP,
+                new Nutzlast(Map.of(StapelAbschluss.STAPEL_ID, s.id())), 2);
+        // in einem eigenen Thread ohne Request-Kontext wie der Aufräumer des Workers
+        CompletableFuture.runAsync(() -> kontext.mit(new MandantCode(s.mandant()),
+                () -> abschluss.nachLetztemFehlversuch(auftrag, UUID.randomUUID()))).get(30, TimeUnit.SECONDS);
+    }
+
+    @Dann("meldet die Überwachung für den Stapel «{word}» einen offenen Abschluss")
+    public void ueberwachungMeldet(String name) throws Exception {
+        assertThat(ueberwachungBefunde(stapel(name))).contains(Befund.STAPEL_ABSCHLUSS_OFFEN);
+    }
+
+    @Dann("meldet die Überwachung für den Stapel «{word}» nichts")
+    public void ueberwachungMeldetNichts(String name) throws Exception {
+        assertThat(ueberwachungBefunde(stapel(name))).isEmpty();
+    }
+
+    @Dann("nennt das Stapelprotokoll von «{word}» keinen gescheiterten Abschluss")
+    public void keinGescheiterterAbschluss(String name) throws SQLException {
+        Stapel s = stapel(name);
+        assertThat((String) wert("select meldungen::text from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .doesNotContain("gescheitert");
+    }
+
+    private List<String> ueberwachungBefunde(Stapel s) throws Exception {
+        return CompletableFuture.supplyAsync(() -> ueberwachung.laengerAls(new MandantCode(s.mandant()), Duration.ZERO))
+                .get(30, TimeUnit.SECONDS).stream().filter(b -> b.gegenstand().equals(s.id().toString()))
+                .map(Befund::status).toList();
     }
 
     @Dann("ist für den Stapel «{word}» ein Abschluss eingereiht")

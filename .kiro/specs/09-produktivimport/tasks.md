@@ -173,6 +173,14 @@ zu den Wellen 27 bis 29.
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
   - _Anforderungen: 13.1, 13.2, 13.3_
 
+- [ ] 28.13 Sperre des Stapel-Originals nachführen [Backend]
+  - Ändert sich nach dem Abschluss die Vorgabe eines archivierten Dokuments des Stapels (späteres `aufbewahren_bis`,
+    unbefristet, Wechsel zu einer Art mit `gesetzliche_pflicht`, Spec 01, Req 9.7), die Sperre des archivierten
+    Stapel-Originals in derselben Änderung über `AblagePort.sperreVerlaengern` mitführen (nie verkürzen) und
+    `stapel.sperre_bis`, `gesetzliche_pflicht`, `aufbewahren_bis` nachtragen (Auslegung in design.md, Umsetzung 28.9).
+  - _Anforderungen: 5.4_
+  - _Abhängig von: 28.9_
+
 ## Welle 29 — Quellen, Dubletten und Vollständigkeit
 - [x] 29.1 Quellen in Werkzeugen und Web-App [Backend] [Frontend]
   - Drive-Import (`tools/drive_import`) und `archiv_client.py` ordnen Uploads einem Quelllauf zu; Trockenlauf mit

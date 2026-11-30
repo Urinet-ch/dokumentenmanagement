@@ -64,6 +64,27 @@ Funktionalität: Lebenszyklus des Stapel-Originals
     Und liegt das Original von «S» mit derselben Prüfsumme unter archiv/, gesperrt im Modus GOVERNANCE
 
   @req-5.4
+  Szenario: Ein endgültig gescheiterter Abschluss wird von der Überwachung gemeldet
+    Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
+    Und zum Stapel «S» gehört das archivierte Dokument «A» mit gesetzlicher Pflicht bis «31.12.2037»
+    Und zum Stapel «S» gehört das verworfene Dokument «B»
+    Dann meldet die Überwachung für den Stapel «S» einen offenen Abschluss
+    Wenn der Abschluss für den Stapel «S» läuft
+    Dann meldet die Überwachung für den Stapel «S» nichts
+
+  @req-5.4
+  Szenario: Ein offener Stapel wird nicht gemeldet, ein doppelter Auftrag meldet nach dem Abschluss nichts
+    Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
+    Und zum Stapel «S» gehört das archivierte Dokument «A» mit gesetzlicher Pflicht bis «31.12.2037»
+    Und zum Stapel «S» gehört das Dokument «B» im Eingangskorb
+    Dann meldet die Überwachung für den Stapel «S» nichts
+    Wenn «inhaber-urinet» das Dokument «B» des Stapels verwirft
+    Und die Aufträge abgearbeitet sind
+    Und ein doppelter Abschluss des Stapels «S» nach dem letzten Fehlversuch aufgibt
+    Dann ist der Stapel «S» im Status «ABGESCHLOSSEN»
+    Und nennt das Stapelprotokoll von «S» keinen gescheiterten Abschluss
+
+  @req-5.4
   Szenario: Ein Abschluss im anderen Mandanten findet den Stapel nicht und ändert nichts
     Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
     Und zum Stapel «S» gehört das archivierte Dokument «A» mit gesetzlicher Pflicht bis «31.12.2037»

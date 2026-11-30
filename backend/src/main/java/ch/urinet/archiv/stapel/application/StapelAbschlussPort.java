@@ -36,7 +36,10 @@ public interface StapelAbschlussPort {
     /** Status {@code VERWORFEN} mit Meldung im Stapelprotokoll (Req 5.5), bevor das Original gelöscht wird. */
     boolean verwerfen(UUID stapelId, String meldung);
 
-    /** Hängt eine Meldung an das Stapelprotokoll, wenn sie dort noch nicht steht (idempotent); jeder Status. */
+    /**
+     * Hängt eine Meldung an das Stapelprotokoll, wenn sie dort noch nicht steht (idempotent), nur solange der Stapel
+     * {@code GETRENNT} ist: Ein gescheiterter doppelter Auftrag meldet nach dem Abschluss durch einen anderen nichts.
+     */
     void melden(UUID stapelId, String meldung);
 
     /**
