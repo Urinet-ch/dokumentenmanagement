@@ -15,6 +15,8 @@ public interface DokumentartRepository {
 
     boolean existiert(String code);
 
+    boolean hatDateinamenRegelOderAlias(String code);
+
     void anlegen(Dokumentart art);
 
     void speichern(Dokumentart art);

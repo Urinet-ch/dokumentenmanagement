@@ -112,6 +112,9 @@ public class DokumentBestaetigen {
         if (dubletten.sichereDubletteOffen(id)) {
             throw new FachFehler(Fehlercode.DUBLETTE_OFFEN);
         }
+        if (dubletten.pruefungAusstehend(id, aufloesung.pruefen().wert())) {
+            throw new FachFehler(Fehlercode.DUBLETTE_PRUEFUNG_AUSSTEHEND);
+        }
         Stand stand = status.stand(id, false).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (b.art() == null) {
             throw new PflichtfelderFehlen(List.of("art"));

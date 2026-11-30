@@ -3,7 +3,7 @@
 <databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
-    <changeSet id="152-dubletten-hauptfassung" author="archiv">
+    <changeSet id="155-dubletten-hauptfassung" author="archiv">
         <sql>
             alter table dokument add column hauptfassung boolean not null default true;
             alter table dokument add column text_simhash bigint;
@@ -65,7 +65,7 @@
                     if exists (select 1 from dublette)
                         or exists (select 1 from dokument_beziehung)
                         or exists (select 1 from dokument where not hauptfassung or text_simhash is not null) then
-                        raise exception 'Rollback 152-dubletten-hauptfassung nur vor der ersten Nutzung';
+                        raise exception 'Rollback 155-dubletten-hauptfassung nur vor der ersten Nutzung';
                     end if;
                 end
                 $$
