@@ -106,6 +106,90 @@ Given('die Verwaltungsseite liefert synthetische Konfigurationsdaten', async fun
   });
 });
 
+// Die Seite zeigt einen Bereich (Segment «Konfigurationsbereiche»); die anderen stehen mit `hidden` im DOM. Jeder Schritt
+// wählt seinen Bereich zuerst und wartet, bis er sichtbar ist: So prüft er, was der Benutzer sieht.
+const BEREICHE = {
+  Dokumentarten: 'dokumentarten',
+  Klassifikationen: 'klassifikationen',
+  Regeln: 'regeln',
+  Versionen: 'versionen',
+  Konfigurationsdatei: 'konfigurationsdatei',
+};
+
+async function bereich(seite, name, id = BEREICHE[name]) {
+  const knopf = seite
+    .getByRole('group', { name: 'Konfigurationsbereiche', exact: true })
+    .getByRole('button', { name, exact: true });
+  await knopf.click();
+  // Die Anzeige folgt dem Klick nicht im selben Takt (Change Detection ohne Zone): auf den gedrückten Knopf warten
+  await knopf.and(seite.locator('[aria-pressed=true]')).waitFor();
+  const karte = seite.locator(`#${id}`);
+  await karte.waitFor();
+  return karte;
+}
+
+When(/^ich in der Verwaltung den Bereich «(.+)» wähle$/, async function (name) {
+  assert.ok(BEREICHE[name], `unbekannter Bereich «${name}»`);
+  await bereich(this.seite, name);
+});
+
+Then(/^zeigt die Verwaltung nur den Bereich «(.+)»$/, async function (name) {
+  const gruppe = this.seite.getByRole('group', { name: 'Konfigurationsbereiche', exact: true });
+  const gewaehlt = await gruppe.getByRole('button', { pressed: true }).allTextContents();
+  assert.deepEqual(gewaehlt.map((text) => text.trim()), [name]);
+  assert.deepEqual((await gruppe.getByRole('button').allTextContents()).map((text) => text.trim()), Object.keys(BEREICHE));
+  const sichtbar = [];
+  for (const id of Object.values(BEREICHE)) {
+    const karte = this.seite.locator(`#${id}`);
+    assert.equal(await karte.count(), 1, `Bereich #${id} fehlt im DOM`);
+    if (await karte.isVisible()) {
+      sichtbar.push(id);
+    }
+  }
+  assert.deepEqual(sichtbar, [BEREICHE[name]]);
+});
+
+// «Weitere» im Formular der Dokumentart (Entscheid Fabian 29.11.2026)
+const weitereArt = (seite) => seite.locator('#dokumentarten [data-test=art-weitere]');
+
+When(/^ich die Dokumentart «(.+)» zum Bearbeiten wähle$/, async function (name) {
+  const karte = await bereich(this.seite, 'Dokumentarten');
+  await karte.locator('aside').getByRole('button', { name: new RegExp(`^${name}`) }).click();
+  await weitereArt(this.seite).waitFor({ state: 'attached' });
+});
+
+Then('sind die weiteren Angaben der Dokumentart eingeklappt', async function () {
+  assert.equal(await weitereArt(this.seite).evaluate((d) => d.open), false);
+  assert.equal(await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').isVisible(), false);
+  // Aufbewahrung und gesetzliche Pflicht bleiben sichtbar
+  await this.seite.locator('#dokumentarten').getByLabel('Aufbewahrung ab').waitFor();
+  await this.seite.locator('#dokumentarten').getByLabel('Gesetzliche Aufbewahrungspflicht').waitFor();
+});
+
+When(/^ich unter «Weitere» das Belegnummer-Muster «(.+)» eingebe$/, async function (muster) {
+  await weitereArt(this.seite).locator('summary').click();
+  await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').fill(muster);
+});
+
+When('ich das Belegnummer-Muster leere', async function () {
+  const feld = this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster');
+  await feld.focus();
+  await feld.fill('');
+});
+
+Then('bleiben die weiteren Angaben und der Fokus auf dem Belegnummer-Muster', async function () {
+  const feld = this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster');
+  assert.ok(await weitereArt(this.seite).evaluate((details) => details.open));
+  assert.ok(await feld.isVisible());
+  assert.ok(await feld.evaluate((element) => document.activeElement === element));
+});
+
+Then('lassen sich die weiteren Angaben der Dokumentart nicht einklappen', async function () {
+  await weitereArt(this.seite).locator('summary').click();
+  assert.equal(await weitereArt(this.seite).evaluate((d) => d.open), true);
+  assert.ok(await this.seite.locator('#dokumentarten').getByLabel('Belegnummer-Muster').isVisible());
+});
+
 Given('die Verwaltungsseite wird auf 375 px geprüft', async function () {
   await this.seite.setViewportSize({ width: 375, height: 812 });
 });
@@ -161,7 +245,7 @@ After({ timeout: 60_000 }, async function () {
 Then(
   /^zeigt die Verwaltung die eigene Art «(.+)» und nicht die fremde Art «(.+)»$/,
   async function (eigene, fremde) {
-    const liste = this.seite.locator('#dokumentarten aside');
+    const liste = (await bereich(this.seite, 'Dokumentarten', 'dokumentarten')).locator('aside');
     await liste.locator('code', { hasText: eigene }).waitFor();
     const codes = await liste.locator('code').allTextContents();
     assert.ok(codes.includes(eigene));
@@ -176,7 +260,9 @@ Then(
     const eigene = this.isolationsKlassifikationen.find((eintrag) => eintrag.mandant === mandant);
     const fremde = this.isolationsKlassifikationen.find((eintrag) => eintrag.mandant !== mandant);
     assert.ok(eigene && fremde);
-    const codes = await this.seite.locator('#klassifikationen aside code').allTextContents();
+    const karte = await bereich(this.seite, 'Klassifikationen', 'klassifikationen');
+    await karte.locator('aside code', { hasText: eigene.code }).waitFor();
+    const codes = await karte.locator('aside code').allTextContents();
     assert.ok(codes.includes(eigene.code));
     assert.ok(!codes.includes(fremde.code));
   },
@@ -199,7 +285,7 @@ Then(
     const eigeneUnterschiedliche = eigene.filter((hash) => !fremde.includes(hash));
     const fremdeUnterschiedliche = fremde.filter((hash) => !eigene.includes(hash));
     assert.ok(eigeneUnterschiedliche.length > 0 && fremdeUnterschiedliche.length > 0);
-    const angezeigte = this.seite.locator('#versionen tbody code');
+    const angezeigte = (await bereich(this.seite, 'Versionen', 'versionen')).locator('tbody code');
     await angezeigte.first().waitFor();
     const angezeigt = await angezeigte.allTextContents();
     assert.deepEqual(angezeigt, eigene);
@@ -210,15 +296,14 @@ Then(
 Then(
   /^ist die Urinet-Regel «(.+)» in der Verwaltung «(sichtbar|nicht sichtbar)»$/,
   async function (code, sicht) {
-    const codes = await this.seite
-      .locator('#regeln aside ul button span:first-child')
-      .allTextContents();
+    const karte = await bereich(this.seite, 'Regeln', 'regeln');
+    const codes = await karte.locator('aside ul button span:first-child').allTextContents();
     assert.equal(codes.includes(code), sicht === 'sichtbar');
   },
 );
 
 When(/^ich die neue Regel «(.+)» mit der Meldung «(.+)» anlege$/, async function (code, meldung) {
-  const regeln = this.seite.locator('#regeln');
+  const regeln = await bereich(this.seite, 'Regeln', 'regeln');
   await regeln.getByRole('button', { name: 'Neue Regel', exact: true }).click();
   await regeln.getByLabel('Code', { exact: true }).fill(code);
   await regeln
@@ -233,7 +318,7 @@ When(/^ich die neue Regel «(.+)» mit der Meldung «(.+)» anlege$/, async func
 When(
   /^ich die Dokumentart «(.+)» mit dem Auswahlfeld «(.+)» anlege$/,
   async function (code, feldcode) {
-    const dokumentarten = this.seite.locator('#dokumentarten');
+    const dokumentarten = await bereich(this.seite, 'Dokumentarten', 'dokumentarten');
     await dokumentarten.getByRole('button', { name: 'Neue Dokumentart', exact: true }).click();
     await dokumentarten.getByLabel('Code', { exact: true }).fill(code);
     await dokumentarten.getByLabel('Name', { exact: true }).fill('Testart');

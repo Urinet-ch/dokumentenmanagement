@@ -12,6 +12,11 @@ export const TEXTE = {
   menueOeffnen: 'Menü öffnen',
   menueSchliessen: 'Menü schliessen',
   seitenleiste: 'Seitenleiste',
+  /** Info-Symbol mit Tooltip (gemeinsam/info.ts): zugänglicher Name des Knopfs. */
+  info: {
+    name: 'Hinweis',
+    zu: (was: string) => `Hinweis zu «${was}»`,
+  },
   /** Platzhalter an Stelle des Titels (Req 8.11, 14.9, 14.10): der Dateiname, kein Titel. */
   titelPlatzhalter: {
     ohneTitel: 'Ohne Titel',
@@ -793,6 +798,9 @@ export const TEXTE = {
     filter: 'Filter',
     filterAnzahl: (anzahl: number) => (anzahl === 0 ? 'Filter' : `Filter (${anzahl})`),
     zuruecksetzen: 'Filter zurücksetzen',
+    /** Seltene Filter, eingeklappt (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere Filter',
+    weitereAnzahl: (anzahl: number) => (anzahl === 0 ? 'Weitere Filter' : `Weitere Filter (${anzahl})`),
     art: 'Dokumentart',
     alle: 'Alle',
     partner: 'Partner',
@@ -984,6 +992,8 @@ export const TEXTE = {
     },
     aufbewahrung: 'Aufbewahrung',
     wissensquelleKennzeichen: 'Wissensquelle',
+    /** Menü neben «Metadaten bearbeiten» (Entscheid Fabian 29.11.2026). */
+    weitere: 'Weitere',
     alsWissensquelleMarkieren: 'Als Wissensquelle verwenden',
     wissensquelleEntfernen: 'Wissensquelle entfernen',
     wissensquelleWirdGeladen: 'Wissensquellenstatus wird geladen …',
@@ -1016,6 +1026,8 @@ export const TEXTE = {
     geheimnisGesetzt: 'Geheimnis ist gespeichert.',
     geheimnisNichtGesetzt: 'Kein Geheimnis gespeichert.',
     geheimnisHinweis: 'Das gespeicherte Geheimnis wird nie angezeigt. Ein neuer Wert ersetzt es.',
+    geheimnisAendern: 'Geheimnis ändern …',
+    geheimnisSchliessen: 'Geheimnisänderung abbrechen',
     geheimnisSpeichern: 'Geheimnis speichern',
     bearbeiten: 'Quelle bearbeiten',
     bearbeitenAbbrechen: 'Bearbeitung abbrechen',
@@ -1089,9 +1101,7 @@ export const TEXTE = {
   },
   importe: {
     titel: 'CSV-Import aus 21.CRM',
-    einleitung:
-      'Kontakte oder Verkaufschancen als CSV-Datei (Semikolon oder Komma, UTF-8 oder Windows-1252) bis 5 MiB einlesen. ' +
-      'Das Archiv zeigt zuerst eine Vorschau und übernimmt erst, wenn Sie es bestätigen.',
+    einleitung: 'CSV (Semikolon oder Komma, UTF-8 oder Windows-1252): Vorschau prüfen und Übernahme bestätigen.',
     hochladenTitel: 'Datei hochladen',
     art: 'Importart',
     arten: { kontakt: 'Kontakte', verkaufschance: 'Verkaufschancen' } as Record<string, string>,
@@ -1282,8 +1292,7 @@ export const TEXTE = {
   kontakte: {
     titel: 'Kontakte',
     einleitung:
-      'Die Kontakte des Archivs, auch die aus dem CRM-Import. Zusammenführen und als inaktiv markieren kann nur der Inhaber; ' +
-      'gelöscht wird nie.',
+      'Kontakte aus Archiv und CRM. Nur der Inhaber führt zusammen oder setzt inaktiv; gelöscht wird nie.',
     suchen: 'Suche',
     suchHinweis: 'Name, Vorname, Ort, E-Mail, PLZ oder Kontakt-ID aus 21.CRM',
     suchUngueltig:
@@ -1453,10 +1462,7 @@ export const TEXTE = {
   /** Seite «Export» (Spec 02, Aufgabe 6.5; Req 7.1, 7.2, 7.5): nur Inhaber und Treuhänder. */
   export: {
     titel: 'Jahresexport',
-    einleitung:
-      'Alle archivierten Belege eines Geschäftsjahres als ZIP: PDF/A-Fassungen (sonst das Original), Belegliste ' +
-      '(CSV für Excel), Prüfsummen und die Manifeste des Jahres. Das Archiv erstellt den Export im Hintergrund und ' +
-      'meldet ihn per E-Mail; der Download-Link gilt 24 Stunden ab Fertigstellung.',
+    einleitung: 'ZIP fürs Geschäftsjahr. Meldung per E-Mail; Download 24 Stunden ab Fertigstellung.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
@@ -1542,6 +1548,7 @@ export const TEXTE = {
     keinAblauf: 'Kein Ablaufdatum',
     laeuftAbAm: (datum: string | null) => `Läuft ab am ${datum ?? '–'}`,
     ablaufdatumEingeben: 'Gültig bis einschliesslich',
+    ablaufAendern: 'Ablaufdatum ändern',
     ablaufSpeichern: 'Ablaufdatum speichern',
     ablaufEntfernen: 'Ablaufdatum entfernen',
     ablaufGespeichert: 'Das Ablaufdatum wurde gespeichert.',
@@ -1571,6 +1578,7 @@ export const TEXTE = {
     fehlerAblauf:
       'Das Ablaufdatum konnte nicht geändert werden. Bitte versuchen Sie es später erneut.',
     spalteAktionen: 'Aktionen',
+    aktionenFuer: (name: string) => `Aktionen für «${name}»`,
   },
   verwaltung: {
     titel: 'Dokumentarten und Konfiguration',
@@ -1654,6 +1662,8 @@ export const TEXTE = {
       kiFelderHinweis: 'Ein Feldcode pro Zeile.',
       kiHinweise: 'Hinweise für die KI',
       reihenfolge: 'Reihenfolge',
+      /** Seltene Angaben der Dokumentart, eingeklappt (Entscheid Fabian 29.11.2026). */
+      weitere: 'Weitere',
       zusatzSchema: 'Zusatzfelder',
       schemaJson: 'Zusatz-Schema (JSON)',
       schemaJsonHinweis:

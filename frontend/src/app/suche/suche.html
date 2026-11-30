@@ -5,11 +5,12 @@
 
 <form class="suche" role="search" (submit)="absenden($event)" novalidate>
   <div class="suchzeile">
-    <label class="feld begriff">
-      <span class="nur-screenreader">{{ texte.begriff }}</span>
-      <span class="suchfeld">
+    <div class="feld begriff">
+      <div class="suchfeld">
         <app-symbol name="suche" />
+        <label class="nur-screenreader" for="suchbegriff">{{ texte.begriff }}</label>
         <input
+          id="suchbegriff"
           type="search"
           name="q"
           maxlength="200"
@@ -19,9 +20,9 @@
           (input)="setzen('q', wert($event))"
           aria-describedby="begriff-hinweis"
         />
-      </span>
-      <small id="begriff-hinweis">{{ texte.begriffHinweis }}</small>
-    </label>
+        <app-info [text]="texte.begriffHinweis" [zu]="texte.begriff" kennung="begriff-hinweis" />
+      </div>
+    </div>
     <button mat-flat-button type="submit" [disabled]="laeuft()">{{ texte.suchen }}</button>
   </div>
 
@@ -37,7 +38,7 @@
         />
         <span>{{ texte.volltext }}</span>
       </label>
-      <small id="volltext-hinweis">{{ texte.volltextHinweis }}</small>
+      <app-info [text]="texte.volltextHinweis" [zu]="texte.volltext" kennung="volltext-hinweis" />
     </div>
   }
 </form>
@@ -50,6 +51,7 @@
       class="filter-schalter"
       [attr.aria-expanded]="filterOffen()"
       aria-controls="filterleiste"
+      [disabled]="weitereGesetzt() > 0"
       (click)="filterUmschalten()"
     >
       {{ texte.filterAnzahl(anzahlFilter()) }} {{ filterOffen() ? '▲' : '▼' }}
@@ -119,40 +121,6 @@
         <input type="date" name="datumBis" [value]="filter().datumBis" (change)="setzen('datumBis', wert($event))" />
       </label>
 
-      <div class="paar">
-        <label class="feld">
-          <span>{{ texte.betragVon }}</span>
-          <input
-            type="text"
-            inputmode="decimal"
-            name="betragVon"
-            autocomplete="off"
-            [value]="filter().betragVon"
-            (input)="setzen('betragVon', wert($event))"
-          />
-        </label>
-        <label class="feld">
-          <span>{{ texte.betragBis }}</span>
-          <input
-            type="text"
-            inputmode="decimal"
-            name="betragBis"
-            autocomplete="off"
-            [value]="filter().betragBis"
-            (input)="setzen('betragBis', wert($event))"
-          />
-        </label>
-      </div>
-
-      <label class="feld">
-        <span>{{ texte.richtung }}</span>
-        <select name="richtung" (change)="setzen('richtung', $any(wert($event)))">
-          <option value="" [selected]="filter().richtung === ''">{{ texte.alle }}</option>
-          <option value="EINNAHME" [selected]="filter().richtung === 'EINNAHME'">{{ texte.richtungen['EINNAHME'] }}</option>
-          <option value="AUSGABE" [selected]="filter().richtung === 'AUSGABE'">{{ texte.richtungen['AUSGABE'] }}</option>
-        </select>
-      </label>
-
       <label class="feld">
         <span>{{ texte.status }}</span>
         <select name="status" (change)="setzen('status', $any(wert($event)))">
@@ -163,9 +131,13 @@
         </select>
       </label>
 
-      <label class="feld">
-        <span>{{ texte.tags }}</span>
+      <div class="feld">
+        <span class="mit-info">
+          <label for="filter-tags">{{ texte.tags }}</label>
+          <app-info [text]="texte.tagsHinweis" [zu]="texte.tags" kennung="tags-hinweis" />
+        </span>
         <input
+          id="filter-tags"
           type="text"
           name="tags"
           autocomplete="off"
@@ -173,35 +145,86 @@
           [value]="filter().tags"
           (input)="setzen('tags', wert($event))"
         />
-        <small id="tags-hinweis">{{ texte.tagsHinweis }}</small>
-      </label>
+      </div>
 
-      <label class="feld">
-        <span>{{ texte.geschaeftsjahr }}</span>
-        <input
-          type="text"
-          inputmode="numeric"
-          name="geschaeftsjahr"
-          maxlength="4"
-          autocomplete="off"
-          [value]="filter().geschaeftsjahr"
-          (input)="setzen('geschaeftsjahr', wert($event))"
-        />
-      </label>
+      <!-- Seltene Filter (Entscheid Fabian 29.11.2026): bei Rückkehr mit gesetztem Wert geöffnet -->
+      <div class="weitere-schalter">
+        <button
+          mat-button
+          type="button"
+          [attr.aria-expanded]="weitereOffen()"
+          aria-controls="weitere-filter"
+          [disabled]="weitereGesetzt() > 0"
+          (click)="weitereUmschalten()"
+        >
+          {{ texte.weitereAnzahl(weitereGesetzt()) }} {{ weitereOffen() ? '▲' : '▼' }}
+        </button>
+      </div>
+      <div id="weitere-filter" class="weitere" role="group" [attr.aria-label]="texte.weitere" [hidden]="!weitereOffen()">
+        <div class="paar">
+          <label class="feld">
+            <span>{{ texte.betragVon }}</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              name="betragVon"
+              autocomplete="off"
+              [value]="filter().betragVon"
+              (input)="setzen('betragVon', wert($event))"
+            />
+          </label>
+          <label class="feld">
+            <span>{{ texte.betragBis }}</span>
+            <input
+              type="text"
+              inputmode="decimal"
+              name="betragBis"
+              autocomplete="off"
+              [value]="filter().betragBis"
+              (input)="setzen('betragBis', wert($event))"
+            />
+          </label>
+        </div>
 
-      <label class="feld">
-        <span>{{ texte.belegnummer }}</span>
-        <input
-          type="text"
-          name="belegnummer"
-          maxlength="50"
-          autocomplete="off"
-          aria-describedby="belegnummer-hinweis"
-          [value]="filter().belegnummer"
-          (input)="setzen('belegnummer', wert($event))"
-        />
-        <small id="belegnummer-hinweis">{{ texte.belegnummerHinweis }}</small>
-      </label>
+        <label class="feld">
+          <span>{{ texte.richtung }}</span>
+          <select name="richtung" (change)="setzen('richtung', $any(wert($event)))">
+            <option value="" [selected]="filter().richtung === ''">{{ texte.alle }}</option>
+            <option value="EINNAHME" [selected]="filter().richtung === 'EINNAHME'">{{ texte.richtungen['EINNAHME'] }}</option>
+            <option value="AUSGABE" [selected]="filter().richtung === 'AUSGABE'">{{ texte.richtungen['AUSGABE'] }}</option>
+          </select>
+        </label>
+
+        <label class="feld">
+          <span>{{ texte.geschaeftsjahr }}</span>
+          <input
+            type="text"
+            inputmode="numeric"
+            name="geschaeftsjahr"
+            maxlength="4"
+            autocomplete="off"
+            [value]="filter().geschaeftsjahr"
+            (input)="setzen('geschaeftsjahr', wert($event))"
+          />
+        </label>
+
+        <div class="feld">
+          <span class="mit-info">
+            <label for="filter-belegnummer">{{ texte.belegnummer }}</label>
+            <app-info [text]="texte.belegnummerHinweis" [zu]="texte.belegnummer" kennung="belegnummer-hinweis" />
+          </span>
+          <input
+            id="filter-belegnummer"
+            type="text"
+            name="belegnummer"
+            maxlength="50"
+            autocomplete="off"
+            aria-describedby="belegnummer-hinweis"
+            [value]="filter().belegnummer"
+            (input)="setzen('belegnummer', wert($event))"
+          />
+        </div>
+      </div>
 
       @if (filter().q.trim()) {
         <label class="feld">
@@ -215,7 +238,7 @@
 
       <div class="filter-aktionen">
         <button mat-flat-button type="submit" [disabled]="laeuft()">{{ texte.suchen }}</button>
-        <button mat-button type="button" (click)="zuruecksetzen()" [disabled]="laeuft()">{{ texte.zuruecksetzen }}</button>
+        <button mat-button type="button" (click)="!laeuft() && zuruecksetzen()" [attr.aria-disabled]="laeuft()">{{ texte.zuruecksetzen }}</button>
       </div>
     </fieldset>
   </form>
@@ -356,10 +379,9 @@
                         mat-button
                         type="button"
                         class="nach-partner"
-                        [attr.aria-label]="texte.nachPartnerLabel(t.partnerName || '')"
                         (click)="partnerWaehlen(t.partnerId, t.partnerName)"
                       >
-                        {{ texte.nachPartner }}
+                        {{ texte.nachPartner }} <span class="nur-screenreader">{{ texte.nachPartnerLabel(t.partnerName || '') }}</span>
                       </button>
                     }
                   </div>

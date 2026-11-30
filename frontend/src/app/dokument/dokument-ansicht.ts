@@ -33,6 +33,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
 import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
+import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DokumentPort, Variante } from './dokument-port';
 import { MetadatenFormular } from './metadaten-formular';
@@ -83,6 +84,7 @@ interface Zusatzfeld {
     MatProgressBarModule,
     RouterLink,
     MetadatenFormular,
+    Info,
     TitelAnzeige,
     WissenVerwendung,
     Symbol,
@@ -137,6 +139,23 @@ export class DokumentAnsicht {
   /** Der Partner verlinkt auf den Kontakt nur mit A6 (Req 17.1). */
   protected readonly darfKontakt = computed(() => this.anmeldung.darf('A6'));
   protected readonly darfWissensquelle = computed(() => this.anmeldung.darf('A16'));
+  /** Menü «Weitere» neben «Metadaten bearbeiten» (Entscheid Fabian 29.11.2026). */
+  protected readonly weitereOffen = signal(false);
+
+  protected weitereSchliessen(knopf: { focus(): void } | HTMLElement): void {
+    if (this.weitereOffen()) {
+      this.weitereOffen.set(false);
+      (knopf as HTMLElement).focus();
+    }
+  }
+
+  /** Verlässt der Fokus das Menü (Tab, Klick daneben), klappt es zu. */
+  protected weitereVerlassen(ereignis: FocusEvent): void {
+    const menue = ereignis.currentTarget as HTMLElement;
+    if (!menue.contains(ereignis.relatedTarget as Node | null)) {
+      this.weitereOffen.set(false);
+    }
+  }
   /** Wissen freigeschaltet (Spec 04, Req 22.5): sonst keine Wissensquellen, keine Wissensseiten in der Ansicht. */
   protected readonly wissen = computed(() => this.anmeldung.darf('A15'));
   /** Zählt jedes geladene Dokument, damit die Wissensquellen auch nach dem Neuladen desselben Dokuments folgen. */

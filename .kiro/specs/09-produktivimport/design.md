@@ -40,7 +40,6 @@ Konfiguration des Deploys.
 | `<alias-startwerte>` | Aliasse Altbestand-Nummer → heutige Belegnummer | Aliasse (11.3), Aufgabe 30.3 |
 | `<startwerte-vollstaendigkeit>` | Beginn der Folgen und Startmonate (K11) | Konfiguration `urinet` (12.2) |
 | `<erwartete-luecken>` | Lücken, die beim ersten Bericht zu begründen sind (K11) | Aufgabe 30.6 |
-| `<generator-praefix>` | Dateinamen-Präfixe der eigenen Generatoren | Dateinamen-Regeln `urinet` |
 | `<papierbestand>` | Umfang des Papierbestands 2026 (K8) | Planung 30.5 |
 
 ## Bestand (Kurzfassung)
@@ -334,7 +333,53 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - Konfiguration der Quelle: `{"host":"imap.gmail.com","port":993,"benutzer":"<gmail-konto>","label":"<gmail-label>","seit":"2026-01-01","ohneAnhang":false,"maxJeLauf":500}`; App-Passwort in `quelle.geheimnis` über `Verschluesselung` (wie `integration_mail.passwort_verschluesselt`).
 - `ImapPostfach` erhält eine Betriebsart nur lesend: `Folder.open(Folder.READ_ONLY)`, Inhalte über `BODY.PEEK`, kein `copy`, kein `setFlags`, kein Verschieben (7.2). Der Test prüft die Flags vorher und nachher.
 - Je Nachricht: Message-ID gegen `mail_eingang` (neue Spalte `herkunft` `POSTFACH|GMAIL_LABEL`), Anhänge filtern, Erfassung über `MailErfassen` mit Quelle `GMAIL`; Absender, Betreff, Datum als Hinweis wie D7.
-- Auftrag `QUELLLAUF_GMAIL` mit Zeitgrenze und `maxJeLauf`; Netzwerkfehler → Lauf `ABGEBROCHEN`, ein neuer Lauf setzt dank Message-ID ohne Dubletten fort.
+- Auftrag `QUELLLAUF_GMAIL` mit Zeitgrenze `archiv.auftrag.zeitgrenze.QUELLLAUF_GMAIL` (15 min) und `maxJeLauf`; Netzwerkfehler → Lauf `ABGEBROCHEN`; ein neuer Lauf setzt dank Message-ID ohne Dubletten fort.
+
+#### Umsetzung (Aufgabe 29.4, 28.11.2026)
+- `GmailLabelKonfiguration` validiert Quelle, Startdatum und Laufgrenze; `quelle.geheimnis` speichert das App-Passwort über
+  `Verschluesselung` mit mandantenspezifischem Bezug. Nur der Worker entschlüsselt es; Antworten und Logs enthalten es nicht.
+- `GmailQuelllaufStarten` reiht `QUELLLAUF_GMAIL` ein. `GmailImportHandler` liest das Label über
+  `ImapPostfach.abrufenNurLesend`; der Ordner ist `READ_ONLY`, Abrufe verwenden `BODY.PEEK`, das Schliessen expungiert
+  nicht, und es gibt keinen Aufruf zum Anlegen, Abonnieren, Verschieben oder Markieren.
+- `MailErfassen.erfassenGmail` verwendet `mail_eingang` für gemeinsame Message-ID-Deduplizierung mit dem normalen
+E-Mail-Eingang. Anhänge gehen einzeln über `DokumentErfassen`, kleine Bilder werden im Quelllauf übersprungen;
+Korrespondenz ohne Anhang ist optional.
+- Der Trockenlauf prüft jede Datei mit denselben Grössen-, Typ-, Struktur- und Prüfsummenregeln wie die Erfassung,
+  zählt Anhänge einzeln und berücksichtigt bereits bekannte Message-IDs sowie Dubletten im selben Lauf. Er legt keine
+  Dokumente oder Ablehnungen an und speichert keinen Cursor; bei gleichzeitigem Archivzugang können sich die
+  tatsächlichen Ergebnisse danach ändern.
+- Der Gmail-Fortschritt liegt je Quelle und Label in `gmail_label_fortschritt`: Label, UIDVALIDITY und höchste erfolgreich verarbeitete
+  UID. Jeder Lauf sucht weiterhin ab dem konfigurierten Startdatum, filtert aber bereits verarbeitete UIDs heraus und
+  speichert den Cursor nach jeder erfolgreich verbuchten Nachricht. Ändert Gmail die UIDVALIDITY, wird der Cursor auf
+  UID 0 zurückgesetzt und ab dem Startdatum neu gelesen; `mail_eingang` verhindert den erneuten Import bekannter
+  Message-IDs, und SHA-256-Dubletten bleiben durch den normalen Erfassungsweg geschützt. Ein Verarbeitungsfehler
+  stoppt den Lauf vor dem nächsten UID, damit kein späterer Cursor eine fehlgeschlagene Nachricht überspringt.
+- Wird das Startdatum vorgezogen oder das Postfach gewechselt, löscht die Konfigurationsänderung den Cursor in
+  derselben Transaktion. Während ein Quelllauf läuft, wird eine Änderung der Gmail-Konfiguration abgelehnt, damit der
+  laufende Import keinen veralteten Cursor nachschreiben kann.
+- Im Gmail-Import führen nicht lesbare MIME-Teile und Fehler beim Lesen der Anhangsgrösse zum Abbruch der Nachricht;
+  die Transaktion rollt die Message-ID zurück und der nächste Lauf kann sie erneut versuchen. Beim normalen
+  Postfacheingang bleibt das bisherige Verhalten für unlesbare MIME-Teile unverändert.
+- Dauerhaft abgelehnte Anhänge werden mit Position, Status `ABGELEHNT` und Fehlercode in
+  `gmail_anhang_ablehnung` festgehalten. Sie zählen im bestehenden Zähler `fehler`; die Laufmeldungen weisen die
+  Anzahl pro Grund separat aus. Message-ID, Ablehnungen, Dokumente und Zähler werden gemeinsam verbucht; erst danach
+  darf der Cursor vorrücken. Changeset 153 schützt den Rollback, sobald Ablehnungen gespeichert wurden.
+- Überschreitet die gesamte Nachricht die Mail-Grössengrenze, wird sie ohne Herunterladen ihres Inhalts mit Position 0
+  und `DATEI_ZU_GROSS` abgelehnt und im Laufbericht ausgewiesen. Fehlt die Message-ID, dient ein Hash aus Postfach,
+  Label, UIDVALIDITY und UID als Ersatz. Die tatsächliche Schreibgrösse wird zusätzlich begrenzt; ein Lesefehler
+  bleibt wiederholbar und blockiert den Cursor. Der Trockenlauf zählt die Ablehnung, speichert sie aber nicht.
+- Changeset `152-gmail-label-fortschritt` ergänzt die Tabelle rückwärtskompatibel; die Rollback-Wache verhindert das
+  Entfernen bereits gespeicherter Fortschritte.
+- Die Spec verlangt keinen Schadcode-Scan der Mail-Anhänge. Der Import prüft weiterhin unterstützte Dateitypen,
+  Grössen und die vorhandene Dateistruktur, erkennt aber keine gültigen PDFs oder Bilder mit eingebettetem Schadcode;
+  ein dedizierter Virenscan bleibt eine bekannte Grenze und ist kein Freigabekriterium dieser Aufgabe.
+- Der JSON-Adapter liest die Quellkonfiguration ausserhalb der Anwendungslogik. Changeset 151 ergänzt `herkunft`
+  rückwärtskompatibel mit Standard `POSTFACH`; sein Rollback wird abgebrochen, sobald Gmail-Nachrichten die Herkunft
+  `GMAIL_LABEL` verwenden.
+- Nachweise: `quellen.feature` (`@req-7.1` bis `@req-7.8`), `ImapPostfachTest` (GreenMail: Flags, Grenzen,
+  falsches Passwort), `MailErfassenGmailTest` (Anhänge, Hinweis, Korrespondenz und Deduplizierung),
+  `GmailImportHandlerTest` (sicherer Anmeldefehler und abgebrochener Trockenlauf), `JdbcQuellenRegisterTest`
+  (Mandantentrennung und Herkunftsspalte).
 
 ### 7. Mac-Eingang (`tools/drive_import`, Betriebsart `eingang`)
 - Das Drive-Import-Werkzeug hat Token-Datei (`TokenDatei`), Client mit Wiederholung bei 429/503 und Ordner-Hinweis schon; der Mac-Eingang wird ein Unterbefehl desselben Jars statt eines neuen Werkzeugs: `eingang einrichten` (Ordner anlegen, launchd-Plist schreiben), `eingang starten` (von launchd aufgerufen), `eingang status`.
@@ -344,16 +389,21 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - launchd: `~/Library/LaunchAgents/ch.urinet.archiv-eingang.plist` mit `RunAtLoad`, `KeepAlive`, Log unter `~/Library/Logs/`; Token nur aus der Datei mit Rechten 600 (tech.md Regel 7; das Werkzeug bricht bei weiteren Rechten ab wie heute).
 
 ### 8. Dateinamen-Regeln und Nachlauf
-- Regeln je Mandant als neuer Abschnitt `dateinamenRegeln` der Konfigurationsdatei (Spec 05, Requirement 6, versioniert, Prüfung in `Konfiguration.pruefen`): `{nr, muster, art, felder:{belegnummer|periode|partner|person: gruppe}}`, erste passende gewinnt, ohne Gross-/Kleinschreibung, JDK-Regex mit Zeitgrenze.
-- Anwendung nur für Dokumente mit Token-Scope `import` (Drive-Import, Mac-Eingang), beim Erfassen; das Ergebnis (Felder, Regel-Nr.) liegt am Dokument, damit Auftragsnutzlasten keinen Dateinamen tragen (Spec 01, 3.12). Der KI-Vorschlag übernimmt die Felder mit Sicherheit 1.0 und Herkunft `DATEINAME`; Prompt, Text und Bild bleiben unverändert.
-- Beispiel-Regeln `urinet` (Präfixe als `<generator-praefix>`, Nummern nach den Mustern in `structure.md`): Ausgangsrechnung `^<generator-praefix>(\d{4}-\d{3})_(.+)\.pdf$`, Offerte `^<generator-praefix>(O-\d{4}-\d{3})_(.+)\.pdf$`, Lohnabrechnung mit Periode `(\d{4}-\d{2})`, Lieferantenbeleg `^(F\d{4})[_ ](.+)\.pdf$`, Altbestand `^(R\d{4})[_ ](.+)\.pdf$` (Belegnummer über Alias), Ausgangsrechnung ohne Präfix `^(\d{4}-\d{3})[_ ](.+)\.pdf$`.
+- Regeln je Mandant als neuer Abschnitt `dateinamenRegeln` der Konfigurationsdatei (Spec 05, Requirement 6, versioniert, Prüfung in `Konfiguration.pruefen`): `{nr, muster, art, felder:{belegnummer|periode|partner|person: gruppe}}`, erste passende gewinnt, ohne Gross-/Kleinschreibung, JDK-Regex mit Zeitgrenze. Regeln für inaktive Arten werden übersprungen und gelten nach deren Reaktivierung wieder.
+- Anwendung nur für Dokumente mit Token-Scope `import` (Drive-Import, Mac-Eingang), beim Erfassen; ohne passende Regel bleibt der Vorschlag unverändert. Das Ergebnis (Felder, Regel-Nr.) liegt am Dokument, damit Auftragsnutzlasten keinen Dateinamen tragen (Spec 01, 3.12). Der KI-Vorschlag übernimmt die Felder mit Sicherheit 1.0 und Herkunft `DATEINAME`; Prompt, Text und Bild bleiben unverändert.
+- Beispiel-Regeln `urinet` (Präfixe von Fabian bestätigt am 29.11.2026, Nummern nach den Mustern in `structure.md`): Ausgangsrechnung `^UriNet_Rechnung_(?<belegnummer>\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Offerte `^UriNet_Offerte_(?<belegnummer>O-\d{4}-\d{3})_(?<partner>.+)\.pdf$`, Lohnabrechnung `^UriNet_Lohnabrechnung_(?<periode>\d{4}-\d{2})_(?<person>.+)\.pdf$`, Lieferantenbeleg `^(?<belegnummer>F\d{4})[_ ](?<partner>.+)\.pdf$`, Altbestand `^(?<belegnummer>R\d{4})[_ ](?<partner>.+)\.pdf$` (Belegnummer über Alias), Ausgangsrechnung ohne Präfix `^(?<belegnummer>\d{4}-\d{3})[_ ](?<partner>.+)\.pdf$`.
 - Partner-Hinweis: Binde- und Unterstriche werden zu Leerzeichen, danach der normale Partner-Abgleich (Spec 01, 7.4).
 - `DateinamenAbgleich` nach der OCR: kommt die Belegnummer im Volltext nicht vor, Feld «bitte prüfen» (9.3).
 - Aliasse: Tabelle `belegnummer_alias` (A11), Startwerte `<alias-startwerte>` pflegt Fabian.
 - `archiv_client.py nachlauf --rechnungen <ordner> [--trocken] [--quelllauf <id>]`: liest die JSON-Dateien von `rechnung_gen.py`, ordnet sie den Feldern der Generator-Schnittstelle zu (genaue Zuordnung aus dem JSON-Format von `rechnung_gen.py`, das ausserhalb dieses Repos liegt; fehlt ein Feld, Abbruch mit Liste statt Raten) und sendet je PDF; 409 `BELEGNUMMER_VERGEBEN` und 200 (gleiche SHA-256) zählen als «schon vorhanden». Unterschied zu `--nachsenden`: `nachlauf` arbeitet auf dem Ausgabeordner, `--nachsenden` nur auf `archiv-ausstehend/`.
+- Der Adapter `RechnungGenJsonAdapter` liest das von Fabian am 29.11.2026 bestätigte JSON-Format mit den Feldern `pdf` und `metadaten`. Fehlende oder ungültige Werte brechen vor dem ersten Upload ab. Der Trockenlauf braucht ein Token vom Scope `import` für die Prüfsummen-Abfrage; echte Generator-Uploads verwenden ein Token vom Scope `generator`.
+- Ist `--quelllauf` gesetzt, übergibt der Client die ID als Formularfeld an die Generator-Schnittstelle. Diese ordnet neue Dokumente und idempotente Dubletten dem offenen Lauf der Quelle `generatoren` zu; der Quelllauf muss vorher mit Scope `import` angelegt worden sein.
+- Changeset `154-dateinamen-regeln` übernimmt die sechs Seed-Regeln in bestehende `urinet`-Mandanten, sofern alle vier benötigten Arten aktiv sind, und legt dafür eine neue Konfigurationsversion an. Bei fehlenden oder inaktiven Arten bleibt die Regelliste leer; andere Mandanten bleiben unverändert. Neue Mandanten erhalten ihre Regeln über den Seed.
+- Der Rollback von 154 ist nur vor Nutzung durch Aliasse oder Dokumente zulässig; die Regeln selbst werden beim Entfernen ihrer Tabelle gelöscht.
 
 ### 9. Fachliche Dubletten und Hauptfassung (`dokument/`, ADR-019)
 - `DublettenPruefung` als Auftrag `DUBLETTEN_PRUEFUNG` nach `KI_VORSCHLAG` bzw. nach Annahme eines Generator-Dokuments; Kandidaten nur im selben Mandanten, Status nach 11.1.
+  - Die globale Auftrags-Zeitgrenze ist `archiv.auftrag.zeitgrenze.DUBLETTEN_PRUEFUNG` (Startwert 3m).
   - `SICHER`: gleiche Art und gleiche Belegnummer nach Alias-Auflösung, Partner gleich oder auf einer Seite leer.
   - `WAHRSCHEINLICH`: gleicher Partner, gleiches Belegdatum, gleicher Betrag und Währung.
   - `MOEGLICH`: SimHash (64 Bit, Shingles aus 5 Wörtern des normalisierten Volltexts, mindestens 200 Zeichen) mit Hamming-Abstand höchstens 3 (entspricht der Schwelle 90 % in 11.2), nur gegen Dokumente gleicher Art oder gleichen Partners; Spalte `text_simhash` mit Index. `pg_trgm` bleibt für Kontakte.
@@ -365,6 +415,17 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
   - `HAUPTFASSUNG_WECHSELN` (A7): Flags tauschen, je eine Metadatenversion mit Grund.
   - Bereits entschieden → 409 `DUBLETTE_STATUS`.
 - Bestätigen im Eingangskorb prüft offene `SICHER`-Dubletten → 409 `DUBLETTE_OFFEN`.
+  Solange ein Vergleichsauftrag für das Dokument noch nicht erfolgreich abgeschlossen ist (auch bei `FEHLER`),
+  verweigert das Archiv die Bestätigung mit 409 `DUBLETTE_PRUEFUNG_AUSSTEHEND`. Der Auftrag und der KI-Vorschlag
+  werden gemeinsam gespeichert, sodass der Eingangskorb nie ohne den zugehörigen Auftrag sichtbar wird.
+  Für unbestätigte Dokumente ergänzen KI-Vorschläge fehlende Art, Belegnummer, Datum, Betrag und Währung;
+  bestätigte Werte haben Vorrang. Der Partner wird nur über den bestehenden Kontaktabgleich verglichen.
+  - `GET /api/v1/dubletten?dokumentId=…` liefert bei sichtbaren Paaren zusätzlich `entscheidDokumentId` und
+    `entscheidKandidatId` für die ursprünglichen Rollen des Entscheids; bei unsichtbarem Gegenstück bleiben beide leer.
+    `GET /api/v1/dubletten/beziehungen?dokumentId=…` liefert die Beziehungen der zusammenhängenden Belegfamilie mit
+    Typ, aber nur soweit beide Dokumente der jeweiligen Beziehung für den Benutzer sichtbar und ohne Durchgang über
+    unsichtbare Dokumente erreichbar sind. Verworfene Dubletten sind keine Fassungen oder Anhänge und erscheinen nicht
+    in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
 
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
@@ -477,7 +538,7 @@ Einstellungen» ein.
 | stapel.leer-rand | 0.05 | Rand der Leerseiten-Prüfung |
 | stapel.leer-schwelle | 0.005 | Standard; je Mandant als Einstellung der Klasse (a) in Spec 06 (4.2) |
 | dublette.simhash-abstand | 3 | Schwelle MOEGLICH |
-| quelle.gmail.zeitgrenze | 15m | Zeitgrenze eines Laufs |
+| auftrag.zeitgrenze.QUELLLAUF_GMAIL | 15m | Zeitgrenze eines Gmail-Quelllaufs |
 | qualitaet.aktiv | false | Option Q3 |
 
 Dienst `sftp` (eigene Konfiguration, nicht im Backend): Port im Container, Benutzerwurzel, Sperre je Quelladresse,
@@ -491,6 +552,7 @@ Abhängigkeiten (Maven): neu nur Apache MINA SSHD (`org.apache.sshd:sshd-core`, 
 | --- | --- | --- |
 | `STAPEL_STATUS` | 409 | Aktion passt nicht zum Status des Stapels |
 | `DUBLETTE_OFFEN` | 409 | Bestätigen bei offener Dublette `SICHER` |
+| `DUBLETTE_PRUEFUNG_AUSSTEHEND` | 409 | Bestätigen vor erfolgreichem Abschluss der Dublettenprüfung |
 | `DUBLETTE_STATUS` | 409 | Dublette ist schon entschieden |
 | `QUELLE_LAEUFT` | 409 | Lauf startet, während ein Lauf der Quelle läuft |
 | `QUELLE_ANMELDUNG` | 502 | Anmeldung bei Gmail scheitert |
@@ -519,7 +581,7 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 | --- | --- |
 | Unit | `StapelTrenner` tabellengetrieben (mindestens 15 Fälle: ohne Trennblatt, Trennblatt am Anfang, doppelseitige Trennblätter, Deckblatt plus Trennblatt, nur Leerseiten, Profil EINZELN mit versehentlichem Trennblatt, Bilanzfehler, inaktive Art); QR-Inhalte parsen; Leerseiten-Schwelle; Dateinamen-Regeln; SimHash; Rang der Quellen |
 | Rundlauf | Trennblatt-Generator erzeugt PDF → Seiten in synthetischen Stapel mischen (PDFBox, auch gedreht und mit Swiss-QR-Seite) → Analyse erkennt alle Trennblätter und Arten |
-| Integration | Dienst `sftp` im Test gestartet (MINA SSHD in-process bzw. Testcontainer mit dem Image) und Upload per MINA-Client → Takt übernimmt, Stapel getrennt, Dokumente im Eingangskorb; zwei Mandanten zur Trennung; GreenMail-IMAP: Nachrichten bleiben ungelesen, zweiter Lauf erzeugt nichts; WireMock für KI |
+| Integration | Dienst `sftp` im Test gestartet (MINA SSHD in-process bzw. Testcontainer mit dem Image) und Upload per MINA-Client → Takt übernimmt, Stapel getrennt, Dokumente im Eingangskorb; zwei Mandanten zur Trennung; GreenMail-IMAP: Nachrichten bleiben ungelesen, Gmail-Cursor setzt Läufe über `maxJeLauf` fort und setzt bei geänderter UIDVALIDITY ab dem Startdatum neu an; WireMock für KI |
 | Sicherheit | SFTP: Passwort und Keyboard-Interactive abgelehnt, Shell und Exec abgelehnt, Weiterleitung abgelehnt, Löschen, `mkdir`, Links, Lesen fremder Dateien und `..` abgelehnt; Härtung in `DeployHaertungTest`; Scope `import` erreicht nur die erlaubten Endpunkte; A25 bis A29 je Rolle |
 | Dubletten | derselbe Beleg aus Gmail, Download und Scan: eine Hauptfassung, `kennzahl` und Lückenbericht zählen einmal, `EINDEUTIG` meldet nichts |
 | Mac-Eingang | Temp-Ordner und WireMock: wachsende Datei wartet erneut, Änderung während der Kopie verwirft die Kopie und wartet erneut, stabile Datei wird kopiert/hochgeladen und erst danach verschoben; `ABGELEHNT` und 4xx nach `fehler/`, 429 und 5xx bleiben liegen, Token nie im Log |

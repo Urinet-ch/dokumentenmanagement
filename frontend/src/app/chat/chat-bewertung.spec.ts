@@ -53,6 +53,21 @@ describe('Chat-Bewertung', () => {
     http.verify();
   });
 
+  it('zeigt den Datenschutzhinweis nur, wenn die Seite ihn dieser Bewertung zuweist (Spec 02, 15.9)', async () => {
+    const fixture = TestBed.createComponent(ChatBewertung);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('nachrichtId', '42');
+    await fixture.whenStable();
+    http.expectOne('/api/v1/chat/nachrichten/42/bewertung').flush({}, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-test=bewertung-datenschutz]')).not.toBeNull();
+    fixture.componentRef.setInput('datenschutz', false);
+    await fixture.whenStable();
+    expect(element.querySelector('[data-test=bewertung-datenschutz]')).toBeNull();
+    expect(element.querySelectorAll('[data-test=stern]')).toHaveLength(5);
+  });
+
   it('zeigt Ladefehler und ermöglicht einen erneuten Versuch', async () => {
     const fixture = TestBed.createComponent(ChatBewertung);
     const http = TestBed.inject(HttpTestingController);

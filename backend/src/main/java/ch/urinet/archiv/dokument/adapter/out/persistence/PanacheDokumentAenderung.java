@@ -97,6 +97,21 @@ public class PanacheDokumentAenderung implements DokumentAenderungPort {
                 .executeUpdate();
     }
 
+    @Override
+    public void hauptfassungSetzen(UUID id, boolean hauptfassung, String benutzer, String grund) {
+        versionSichern(id, benutzer, grund);
+        int geaendert = em().createNativeQuery("""
+                        update dokument set hauptfassung = :hauptfassung, version = version + 1,
+                            konfiguration_version = :konfigurationVersion, geaendert = now()
+                        where id = :id""")
+                .setParameter("hauptfassung", hauptfassung)
+                .setParameter("konfigurationVersion", konfiguration.aktuelleVersion())
+                .setParameter("id", id).executeUpdate();
+        if (geaendert != 1) {
+            throw new IllegalStateException("Dokument für Hauptfassungsänderung nicht gefunden");
+        }
+    }
+
     /**
      * Sperrt die Dokumente des Partners {@code quelle} in der Reihenfolge ihrer IDs, sichert bei archivierten die
      * Fassung wie {@link #versionSichern} und hängt sie mit {@code version + 1} und {@code geaendert} an {@code ziel};

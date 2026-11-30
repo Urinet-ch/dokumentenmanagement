@@ -7,6 +7,8 @@ import ch.urinet.archiv.importe.domain.quelle.Quelle;
 import ch.urinet.archiv.importe.domain.quelle.QuellenStatus;
 import ch.urinet.archiv.importe.domain.quelle.QuellenTyp;
 import ch.urinet.archiv.importe.domain.quelle.Zaehler;
+import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
+import ch.urinet.archiv.integration.application.mail.MailErfassen.GmailAblehnung;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 
 import java.util.Collection;
@@ -34,6 +36,21 @@ public interface QuellenRegister {
     Optional<Quelle> aendern(String code, int version, QuellenStatus status, String bemerkung, String konfiguration);
 
     void geheimnisSetzen(String code, byte[] chiffrat);
+
+    /** Liefert das verschlüsselte Geheimnis nur intern an den Worker; leere Antwort, wenn keines gesetzt ist. */
+    Optional<byte[]> geheimnisLaden(String code);
+
+    /** Gmail-Fortschritt einer Quelle; die Quelle dient als Label-Identität. */
+    Optional<GmailFortschritt> gmailFortschritt(String code);
+
+    /** Speichert UIDVALIDITY und höchste erfolgreich verarbeitete UID der Gmail-Quelle. */
+    void gmailFortschrittSetzen(String code, GmailFortschritt fortschritt);
+
+    /** Löscht den Fortschritt nach einer Änderung des Suchbereichs. */
+    void gmailFortschrittLoeschen(String code);
+
+    /** Hält abgelehnte Gmail-Anhänge mit Grund in derselben Transaktion wie Nachricht und Quelllauf fest. */
+    void gmailAblehnungenEintragen(UUID laufId, String messageId, List<GmailAblehnung> ablehnungen);
 
     /** Der laufende Lauf der Quelle, gesperrt bis zum Ende der Transaktion (Abschluss und Uploads nacheinander). */
     Optional<QuellLauf> laufenderLauf(UUID quelleId);

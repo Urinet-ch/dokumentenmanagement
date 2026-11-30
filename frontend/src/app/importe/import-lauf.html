@@ -48,15 +48,17 @@
     <h2 id="zuordnung-titel">{{ texte.zuordnungTitel }}</h2>
     <p>{{ texte.zuordnungEinleitung }}</p>
     @if (profilMoeglich()) {
-      <mat-checkbox
-        [checked]="profilAktiv()"
-        (change)="profilWaehlen($event.checked)"
-        aria-describedby="profil-hinweis"
-        data-test="profil"
-      >
-        {{ texte.profil }}
-      </mat-checkbox>
-      <p id="profil-hinweis" class="nebentext">{{ texte.profilHinweis }}</p>
+      <div class="mit-info">
+        <mat-checkbox
+          [checked]="profilAktiv()"
+          (change)="profilWaehlen($event.checked)"
+          aria-describedby="profil-hinweis"
+          data-test="profil"
+        >
+          {{ texte.profil }}
+        </mat-checkbox>
+        <app-info [text]="texte.profilHinweis" [zu]="texte.profil" kennung="profil-hinweis" />
+      </div>
     }
     <ol class="spalten">
       @for (spalte of spalten(); track spalte.position) {

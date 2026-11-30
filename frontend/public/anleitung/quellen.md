@@ -5,13 +5,17 @@ Jede Quelle zeigt ihren Code, Typ und Status. Falls ein Lauf vorhanden ist, sehe
 
 Ein Trockenlauf ermittelt Zähler, ohne Dokumente anzulegen. Ein echter Lauf ist für das passende Importwerkzeug vorgesehen. Starten Sie ihn erst, wenn dieses Werkzeug bereit ist; vor dem Start müssen Sie den Hinweis bestätigen.
 
+Beim Gmail-Import zählen dauerhaft abgelehnte Anhänge zu den Fehlern. Die Laufmeldungen nennen ihre Anzahl und den Grund; prüfen Sie die Nachrichten im Gmail-Label. Bei einem vorübergehenden Lesefehler können Sie einen neuen Lauf starten.
+
 ## Quelle pflegen
 Nur der Inhaber sieht die Pflegeaktionen. Über «Quelle bearbeiten» können Sie Status, Bemerkung und Konfiguration ändern. Die Konfiguration muss ein gültiges JSON-Objekt sein. Hat sich die Quelle seit dem Laden geändert, laden Sie die Seite neu und prüfen Sie die Angaben erneut.
+
+Die Gmail-Konfiguration lässt sich während eines laufenden Quelllaufs nicht ändern. Wird das Startdatum vorgezogen, sucht der nächste Lauf erneut ab diesem Datum.
 
 «Quelle hinzufügen» legt eine weitere Quelle mit Code, Name, Typ, Konfiguration und Bemerkung an. Der Code muss eindeutig sein.
 
 ## Geheimnis speichern
-Ein Geheimnis wird nie angezeigt. Die Seite zeigt nur, ob bereits eines gespeichert ist. Geben Sie unter «Geheimnis» einen neuen Wert ein und wählen Sie «Geheimnis speichern», um es verschlüsselt zu ersetzen.
+Ein Geheimnis wird nie angezeigt. Die Seite zeigt nur, ob bereits eines gespeichert ist. Wählen Sie «Geheimnis ändern …», geben Sie unter «Geheimnis» einen neuen Wert ein und wählen Sie «Geheimnis speichern», um es verschlüsselt zu ersetzen. «Geheimnisänderung abbrechen» schliesst das Feld ohne zu speichern.
 
 ## Häufige Meldungen
 - «Für diese Aktion fehlt Ihnen das Recht.»: Nur der Inhaber darf Quellen ändern, Geheimnisse speichern und Läufe starten.
