@@ -68,7 +68,7 @@ aufräumen() {
   local status=$?
   trap - EXIT
   if (( compose_started )); then
-    if ! compose down --remove-orphans >/dev/null 2>&1; then
+    if ! compose down --remove-orphans --volumes >/dev/null 2>&1; then
       printf 'FEHLER  Eigener Restore-Compose-Stack konnte nicht entfernt werden.\n' >&2
       (( status != 0 )) || status=3
     fi
@@ -197,7 +197,7 @@ start_dienste() {
   fi
   if (( ! network_retry )) && grep -Fq 'all predefined address pools have been fully subnetted' "$ausgabe"; then
     network_retry=1
-    compose down --remove-orphans >/dev/null 2>&1 || true
+    compose down --remove-orphans --volumes >/dev/null 2>&1 || true
     if compose up -d "$@" >"$ausgabe" 2>&1; then
       bericht OK "Compose-Netzwerk nach Bereinigung des eigenen Stacks erneut gestartet" 0
       return 0

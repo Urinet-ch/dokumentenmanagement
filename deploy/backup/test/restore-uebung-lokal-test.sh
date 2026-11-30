@@ -5,6 +5,7 @@ repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 script="$repo_root/deploy/backup/restore-uebung-lokal.sh"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
 production_compose_file="$repo_root/deploy/infomaniak/compose.yml"
+properties_file="$repo_root/backend/src/main/resources/application.properties"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 
@@ -61,6 +62,20 @@ db_restore=$(compose_images | grep '^pgvector/' | head -n 1)
 db_deploy=$(from_images "$repo_root/deploy/infomaniak/db/Dockerfile")
 assert test -n "$db_restore"
 assert test "$db_restore" = "$db_deploy"
+assert grep -q -- '--username=archiv_owner --role=archiv_owner --host=db --dbname=archiv_restore' "$compose_file"
+assert grep -q 'archiv_db_owner)' "$compose_file"
+assert grep -q 'quarkus.datasource.username=archiv_app' "$properties_file"
+assert grep -q 'quarkus.liquibase.username=archiv_owner' "$properties_file"
+assert grep -q 'databasechangeloglock.*RETURNING id' "$compose_file"
+assert grep -q '/var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700' "$compose_file"
+assert grep -q '/var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700' "$repo_root/deploy/probe/compose.yml"
+assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$compose_file"
+assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$repo_root/deploy/probe/compose.yml"
+if grep -Eq 'grant (connect, )?create on (database|schema) archiv_restore to archiv_app|grant create on (database|schema) archiv to archiv_app' \
+  "$repo_root/deploy/backup/test/restore-db-init.sh" "$repo_root/deploy/infomaniak/db/10-archiv-rollen.sh"; then
+  printf 'Restore-Initialisierung darf archiv_app keine zusätzlichen CREATE-Rechte geben.\n' >&2
+  exit 1
+fi
 for image in $(compose_images | grep -v '^archiv:'); do
   [[ $image =~ @sha256:[0-9a-f]{64}$ ]] || { printf 'Image ohne Digest: %s\n' "$image" >&2; exit 1; }
 done
@@ -334,7 +349,7 @@ done
 assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
-assert grep -q 'down --remove-orphans' "$MOCK_LOG"
+assert grep -q 'down --remove-orphans --volumes' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker image rm archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
@@ -348,8 +363,8 @@ if grep -Eq ' port (kc|api) ' "$MOCK_LOG"; then
   printf 'Quell-Keycloak und API dürfen keinen Host-Port brauchen.\n' >&2
   exit 1
 fi
-if grep -Eq 'down -v|prune' "$script"; then
-  printf 'Der Restore-Lauf darf keine Volumes oder Ressourcen global entfernen.\n' >&2
+if grep -Eq 'docker (system )?prune|compose down -v' "$script"; then
+  printf 'Der Restore-Lauf darf keine Ressourcen global oder ohne eigenes Compose-Projekt entfernen.\n' >&2
   exit 1
 fi
 

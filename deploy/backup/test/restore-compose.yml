@@ -157,7 +157,7 @@ services:
         escape_pgpass() {
           sed 's/\\/\\\\/g; s/:/\\:/g' "$1" | tr -d '\n'
         }
-        printf 'db:5432:archiv_restore:archiv_app:%s\n' "$$(escape_pgpass /run/secrets/archiv_db_app)" > "$$passfile"
+        printf 'db:5432:archiv_restore:archiv_owner:%s\n' "$$(escape_pgpass /run/secrets/archiv_db_owner)" > "$$passfile"
         printf 'db:5432:keycloak_restore:keycloak:%s\n' "$$(escape_pgpass /run/secrets/keycloak_db)" >> "$$passfile"
         export PGPASSFILE="$$passfile"
         archiv_dump=$$(awk -F '\t' '$$1 == "db" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
@@ -166,9 +166,9 @@ services:
         pg_restore --list "/run/restore/$$archiv_dump" > /tmp/archiv.list
         sed -E -i '/ (EXTENSION -|COMMENT - EXTENSION )/d' /tmp/archiv.list
         if ! pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
-          --username=archiv_app --role=archiv_app --host=db --dbname=archiv_restore \
+          --username=archiv_owner --role=archiv_owner --host=db --dbname=archiv_restore \
           --use-list=/tmp/archiv.list < "/run/restore/$$archiv_dump" >/dev/null 2>&1; then
-          echo "Archiv-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
+          echo "Archiv-Datenbankdump konnte nicht als Eigentümerrolle eingespielt werden." >&2
           exit 1
         fi
         pg_restore --list "/run/restore/$$keycloak_dump" > /tmp/keycloak.list
@@ -179,8 +179,32 @@ services:
           echo "Keycloak-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
           exit 1
         fi
+        lock_owner=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'public.databasechangeloglock'::regclass")
+        [[ "$$lock_owner" == archiv_owner ]] || {
+          echo "Liquibase-Locktabelle gehört nach dem Restore nicht der Eigentümerrolle." >&2
+          exit 1
+        }
+        lock_state=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="SELECT locked::text FROM public.databasechangeloglock WHERE id=1")
+        [[ "$$lock_state" == false ]] || {
+          echo "Liquibase-Lock ist nach dem Restore nicht frei." >&2
+          exit 1
+        }
+        lock_acquired=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="UPDATE public.databasechangeloglock SET locked=true, lockgranted=now(), lockedby='restore-probe' WHERE id=1 AND locked=false RETURNING id")
+        [[ "$$lock_acquired" == 1 ]] || {
+          echo "Liquibase-Lock konnte nach dem Restore nicht gesetzt werden." >&2
+          exit 1
+        }
+        lock_released=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="UPDATE public.databasechangeloglock SET locked=false, lockgranted=NULL, lockedby=NULL WHERE id=1 AND locked=true AND lockedby='restore-probe' RETURNING id")
+        [[ "$$lock_released" == 1 ]] || {
+          echo "Liquibase-Lock konnte nach dem Restore nicht freigegeben werden." >&2
+          exit 1
+        }
     secrets:
-      - archiv_db_app
+      - archiv_db_owner
       - keycloak_db
     volumes:
       - type: bind
@@ -234,6 +258,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     mem_limit: 768m
     environment:
       SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS: /run/secrets
@@ -292,6 +317,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     mem_limit: 256m
     command:
       - sh
@@ -300,6 +326,7 @@ services:
     environment:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
       QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
+      QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: kommando
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
