@@ -24,7 +24,7 @@ nicht überschreiben. Bei Wiederaufbau aus der Zweitkopie Sperren unverändert n
 Anmeldung, Datenbestand, Sperren, Manifestkette und Prüflauf prüfen; Sicherung, Restore-Probe und Alarme wieder
 einrichten und prüfen, bevor Fabian den Betrieb freigibt. Abweichungen verhindern die Freigabe.
 
-Die Zielzeit für den Wiederanlauf ist **[offen: Entscheid Fabian, Aufgabe 31.1]**.
+Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu aufbauen» bis Health UP mit den Daten der letzten Sicherung (Req 16.31, entschieden von Fabian am 30.11.2026).
 
 ## Reihenfolge
 
