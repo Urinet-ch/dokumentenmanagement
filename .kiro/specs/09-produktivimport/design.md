@@ -438,6 +438,21 @@ Korrespondenz ohne Anhang ist optional.
     in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
 
+#### Nachtrag (Aufgaben 29.5a/b)
+- Der Vergleich liest den Volltext nur bei fehlendem SimHash und verwendet sonst den gespeicherten Hash. Fehlende
+  Hashes werden beim nächsten Vergleich auch für Kandidaten mit sicherem oder wahrscheinlichem Treffer nachgerüstet;
+  Texte ohne berechenbaren Hash bleiben unverändert. Gesperrte Dokumentzeilen werden bei der Nachrüstung mit
+  `FOR NO KEY UPDATE SKIP LOCKED` übersprungen; der berechnete Hash wird dennoch für den Vergleich verwendet und
+  kann bei einem späteren Vergleich gespeichert werden. So warten parallele Vergleiche bei der Nachrüstung nicht
+  zyklisch aufeinander. Eine Migration ist nicht nötig.
+- Alias-Ketten werden beim Anlegen und Ändern abgelehnt; eine transaktionale Sperre je Mandant und Dokumentart
+  verhindert gleichzeitig angelegte Ketten.
+- `dubletten.feature` prüft alle drei Verknüpfungsarten, die Metadatenversion mit Grund, erfolgreiches Verwerfen und
+  die Ablehnung eines zweiten Entscheids. `DublettenVergleichIntegrationTest` prüft Mandantentrennung, bedingtes
+  Laden, Nachrüstung und 2'000 synthetische Kandidaten mit einer Grenze von einem Drittel der Auftragszeitgrenze.
+- Gleichzeitige Entscheide innerhalb derselben Belegfamilie und offene Treffer beim normalen Verwerfen bleiben als
+  Kann-Punkte aus #776 offen; ihre korrekte Sperr- und Statuskoordination gehört nicht zur Hash-Optimierung.
+
 #### Umsetzung (Aufgabe 29.6)
 - Der Eingangskorb zeigt sichtbare Treffer mit Vorschau, Stufe und Vorschlag; Entscheide folgen A7 beziehungsweise A9.
   Unsichtbare Gegenstücke bleiben ohne Kennung. Offene Vergleiche werden alle 30 Sekunden und beim Neuladen
