@@ -29,11 +29,12 @@ public class DublettenPruefungSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void nachFehlerEinreihen(Auftrag auftrag, UUID dokumentId) {
+    public void nachFehlerEinreihen(Auftrag auftrag, UUID dokumentId, long runde) {
         auftraege.offen(DublettenPruefung.TYP, Optional.empty(), true);
         if (!auftraege.nachfolgerVorhanden(auftrag, "vorgaenger")) {
             auftraege.einreihen(DublettenPruefung.TYP, new Nutzlast(Map.of(
-                    VerarbeitenHandler.DOKUMENT_ID, dokumentId, "vorgaenger", auftrag.id())));
+                    VerarbeitenHandler.DOKUMENT_ID, dokumentId, "vorgaenger", auftrag.id(),
+                    DublettenPruefungHandler.RUNDE, runde)));
         }
     }
 }

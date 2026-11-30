@@ -418,9 +418,12 @@ Korrespondenz ohne Anhang ist optional.
   Solange ein Vergleichsauftrag für das Dokument noch nicht erfolgreich abgeschlossen ist (auch bei `FEHLER`),
   verweigert das Archiv die Bestätigung mit 409 `DUBLETTE_PRUEFUNG_AUSSTEHEND`. Der Auftrag und der KI-Vorschlag
   werden gemeinsam gespeichert, sodass der Eingangskorb nie ohne den zugehörigen Auftrag sichtbar wird.
-  Nach dem letzten Fehlversuch reiht der Fehler-Hook idempotent einen Folgeauftrag ein und alarmiert den Inhaber;
-  ein ersetzter `FEHLER`-Auftrag bleibt erhalten, sperrt aber nicht mehr selbst. Der Folgeauftrag sperrt bis zu
-  seinem erfolgreichen Abschluss; ein gescheiterter Alarm wird über die Nachbearbeitung erneut versucht.
+  Nach dem letzten Fehlversuch reiht der Fehler-Hook höchstens zwei idempotente Folgeaufträge ein; `runde` in der
+  Nutzlast zählt die Wiederholungen. Beim ersten Folgeauftrag und beim Einreihen der letzten Runde wird der
+  Inhaber alarmiert. Scheitert auch die letzte Runde, bleibt das Dokument gesperrt und die letzte Mail fordert dazu
+  auf, den Betreiber zu benachrichtigen; ab dann wird weder erneut eingereiht noch alarmiert. Ein ersetzter
+  `FEHLER`-Auftrag bleibt erhalten, sperrt aber nicht mehr selbst. Der Folgeauftrag sperrt bis zu seinem
+  erfolgreichen Abschluss; ein gescheiterter Alarm wird über die Nachbearbeitung erneut versucht.
   Changeset 046 reiht für bereits vor diesem Release endgültig gescheiterte Vergleiche ohne Folgeauftrag ebenfalls
   einen Folgeauftrag ein; diese bleiben beim Rückwechsel erhalten.
   Für unbestätigte Dokumente ergänzen KI-Vorschläge fehlende Art, Belegnummer, Datum, Betrag und Währung;
