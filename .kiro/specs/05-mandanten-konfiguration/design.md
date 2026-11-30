@@ -257,6 +257,9 @@ Beispiel (nur das Format; die Werte für `vhf-gsk` legt Spec 03 fest):
   Zusatz-Schemas).
 - Zusatz-Schemas und Pflichtfelder wie Spec 01, 9.5 (`ZusatzSchemaPruefer`), Muster nach Req 2.4, reservierte Felder
   nach Req 2.7, `WISSENSQUELLE` nach Req 2.6, Parameternamen nach Req 8.6.
+- Die Zusatzfeldnamen `herkunft` und `bittePruefen` sind für KI-Vorschlagsmetadaten reserviert und dürfen nicht als
+  Zusatzfelder einer Dokumentart definiert werden. Verwaltung und Konfigurationsdatei lehnen sie mit HTTP 422
+  `KONFIGURATION_UNGUELTIG` ab (geändert 30.11.2026, Entscheid Fabian).
 - Mit Bestand: Gruppen einer Art und `mehrfach` einer Klassifikation sind nicht mehr änderbar, wenn das bestehende
   Werte ungültig machen würde (z. B. `mehrfach` → einfach bei Dokumenten mit zwei Werten). Ein geändertes
   Zusatz-Schema SOLL bestehende Werte (archiviert und im Eingangskorb) gültig lassen; sonst Ablehnung mit Pfad und
