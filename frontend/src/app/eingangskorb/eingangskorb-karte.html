@@ -302,12 +302,19 @@
                 </button>
               </p>
             } @else {
-              <label [for]="d.id + '-partner'"
-                >{{ texte.partnerSuchen }}
-                @if (pflicht('partner')) {
-                  <span aria-hidden="true"> *</span>
-                }
-              </label>
+              <span class="mit-info">
+                <label [for]="d.id + '-partner'"
+                  >{{ texte.partnerSuchen }}
+                  @if (pflicht('partner')) {
+                    <span aria-hidden="true"> *</span>
+                  }
+                </label>
+                <app-info
+                  [text]="texte.partnerSuchenHinweis"
+                  [zu]="texte.partnerSuchen"
+                  [kennung]="d.id + '-partner-hinweis'"
+                />
+              </span>
               <input
                 [id]="d.id + '-partner'"
                 type="search"
@@ -315,15 +322,14 @@
                 data-test="partner-suche"
                 [attr.aria-required]="pflicht('partner') || null"
                 [attr.aria-invalid]="ungueltig('partner') || null"
-                [attr.aria-describedby]="d.id + '-partner-hinweis'"
+                [attr.aria-describedby]="d.id + '-partner-hinweis' + (erkannterPartner() ? ' ' + d.id + '-partner-vorschlag' : '')"
                 (input)="partnerSuchen(wert($event))"
               />
-              <p class="nebentext" [id]="d.id + '-partner-hinweis'">
-                @if (erkannterPartner(); as name) {
+              @if (erkannterPartner(); as name) {
+                <p class="nebentext" [id]="d.id + '-partner-vorschlag'">
                   {{ texte.partnerVorschlag(name) }}.
-                }
-                {{ texte.partnerSuchenHinweis }}
-              </p>
+                </p>
+              }
               @if (treffer(); as liste) {
                 <div aria-live="polite">
                   @if (liste.length === 0) {
