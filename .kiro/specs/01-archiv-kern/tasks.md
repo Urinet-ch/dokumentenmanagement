@@ -625,9 +625,9 @@ der Bestand 2026 ist bis 31.01.2027 importiert. Kein Agent greift auf die VPS, d
 `.github/workflows/` zu und deployt nicht; solche Schritte sind **[Fabian]**, vorbereitet als Patch oder Anleitung im Repo.
 Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen nur mit Betriebsnachweis.
 
-- [ ] 31.1 Entscheide zu Variante B [Fabian]
+- [x] 31.1 Entscheide zu Variante B [Fabian]
   - Entschieden von Fabian am 28.11.2026 (eingetragen in Req 16.17, 16.26, 16.28–16.30): Leistungsmessung vor dem Stichtag (31.6), ein verfehltes Ziel wird Fabian als Entscheid vorgelegt, kein automatischer Stopp; eigenes Netz nur für Traefik und das Archiv im Infra-Repo (31.10); Zugangsdaten, Daten- und Manifest-Schlüssel der Stufe A bleiben, nur Testdaten werden bereinigt; Restore-Probe mit angehaltener API in einem Wartungsfenster, ohne Zusatzbudget; Spec 09, E11: Budget 2144 MiB / 1.6 CPU inklusive `sftp`
-  - Offen, Richtwert bis 02.12.2026: Zielzeit für den Wiederanlauf auf einer neuen VPS (16.31); die Aufgabe bleibt bis dahin offen
+  - Entschieden von Fabian am 30.11.2026 (eingetragen in Req 16.31): Zielzeit für den Wiederanlauf auf einer neuen VPS ein Arbeitstag ab dem Entscheid «neu aufbauen» bis Health UP mit den Daten der letzten Sicherung
   - _Anforderungen: 16.17, 16.26, 16.28, 16.29, 16.30, 16.31_
 
 - [ ] 31.2 Stufenwerte der Stufe B und Prüfungen im Repo [Backend] [Infra]
