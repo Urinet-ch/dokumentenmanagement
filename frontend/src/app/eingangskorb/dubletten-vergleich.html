@@ -121,29 +121,67 @@
               <textarea
                 [id]="'dublette-grund-' + dokument().id + '-' + id"
                 maxlength="1000"
+                [attr.aria-required]="grundErforderlich(id) ? 'true' : null"
+                [attr.aria-invalid]="grundUngueltig(id) ? 'true' : null"
+                [attr.aria-describedby]="
+                  grundUngueltig(id) ? 'dublette-grund-fehler-' + dokument().id + '-' + id : null
+                "
                 [ngModel]="gruende()[id] || ''"
                 (ngModelChange)="grundSetzen(id, $event)"
                 [disabled]="laeuft()"
               ></textarea>
               @if (entscheidFehler(); as fehler) {
-                <p class="hinweis gefahr" role="alert">{{ fehler }}</p>
+                <p
+                  class="hinweis gefahr"
+                  role="alert"
+                  [id]="
+                    grundUngueltig(id) ? 'dublette-grund-fehler-' + dokument().id + '-' + id : null
+                  "
+                >
+                  {{ fehler }}
+                </p>
               }
               @if (bestaetigung() === id) {
-                <p class="hinweis warnung">
-                  {{ texte.verwerfenBestaetigen(entscheidDokument(treffer.dublette)) }}
-                </p>
-                <button mat-button type="button" (click)="bestaetigung.set(null)">
-                  {{ texte.abbrechen }}
+                <div
+                  class="hinweis warnung"
+                  [id]="'dublette-verwerfen-bestaetigen-' + dokument().id + '-' + id"
+                  role="group"
+                  [attr.aria-labelledby]="'dublette-verwerfen-frage-' + dokument().id + '-' + id"
+                  tabindex="-1"
+                >
+                  <p [id]="'dublette-verwerfen-frage-' + dokument().id + '-' + id">
+                    {{ texte.verwerfenBestaetigen(entscheidDokument(treffer.dublette)) }}
+                  </p>
+                  <div class="knoepfe">
+                    <button
+                      mat-flat-button
+                      class="gefahr"
+                      type="button"
+                      [disabled]="laeuft()"
+                      (click)="endgueltigVerwerfen(treffer.dublette)"
+                    >
+                      {{ texte.verwerfen }}
+                    </button>
+                    <button
+                      mat-button
+                      type="button"
+                      [disabled]="laeuft()"
+                      (click)="bestaetigung.set(null)"
+                    >
+                      {{ texte.abbrechen }}
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <button
+                  mat-stroked-button
+                  type="button"
+                  [disabled]="!auswahl()[id] || laeuft()"
+                  (click)="entscheiden(treffer.dublette)"
+                >
+                  {{ texte.entscheiden }}
                 </button>
               }
-              <button
-                mat-stroked-button
-                type="button"
-                [disabled]="!auswahl()[id] || laeuft()"
-                (click)="entscheiden(treffer.dublette)"
-              >
-                {{ bestaetigung() === id ? texte.verwerfen : texte.entscheiden }}
-              </button>
             </div>
           }
         }

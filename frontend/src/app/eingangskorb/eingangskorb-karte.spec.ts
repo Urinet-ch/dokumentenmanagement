@@ -634,6 +634,11 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
       await klicken(T.bestaetigen);
       await antworten('/api/v1/dokumente/d1/bestaetigen', { fehlercode: code }, 409, 'Conflict');
       expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(T.fehlercode[code]);
+      if (code === 'DUBLETTE_OFFEN') {
+        expect(element.querySelector('[data-test=fehler]')?.textContent).toContain(
+          'ziehen Sie den Inhaber bei',
+        );
+      }
       expect(element.querySelector<HTMLInputElement>('#d1-titel')?.value).toBe('Bleibt');
     },
   );

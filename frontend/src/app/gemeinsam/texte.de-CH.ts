@@ -630,7 +630,7 @@ export const TEXTE = {
       hinweis: (stufe: string) => `Mögliche Dublette (${stufe})`,
       stufe: { SICHER: 'sicher', WAHRSCHEINLICH: 'wahrscheinlich', MOEGLICH: 'möglich' } as Record<string, string>,
       unbekannteStufe: 'Stufe unbekannt',
-      unsichtbar: 'Dublette eines Dokuments, das Sie nicht sehen dürfen.',
+      unsichtbar: 'Dublette eines Dokuments, das Sie nicht sehen dürfen. Bitte ziehen Sie den Inhaber bei, damit er den Entscheid prüfen kann.',
       aktuellesDokument: 'Dieses Dokument',
       gefundenesDokument: 'Gefundenes Dokument',
       quelle: 'Quelle',
@@ -800,7 +800,7 @@ export const TEXTE = {
       BELEGNUMMER_VERGEBEN:
         'Diese Belegnummer ist für diese Art schon vergeben. Bitte die Belegnummer prüfen und korrigieren.',
       DUBLETTE_OFFEN:
-        'Eine sichere Dublette ist noch offen. Entscheiden Sie die Dublette auf der Karte. Beim Schliessen des Formulars werden nicht gespeicherte Angaben verworfen.',
+        'Eine sichere Dublette ist noch offen. Entscheiden Sie die Dublette auf der Karte; ist das Gegenstück nicht sichtbar, ziehen Sie den Inhaber bei. Beim Schliessen des Formulars werden nicht gespeicherte Angaben verworfen.',
       DUBLETTE_PRUEFUNG_AUSSTEHEND:
         'Die Dublettenprüfung ist noch nicht abgeschlossen. Bitte versuchen Sie die Bestätigung später erneut.',
       PARTNER_UNBEKANNT:

@@ -2,6 +2,9 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  DOCUMENT,
+  Injector,
+  afterNextRender,
   computed,
   inject,
   input,
@@ -47,6 +50,8 @@ type Zustand = { status: 'laedt' } | { status: 'fehler' } | { status: 'ok'; tref
 export class DublettenVergleich {
   private readonly api = inject(DokumenteService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly dokumentObjekt = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   readonly dokument = input.required<Dokument>();
   readonly vorschauUrl = input<string | null>(null);
   readonly darfEntscheiden = input(false);
@@ -80,6 +85,18 @@ export class DublettenVergleich {
 
   protected grundSetzen(id: string, grund: string): void {
     this.gruende.update((werte) => ({ ...werte, [id]: grund }));
+    if (this.entscheidFehler() === this.texte.grundFehlt) {
+      this.entscheidFehler.set('');
+    }
+  }
+
+  protected grundErforderlich(id: string): boolean {
+    const aktion = this.auswahl()[id];
+    return !!aktion && aktion !== DubletteAktion.KeinDuplikat;
+  }
+
+  protected grundUngueltig(id: string): boolean {
+    return this.grundErforderlich(id) && this.entscheidFehler() === this.texte.grundFehlt;
   }
 
   protected entscheiden(dublette: DubletteAntwort): void {
@@ -97,10 +114,44 @@ export class DublettenVergleich {
       this.entscheidFehler.set(this.texte.grundFehlt);
       return;
     }
-    if (aktion === DubletteAktion.Verwerfen && this.bestaetigung() !== id) {
-      this.bestaetigung.set(id);
+    if (aktion === DubletteAktion.Verwerfen) {
+      if (this.bestaetigung() !== id) {
+        this.bestaetigung.set(id);
+        afterNextRender(
+          () =>
+            this.dokumentObjekt
+              .getElementById(`dublette-verwerfen-bestaetigen-${this.dokument().id}-${id}`)
+              ?.focus(),
+          { injector: this.injector },
+        );
+      }
       return;
     }
+    this.speichern(id, aktion, grund);
+  }
+
+  protected endgueltigVerwerfen(dublette: DubletteAntwort): void {
+    const id = dublette.id;
+    if (
+      !id ||
+      this.bestaetigung() !== id ||
+      this.auswahl()[id] !== DubletteAktion.Verwerfen ||
+      !dublette.entscheidDokumentId ||
+      !dublette.entscheidKandidatId ||
+      !this.darfVerwerfen() ||
+      this.laeuft()
+    ) {
+      return;
+    }
+    const grund = (this.gruende()[id] ?? '').trim();
+    if (!grund) {
+      this.entscheidFehler.set(this.texte.grundFehlt);
+      return;
+    }
+    this.speichern(id, DubletteAktion.Verwerfen, grund);
+  }
+
+  private speichern(id: string, aktion: DubletteAktion, grund: string): void {
     this.entscheidFehler.set('');
     this.laeuft.set(true);
     this.api

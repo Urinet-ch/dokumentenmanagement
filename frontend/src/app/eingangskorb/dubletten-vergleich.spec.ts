@@ -108,6 +108,7 @@ describe('DublettenVergleich', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain('das Sie nicht sehen dürfen');
+    expect(element.textContent).toContain('ziehen Sie den Inhaber bei');
     expect(element.textContent).not.toContain('sicher');
     expect(element.querySelector('a')).toBeNull();
     http.expectNone('/api/v1/dokumente/d2');
@@ -184,6 +185,8 @@ describe('DublettenVergleich', () => {
     select.value = 'HAUPTFASSUNG_WECHSELN';
     select.dispatchEvent(new Event('change'));
     await fixture.whenStable();
+    const grund = element.querySelector('textarea')!;
+    expect(grund.getAttribute('aria-required')).toBe('true');
     const knopf = [...element.querySelectorAll('button')].find((b) =>
       b.textContent?.includes('Entscheid speichern'),
     )!;
@@ -192,8 +195,9 @@ describe('DublettenVergleich', () => {
     expect(element.querySelector('[role=alert]')?.textContent).toContain(
       'Bitte geben Sie einen Grund',
     );
+    expect(grund.getAttribute('aria-invalid')).toBe('true');
+    expect(grund.getAttribute('aria-describedby')).toBe('dublette-grund-fehler-d1-t1');
     http.expectNone('/api/v1/dubletten/t1/entscheiden');
-    const grund = element.querySelector('textarea')!;
     grund.value = 'Bessere Fassung';
     grund.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -232,12 +236,23 @@ describe('DublettenVergleich', () => {
     grund.value = 'Doppelt erfasst';
     grund.dispatchEvent(new Event('input'));
     await fixture.whenStable();
-    [...element.querySelectorAll('button')]
-      .find((b) => b.textContent?.includes('Entscheid speichern'))!
-      .click();
+    const speichern = [...element.querySelectorAll('button')].find((b) =>
+      b.textContent?.includes('Entscheid speichern'),
+    )!;
+    speichern.click();
+    speichern.click();
+    http.expectNone('/api/v1/dubletten/t1/entscheiden');
+    fixture.detectChanges();
     await fixture.whenStable();
     expect(element.textContent).toContain('«Gefundenes Dokument» wirklich verwerfen?');
-    http.expectNone('/api/v1/dubletten/t1/entscheiden');
+    expect(element.querySelector('[id="dublette-verwerfen-bestaetigen-d1-t1"]')).toBe(
+      document.activeElement,
+    );
+    expect(
+      [...element.querySelectorAll('button')].some((b) =>
+        b.textContent?.includes('Entscheid speichern'),
+      ),
+    ).toBe(false);
     [...element.querySelectorAll('button')]
       .find((b) => b.textContent?.includes('Endgültig verwerfen'))!
       .click();
@@ -265,7 +280,10 @@ describe('DublettenVergleich', () => {
       expect([...select.options].map((o) => o.value)).not.toContain('VERWERFEN');
       select.value = aktion;
       select.dispatchEvent(new Event('change'));
+      await fixture.whenStable();
       const grund = element.querySelector('textarea')!;
+      expect(grund.hasAttribute('aria-required')).toBe(aktion !== 'KEIN_DUPLIKAT');
+      expect(grund.hasAttribute('aria-invalid')).toBe(false);
       grund.value = aktion === 'KEIN_DUPLIKAT' ? '' : 'Begründung';
       grund.dispatchEvent(new Event('input'));
       await fixture.whenStable();
