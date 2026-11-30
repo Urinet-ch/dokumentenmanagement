@@ -473,6 +473,47 @@
           }
         }
       },
+      "BelegnummerAlias" : {
+        "type" : "object",
+        "required" : [ "art", "alias", "belegnummer" ],
+        "properties" : {
+          "art" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "alias" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "belegnummer" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          }
+        }
+      },
+      "BelegnummerAlias1" : {
+        "type" : "object",
+        "properties" : {
+          "art" : {
+            "type" : "string"
+          },
+          "alias" : {
+            "type" : "string"
+          },
+          "belegnummer" : {
+            "type" : "string"
+          },
+          "erstelltVon" : {
+            "type" : "string"
+          },
+          "zeit" : {
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
       "BenutzerAenderung" : {
         "type" : "object",
         "properties" : {
@@ -712,6 +753,20 @@
           "fristAbgelaufenAkzeptiert" : {
             "type" : "boolean",
             "description" : "Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req 9.8)"
+          }
+        }
+      },
+      "Beziehung" : {
+        "type" : "object",
+        "properties" : {
+          "vonId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "zuId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "typ" : {
+            "type" : "string"
           }
         }
       },
@@ -1714,6 +1769,59 @@
             "$ref" : "#/components/schemas/Instant"
           }
         }
+      },
+      "DubletteAktion" : {
+        "type" : "string",
+        "enum" : [ "FASSUNG", "UNTERSCHRIEBEN", "ANHANG", "KEIN_DUPLIKAT", "HAUPTFASSUNG_WECHSELN", "VERWERFEN" ]
+      },
+      "DubletteAntwort" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "dokumentId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "kandidatId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "entscheidDokumentId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "entscheidKandidatId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "stufe" : {
+            "$ref" : "#/components/schemas/DubletteStufe"
+          },
+          "regel" : {
+            "type" : "string"
+          },
+          "vorschlag" : {
+            "$ref" : "#/components/schemas/DubletteAktion"
+          },
+          "hinweis" : {
+            "type" : "string"
+          }
+        }
+      },
+      "DubletteEntscheid" : {
+        "type" : "object",
+        "required" : [ "aktion" ],
+        "properties" : {
+          "aktion" : {
+            "$ref" : "#/components/schemas/DubletteAktion"
+          },
+          "grund" : {
+            "type" : "string",
+            "maxLength" : 1000
+          }
+        }
+      },
+      "DubletteStufe" : {
+        "type" : "string",
+        "enum" : [ "SICHER", "WAHRSCHEINLICH", "MOEGLICH" ]
       },
       "Eingabe" : {
         "type" : "object",
@@ -7087,6 +7195,112 @@
         } ]
       }
     },
+    "/api/v1/dokumente/belegnummer-aliase" : {
+      "put" : {
+        "summary" : "Belegnummer-Alias anlegen oder ändern",
+        "tags" : [ "Dokumente" ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BelegnummerAlias"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Alias gespeichert"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Belegnummer-Aliasse lesen",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "art",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Aliasse des Mandanten",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BelegnummerAlias1"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/belegnummer-aliase/{art}/{alias}" : {
+      "delete" : {
+        "summary" : "Belegnummer-Alias entfernen",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "alias",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "art",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Alias entfernt"
+          },
+          "404" : {
+            "description" : "Alias nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
     "/api/v1/dokumente/generator" : {
       "post" : {
         "summary" : "PDF mit Metadaten aus einem Generator ablegen",
@@ -7744,6 +7958,126 @@
           },
           "401" : {
             "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/dubletten" : {
+      "get" : {
+        "summary" : "Offene Dubletten eines sichtbaren Dokuments lesen",
+        "description" : "Unsichtbare Gegenstücke werden ohne ID als allgemeiner Hinweis gemeldet (Spec 09, Req 11.4).",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "dokumentId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Sichtbare Dublettentreffer",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DubletteAntwort"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/dubletten/beziehungen" : {
+      "get" : {
+        "summary" : "Sichtbare Fassungen und Anhänge eines Dokuments lesen",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "dokumentId",
+          "in" : "query",
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Sichtbare Dokumentbeziehungen",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/Beziehung"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/dubletten/{id}/entscheiden" : {
+      "post" : {
+        "summary" : "Fachliche Dublette entscheiden",
+        "description" : "A7 für Verknüpfung, Wechsel oder «kein Duplikat»; A9 für Verwerfen. Verknüpfungen erzeugen eine append-only Dokumentbeziehung und Metadatenversion (Spec 09, Req 11.6, 11.7).",
+        "tags" : [ "Dokumente" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DubletteEntscheid"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Entscheid gespeichert"
+          },
+          "409" : {
+            "description" : "Dublette bereits entschieden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          },
+          "400" : {
+            "description" : "Bad Request"
           }
         },
         "security" : [ {

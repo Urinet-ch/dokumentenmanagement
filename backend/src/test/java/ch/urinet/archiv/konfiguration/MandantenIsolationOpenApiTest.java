@@ -89,6 +89,10 @@ class MandantenIsolationOpenApiTest {
                 "PATCH /api/v1/quellen/{code}", "PUT /api/v1/quellen/{code}/geheimnis",
                 "POST /api/v1/quellen/{code}/laeufe", "GET /api/v1/quellen/{code}/laeufe",
                 "POST /api/v1/quellen/laeufe/{laufId}/abschliessen");
+        belege(nachweise, "ch.urinet.archiv.dokument.GeneratorSchritte",
+                "fremdeDublettenUndAliasseNichtErreichbar",
+                "DELETE /api/v1/dokumente/belegnummer-aliase/{art}/{alias}",
+                "POST /api/v1/dubletten/{id}/entscheiden");
         belege(nachweise, "ch.urinet.archiv.ki.chat.ChatBewertungSchritte", "fremdeBewertungWieUnbekannt",
                 "DELETE /api/v1/chat/nachrichten/{id}/bewertung",
                 "GET /api/v1/chat/nachrichten/{id}/bewertung",
