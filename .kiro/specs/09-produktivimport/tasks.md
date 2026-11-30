@@ -217,9 +217,9 @@ zu den Wellen 27 bis 29.
     Bestätigen; Sichtbarkeit nach 11.4.
   - _Anforderungen: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.10_
   - _Abhängig von: 29.3_
-  - [ ] 29.5a Volltexte nur laden, wenn der Hash fehlt (Folgearbeit vor Produktivimport; Soll 3 aus Review #776).
+  - [x] 29.5a Volltexte nur laden, wenn der Hash fehlt (Folgearbeit vor Produktivimport; Soll 3 aus Review #776).
     - _Anforderungen: 11.2_
-  - [ ] 29.5b Tests für die Entscheidaktionen FASSUNG, UNTERSCHRIEBEN, ANHANG und VERWERFEN (Folgearbeit vor
+  - [x] 29.5b Tests für die Entscheidaktionen FASSUNG, UNTERSCHRIEBEN, ANHANG und VERWERFEN (Folgearbeit vor
     Produktivimport; Soll 4 aus Review #776).
     - _Anforderungen: 11.6_
 
@@ -229,7 +229,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 11.4, 11.6_
   - _Abhängig von: 29.5_
 
-- [ ] 29.7 Hauptfassung in Auswertungen [Backend]
+- [x] 29.7 Hauptfassung in Auswertungen [Backend]
   - `kennzahl`, `offene_posten`, `fristen`, Lückenbericht, Regel `EINDEUTIG`, Zähler der Suche und Jahresexport
     (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`) filtern `hauptfassung = true`.
   - Test: derselbe Beleg aus drei Quellen zählt einmal.

@@ -106,7 +106,8 @@ record KennzahlSql(String zeilen, String summe, String belege, String offen, Map
             parameter.put("arten", List.copyOf(ohneRegel));
         }
         String artBedingung = teile.isEmpty() ? "1 = 0" : "(" + String.join(" or ", teile) + ")";
-        return "d.status = 'ARCHIVIERT' and d.bestaetigt is not null and f.richtung = :richtung and f.betrag is not null"
+        return "d.hauptfassung = true and d.status = 'ARCHIVIERT' and d.bestaetigt is not null "
+                + "and f.richtung = :richtung and f.betrag is not null"
                 + " and " + artBedingung + " and " + zeitraum + " and " + sicht.bedingung();
     }
 }

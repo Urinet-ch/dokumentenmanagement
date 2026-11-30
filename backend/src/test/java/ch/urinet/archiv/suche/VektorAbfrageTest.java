@@ -94,6 +94,22 @@ class VektorAbfrageTest {
 
     @AfterEach
     void aufraeumen() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var anweisung = verbindung.createStatement();
+                 PreparedStatement loeschen = verbindung.prepareStatement("delete from "
+                         + new MandantCode(MANDANT).schema()
+                         + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                anweisung.execute("set local session_replication_role = replica");
+                loeschen.setArray(1, verbindung.createArrayOf("uuid", ids.toArray()));
+                loeschen.setArray(2, verbindung.createArrayOf("uuid", ids.toArray()));
+                loeschen.executeUpdate();
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            }
+        }
         Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
     }
 
@@ -137,6 +153,36 @@ class VektorAbfrageTest {
         assertThat(treffer.getFirst().seiteBis()).isEqualTo(3);
         assertThat(treffer.getFirst().text()).startsWith("Probe-Offerte – Offerte – Muster AG\n\n");
         assertThat(treffer.getFirst().inhalt()).isEqualTo("Abschnitt 2");
+    }
+
+    @Test
+    void sichtbareNebenfassungHatBeiUnsichtbarerHauptfassungIhreEigeneFamilie() throws Exception {
+        UUID haupt = dokument("INTERN", "OFFERTE", 0.3);
+        UUID neben = dokument("NORMAL", "OFFERTE", 0.05);
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            String s = new MandantCode(MANDANT).schema();
+            try (PreparedStatement aendern = verbindung.prepareStatement(
+                    "update " + s + ".dokument set hauptfassung = false where id = ?")) {
+                aendern.setObject(1, neben);
+                aendern.executeUpdate();
+            }
+            try (PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + s
+                    + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) values (?, ?, ?, 'FASSUNG', 'probe')")) {
+                einfuegen.setObject(1, UUID.randomUUID());
+                einfuegen.setObject(2, neben);
+                einfuegen.setObject(3, haupt);
+                einfuegen.executeUpdate();
+            }
+        }
+
+        assertThat(naechste(MITARBEITER, null)).singleElement().satisfies(t -> {
+            assertThat(t.dokumentId()).isEqualTo(neben);
+            assertThat(t.familie()).isEqualTo(neben);
+        });
+        assertThat(naechste(INHABER, null)).singleElement().satisfies(t -> {
+            assertThat(t.dokumentId()).isEqualTo(neben);
+            assertThat(t.familie()).isEqualTo(haupt);
+        });
     }
 
     private List<Abschnitttreffer> naechste(Sichtregel regel, String art) throws Exception {

@@ -39,6 +39,24 @@ class LohnDateinamenMigrationTest {
             verbindung.setAutoCommit(false);
             try (Statement sql = verbindung.createStatement()) {
                 String schema = "probe_156_" + UUID.randomUUID().toString().replace("-", "");
+                String fremdesSchema = "probe_156_fremd_" + UUID.randomUUID().toString().replace("-", "");
+                sql.execute("create schema " + fremdesSchema);
+                sql.execute("set local search_path to " + fremdesSchema);
+                sql.execute("create table dateinamen_regel (nr int primary key, muster text)");
+                sql.execute("create table konfiguration_version "
+                        + "(version int primary key, wer text, grund text, quelle text, inhalt jsonb, sha256 text)");
+                sql.execute("insert into dateinamen_regel values (3, '" + NEU + "')");
+                try (var einfuegen = verbindung.prepareStatement(
+                        "insert into konfiguration_version values (1, ?, null, 'MIGRATION', cast(? as jsonb), 'probe')")) {
+                    einfuegen.setString(1, "system:migration:156-lohn-dateinamen-regel-periode");
+                    einfuegen.setString(2, "{\"version\":1,\"dateinamenRegeln\":[{\"nr\":3,\"muster\":"
+                            + new ObjectMapper().writeValueAsString(NEU) + "}]}");
+                    einfuegen.executeUpdate();
+                }
+                String fremderStand = stand(sql);
+                sql.execute(ruecknahme);
+                assertThat(stand(sql)).as("fremdes Schema").isEqualTo(fremderStand);
+
                 sql.execute("create schema " + schema);
                 sql.execute("set local search_path to " + schema);
                 sql.execute("create table dateinamen_regel (nr int primary key, muster text)");
@@ -85,6 +103,9 @@ class LohnDateinamenMigrationTest {
                     } else {
                         assertThat(stand(sql)).as(fall).isEqualTo(vorher);
                     }
+                    String nachRollback = stand(sql);
+                    sql.execute(ruecknahme);
+                    assertThat(stand(sql)).as(fall + ": zweiter Rollback").isEqualTo(nachRollback);
                 }
             } finally {
                 verbindung.rollback();
