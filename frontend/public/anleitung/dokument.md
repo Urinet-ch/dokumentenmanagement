@@ -33,6 +33,8 @@ Die Dateien eines Dokuments ändern sich nie. Geändert werden können nur seine
 
 Unter «Versionen» stehen die früheren Fassungen der Angaben eines archivierten Dokuments, jede mit Zeitpunkt, wer sie geändert hat, und dem Grund. Gesichert ist jeweils die Fassung vor der Änderung. Ohne Änderung steht dort «Keine früheren Fassungen. Fassungen entstehen, wenn ein archiviertes Dokument geändert wird.»
 
+Unter «Fassungen und Anhänge» sehen Sie verknüpfte Dokumente und können sie öffnen, soweit Ihre Rolle sie sehen darf. Diese Verknüpfungen sind nicht die früheren Versionen der Metadaten.
+
 ## Häufige Meldungen
 
 - «Dieses Dokument gibt es nicht oder Sie dürfen es nicht sehen.» Prüfen Sie den Link oder suchen Sie das Dokument in der [Suche](/suche).

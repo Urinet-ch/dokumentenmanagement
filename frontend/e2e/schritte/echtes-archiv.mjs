@@ -149,6 +149,15 @@ Then('ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich', 
   await knopf.focus();
   await this.seite.keyboard.press('Enter');
   await this.seite.getByRole('menuitem', { name: 'Ablaufdatum ändern' }).waitFor();
+  const widerrufen = this.seite.getByRole('menuitem', { name: 'Token widerrufen' });
+  assert.ok(await widerrufen.evaluate((element) => {
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--gefahr)';
+    element.append(probe);
+    const farbe = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(element.querySelector('.mat-mdc-menu-item-text')).color === farbe;
+  }), 'Widerruf ist nicht in Gefahrfarbe');
   await this.seite.addScriptTag({ content: axe.source });
   const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
@@ -161,6 +170,12 @@ Then('ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich', 
   }
   await this.seite.keyboard.press('Escape');
   assert.equal(await knopf.evaluate((element) => document.activeElement === element), true);
+  await this.seite.keyboard.press('Enter');
+  await this.seite.getByRole('menuitem', { name: 'Ablaufdatum ändern' }).click();
+  const eingabe = zeile.getByLabel('Gültig bis einschliesslich');
+  await eingabe.waitFor();
+  await this.seite.waitForFunction(() => document.activeElement?.matches('input[type=date]'));
+  assert.equal(await eingabe.evaluate((element) => document.activeElement === element), true);
 });
 
 When('ich die Aktionen des genutzten API-Tokens öffne', async function () {

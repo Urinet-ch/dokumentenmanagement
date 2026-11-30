@@ -4,6 +4,7 @@ import ch.urinet.archiv.dokumentart.application.ZusatzSchemaPruefer;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.konfiguration.application.KonfigurationVersionsRepository;
+import ch.urinet.archiv.konfiguration.application.DateinamenErkennung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiCodec;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationsVersion;
@@ -11,6 +12,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.Duration;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -99,6 +102,55 @@ class JsonKonfigurationsdateiCodecTest {
 
         assertThat(codec.lesen(codec.schreiben(datei.inhalt())).inhalt().einstellungen())
                 .isEqualTo(datei.inhalt().einstellungen());
+    }
+
+    @Test
+    void dateinamenRegelnBleibenBeimRundlaufErhalten() {
+        KonfigurationsdateiCodec codec = codec();
+        KonfigurationsdateiCodec.Datei datei = codec.lesen("""
+                {
+                  "format": 1, "basisVersion": 4,
+                  "einstellungen": { "geschaeftsjahrEnde": "12-31", "kennungen": { "uid": null, "ibans": [] } },
+                  "kiTexte": { "rolle": "", "feldregeln": "", "kiFreigegeben": false },
+                  "klassifikationen": [], "regeln": [],
+                  "arten": [{
+                    "code": "RECHNUNG", "name": "Rechnung", "gruppen": ["finanz"],
+                    "pflichtfelder": ["titel", "datum"], "vertraulichkeit": "NORMAL",
+                    "aufbewahrung": { "jahre": 10, "ab": "GESCHAEFTSJAHR" },
+                    "gesetzlichePflicht": false, "selbstAusgestellt": true,
+                    "zusatzSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+                  }],
+                  "dateinamenRegeln": [{
+                    "nr": 1, "muster": "^(?<nr>\\\\d{4}-\\\\d{3})_(?<partner>.+)\\\\.pdf$",
+                    "art": "RECHNUNG", "felder": { "belegnummer": "nr", "partner": "partner" }
+                  }]
+                }
+                """);
+
+        assertThat(codec.lesen(codec.schreiben(datei.inhalt())).inhalt().dateinamenRegeln())
+                .containsExactlyElementsOf(datei.inhalt().dateinamenRegeln());
+    }
+
+    @Test
+    void urinetSeedErkenntGeneratorDateinamen() throws Exception {
+        try (var stream = getClass().getClassLoader().getResourceAsStream("seed/urinet/konfiguration.json")) {
+            assertThat(stream).isNotNull();
+            var konfiguration = codec().lesen(new String(stream.readAllBytes(), StandardCharsets.UTF_8)).inhalt();
+            var erkennung = new DateinamenErkennung(() -> konfiguration, Duration.ofMillis(100));
+
+            var rechnung = erkennung.erkennen("UriNet_Rechnung_2026-123_Probe_AG.pdf").orElseThrow();
+            assertThat(rechnung.art()).isEqualTo("AUSGANGSRECHNUNG");
+            assertThat(rechnung.felder()).containsEntry("belegnummer", "2026-123")
+                    .containsEntry("partner", "Probe AG");
+            var offerte = erkennung.erkennen("UriNet_Offerte_O-2026-123_Probe_AG.pdf").orElseThrow();
+            assertThat(offerte.art()).isEqualTo("OFFERTE");
+            assertThat(offerte.felder()).containsEntry("belegnummer", "O-2026-123");
+            var lohn = erkennung.erkennen("UriNet_Lohnabrechnung_2026-03_Probe_Person.pdf").orElseThrow();
+            assertThat(lohn.art()).isEqualTo("LOHNABRECHNUNG");
+            assertThat(lohn.felder()).containsEntry("periode", "2026-03")
+                    .containsEntry("person", "Probe Person");
+            assertThat(erkennung.erkennen("<generator-praefix>2026-123_Probe.pdf")).isEmpty();
+        }
     }
 
     @Test

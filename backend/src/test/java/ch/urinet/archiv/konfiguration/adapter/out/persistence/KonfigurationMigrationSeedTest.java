@@ -46,8 +46,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>Ausgenommen sind {@code version}/{@code basisVersion} und {@code kiTexte.kiFreigegeben}: Changeset 048 übernimmt
  * für den bestehenden Mandanten {@code urinet} die Freigabe des Gate-0-Prompts ({@code true}); ein neuer Mandant
- * beginnt nach Req 6.6/8.4 ohne Freigabe, die Datei setzt sie nie. Changeset 129 übernimmt zudem bestehende
- * Einstellungen; der Seed-Vergleich prüft deshalb auch die unmittelbar vorherige Version.
+ * beginnt nach Req 6.6/8.4 ohne Freigabe, die Datei setzt sie nie. Changeset 129 übernimmt bestehende Einstellungen,
+ * Changeset 154 ergänzt die Dateinamen-Regeln. Der Vergleich prüft auch die vorherigen Versionen.
  */
 @QuarkusTest
 class KonfigurationMigrationSeedTest {
@@ -104,15 +104,33 @@ class KonfigurationMigrationSeedTest {
             assertThat(live.kiFreigegeben()).as("048 übernimmt die Freigabe von urinet").isTrue();
 
             JsonNode export = vergleichbar(codec.schreiben(new Konfiguration(migriert.version(),
-                    migriert.einstellungen(), migriert.arten(), migriert.klassifikationen(), migriert.regeln(), live)));
+                    migriert.einstellungen(), migriert.arten(), migriert.klassifikationen(), migriert.regeln(), live,
+                    migriert.dateinamenRegeln())));
             JsonNode erwartet = vergleichbar(codec.schreiben(seed.lesen(new MandantCode("urinet"))));
-            Konfiguration vorEinstellungsmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
+            Konfiguration vorDateinamenkorrektur = new PanacheKonfigurationVersionsRepository(json).lesen(
                     wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 1 limit 1"));
+            Konfiguration vorDateinamenmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
+                    wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 2 limit 1"));
+            Konfiguration vorEinstellungsmigration = new PanacheKonfigurationVersionsRepository(json).lesen(
+                    wert(befehl, "select inhalt::text from konfiguration_version order by version desc offset 3 limit 1"));
+            assertThat(vorDateinamenmigration.dateinamenRegeln()).isEmpty();
+            assertThat(vorEinstellungsmigration.dateinamenRegeln()).isEmpty();
+            assertThat(vorDateinamenkorrektur.dateinamenRegeln().get(2).muster())
+                    .isEqualTo("^UriNet_Lohnabrechnung_(?<periode>\\d{4}-\\d{2})_(?<person>.+)\\.pdf$");
             JsonNode vorher = vergleichbar(codec.schreiben(new Konfiguration(vorEinstellungsmigration.version(),
                     vorEinstellungsmigration.einstellungen(), vorEinstellungsmigration.arten(),
                     vorEinstellungsmigration.klassifikationen(), vorEinstellungsmigration.regeln(), live)));
-            assertThat(vorher).isEqualTo(erwartet);
-            assertThat(migriert.version()).isEqualTo(vorEinstellungsmigration.version() + 1);
+            assertThat(erwartet.path("dateinamenRegeln")).hasSize(6);
+            assertThat(json.readTree(wert(befehl, """
+                    select jsonb_agg(jsonb_build_object('nr', nr, 'muster', muster, 'art', art, 'felder', felder)
+                        order by nr)::text from dateinamen_regel
+                    """))).isEqualTo(erwartet.path("dateinamenRegeln"));
+            ObjectNode erwartetVorher = ((ObjectNode) erwartet).deepCopy();
+            erwartetVorher.set("dateinamenRegeln", json.createArrayNode());
+            assertThat(vorher).isEqualTo(erwartetVorher);
+            assertThat(vorDateinamenmigration.version()).isEqualTo(vorEinstellungsmigration.version() + 1);
+            assertThat(vorDateinamenkorrektur.version()).isEqualTo(vorDateinamenmigration.version() + 1);
+            assertThat(migriert.version()).isEqualTo(vorDateinamenkorrektur.version() + 1);
             ((ObjectNode) export.path("einstellungen")).remove(List.of("branding", "chat", "webseitenChat", "wissen"));
             ((ObjectNode) erwartet.path("einstellungen")).remove(List.of("branding", "chat", "webseitenChat", "wissen"));
             assertThat(export).isEqualTo(erwartet);

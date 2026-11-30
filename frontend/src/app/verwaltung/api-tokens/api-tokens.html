@@ -73,7 +73,7 @@
                     @if (ablaufBearbeitbar(token)) {
                       <button mat-menu-item type="button" (click)="ablaufAnzeigen(token)">{{ texte.ablaufAendern }}</button>
                     }
-                    <button mat-menu-item type="button" (click)="bestaetigungAnzeigen(token)">{{ texte.widerrufen }}</button>
+                    <button mat-menu-item type="button" class="gefahr" (click)="bestaetigungAnzeigen(token)">{{ texte.widerrufen }}</button>
                   </mat-menu>
                 }
               </td>
@@ -98,6 +98,7 @@
                         <label class="label" [for]="'ablaufdatum-' + token.id">{{ texte.ablaufdatumEingeben }}</label>
                         <div class="knoepfe">
                           <input
+                            #ablaufdatum
                             [id]="'ablaufdatum-' + token.id"
                             type="date"
                             [value]="ablaufWert(token)"
