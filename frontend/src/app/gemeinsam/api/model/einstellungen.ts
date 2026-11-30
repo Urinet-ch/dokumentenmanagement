@@ -8,6 +8,7 @@
  * Do not edit the class manually.
  */
 import { WebseitenChatEinstellungen } from './webseiten-chat-einstellungen';
+import { StapelEinstellungen } from './stapel-einstellungen';
 import { ChatEinstellungen } from './chat-einstellungen';
 import { Kennungen } from './kennungen';
 import { EinstellungenBranding } from './einstellungen-branding';
@@ -21,5 +22,6 @@ export interface Einstellungen {
     chat?: ChatEinstellungen;
     webseitenChat?: WebseitenChatEinstellungen;
     wissen?: WissenEinstellungen1;
+    stapel?: StapelEinstellungen;
 }
 

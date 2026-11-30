@@ -126,6 +126,7 @@ public final class EinstellungenPatch {
         return switch (typ) {
             case DATUM, UID, TEXT, FARBE -> wert.isTextual();
             case GANZZAHL -> wert.isIntegralNumber() && wert.canConvertToInt();
+            case DEZIMALZAHL -> wert.isNumber();
             case IBANS -> wert.isArray() && alleTexte(wert);
             case WOCHENTAG -> wert.isTextual() && wochentagGueltig(wert.textValue());
         };

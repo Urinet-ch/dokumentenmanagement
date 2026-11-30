@@ -21,6 +21,14 @@ function wert(eintrag: EinstellungskatalogEintrag, eingabe: string | null): stri
       }
       return zahl;
     }
+    case 'DEZIMALZAHL': {
+      const text = eingabe.trim().replace(',', '.');
+      const zahl = Number(text);
+      if (!/^\d+(?:\.\d+)?$/.test(text) || !Number.isFinite(zahl)) {
+        throw new EinstellungenEingabeFehler(eintrag.schluessel ?? '');
+      }
+      return zahl;
+    }
     case 'IBANS':
       return eingabe.split(/\r?\n/).map((teil) => teil.trim()).filter((teil) => teil.length > 0);
     case 'DATUM':
