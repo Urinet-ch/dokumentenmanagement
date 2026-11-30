@@ -167,9 +167,35 @@ stateDiagram-v2
 
 **`SeitenAnalyse`** (Auftrag `STAPEL_ANALYSE`, Domain ohne I/O, Adapter mit PDFBox und ZXing):
 - PDF aus S3 in eine Temp-Datei, je Seite `PDFRenderer.renderImageWithDPI(i, 150, ImageType.GRAY)`, Bild nach der Seite freigeben (Requirement 2.9).
+- Der Renderer bricht bei Fehlern eines PDF-Operators ab; eine nicht dekodierbare Seite wird nie als `LEER` gewertet. JBIG2 wird mit `org.apache.pdfbox:jbig2-imageio` dekodiert. Für JPX (`JPXDecode`) wird absichtlich kein zusätzlicher Codec mitgeliefert; wenn PDFBox das Bild nicht dekodieren kann, bricht die Analyse mit einem unterscheidbaren Renderfehler ab.
+- PDFBox darf Quellbilder beim Rendern subsamplen. So werden A4-Farbscans mit 300 oder 600 dpi für die 150-dpi-Analyse ohne das vollständige hochauflösende Quellraster im Worker-Heap verarbeitet.
 - QR: ZXing `QRCodeReader` mit `TRY_HARDER` und `POSSIBLE_FORMATS=QR_CODE`, zweiter Versuch invertiert. Nur Inhalte mit Präfix `URINET-TRENN;` oder `URINET-ORDNER;` werden als Trenn- oder Deckblatt eingestuft; andere erkannte QR-Codes (einschliesslich Swiss QR) bleiben Inhalt (3.1). Der bestehende `ZxingQrLeser` (Swiss QR) bleibt unverändert; beide teilen nur die Bibliothek.
 - Leer: Rand je 5 % abschneiden, Anteil der Pixel mit Grauwert unter 160; unter dem Schwellwert des Mandanten → `LEER`. Seiten mit einem erkannten QR-Code sind nie `LEER`.
-- Ergebnis je Seite in `stapel_seite` (Typ, QR-Inhalt, Tintenanteil).
+- Ergebnis je Seite in `stapel_seite` (Typ, QR-Inhalt, Tintenanteil und Kennzeichen `knapp_leer`).
+- Entscheid Fabian vom 30.11.2026: Die Leerschwelle bleibt unverändert bei 0,5 %. Als `LEER` eingestufte Seiten mit messbarem Tintenanteil grösser als 0 und unter der Schwelle erhalten `knapp_leer=true`. Sie bleiben aus dem Dokument entfernt; das Stapelprotokoll markiert sie als knapp leer. Die Anzeige im Stapelprotokoll folgt mit Aufgabe 28.10 (#813).
+- Changeset 158 ergänzt `tinte_anteil_genau` mit zwölf Nachkommastellen, damit auch einzelne dunkle Pixel nicht auf null gerundet werden; `tinte_anteil` bleibt für ältere Releases bestehen. `knapp_leer` hat den Standard `false`; bestehende messbare Leerseiten werden markiert. Ein Rollback bricht ab, falls dadurch genauere Messwerte verloren gingen.
+
+Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubild aus; für QR-Codes nutzt sie
+`QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
+Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
+sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
+`SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
+Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. Den Status ändert erst der spätere Auftrag.
+Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
+`StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
+sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
+rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
+von 30 Sekunden je Seite. Der Worker unterscheidet Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben
+des PDF-Inhalts werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
+Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
+auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
+temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
+Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
+Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
+Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
+Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
+`features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
+Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
 
 Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubild aus; für QR-Codes nutzt sie
 `QRCodeMultiReader` mit beiden Binarisierern und beiden Polaritäten und prüft den Inhalt mit `TrennblattCode.lesen`.
@@ -717,7 +743,7 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - **Header `X-Archiv-Quelle`:** Formularfelder genügen und ändern weder Filter noch CORS.
 
 ## Open Points
-- E6: Übertragungsweg des Scanners (SFTP, Rückfall E-Mail-Eingang oder Mac-Netzwerkordner); Empfehlung SFTP nach erfolgreichem Spike 27.3, sonst E-Mail-Eingang (besteht schon).
+- E6 (entschieden von Fabian am 30.11.2026 nach dem Spike 27.4): SFTP. Nötig ist nur das ältere Verfahren `ssh-rsa`; Bericht `docs/spikes/09-scanner-sftp.md`. Der Rückfall über den E-Mail-Eingang (28.11) entfällt.
 - E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert (bisher «Richtwert 01.01.2027 … Richtwert 31.01.2027, abhängig vom Entscheid #731»).
 - E8 (entschieden von Fabian am 28.11.2026): ja, private Zahlungsquittungen kommen als Anhang zum Beleg (Aktion `ANHANG`, Requirement 11.6).
 - E9 (entschieden von Fabian am 28.11.2026): ja, Projektdokumente nur als freigegebene PDF (Quelle `<quelle-projekt>`).
@@ -725,6 +751,5 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), neu höchstens 2144 MiB und 1.6 CPU; Compose, `DeployHaertungTest` und `.github/scripts/pruefe-speicherbudget.py` ziehen das mit Aufgabe 28.3 nach, bis dahin gilt 2048 MiB und 1.5 CPU.
 - E12 (entschieden von Fabian am 28.11.2026): ja, Dateinamen-Regeln dürfen Vorschlagsfelder mit Sicherheit 1.0 vorsetzen; der Mensch bestätigt wie bisher im Eingangskorb, ein Widerspruch zur OCR ergibt einen Hinweis (9.3); der Dateiname bleibt aus dem Prompt (Ergänzung zu Spec 01, 3.11 und 3.12).
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.
-- E6 entscheidet Fabian nach dem Spike 27.4.
 - Entscheid #731: Start mit Echtbelegen (Varianten A, B, C); bestimmt, wann und wo Welle 30 laufen darf. **Entschieden von Fabian am 28.11.2026: Variante B** – Welle 30 läuft auf der bestehenden VPS (Stufe B), nach den Gates aus Spec 01, Welle 31 (ADR-020). E11 (entschieden von Fabian am 28.11.2026: +96 MiB / +0.1 CPU für `sftp`, Budget 2144 MiB / 1.6 CPU; Eintrag oben mit PR #749) gilt auch für Stufe B (Spec 01, 16.30).
 - K6 feste Adresse oder DNS-Name; K7 Verfahren des Geräts (Spike 27.3); K8 `<papierbestand>`; K9 Gmail-Zugang; K11 `<startwerte-vollstaendigkeit>` und Begründungen `<erwartete-luecken>`. K10 ist mit der Bestandsaufnahme erledigt.

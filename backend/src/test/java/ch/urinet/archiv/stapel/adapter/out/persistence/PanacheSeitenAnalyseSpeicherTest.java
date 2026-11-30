@@ -88,6 +88,7 @@ class PanacheSeitenAnalyseSpeicherTest {
         assertThat(seiten(A)).containsExactly("1:TRENN:URINET-TRENN;v=1;art=QUITTUNG", "2:INHALT:");
         assertThat(seiten(B)).containsExactly("1:LEER:");
         assertThat(tintenanteil(A, 2)).isEqualByComparingTo("0.12");
+        assertThat(knappLeer(B, 1)).isFalse();
 
         speichern(A, List.of(leer));
         assertThat(seiten(A)).containsExactly("1:LEER:");
@@ -110,6 +111,15 @@ class PanacheSeitenAnalyseSpeicherTest {
         }
         assertThatThrownBy(() -> speichern(A, List.of(leer))).isInstanceOf(IllegalStateException.class);
         assertThat(seiten(A)).containsExactly("1:LEER:");
+    }
+
+    @Test
+    void speichertKnappLeereSeiteMitMesswertUndKennzeichen() throws SQLException {
+        var knappLeer = new AnalysierteSeite(1, AnalysierteSeite.Typ.LEER, null, new BigDecimal("0.000000062500"));
+        speichern(A, List.of(knappLeer));
+
+        assertThat(tintenanteil(A, 1)).isEqualByComparingTo("0.000000062500");
+        assertThat(knappLeer(A, 1)).isTrue();
     }
 
     @Test
@@ -160,12 +170,25 @@ class PanacheSeitenAnalyseSpeicherTest {
     private BigDecimal tintenanteil(MandantCode mandant, int nummer) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select tinte_anteil from " + mandant.schema() + ".stapel_seite where stapel_id = ? and nr = ?")) {
+                     "select tinte_anteil_genau from " + mandant.schema() + ".stapel_seite where stapel_id = ? and nr = ?")) {
             abfrage.setObject(1, stapel);
             abfrage.setInt(2, nummer);
             try (ResultSet ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
                 return ergebnis.getBigDecimal(1);
+            }
+        }
+    }
+
+    private boolean knappLeer(MandantCode mandant, int nummer) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select knapp_leer from " + mandant.schema() + ".stapel_seite where stapel_id = ? and nr = ?")) {
+            abfrage.setObject(1, stapel);
+            abfrage.setInt(2, nummer);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getBoolean(1);
             }
         }
     }

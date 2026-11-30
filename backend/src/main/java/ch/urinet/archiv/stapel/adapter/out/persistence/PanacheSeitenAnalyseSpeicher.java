@@ -50,13 +50,14 @@ public class PanacheSeitenAnalyseSpeicher implements SeitenAnalyseSpeicher {
                 .setParameter("id", stapel).executeUpdate();
         for (AnalysierteSeite seite : geprueft) {
             em.createNativeQuery("""
-                    insert into stapel_seite (stapel_id, nr, typ, qr_inhalt, tinte_anteil)
-                    values (:id, :nr, :typ, :qr, :tinte)
+                    insert into stapel_seite (stapel_id, nr, typ, qr_inhalt, tinte_anteil, tinte_anteil_genau, knapp_leer)
+                    values (:id, :nr, :typ, :qr, :tinte, :tinte, :knappLeer)
                     """).setParameter("id", stapel)
                     .setParameter("nr", seite.nummer())
                     .setParameter("typ", seite.typ().name())
                     .setParameter("qr", seite.code() == null ? null : seite.code().inhalt())
                     .setParameter("tinte", seite.tintenanteil())
+                    .setParameter("knappLeer", seite.knappLeer())
                     .executeUpdate();
         }
     }
