@@ -12,6 +12,7 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -23,6 +24,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -45,11 +47,69 @@ class DublettenVergleichIntegrationTest {
     DublettenRepository repository;
     @Inject
     DublettenPruefung pruefung;
+    @Inject
+    EntityManager entityManager;
     @ConfigProperty(name = "archiv.auftrag.zeitgrenze.DUBLETTEN_PRUEFUNG")
     Duration grenze;
 
     private final List<UUID> urinet = new ArrayList<>();
     private final List<UUID> fremd = new ArrayList<>();
+
+    @Test
+    void paralleleVergleicheMitGesperrtenDokumentenErzeugenKeinenDeadlock() throws Exception {
+        mandantBereit("urinet");
+        UUID erstes = UUID.randomUUID();
+        UUID zweites = UUID.randomUUID();
+        urinet.add(erstes);
+        urinet.add(zweites);
+        String art = "SYN-" + UUID.randomUUID();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("""
+                     insert into m_urinet.dokument
+                     (id, titel, quelle, erstellt_von, status, volltext, ki_vorschlag)
+                     values (?, 'Synthetischer Vergleich', 'UPLOAD', 'probe',
+                             'EINGANGSKORB', ?, jsonb_build_object('art', cast(? as text)))
+                     """)) {
+            for (UUID id : urinet) {
+                einfuegen.setObject(1, id);
+                einfuegen.setString(2, TEXT);
+                einfuegen.setString(3, art);
+                einfuegen.addBatch();
+            }
+            einfuegen.executeBatch();
+        }
+
+        CyclicBarrier beideGesperrt = new CyclicBarrier(2);
+        try (var worker = Executors.newFixedThreadPool(2)) {
+            var erster = worker.submit(() -> parallelerVergleich(erstes, beideGesperrt));
+            var zweiter = worker.submit(() -> parallelerVergleich(zweites, beideGesperrt));
+            erster.get(30, TimeUnit.SECONDS);
+            zweiter.get(30, TimeUnit.SECONDS);
+        }
+
+        imMandanten("urinet", () -> QuarkusTransaction.requiringNew().call(() -> {
+            assertThat(repository.offeneFuerDokument(erstes)).singleElement().satisfies(t -> {
+                assertThat(t.kandidatId()).isIn(erstes, zweites);
+                assertThat(t.stufe().name()).isEqualTo("MOEGLICH");
+            });
+            assertThat(repository.dokument(erstes).orElseThrow().textSimhash()).isNotNull();
+            assertThat(repository.dokument(zweites).orElseThrow().textSimhash()).isNotNull();
+            return null;
+        }));
+    }
+
+    private void parallelerVergleich(UUID id, CyclicBarrier beideGesperrt) {
+        kontext.mit(new MandantCode("urinet"), () -> QuarkusTransaction.requiringNew().run(() -> {
+            entityManager.createNativeQuery("select id from dokument where id = :id for no key update")
+                    .setParameter("id", id).getSingleResult();
+            try {
+                beideGesperrt.await(10, TimeUnit.SECONDS);
+            } catch (Exception e) {
+                throw new IllegalStateException("Parallele Vergleiche konnten nicht synchronisiert werden", e);
+            }
+            pruefung.pruefen(id);
+        }));
+    }
 
     @AfterEach
     void aufraeumen() throws Exception {

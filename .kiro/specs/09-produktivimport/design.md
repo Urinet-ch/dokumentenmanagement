@@ -441,7 +441,10 @@ Korrespondenz ohne Anhang ist optional.
 #### Nachtrag (Aufgaben 29.5a/b)
 - Der Vergleich liest den Volltext nur bei fehlendem SimHash und verwendet sonst den gespeicherten Hash. Fehlende
   Hashes werden beim nächsten Vergleich auch für Kandidaten mit sicherem oder wahrscheinlichem Treffer nachgerüstet;
-  Texte ohne berechenbaren Hash bleiben unverändert. Eine Migration ist nicht nötig.
+  Texte ohne berechenbaren Hash bleiben unverändert. Gesperrte Dokumentzeilen werden bei der Nachrüstung mit
+  `FOR NO KEY UPDATE SKIP LOCKED` übersprungen; der berechnete Hash wird dennoch für den Vergleich verwendet und
+  kann bei einem späteren Vergleich gespeichert werden. So warten parallele Vergleiche bei der Nachrüstung nicht
+  zyklisch aufeinander. Eine Migration ist nicht nötig.
 - Alias-Ketten werden beim Anlegen und Ändern abgelehnt; eine transaktionale Sperre je Mandant und Dokumentart
   verhindert gleichzeitig angelegte Ketten.
 - `dubletten.feature` prüft alle drei Verknüpfungsarten, die Metadatenversion mit Grund, erfolgreiches Verwerfen und

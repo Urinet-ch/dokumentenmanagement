@@ -140,7 +140,13 @@ public class PanacheDublettenRepository implements DublettenRepository {
 
     @Override
     public void textSimhashSetzen(UUID id, long hash) {
-        em().createNativeQuery("update dokument set text_simhash = :hash where id = :id and text_simhash is null")
+        em().createNativeQuery("""
+                        update dokument set text_simhash = :hash
+                        where id = (
+                            select id from dokument where id = :id and text_simhash is null
+                            for no key update skip locked
+                        ) and text_simhash is null
+                        """)
                 .setParameter("hash", hash).setParameter("id", id).executeUpdate();
     }
 
