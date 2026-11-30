@@ -20,6 +20,22 @@ Funktionalität: Vollständigkeitsbericht in der PWA
       | 1280   | hell   |
       | 1280   | dunkel |
 
+  @teilnachweis-12.5
+  Szenariogrundriss: Der Jahresexport nennt die Berichtsdateien (<breite> px, <schema>)
+    Angenommen das Browserfenster ist <breite> Pixel breit
+    Und das Farbschema ist «<schema>»
+    Und die Export-Schnittstelle ist eine Attrappe
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich im Menü «Jahresexport» wähle
+    Dann zeigt der Jahresexport die Berichtsdateien ohne Überlauf und axe-Befund
+
+    Beispiele:
+      | breite | schema |
+      | 375    | hell   |
+      | 375    | dunkel |
+      | 1280   | hell   |
+      | 1280   | dunkel |
+
   @teilnachweis-12.4
   Szenario: Treuhänder sehen den Bericht ohne Bearbeitungsaktionen
     Angenommen die Vollständigkeits-Schnittstelle ist eine Attrappe

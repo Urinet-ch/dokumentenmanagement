@@ -61,6 +61,12 @@ Then('ist die Seite «Vollständigkeit» ohne Überlauf und axe-Befund', async f
   await ohneUeberlaufUndAxe(this, 'vollstaendigkeit', process.env.VOLLSTAENDIGKEIT_BILDER);
 });
 
+Then('zeigt der Jahresexport die Berichtsdateien ohne Überlauf und axe-Befund', async function () {
+  await this.seite.getByText('Inhalt des ZIP', { exact: true }).click();
+  await this.seite.getByText('vollstaendigkeit.json und vollstaendigkeit.pdf', { exact: true }).waitFor();
+  await ohneUeberlaufUndAxe(this, 'jahresexport', process.env.VOLLSTAENDIGKEIT_BILDER);
+});
+
 Then('kann ich die synthetische Lücke nur lesen', async function () {
   await this.seite.getByText('2003-02', { exact: true }).waitFor();
   assert.equal(await this.seite.getByRole('button', { name: 'Begründen', exact: true }).count(), 0);
