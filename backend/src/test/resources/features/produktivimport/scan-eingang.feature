@@ -27,7 +27,7 @@ Funktionalität: Scan-Eingang per SFTP
     Und lehnt der Scan-Eingang den Befehl «ls /» ab
     Und lehnt der Scan-Eingang eine Weiterleitung von Ports ab
 
-  @req-1.3
+  @req-1.3 @req-1.7
   Szenario: Upload nur in die eigene Wurzel mit den Unterordnern des Scanners
     Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
     Dann zeigt die Wurzel von «scan-urinet» nur die Ordner «einzeln, glas, stapel»
@@ -36,3 +36,15 @@ Funktionalität: Scan-Eingang per SFTP
     Und das Log des Scan-Eingangs nennt die Datei «scan-0001.pdf» im Unterordner «stapel» mit ihrer Grösse
     Wenn «scan-urinet» die Datei «/../scan-vhf-gsk/stapel/fremd.pdf» hochzuladen versucht
     Dann liegt im Eingang von «scan-vhf-gsk» keine Datei
+
+  @req-1.4
+  Szenario: Keine vorhandenen Dateien lesen oder verändern
+    Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
+    Und «scan-urinet» die Datei «/stapel/eigen.pdf» hochlädt
+    Dann kann «scan-urinet» keine Dateien lesen, löschen, umbenennen oder ergänzen
+
+  @req-1.5
+  Szenario: RSA-Signatur aus der Spike-Liste verwenden
+    Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
+    Dann ist die Anmeldung angenommen
+    Und das Log des Scan-Eingangs nennt eine RSA-Signatur
