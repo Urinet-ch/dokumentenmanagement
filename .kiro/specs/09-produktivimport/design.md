@@ -428,6 +428,14 @@ Korrespondenz ohne Anhang ist optional.
     in dieser Liste.
 - Bestehende Abfragen filtern `hauptfassung = true`: `kennzahl`, `offene_posten`, `fristen` (Chat), Lückenbericht (`KonfigurierteLuecken`), Regel `EINDEUTIG` (eine verknüpfte Fassung mit gleicher Belegnummer verletzt sie nicht), Jahresexport (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`), Zähler der Suche.
 
+#### Umsetzung (Aufgabe 29.6)
+- Der Eingangskorb zeigt sichtbare Treffer mit Vorschau, Stufe und Vorschlag; Entscheide folgen A7 beziehungsweise A9.
+  Unsichtbare Gegenstücke bleiben ohne Kennung. Offene Vergleiche werden alle 30 Sekunden und beim Neuladen
+  aktualisiert. Die Dokumentansicht zeigt sichtbare Fassungen und Anhänge.
+- Beim Neuladen nach einem Entscheid bleiben bearbeitete Karten und ihre ursprüngliche Version erhalten, auch wenn
+  sie nicht mehr auf der ersten Seite stehen. Eine zwischenzeitliche Änderung wird beim Speichern als Versionskonflikt
+  behandelt; ein bewusstes Neuladen nach einem Konflikt ersetzt die betroffene Karte.
+
 #### Umsetzung (Aufgabe 29.7)
 - Suchbegriffe treffen auch sichtbare Nebenfassungen. Für Treffer und Zähler fasst die Suche verbundene, für den
   Benutzer sichtbare Dokumente zu einer Familie zusammen; unsichtbare Dokumente werden dabei nicht durchlaufen. Treffen
@@ -441,7 +449,6 @@ Korrespondenz ohne Anhang ist optional.
   zugeordnet, liegt die archivierte Nebenfassung unter `beilagen/zuordnung-offen/`, ohne ID der Hauptfassung und ohne
   Zeile in der Belegliste. So bleibt ein Wechsel im Eingangskorb auch für den Treuhänder vollständig, ohne eine
   unbestätigte Hauptfassung offenzulegen.
-
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
 - Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
