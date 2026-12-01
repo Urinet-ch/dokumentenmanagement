@@ -126,6 +126,27 @@ class ScanEmpfangIntegrationTest {
     }
 
     @Test
+    void empfangsprotokollAbfrageNutztDenPartiellenIndex() throws Exception {
+        auftraege.vorbereiten();
+        try (Connection c = datenbank.get().getConnection(); var s = c.createStatement()) {
+            c.setAutoCommit(false);
+            s.execute("set local enable_seqscan = off");
+            for (MandantCode mandant : java.util.List.of(new MandantCode("urinet"), new MandantCode("vhf-gsk"))) {
+                try (var plan = s.executeQuery("explain select 1 from " + mandant.schema()
+                        + ".zugriff_protokoll where aktion = 'STAPEL_EMPFANGEN'"
+                        + " and details ->> 'grund' = 'Stapel synthetisch' and details ->> 'sha256' = 'synthetisch'")) {
+                    StringBuilder text = new StringBuilder();
+                    while (plan.next()) {
+                        text.append(plan.getString(1)).append('\n');
+                    }
+                    assertThat(text.toString()).contains("zugriff_protokoll_scan_empfang_ix");
+                }
+            }
+            c.rollback();
+        }
+    }
+
+    @Test
     void wiederholteScanFehlerKoennenEinenMandantenalarmAusloesen() throws Exception {
         auftraege.vorbereiten();
         MandantCode mandant = new MandantCode("urinet");
