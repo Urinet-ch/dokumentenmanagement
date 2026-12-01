@@ -85,4 +85,5 @@
     <include file="changesets/158-stapel-seite-knapp-leer.xml" relativeToChangelogFile="true"/>
     <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
     <include file="changesets/165-vollstaendigkeit-identitaetsschluessel.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/166-scan-protokoll.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

@@ -6,6 +6,8 @@ Funktionalität: Scan-Eingang per SFTP
   erfolgreichem Schliessen sichtbar.
   1.1 ist nur für den eigenständigen Dienst und 1.10 nur für das Laden von Schlüsseldateien nachgewiesen;
   Compose-Einbindung und Bereitstellung der Secret-Dateien im Deploy folgen in 28.3/28.4.
+  Die Worker-Szenarien prüfen Stabilität, Profil, SHA-256, Analyseauftrag, Fehleralarm, Dubletten und
+  Mandantentrennung mit synthetischen Testdaten in Datenbank und Ablage.
 
   Hintergrund:
     Angenommen der Scan-Eingang läuft mit den Benutzern «scan-urinet» und «scan-vhf-gsk»
@@ -38,6 +40,80 @@ Funktionalität: Scan-Eingang per SFTP
     Und das Log des Scan-Eingangs nennt die Datei «scan-0001.pdf» im Unterordner «stapel» mit ihrer Grösse
     Wenn «scan-urinet» die Datei «/../scan-vhf-gsk/stapel/fremd.pdf» hochzuladen versucht
     Dann liegt im Eingang von «scan-vhf-gsk» keine Datei
+
+  @req-2.1 @req-2.2
+  Szenario: Der Worker wartet die Ruhezeit ab und ignoriert temporäre Namen
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt den Scan «ruhig» im Profil «stapel» hoch
+    Und «scan-urinet» lädt den Scan «instabil» im Profil «stapel» hoch
+    Und «scan-urinet» die Datei «/stapel/unfertig.tmp» hochlädt
+    Und der Worker den Scan-Eingang beobachtet
+    Und sich der Scan «instabil» vor Ablauf der Ruhezeit verändert
+    Dann ist der Scan «ruhig.pdf» noch im Eingang und nicht übernommen
+    Und bleibt die temporäre Datei «unfertig.tmp» im Eingang
+    Wenn der Worker nach 30 Sekunden erneut abruft
+    Dann ist der Scan «ruhig» im Mandanten «urinet» als Profil «stapel» gespeichert
+    Und ist der Scan «ruhig.pdf» aus dem Eingang entfernt
+    Und ist der Scan «instabil.pdf» noch im Eingang und nicht übernommen
+    Wenn der Worker weitere 30 Sekunden später abruft
+    Dann ist der Scan «instabil» im Mandanten «urinet» als Profil «stapel» gespeichert
+
+  @req-2.3
+  Szenario: SHA-256 wird protokolliert, das Stapel-Original abgelegt und die Analyse eingereiht
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt den Scan «empfang» im Profil «einzeln» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Dann ist der Scan «empfang» im Mandanten «urinet» als Profil «einzeln» gespeichert
+    Und ist für den Scan «empfang» der Empfang mit Prüfsumme protokolliert
+    Und ist für den Scan «empfang» ein Analyseauftrag im Mandanten «urinet» eingereiht
+    Und ist der Scan «empfang.pdf» aus dem Eingang entfernt
+
+  @req-2.4 @req-2.5 @req-5.1 @req-5.2
+  Szenariogrundriss: SFTP-Scan wird passend zum Profil analysiert und erfasst
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt einen mehrseitigen Scan «rundlauf» im Profil «<profil>» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Und die Analyse und die eingereihte Trennung für «rundlauf» ausgeführt werden
+    Dann entstehen für «rundlauf» im Profil «<profil>» genau <anzahl> Dokumente mit Scan-Herkunft
+
+    Beispiele:
+      | profil  | anzahl |
+      | stapel  | 3      |
+      | einzeln | 1      |
+      | glas    | 1      |
+
+  @req-2.6
+  Szenario: Eine ungültige PDF wird verschoben und der Fehleralarm vorgemerkt
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt eine ungültige PDF «defekt» im Profil «einzeln» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Dann liegt der ungültige Scan «defekt» im Fehlerordner und der Alarm ist vorgemerkt
+
+  @req-2.7
+  Szenario: Ein bereits erfasster Scan wird als Dublette protokolliert
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt den Scan «original» im Profil «stapel» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Und «scan-urinet» lädt denselben Scan «original» erneut als «kopie» im Profil «glas» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Dann ist der Scan «kopie.pdf» aus dem Eingang entfernt
+    Und ist der Scan «kopie» als Dublette protokolliert
+
+  @req-2.8
+  Szenario: Die konfigurierte SFTP-Zuordnung trennt zwei Mandanten
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt den Scan «mandantenprobe» im Profil «stapel» hoch
+    Und sich «scan-vhf-gsk» mit seinem Schlüssel anmeldet
+    Und «scan-vhf-gsk» lädt denselben Scan «mandantenprobe» erneut als «mandantenprobe» im Profil «stapel» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Dann ist der Scan «mandantenprobe» im Mandanten «urinet» abgelegt
+    Und ist der Scan «mandantenprobe» im Mandanten «vhf-gsk» abgelegt
 
   @req-1.4
   Szenario: Keine vorhandenen Dateien lesen oder verändern
