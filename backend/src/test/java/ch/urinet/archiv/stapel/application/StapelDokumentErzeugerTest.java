@@ -1,0 +1,18 @@
+package ch.urinet.archiv.stapel.application;
+
+import org.junit.jupiter.api.Test;
+
+class StapelDokumentErzeugerTest {
+    @Test
+    void abgelehnterAuszugHaeltStapelOhneAuftragsfehlerAn() throws Exception {
+        StapelTrennungSchritte schritte = new StapelTrennungSchritte();
+        try {
+            schritte.stapelAnalysieren();
+            schritte.zweiterAuszugAbgelehnt();
+            schritte.trennAuftragAusfuehren();
+            schritte.ablehnungPruefen();
+        } finally {
+            schritte.aufraeumen();
+        }
+    }
+}

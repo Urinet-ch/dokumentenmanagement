@@ -1,0 +1,67 @@
+:host {
+  display: grid;
+  gap: 1rem;
+  max-width: 76rem;
+  min-width: 0;
+}
+
+.auswahl,
+.karte,
+.luecke {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.karte h2,
+.karte p,
+.luecke p {
+  margin: 0;
+}
+
+.bestand {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+
+.bestand dt,
+label {
+  color: var(--text-gedaempft);
+  font-weight: 600;
+}
+
+.bestand dd {
+  margin: 0.25rem 0 0;
+}
+
+.luecke {
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--linie);
+  overflow-wrap: anywhere;
+}
+
+input,
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--linie-stark);
+  border-radius: var(--radius-klein);
+  color: var(--text);
+  background: var(--karte);
+  font: inherit;
+}
+
+textarea {
+  min-height: 4rem;
+  resize: vertical;
+}
+
+.aktionen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}

@@ -39,6 +39,10 @@ public final class EinstellungsInventar {
     private EinstellungsInventar() {
     }
 
+    static Character klasseImInventar(String schluessel) throws IOException {
+        return klasse(schluessel, inventar(Files.readAllLines(DESIGN)));
+    }
+
     public static List<String> luecken() throws IOException {
         List<Eintrag> eintraege = inventar(Files.readAllLines(DESIGN));
         List<String> luecken = new ArrayList<>();

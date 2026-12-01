@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="157-luecke-begruendung" author="archiv">
+        <sql>
+            create table luecke_begruendung (
+                regel_code text not null,
+                geschaeftsjahr integer not null,
+                schluessel text not null,
+                text text not null,
+                benutzer text not null,
+                zeit timestamptz not null,
+                zurueckgezogen timestamptz,
+                primary key (regel_code, geschaeftsjahr, schluessel, zeit),
+                constraint luecke_begruendung_text_ck check (length(btrim(text)) > 0),
+                constraint luecke_begruendung_benutzer_ck check (length(btrim(benutzer)) > 0),
+                constraint luecke_begruendung_zurueckgezogen_ck
+                    check (zurueckgezogen is null or zurueckgezogen >= zeit)
+            );
+            create unique index luecke_begruendung_aktiv_ux
+                on luecke_begruendung (regel_code, geschaeftsjahr, schluessel)
+                where zurueckgezogen is null;
+
+            create table vollstaendigkeit_identitaet_schluessel (
+                id smallint primary key constraint vollstaendigkeit_identitaet_schluessel_id_ck check (id = 1),
+                geheimnis bytea not null
+                    constraint vollstaendigkeit_identitaet_schluessel_geheimnis_ck
+                        check (octet_length(geheimnis) = 32)
+            )
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from luecke_begruendung) then
+                        raise exception 'Rollback 157-luecke-begruendung nur vor der ersten Nutzung';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>drop table vollstaendigkeit_identitaet_schluessel</sql>
+            <sql>drop table luecke_begruendung</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

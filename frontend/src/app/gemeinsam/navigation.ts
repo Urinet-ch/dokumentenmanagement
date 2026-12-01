@@ -66,6 +66,13 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'importe',
   },
   {
+    pfad: '/vollstaendigkeit',
+    text: TEXTE.menue.vollstaendigkeit,
+    aktion: 'VOLLSTAENDIGKEIT',
+    gruppe: 'bestand',
+    symbol: 'dokument',
+  },
+  {
     pfad: '/export',
     text: TEXTE.menue.export,
     aktion: 'EXPORT',
