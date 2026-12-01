@@ -1,0 +1,46 @@
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -28,4 +28,4 @@
+   # gilt Req 16.18 (kein Deploy auf Stufe A)
+-  BUDGET_MEM_MIB: '2048'
+-  BUDGET_CPUS: '1.5'
++  BUDGET_MEM_MIB: '2144'
++  BUDGET_CPUS: '1.6'
+   # Eingeführt, als Push auf main ohne CI lief (Entscheid Fabian 11.11.2026, PR #50; seit PR #58 läuft ci.yml wieder auf
+@@ -85,2 +85,4 @@
+           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
++          ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
++          ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
+@@ -103,2 +105,4 @@
+           pruefe ARCHIV_MANIFEST_KEY "$ARCHIV_MANIFEST_KEY"
++          pruefe ARCHIV_SFTP_HOSTKEY "$ARCHIV_SFTP_HOSTKEY"
++          pruefe ARCHIV_SFTP_SCHLUESSEL "$ARCHIV_SFTP_SCHLUESSEL"
+           pruefe NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
+@@ -130,1 +134,4 @@
++      - name: Scan-Eingang SFTP bauen
++        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests
++
+       - name: Images bauen
+@@ -136,2 +143,3 @@
+           kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
++          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
+           docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
+@@ -139,4 +147,5 @@
+           docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
+-          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag" >> "$GITHUB_OUTPUT"
++          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
++          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag" >> "$GITHUB_OUTPUT"
+-
++
+       - name: Bundle schnüren
+@@ -153,2 +162,4 @@
+           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
++          ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
++          ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
+           # Datenschlüssel für Zugangsdaten in der DB (Spec 02, Mail-Eingang); optional: ohne ihn ist die Datei leer
+@@ -188,2 +199,4 @@
+           schreibe archiv_manifest_key "$ARCHIV_MANIFEST_KEY"
++          schreibe archiv_sftp_hostkey "$ARCHIV_SFTP_HOSTKEY"
++          schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
+           schreibe archiv_data_key "$ARCHIV_DATA_KEY"

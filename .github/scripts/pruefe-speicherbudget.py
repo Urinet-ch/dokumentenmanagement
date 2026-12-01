@@ -14,6 +14,8 @@ def main() -> int:
     budget_mib, budget_cpus = Decimal(sys.argv[1]), Decimal(sys.argv[2])
     dienste = json.load(sys.stdin)["services"]
     summe_mib, summe_cpus, fehler = Decimal(0), Decimal(0), []
+    if "sftp" not in dienste:
+        fehler.append("Dienst sftp fehlt im Compose-Budget (E11).")
     for name, dienst in sorted(dienste.items()):
         if "mem_limit" not in dienst or "cpus" not in dienst:
             fehler.append(f"Dienst {name} ohne mem_limit oder cpus")
@@ -23,6 +25,8 @@ def main() -> int:
         summe_mib += mib
         summe_cpus += cpus
         print(f"{name}: {mib:.0f} MiB, {cpus} CPU")
+        if name == "sftp" and (mib != Decimal(96) or cpus != Decimal("0.1")):
+            fehler.append("Dienst sftp muss nach E11 genau 96 MiB und 0.1 CPU erhalten.")
     print(f"Summe: {summe_mib:.0f} MiB (Budget {budget_mib}), {summe_cpus} CPU (Budget {budget_cpus})")
     if summe_mib > budget_mib or summe_cpus > budget_cpus:
         fehler.append("Summe über dem Speicherbudget des Zielhosts: Req 16.18 tritt ein. Deploy abbrechen und Budget "
