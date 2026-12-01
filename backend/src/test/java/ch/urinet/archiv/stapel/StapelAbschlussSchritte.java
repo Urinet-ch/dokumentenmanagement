@@ -115,6 +115,7 @@ public class StapelAbschlussSchritte {
     private final Map<String, Stapel> stapel = new HashMap<>();
     private final Map<String, UUID> dokumente = new HashMap<>();
     private final Map<String, String> dokumentMandant = new HashMap<>();
+    private final Map<String, Instant> gemerkteSperren = new HashMap<>();
     private final List<Long> fremdeAuftraege = new ArrayList<>();
 
     @After
@@ -133,6 +134,7 @@ public class StapelAbschlussSchritte {
         }
         stapel.clear();
         dokumente.clear();
+        gemerkteSperren.clear();
     }
 
     @Angenommen("der Stapel-Abschluss ist bereit")
@@ -196,6 +198,79 @@ public class StapelAbschlussSchritte {
     @Wenn("der Abschluss für den Stapel «{word}» läuft")
     public void abschlussLaeuft(String name) throws Exception {
         abschliessen(stapel(name));
+    }
+
+    @Angenommen("die Sperre des Stapel-Originals von «{word}» ist gemerkt")
+    public void sperreMerken(String name) throws SQLException, InterruptedException {
+        Stapel s = stapel(name);
+        gemerkteSperren.put(name, sperre(s.mandant(), archivSchluessel(s), archivVersion(s))
+                .orElseThrow(() -> new IllegalStateException("Sperre des Stapel-Originals fehlt"))
+                .retainUntilDate());
+        // S3 speichert Sekunden; das Testprofil kappt die Sperre auf P1D.
+        Thread.sleep(1000 - System.currentTimeMillis() % 1000 + 100);
+    }
+
+    @Wenn("die Aufbewahrung des archivierten Dokuments «{word}» bis «{word}» verlängert wird")
+    public void fristVerlaengern(String name, String bis) throws Exception {
+        int geschaeftsjahr = LocalDate.parse(bis).getYear() - 10;
+        dokumentAendern(name, Map.of("datum", LocalDate.of(geschaeftsjahr, 3, 10).toString(),
+                "geschaeftsjahr", geschaeftsjahr, "grund", "Synthetische Friständerung"));
+    }
+
+    @Wenn("eine frühere Aufbewahrung bis «{word}» für das archivierte Dokument «{word}» nachgeführt wird")
+    public void fristFrueherNachfuehren(String bis, String name) throws Exception {
+        int geschaeftsjahr = LocalDate.parse(bis).getYear() - 10;
+        dokumentAendern(name, Map.of("datum", LocalDate.of(geschaeftsjahr, 3, 10).toString(),
+                "geschaeftsjahr", geschaeftsjahr, "grund", "Synthetische Friständerung"));
+    }
+
+    @Wenn("die gesetzliche Pflicht des archivierten Dokuments «{word}» bis «{word}» neu entsteht")
+    public void pflichtEntsteht(String name, String bis) throws Exception {
+        dokumentAendern(name, Map.of("art", "QUITTUNG", "grund", "Synthetischer Artwechsel"));
+    }
+
+    @Dann("ist die Sperre des Stapel-Originals von «{word}» verlängert und bis «{word}» nachgeführt")
+    public void sperreVerlaengert(String name, String bis) throws SQLException {
+        Stapel s = stapel(name);
+        ObjectLockRetention retention = sperre(s.mandant(), archivSchluessel(s), archivVersion(s))
+                .orElseThrow(() -> new IllegalStateException("Sperre des Stapel-Originals fehlt"));
+        assertThat(retention.mode()).isEqualTo(ObjectLockRetentionMode.GOVERNANCE);
+        assertThat(retention.retainUntilDate()).isAfter(gemerkteSperren.get(name));
+        assertThat(wert("select sperre_bis from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(Date.valueOf(retention.retainUntilDate().minusNanos(1).atZone(ZUERICH).toLocalDate()));
+        assertThat(wert("select gesetzliche_pflicht from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(true);
+        assertThat(wert("select aufbewahren_bis from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(Date.valueOf(LocalDate.parse(bis)));
+    }
+
+    @Dann("ist die Sperre des Stapel-Originals von «{word}» unverändert und die Vorgabe bleibt «{word}»")
+    public void sperreUnveraendert(String name, String bis) throws SQLException {
+        Stapel s = stapel(name);
+        ObjectLockRetention retention = sperre(s.mandant(), archivSchluessel(s), archivVersion(s))
+                .orElseThrow(() -> new IllegalStateException("Sperre des Stapel-Originals fehlt"));
+        assertThat(retention.retainUntilDate()).isEqualTo(gemerkteSperren.get(name));
+        assertThat(wert("select sperre_bis from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(Date.valueOf(retention.retainUntilDate().minusNanos(1).atZone(ZUERICH).toLocalDate()));
+        assertThat(wert("select gesetzliche_pflicht from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(true);
+        assertThat(wert("select aufbewahren_bis from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(Date.valueOf(LocalDate.parse(bis)));
+    }
+
+    @Dann("ist das Stapel-Original von «{word}» gesperrt und die Vorgabe bis «{word}» nachgeführt")
+    public void neuGesperrt(String name, String bis) throws SQLException {
+        Stapel s = stapel(name);
+        ObjectLockRetention retention = sperre(s.mandant(), archivSchluessel(s), archivVersion(s))
+                .orElseThrow(() -> new IllegalStateException("Sperre des Stapel-Originals fehlt"));
+        assertThat(retention.mode()).isEqualTo(ObjectLockRetentionMode.GOVERNANCE);
+        assertThat(retention.retainUntilDate()).isAfter(Instant.now());
+        assertThat(wert("select sperre_bis from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(Date.valueOf(retention.retainUntilDate().minusNanos(1).atZone(ZUERICH).toLocalDate()));
+        assertThat(wert("select gesetzliche_pflicht from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(true);
+        assertThat(wert("select aufbewahren_bis from " + schema(s.mandant()) + ".stapel where id = ?", s.id()))
+                .isEqualTo(Date.valueOf(LocalDate.parse(bis)));
     }
 
     @Wenn("der Abschluss für den Stapel «{word}» im Mandanten «{word}» eingereiht und abgearbeitet wird")
@@ -383,11 +458,26 @@ public class StapelAbschlussSchritte {
         UUID id = UUID.randomUUID();
         int nr = naechsteSeite(s);
         ausfuehren("insert into " + schema(s.mandant()) + ".dokument (id, eingang, quelle, erstellt_von, status, art, "
-                        + "aufbewahren_bis, stapel_id, stapel_von, stapel_bis) values (?, ?, 'SCAN', 'test-stapel', ?, ?, "
-                        + "?, ?, ?, ?)", id, Timestamp.from(Instant.now()), status, art,
+                        + "titel, datum, geschaeftsjahr, aufbewahren_bis, stapel_id, stapel_von, stapel_bis) "
+                        + "values (?, ?, 'SCAN', 'test-stapel', ?, ?, 'Synthetisches Testdokument', "
+                        + "'2027-03-10', 2027, ?, ?, ?, ?)", id, Timestamp.from(Instant.now()), status, art,
                 aufbewahrenBis == null ? null : Date.valueOf(aufbewahrenBis), s.id(), nr, nr);
+        ausfuehren("insert into " + schema(s.mandant())
+                        + ".dokument_finanz (dokument_id, richtung, betrag, waehrung) values (?, 'AUSGABE', 12.00, 'CHF')",
+                id);
         dokumente.put(name, id);
         dokumentMandant.put(name, s.mandant());
+    }
+
+    private void dokumentAendern(String dokumentName, Map<String, Object> felder) throws SQLException {
+        String mandant = dokumentMandant.get(dokumentName);
+        UUID dokumentId = dokumente.get(dokumentName);
+        Object version = wert("select version from " + schema(mandant) + ".dokument where id = ?", dokumentId);
+        given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .header("If-Match", "\"" + version + "\"")
+                .contentType(ContentType.JSON).body(felder)
+                .when().patch("/api/v1/dokumente/" + dokumentId)
+                .then().statusCode(200);
     }
 
     private void abschliessen(Stapel s) throws Exception {
