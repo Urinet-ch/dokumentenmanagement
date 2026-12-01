@@ -38,11 +38,10 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 | Knapp leere Seiten | Seite 8, genau 1 |  |  |
 | Vergleichswerkzeug | Gate Probelauf erfüllt |  |  |
 | 100-Seiten-Speicherprobe | innerhalb des API-Speicherbudgets |  |  |
-
-**Gate Probelauf:**
-**Datum:**
-**Testmandant (Kennung):**
-**Speichermessung (Werkzeug / Ort generisch):**
-**Maximaler Speicherverbrauch:**
-**Abweichungen / Bemerkungen:**
-**Abgenommen durch:**
+| Gate Probelauf | erfüllt / nicht erfüllt |  |  |
+| Datum |  |  |  |
+| Testmandant (Kennung) | synthetischer Testmandant |  |  |
+| Speichermessung (Werkzeug / Ort generisch) |  |  |  |
+| Maximaler Speicherverbrauch |  |  |  |
+| Abweichungen / Bemerkungen |  |  |  |
+| Abgenommen durch | Fabian |  |  |
