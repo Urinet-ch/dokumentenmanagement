@@ -20,6 +20,9 @@ public interface StapelAbschlussPort {
     /** Stapel mit seinen Dokumenten (alle Status); leer, wenn er im Mandanten nicht besteht. */
     Optional<Stand> laden(UUID stapelId);
 
+    /** Wie {@link #laden(UUID)}, aber mit Zeilensperre für eine Änderung der Aufbewahrung. */
+    Optional<Stand> ladenUndSperren(UUID stapelId);
+
     /** Stapel, aus dem das Dokument stammt; leer ohne Stapel. */
     Optional<UUID> stapelVon(UUID dokumentId);
 
@@ -32,6 +35,10 @@ public interface StapelAbschlussPort {
     /** Status {@code ABGESCHLOSSEN} mit Versions-ID, Sperre, Vorgabe der Aufbewahrung und Meldung im Stapelprotokoll. */
     boolean festhalten(UUID stapelId, String archivSchluessel, String archivVersion, LocalDate sperreBis,
                        boolean gesetzlichePflicht, LocalDate aufbewahrenBis, String meldung);
+
+    /** Führt die Aufbewahrungsvorgabe eines abgeschlossenen Stapels monoton nach. */
+    boolean aufbewahrungNachfuehren(UUID stapelId, LocalDate sperreBis, boolean gesetzlichePflicht,
+                                    LocalDate aufbewahrenBis);
 
     /** Status {@code VERWORFEN} mit Meldung im Stapelprotokoll (Req 5.5), bevor das Original gelöscht wird. */
     boolean verwerfen(UUID stapelId, String meldung);
@@ -46,9 +53,10 @@ public interface StapelAbschlussPort {
      * Stand eines Stapels: Prüfsumme und Version des Originals unter {@code eingang/} (aus dem Empfang, Aufgabe 28.5),
      * der vorgemerkte Schlüssel unter {@code archiv/} und die Dokumente des Stapels.
      */
-    record Stand(UUID id, StapelStatus status, String sha256, String eingangSchluessel,
+    record Stand(UUID id, StapelStatus status, String sha256, long groesse, String eingangSchluessel,
                  Optional<String> eingangVersion, Instant empfangen, Optional<String> archivSchluessel,
-                 List<StapelEntscheid.Dokument> dokumente) {
+                 Optional<String> archivVersion, LocalDate sperreBis, boolean gesetzlichePflicht,
+                 LocalDate aufbewahrenBis, List<StapelEntscheid.Dokument> dokumente) {
         public Stand {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(status, "status");
@@ -57,6 +65,7 @@ public interface StapelAbschlussPort {
             Objects.requireNonNull(eingangVersion, "eingangVersion");
             Objects.requireNonNull(empfangen, "empfangen");
             Objects.requireNonNull(archivSchluessel, "archivSchluessel");
+            Objects.requireNonNull(archivVersion, "archivVersion");
             dokumente = List.copyOf(dokumente);
         }
     }

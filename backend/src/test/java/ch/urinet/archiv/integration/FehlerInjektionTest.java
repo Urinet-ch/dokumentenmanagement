@@ -1188,7 +1188,7 @@ class FehlerInjektionTest {
             }, DokumentLesen.class);
             try {
                 QuarkusMock.installMockForType(new DokumentAendern(null, null, null, null, null, null, null,
-                        null, null, null, null, null, null) {
+                        null, null, null, null, null, null, null) {
                     @Override
                     public int aendern(Benutzer benutzer, UUID id, int version, Supplier<Aenderung> angaben) {
                         geaendert.incrementAndGet();

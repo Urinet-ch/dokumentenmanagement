@@ -109,9 +109,9 @@ class StapelAbschlussTest {
 
     @Test
     void originalUnterAnderemSchluesselWirdNichtKopiert() {
-        speicher = new Speicher(new StapelAbschlussPort.Stand(STAPEL, StapelStatus.GETRENNT, SHA,
-                "eingang/stapel/anders.pdf", Optional.of("v-eingang"), EMPFANGEN, Optional.empty(),
-                List.of(dok(StapelEntscheid.Stand.ARCHIVIERT, true, null))));
+        speicher = new Speicher(new StapelAbschlussPort.Stand(STAPEL, StapelStatus.GETRENNT, SHA, 10,
+                "eingang/stapel/anders.pdf", Optional.of("v-eingang"), EMPFANGEN, Optional.empty(), Optional.empty(),
+                null, false, null, List.of(dok(StapelEntscheid.Stand.ARCHIVIERT, true, null))));
 
         assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isInstanceOf(IllegalStateException.class);
         assertThat(schritte).containsExactly("sperren", "laden", "freigeben");
@@ -220,8 +220,9 @@ class StapelAbschlussTest {
     }
 
     private static StapelAbschlussPort.Stand stand(StapelStatus status, StapelEntscheid.Dokument... dokumente) {
-        return new StapelAbschlussPort.Stand(STAPEL, status, SHA, StapelSchluessel.eingang(STAPEL),
-                Optional.of("v-eingang"), EMPFANGEN, Optional.empty(), List.of(dokumente));
+        return new StapelAbschlussPort.Stand(STAPEL, status, SHA, 10, StapelSchluessel.eingang(STAPEL),
+                Optional.of("v-eingang"), EMPFANGEN, Optional.empty(), Optional.empty(), null, false, null,
+                List.of(dokumente));
     }
 
     private static StapelEntscheid.Dokument dok(StapelEntscheid.Stand status, boolean pflicht, LocalDate bis) {

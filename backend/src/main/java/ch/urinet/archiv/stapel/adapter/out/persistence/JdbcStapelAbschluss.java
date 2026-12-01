@@ -45,8 +45,36 @@ public class JdbcStapelAbschluss implements StapelAbschlussPort {
 
     @Override
     public Optional<Stand> laden(UUID stapelId) {
+        return laden(stapelId, false);
+    }
+
+    @Override
+    public Optional<Stand> ladenUndSperren(UUID stapelId) {
+        return laden(stapelId, true);
+    }
+
+    private Optional<Stand> laden(UUID stapelId, boolean sperren) {
         String schema = schema();
         try (Connection v = verbindung()) {
+            StapelDaten daten;
+            String sql = "select status, sha256, groesse, s3_schluessel, s3_version, empfangen, archiv_schluessel, "
+                    + "archiv_version, sperre_bis, gesetzliche_pflicht, aufbewahren_bis from " + schema
+                    + ".stapel where id = ?" + (sperren ? " for update" : "");
+            try (PreparedStatement s = v.prepareStatement(sql)) {
+                s.setObject(1, stapelId);
+                try (ResultSet z = s.executeQuery()) {
+                    if (!z.next()) {
+                        return Optional.empty();
+                    }
+                    Date sperreBis = z.getDate(9);
+                    Date aufbewahrenBis = z.getDate(11);
+                    daten = new StapelDaten(StapelStatus.valueOf(z.getString(1)), z.getString(2), z.getLong(3),
+                            z.getString(4), Optional.ofNullable(z.getString(5)), z.getTimestamp(6).toInstant(),
+                            Optional.ofNullable(z.getString(7)), Optional.ofNullable(z.getString(8)),
+                            sperreBis == null ? null : sperreBis.toLocalDate(), z.getBoolean(10),
+                            aufbewahrenBis == null ? null : aufbewahrenBis.toLocalDate());
+                }
+            }
             List<StapelEntscheid.Dokument> dokumente = new ArrayList<>();
             try (PreparedStatement s = v.prepareStatement("select d.id, d.status, coalesce(a.gesetzliche_pflicht, true), "
                     + "d.aufbewahren_bis from " + schema + ".dokument d left join " + schema
@@ -61,21 +89,19 @@ public class JdbcStapelAbschluss implements StapelAbschlussPort {
                     }
                 }
             }
-            try (PreparedStatement s = v.prepareStatement("select status, sha256, s3_schluessel, s3_version, empfangen, "
-                    + "archiv_schluessel from " + schema + ".stapel where id = ?")) {
-                s.setObject(1, stapelId);
-                try (ResultSet z = s.executeQuery()) {
-                    if (!z.next()) {
-                        return Optional.empty();
-                    }
-                    return Optional.of(new Stand(stapelId, StapelStatus.valueOf(z.getString(1)), z.getString(2),
-                            z.getString(3), Optional.ofNullable(z.getString(4)), z.getTimestamp(5).toInstant(),
-                            Optional.ofNullable(z.getString(6)), dokumente));
-                }
-            }
+            return Optional.of(new Stand(stapelId, daten.status(), daten.sha256(), daten.groesse(),
+                    daten.eingangSchluessel(), daten.eingangVersion(), daten.empfangen(), daten.archivSchluessel(),
+                    daten.archivVersion(), daten.sperreBis(), daten.gesetzlichePflicht(), daten.aufbewahrenBis(),
+                    dokumente));
         } catch (SQLException e) {
             throw new IllegalStateException("Stapel nicht lesbar", e);
         }
+    }
+
+    private record StapelDaten(StapelStatus status, String sha256, long groesse, String eingangSchluessel,
+                               Optional<String> eingangVersion, java.time.Instant empfangen,
+                               Optional<String> archivSchluessel, Optional<String> archivVersion, LocalDate sperreBis,
+                               boolean gesetzlichePflicht, LocalDate aufbewahrenBis) {
     }
 
     /** {@code ARCHIVIERT} und {@code VERWORFEN} sind entschieden, jeder andere Status ist offen. */
@@ -125,6 +151,25 @@ public class JdbcStapelAbschluss implements StapelAbschlussPort {
             s.setString(5, meldung);
             s.setObject(6, stapelId);
             s.setString(7, archivSchluessel);
+        });
+    }
+
+    @Override
+    public boolean aufbewahrungNachfuehren(UUID stapelId, LocalDate sperreBis, boolean gesetzlichePflicht,
+                                           LocalDate aufbewahrenBis) {
+        return aendern("update " + schema() + ".stapel set "
+                + "sperre_bis = case when sperre_bis is null then ? when ? is null then sperre_bis "
+                + "else greatest(sperre_bis, ?) end, "
+                + "gesetzliche_pflicht = gesetzliche_pflicht or ?, "
+                + "aufbewahren_bis = case when aufbewahren_bis is null or ? is null then null "
+                + "else greatest(aufbewahren_bis, ?) end where id = ? and status = 'ABGESCHLOSSEN'", s -> {
+            s.setObject(1, sperreBis, Types.DATE);
+            s.setObject(2, sperreBis, Types.DATE);
+            s.setObject(3, sperreBis, Types.DATE);
+            s.setBoolean(4, gesetzlichePflicht);
+            s.setObject(5, aufbewahrenBis, Types.DATE);
+            s.setObject(6, aufbewahrenBis, Types.DATE);
+            s.setObject(7, stapelId);
         });
     }
 
