@@ -472,9 +472,13 @@ class ScanEingangTest {
             }
         }
 
-        try (ClientSession nachFreigabe = e.verbinden("scan-test")) {
-            assertThat(nachFreigabe.isOpen()).isTrue();
+        try (ClientSession nachFreigabe = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(nachFreigabe);
+             OutputStream out = sftp.write("/stapel/nach-freigabe.pdf")) {
+            out.write("%PDF-1.7\nsynthetischer Test\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
+        assertThat(e.wurzel.resolve("scan-test/stapel/nach-freigabe.pdf"))
+                .hasContent("%PDF-1.7\nsynthetischer Test\n");
     }
 
     @Test
