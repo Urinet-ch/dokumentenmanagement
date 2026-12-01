@@ -217,7 +217,10 @@ Teilumsetzung in #811: `SeitenBildAnalyse` wertet ein bereits gerastertes Graubi
 Die fachliche Einstufung verwendet die übergebene Schwelle; erkannte QR-Codes bleiben auch unter der Leerschwelle Inhalt,
 sofern sie kein gültiger Trenn- oder Deckblattcode sind. Der gesamte Seitenbereich wird auf QR-Codes geprüft.
 `SeitenAnalyseSpeicher` ersetzt die Ergebnisse eines Stapels transaktional im aktuellen Mandanten und verweigert
-Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. Den Status ändert erst der spätere Auftrag.
+Änderungen an bereits getrennten Stapeln oder solchen mit Dokumentverweisen. `PanacheSeitenAnalyseSpeicher` setzt den
+Status dabei auf `ANALYSIERT`; der SFTP-Auftragsadapter speichert danach die Zähler und reiht `STAPEL_TRENNEN` in
+derselben Transaktion ein. Er akzeptiert den bereits gesetzten Status `ANALYSIERT`, damit das wiederholte Setzen des
+Status den Folgeauftrag nicht verhindert.
 Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.1 bis 3 versioniert (Standard 0.5);
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
