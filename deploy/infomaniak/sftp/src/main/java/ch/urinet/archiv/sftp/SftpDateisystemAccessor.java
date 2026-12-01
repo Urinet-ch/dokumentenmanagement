@@ -180,6 +180,8 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
                 return;
             }
             long groesse = Files.size(upload.staging);
+            upload.groesse = groesse;
+            upload.groesseVorerfasst = true;
             Files.createLink(upload.ziel, upload.staging);
             nachVeroeffentlichung.ausfuehren(upload.ziel);
             try {
@@ -400,6 +402,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         private final String benutzer;
         private final AtomicBoolean abgebrochen = new AtomicBoolean();
         private volatile long groesse;
+        private volatile boolean groesseVorerfasst;
         private volatile String abbruchGrund;
 
         private Upload(Session sitzung, Sitzungskontingent kontingent, Path ziel, Path staging,
@@ -421,7 +424,9 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
                 // Die Teildatei wird unabhängig vom Schliessen des Kanals entfernt.
             }
             try {
-                groesse = Files.exists(staging) ? Files.size(staging) : groesse;
+                if (!groesseVorerfasst) {
+                    groesse = Files.exists(staging) ? Files.size(staging) : groesse;
+                }
                 Files.deleteIfExists(staging);
             } catch (IOException e) {
                 log.ereignis("datei", "benutzer", benutzer, "ergebnis", "aufraeumen-fehler");
