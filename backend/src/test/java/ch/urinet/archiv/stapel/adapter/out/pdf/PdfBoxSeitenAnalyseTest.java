@@ -52,7 +52,7 @@ class PdfBoxSeitenAnalyseTest {
             }
             dokument.save(datei.toFile());
         }
-        var seiten = new PdfBoxSeitenAnalyse().analysieren(datei, SCHWELLE);
+        var seiten = analyseStandard().analysieren(datei, SCHWELLE);
         assertThat(seiten).extracting(AnalysierteSeite::nummer).containsExactly(1, 2);
         assertThat(seiten).extracting(AnalysierteSeite::typ)
                 .containsExactly(AnalysierteSeite.Typ.LEER, AnalysierteSeite.Typ.INHALT);
@@ -64,14 +64,14 @@ class PdfBoxSeitenAnalyseTest {
     void lehntUngueltigeUndZuGrosseSeitenAb() throws Exception {
         Path ungueltig = temp.resolve("ungueltig.pdf");
         Files.writeString(ungueltig, "kein PDF");
-        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse().analysieren(ungueltig, SCHWELLE))
+        assertThatThrownBy(() -> analyseStandard().analysieren(ungueltig, SCHWELLE))
                 .isInstanceOf(IOException.class);
         Path gross = temp.resolve("gross.pdf");
         try (PDDocument dokument = new PDDocument()) {
             dokument.addPage(new PDPage(new PDRectangle(10_000, 10_000)));
             dokument.save(gross.toFile());
         }
-        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse().analysieren(gross, SCHWELLE))
+        assertThatThrownBy(() -> analyseStandard().analysieren(gross, SCHWELLE))
                 .isInstanceOf(IOException.class);
         Path viele = temp.resolve("viele.pdf");
         try (PDDocument dokument = new PDDocument()) {
@@ -80,7 +80,7 @@ class PdfBoxSeitenAnalyseTest {
             }
             dokument.save(viele.toFile());
         }
-        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse().analysieren(viele, SCHWELLE))
+        assertThatThrownBy(() -> analyseStandard().analysieren(viele, SCHWELLE))
                 .isInstanceOf(IOException.class);
     }
 
@@ -93,7 +93,7 @@ class PdfBoxSeitenAnalyseTest {
             dokument.getPage(0).setRotation(90);
             dokument.save(datei.toFile());
         }
-        var seite = new PdfBoxSeitenAnalyse().analysieren(datei, SCHWELLE).getFirst();
+        var seite = analyseStandard().analysieren(datei, SCHWELLE).getFirst();
         assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.ORDNER);
         assertThat(seite.code()).isEqualTo(code);
     }
@@ -103,9 +103,19 @@ class PdfBoxSeitenAnalyseTest {
     void nichtDekodierbareBilderBrechenRasterungAb(String filter) throws Exception {
         Path datei = pdfMitDefektemBild(filter);
 
-        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse().analysieren(datei, SCHWELLE))
+        assertThatThrownBy(() -> analyseStandard().analysieren(datei, SCHWELLE))
                 .isInstanceOf(IOException.class)
                 .hasMessageContaining("PDF-Seite konnte nicht gerendert werden");
+    }
+
+    @Test
+    void jbig2BildWirdImWorkerprozessDekodiert() throws Exception {
+        Path datei = pdfMitSynthetischemJbig2Bild();
+
+        var seite = analyseStandard().analysieren(datei, SCHWELLE).getFirst();
+
+        assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
+        assertThat(seite.tintenanteil()).isGreaterThan(SCHWELLE);
     }
 
     @ParameterizedTest
@@ -131,7 +141,7 @@ class PdfBoxSeitenAnalyseTest {
         }
 
         Path pdf = pdfMitScan(scan);
-        var seite = new PdfBoxSeitenAnalyse().analysieren(pdf, SCHWELLE).getFirst();
+        var seite = analyseStandard().analysieren(pdf, SCHWELLE).getFirst();
 
         assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
         assertThat(seite.tintenanteil()).isGreaterThan(SCHWELLE);
@@ -144,12 +154,30 @@ class PdfBoxSeitenAnalyseTest {
             dokument.addPage(new PDPage(PDRectangle.A4));
             dokument.save(datei.toFile());
         }
-        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse(Duration.ofMillis(1)).analysieren(datei, SCHWELLE))
+        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse(Duration.ofMillis(1), Duration.ofMinutes(10))
+                .analysieren(datei, SCHWELLE))
                 .isInstanceOf(IOException.class).hasMessageContaining("Zeitgrenze");
-        assertThat(new PdfBoxSeitenAnalyse().analysieren(datei, SCHWELLE)).hasSize(1);
+        assertThat(analyseStandard().analysieren(datei, SCHWELLE)).hasSize(1);
         try (var dateien = Files.list(temp)) {
             assertThat(dateien.map(path -> path.getFileName().toString())).containsExactly("stapel.pdf");
         }
+    }
+
+    @Test
+    void gesamtzeitgrenzeBeendetDieAnalyseUndLaesstDasOriginalUnveraendert() throws Exception {
+        Path datei = temp.resolve("stapel-mit-zwei-seiten.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            dokument.addPage(new PDPage(PDRectangle.A4));
+            dokument.addPage(new PDPage(PDRectangle.A4));
+            dokument.save(datei.toFile());
+        }
+
+        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse(Duration.ofSeconds(30), Duration.ofMillis(1))
+                .analysieren(datei, SCHWELLE))
+                .isInstanceOf(IOException.class)
+                .hasMessageContaining("Gesamtzeitgrenze der Stapelanalyse überschritten");
+        assertThat(Files.size(datei)).isPositive();
+        assertThat(analyseStandard().analysieren(datei, SCHWELLE)).hasSize(2);
     }
 
     @Test
@@ -162,7 +190,7 @@ class PdfBoxSeitenAnalyseTest {
         var fehler = new AtomicReference<Throwable>();
         Thread analyse = Thread.ofPlatform().start(() -> {
             try {
-                new PdfBoxSeitenAnalyse().analysieren(datei, SCHWELLE);
+                analyseStandard().analysieren(datei, SCHWELLE);
             } catch (IOException | InterruptedException e) {
                 fehler.set(e);
             }
@@ -212,6 +240,78 @@ class PdfBoxSeitenAnalyseTest {
         return datei;
     }
 
+    private Path pdfMitSynthetischemJbig2Bild() throws IOException {
+        Path datei = temp.resolve("synthetisches-jbig2.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            PDPage seite = new PDPage(PDRectangle.A4);
+            dokument.addPage(seite);
+            PDResources ressourcen = new PDResources();
+            seite.setResources(ressourcen);
+            COSStream bildStrom = dokument.getDocument().createCOSStream();
+            bildStrom.setInt(COSName.WIDTH, 2);
+            bildStrom.setInt(COSName.HEIGHT, 1);
+            bildStrom.setInt(COSName.BITS_PER_COMPONENT, 1);
+            bildStrom.setItem(COSName.COLORSPACE, COSName.DEVICEGRAY);
+            bildStrom.setItem(COSName.FILTER, COSName.getPDFName("JBIG2Decode"));
+            try (OutputStream ausgabe = bildStrom.createRawOutputStream()) {
+                ausgabe.write(jbig2SeiteMitSchwarzenPixeln());
+            }
+            PDImageXObject bild = new PDImageXObject(new PDStream(bildStrom), ressourcen);
+            try (PDPageContentStream inhalt = new PDPageContentStream(dokument, seite)) {
+                inhalt.drawImage(bild, 0, 0, PDRectangle.A4.getWidth(), PDRectangle.A4.getHeight());
+            }
+            dokument.save(datei.toFile());
+        }
+        return datei;
+    }
+
+    private static byte[] jbig2SeiteMitSchwarzenPixeln() throws IOException {
+        byte[] mmr = mmrSchwarzweissZeile();
+        try (var bytes = new java.io.ByteArrayOutputStream();
+             var ausgabe = new java.io.DataOutputStream(bytes)) {
+            segmentKopf(ausgabe, 1, 48, 1, 19);
+            ausgabe.writeInt(2);
+            ausgabe.writeInt(1);
+            ausgabe.writeInt(0);
+            ausgabe.writeInt(0);
+            ausgabe.writeByte(0);
+            ausgabe.writeShort(0);
+
+            segmentKopf(ausgabe, 2, 38, 1, 18 + mmr.length);
+            ausgabe.writeInt(2);
+            ausgabe.writeInt(1);
+            ausgabe.writeInt(0);
+            ausgabe.writeInt(0);
+            ausgabe.writeByte(0);
+            ausgabe.writeByte(1);
+            ausgabe.write(mmr);
+
+            segmentKopf(ausgabe, 3, 49, 1, 0);
+            return bytes.toByteArray();
+        }
+    }
+
+    private static byte[] mmrSchwarzweissZeile() {
+        // MMR: horizontal mode, white run 0, black run 2, End-of-Block.
+        String bits = "001" + "00110101" + "11" + "000000000001" + "000000000001";
+        byte[] bytes = new byte[(bits.length() + 7) / 8];
+        for (int i = 0; i < bits.length(); i++) {
+            if (bits.charAt(i) == '1') {
+                bytes[i / 8] |= (byte) (1 << (7 - i % 8));
+            }
+        }
+        return bytes;
+    }
+
+    private static void segmentKopf(java.io.DataOutputStream ausgabe, int nummer, int typ, int seite, int laenge)
+            throws IOException {
+        ausgabe.writeInt(nummer);
+        ausgabe.writeByte(typ);
+        ausgabe.writeByte(0);
+        ausgabe.writeByte(seite);
+        ausgabe.writeInt(laenge);
+    }
+
     private Path pdfMitScan(Path scan) throws IOException {
         Path datei = temp.resolve("farbscan.pdf");
         try (PDDocument dokument = new PDDocument()) {
@@ -224,5 +324,9 @@ class PdfBoxSeitenAnalyseTest {
             dokument.save(datei.toFile());
         }
         return datei;
+    }
+
+    private static PdfBoxSeitenAnalyse analyseStandard() {
+        return new PdfBoxSeitenAnalyse(Duration.ofSeconds(30), Duration.ofMinutes(10));
     }
 }
