@@ -11,6 +11,7 @@ import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ScanPdfPruefungTest {
     private final ScanPdfPruefung pruefung = new ScanPdfPruefung();
@@ -50,5 +51,18 @@ class ScanPdfPruefungTest {
         assertThatExceptionOfType(ScanPdfPort.UngueltigesPdf.class)
                 .isThrownBy(() -> pruefung.seiten(datei, Files.size(datei), 1024 * 1024, arbeit))
                 .extracting(ScanPdfPort.UngueltigesPdf::grund).isEqualTo("SEITENZAHL");
+    }
+
+    @Test
+    void scratchDateisystemfehlerWirdNichtAlsUngueltigesPdfBehandelt() throws Exception {
+        Path datei = arbeit.resolve("scan.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(datei.toFile());
+        }
+        Path keinVerzeichnis = Files.writeString(arbeit.resolve("scratch"), "synthetisch");
+        assertThatThrownBy(() -> pruefung.seiten(datei, Files.size(datei), 1024 * 1024, keinVerzeichnis))
+                .isInstanceOf(java.io.IOException.class)
+                .isNotInstanceOf(ScanPdfPort.UngueltigesPdf.class);
     }
 }

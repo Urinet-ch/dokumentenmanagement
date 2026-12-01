@@ -1,5 +1,6 @@
 package ch.urinet.archiv.stapel;
 
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sftp.JsonLog;
 import ch.urinet.archiv.sftp.Konfiguration;
 import ch.urinet.archiv.sftp.ScanServer;
@@ -10,6 +11,7 @@ import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import jakarta.inject.Inject;
 import org.apache.sshd.client.SshClient;
 import org.apache.sshd.client.auth.keyboard.UserAuthKeyboardInteractiveFactory;
 import org.apache.sshd.client.auth.keyboard.UserInteraction;
@@ -35,6 +37,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.time.Duration;
@@ -47,6 +50,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
@@ -71,6 +75,10 @@ public class ScanEingangSchritte {
     private final List<String> log = Collections.synchronizedList(new ArrayList<>());
     private ClientSession session;
     private boolean angenommen;
+    @Inject
+    private ScanWorkerTestSupport worker;
+    private final Map<String, Path> hochgeladeneDateien = new LinkedHashMap<>();
+    private final Map<String, String> hashes = new LinkedHashMap<>();
 
     @Angenommen("der Scan-Eingang läuft mit den Benutzern «{word}» und «{word}»")
     public void eingangLaeuft(String erster, String zweiter) throws IOException, GeneralSecurityException {
@@ -98,6 +106,11 @@ public class ScanEingangSchritte {
 
     @After
     public void aufraeumen() throws IOException {
+        try {
+            worker.aufraeumen(verzeichnis == null ? null : verzeichnis.resolve("eingang"));
+        } catch (Exception e) {
+            throw new IOException("Scan-Testdaten konnten nicht aufgeräumt werden", e);
+        }
         if (client != null) {
             client.stop();
         }
@@ -112,6 +125,8 @@ public class ScanEingangSchritte {
                     } catch (IOException e) {
                         throw new UncheckedIOException(e);
                     }
+                    hochgeladeneDateien.clear();
+                    hashes.clear();
                 });
             }
         }
@@ -211,10 +226,14 @@ public class ScanEingangSchritte {
     @Wenn("«{word}» die Datei «{}» hochlädt")
     public void hochladen(String benutzer, String pfad) throws IOException {
         assertThat(session.getUsername()).isEqualTo(benutzer);
-        try (SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
-             OutputStream out = sftp.write(pfad)) {
-            out.write(INHALT);
-        }
+        hochladen(pfad, INHALT);
+        Path lokal = verzeichnis.resolve("scan-inhalt.pdf");
+        Files.write(lokal, INHALT);
+        String name = Path.of(pfad).getFileName().toString();
+        Path ziel = verzeichnis.resolve("eingang").resolve(benutzer)
+                .resolve(Path.of(pfad).getParent().getFileName().toString()).resolve(name);
+        hochgeladeneDateien.put(name, ziel);
+        hashes.put(name, worker.sha256(lokal));
     }
 
     @Wenn("«{word}» die Datei «{}» hochzuladen versucht")
@@ -244,6 +263,147 @@ public class ScanEingangSchritte {
         try (Stream<Path> pfade = Files.walk(verzeichnis.resolve("eingang").resolve(benutzer))) {
             assertThat(pfade.filter(Files::isRegularFile)).isEmpty();
         }
+    }
+
+    @Angenommen("der Scan-Worker ist bereit")
+    public void scanWorkerBereit() throws Exception {
+        worker.vorbereiten();
+        if (session == null) {
+            anmelden("scan-urinet", s -> s.addPublicKeyIdentity(schluessel.get("scan-urinet")));
+        }
+    }
+
+    @Wenn("«{word}» lädt den Scan «{word}» im Profil «{word}» hoch")
+    public void scanHochladen(String benutzer, String name, String profil) throws Exception {
+        assertThat(session.getUsername()).isEqualTo(benutzer);
+        byte[] daten = worker.pdf();
+        Files.write(verzeichnis.resolve(name + ".pdf"), daten);
+        hashes.put(name, worker.sha256(verzeichnis.resolve(name + ".pdf")));
+        hochgeladeneDateien.put(name, verzeichnis.resolve("eingang").resolve(benutzer)
+                .resolve(profil).resolve(name + ".pdf"));
+        hochladen("/" + profil + "/" + name + ".pdf", daten);
+    }
+
+    @Wenn("«{word}» lädt denselben Scan «{word}» erneut als «{word}» im Profil «{word}» hoch")
+    public void scanErneutHochladen(String benutzer, String ursprung, String name, String profil) throws Exception {
+        assertThat(session.getUsername()).isEqualTo(benutzer);
+        Path lokal = verzeichnis.resolve(ursprung + ".pdf");
+        byte[] daten = Files.readAllBytes(lokal);
+        hashes.put(name, hashes.get(ursprung));
+        hochgeladeneDateien.put(name, verzeichnis.resolve("eingang").resolve(benutzer)
+                .resolve(profil).resolve(name + ".pdf"));
+        hochladen("/" + profil + "/" + name + ".pdf", daten);
+    }
+
+    @Wenn("«{word}» lädt eine ungültige PDF «{word}» im Profil «{word}» hoch")
+    public void ungueltigHochladen(String benutzer, String name, String profil) throws Exception {
+        assertThat(session.getUsername()).isEqualTo(benutzer);
+        byte[] daten = "%PDF-ungültiger synthetischer Test".getBytes(StandardCharsets.UTF_8);
+        Files.write(verzeichnis.resolve(name + ".pdf"), daten);
+        hashes.put(name, worker.sha256(verzeichnis.resolve(name + ".pdf")));
+        hochgeladeneDateien.put(name, verzeichnis.resolve("eingang").resolve(benutzer)
+                .resolve(profil).resolve(name + ".pdf"));
+        hochladen("/" + profil + "/" + name + ".pdf", daten);
+    }
+
+    @Wenn("der Worker den Scan-Eingang beobachtet")
+    public void workerBeobachtet() throws IOException {
+        worker.beobachten(verzeichnis.resolve("eingang"));
+    }
+
+    @Wenn("der Worker nach 30 Sekunden erneut abruft")
+    public void workerNachRuhezeit() throws IOException {
+        worker.nachRuhezeit();
+    }
+
+    @Wenn("sich der Scan «{word}» vor Ablauf der Ruhezeit verändert")
+    public void scanWirdInstabil(String name) throws IOException {
+        Path datei = hochgeladeneDateien.get(name);
+        Files.setLastModifiedTime(datei, FileTime.from(Instant.now().plusSeconds(2)));
+    }
+
+    @Wenn("der Worker weitere 30 Sekunden später abruft")
+    public void workerNachWeitererRuhezeit() throws IOException {
+        worker.nachWeitererRuhezeit();
+    }
+
+    @Dann("ist der Scan «{word}» noch im Eingang und nicht übernommen")
+    public void scanNochImEingang(String name) throws Exception {
+        String schluessel = ohnePdf(name);
+        Path datei = hochgeladeneDateien.getOrDefault(name, hochgeladeneDateien.get(schluessel));
+        assertThat(datei).isNotNull();
+        assertThat(Files.exists(datei)).isTrue();
+        if (hashes.containsKey(schluessel)) {
+            assertThat(worker.stapelAnzahl(new MandantCode("urinet"), hashes.get(schluessel))).isZero();
+        }
+    }
+
+    @Dann("ist der Scan «{word}» aus dem Eingang entfernt")
+    public void scanEntfernt(String name) {
+        String schluessel = ohnePdf(name);
+        Path datei = hochgeladeneDateien.getOrDefault(name, hochgeladeneDateien.get(schluessel));
+        assertThat(datei).isNotNull();
+        assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Dann("bleibt die temporäre Datei «{word}» im Eingang")
+    public void temporaereDateiBleibt(String name) {
+        assertThat(Files.exists(hochgeladeneDateien.get(name))).isTrue();
+    }
+
+    @Dann("ist für den Scan «{word}» der Empfang mit Prüfsumme protokolliert")
+    public void empfangProtokolliert(String name) throws Exception {
+        assertThat(worker.protokollAnzahl(new MandantCode("urinet"), "STAPEL_EMPFANGEN", hashes.get(name)))
+                .isEqualTo(1);
+    }
+
+    @Dann("ist der Scan «{word}» im Mandanten «{word}» als Profil «{word}» gespeichert")
+    public void scanGespeichert(String name, String mandant, String profil) throws Exception {
+        MandantCode code = new MandantCode(mandant);
+        assertThat(worker.stapelAnzahl(code, hashes.get(name))).isEqualTo(1);
+        assertThat(worker.profil(code, hashes.get(name))).isEqualTo(profil.toUpperCase(java.util.Locale.ROOT));
+    }
+
+    @Dann("ist für den Scan «{word}» ein Analyseauftrag im Mandanten «{word}» eingereiht")
+    public void analyseAuftrag(String name, String mandant) throws Exception {
+        assertThat(worker.analyseAuftraege(new MandantCode(mandant), hashes.get(name))).isEqualTo(1);
+    }
+
+    @Dann("ist für den Scan «{word}» im Mandanten «{word}» noch kein Einzeldokument angelegt")
+    public void keineDokumenteAusStapel(String name, String mandant) throws Exception {
+        assertThat(worker.dokumenteAusStapel(new MandantCode(mandant), hashes.get(name))).isZero();
+    }
+
+    @Dann("ist der Scan «{word}» als Dublette protokolliert")
+    public void scanDublette(String name) throws Exception {
+        assertThat(worker.dublettenProtokoll(new MandantCode("urinet"), hashes.get(name))).isEqualTo(1);
+    }
+
+    @Dann("liegt der ungültige Scan «{word}» im Fehlerordner und der Alarm ist vorgemerkt")
+    public void fehlerAlarm(String name) throws Exception {
+        Path ordner = hochgeladeneDateien.get(name).getParent().getParent().resolve("fehler");
+        try (Stream<Path> dateien = Files.list(ordner)) {
+            assertThat(dateien.filter(p -> p.toString().endsWith(".pdf"))).hasSize(1);
+        }
+
+        UUID id = worker.stapelId(new MandantCode("urinet"), hashes.get(name));
+        assertThat(worker.alarmVorhanden(new MandantCode("urinet"), id, "PDF")).isTrue();
+    }
+
+    @Dann("ist der Scan «{word}» im Mandanten «{word}» abgelegt")
+    public void scanImMandanten(String name, String mandant) throws Exception {
+        assertThat(worker.stapelAnzahl(new MandantCode(mandant), hashes.get(name))).isEqualTo(1);
+    }
+
+    private void hochladen(String pfad, byte[] daten) throws IOException {
+        try (SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             OutputStream out = sftp.write(pfad)) {
+            out.write(daten);
+        }
+    }
+
+    private static String ohnePdf(String name) {
+        return name.endsWith(".pdf") ? name.substring(0, name.length() - 4) : name;
     }
 
     @Dann("wird nur der unveränderte Scan nach der Ruhezeit für den Mandanten «{word}» angeboten")

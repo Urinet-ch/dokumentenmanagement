@@ -76,6 +76,70 @@ class StapelEmpfangTest {
     }
 
     @Test
+    void beiAblagefehlerWirdEinNeuerScanAmUrsprungsnamenNichtUeberschrieben() throws Exception {
+        Path datei = pdf();
+        speichern.beimAblage = () -> {
+            try {
+                Files.writeString(datei, "neuer Scan");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+        ablageFehler = true;
+        assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+                .isInstanceOf(java.io.IOException.class);
+        assertThat(Files.readString(datei)).isEqualTo("neuer Scan");
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage");
+    }
+
+    @Test
+    void dateisystemfehlerWirdNichtAlsUngueltigesPdfBehandelt() throws Exception {
+        Path datei = pdf();
+        ScanPdfPort mitLesefehler = new ScanPdfPort() {
+            @Override
+            public Pruefsumme pruefsumme(Path datei) throws java.io.IOException {
+                return pruefung.pruefsumme(datei);
+            }
+
+            @Override
+            public int seiten(Path datei, long groesse, long maxGroesse, Path arbeit) throws java.io.IOException {
+                throw new java.io.IOException("synthetischer Lesefehler");
+            }
+        };
+        assertThatThrownBy(() -> empfang(mitLesefehler, 1024 * 1024)
+                .annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+                .isInstanceOf(java.io.IOException.class)
+                .hasMessage("synthetischer Lesefehler");
+        assertThat(Files.exists(datei)).isTrue();
+        assertThat(speichern.grund).isNull();
+        assertThat(schritte).containsExactly("empfangen", "vorhanden");
+    }
+
+    @Test
+    void dateiDieBeimBeanspruchenErsetztWirdWirdZurueckgelegt() throws Exception {
+        Path datei = pdf();
+        speichern.beimEmpfang = () -> {
+            try {
+                Files.delete(datei);
+                Files.writeString(datei, "ersetzte synthetische Datei");
+            } catch (Exception e) {
+                throw new java.io.UncheckedIOException(new java.io.IOException(e));
+            }
+        };
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+        assertThat(Files.readString(datei)).isEqualTo("ersetzte synthetische Datei");
+        assertThat(schritte).containsExactly("empfangen");
+    }
+
+    @Test
+    void zuGrossePdfWirdInsFehlerverzeichnisVerschoben() throws Exception {
+        Path datei = pdf();
+        empfang(10).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+        assertThat(speichern.grund).isEqualTo("GROESSE");
+        assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Test
     void nachAenderungSeitBeobachtungKeineUebernahme() throws Exception {
         Path datei = pdf();
         BasicFileAttributes alt = attribute(datei);
@@ -86,6 +150,10 @@ class StapelEmpfangTest {
     }
 
     private StapelEmpfang empfang(long max) {
+        return empfang(pruefung, max);
+    }
+
+    private StapelEmpfang empfang(ScanPdfPort scanPruefung, long max) {
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {
                     if (!methode.getName().equals("ablegenStapelEingang")) {
@@ -93,15 +161,16 @@ class StapelEmpfangTest {
                     }
                     schritte.add("ablage");
                     if (ablageFehler) {
+                        speichern.beimAblage();
                         throw new IllegalStateException("Ablagefehler");
                     }
                     UUID id = (UUID) args[1];
-                    var summe = pruefung.pruefsumme((Path) args[2]);
+                    var summe = scanPruefung.pruefsumme((Path) args[2]);
                     return new AbgelegteDatei(StapelSchluessel.eingang(id), "version", summe.sha256(),
                             summe.groesse(), Optional.empty());
                 });
         DokumentArchivierungSperre sperre = (mandant, id) -> () -> { };
-        return new StapelEmpfang(pruefung, speichern, ablage, sperre, wurzel.resolve("arbeit").toString(), max);
+        return new StapelEmpfang(scanPruefung, speichern, ablage, sperre, wurzel.resolve("arbeit").toString(), max);
     }
 
     private Path pdf() throws Exception {
@@ -126,10 +195,15 @@ class StapelEmpfangTest {
         String grund;
         ScanProfil profil;
         int seiten;
+        Runnable beimEmpfang;
+        Runnable beimAblage;
 
         @Override
         public void empfangen(UUID id, String sha256) {
             schritte.add("empfangen");
+            if (beimEmpfang != null) {
+                beimEmpfang.run();
+            }
         }
 
         @Override
@@ -155,6 +229,12 @@ class StapelEmpfangTest {
         public void fehler(UUID id, String grund) {
             schritte.add("fehler");
             this.grund = grund;
+        }
+
+        private void beimAblage() {
+            if (beimAblage != null) {
+                beimAblage.run();
+            }
         }
     }
 }

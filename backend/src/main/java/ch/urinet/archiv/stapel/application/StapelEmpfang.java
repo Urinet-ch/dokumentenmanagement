@@ -68,29 +68,38 @@ public class StapelEmpfang {
             throw new IOException("Scan-Empfang unterbrochen", e);
         }
         try (gehalten) {
+            Path uebernahme = beanspruchen(datei, beobachtet, geprueft);
+            if (uebernahme == null) {
+                return;
+            }
+            boolean abgeschlossen = false;
+            try {
             if (speichern.vorhanden(geprueft.sha256())) {
                 speichern.dublette(id, geprueft.sha256());
-                loeschenWennUnveraendert(datei, beobachtet, geprueft);
+                Files.delete(uebernahme);
+                abgeschlossen = true;
                 return;
             }
             if (geprueft.groesse() > maxGroesse || geprueft.groesse() == 0) {
-                fehler(datei, beobachtet, id, "GROESSE");
+                fehler(uebernahme, datei, id, "GROESSE");
+                abgeschlossen = true;
                 return;
             }
             Files.createDirectories(arbeit);
             Path kopie = Files.createTempFile(arbeit, "scan-", ".pdf");
             try {
-                try (InputStream eingabe = Files.newInputStream(datei, LinkOption.NOFOLLOW_LINKS)) {
+                try (InputStream eingabe = Files.newInputStream(uebernahme, LinkOption.NOFOLLOW_LINKS)) {
                     Files.copy(eingabe, kopie, StandardCopyOption.REPLACE_EXISTING);
                 }
-                if (!unveraendert(datei, beobachtet) || !pruefung.pruefsumme(kopie).equals(geprueft)) {
-                    return;
+                if (!pruefung.pruefsumme(kopie).equals(geprueft)) {
+                    throw new IOException("Beanspruchte Scan-Datei hat sich verändert");
                 }
                 int seiten;
                 try {
                     seiten = pruefung.seiten(kopie, geprueft.groesse(), maxGroesse, arbeit);
                 } catch (ScanPdfPort.UngueltigesPdf e) {
-                    fehler(datei, beobachtet, id, e.grund());
+                    fehler(uebernahme, datei, id, e.grund());
+                    abgeschlossen = true;
                     return;
                 }
                 AbgelegteDatei abgelegt = ablage.ablegenStapelEingang(mandant, id, kopie);
@@ -100,25 +109,50 @@ public class StapelEmpfang {
                     throw new IllegalStateException("Stapel-Ablage stimmt nicht mit dem Eingang überein");
                 }
                 speichern.anlegen(mandant, id, profil, geprueft.sha256(), seiten, abgelegt);
-                loeschenWennUnveraendert(datei, beobachtet, geprueft);
+                Files.delete(uebernahme);
+                abgeschlossen = true;
             } finally {
                 Files.deleteIfExists(kopie);
+            }
+            } catch (IOException | RuntimeException e) {
+                if (!abgeschlossen) {
+                    zuruecklegen(uebernahme, datei, e);
+                }
+                throw e;
             }
         }
     }
 
-    private void loeschenWennUnveraendert(Path datei, BasicFileAttributes beobachtet, ScanPdfPort.Pruefsumme erwartet)
+    private Path beanspruchen(Path datei, BasicFileAttributes beobachtet, ScanPdfPort.Pruefsumme erwartet)
             throws IOException {
-        if (unveraendert(datei, beobachtet) && pruefung.pruefsumme(datei).equals(erwartet)
-                && unveraendert(datei, beobachtet)) {
-            Files.delete(datei);
+        Path wurzel = datei.getParent().getParent().getParent();
+        Path privat = wurzel.resolve(".worker");
+        Files.createDirectories(privat);
+        if (!Files.isDirectory(privat, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Privates Scan-Verzeichnis fehlt oder ist ein Link");
+        }
+        Path beansprucht = privat.resolve(UUID.randomUUID() + ".pdf");
+        Files.move(datei, beansprucht, StandardCopyOption.ATOMIC_MOVE);
+        try {
+            BasicFileAttributes nachVerschieben = Files.readAttributes(beansprucht, BasicFileAttributes.class,
+                    LinkOption.NOFOLLOW_LINKS);
+            if (!nachVerschieben.isRegularFile() || !Objects.equals(nachVerschieben.fileKey(), beobachtet.fileKey())
+                    || nachVerschieben.size() != beobachtet.size()
+                    || !nachVerschieben.lastModifiedTime().equals(beobachtet.lastModifiedTime())
+                    || !pruefung.pruefsumme(beansprucht).equals(erwartet)) {
+                zuruecklegen(beansprucht, datei, new IOException("Scan-Datei änderte sich beim Beanspruchen"));
+                return null;
+            }
+            return beansprucht;
+        } catch (IOException | RuntimeException e) {
+            if (Files.exists(beansprucht, LinkOption.NOFOLLOW_LINKS)) {
+                zuruecklegen(beansprucht, datei, e);
+            }
+            throw e;
         }
     }
 
-    private void fehler(Path datei, BasicFileAttributes beobachtet, UUID id, String grund) throws IOException {
-        if (!unveraendert(datei, beobachtet)) {
-            return;
-        }
+    private void fehler(Path uebernahme, Path datei, UUID id, String grund) throws IOException {
         Path fehler = datei.getParent().getParent().resolve("fehler");
         Files.createDirectories(fehler);
         if (!Files.isDirectory(fehler, LinkOption.NOFOLLOW_LINKS)) {
@@ -129,12 +163,21 @@ public class StapelEmpfang {
         Path begruendung = fehler.resolve(dateiId + ".grund.txt");
         Files.writeString(begruendung, "Scan " + id + ": " + grund + "\n", StandardOpenOption.CREATE_NEW);
         try {
-            Files.move(datei, fehler.resolve(dateiId + ".pdf"));
+            Files.move(uebernahme, fehler.resolve(dateiId + ".pdf"), StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             Files.deleteIfExists(begruendung);
             throw e;
         }
         LOG.warnf("Scan fehlgeschlagen: stapel=%s grund=%s", id, grund);
+    }
+
+    private static void zuruecklegen(Path uebernahme, Path ursprung, Exception ursache) throws IOException {
+        try {
+            Files.move(uebernahme, ursprung);
+        } catch (IOException ruecklageFehler) {
+            ruecklageFehler.addSuppressed(ursache);
+            throw new IOException("Scan-Datei konnte nach einem Fehler nicht zurückgelegt werden", ruecklageFehler);
+        }
     }
 
     private static boolean unveraendert(Path datei, BasicFileAttributes erwartet) throws IOException {

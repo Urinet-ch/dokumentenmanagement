@@ -125,7 +125,9 @@ zu den Wellen 27 bis 29.
   - `ScanEingangTakt`, `StapelEmpfang.annehmen` (Prüfungen, SHA-256 zuerst, Ablage unter `eingang/stapel/`, Löschen
     lokal, Auftrag `STAPEL_ANALYSE`), Zuordnung Verzeichnis → Mandant aus der Konfiguration, Benachrichtigung bei
     Fehlern.
-  - Integrationstest mit dem Dienst aus 28.2 und MINA-Client; zwei Mandanten.
+  - Integrationstest mit SFTP-Prototyp in-process und MINA-Client; zwei Mandanten. Der Test mit dem vollständigen
+    Dienst aus #830 steht nach dessen Integration noch aus. Anforderungen 2.4 und 2.5 sind bis Aufgabe 28.8 nur
+    Teilnachweise.
   - Aus Spike 27.4: Das Gerät schreibt direkt unter dem Endnamen. Nur Dateien übernehmen, deren Schliessen der
     Dienst ohne Fehler protokolliert hat; abgebrochene Übertragungen gelten als unvollständig.
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
