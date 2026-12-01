@@ -302,6 +302,29 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(port.ansichten).toEqual(['vorschau']);
   });
 
+  it.each([
+    ['inhaber', true],
+    ['treuhaender', true],
+    ['geschaeftsstelle', true],
+    ['mitarbeiter', false],
+  ] as const)('zeigt den Stapelverweis für %s nur mit A25', async (benutzerrolle, sichtbar) => {
+    rolle.set(benutzerrolle);
+    port.dokument = of({
+      ...DOKUMENT,
+      stapelId: 'stapel-1',
+      stapelVon: 3,
+      stapelBis: 5,
+    });
+    await oeffnen();
+    const verweis = element.querySelector<HTMLAnchorElement>('[data-test=stapel-verweis]');
+    if (sichtbar) {
+      expect(verweis?.getAttribute('href')).toBe('/stapel/stapel-1');
+      expect(verweis?.textContent).toContain('3 bis 5');
+    } else {
+      expect(verweis).toBeNull();
+    }
+  });
+
   it('lädt beim Klick auf Herunterladen eine eigene Download-Adresse (attachment), nicht die der Vorschau', async () => {
     await oeffnen();
     const offen = vi.spyOn(window, 'open').mockReturnValue(null);

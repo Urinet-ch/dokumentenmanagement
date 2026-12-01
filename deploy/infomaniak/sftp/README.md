@@ -77,9 +77,13 @@ Die Grenzen von einer Datei und 200 MiB je Sitzung übernehmen vorsichtig die in
 ## Bauen und testen
 ```sh
 mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml verify
-# ergibt deploy/infomaniak/sftp/target/scan-eingang-sftp.jar (Java 25), Tests mit dem MINA-Client in-process
+# baut deploy/infomaniak/sftp/target/scan-eingang-sftp.jar (Java 25), führt In-process- und Container-Tests aus
 docker build -t archiv-sftp:lokal deploy/infomaniak/sftp
 ```
+Der Container-Smoke-Test baut das Dienst-Image, startet es mit einem schreibgeschützten Root-Dateisystem und einem
+benannten Docker-Volume und prüft einen Upload mit dem MINA-Client. Er wird von Maven Failsafe im Schritt `verify`
+ausgeführt und übersprungen, wenn Docker nicht verfügbar ist.
+
 Die Szenarien `features/produktivimport/scan-eingang.feature` des Backends starten denselben Code in-process
 (Quellen über `build-helper` wie beim Drive-Import); `ScanEingangVersionTest` hält die Version von MINA SSHD in
 beiden Maven-Projekten gleich.

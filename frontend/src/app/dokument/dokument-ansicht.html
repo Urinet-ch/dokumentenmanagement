@@ -289,6 +289,16 @@
                     <bdi>{{ d.dateiname }}</bdi>
                   </dd>
                 }
+                @if (d.stapelId && d.stapelVon !== null && d.stapelVon !== undefined
+                    && d.stapelBis !== null && d.stapelBis !== undefined && darfStapelSehen()) {
+                  <dt>{{ texte.ausStapel }}</dt>
+                  <dd>
+                    <a [routerLink]="['/stapel', d.stapelId]" data-test="stapel-verweis">
+                      <span class="mono">{{ d.stapelId }}</span>, {{ texte.seiten }}
+                      {{ d.stapelVon }} bis {{ d.stapelBis }}
+                    </a>
+                  </dd>
+                }
                 <dt>{{ texte.quelle }}</dt>
                 <dd>{{ d.quelle }}</dd>
                 <dt>{{ texte.vertraulichkeit }}</dt>

@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.dokument.application.UploadGrenzen;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.stapel.domain.StapelTrenner;
@@ -28,6 +29,9 @@ public class StapelDokumentErzeuger implements AuftragHandler {
 
     private final StapelTrennungSpeicher speicher;
     private final StapelOriginalPort originalPort;
+    private final SeitenAnalysePort seitenAnalyse;
+    private final SeitenAnalyseSpeicher seitenSpeicher;
+    private final KonfigurationLesen konfiguration;
     private final StapelPdfSeitenzahl seitenzahl;
     private final StapelPdfAuszug pdfAuszug;
     private final StapelTrennungSpeichern speichern;
@@ -35,11 +39,16 @@ public class StapelDokumentErzeuger implements AuftragHandler {
     private final Path arbeitsverzeichnis;
 
     public StapelDokumentErzeuger(StapelTrennungSpeicher speicher, StapelOriginalPort originalPort,
+                                  SeitenAnalysePort seitenAnalyse, SeitenAnalyseSpeicher seitenSpeicher,
+                                  KonfigurationLesen konfiguration,
                                   StapelPdfSeitenzahl seitenzahl, StapelPdfAuszug pdfAuszug,
                                   StapelTrennungSpeichern speichern, UploadGrenzen uploadGrenzen,
                                   @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path arbeitsverzeichnis) {
         this.speicher = speicher;
         this.originalPort = originalPort;
+        this.seitenAnalyse = seitenAnalyse;
+        this.seitenSpeicher = seitenSpeicher;
+        this.konfiguration = konfiguration;
         this.seitenzahl = seitenzahl;
         this.pdfAuszug = pdfAuszug;
         this.speichern = speichern;
@@ -55,18 +64,19 @@ public class StapelDokumentErzeuger implements AuftragHandler {
     @Override
     public void ausfuehren(Auftrag auftrag) throws Exception {
         UUID stapelId = stapelId(auftrag);
+        boolean neuAnalysieren = auftrag.nutzlast().schalter("neuAnalysieren").orElse(false);
+        boolean alsEinDokument = auftrag.nutzlast().schalter("alsEinDokument").orElse(false);
         StapelTrennungSpeicher.Stapel stapel = speicher.laden(stapelId)
                 .orElseThrow(() -> new IllegalStateException("Stapel nicht gefunden"));
-        if ("GETRENNT".equals(stapel.status()) || "ANGEHALTEN".equals(stapel.status())
+        boolean angehalten = "ANGEHALTEN".equals(stapel.status());
+        boolean angehalteneAktion = neuAnalysieren || alsEinDokument;
+        if ("GETRENNT".equals(stapel.status()) || (angehalten && !angehalteneAktion)
                 || "ABGESCHLOSSEN".equals(stapel.status()) || "VERWORFEN".equals(stapel.status())) {
             return;
         }
-        if (!"ANALYSIERT".equals(stapel.status())) {
+        if (!"ANALYSIERT".equals(stapel.status())
+                && !(angehalten && angehalteneAktion)) {
             throw new IllegalStateException("Stapel ist noch nicht analysiert");
-        }
-        if (stapel.seiten().isEmpty()) {
-            speicher.anhalten(stapelId, new StapelTrennungSpeicher.Meldung("SEITENANALYSE_FEHLT", null));
-            return;
         }
 
         Files.createDirectories(arbeitsverzeichnis);
@@ -74,10 +84,25 @@ public class StapelDokumentErzeuger implements AuftragHandler {
         try {
             Path original = temporär.resolve("original.pdf");
             originalPort.nachArbeitsdateiKopieren(auftrag.mandant(), stapel, original);
+            if ((neuAnalysieren && !"ANALYSIERT".equals(stapel.status()))
+                    || (angehalten && alsEinDokument) || stapel.seiten().isEmpty()) {
+                seitenSpeicher.speichern(stapelId,
+                        seitenAnalyse.analysieren(original, konfiguration.aktuell().einstellungen().stapel()
+                                .leerSchwelle()));
+                stapel = speicher.laden(stapelId)
+                        .orElseThrow(() -> new IllegalStateException("Stapel nicht gefunden"));
+            }
+            if (stapel.seiten().isEmpty()) {
+                speicher.anhalten(stapelId, new StapelTrennungSpeicher.Meldung("SEITENANALYSE_FEHLT", null));
+                return;
+            }
             StapelTrenner.Ergebnis ergebnis;
             try {
-                ergebnis = StapelTrenner.trennen(stapel.profil(), seitenzahl.lesen(original), stapel.seiten(),
-                        speicher.aktiveArten());
+                int seitenGesamt = seitenzahl.lesen(original);
+                ergebnis = alsEinDokument
+                        ? StapelTrenner.alsEinDokument(seitenGesamt, stapel.seiten())
+                        : StapelTrenner.trennen(stapel.profil(), seitenGesamt, stapel.seiten(),
+                                speicher.aktiveArten());
             } catch (IllegalArgumentException e) {
                 speicher.anhalten(stapelId,
                         new StapelTrennungSpeicher.Meldung("SEITENBILANZ_UNGUELTIG", null));

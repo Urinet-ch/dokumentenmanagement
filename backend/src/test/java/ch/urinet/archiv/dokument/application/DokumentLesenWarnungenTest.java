@@ -89,7 +89,7 @@ class DokumentLesenWarnungenTest {
                 klassifikationen, regelPruefung);
         Dokument dokument = new Dokument(UUID.randomUUID(), "PROBE", null, null, null, null, null, null, null, null,
                 DokumentStatus.ARCHIVIERT, null, null, null, null, false, "{}", 1, null, false, null, null, null,
-                null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
         return lesen.warnungen(null, dokument);
     }
 }
