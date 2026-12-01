@@ -218,10 +218,26 @@ bilanz: inhalt + trenn + ordner + leer == n und jedes Dokument hat >= 1 Seite
 - Aufeinanderfolgende Trenn- oder Deckblattseiten erzeugen so kein leeres Dokument; ein Trennblatt direkt nach einem Deckblatt übernimmt den Ordner-Hinweis und setzt die Art.
 - Ein Trennblatt mit Art, die im Mandanten nicht aktiv ist: Art `null`, Meldung im Protokoll (3.4).
 
+Umsetzung 28.8: `StapelDokumentErzeuger` lädt die per Prüfsumme und Versions-ID festgehaltene Version des
+Stapel-Originals in das Arbeitsverzeichnis und liest daraus die Seitenzahl. Die Seitenbilanz wird gegen diese
+Originalseitenzahl geprüft, nicht gegen die Zahl der Analysezeilen; fehlt eine Analysezeile oder stimmt eine andere
+Bilanz nicht, wird der Stapel mit `SEITENBILANZ_UNGUELTIG` angehalten, bevor ein Dokument erfasst wird. Je Dokument
+entstehen die Originalseiten mit PDFBox `importPage`, ohne Rasterung; Auszüge über der konfigurierten Uploadgrenze
+halten den Stapel vor einer Dokumenterfassung an. Erst nach Erstellung sämtlicher Auszüge werden sie über
+`DokumentErfassen.imKontextErfassen` mit Quelle `SCAN`, ohne Dateinamen und mit Art-Hinweis erfasst. Der S3-Download
+und die Auszugserzeugung laufen ausserhalb der Transaktion. `StapelTrennungSpeichern` erfasst die Dokumente, speichert
+Seitenbereiche und -zuordnungen sowie Bilanz, `knapp_leer`-Meldungen und Status `GETRENNT` und reiht den
+`STAPEL_ABSCHLUSS` in einer Transaktion ein. Deren Zeitgrenze beträgt 540 Sekunden und liegt unter der
+Auftrags-Zeitgrenze von 15 Minuten; Anweisungen und Sperren sind zusätzlich auf 30 bzw. 5 Sekunden begrenzt. Ein
+Fehler rollt Dokumente, Upload-Objekte, Zuordnungen, Stapelstatus und Folgeauftrag gemeinsam zurück. Ein deterministisch
+abgelehnter Auszug führt nach dem Rollback direkt zu `ANGEHALTEN` mit `AUSZUG_ABGELEHNT`. Der Hinweis enthält
+zusätzlich `ohneTrennblatt`, damit Seiten vor dem ersten Trennblatt entsprechend Requirement 3.6 gekennzeichnet sind.
+
 **`StapelDokumentErzeuger`** (Auftrag `STAPEL_TRENNEN`):
 - Je Dokument neues `PDDocument`, Seiten mit `importPage` aus dem Original (verlustfrei, keine neue Rasterung); ist ein Auszug grösser als 50 MB → Stapel `ANGEHALTEN` (3.8).
-- Erfassung über `DokumentErfassen.imKontextErfassen` mit `Erfasser(scan-<mandant>, quelle SCAN)`, ohne Dateinamen (2.5), Hinweis `{profil, artVorbelegt, ordner, stapel, seiten}`; die vorbelegte Art geht wie ein Art-Vorschlag des Uploads (Feld `art`) an den Erfassungsweg, nicht in den Prompt. Spalten `stapel_id`, `stapel_von`, `stapel_bis` am Dokument.
-- Ein Auftrag je Stapel; bricht er ab, rollt er die Dokumente dieses Stapels zurück (Transaktion plus Aufräumen der `eingang/`-Objekte) und wiederholt nach `Wiederholung` (3 Versuche), danach `ANGEHALTEN` mit Meldung.
+- Ermittelt die Seitenzahl aus dem Original-PDF nach dem Kopieren; `StapelTrenner` vergleicht die Analyse damit. Die Originaldatei bleibt für Auszüge und Analyse unverändert.
+- Erstellt alle Auszüge ausserhalb einer Transaktion. `StapelTrennungSpeichern` erfasst sie danach über `DokumentErfassen.imKontextErfassen` mit `Erfasser(scan-<mandant>, quelle SCAN)`, ohne Dateinamen (2.5), Hinweis `{profil, artVorbelegt, ordner, stapel, seiten}`; die vorbelegte Art geht wie ein Art-Vorschlag des Uploads (Feld `art`) an den Erfassungsweg, nicht in den Prompt. Spalten `stapel_id`, `stapel_von`, `stapel_bis` am Dokument.
+- Erfassung, Seitenzuordnung, `GETRENNT` und das Einreihen des Abschlussauftrags geschehen in einer Transaktion (540 s, unter der Auftragsgrenze 15 min). Der Stapel und Auftrag werden erst unmittelbar vor den Schreibvorgängen gesperrt; Abbruch rollt Dokumentzeilen und `eingang/`-Objekte zurück. Fehler beim Erstellen oder Ablehnen eines Auszugs verhindern jede Erfassung; ein deterministisch abgelehnter Auszug hält den Stapel sofort mit Seite an. Nach drei wiederholbaren Fehlversuchen wird nur ein weiterhin `ANALYSIERT`er Stapel angehalten.
 - Sichtbarkeit: Der Erfasser ist das technische Konto `scan-<mandant>`; unbestätigte Dokumente sehen damit nach Spec 01, 2.21 nur Rollen mit A7.
 
 **`StapelAbschluss`** (hört auf die Statuswechsel `ARCHIVIERT` und `VERWORFEN` der Dokumente, Auftrag `STAPEL_ABSCHLUSS`):
@@ -250,6 +266,9 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   laufender Auftrag die Dokumente vor diesem Commit gelesen haben kann): `ArchivierungSpeichern.festhalten` und
   `DokumentVerwerfen` für Dokumente mit `stapel_id`; `stapelGetrennt` ist der Aufrufpunkt für 28.8 (Status `GETRENNT`)
   und 28.10 («als ein Dokument übernehmen»).
+- Übernahme der Implementierung aus #827: `StapelAbschlussAusloesen` ist die konkrete `@ApplicationScoped`-Klasse mit
+  `@Transactional(MANDATORY)`. Ein separates Interface und ein Noop-Adapter werden nicht verwendet; die
+  `STAPEL_TRENNEN`-Transaktion ruft die Klasse nach dem Speichern von `GETRENNT` auf.
 - Manifest und Prüflauf (5.6): `JdbcManifestDaten.eintraege()` nimmt Stapel in `ABGESCHLOSSEN` mit `abgeschlossen` im
   Fenster als Eintrag `{"dokument": <stapelId>, "variante": "stapel", "nr": 1, …}` auf, `fristen()` ihr
   `aufbewahren_bis`. Der Prüflauf liest sie über `DokumentPrueflaufPort.archivierte` in derselben ID-Reihenfolge wie
