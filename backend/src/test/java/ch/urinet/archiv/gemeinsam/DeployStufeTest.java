@@ -320,13 +320,18 @@ class DeployStufeTest {
         Map<String, Map<String, Object>> alleDienste = composeDienste(compose);
         Map<String, Map<String, String>> dienste = archivDienste(PROBE);
 
-        assertThat(alleDienste.keySet()).contains("api", "worker", "db", "kc");
+        assertThat(alleDienste.keySet()).contains("api", "restore", "db", "kc");
         for (var dienst : alleDienste.entrySet()) {
             assertThat(dienst.getValue()).as("Dienst %s", dienst.getKey())
                     .doesNotContainKeys("labels", "ports");
         }
         for (var dienst : dienste.entrySet()) {
             Map<String, String> umgebung = dienst.getValue();
+            String pflichtSecrets = switch (dienst.getKey()) {
+                case "restore" -> "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
+                case "restore-auth" -> "archiv_db_app";
+                default -> "archiv_db_app,archiv_db_owner";
+            };
             assertThat(pruefen(umgebung, true)).as("Dienst %s", dienst.getKey()).isEmpty();
             assertThat(umgebung).containsEntry("ARCHIV_STUFE", "P")
                     .containsEntry("ARCHIV_ABLAGE_BUCKET_PRAEFIX", Stufenregel.PRAEFIX_STUFE_P)
@@ -336,22 +341,74 @@ class DeployStufeTest {
                     .containsEntry("ARCHIV_TSA_DIENSTE", "")
                     .containsEntry("ARCHIV_MANIFEST_BEIM_START", "false")
                     .containsEntry("ARCHIV_MANIFEST_ZEITPLAN", "off")
-                    .containsEntry("ARCHIV_SECRETS_PFLICHT",
-                            "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis")
+                    .containsEntry("ARCHIV_SECRETS_PFLICHT", pflichtSecrets)
                     .containsEntry("ARCHIV_ALARM_EMPFAENGER_URINET", "");
             assertThat(alleDienste.get(dienst.getKey()).get("secrets").toString())
                     .doesNotContain("infomaniak_ai_token", "archiv_smtp_passwort", "archiv_manifest_key");
         }
         assertThat(dienste.get("api").toString())
-                .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "probe-kc:8080")
+                .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "kc:8080")
                 .contains("ARCHIV_ALARM_EMPFAENGER_URINET");
         assertThat(alleDienste.get("kc").get("environment").toString()).contains("KC_HOSTNAME")
-                .contains("probe-kc:8080");
+                .contains("kc:8080");
 
         Map<?, ?> netzwerke = (Map<?, ?>) compose.get("networks");
-        assertThat(netzwerke).hasSize(1);
+        assertThat(netzwerke.keySet()).isEqualTo(Set.of("intern", "ausgang"));
         assertThat(((Map<?, ?>) netzwerke.get("intern")).get("internal")).isEqualTo(true);
+        for (var dienst : alleDienste.entrySet()) {
+            Object erwarteteNetze = dienst.getKey().equals("restore")
+                    ? List.of("intern", "ausgang")
+                    : List.of("intern");
+            assertThat(dienst.getValue().get("networks")).as("Netze von %s", dienst.getKey())
+                    .isEqualTo(erwarteteNetze);
+        }
         assertThat(compose).doesNotContainKey("ports");
+    }
+
+    @Test
+    void restoreEinstiegVerkettetDumpsRealmAnmeldungUndBucketpruefung() throws IOException {
+        Map<String, Map<String, Object>> dienste = composeDienste(compose(PROBE));
+
+        assertThat(dienste.keySet()).contains("restore", "restore-db", "realm-import", "kc", "api", "restore-auth");
+        abhaengigkeiten(dienste.get("restore"), Map.of(
+                "db", "service_healthy",
+                "restore-auth", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-auth"), Map.of(
+                "api", "service_healthy",
+                "kc", "service_healthy",
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("api"), Map.of(
+                "db", "service_healthy",
+                "kc", "service_healthy",
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("kc"), Map.of(
+                "db", "service_healthy",
+                "realm-import", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("realm-import"), Map.of(
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-db"), Map.of("db", "service_healthy"));
+
+        assertThat(String.valueOf(dienste.get("restore-db").get("command")))
+                .contains("--no-owner --no-acl", "--username=archiv_owner --role=archiv_owner",
+                        "--username=keycloak --role=keycloak")
+                .doesNotContain("--username=postgres");
+        assertThat(String.valueOf(dienste.get("realm-import").get("command")))
+                .contains("kc.sh import --optimized");
+        assertThat(String.valueOf(dienste.get("restore-auth").get("command")))
+                .contains("restore anmeldung");
+        assertThat(String.valueOf(dienste.get("restore").get("command")))
+                .contains("quarkus-run.jar restore")
+                .doesNotContain("restore anmeldung");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void abhaengigkeiten(Map<String, Object> dienst, Map<String, String> erwartet) {
+        Map<String, Object> abhaengigkeiten = (Map<String, Object>) dienst.get("depends_on");
+        assertThat(abhaengigkeiten).containsOnlyKeys(erwartet.keySet());
+        erwartet.forEach((name, bedingung) -> {
+            Map<String, Object> konfiguration = (Map<String, Object>) abhaengigkeiten.get(name);
+            assertThat(konfiguration).containsEntry("condition", bedingung);
+        });
     }
 
     /** Req 15.3, 15.11: zwei Zeitstempeldienste, je mit Endpunkt, Policy-OIDs, CA im Classpath und Prüfdaten-Adresse. */

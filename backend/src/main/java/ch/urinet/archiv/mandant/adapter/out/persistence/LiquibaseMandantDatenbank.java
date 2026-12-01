@@ -305,6 +305,11 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
             befehl.execute("grant select, insert, update, delete on public.mandant, public.auftrag, public.api_client, "
                     + "public.verwaltung_vorgang to "
                     + appRolle);
+            befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
+            befehl.execute("grant select, insert on public.benutzername_sperre to " + appRolle);
+            befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
+            befehl.execute("grant select, insert on public.sicherung_export to " + appRolle);
+            befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
             befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
         } catch (SQLException e) {
             throw new IllegalStateException("Rechte im Schema public nicht vergeben", e);
