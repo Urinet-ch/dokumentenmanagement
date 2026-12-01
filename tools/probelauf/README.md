@@ -96,18 +96,16 @@ und überträgt die Antwort ohne Ausgabe des Tokens:
 
 ```sh
 python3 - <<'PY'
-import os
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
-token_datei = Path(os.environ.get(
-    "ARCHIV_TOKEN_DATEI", Path.home() / ".config/urinet-archiv/token"
-))
+from tools.archiv_client import _OEFFNER, _adresse, token_lesen
+
 request = Request(
-    "<API-BASIS-URL>/api/v1/stapel/<STAPEL-ID>",
-    headers={"Authorization": f"Bearer {token_datei.read_text(encoding='utf-8').strip()}"},
+    _adresse("<API-BASIS-URL>") + "/api/v1/stapel/<STAPEL-ID>",
+    headers={"Authorization": f"Bearer {token_lesen()}"},
 )
-with urlopen(request) as antwort:
+with _OEFFNER.open(request, timeout=120) as antwort:
     Path("stapelprotokoll.json").write_bytes(antwort.read())
 PY
 ```
