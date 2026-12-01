@@ -173,6 +173,11 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   wird einmal ein Alarm vorgemerkt. Eine geänderte Datei setzt den Versuchszähler zurück, erfolgreiche Verarbeitung
   entfernt ihn. `STAPEL_EMPFANGEN` wird mit einer transaktionalen Sperre je Stapel nur einmal protokolliert.
 - Beim Start meldet `WARN`, wenn unter der Eingangs-Wurzel `scan-*`-Verzeichnisse ohne Zuordnung liegen.
+- Folge aus dem Review von 28.5: Auch fehlgeschlagene Übernahmen nach dem Beanspruchen und private Claims ohne
+  Mandantenzuordnung werden mit `WARN` gemeldet, ohne Dateinamen oder Inhalte. Bei der Wiederaufnahme prüft der
+  Worker nach Erwerb der Stapelsperre erneut die beobachteten Dateiattribute, bevor er den Empfang protokolliert.
+  Ein partieller Ausdrucksindex auf `zugriff_protokoll` für `STAPEL_EMPFANGEN` beschleunigt die Idempotenzprüfung;
+  ein `EXPLAIN`-Test belegt die Nutzbarkeit in beiden Mandanten.
 - Wegen der eindeutigen Prüfsumme in `stapel` zählen auch verworfene Stapel mit gelöschtem Original als Dublette.
   Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Nach erfolgreicher Seitenanalyse
   werden `ANALYSIERT`, die Seiten und der Auftrag `STAPEL_TRENNEN` in derselben Transaktion gespeichert.

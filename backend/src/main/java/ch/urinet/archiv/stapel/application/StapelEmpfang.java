@@ -73,6 +73,9 @@ public class StapelEmpfang {
             throw new IOException("Scan-Empfang unterbrochen", e);
         }
         try (gehalten) {
+            if (wiederaufnahme && !unveraendert(datei, beobachtet)) {
+                return;
+            }
             Path uebernahme = wiederaufnahme ? datei : beanspruchen(datei, mandant, profil, beobachtet, geprueft);
             if (uebernahme == null) {
                 return;

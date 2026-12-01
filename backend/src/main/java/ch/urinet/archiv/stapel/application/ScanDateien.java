@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import org.jboss.logging.Logger;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -16,6 +17,7 @@ import java.util.Set;
 
 /** Ermittelt stabile Dateien nur in ausdrücklich konfigurierten Verzeichnissen. */
 public final class ScanDateien {
+    private static final Logger LOG = Logger.getLogger(ScanDateien.class);
     private final Path wurzel;
     private final Map<String, MandantCode> verzeichnisse;
     private final ScanStabilitaet stabilitaet;
@@ -111,6 +113,9 @@ public final class ScanDateien {
                         .filter(code -> code.wert().equals(mandantOrdner.getFileName().toString()))
                         .findFirst().orElse(null);
                 if (mandant == null) {
+                    if (hatBeanspruchteDateien(mandantOrdner)) {
+                        LOG.warn("Beanspruchte Scan-Dateien ohne Mandantenzuordnung bleiben im privaten Eingang.");
+                    }
                     continue;
                 }
                 for (ScanProfil profil : ScanProfil.values()) {
@@ -135,6 +140,23 @@ public final class ScanDateien {
                 }
             }
         }
+    }
+
+    private boolean hatBeanspruchteDateien(Path mandantOrdner) throws IOException {
+        for (ScanProfil profil : ScanProfil.values()) {
+            Path ordner = mandantOrdner.resolve(profil.name().toLowerCase(Locale.ROOT));
+            if (!Files.isDirectory(ordner, LinkOption.NOFOLLOW_LINKS)) {
+                continue;
+            }
+            try (var dateien = Files.newDirectoryStream(ordner, "*.pdf")) {
+                for (Path datei : dateien) {
+                    if (Files.isRegularFile(datei, LinkOption.NOFOLLOW_LINKS)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     @FunctionalInterface
