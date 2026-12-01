@@ -4,6 +4,7 @@ import ch.urinet.archiv.dokument.application.DokumentErfassen;
 import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.application.UploadGrenzen;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.StapelRundlaufPdf;
 import ch.urinet.archiv.stapel.adapter.out.pdf.PdfBoxSeitenAnalyse;
@@ -57,6 +58,7 @@ public class StapelTrennungSchritte {
     private boolean grenzePlusByteAngehalten;
     private StapelTrenner.Ergebnis leerseitenErgebnis;
     private int fehlerBeiErfassung;
+    private int abgelehntBeiErfassung;
     private Exception auftragFehler;
 
     @Angenommen("ein synthetischer Stapel ist analysiert")
@@ -133,6 +135,19 @@ public class StapelTrennungSchritte {
     @Angenommen("die zweite Dokumenterfassung schlägt fehl")
     public void zweiteErfassungFehlschlaegt() {
         fehlerBeiErfassung = 2;
+    }
+
+    @Angenommen("der zweite Auszug wird bei der Erfassung abgelehnt")
+    public void zweiterAuszugAbgelehnt() {
+        abgelehntBeiErfassung = 2;
+    }
+
+    @Dann("wird der Stapel mit der Seite des abgelehnten Auszugs angehalten und der Auftrag endet ohne Fehler")
+    public void ablehnungPruefen() {
+        assertThat(auftragFehler).isNull();
+        assertThat(speicher.stapel.status()).isEqualTo("ANGEHALTEN");
+        assertThat(speicher.meldungen).containsExactly(new StapelTrennungSpeicher.Meldung("AUSZUG_ABGELEHNT", 4));
+        assertThat(abschlussAuftraege).isZero();
     }
 
     @Angenommen("die Seitenanalyse lässt eine Originalseite aus")
@@ -335,6 +350,9 @@ public class StapelTrennungSchritte {
         public List<UploadErgebnis> imKontextErfassen(UploadAnfrage anfrage) {
             if (++aufrufe == fehlerBeiErfassung) {
                 throw new IllegalStateException("Synthetischer Fehler der Dokumenterfassung");
+            }
+            if (aufrufe == abgelehntBeiErfassung) {
+                return List.of(new UploadErgebnis.Abgelehnt("datei", Fehlercode.DATEI_ZU_GROSS));
             }
             uploads.add(anfrage);
             return List.of(new UploadErgebnis.Angenommen("datei", UUID.nameUUIDFromBytes(

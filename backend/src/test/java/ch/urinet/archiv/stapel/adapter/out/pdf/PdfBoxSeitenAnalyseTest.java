@@ -187,6 +187,7 @@ class PdfBoxSeitenAnalyseTest {
             assertThat(dateien.map(pfad -> pfad.getFileName().toString())).containsExactly("unterbrechung.pdf");
         }
     }
+
     private Path pdfMitDefektemBild(String filter) throws IOException {
         Path datei = temp.resolve("defektes-" + filter + ".pdf");
         try (PDDocument dokument = new PDDocument()) {
