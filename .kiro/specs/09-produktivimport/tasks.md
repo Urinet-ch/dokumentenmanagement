@@ -95,7 +95,8 @@ zu den Wellen 27 bis 29.
   - 5.1 und 5.2 bleiben bis zum Integrationstest der Erfassung und Zuordnung in 28.5/28.8 Teilnachweise.
   - _Anforderungen: 5.1, 5.2, 10.6_
 
-- [ ] 28.2 Dienst `sftp` vollständig [Backend]
+- [ ] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
+  - Umsetzung Dienst in #830; 1.1 und 1.10 bleiben bis 28.3/28.4 Teilnachweise.
   - Ausbau des Prototyps nach dem Spike: Rechte nach 1.4 im Accessor, Sperre je Quelladresse, Sitzungs- und
     Grössengrenzen, ältere Verfahren nur nach Spike-Liste mit Begründung im README des Moduls, Secret-Dateien
     `archiv_sftp_hostkey` und `archiv_sftp_schluessel`.
@@ -129,7 +130,9 @@ zu den Wellen 27 bis 29.
     Dienst aus #830 steht nach dessen Integration noch aus. Anforderungen 2.4 und 2.5 sind bis Aufgabe 28.8 nur
     Teilnachweise.
   - Aus Spike 27.4: Das Gerät schreibt direkt unter dem Endnamen. Nur Dateien übernehmen, deren Schliessen der
-    Dienst ohne Fehler protokolliert hat; abgebrochene Übertragungen gelten als unvollständig.
+    Dienst ohne Fehler protokolliert hat; abgebrochene Übertragungen gelten als unvollständig. Der Dienst aus 28.2
+    veröffentlicht nach erfolgreichem SFTP-Schliessen atomar; der Worker liest nur abgeschlossene Profil-Dateien
+    und ignoriert `.sftp-staging`.
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
   - _Abhängig von: 28.1, 28.2_
 
@@ -150,17 +153,21 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 3.1, 4.1, 4.2_
   - _Abhängig von: 28.5_
 
-- [ ] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend]
-  - `StapelTrenner` als reine Funktion mit mindestens 15 tabellengetriebenen Fällen (design.md, Abschnitt 3).
+- [x] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend] – umgesetzt in #813.
+  - `StapelTrenner` als reine Funktion mit 21 tabellengetriebenen Fällen (design.md, Abschnitt 3).
   - `StapelDokumentErzeuger`: `importPage` verlustfrei, Erfassung über `DokumentErfassen.imKontextErfassen` mit
-    Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze 50 MB je Auszug.
-  - Rundlauftest mit Trennblättern aus 27.5 (synthetischer Stapel, gedrehte Seiten, Swiss-QR-Seite).
+    Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze aus `archiv.upload.max-datei` je Auszug und
+    Seitenbilanz gegen die Seitenzahl des Originals.
+  - Rundlauftest mit synthetischem Stapel, gedrehten Seiten, Swiss-QR-Seite und knapp leerer Rückseite; zusätzlich
+    Abbruch-, Seitenbilanz-, Auszugsgrenzen- und Stapelprotokolltests. Integrationstest mit echtem
+    `DokumentErfassen` und MinIO prüft Rollback nach der zweiten Erfassung und den Erfolgsfall.
   - _Anforderungen: 2.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3, 4.4, 4.5, 6.4_
   - _Abhängig von: 27.5, 28.7_
 
 - [x] 28.9 Lebenszyklus Stapel-Original [Backend]
-  - Umgesetzt in #827; Auslösung durch 28.8 offen bis #813 (Aufrufpunkt `StapelAbschlussAusloesen.stapelGetrennt`
-    nach dem Status `GETRENNT`; die Auslösung über die Statuswechsel der Dokumente besteht).
+  - Umgesetzt in #827; `StapelAbschlussAusloesen` ist die konkrete `@ApplicationScoped`-Klasse mit
+    `@Transactional(MANDATORY)`. Die Integration in den Stapeltrenner erfolgt in der Transaktion, die `GETRENNT`
+    festhält und den Abschlussauftrag einreiht.
   - `StapelAbschluss`: Kopie nach `archiv/`, Prüfsummenvergleich, Sperre nach 5.4, Manifest und Prüflauf; bei «alle
     verworfen» Löschen mit Protokoll.
   - Test mit MinIO (Object Lock): archiviertes Stapel-Original nicht löschbar, Manifest enthält es.
@@ -184,11 +191,12 @@ zu den Wellen 27 bis 29.
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
   - _Anforderungen: 13.1, 13.2, 13.3_
 
-- [ ] 28.13 Sperre des Stapel-Originals nachführen [Backend]
+- [x] 28.13 Sperre des Stapel-Originals nachführen [Backend]
   - Ändert sich nach dem Abschluss die Vorgabe eines archivierten Dokuments des Stapels (späteres `aufbewahren_bis`,
     unbefristet, Wechsel zu einer Art mit `gesetzliche_pflicht`, Spec 01, Req 9.7), die Sperre des archivierten
     Stapel-Originals in derselben Änderung über `AblagePort.sperreVerlaengern` mitführen (nie verkürzen) und
     `stapel.sperre_bis`, `gesetzliche_pflicht`, `aufbewahren_bis` nachtragen (Auslegung in design.md, Umsetzung 28.9).
+  - Erledigt in #832.
   - _Anforderungen: 5.4_
   - _Abhängig von: 28.9_
 

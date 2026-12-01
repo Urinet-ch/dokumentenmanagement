@@ -1,18 +1,18 @@
 # language: de
 @spec-09
-Funktionalität: Scan-Eingang per SFTP (Prototyp des Dienstes «sftp»)
+Funktionalität: Scan-Eingang per SFTP
   Der Dienst aus deploy/infomaniak/sftp läuft in-process an einem freien Port, mit Schlüsseln, die nur für den Test
-  erzeugt werden (Aufgabe 27.3). Die Rechte im Eingang (1.4), die Sperre je Quelladresse (1.6) und die
-  Secret-Dateien im Deploy (1.10) folgen mit Aufgabe 28.2; Agent- und X11-Weiterleitung prüft 28.2 mit.
+  erzeugt werden. Der Dienst erlaubt nur Listen und neue Uploads in den Profilordnern; Teiluploads werden erst nach
+  erfolgreichem Schliessen sichtbar.
+  1.1 ist nur für den eigenständigen Dienst und 1.10 nur für das Laden von Schlüsseldateien nachgewiesen;
+  Compose-Einbindung und Bereitstellung der Secret-Dateien im Deploy folgen in 28.3/28.4.
   Die Worker-Szenarien prüfen Stabilität, Profil, SHA-256, Analyseauftrag, Fehleralarm, Dubletten und
-  Mandantentrennung mit dem SFTP-Prototyp und echten Testdaten in der Datenbank und Ablage. Die Kriterien 2.4 und
-  2.5 bleiben Teilnachweise, bis 28.8 die Dokumenterzeugung umsetzt. Die vollständige Integration mit dem Dienst
-  aus #830 steht noch aus.
+  Mandantentrennung mit synthetischen Testdaten in Datenbank und Ablage.
 
   Hintergrund:
     Angenommen der Scan-Eingang läuft mit den Benutzern «scan-urinet» und «scan-vhf-gsk»
 
-  @req-1.2
+  @req-1.2 @teilnachweis-1.1 @teilnachweis-1.10
   Szenario: Anmeldung nur mit dem eigenen öffentlichen Schlüssel
     Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
     Dann ist die Anmeldung angenommen
@@ -31,7 +31,7 @@ Funktionalität: Scan-Eingang per SFTP (Prototyp des Dienstes «sftp»)
     Und lehnt der Scan-Eingang den Befehl «ls /» ab
     Und lehnt der Scan-Eingang eine Weiterleitung von Ports ab
 
-  @req-1.3
+  @req-1.3 @req-1.7
   Szenario: Upload nur in die eigene Wurzel mit den Unterordnern des Scanners
     Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
     Dann zeigt die Wurzel von «scan-urinet» nur die Ordner «einzeln, glas, stapel»
@@ -130,3 +130,15 @@ Funktionalität: Scan-Eingang per SFTP (Prototyp des Dienstes «sftp»)
     Und der Worker nach 30 Sekunden erneut abruft
     Dann ist der Scan «mandantenprobe» im Mandanten «urinet» abgelegt
     Und ist der Scan «mandantenprobe» im Mandanten «vhf-gsk» abgelegt
+
+  @req-1.4
+  Szenario: Keine vorhandenen Dateien lesen oder verändern
+    Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
+    Und «scan-urinet» die Datei «/stapel/eigen.pdf» hochlädt
+    Dann kann «scan-urinet» keine Dateien lesen, löschen, umbenennen oder ergänzen
+
+  @req-1.5
+  Szenario: RSA-Signatur aus der Spike-Liste verwenden
+    Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
+    Dann ist die Anmeldung angenommen
+    Und das Log des Scan-Eingangs nennt eine RSA-Signatur

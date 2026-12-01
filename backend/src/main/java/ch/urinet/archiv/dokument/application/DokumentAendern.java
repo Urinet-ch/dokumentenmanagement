@@ -26,6 +26,7 @@ import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.stapel.application.StapelSperreNachfuehren;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.EmbeddingSpeichern;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
@@ -87,13 +88,14 @@ public class DokumentAendern {
     private final KlassifikationVerwaltung klassifikationen;
     private final RegelPruefung regelPruefung;
     private final DokumentEreignisse ereignisse;
+    private final StapelSperreNachfuehren stapelSperre;
 
     public DokumentAendern(DokumentRepository repository, DokumentAenderungPort port, DokumentStatusPort status,
                            SperrKonfliktProtokollPort konfliktProtokoll, AblagePort ablage,
                            DokumentartVerwaltung arten, KontaktRegister kontakte, MandantAufloesung aufloesung,
                            MandantEinstellungen einstellungen, AuftragService auftraege,
                            KlassifikationVerwaltung klassifikationen, RegelPruefung regelPruefung,
-                           DokumentEreignisse ereignisse) {
+                           DokumentEreignisse ereignisse, StapelSperreNachfuehren stapelSperre) {
         this.repository = repository;
         this.port = port;
         this.status = status;
@@ -107,6 +109,7 @@ public class DokumentAendern {
         this.klassifikationen = klassifikationen;
         this.regelPruefung = regelPruefung;
         this.ereignisse = ereignisse;
+        this.stapelSperre = stapelSperre;
     }
 
     /**
@@ -176,6 +179,8 @@ public class DokumentAendern {
         }
         if (archiviert) {
             neu = fristUndSperre(id, a, alt, neu, neueArt, artGewechselt, mandant);
+            stapelSperre.nachfuehren(mandant, id, neueArt != null && neueArt.gesetzlichePflicht(),
+                    neu.aufbewahrenBis());
             port.versionSichern(id, benutzer.id(), grund);
         }
         int version = port.speichern(neu);

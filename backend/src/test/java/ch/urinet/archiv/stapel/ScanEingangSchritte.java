@@ -8,6 +8,7 @@ import ch.urinet.archiv.stapel.application.ScanDateien;
 import ch.urinet.archiv.stapel.application.ScanStabilitaet;
 import ch.urinet.archiv.stapel.application.ScanVerzeichnisse;
 import io.cucumber.java.After;
+import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -25,6 +26,7 @@ import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceWriter;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
+import org.apache.sshd.common.signature.BuiltinSignatures;
 import org.apache.sshd.common.util.net.SshdSocketAddress;
 import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.server.SshServer;
@@ -32,6 +34,7 @@ import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -59,7 +62,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Schritte zum Scan-Eingang (Spec 09, Requirements 1.2 und 1.3; Aufgabe 27.3). Der Dienst {@code sftp} aus
+ * Schritte zum Scan-Eingang (Spec 09, Requirements 1.2 bis 1.5 und 1.7). Der Dienst {@code sftp} aus
  * {@code deploy/infomaniak/sftp} läuft in-process mit dem MINA-Client als Gegenstelle; Schlüssel und Dateien sind
  * synthetisch, liegen in einem Temp-Ordner und werden aufgeräumt.
  */
@@ -79,13 +82,21 @@ public class ScanEingangSchritte {
     private ScanWorkerTestSupport worker;
     private final Map<String, Path> hochgeladeneDateien = new LinkedHashMap<>();
     private final Map<String, String> hashes = new LinkedHashMap<>();
+    private boolean sshRsa;
+
+    @Before("@req-1.5")
+    public void sshRsaKonfigurieren() {
+        sshRsa = true;
+    }
 
     @Angenommen("der Scan-Eingang läuft mit den Benutzern «{word}» und «{word}»")
     public void eingangLaeuft(String erster, String zweiter) throws IOException, GeneralSecurityException {
         verzeichnis = Files.createTempDirectory("scan-eingang");
         StringBuilder zeilen = new StringBuilder();
         for (String benutzer : List.of(erster, zweiter)) {
-            KeyPair paar = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
+            KeyPair paar = sshRsa
+                    ? KeyUtils.generateKeyPair(KeyPairProvider.SSH_RSA, 2048)
+                    : KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
             schluessel.put(benutzer, paar);
             zeilen.append(benutzer).append(' ').append(PublicKeyEntry.toString(paar.getPublic())).append('\n');
         }
@@ -94,13 +105,21 @@ public class ScanEingangSchritte {
         try (OutputStream out = Files.newOutputStream(host)) {
             OpenSSHKeyPairResourceWriter.INSTANCE.writePrivateKey(
                     KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), "test", null, out);
+            if (sshRsa) {
+                OpenSSHKeyPairResourceWriter.INSTANCE.writePrivateKey(
+                        KeyUtils.generateKeyPair(KeyPairProvider.SSH_RSA, 2048), "test", null, out);
+            }
         }
-        Konfiguration konfiguration = new Konfiguration(2222, verzeichnis.resolve("eingang"), host, datei, List.of());
+        Konfiguration konfiguration = new Konfiguration(2222, verzeichnis.resolve("eingang"), host, datei,
+                sshRsa ? List.of("ssh-rsa") : List.of());
         server = ScanServer.bauen(konfiguration, new JsonLog(log::add)).server();
         server.setPort(0);
         server.start();
         client = SshClient.setUpDefaultClient();
         client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+        if (sshRsa) {
+            client.setSignatureFactories(List.of(BuiltinSignatures.rsa));
+        }
         client.start();
     }
 
@@ -218,7 +237,7 @@ public class ScanEingangSchritte {
                     .map(SftpClient.DirEntry::getFilename).filter(n -> !n.equals(".") && !n.equals("..")).sorted()
                     .toList();
             assertThat(namen).containsExactly(ordner.split(",\\s*"));
-            assertThat(sftp.canonicalPath("/../..")).isEqualTo("/");
+            assertThatThrownBy(() -> sftp.canonicalPath("/../..")).isInstanceOf(IOException.class);
         }
         assertThat(session.getUsername()).isEqualTo(benutzer);
     }
@@ -256,6 +275,30 @@ public class ScanEingangSchritte {
         assertThat(logZeile("\"ereignis\":\"datei\"")).contains("\"dateiname\":\"" + name + "\"",
                 "\"unterordner\":\"" + ordner + "\"", "\"groesse\":" + INHALT.length)
                 .doesNotContain("synthetisch", verzeichnis.toString());
+    }
+
+    @Dann("kann «{word}» keine Dateien lesen, löschen, umbenennen oder ergänzen")
+    public void dateienNichtLesenOderVeraendern(String benutzer) throws IOException {
+        assertThat(session.getUsername()).isEqualTo(benutzer);
+        Files.writeString(verzeichnis.resolve("eingang/scan-vhf-gsk/stapel/fremd.pdf"), "synthetisch");
+        try (SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
+            List<org.assertj.core.api.ThrowableAssert.ThrowingCallable> aktionen = List.of(
+                    () -> lesen(sftp, "/stapel/eigen.pdf"),
+                    () -> lesen(sftp, "/../scan-vhf-gsk/stapel/fremd.pdf"),
+                    () -> sftp.remove("/stapel/eigen.pdf"),
+                    () -> sftp.rename("/stapel/eigen.pdf", "/stapel/neu.pdf"),
+                    () -> sftp.mkdir("/stapel/neu"),
+                    () -> sftp.link("/stapel/link.pdf", "/stapel/eigen.pdf", true),
+                    () -> sftp.write("/stapel/eigen.pdf"));
+            for (var aktion : aktionen) {
+                assertThatThrownBy(aktion).isInstanceOf(IOException.class);
+            }
+        }
+    }
+
+    @Dann("das Log des Scan-Eingangs nennt eine RSA-Signatur")
+    public void logRsaSignatur() throws InterruptedException {
+        assertThat(logZeile("\"ergebnis\":\"angenommen\"")).contains("\"schluesseltyp\":\"ssh-rsa\"");
     }
 
     @Dann("liegt im Eingang von «{word}» keine Datei")
@@ -453,6 +496,12 @@ public class ScanEingangSchritte {
             Thread.sleep(20);
         }
         throw new AssertionError("Keine Log-Zeile mit " + enthaelt);
+    }
+
+    private static void lesen(SftpClient sftp, String pfad) throws IOException {
+        try (InputStream input = sftp.read(pfad)) {
+            input.read();
+        }
     }
 
     /** Öffnen scheitert oder der Kanal schliesst, ohne etwas auszuführen. */

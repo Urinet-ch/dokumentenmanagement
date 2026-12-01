@@ -43,6 +43,33 @@ Funktionalität: Lebenszyklus des Stapel-Originals
     Und ist der Eingang von Stapel «S» leer
 
   @req-5.4
+  Szenario: Eine spätere Aufbewahrungsfrist verlängert die Sperre des Stapel-Originals
+    Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
+    Und zum Stapel «S» gehört das archivierte Dokument «A» mit gesetzlicher Pflicht bis «31.12.2037»
+    Wenn der Abschluss für den Stapel «S» läuft
+    Und die Sperre des Stapel-Originals von «S» ist gemerkt
+    Und die Aufbewahrung des archivierten Dokuments «A» bis «2038-12-31» verlängert wird
+    Dann ist die Sperre des Stapel-Originals von «S» verlängert und bis «2038-12-31» nachgeführt
+
+  @req-5.4
+  Szenario: Eine frühere Aufbewahrungsfrist verkürzt die Sperre des Stapel-Originals nicht
+    Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
+    Und zum Stapel «S» gehört das archivierte Dokument «A» mit gesetzlicher Pflicht bis «31.12.2037»
+    Wenn der Abschluss für den Stapel «S» läuft
+    Und die Sperre des Stapel-Originals von «S» ist gemerkt
+    Und eine frühere Aufbewahrung bis «2036-12-31» für das archivierte Dokument «A» nachgeführt wird
+    Dann ist die Sperre des Stapel-Originals von «S» unverändert und die Vorgabe bleibt «2037-12-31»
+
+  @req-5.4
+  Szenario: Eine neu entstehende gesetzliche Pflicht setzt die Sperre des Stapel-Originals
+    Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
+    Und zum Stapel «S» gehört das archivierte Dokument «A» ohne gesetzliche Pflicht
+    Wenn der Abschluss für den Stapel «S» läuft
+    Und liegt das Original von «S» mit derselben Prüfsumme unter archiv/, ohne Sperre
+    Und die gesetzliche Pflicht des archivierten Dokuments «A» bis «2037-12-31» neu entsteht
+    Dann ist das Stapel-Original von «S» gesperrt und die Vorgabe bis «2037-12-31» nachgeführt
+
+  @req-5.4
   Szenario: Ein zweiter Abschluss desselben Stapels ändert nichts
     Angenommen im Mandanten «urinet» liegt der getrennte Stapel «S»
     Und zum Stapel «S» gehört das archivierte Dokument «A» mit gesetzlicher Pflicht bis «31.12.2037»
