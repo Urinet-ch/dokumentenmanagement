@@ -71,7 +71,8 @@ public class JpaStapelAnalyseSpeicher implements StapelAnalyseSpeicher {
         }
         int aktualisiert = em.createNativeQuery("""
                 update stapel set status = 'ANALYSIERT', seiten = :seiten, inhalt = :inhalt, leer = :leer,
-                  trenn = :trenn, ordner = :ordner where id = :id and status in ('EMPFANGEN', 'ANGEHALTEN')
+                  trenn = :trenn, ordner = :ordner where id = :id
+                  and status in ('EMPFANGEN', 'ANGEHALTEN', 'ANALYSIERT')
                 """).setParameter("seiten", seiten.size()).setParameter("inhalt", inhalt)
                 .setParameter("leer", leer).setParameter("trenn", trenn).setParameter("ordner", ordner)
                 .setParameter("id", id).executeUpdate();
