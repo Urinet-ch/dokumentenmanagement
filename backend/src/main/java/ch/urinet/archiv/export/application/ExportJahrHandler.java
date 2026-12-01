@@ -48,17 +48,20 @@ public class ExportJahrHandler implements AuftragHandler {
     private final AblagePort ablage;
     private final MandantEinstellungen einstellungen;
     private final ExportBenachrichtigung benachrichtigung;
+    private final ExportVollstaendigkeit vollstaendigkeit;
     private final Stufe stufe;
 
     @Inject
     public ExportJahrHandler(ExportSpeichern speichern, ExportBelege belege, AblagePort ablage,
                              MandantEinstellungen einstellungen, ExportBenachrichtigung benachrichtigung,
+                             ExportVollstaendigkeit vollstaendigkeit,
                              @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
         this.speichern = speichern;
         this.belege = belege;
         this.ablage = ablage;
         this.einstellungen = einstellungen;
         this.benachrichtigung = benachrichtigung;
+        this.vollstaendigkeit = vollstaendigkeit;
         this.stufe = Stufe.aus(stufe);
     }
 
@@ -95,7 +98,7 @@ public class ExportJahrHandler implements AuftragHandler {
         ExportSchreiber.Ergebnis ergebnis;
         AbgelegteDatei zip;
         try (Exportziel ziel = ablage.exportSchreiben(mandant, id)) {
-            ergebnis = schreiber.schreiben(jahr, ziel.strom());
+            ergebnis = schreiber.schreiben(jahr, ziel.strom(), vollstaendigkeit.erstellen(mandant, export));
             zip = ziel.abschliessen();
         }
         if (!speichern.fertig(auftrag, export, zip, ergebnis.belege())) {

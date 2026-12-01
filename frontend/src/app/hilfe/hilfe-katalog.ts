@@ -223,6 +223,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/quellen'],
   },
   {
+    anker: 'vollstaendigkeit',
+    titel: TEXTE.hilfe.abschnitte['vollstaendigkeit'],
+    datei: '/anleitung/vollstaendigkeit.md',
+    bedingung: { eine: ['VOLLSTAENDIGKEIT'] },
+    pfade: ['/vollstaendigkeit'],
+  },
+  {
     anker: 'jahresexport',
     titel: TEXTE.hilfe.abschnitte['jahresexport'],
     datei: '/anleitung/jahresexport.md',

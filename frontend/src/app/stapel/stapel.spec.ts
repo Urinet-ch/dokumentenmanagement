@@ -69,6 +69,26 @@ describe('Stapel', () => {
     expect(element.querySelector('[data-test=als-ein-dokument]')).toBeNull();
   });
 
+  it('lädt Protokoll und Vorschau neu, wenn sich die Stapel-ID ändert', async () => {
+    await detailLaden();
+
+    fixture.componentRef.setInput('id', 'stapel-2');
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/stapel').flush([]);
+    http.expectOne('/api/v1/stapel/stapel-2').flush({
+      stapel: { id: 'stapel-2', status: 'ANGEHALTEN', seiten: 1, dokumente: 1 },
+      seiten: [{ nummer: 1, typ: 'INHALT', knappLeer: false }],
+      meldungen: [],
+      dokumente: [{ id: 'dokument-2', von: 1, bis: 1 }],
+    });
+    http.expectOne('/api/v1/stapel/stapel-2/seiten/1/vorschau').flush(new Blob(['neues bild']));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.dokumente')?.textContent).toContain('dokument-2');
+  });
+
   it('stellt die A26-Aktionen dem Inhaber für angehaltene Stapel bereit', async () => {
     rolle = 'inhaber';
     await detailLaden();

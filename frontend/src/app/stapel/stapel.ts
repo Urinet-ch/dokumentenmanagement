@@ -3,8 +3,10 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  OnChanges,
   OnDestroy,
   OnInit,
+  SimpleChanges,
   computed,
   inject,
   input,
@@ -35,7 +37,7 @@ type VorschauLadezustand = 'laedt' | 'ok' | 'fehler' | 'leer';
   styleUrl: './stapel.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class Stapel implements OnInit, OnDestroy {
+export class Stapel implements OnChanges, OnDestroy, OnInit {
   private readonly api = inject(StapelService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly destroyRef = inject(DestroyRef);
@@ -59,12 +61,20 @@ export class Stapel implements OnInit, OnDestroy {
   protected readonly seiten = computed(() => this.protokoll()?.seiten ?? []);
   protected readonly dokumente = computed(() => this.protokoll()?.dokumente ?? []);
   private vorschauAnfrage = 0;
+  private protokollAnfrage = 0;
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['id'] && !changes['id'].firstChange) {
+      this.laden();
+    }
+  }
 
   ngOnInit(): void {
     this.laden();
   }
 
   ngOnDestroy(): void {
+    this.protokollAnfrage++;
     this.vorschauAnfrage++;
     this.vorschauZuruecksetzen();
   }
@@ -72,12 +82,14 @@ export class Stapel implements OnInit, OnDestroy {
   protected laden(): void {
     this.ladenListe();
     const id = this.id();
+    const anfrage = ++this.protokollAnfrage;
+    this.vorschauAnfrage++;
     this.protokoll.set(null);
     this.protokollFehler.set(null);
     this.vorschauStatus.set('leer');
     this.vorschauZuruecksetzen();
     if (id) {
-      this.ladenProtokoll(id);
+      this.ladenProtokoll(id, anfrage);
     } else {
       this.protokollLaedt.set(false);
     }
@@ -180,13 +192,14 @@ export class Stapel implements OnInit, OnDestroy {
       });
   }
 
-  private ladenProtokoll(id: string): void {
+  private ladenProtokoll(id: string, anfrage: number): void {
     this.protokollLaedt.set(true);
     this.api
       .apiV1StapelIdGet(id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (protokoll) => {
+          if (anfrage !== this.protokollAnfrage) return;
           this.protokoll.set(protokoll);
           this.protokollLaedt.set(false);
           if ((protokoll.seiten?.length ?? 0) > 0) {
@@ -194,6 +207,7 @@ export class Stapel implements OnInit, OnDestroy {
           }
         },
         error: (fehler: unknown) => {
+          if (anfrage !== this.protokollAnfrage) return;
           this.protokollFehler.set(httpFehlerMeldung(fehler));
           this.protokollLaedt.set(false);
         },

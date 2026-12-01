@@ -331,8 +331,10 @@ public class JdbcAuftragSchlange implements AuftragSchlange {
     @Override
     public boolean offenMit(MandantCode mandant, AuftragTyp typ, String schluessel, String wert) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement abfrage =
-                verbindung.prepareStatement("select 1 from public.auftrag where status = 'OFFEN' and mandant = ? "
-                        + "and typ = ? and nutzlast ->> ? = ? limit 1")) {
+                verbindung.prepareStatement("""
+                        select 1 from public.auftrag where status in ('OFFEN', 'LAEUFT') and mandant = ?
+                          and typ = ? and nutzlast ->> ? = ? limit 1
+                        """)) {
             abfrage.setString(1, mandant.wert());
             abfrage.setString(2, typ.wert());
             abfrage.setString(3, schluessel);

@@ -115,6 +115,53 @@ public class StapelWebSchritte {
                 .post("/api/v1/stapel/" + stapel + "/als-ein-dokument");
     }
 
+    @Angenommen("für den angehaltenen Stapel läuft bereits der Auftrag «{word}»")
+    public void laufenderStapelAuftrag(String aktion) throws SQLException {
+        assertThat(stapelStatus(URINET, urinetStapel)).isEqualTo("ANGEHALTEN");
+        String nutzlast = switch (aktion) {
+            case "NEU_ANALYSIEREN" -> "{\"stapelId\":\"" + urinetStapel + "\",\"neuAnalysieren\":true}";
+            case "ALS_EIN_DOKUMENT" -> "{\"stapelId\":\"" + urinetStapel + "\",\"alsEinDokument\":true}";
+            default -> throw new IllegalArgumentException("Unbekannte Stapelaktion");
+        };
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("""
+                     insert into public.auftrag (mandant, typ, nutzlast, status, versuche, gestartet, lebenszeichen)
+                     values ('urinet', 'STAPEL_TRENNEN', cast(? as jsonb), 'LAEUFT', 1, now(), now())
+                     """)) {
+            befehl.setString(1, nutzlast);
+            befehl.executeUpdate();
+        }
+    }
+
+    @Wenn("«{word}» fordert den Auftrag «{word}» für den Stapel erneut an")
+    public void stapelAuftragErneutAnfordern(String benutzer, String aktion) {
+        String pfad = switch (aktion) {
+            case "NEU_ANALYSIEREN" -> "neu-analysieren";
+            case "ALS_EIN_DOKUMENT" -> "als-ein-dokument";
+            default -> throw new IllegalArgumentException("Unbekannte Stapelaktion");
+        };
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .post("/api/v1/stapel/" + urinetStapel + "/" + pfad);
+    }
+
+    @Dann("bleibt genau ein laufender Stapelauftrag für den angehaltenen Stapel bestehen")
+    public void genauEinLaufenderAuftragBleibt() throws SQLException {
+        antwort.then().statusCode(409);
+        assertThat(stapelStatus(URINET, urinetStapel)).isEqualTo("ANGEHALTEN");
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("""
+                     select count(*) from public.auftrag
+                     where typ = 'STAPEL_TRENNEN' and mandant = 'urinet' and status = 'LAEUFT'
+                       and nutzlast ->> 'stapelId' = ?
+                     """)) {
+            abfrage.setString(1, urinetStapel.toString());
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getInt(1)).isEqualTo(1);
+            }
+        }
+    }
+
     @After
     public void testdatenEntfernen() throws SQLException {
         if (!testmandantenBereit) {
@@ -164,6 +211,18 @@ public class StapelWebSchritte {
             befehl.setBigDecimal(4, knappLeer ? new java.math.BigDecimal("0.000000000001") : java.math.BigDecimal.ZERO);
             befehl.setBoolean(5, knappLeer);
             befehl.executeUpdate();
+        }
+    }
+
+    private String stapelStatus(MandantCode mandant, UUID id) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select status from %s.stapel where id = ?".formatted(mandant.schema()))) {
+            abfrage.setObject(1, id);
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getString(1);
+            }
         }
     }
 

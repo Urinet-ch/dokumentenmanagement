@@ -7,11 +7,12 @@ import java.util.UUID;
 
 /**
  * Eine archivierte Datei im Manifest (Req 15.1): Dokument, Variante ({@code original}, {@code arbeitsfassung},
- * {@code pdfa}), Nummer, SHA-256 und als Zusatz die S3-Versions-ID.
+ * {@code pdfa}), Nummer, SHA-256 und als Zusatz die S3-Versions-ID. Ein archiviertes Stapel-Original (Spec 09, Req 5.6)
+ * steht mit der Stapel-ID im Feld {@code dokument}, Variante {@code stapel} und Nummer 1.
  */
 public record ManifestEintrag(UUID dokument, String variante, int nr, String sha256, String s3Version) {
 
-    public static final Set<String> VARIANTEN = Set.of("original", "arbeitsfassung", "pdfa");
+    public static final Set<String> VARIANTEN = Set.of("original", "arbeitsfassung", "pdfa", "stapel");
 
     /** Feste Reihenfolge im Manifest: Dokument, Variante, Nummer. */
     public static final Comparator<ManifestEintrag> REIHENFOLGE = Comparator

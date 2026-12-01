@@ -2,8 +2,9 @@ package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.dokument.application.DokumentErfassen;
 import ch.urinet.archiv.dokument.application.UploadAnfrage;
+import ch.urinet.archiv.dokument.application.UploadGrenzen;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
-import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.StapelRundlaufPdf;
 import ch.urinet.archiv.stapel.adapter.out.pdf.PdfBoxSeitenAnalyse;
@@ -13,6 +14,7 @@ import ch.urinet.archiv.stapel.domain.StapelTrenner;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
+import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.cucumber.java.After;
@@ -21,8 +23,10 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import jakarta.transaction.TransactionManager;
 
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.Files;
@@ -34,12 +38,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.time.Duration;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 public class StapelTrennungSchritte {
     private static final UUID STAPEL_ID = UUID.fromString("93cb042d-93b0-4b6c-9b67-a0d0489434f7");
+    private static final long MAX_AUSZUG_GROESSE = 50L * 1024 * 1024;
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final List<UploadAnfrage> uploads = new ArrayList<>();
 
@@ -47,10 +53,12 @@ public class StapelTrennungSchritte {
     private Path original;
     private StapelSpeicher speicher;
     private UUID abschlussId;
+    private int abschlussAuftraege;
     private boolean grenzeExaktZulaessig;
     private boolean grenzePlusByteAngehalten;
     private StapelTrenner.Ergebnis leerseitenErgebnis;
     private int fehlerBeiErfassung;
+    private int abgelehntBeiErfassung;
     private Exception auftragFehler;
 
     @Angenommen("ein synthetischer Stapel ist analysiert")
@@ -73,6 +81,19 @@ public class StapelTrennungSchritte {
         } catch (Exception e) {
             auftragFehler = e;
         }
+    }
+
+    public void alsEinDokumentAuftragAusfuehren() throws Exception {
+        Auftrag auftrag = new Auftrag(1, new MandantCode("urinet"), StapelAuftragstypen.TRENNEN,
+                new Nutzlast(Map.of("stapelId", STAPEL_ID, "alsEinDokument", true)), 0);
+        handler(speicher, new ErfassungStub(), new PdfBoxStapelPdfAuszug()).ausfuehren(auftrag);
+    }
+
+    public void alleOriginalseitenSindEinDokument() {
+        assertThat(speicher.zuordnungen).extracting(StapelTrennungSpeicher.Zuordnung::seiten)
+                .containsExactly(List.of(1, 2, 3, 4, 5, 6, 7));
+        assertThat(speicher.ergebnis.bilanz().gesamt()).isEqualTo(7);
+        assertThat(speicher.stapel.status()).isEqualTo("GETRENNT");
     }
 
     @Dann("werden Dokumente quellengetreu ohne Dateinamen erfasst und der Stapel samt Seitenprotokoll getrennt")
@@ -106,6 +127,7 @@ public class StapelTrennungSchritte {
         assertThat(speicher.stapel.seiten().get(6).tintenanteil()).isPositive();
         assertThat(speicher.stapel.seiten().get(6).knappLeer()).isTrue();
         assertThat(abschlussId).isEqualTo(STAPEL_ID);
+        assertThat(abschlussAuftraege).isEqualTo(1);
 
         try (PDDocument pdf = Loader.loadPDF(original.toFile())) {
             assertThat(pdf.getNumberOfPages()).isEqualTo(7);
@@ -128,6 +150,38 @@ public class StapelTrennungSchritte {
         fehlerBeiErfassung = 2;
     }
 
+    @Angenommen("der zweite Auszug wird bei der Erfassung abgelehnt")
+    public void zweiterAuszugAbgelehnt() {
+        abgelehntBeiErfassung = 2;
+    }
+
+    @Dann("wird der Stapel mit der Seite des abgelehnten Auszugs angehalten und der Auftrag endet ohne Fehler")
+    public void ablehnungPruefen() {
+        assertThat(auftragFehler).isNull();
+        assertThat(speicher.stapel.status()).isEqualTo("ANGEHALTEN");
+        assertThat(speicher.meldungen).containsExactly(new StapelTrennungSpeicher.Meldung("AUSZUG_ABGELEHNT", 4));
+        assertThat(abschlussAuftraege).isZero();
+    }
+
+    @Angenommen("die Seitenanalyse lässt eine Originalseite aus")
+    public void analyseLaesstOriginalseiteAus() {
+        List<AnalysierteSeite> seiten = speicher.stapel.seiten().subList(0, speicher.stapel.seiten().size() - 1);
+        speicher.stapel = new StapelTrennungSpeicher.Stapel(speicher.stapel.id(), speicher.stapel.profil(),
+                speicher.stapel.status(), speicher.stapel.schluessel(), speicher.stapel.version(),
+                speicher.stapel.sha256(), speicher.stapel.groesse(), seiten);
+    }
+
+    @Dann("wird die Trennung wegen der fehlenden Analyse-Seite angehalten")
+    public void fehlendeAnalyseSeitePruefen() {
+        assertThat(speicher.stapel.status()).isEqualTo("ANGEHALTEN");
+        assertThat(uploads).isEmpty();
+        assertThat(speicher.meldungen).singleElement().satisfies(meldung -> {
+            assertThat(meldung.code()).isEqualTo("SEITENBILANZ_UNGUELTIG");
+            assertThat(meldung.seite()).isNull();
+        });
+        assertThat(abschlussAuftraege).isZero();
+    }
+
     @Dann("bleibt der Stapel ungetrennt und der Auftrag schlägt fehl")
     public void trennungsfehlerPruefen() {
         assertThat(auftragFehler).isInstanceOf(IllegalStateException.class);
@@ -136,13 +190,17 @@ public class StapelTrennungSchritte {
         assertThat(speicher.ergebnis).isNull();
         assertThat(speicher.zuordnungen).isEmpty();
         assertThat(abschlussId).isNull();
+        assertThat(abschlussAuftraege).isZero();
     }
 
     @Angenommen("ein PDF-Auszug ist genau 50 MiB gross")
     public void auszugGrenzeVorbereiten() throws Exception {
         arbeitsverzeichnis = Files.createTempDirectory("stapel-auszug-grenze-");
         original = arbeitsverzeichnis.resolve("original.pdf");
-        Files.write(original, StapelRundlaufPdf.erzeugen());
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            pdf.save(original.toFile());
+        }
     }
 
     @Wenn("die Auszugsgrenze geprüft wird")
@@ -151,14 +209,14 @@ public class StapelTrennungSchritte {
                 new java.math.BigDecimal("0.02")));
         StapelSpeicher exakt = new StapelSpeicher(stapelDaten(UUID.randomUUID(), eineSeite));
         StapelDokumentErzeuger exaktHandler = handler(exakt, new ErfassungStub(),
-                (quelle, seiten, ziel) -> dateiMitGroesse(ziel, StapelDokumentErzeuger.MAX_AUSZUG_GROESSE));
+                (quelle, seiten, ziel) -> dateiMitGroesse(ziel, MAX_AUSZUG_GROESSE));
         exaktHandler.ausfuehren(auftrag(exakt.stapel.id()));
         grenzeExaktZulaessig = "GETRENNT".equals(exakt.stapel.status());
 
         int uploadsVorUebergrenze = uploads.size();
         StapelSpeicher zuGross = new StapelSpeicher(stapelDaten(UUID.randomUUID(), eineSeite));
         StapelDokumentErzeuger zuGrossHandler = handler(zuGross, new ErfassungStub(),
-                (quelle, seiten, ziel) -> dateiMitGroesse(ziel, StapelDokumentErzeuger.MAX_AUSZUG_GROESSE + 1));
+                (quelle, seiten, ziel) -> dateiMitGroesse(ziel, MAX_AUSZUG_GROESSE + 1));
         zuGrossHandler.ausfuehren(auftrag(zuGross.stapel.id()));
         grenzePlusByteAngehalten = "ANGEHALTEN".equals(zuGross.stapel.status())
                 && uploads.size() == uploadsVorUebergrenze;
@@ -222,6 +280,10 @@ public class StapelTrennungSchritte {
         }
 
         @Override
+        public void zeitgrenzenSetzen() {
+        }
+
+        @Override
         public void anhalten(UUID id, Meldung meldung) {
             stapel = new Stapel(stapel.id(), stapel.profil(), "ANGEHALTEN", stapel.schluessel(), stapel.version(),
                     stapel.sha256(), stapel.groesse(), stapel.seiten());
@@ -257,18 +319,34 @@ public class StapelTrennungSchritte {
             }
         };
         StapelOriginalPort originalPort = (mandant, stapel, ziel) -> Files.copy(original, ziel);
-        SeitenAnalysePort seitenAnalyse = (pdf, schwelle) -> {
-            throw new UnsupportedOperationException();
+        StapelAbschlussAusloesen abschluss = new StapelAbschlussAusloesen(null, auftragService) {
+            @Override
+            public void stapelGetrennt(UUID id) {
+                assertThat(stapelSpeicher.stapel.status()).isEqualTo("GETRENNT");
+                abschlussId = id;
+                abschlussAuftraege++;
+            }
         };
+        TransactionManager transaktionen = (TransactionManager) Proxy.newProxyInstance(
+                TransactionManager.class.getClassLoader(), new Class<?>[]{TransactionManager.class},
+                (proxy, methode, argumente) -> {
+                    if ("setTransactionTimeout".equals(methode.getName())) {
+                        return null;
+                    }
+                    throw new UnsupportedOperationException(methode.getName());
+                });
+        StapelTrennungSpeichern speichern = new StapelTrennungSpeichern(
+                new StapelTrennungTransaktion(auftragService, stapelSpeicher, abschluss, dokumente),
+                transaktionen, Duration.ofSeconds(540), Duration.ofMinutes(15),
+                Duration.ofSeconds(30), Duration.ofSeconds(5));
         SeitenAnalyseSpeicher seitenSpeicher = (id, seiten) -> {
             throw new UnsupportedOperationException();
         };
-        KonfigurationLesen konfiguration = () -> {
-            throw new UnsupportedOperationException();
-        };
-        StapelAbschlussAusloesen abschluss = id -> abschlussId = id;
-        return new StapelDokumentErzeuger(auftragService, stapelSpeicher, originalPort, seitenAnalyse,
-                seitenSpeicher, konfiguration, pdfAuszug, abschluss, dokumente, arbeitsverzeichnis);
+        StapelPdfSeitenzahl seitenzahl = new PdfBoxStapelPdfAuszug();
+        return new StapelDokumentErzeuger(stapelSpeicher, originalPort, new PdfBoxSeitenAnalyse(), seitenSpeicher,
+                () -> {
+                    throw new UnsupportedOperationException();
+                }, seitenzahl, pdfAuszug, speichern, () -> MAX_AUSZUG_GROESSE, arbeitsverzeichnis);
     }
 
     private static void dateiMitGroesse(Path ziel, long groesse) throws IOException {
@@ -290,6 +368,9 @@ public class StapelTrennungSchritte {
         public List<UploadErgebnis> imKontextErfassen(UploadAnfrage anfrage) {
             if (++aufrufe == fehlerBeiErfassung) {
                 throw new IllegalStateException("Synthetischer Fehler der Dokumenterfassung");
+            }
+            if (aufrufe == abgelehntBeiErfassung) {
+                return List.of(new UploadErgebnis.Abgelehnt("datei", Fehlercode.DATEI_ZU_GROSS));
             }
             uploads.add(anfrage);
             return List.of(new UploadErgebnis.Angenommen("datei", UUID.nameUUIDFromBytes(

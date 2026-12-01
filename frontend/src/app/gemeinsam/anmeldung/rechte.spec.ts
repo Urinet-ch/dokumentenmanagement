@@ -86,6 +86,17 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
+  it('zeigt Vollständigkeit nur mit voller Berichtssicht und erlaubt Begründungen nur dem Inhaber', () => {
+    for (const rolle of ['inhaber', 'treuhaender', 'geschaeftsstelle'] as const) {
+      expect(darf(rolle, 'VOLLSTAENDIGKEIT')).toBe(true);
+    }
+    expect(darf('mitarbeiter', 'VOLLSTAENDIGKEIT')).toBe(false);
+    expect(darf('inhaber', 'A29')).toBe(true);
+    for (const rolle of ['mitarbeiter', 'treuhaender', 'geschaeftsstelle'] as const) {
+      expect(darf(rolle, 'A29')).toBe(false);
+    }
+  });
+
   it('erlaubt Wissensentwürfe Inhaber und Geschäftsstelle, ohne A19 zu erweitern', () => {
     expect(darf('inhaber', 'A17')).toBe(true);
     expect(darf('geschaeftsstelle', 'A17')).toBe(true);

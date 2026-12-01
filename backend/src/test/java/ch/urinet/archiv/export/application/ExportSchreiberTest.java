@@ -31,6 +31,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class ExportSchreiberTest {
 
     private static final Geschaeftsjahr JAHR = new Geschaeftsjahr(2026, MonthDay.of(12, 31));
+    private static final ExportVollstaendigkeit.Dateien BERICHT = new ExportVollstaendigkeit.Dateien(
+            out -> out.write("bericht-json".getBytes(StandardCharsets.UTF_8)),
+            out -> out.write("bericht-pdf".getBytes(StandardCharsets.UTF_8)));
 
     private final Map<String, byte[]> objekte = new LinkedHashMap<>();
     private final List<LocalDate[]> manifestAbfragen = new ArrayList<>();
@@ -115,14 +118,15 @@ class ExportSchreiberTest {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
 
         ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(alle, List.of(manifest)), quelle(), 2)
-                .schreiben(JAHR, aus);
+                .schreiben(JAHR, aus, BERICHT);
 
         // 4 Belege am 2026-02-01 mit Manifest, einer am 2027-02-03 ohne
         assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(5, 5, 1, 1));
         assertThat(manifestAufloesungen).containsExactly(manifestSchluessel + ":" + manifestSha256);
         Map<String, byte[]> zip = entpacken(aus.toByteArray());
-        assertThat(zip.keySet()).hasSize(8).contains("belege/2026-01-01_QUITTUNG_Q0_Partner.pdf",
-                "manifeste/2026-02-01.json", "belegliste.csv", "pruefsummen.sha256");
+        assertThat(zip.keySet()).hasSize(10).contains("belege/2026-01-01_QUITTUNG_Q0_Partner.pdf",
+                "manifeste/2026-02-01.json", "belegliste.csv", "pruefsummen.sha256",
+                "vollstaendigkeit.json", "vollstaendigkeit.pdf");
         assertThat(new String(zip.get("belege/2026-01-05_QUITTUNG_Q4_Partner.pdf"), StandardCharsets.UTF_8))
                 .isEqualTo("PDF 4");
         assertThat(manifestAbfragen).singleElement().satisfies(f -> {
@@ -133,8 +137,10 @@ class ExportSchreiberTest {
         String liste = new String(zip.get("belegliste.csv"), StandardCharsets.UTF_8);
         assertThat(liste.lines().count()).isEqualTo(6);
         String summen = new String(zip.get("pruefsummen.sha256"), StandardCharsets.US_ASCII);
-        assertThat(summen.lines().toList()).hasSize(7)
-                .contains(Pruefsumme.von(zip.get("belegliste.csv")) + "  belegliste.csv");
+        assertThat(summen.lines().toList()).hasSize(9)
+                .contains(Pruefsumme.von(zip.get("belegliste.csv")) + "  belegliste.csv",
+                        Pruefsumme.von(zip.get("vollstaendigkeit.json")) + "  vollstaendigkeit.json",
+                        Pruefsumme.von(zip.get("vollstaendigkeit.pdf")) + "  vollstaendigkeit.pdf");
     }
 
     /** Vor Beginn des Geschäftsjahres archiviert (GJ aus dem Belegdatum): Manifeste ab dem Archivierungstag. */
@@ -146,7 +152,7 @@ class ExportSchreiberTest {
                 null, List.of(datei("archiv/2025/" + id + "/pdfa.pdf", "frueh")));
 
         ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(beleg), List.of()), quelle(), 10)
-                .schreiben(JAHR, OutputStream.nullOutputStream());
+                .schreiben(JAHR, OutputStream.nullOutputStream(), BERICHT);
 
         assertThat(manifestAbfragen).singleElement().satisfies(f -> {
             assertThat(f[0]).isEqualTo(LocalDate.of(2025, 12, 20));
@@ -164,9 +170,19 @@ class ExportSchreiberTest {
         var beleg = new ExportBelege.Beleg(id, "QUITTUNG", null, Instant.parse("2026-05-01T08:00:00Z"), null, null,
                 null, null, null, null, List.of(falsch));
         assertThatThrownBy(() -> new ExportSchreiber(belege(List.of(beleg), List.of()), quelle(), 10)
-                .schreiben(JAHR, OutputStream.nullOutputStream()))
+                .schreiben(JAHR, OutputStream.nullOutputStream(), BERICHT))
                 .isInstanceOf(ExportSchreiber.PruefsummeWeichtAb.class).hasMessageContaining(id.toString())
                 .hasMessageNotContaining("anders");
+    }
+
+    @Test
+    void fehlerBeimBerichtBrichtDenExportAb() {
+        var fehler = new ExportVollstaendigkeit.Dateien(out -> {
+            throw new IOException("synthetischer Fehler");
+        }, out -> out.write(1));
+        assertThatThrownBy(() -> new ExportSchreiber(belege(List.of(), List.of()), quelle(), 10)
+                .schreiben(JAHR, OutputStream.nullOutputStream(), fehler))
+                .isInstanceOf(IOException.class).hasMessage("synthetischer Fehler");
     }
 
     @Test
@@ -178,7 +194,7 @@ class ExportSchreiberTest {
                         datei("archiv/2026/" + id + "/2-original.pdf", "zwei")));
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
 
-        new ExportSchreiber(belege(List.of(beleg), List.of()), quelle(), 10).schreiben(JAHR, aus);
+        new ExportSchreiber(belege(List.of(beleg), List.of()), quelle(), 10).schreiben(JAHR, aus, BERICHT);
 
         // 23:30 UTC am 31.12. ist in Zürich schon der 1.1.
         assertThat(entpacken(aus.toByteArray()).keySet()).contains(
@@ -202,7 +218,7 @@ class ExportSchreiberTest {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
 
         ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(haupt), List.of()), quelle(), 10)
-                .schreiben(JAHR, aus);
+                .schreiben(JAHR, aus, BERICHT);
 
         assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(1, 3, 0, 3));
         Map<String, byte[]> zip = entpacken(aus.toByteArray());
@@ -211,7 +227,7 @@ class ExportSchreiberTest {
                 "beilagen/" + hauptId + "/" + anhangId + ".pdf");
         assertThat(zip.keySet().stream().filter(p -> p.startsWith(ExportSchreiber.BELEGE))).hasSize(1);
         assertThat(new String(zip.get("belegliste.csv"), StandardCharsets.UTF_8).lines().toList()).hasSize(2);
-        assertThat(new String(zip.get("pruefsummen.sha256"), StandardCharsets.US_ASCII).lines().toList()).hasSize(4);
+        assertThat(new String(zip.get("pruefsummen.sha256"), StandardCharsets.US_ASCII).lines().toList()).hasSize(6);
         assertThat(manifestAbfragen).singleElement().satisfies(f -> {
             assertThat(f[0]).isEqualTo(LocalDate.of(2026, 1, 1));
             assertThat(f[1]).isEqualTo(LocalDate.of(2027, 2, 3));
@@ -228,7 +244,7 @@ class ExportSchreiberTest {
         ByteArrayOutputStream aus = new ByteArrayOutputStream();
 
         ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(nebenfassung), List.of()), quelle(), 1)
-                .schreiben(JAHR, aus);
+                .schreiben(JAHR, aus, BERICHT);
 
         assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(0, 1, 0, 1));
         Map<String, byte[]> zip = entpacken(aus.toByteArray());
@@ -244,7 +260,7 @@ class ExportSchreiberTest {
         Thread.currentThread().interrupt();
         try {
             assertThatThrownBy(() -> new ExportSchreiber(belege(List.of(beleg), List.of()), quelle(), 10)
-                    .schreiben(JAHR, OutputStream.nullOutputStream())).isInstanceOf(InterruptedException.class);
+                    .schreiben(JAHR, OutputStream.nullOutputStream(), BERICHT)).isInstanceOf(InterruptedException.class);
         } finally {
             Thread.interrupted();
         }

@@ -102,8 +102,9 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - Anmeldung nur `PublickeyAuthenticator` gegen die autorisierten Schlüssel je Benutzer aus der Secret-Datei `archiv_sftp_schluessel` (eine Zeile `scan-<mandant> <typ> <schlüssel>`); kein `PasswordAuthenticator`, kein Keyboard-Interactive. Host-Schlüssel aus `archiv_sftp_hostkey` (nur lesen, nie erzeugen).
 - Wurzel je Benutzer über `VirtualFileSystemFactory` auf `/srv/eingang/scan-<mandant>`; die Unterordner `stapel`, `einzeln`, `glas` legt der Dienst beim Start an, `fehler` schreibt nur der Worker.
 - Ein `SftpFileSystemAccessor` bzw. `SftpEventListener` lässt nur `open` zum Schreiben neuer Dateien, `write`, `close`, `stat`/`lstat` und, falls der Spike es verlangt, `rename` innerhalb desselben Unterordners zu; `remove`, `rmdir`, `mkdir`, `symlink`, `link`, `setstat` auf fremde Dateien und Lesen fremder Dateien werden mit `SSH_FX_PERMISSION_DENIED` abgelehnt (Requirement 1.4).
-- Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ältere Verfahren aus dem Spike (z. B. `ssh-rsa` mit SHA-1, `diffie-hellman-group14-sha1`) nur über eine ausdrückliche Liste im README und in der Konfiguration des Dienstes (Requirement 1.5).
-- Sperre je Quelladresse: nach 5 Fehlschlägen in 10 Minuten 1 Stunde gesperrt; höchstens 4 gleichzeitige Sitzungen, Leerlauf-Zeitgrenze 2 Minuten, höchstens eine Datei von 200 MB je Sitzung (Requirement 1.6). Hinter einem TCP-Eingang von Traefik sieht der Dienst nur Traefik als Quelle; dann trägt die IP-Freigabe von Traefik die Begrenzung (E10).
+- Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ausschliesslich das vom Spike benötigte `ssh-rsa` mit SHA-1 darf über die feste Positivliste im README und in der Konfiguration des Dienstes freigeschaltet werden (Requirement 1.5); andere alte oder unbekannte Namen brechen den Start ab.
+- Sperre je Quelladresse: nach 5 Fehlschlägen in 10 Minuten 1 Stunde gesperrt; höchstens 4 globale gleichzeitige SSH-Sitzungen, einschliesslich nicht angemeldeter Verbindungen, Leerlauf-Zeitgrenze 2 Minuten, höchstens eine Datei von 200 MB je Sitzung (Requirement 1.6). Die Sperre wird erst nach `Event.Authenticated` zurückgesetzt. Hinter einem TCP-Eingang von Traefik sieht der Dienst nur Traefik als Quelle; dann trägt die IP-Freigabe von Traefik die Begrenzung (E10).
+- Uploads erscheinen erst nach erfolgreichem SFTP-Handle-Schliessen. Ein Kanal- oder Sitzungsabbruch sowie ein Schreibfehler verwirft die Teildatei; die Veröffentlichung erzeugt atomar einen neuen Endnamen ohne eine bestehende Datei zu ersetzen.
 - Log als JSON auf stdout: Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und je Datei Zeit, Benutzer, Unterordner, Grösse, Dateiname des Geräts (Requirement 1.7, Auslegung: der Name stammt vom Profil des Scanners und trägt nach 0.3 keinen Inhalt; der Worker loggt nur die Stapel-ID).
 - Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `archiv_intern`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
 - Weg nach aussen (E10, entschieden von Fabian am 28.11.2026: Variante (a); die Traefik- und VPS-Seite im Infra-Repo macht Fabian in Aufgabe 28.4), Varianten: **(a)** TCP-Eingang `sftp` in Traefik im Infra-Repo (EntryPoint, Port in der Traefik-Compose, `ipAllowList` für `<heim-adresse>`, Router-Label `traefik.tcp.*` und neue Erlaubnis in `compose-policy.py`, ufw-Regel und Cloud-Firewall) – empfohlen, weil die App-Compose dann keinen Port veröffentlicht und die Prüfungen unverändert bleiben; **(b)** `ports:` im Dienst `sftp` – braucht Ausnahmen in `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und der Compose-Policy, und Docker umgeht ufw, nur die Cloud-Firewall filtert; **(c)** kein Eingang von aussen: Rückfall E6 (Scan per E-Mail an `<archiv-postfach>` oder Netzwerkordner auf dem Mac). Alles im Infra-Repo und in der Cloud-Firewall macht Fabian; kein Agent greift auf die VPS zu.
@@ -219,27 +220,99 @@ bilanz: inhalt + trenn + ordner + leer == n und jedes Dokument hat >= 1 Seite
 - Ein Trennblatt mit Art, die im Mandanten nicht aktiv ist: Art `null`, Meldung im Protokoll (3.4).
 
 Umsetzung 28.8: `StapelDokumentErzeuger` lädt die per Prüfsumme und Versions-ID festgehaltene Version des
-Stapel-Originals in das Arbeitsverzeichnis. Je Dokument entstehen die Originalseiten mit PDFBox `importPage`, ohne
-Rasterung; Auszüge über 50 MiB halten den Stapel vor einer Dokumenterfassung an. Erst nach Erstellung sämtlicher
-Auszüge werden sie über `DokumentErfassen.imKontextErfassen` mit Quelle `SCAN`, ohne Dateinamen und mit Art-Hinweis
-erfasst. Seitenbereiche, Seitenzuordnungen, Bilanz, `knapp_leer`-Meldungen und Status `GETRENNT` werden in derselben
-Transaktion festgehalten; ein Fehler rollt Dokumente und Upload-Objekte zurück. Der Hinweis enthält zusätzlich
-`ohneTrennblatt`, damit Seiten vor dem ersten Trennblatt entsprechend Requirement 3.6 gekennzeichnet sind.
+Stapel-Originals in das Arbeitsverzeichnis und liest daraus die Seitenzahl. Die Seitenbilanz wird gegen diese
+Originalseitenzahl geprüft, nicht gegen die Zahl der Analysezeilen; fehlt eine Analysezeile oder stimmt eine andere
+Bilanz nicht, wird der Stapel mit `SEITENBILANZ_UNGUELTIG` angehalten, bevor ein Dokument erfasst wird. Je Dokument
+entstehen die Originalseiten mit PDFBox `importPage`, ohne Rasterung; Auszüge über der konfigurierten Uploadgrenze
+halten den Stapel vor einer Dokumenterfassung an. Erst nach Erstellung sämtlicher Auszüge werden sie über
+`DokumentErfassen.imKontextErfassen` mit Quelle `SCAN`, ohne Dateinamen und mit Art-Hinweis erfasst. Der S3-Download
+und die Auszugserzeugung laufen ausserhalb der Transaktion. `StapelTrennungSpeichern` erfasst die Dokumente, speichert
+Seitenbereiche und -zuordnungen sowie Bilanz, `knapp_leer`-Meldungen und Status `GETRENNT` und reiht den
+`STAPEL_ABSCHLUSS` in einer Transaktion ein. Deren Zeitgrenze `archiv.stapel.trennung.transaktion-zeitgrenze`
+beträgt 540 Sekunden und liegt unter der
+Auftrags-Zeitgrenze von 15 Minuten; Anweisungen und Sperren sind zusätzlich auf 30 bzw. 5 Sekunden begrenzt. Ein
+Fehler rollt Dokumente, Upload-Objekte, Zuordnungen, Stapelstatus und Folgeauftrag gemeinsam zurück. Ein deterministisch
+abgelehnter Auszug führt nach dem Rollback direkt zu `ANGEHALTEN` mit `AUSZUG_ABGELEHNT`. Der Hinweis enthält
+zusätzlich `ohneTrennblatt`, damit Seiten vor dem ersten Trennblatt entsprechend Requirement 3.6 gekennzeichnet sind.
 
-Der Abschluss-Port `StapelAbschlussAusloesen.stapelGetrennt(UUID)` wird nach dem Speichern aufgerufen. PR #827
-(Aufgabe 28.9) ist beim Stand der Umsetzung noch offen; bis dessen Merge protokolliert der Default-Adapter, dass der
-Abschlussauftrag noch nicht registriert ist. Nach dem Merge wird dieser Adapter durch die Lebenszyklus-Implementierung
-ersetzt.
+Bei der Aktion «als ein Dokument übernehmen» werden sämtliche Originalseiten einschliesslich Trenn-, Ordner- und
+Leerseiten zu einem Dokument zusammengefasst; die Seitenbilanz wird weiterhin gegen die Seitenzahl des Originals
+geprüft.
 
 **`StapelDokumentErzeuger`** (Auftrag `STAPEL_TRENNEN`):
 - Je Dokument neues `PDDocument`, Seiten mit `importPage` aus dem Original (verlustfrei, keine neue Rasterung); ist ein Auszug grösser als 50 MB → Stapel `ANGEHALTEN` (3.8).
-- Erfassung über `DokumentErfassen.imKontextErfassen` mit `Erfasser(scan-<mandant>, quelle SCAN)`, ohne Dateinamen (2.5), Hinweis `{profil, artVorbelegt, ordner, stapel, seiten}`; die vorbelegte Art geht wie ein Art-Vorschlag des Uploads (Feld `art`) an den Erfassungsweg, nicht in den Prompt. Spalten `stapel_id`, `stapel_von`, `stapel_bis` am Dokument.
-- Ein Auftrag je Stapel; bricht er ab, rollt er die Dokumente dieses Stapels zurück (Transaktion plus Aufräumen der `eingang/`-Objekte) und wiederholt nach `Wiederholung` (3 Versuche), danach `ANGEHALTEN` mit Meldung.
+- Ermittelt die Seitenzahl aus dem Original-PDF nach dem Kopieren; `StapelTrenner` vergleicht die Analyse damit. Die Originaldatei bleibt für Auszüge und Analyse unverändert.
+- Erstellt alle Auszüge ausserhalb einer Transaktion. `StapelTrennungSpeichern` erfasst sie danach über `DokumentErfassen.imKontextErfassen` mit `Erfasser(scan-<mandant>, quelle SCAN)`, ohne Dateinamen (2.5), Hinweis `{profil, artVorbelegt, ordner, stapel, seiten}`; die vorbelegte Art geht wie ein Art-Vorschlag des Uploads (Feld `art`) an den Erfassungsweg, nicht in den Prompt. Spalten `stapel_id`, `stapel_von`, `stapel_bis` am Dokument.
+- Erfassung, Seitenzuordnung, `GETRENNT` und das Einreihen des Abschlussauftrags geschehen in einer Transaktion (540 s, unter der Auftragsgrenze 15 min). Der Stapel und Auftrag werden erst unmittelbar vor den Schreibvorgängen gesperrt; Abbruch rollt Dokumentzeilen und `eingang/`-Objekte zurück. Fehler beim Erstellen oder Ablehnen eines Auszugs verhindern jede Erfassung; ein deterministisch abgelehnter Auszug hält den Stapel sofort mit Seite an. Nach drei wiederholbaren Fehlversuchen wird nur ein weiterhin `ANALYSIERT`er Stapel angehalten.
 - Sichtbarkeit: Der Erfasser ist das technische Konto `scan-<mandant>`; unbestätigte Dokumente sehen damit nach Spec 01, 2.21 nur Rollen mit A7.
 
 **`StapelAbschluss`** (hört auf die Statuswechsel `ARCHIVIERT` und `VERWORFEN` der Dokumente, Auftrag `STAPEL_ABSCHLUSS`):
 - Alle entschieden und mindestens eines archiviert: Kopie nach `archiv/<jahr>/stapel/<stapelId>.pdf` über `AblagePort` (wie `S3Ablage.copyObject`), Prüfsummenvergleich, Sperre GOVERNANCE nur wenn ein archiviertes Dokument eine Art mit `gesetzliche_pflicht` hat, bis zum spätesten `aufbewahren_bis` dieser Dokumente; Löschen in `eingang/`, Status `ABGESCHLOSSEN`. Das Manifest nimmt das Objekt auf (`JdbcManifestDaten.eintraege()` erweitert um archivierte Stapel), der Prüflauf prüft es mit (5.6).
 - Alle verworfen: Original löschen, Protokoll mit Prüfsumme, Status `VERWORFEN`.
+
+Umsetzung (Aufgabe 28.9, 30.11.2026):
+- `StapelEntscheid` (Domain, reine Funktion): offen, solange ein Dokument weder `ARCHIVIERT` noch `VERWORFEN` ist oder
+  der Stapel kein Dokument hat (dann wird nichts gelöscht, weil 5.5 «alle Dokumente verworfen» verlangt); archivieren
+  mit Sperre nur bei gesetzlicher Pflicht bis zum spätesten `aufbewahren_bis` dieser Dokumente (eines unbefristet: das
+  Original auch); verwerfen, wenn alle verworfen sind. Unbekannte Art gilt wie beim Archivieren der Dokumente als Pflicht.
+- `StapelAbschluss` (Handler `STAPEL_ABSCHLUSS`, Zeitgrenze `archiv.auftrag.zeitgrenze.STAPEL_ABSCHLUSS` 10 min) entscheidet
+  nur Stapel in `GETRENNT`. Reihenfolge wie bei `ARCHIVIEREN`: Schlüssel `archiv/<jahr>/stapel/<stapelId>.pdf` vormerken
+  (`stapel.archiv_schluessel`), über `AblagePort.archivierenStapel` kopieren, SHA-256 vergleichen und sperren (dieselbe
+  Kopier-, Übernahme- und Sperrlogik wie `archivieren`, im S3-Adapter gemeinsam genutzt), danach Versions-ID,
+  `sperre_bis`, Vorgabe (`gesetzliche_pflicht`, `aufbewahren_bis`), Status `ABGESCHLOSSEN` und `abgeschlossen` in einer
+  Transaktion mit gesichertem Anspruch festhalten, erst dann `eingang/stapel/` löschen. Bei «alle verworfen» zuerst
+  Status `VERWORFEN` mit Meldung samt Prüfsumme im Stapelprotokoll (`stapel.meldungen`), dann löschen. `<jahr>` ist das
+  Jahr von `empfangen` in Europe/Zurich. Eine abweichende Prüfsumme oder nicht gesetzte Sperre bricht ab und wird nach
+  der Auftragsregel wiederholt; nach dem letzten Versuch steht eine Meldung mit Fehler-ID im Stapelprotokoll, der Stapel
+  bleibt `GETRENNT` und das Original unter `eingang/`.
+- Idempotent und serialisiert: Ein Stapel in `ABGESCHLOSSEN` oder `VERWORFEN` räumt nur `eingang/stapel/` auf; ein neuer
+  Versuch übernimmt eine korrekte Kopie unter `archiv/`. Läufe desselben Stapels serialisiert dieselbe
+  sitzungsgebundene Sperre wie beim Archivieren der Dokumente (mit der Stapel-ID).
+- Auslösung (`StapelAbschlussAusloesen`, immer in der Transaktion des Statuswechsels, ohne Entdoppeln, weil ein
+  laufender Auftrag die Dokumente vor diesem Commit gelesen haben kann): `ArchivierungSpeichern.festhalten` und
+  `DokumentVerwerfen` für Dokumente mit `stapel_id`; `stapelGetrennt` ist der Aufrufpunkt für 28.8 (Status `GETRENNT`)
+  und 28.10 («als ein Dokument übernehmen»).
+- Übernahme der Implementierung aus #827: `StapelAbschlussAusloesen` ist die konkrete `@ApplicationScoped`-Klasse mit
+  `@Transactional(MANDATORY)`. Ein separates Interface und ein Noop-Adapter werden nicht verwendet; die
+  `STAPEL_TRENNEN`-Transaktion ruft die Klasse nach dem Speichern von `GETRENNT` auf.
+- Manifest und Prüflauf (5.6): `JdbcManifestDaten.eintraege()` nimmt Stapel in `ABGESCHLOSSEN` mit `abgeschlossen` im
+  Fenster als Eintrag `{"dokument": <stapelId>, "variante": "stapel", "nr": 1, …}` auf, `fristen()` ihr
+  `aufbewahren_bis`. Der Prüflauf liest sie über `DokumentPrueflaufPort.archivierte` in derselben ID-Reihenfolge wie
+  Dokumente und meldet Abweichungen mit der Stapel-ID; eine vorgemerkte, noch nicht festgehaltene Kopie
+  (`DokumentPrueflaufPort.inArchivierung`) gilt nicht als fremde Version.
+- Überwachung (Nachbesserung Review #827): Ein Stapel in `GETRENNT`, dessen Dokumente alle entschieden sind und dessen
+  letzter Entscheid länger als `archiv.ueberwachung.grenze` zurückliegt, ist ein Befund `STAPEL_ABSCHLUSS_OFFEN` der
+  bestehenden Überwachung (Quelle `DOKUMENT`, Gegenstand die Stapel-ID, eine Mail je Befund an den Inhaber), analog zu
+  `ARCHIVIERUNG_FEHLER` (Spec 01, Req 6.4). Die Meldung nach dem letzten Fehlversuch steht nur im Stapelprotokoll,
+  solange der Stapel `GETRENNT` ist.
+- Wiederherstellung (Nachbesserung Review #827): `JdbcWiederherstellungsReferenz` schreibt auch `stapel.archiv_version`
+  (über `archiv_schluessel`) und `stapel.s3_version` (über `s3_schluessel`) auf die neuen Versions-IDs um; Prüflauf und
+  Restore-Probe lesen die Stapel-Originale danach mit den Versionen des Ziel-Buckets.
+- Nachführen der Sperre (Aufgabe 28.13): `DokumentAendern` ruft `StapelSperreNachfuehren` vor dem Speichern der
+  Dokumentmetadaten in derselben Transaktion auf. Die Anwendung lädt den Stapel im Mandantenkontext mit
+  `FOR UPDATE`, ersetzt die Vorgabe des betroffenen archivierten Dokuments für die Neuberechnung und berücksichtigt
+  alle archivierten Dokumente und ignoriert verworfene. Der `StapelEntscheid` bestimmt wie beim Abschluss bei
+  gesetzlicher Pflicht die späteste Frist der archivierten Pflicht-Dokumente, sonst die aller archivierten Dokumente;
+  ein unbefristetes Dokument der jeweiligen Gruppe macht auch diese Frist unbefristet. Die bestehende Sperre und
+  Aufbewahrungsvorgabe werden nie verkürzt. Bei neu entstehender Pflicht wird
+  eine fehlende Sperre über `AblagePort.sperreVerlaengern` mit der Frist der Pflicht-Dokumente gesetzt; die
+  Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
+  Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
+  abgeschlossenen Stapel wird mit Stapel-ID protokolliert und über `alarm` gemeldet; die Dokumentänderung läuft weiter.
+  Schlüssel und Versions-ID stammen aus `stapel`;
+  `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
+  Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
+  verlängerte S3-Sperre ist sicher und ein Wiederholungsversuch idempotent. Die Datenbankabfragen haben je
+  `statement_timeout` von 30 Sekunden, S3-Aufrufe die konfigurierte API-Zeitgrenze.
+- Beim Abschluss wird vor `festhalten` der Stapel in derselben Transaktion zeilengesperrt und der Entscheid aus den
+  aktuellen Dokumenten erneut berechnet. Weicht er vom Entscheid der S3-Kopie ab, scheitert der Auftrag wiederholbar;
+  der nächste Versuch übernimmt die Kopie und führt deren Sperre nach. Die Dokumentänderung nimmt dieselbe Zeilensperre.
+- Ein vorgemerkter Archivschlüssel eines endgültig gescheiterten Abschlusses gilt im Prüflauf weiter als «in
+  Archivierung», bis der Stapel abgeschlossen ist; den Fall meldet die Überwachung.
+- Schema: Changeset `159-stapel-abschluss` (Spalten `archiv_schluessel`, `archiv_version`, `sperre_bis`,
+  `gesetzliche_pflicht`, `aufbewahren_bis`; `ABGESCHLOSSEN` nur mit Version, Zeitpunkt und Vorgabe).
+- Nachweis: `stapel-abschluss.feature` (`@req-5.3` bis `@req-5.6`, `@req-5.8`) gegen MinIO mit Object Lock,
+  `StapelEntscheidTest`, `StapelAbschlussTest`, `PrueflaufHandlerTest`.
 
 **REST** (`StapelResource`, Aktionen A25, A26):
 
@@ -409,6 +482,9 @@ Korrespondenz ohne Anhang ist optional.
   UID 0 zurückgesetzt und ab dem Startdatum neu gelesen; `mail_eingang` verhindert den erneuten Import bekannter
   Message-IDs, und SHA-256-Dubletten bleiben durch den normalen Erfassungsweg geschützt. Ein Verarbeitungsfehler
   stoppt den Lauf vor dem nächsten UID, damit kein späterer Cursor eine fehlgeschlagene Nachricht überspringt.
+- Das Startdatum gilt inklusive ab 00:00 UTC, entsprechend der bisherigen UTC-Grenze im Adapter. Da IMAP `SINCE`
+  serverseitig Kalendertage vergleicht, beginnt die Suche einen Tag früher; das Empfangsdatum (`INTERNALDATE`) wird
+  anschliessend exakt gegen die UTC-Grenze geprüft. Fehlt es, bricht der Abruf ab, statt eine Nachricht zu übergehen.
 - Wird das Startdatum vorgezogen oder das Postfach gewechselt, löscht die Konfigurationsänderung den Cursor in
   derselben Transaktion. Während ein Quelllauf läuft, wird eine Änderung der Gmail-Konfiguration abgelehnt, damit der
   laufende Import keinen veralteten Cursor nachschreiben kann.
@@ -534,8 +610,32 @@ Korrespondenz ohne Anhang ist optional.
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
 - Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
-- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Lückenschlüssel: Belegnummer bzw. `JJJJ-MM` plus Gruppe.
+- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Die Lückenkennung wird aus Belegnummer bzw. `JJJJ-MM` und Gruppe abgeleitet.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
+
+#### Umsetzung (Aufgabe 29.8)
+- Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
+  aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
+  Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
+- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 32-Byte-Geheimnis aus dem jeweiligen
+  Mandantenschema gebildet. Changeset 165 legt es bei der Migration bestehender und der Provisionierung neuer Mandanten
+  einmalig an; ein vorhandener Schlüssel bleibt erhalten. Zwei kryptografisch zufällige PostgreSQL-UUIDs liefern
+  zusammen 244 zufällige Bits ohne zusätzliche Erweiterung. Der Bericht liest das Geheimnis nur; fehlt es, meldet er
+  einen Fehler. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
+  Datenbankadapter bezieht den `EntityManager` verzögert, damit die PWA-Auslieferung ohne Datenbank starten kann.
+  Getrennte Kennungen für Gruppen und Lücken erhalten unterschiedliche Präfixe.
+  Das Geheimnis liegt ausschliesslich
+  in der Mandantendatenbank, nicht in der Konfiguration oder im Repository. Changeset 157 wird vor dem Merge von #779
+  um die Tabelle für dieses Geheimnis ergänzt. Eine Übernahme alter IDs ist nicht nötig: Changeset 157 und seine
+  Begründungstabelle sind Teil dieses noch nicht gemergten PR und wurden nicht produktiv verwendet.
+- Der Bericht verbindet Lücken, Bestand und aktive Begründungen; Chat, API, PDF und Jahresexport verwenden denselben
+  Dienst. Nicht vollständig einsehbare oder abgeschnittene Ergebnisse und fehlende Zuordnungen verhindern eine
+  Vollständigmeldung. Die Endpunkte begründen und ziehen innerhalb derselben Transaktion zurück und protokollieren
+  dies als `AENDERN` mit Vorgang und Lückenkennung, ohne Begründungstext.
+- Gruppen- und Lückenkennungen sind stabile, mandantengebundene HMACs längengetrennter Schlüsselbestandteile; interne
+  Gruppenschlüssel werden nicht direkt ausgegeben.
+  PDF und JSON enthalten keine Dokumentinhalte. Im PDF werden nicht darstellbare Zeichen mit einem Hinweis als
+  Unicode-Codepunkte und umgekehrte Schrägstriche verdoppelt ausgegeben; das JSON enthält den unveränderten Text.
 
 ### 11. Scanqualität (Option, `stapel/`)
 - Effektive Auflösung je Seite: Breite des grössten Bildes in Pixeln geteilt durch Seitenbreite in Zoll; unter 290 dpi → Vermerk.

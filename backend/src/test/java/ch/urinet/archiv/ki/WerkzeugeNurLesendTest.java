@@ -48,6 +48,8 @@ class WerkzeugeNurLesendTest {
             Map.entry("ch.urinet.archiv.mandant.application.MandantEinstellungen", Set.of("lesen", "aufbewahrung")),
             // Angebot von kennzahl und offene_posten (7.1b, Spec 05, Req 8.8)
             Map.entry("ch.urinet.archiv.konfiguration.application.Funktionen", Set.of("finanzVerfuegbar")),
+            Map.entry("ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht",
+                    Set.of("mitLueckenbericht")),
             Map.entry("ch.urinet.archiv.wissen.application.WissenLesen",
                     Set.of("index", "seite", "quellenAnzeige", "inhaltDarstellen")),
             Map.entry("ch.urinet.archiv.wissen.application.WissensSuche", Set.of("suchen")),
@@ -64,6 +66,7 @@ class WerkzeugeNurLesendTest {
     // Daten- und Fehlertypen ohne Zugriff auf andere Fachbereiche.
     static final Set<String> LESENDE_WERTETYPEN = Set.of(
             "ch.urinet.archiv.sicherheit.application.Verweigerung",
+            "ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten",
             "ch.urinet.archiv.wissen.application.WissenLesenRepository$IndexZeile");
 
     private static final Pattern FACHBEREICH = Pattern.compile("^ch\\.urinet\\.archiv\\.([a-z]+)\\.(application|adapter)\\..*$");

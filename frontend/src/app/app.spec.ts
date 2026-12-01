@@ -160,6 +160,7 @@ describe('App (Req 2.6, 8.6)', () => {
         TEXTE.menue.wissen,
         TEXTE.wissen.entwuerfe.titel,
         TEXTE.menue.importe,
+        TEXTE.menue.vollstaendigkeit,
         TEXTE.menue.export,
         TEXTE.menue.einstellungen,
         TEXTE.menue.benutzer,
@@ -195,10 +196,11 @@ describe('App (Req 2.6, 8.6)', () => {
         TEXTE.menue.kontakte,
         TEXTE.menue.wissen,
         TEXTE.wissen.entwuerfe.titel,
+        TEXTE.menue.vollstaendigkeit,
         TEXTE.menue.quellen,
       ],
     ],
-    ['treuhaender', [TEXTE.menue.uebersicht, TEXTE.menue.eingangskorb, TEXTE.menue.suche, TEXTE.menue.chat, TEXTE.menue.stapel, TEXTE.menue.wissen, TEXTE.menue.export, TEXTE.menue.quellen]],
+    ['treuhaender', [TEXTE.menue.uebersicht, TEXTE.menue.eingangskorb, TEXTE.menue.suche, TEXTE.menue.chat, TEXTE.menue.stapel, TEXTE.menue.wissen, TEXTE.menue.vollstaendigkeit, TEXTE.menue.export, TEXTE.menue.quellen]],
   ])('zeigt der Rolle %s nur die erlaubten Menüpunkte', async (rolle, erwartet) => {
     anmeldung.als(rolle);
     const element = await zeigen();

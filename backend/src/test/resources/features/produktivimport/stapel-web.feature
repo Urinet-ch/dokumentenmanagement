@@ -27,6 +27,21 @@ Funktionalität: Stapel-Web-App
     Wenn «geschaeftsstelle-vhf-gsk» den Stapel als ein Dokument übernimmt
     Dann antwortet das Archiv mit HTTP 202
 
+  @req-3.9
+  Szenariogrundriss: Ein laufender Auftrag verhindert eine zweite Stapelaktion
+    Angenommen die Testmandanten für den Stapel bestehen
+    Und Web-Stapel für beide Testmandanten liegen vor
+    Und für den angehaltenen Stapel läuft bereits der Auftrag «<laufend>»
+    Wenn «inhaber-urinet» fordert den Auftrag «<erneut>» für den Stapel erneut an
+    Dann bleibt genau ein laufender Stapelauftrag für den angehaltenen Stapel bestehen
+
+    Beispiele:
+      | laufend          | erneut           |
+      | NEU_ANALYSIEREN  | NEU_ANALYSIEREN  |
+      | NEU_ANALYSIEREN  | ALS_EIN_DOKUMENT |
+      | ALS_EIN_DOKUMENT | NEU_ANALYSIEREN  |
+      | ALS_EIN_DOKUMENT | ALS_EIN_DOKUMENT |
+
   @req-15.2
   Szenario: Protokoll, Vorschau und Aktionen bleiben im angemeldeten Mandanten
     Angenommen die Testmandanten für den Stapel bestehen

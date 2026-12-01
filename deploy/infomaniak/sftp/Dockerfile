@@ -1,5 +1,5 @@
-# Dienst «sftp»: Scan-Eingang für den Netzwerkscanner (Spec 09, design.md Abschnitt 1, ADR-016). Prototyp für den
-# Spike 27.4; Compose, Härtung und Deploy folgen mit den Aufgaben 28.2 bis 28.4.
+# Dienst «sftp»: Scan-Eingang für den Netzwerkscanner (Spec 09, design.md Abschnitt 1, ADR-016). Compose und
+# Deploy-Einbindung folgen getrennt mit den Aufgaben 28.3 und 28.4.
 # Bauen: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package && docker build -t archiv-sftp:lokal deploy/infomaniak/sftp
 # Basis wie das Image der API (backend/src/main/docker/Dockerfile.jvm), per Digest gepinnt.
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5

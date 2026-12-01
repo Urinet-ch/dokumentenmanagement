@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.adapter.out.pdf;
 
 import ch.urinet.archiv.stapel.application.StapelPdfAuszug;
+import ch.urinet.archiv.stapel.application.StapelPdfSeitenzahl;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
@@ -13,7 +14,7 @@ import java.util.Objects;
 
 /** Erstellt eine nicht gerasterte PDF-Kopie der ausgewählten Originalseiten. */
 @ApplicationScoped
-public class PdfBoxStapelPdfAuszug implements StapelPdfAuszug {
+public class PdfBoxStapelPdfAuszug implements StapelPdfAuszug, StapelPdfSeitenzahl {
     private static final long MAX_ZWISCHENABLAGE = 512L * 1024 * 1024;
 
     @Override
@@ -36,6 +37,16 @@ public class PdfBoxStapelPdfAuszug implements StapelPdfAuszug {
                 auszug.importPage(quelle.getPage(nummer - 1));
             }
             auszug.save(ziel.toFile());
+        }
+    }
+
+    @Override
+    public int lesen(Path original) throws IOException {
+        Objects.requireNonNull(original, "original");
+        var cache = MemoryUsageSetting.setupTempFileOnly(MAX_ZWISCHENABLAGE)
+                .setTempDir(original.toAbsolutePath().getParent().toFile());
+        try (PDDocument dokument = Loader.loadPDF(original.toFile(), cache.streamCache)) {
+            return dokument.getNumberOfPages();
         }
     }
 }

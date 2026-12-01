@@ -3,7 +3,10 @@ package ch.urinet.archiv.gemeinsam;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,6 +49,18 @@ class EinstellungsInventarTest {
                 "### Klasse (b)", "| `archiv.chat.rate` | Betrieb | Grund |"));
         assertThatThrownBy(() -> EinstellungsInventar.klasse("archiv.chat.rate", doppelt))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void stapelTrennungZeitgrenzeIstImInventarUndAlsDauerKonfiguriert() throws IOException {
+        String schluessel = "archiv.stapel.trennung.transaktion-zeitgrenze";
+        assertThat(EinstellungsInventar.klasseImInventar(schluessel)).isEqualTo('b');
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+        assertThat(properties.getProperty(schluessel)).isEqualTo("540s");
+        assertThat(properties).doesNotContainKey("archiv.stapel.trennung-transaktion-zeitgrenze");
     }
 
     @Test

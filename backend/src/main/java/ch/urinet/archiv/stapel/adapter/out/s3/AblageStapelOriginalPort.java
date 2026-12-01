@@ -30,8 +30,7 @@ public class AblageStapelOriginalPort implements StapelOriginalPort {
         Objects.requireNonNull(stapel, "stapel");
         Objects.requireNonNull(ziel, "ziel");
         if (stapel.version() == null || stapel.version().isBlank()
-                || stapel.schluessel() == null
-                || !(stapel.schluessel().startsWith("eingang/") || stapel.schluessel().startsWith("archiv/"))) {
+                || stapel.schluessel() == null || !stapel.schluessel().startsWith("eingang/")) {
             throw new IOException("Stapel-Original ist unvollständig referenziert");
         }
         try {
