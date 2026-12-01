@@ -17,11 +17,13 @@ den Aufgaben 28.3 und 28.4.
 - Erlaubt sind nur Verzeichnislisten sowie neue Dateien direkt in diesen drei Unterordnern. Lesen, Überschreiben,
   Löschen, Umbenennen, Verzeichnisse, Links und Pfade mit `..` sind gesperrt.
 - Neue Dateien werden zunächst in `.sftp-staging` geschrieben, das weder in SFTP-Verzeichnislisten noch in den
-  Profil-Unterordnern des Workers erscheint. Erst nach erfolgreichem SFTP-Schliessen werden sie atomar unter dem
-  vom Scanner angeforderten Endnamen sichtbar. Bei Sitzungsabbruch oder Fehler wird die Teildatei entfernt und
-  protokolliert; Reste nach einem Dienstneustart werden ebenfalls entfernt.
-- Fehlanmeldungen werden je Quelladresse begrenzt; Sitzungen haben Leerlauf-, Gesamtdauer- und Parallelitätsgrenzen.
-  Neue Dateien sind auf 200 MiB beschränkt.
+  Profil-Unterordnern des Workers erscheint. Erst nach erfolgreichem SFTP-Schliessen werden sie atomar und ohne
+  Ersetzen einer vorhandenen Datei unter dem vom Scanner angeforderten Endnamen sichtbar. Bricht der SFTP-Kanal,
+  die Sitzung oder ein Schreibvorgang ab, wird die Teildatei entfernt und als unvollständig protokolliert; Reste
+  nach einem Dienstneustart werden ebenfalls entfernt.
+- Fehlanmeldungen werden je Quelladresse begrenzt; höchstens vier SSH-Sitzungen sind gleichzeitig offen, auch vor
+  der Anmeldung und global über alle Benutzer. Sitzungen haben zudem Leerlauf- und Gesamtdauergrenzen. Neue Dateien
+  sind auf 200 MiB beschränkt.
 - Host-Schlüssel nur aus der Datei; fehlt sie, startet der Dienst nicht (er erzeugt nie selbst einen Schlüssel).
 - Log als eine JSON-Zeile je Ereignis auf stdout (Requirement 1.7): Start mit den angebotenen Verfahren, je
   Verbindung die ausgehandelten Verfahren (oder bei fehlender Einigung das Angebot des Geräts), jede Anmeldung, jede
@@ -60,7 +62,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_FEHLANMELDE_SPERRZEIT` | `PT1H` | Sperrdauer nach fünf Fehlversuchen |
 | `ARCHIV_SFTP_SITZUNGS_LEERLAUF` | `PT2M` | Leerlaufgrenze |
 | `ARCHIV_SFTP_SITZUNGS_MAX_DAUER` | `PT30M` | absolute Sitzungsdauer |
-| `ARCHIV_SFTP_MAX_SITZUNGEN` | `4` | gleichzeitige Sitzungen |
+| `ARCHIV_SFTP_MAX_SITZUNGEN` | `4` | globale Grenze gleichzeitiger SSH-Sitzungen, einschliesslich nicht angemeldeter Verbindungen |
 | `ARCHIV_SFTP_MAX_DATEIGROESSE_BYTES` | `209715200` | maximale Grösse einer Datei (200 MiB) |
 | `ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG` | `1` | maximale Anzahl Uploads je Sitzung |
 | `ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES` | `209715200` | maximale übertragene Datenmenge je Sitzung (200 MiB) |

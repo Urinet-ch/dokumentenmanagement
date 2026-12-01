@@ -152,6 +152,34 @@ class ScanEingangTest {
     }
 
     @Test
+    void registrierterSchluesselOhnePassendenPrivatenHebtAnmeldesperreNichtAuf() throws Exception {
+        Konfiguration k = konfiguration(List.of(), 3, Duration.ofMinutes(10), Duration.ofHours(1),
+                Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
+        TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
+                false, false);
+        eingang = e;
+        KeyPair falscherPrivaterSchluessel = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
+
+        List<KeyPair> fehlversuche = List.of(
+                new KeyPair(e.scanner.getPublic(), falscherPrivaterSchluessel.getPrivate()),
+                e.andere,
+                new KeyPair(e.scanner.getPublic(), falscherPrivaterSchluessel.getPrivate()));
+        for (KeyPair schluessel : fehlversuche) {
+            try (ClientSession session = e.verbinden("scan-test")) {
+                session.addPublicKeyIdentity(schluessel);
+                assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+            }
+        }
+
+        assertThatThrownBy(() -> {
+            try (ClientSession session = e.verbinden("scan-test")) {
+                session.addPublicKeyIdentity(e.scanner);
+                session.auth().verify(TestEingang.WARTEN);
+            }
+        }).isInstanceOf(IOException.class);
+    }
+
+    @Test
     void passwortAbgelehnt() throws Exception {
         TestEingang e = starten(List.of());
         try (ClientSession session = e.verbinden("scan-test")) {
@@ -288,6 +316,52 @@ class ScanEingangTest {
     }
 
     @Test
+    void kanalabbruchOhneHandleCloseVerwirftTeildateiBeiOffenerSitzung() throws Exception {
+        TestEingang e = starten(List.of());
+        Path ziel = e.wurzel.resolve("scan-test/stapel/kanalabbruch.pdf");
+        try (ClientSession session = e.anmelden("scan-test", e.scanner)) {
+            SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+            SftpClient.CloseableHandle handle = sftp.open("/stapel/kanalabbruch.pdf",
+                    EnumSet.of(SftpClient.OpenMode.Write, SftpClient.OpenMode.Create,
+                            SftpClient.OpenMode.Truncate));
+            byte[] daten = "%PDF-1.7 partial".getBytes();
+            sftp.write(handle, 0, daten, 0, daten.length);
+            sftp.close();
+
+            assertThat(session.isOpen()).isTrue();
+            warteBis(() -> e.log.stream().anyMatch(zeile ->
+                    zeile.contains("\"ergebnis\":\"unvollstaendig\"")
+                            && zeile.contains("\"grund\":\"kanalabbruch\""))
+                    && !Files.exists(ziel) && verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging")));
+        }
+
+        assertThat(ziel).doesNotExist();
+        assertThat(verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging"))).isTrue();
+        assertThat(e.logZeile("\"grund\":\"kanalabbruch\"")).contains("\"ergebnis\":\"unvollstaendig\"");
+    }
+
+    @Test
+    void bestehendeZieldateiWirdBeimVeroeffentlichenNichtErsetzt() throws Exception {
+        TestEingang e = starten(List.of());
+        Path ziel = e.wurzel.resolve("scan-test/stapel/bereits-vorhanden.pdf");
+
+        try (ClientSession session = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             SftpClient.CloseableHandle handle = sftp.open("/stapel/bereits-vorhanden.pdf",
+                     EnumSet.of(SftpClient.OpenMode.Write, SftpClient.OpenMode.Create,
+                             SftpClient.OpenMode.Truncate))) {
+            byte[] daten = "%PDF-1.7 neu".getBytes();
+            sftp.write(handle, 0, daten, 0, daten.length);
+            Files.writeString(ziel, "synthetische bestehende Datei");
+            assertThatThrownBy(handle::close).isInstanceOf(IOException.class);
+        }
+
+        assertThat(ziel).hasContent("synthetische bestehende Datei");
+        assertThat(verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging"))).isTrue();
+        assertThat(e.logZeile("\"ergebnis\":\"unvollstaendig\"")).contains("\"grund\":\"schreibfehler\"");
+    }
+
+    @Test
     void dateienUndGesamtmengeJeSitzungSindBegrenzt() throws Exception {
         Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
                 Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 16, 1, 8);
@@ -356,6 +430,28 @@ class ScanEingangTest {
             warteBis(angemeldet::isClosed);
         } finally {
             zeitlimit.close();
+        }
+    }
+
+    @Test
+    void nichtAngemeldeteSitzungenWerdenGlobalBegrenzt() throws Exception {
+        TestEingang e = new TestEingang(tmp, konfiguration(List.of(), 5, Duration.ofMinutes(10),
+                Duration.ofHours(1), Duration.ofMinutes(2), Duration.ofMinutes(30), 1, 1024),
+                KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false);
+        eingang = e;
+
+        try (ClientSession erste = e.verbinden("scan-test")) {
+            ClientSession zweite = e.verbinden("scan-test");
+            try {
+                warteBis(zweite::isClosed);
+                assertThat(erste.isOpen()).isTrue();
+            } finally {
+                zweite.close(true);
+            }
+        }
+
+        try (ClientSession nachFreigabe = e.verbinden("scan-test")) {
+            assertThat(nachFreigabe.isOpen()).isTrue();
         }
     }
 

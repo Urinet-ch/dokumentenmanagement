@@ -4,6 +4,7 @@ import org.apache.sshd.common.session.Session;
 import org.apache.sshd.common.session.SessionListener;
 import org.apache.sshd.server.session.ServerSession;
 import org.apache.sshd.sftp.server.FileHandle;
+import org.apache.sshd.sftp.server.Handle;
 import org.apache.sshd.sftp.server.SftpEventListener;
 import org.apache.sshd.sftp.server.SftpFileSystemAccessor;
 import org.apache.sshd.sftp.server.SftpSubsystemProxy;
@@ -18,7 +19,6 @@ import java.nio.file.CopyOption;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.FileAttribute;
 import java.nio.file.attribute.PosixFilePermission;
@@ -170,7 +170,17 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
                 protokolliereAbbruch(upload, upload.abbruchGrund);
                 return;
             }
-            Files.move(upload.staging, upload.ziel, StandardCopyOption.ATOMIC_MOVE);
+            Files.createLink(upload.ziel, upload.staging);
+            try {
+                Files.delete(upload.staging);
+            } catch (IOException e) {
+                try {
+                    Files.deleteIfExists(upload.ziel);
+                } catch (IOException aufraeumFehler) {
+                    e.addSuppressed(aufraeumFehler);
+                }
+                throw e;
+            }
             log.ereignis("datei", "benutzer", upload.benutzer, "unterordner",
                     upload.ziel.getParent().getFileName().toString(), "dateiname", upload.ziel.getFileName().toString(),
                     "groesse", Files.size(upload.ziel), "ergebnis", "ok");
@@ -257,6 +267,16 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             }
         }
         sitzungskontingente.remove(session);
+    }
+
+    @Override
+    public void exiting(ServerSession session, Handle handle) {
+        if (handle instanceof FileHandle datei) {
+            Upload upload = uploads.get(datei);
+            if (upload != null) {
+                upload.verwerfen("kanalabbruch");
+            }
+        }
     }
 
     @Override

@@ -30,24 +30,19 @@ final class AnmeldeSperre {
     }
 
     synchronized boolean gesperrt(SocketAddress adresse) {
+        Instant jetzt = uhr.instant();
+        bereinigenAlle(jetzt);
         Zustand zustand = zustaende.get(adresse(adresse));
         if (zustand == null) {
             return false;
         }
-        Instant jetzt = uhr.instant();
-        if (zustand.gesperrtBis != null && jetzt.isBefore(zustand.gesperrtBis)) {
-            return true;
-        }
-        bereinigen(zustand, jetzt);
-        if (zustand.versuche.isEmpty()) {
-            zustaende.remove(adresse(adresse));
-        }
-        return false;
+        return zustand.gesperrtBis != null && jetzt.isBefore(zustand.gesperrtBis);
     }
 
     synchronized void fehlgeschlagen(SocketAddress adresse) {
         String schluessel = adresse(adresse);
         Instant jetzt = uhr.instant();
+        bereinigenAlle(jetzt);
         Zustand zustand = zustaende.computeIfAbsent(schluessel, ignored -> new Zustand());
         if (zustand.gesperrtBis != null && jetzt.isBefore(zustand.gesperrtBis)) {
             return;
@@ -61,7 +56,16 @@ final class AnmeldeSperre {
     }
 
     synchronized void erfolgreich(SocketAddress adresse) {
+        bereinigenAlle(uhr.instant());
         zustaende.remove(adresse(adresse));
+    }
+
+    private void bereinigenAlle(Instant jetzt) {
+        zustaende.entrySet().removeIf(eintrag -> {
+            Zustand zustand = eintrag.getValue();
+            bereinigen(zustand, jetzt);
+            return zustand.versuche.isEmpty() && zustand.gesperrtBis == null;
+        });
     }
 
     private void bereinigen(Zustand zustand, Instant jetzt) {
