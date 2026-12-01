@@ -365,6 +365,52 @@ class DeployStufeTest {
         assertThat(compose).doesNotContainKey("ports");
     }
 
+    @Test
+    void restoreEinstiegVerkettetDumpsRealmAnmeldungUndBucketpruefung() throws IOException {
+        Map<String, Map<String, Object>> dienste = composeDienste(compose(PROBE));
+
+        assertThat(dienste.keySet()).contains("restore", "restore-db", "realm-import", "kc", "api", "restore-auth");
+        abhaengigkeiten(dienste.get("restore"), Map.of(
+                "db", "service_healthy",
+                "restore-auth", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-auth"), Map.of(
+                "api", "service_healthy",
+                "kc", "service_healthy",
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("api"), Map.of(
+                "db", "service_healthy",
+                "kc", "service_healthy",
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("kc"), Map.of(
+                "db", "service_healthy",
+                "realm-import", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("realm-import"), Map.of(
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-db"), Map.of("db", "service_healthy"));
+
+        assertThat(String.valueOf(dienste.get("restore-db").get("command")))
+                .contains("--no-owner --no-acl", "--username=archiv_owner --role=archiv_owner",
+                        "--username=keycloak --role=keycloak")
+                .doesNotContain("--username=postgres");
+        assertThat(String.valueOf(dienste.get("realm-import").get("command")))
+                .contains("kc.sh import --optimized");
+        assertThat(String.valueOf(dienste.get("restore-auth").get("command")))
+                .contains("restore anmeldung");
+        assertThat(String.valueOf(dienste.get("restore").get("command")))
+                .contains("quarkus-run.jar restore")
+                .doesNotContain("restore anmeldung");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void abhaengigkeiten(Map<String, Object> dienst, Map<String, String> erwartet) {
+        Map<String, Object> abhaengigkeiten = (Map<String, Object>) dienst.get("depends_on");
+        assertThat(abhaengigkeiten).containsOnlyKeys(erwartet.keySet());
+        erwartet.forEach((name, bedingung) -> {
+            Map<String, Object> konfiguration = (Map<String, Object>) abhaengigkeiten.get(name);
+            assertThat(konfiguration).containsEntry("condition", bedingung);
+        });
+    }
+
     /** Req 15.3, 15.11: zwei Zeitstempeldienste, je mit Endpunkt, Policy-OIDs, CA im Classpath und Prüfdaten-Adresse. */
     @Test
     void dieApiHatZweiVollstaendigKonfigurierteZeitstempeldienste() throws IOException {

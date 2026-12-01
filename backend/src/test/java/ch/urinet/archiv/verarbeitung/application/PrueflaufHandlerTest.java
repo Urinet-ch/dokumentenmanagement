@@ -388,6 +388,41 @@ class PrueflaufHandlerTest {
         assertThat(speicher.lesungen).containsExactly("status", "bekannte");
     }
 
+    /**
+     * Abschluss eines Stapels (Spec 09, Aufgabe 28.9): Der Schlüssel ist vorgemerkt, die Kopie liegt unter
+     * {@code archiv/}, Versions-ID und Status werden zwischen den Lesungen festgehalten. Gelesen wird zuerst die
+     * Vormerkung (übersprungen), dann die bekannten Versionen; umgekehrt wäre die neue Version fremd.
+     */
+    @Test
+    void stapelAbschlussZwischenDenLesungenErgibtKeineFremdeVersion() throws Exception {
+        String stapel = "archiv/2026/stapel/" + UUID.fromString("6d1e2f3a-4b5c-4d6e-8f70-1a2b3c4d5e6f") + ".pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false), new Objektversion(stapel, "s1", false));
+        Speicher speicher = new Speicher(Stufe.A);
+        speicher.inArchivierung.add(stapel);
+        speicher.nachStapelLesung = () -> {
+            speicher.inArchivierung.remove(stapel);
+            speicher.bekannt.add(new Bekannt(stapel, "s1"));
+        };
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
+    void unbekannteVersionUnterStapelIstFremdOhneDokument() throws Exception {
+        String stapel = "archiv/2026/stapel/" + UUID.fromString("6d1e2f3a-4b5c-4d6e-8f70-1a2b3c4d5e6f") + ".pdf";
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false), new Objektversion(stapel, "s1", false),
+                new Objektversion(stapel, "s2", false));
+        Speicher speicher = new Speicher(Stufe.A);
+        speicher.bekannt.add(new Bekannt(stapel, "s1"));
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).extracting(Abweichung::art, Abweichung::dokumentId, Abweichung::schluessel,
+                        Abweichung::versionId)
+                .containsExactly(org.assertj.core.groups.Tuple.tuple(Art.FREMDE_VERSION, Optional.empty(), stapel,
+                        Optional.of("s2")));
+    }
+
     @Test
     void schonFestgehaltenerTeilEndetOhneWirkung() throws Exception {
         Speicher speicher = new Speicher(Stufe.A);
@@ -766,8 +801,10 @@ class PrueflaufHandlerTest {
         private final List<Pruefdokument> dokumente = new ArrayList<>();
         private final Map<UUID, DokumentStatus> status = new HashMap<>();
         private final Set<Bekannt> bekannt = new HashSet<>();
+        private final Set<String> inArchivierung = new HashSet<>();
         private final List<String> lesungen = new ArrayList<>();
         private Runnable nachErsterLesung = () -> { };
+        private Runnable nachStapelLesung = () -> { };
 
         Speicher(Stufe stufe) {
             this(stufe, 1);
@@ -804,6 +841,15 @@ class PrueflaufHandlerTest {
             Set<Bekannt> ergebnis = bekannt.stream().filter(b -> schluessel.contains(b.schluessel()))
                     .collect(java.util.stream.Collectors.toSet());
             gelesen("bekannte");
+            return ergebnis;
+        }
+
+        /** Eigene Spur statt {@code lesungen}: Stapel-Originale im Abschluss (Spec 09, Aufgabe 28.9). */
+        @Override
+        public Set<String> inArchivierung(Collection<String> schluessel) {
+            Set<String> ergebnis = inArchivierung.stream().filter(schluessel::contains)
+                    .collect(java.util.stream.Collectors.toSet());
+            nachStapelLesung.run();
             return ergebnis;
         }
 

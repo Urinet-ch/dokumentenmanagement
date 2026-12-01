@@ -268,8 +268,10 @@ public class ImapPostfach implements PostfachPort {
                     || fortschritt.get().uidValidity() != uidValidity) {
                 fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, 0));
             }
-            Date ab = Date.from(seit.atStartOfDay(ZoneOffset.UTC).toInstant());
-            Message[] nachrichten = ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, ab));
+            Instant ab = seit.atStartOfDay(ZoneOffset.UTC).toInstant();
+            // SINCE vergleicht Kalendertage in der Server-Zeitzone, nicht den UTC-Zeitpunkt.
+            Date suchbeginn = Date.from(seit.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+            Message[] nachrichten = ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, suchbeginn));
             FetchProfile profil = new FetchProfile();
             profil.add(FetchProfile.Item.SIZE);
             profil.add(UIDFolder.FetchProfileItem.UID);
@@ -278,6 +280,13 @@ public class ImapPostfach implements PostfachPort {
             for (Message nachricht : nachrichten) {
                 long uid = uidOrdner.getUID(nachricht);
                 if (uid > letzteUid) {
+                    Date empfangen = nachricht.getReceivedDate();
+                    if (empfangen == null) {
+                        throw new MessagingException("IMAP-Empfangsdatum fehlt");
+                    }
+                    if (empfangen.toInstant().isBefore(ab)) {
+                        continue;
+                    }
                     neueNachrichten.add(new NachrichtMitUid(uid, nachricht));
                 }
             }

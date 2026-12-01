@@ -347,7 +347,8 @@ public class PrueflaufHandler implements AuftragHandler {
      * Reihenfolge gegen den Wettlauf mit {@code ARCHIVIEREN}: Das Archivieren setzt {@code ARCHIVIERUNG}, legt die
      * Versionen ab und hält danach Status {@code ARCHIVIERT} und Versions-IDs in einer Transaktion fest. Gelistet ist vor
      * beiden Lesungen; darum zuerst den Status, dann die bekannten Versionen lesen: Wer {@code ARCHIVIERUNG} sieht,
-     * überspringt, wer {@code ARCHIVIERT} sieht, sieht danach auch die Versions-IDs (READ COMMITTED).
+     * überspringt, wer {@code ARCHIVIERT} sieht, sieht danach auch die Versions-IDs (READ COMMITTED). Für Stapel-Originale
+     * gilt dasselbe mit dem vorgemerkten Schlüssel ({@code inArchivierung}) statt des Status.
      */
     private Ergebnis archivVersionen(MandantCode mandant, Lauf lauf, Sammler s) {
         Versionsseite seite = ablage.versionen(mandant, ARCHIV, lauf.stand().marke(), versionenJeTeil);
@@ -360,6 +361,7 @@ public class PrueflaufHandler implements AuftragHandler {
             }
         }
         Map<UUID, DokumentStatus> status = speichern.status(ids);
+        Set<String> inArchivierung = speichern.inArchivierung(schluessel);
         Set<Bekannt> bekannt = speichern.bekannte(schluessel);
         for (Objektversion v : seite.versionen()) {
             s.versionen++;
@@ -368,7 +370,9 @@ public class PrueflaufHandler implements AuftragHandler {
                 s.abweichung(Art.LOESCHMARKE, dokument, v.schluessel(), Optional.of(v.versionId()));
             } else if (!bekannt.contains(new Bekannt(v.schluessel(), v.versionId()))
                     // während ARCHIVIERUNG stehen die Versions-IDs noch nicht in der Datenbank (design.md «Ablage»)
-                    && dokument.map(status::get).filter(st -> st == DokumentStatus.ARCHIVIERUNG).isEmpty()) {
+                    && dokument.map(status::get).filter(st -> st == DokumentStatus.ARCHIVIERUNG).isEmpty()
+                    // ebenso beim Abschluss eines Stapels, bis Versions-ID und Status festgehalten sind (Spec 09)
+                    && !inArchivierung.contains(v.schluessel())) {
                 s.abweichung(Art.FREMDE_VERSION, dokument, v.schluessel(), Optional.of(v.versionId()));
             }
         }

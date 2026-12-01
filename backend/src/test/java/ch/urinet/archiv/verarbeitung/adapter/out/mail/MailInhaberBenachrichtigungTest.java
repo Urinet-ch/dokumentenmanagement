@@ -168,6 +168,16 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void offenerStapelAbschlussNenntStapelUndEingangOhneDokumentText() {
+        String stapel = UUID.randomUUID().toString();
+        Befund befund = new Befund(Befund.Quelle.DOKUMENT, stapel, Befund.STAPEL_ABSCHLUSS_OFFEN);
+
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund)).contains("Stapel " + stapel, "nicht abgeschlossen");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund)).contains("Stapels " + stapel, "eingang/",
+                "archiv.ueberwachung.grenze", "STAPEL_ABSCHLUSS").doesNotContain("Eingangskorb");
+    }
+
+    @Test
     void fehlgeschlageneDublettenpruefungMeldetWiederholungUndSperre() {
         var post = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
         assertThat(post.dublettenPruefungFehlgeschlagen(MANDANT, DOKUMENT, false)).isTrue();
