@@ -33,7 +33,7 @@ When('ich den Eingangskorb über das Menü öffne', async function () {
   const mobil = await oeffnen.isVisible();
   if (mobil) await oeffnen.click();
   await this.seite.getByRole('navigation', { name: 'Hauptnavigation' })
-    .getByRole('link', { name: /^Eingangskorb(?:,|$)/ }).click();
+    .getByRole('link', { name: /^Eingangskorb(?:\s*,|$)/ }).click();
   if (mobil) await oeffnen.waitFor({ state: 'visible' });
 });
 

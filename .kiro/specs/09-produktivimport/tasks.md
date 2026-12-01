@@ -188,8 +188,9 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.10_
   - _Abhängig von: 28.5_
 
-- [ ]* 28.12 Scanqualität [Backend] [Frontend]
+- [x]* 28.12 Scanqualität [Backend] [Frontend]
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
+  - Umsetzung: PR #837.
   - _Anforderungen: 13.1, 13.2, 13.3_
 
 - [x] 28.13 Sperre des Stapel-Originals nachführen [Backend]
