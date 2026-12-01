@@ -287,6 +287,7 @@ zu den Wellen 27 bis 29.
   - Probestapel nach 16.1 (synthetische Seiten, Trennblätter aus 27.5) in einem Testmandanten scannen; erwartete
     Dokumente und Seiten mit dem Stapelprotokoll vergleichen; Speichermessung nach 2.9.
   - Ergebnis in `docs/abnahme/09-probelauf.md`. **Gate Probelauf:** alle Dokumente korrekt, Bilanz stimmt.
+  - Vorbereitung: PR #843 (Generator, Erwartungsdatei, Vergleichswerkzeug und Abnahmevorlage).
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 
