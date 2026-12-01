@@ -512,10 +512,11 @@ Korrespondenz ohne Anhang ist optional.
 - Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
   aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
   Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
-- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 256-Bit-Geheimnis aus dem jeweiligen
-  Mandantenschema gebildet. Der Schlüssel wird beim ersten Bericht atomar angelegt und danach unverändert verwendet;
-  die Anlage läuft in einer eigenen schreibbaren Transaktion, damit auch der schreibgeschützte Chatbericht die
-  Kennungen erstmals verwenden kann. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
+- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 32-Byte-Geheimnis aus dem jeweiligen
+  Mandantenschema gebildet. Changeset 165 legt es bei der Migration bestehender und der Provisionierung neuer Mandanten
+  einmalig an; ein vorhandener Schlüssel bleibt erhalten. Zwei kryptografisch zufällige PostgreSQL-UUIDs liefern
+  zusammen 244 zufällige Bits ohne zusätzliche Erweiterung. Der Bericht liest das Geheimnis nur; fehlt es, meldet er
+  einen Fehler. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
   Datenbankadapter bezieht den `EntityManager` verzögert, damit die PWA-Auslieferung ohne Datenbank starten kann.
   Getrennte Kennungen für Gruppen und Lücken erhalten unterschiedliche Präfixe.
   Das Geheimnis liegt ausschliesslich
@@ -526,8 +527,8 @@ Korrespondenz ohne Anhang ist optional.
   Dienst. Nicht vollständig einsehbare oder abgeschnittene Ergebnisse und fehlende Zuordnungen verhindern eine
   Vollständigmeldung. Die Endpunkte begründen und ziehen innerhalb derselben Transaktion zurück und protokollieren
   dies als `AENDERN` mit Vorgang und Lückenkennung, ohne Begründungstext.
-- Gruppen- und Lückenkennungen sind stabile Hashes längengetrennter Schlüsselbestandteile; interne Gruppenschlüssel
-  werden nicht direkt ausgegeben. Ein Hash ist keine Verschlüsselung und schützt nicht vor dem Erraten einfacher Werte.
+- Gruppen- und Lückenkennungen sind stabile, mandantengebundene HMACs längengetrennter Schlüsselbestandteile; interne
+  Gruppenschlüssel werden nicht direkt ausgegeben.
   PDF und JSON enthalten keine Dokumentinhalte. Im PDF werden nicht darstellbare Zeichen mit einem Hinweis als
   Unicode-Codepunkte und umgekehrte Schrägstriche verdoppelt ausgegeben; das JSON enthält den unveränderten Text.
 
