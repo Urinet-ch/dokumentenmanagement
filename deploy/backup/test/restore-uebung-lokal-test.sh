@@ -178,34 +178,19 @@ if [[ ${1:-} == "$MOCK_TAEGLICH_SCRIPT" ]]; then
   for artefakt in "$lauf"/*.age; do
     summe=$(openssl dgst -sha256 -r "$artefakt" | awk '{ print $1 }')
     printf '%s  %s\n' "$summe" "${artefakt##*/}" >> "$lauf/SHA256SUMS"
+    case "${artefakt##*/}" in
+      archiv.dump.age) art=db; mandant=-; position=- ;;
+      keycloak.dump.age) art=keycloak; mandant=-; position=- ;;
+      keycloak-realm.tar.age) art=realm; mandant=-; position=- ;;
+      manifest.key.age) art=schluessel; mandant=-; position=- ;;
+      inventar-*.jsonl.age) art=inventar; mandant=${artefakt##*/inventar-}; mandant=${mandant%.jsonl.age}; position=- ;;
+      bucket-*.bin.age) art=bucket; mandant=${artefakt##*/bucket-}; mandant=${mandant%.bin.age}; position=0 ;;
+    esac
+    if [[ ! -s $lauf/LAUF-MANIFEST ]]; then
+      printf 'urinet-probe-lauf-v1\t%s\n' "${lauf##*/}" > "$lauf/LAUF-MANIFEST"
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$summe" >> "$lauf/LAUF-MANIFEST"
   done
-  {
-    printf 'urinet-probe-lauf-v1\t%s\n' "${lauf##*/}"
-    for artefakt in "$lauf"/*.age; do
-      datei=${artefakt##*/}
-      summe=$(openssl dgst -sha256 -r "$artefakt" | awk '{ print $1 }')
-      mandant=-
-      position=-
-      case "$datei" in
-        archiv.dump.age) art=db ;;
-        keycloak.dump.age) art=keycloak ;;
-        keycloak-realm.tar.age) art=realm ;;
-        manifest.key.age) art=schluessel ;;
-        inventar-*.jsonl.age)
-          art=inventar
-          mandant=${datei#inventar-}
-          mandant=${mandant%.jsonl.age}
-          ;;
-        bucket-*.bin.age)
-          art=bucket
-          mandant=${datei#bucket-}
-          mandant=${mandant%.bin.age}
-          position=0
-          ;;
-      esac
-      printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$summe"
-    done
-  } > "$lauf/LAUF-MANIFEST"
   if [[ ${MOCK_SUMS_LUECKE:-0} == 1 ]]; then
     sed -i.alt '$d' "$lauf/SHA256SUMS" && rm -f "$lauf/SHA256SUMS.alt"
   fi
@@ -226,6 +211,27 @@ if [[ ${1:-} == image && ${2:-} == inspect ]]; then
   grep -Fxq -- "${3:-}" "$MOCK_IMAGES"
   exit
 fi
+if [[ ${1:-} == image && ${2:-} == inspect ]]; then
+  image=${3:-}
+  case "$image" in
+    archiv:restore-roundtrip|archiv:restore-roundtrip-kc) exit 1 ;;
+  esac
+  if awk '$1 == "image:" { print $2 }' "$MOCK_COMPOSE_FILE" | grep -Fxq "$image"; then
+    exit 0
+  fi
+  if awk '
+    $1 == "FROM" {
+      pos = 2
+      if ($pos ~ /^--/) pos++
+      image = $pos
+      if (image != "scratch" && !(image in stages)) print image
+      if ($(pos + 1) == "AS") stages[$(pos + 2)] = 1
+    }
+  ' "$MOCK_API_DOCKERFILE" "$MOCK_KEYCLOAK_DOCKERFILE" | grep -Fxq "$image"; then
+    exit 0
+  fi
+  exit 1
+fi
 if [[ ${1:-} == inspect ]]; then
   printf 'healthy\n'
   exit 0
@@ -239,6 +245,25 @@ if [[ ${1:-} == compose ]]; then
   case " $* " in
     *" config --images "*) awk '$1 == "image:" { print $2 }' "$datei" ;;
     *" ps --quiet db "*) printf 'mock-container\n' ;;
+    *" exec -T db psql "*)
+      if [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* && ${MOCK_FEHLENDES_SCHEMA:-} == vhf-gsk ]]; then
+        exit 0
+      fi
+      if [[ $* == *"to_regclass('m_urinet.dokument')"* ]]; then
+        printf 'm_urinet.dokument\n'
+      elif [[ $* == *"to_regclass('m_vhf_gsk.dokument')"* ]]; then
+        printf 'm_vhf_gsk.dokument\n'
+      else
+        exit 1
+      fi
+      ;;
+    *" exec -T kc "*)
+      if [[ $* == *" get clients/"*"/service-account-user "* ]]; then
+        printf '{"id":"synthetic-service-account-id","username":"service-account-%s"}\n' "$ARCHIV_RESTORE_OIDC_CLIENT"
+      elif [[ $* == *" get clients "* ]]; then
+        printf '[{"id":"synthetic-client-id","clientId":"%s"}]\n' "$ARCHIV_RESTORE_OIDC_CLIENT"
+      fi
+      ;;
     # Wie Docker bei Diensten ohne veröffentlichten Port: Exit 0 mit Port 0.
     *" port db 5432 "*) printf '127.0.0.1:25432\n' ;;
     *" port minio 9000 "*) [[ ${MOCK_PORT_NULL:-0} == 1 ]] && printf ':0\n' || printf '127.0.0.1:29000\n' ;;
@@ -251,6 +276,9 @@ if [[ ${1:-} == compose ]]; then
         *) exit 1 ;;
       esac
       printf 'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n'
+      if [[ $pfad == */.well-known/openid-configuration ]]; then
+        printf '{"issuer":"%s/realms/urinet-archiv"}\n' "$ARCHIV_RESTORE_KC_BASE_URL"
+      fi
       ;;
   esac
   exit 0
@@ -302,6 +330,9 @@ MOCK
 
 cat > "$bin/curl" <<'MOCK'
 #!/bin/bash
+if [[ "$*" == *'.well-known/openid-configuration'* ]]; then
+  printf '{"issuer":"%s/realms/urinet-archiv"}\n' "$ARCHIV_RESTORE_KC_BASE_URL"
+fi
 exit 0
 MOCK
 

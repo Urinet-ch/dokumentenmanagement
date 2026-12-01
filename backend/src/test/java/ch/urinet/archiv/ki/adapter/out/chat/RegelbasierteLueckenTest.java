@@ -11,6 +11,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -20,6 +21,7 @@ import java.time.ZoneId;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -53,7 +55,8 @@ class RegelbasierteLueckenTest {
         KonfigurationLesen lesen = () -> config;
         KonfigurierteLuecken luecken = new KonfigurierteLuecken(daten, lesen);
 
-        Lueckenbericht.Bericht bericht = luecken.erstellen(new MandantCode("urinet"), 2026, SICHT);
+        Lueckenbericht.BerichtIntern intern = luecken.erstellenIntern(new MandantCode("urinet"), 2026, SICHT);
+        Lueckenbericht.Bericht bericht = intern.extern();
 
         assertThat(aufruf[0]).isEqualTo(new WerkzeugDaten.Folgequelle("RECHNUNG", "zusatz.nummer", false,
                 "GESCHAEFTSJAHR", null, 2026));
@@ -62,6 +65,8 @@ class RegelbasierteLueckenTest {
             assertThat(kategorie.reihen()).singleElement()
                     .extracting(Lueckenbericht.Reihe::fehlend).isEqualTo(List.of("11"));
         });
+        assertThat(intern.kategorien()).singleElement()
+                .extracting(Lueckenbericht.KategorieIntern::regelCode).isEqualTo("rechnung_nummer");
     }
 
     @Test
@@ -172,20 +177,58 @@ class RegelbasierteLueckenTest {
         Konfiguration config = mitRegel("LOHN",
                 Map.of("je", "MONAT", "datum", "BELEGDATUM", "gruppe", "zusatz.person"), "12-31");
         Object[] aufruf = new Object[2];
-        WerkzeugDaten daten = daten(List.of(zeile("anna", "Anna", "2026-01"), zeile("anna", "Anna", "2026-02"),
-                zeile("beat", "Beat", "2026-01"), zeile("beat", "Beat", "2026-03"),
+        WerkzeugDaten daten = daten(List.of(zeile("beat", "Beat", "2026-01"), zeile("beat", "Beat", "2026-03"),
+                zeile("anna", "Anna", "2026-01"), zeile("anna", "Anna", "2026-02"),
                 zeile(null, null, "2026-02")), List.of(), aufruf);
         Clock uhr = Clock.fixed(Instant.parse("2026-04-10T10:00:00Z"), ZoneId.of("Europe/Zurich"));
 
-        Lueckenbericht.Kategorie kategorie = new KonfigurierteLuecken(daten, () -> config, uhr)
-                .erstellen(new MandantCode("urinet"), 2026, SICHT).kategorien().getFirst();
+        Lueckenbericht.KategorieIntern intern = new KonfigurierteLuecken(daten, () -> config, uhr)
+                .erstellenIntern(new MandantCode("urinet"), 2026, SICHT).kategorien().getFirst();
+        Lueckenbericht.Kategorie kategorie = intern.kategorie();
 
         assertThat(aufruf[0]).isEqualTo(new WerkzeugDaten.Monatsquelle("LOHN", WerkzeugDaten.BELEGDATUM,
                 "zusatz.person", null));
         assertThat(kategorie.ohneZuordnung()).isEqualTo(1L);
+        assertThat(intern.regelCode()).isEqualTo("erwartet");
+        assertThat(intern.gruppenSchluessel()).containsExactly("anna", "beat");
         assertThat(kategorie.reihen()).extracting(Lueckenbericht.Reihe::gruppe).containsExactly("Anna", "Beat");
         assertThat(kategorie.reihen()).extracting(Lueckenbericht.Reihe::fehlend)
                 .containsExactly(List.of("2026-03"), List.of("2026-02"));
+    }
+
+    @Test
+    void interneRegelUndGruppenschluesselAendernDenBestehendenJsonVertragNicht() throws Exception {
+        Lueckenbericht.Reihe reihe = new Lueckenbericht.Reihe("Anzeige", "2026-01", null, 1, 1,
+                List.of("2026-02"));
+        Lueckenbericht.Kategorie kategorie = new Lueckenbericht.Kategorie(Lueckenbericht.Regel.ERWARTET,
+                "LOHN", "MONAT", null, 1, null, 1, List.of(reihe));
+        Lueckenbericht.BerichtIntern intern = new Lueckenbericht.BerichtIntern(2026, List.of(
+                new Lueckenbericht.KategorieIntern(kategorie, "interner-regelcode",
+                        List.of("vertraulicher-gruppenschluessel"))), 1);
+
+        String json = new ObjectMapper().writeValueAsString(intern.extern());
+
+        assertThat(json).contains("\"gruppe\":\"Anzeige\"")
+                .doesNotContain("gruppenSchluessel", "vertraulicher-gruppenschluessel", "regelCode",
+                        "interner-regelcode");
+    }
+
+    @Test
+    void gruppenschluesselFolgenDenSortiertenUndBegrenztenReihen() {
+        Konfiguration config = mitRegel("LOHN",
+                Map.of("je", "MONAT", "datum", "BELEGDATUM", "gruppe", "zusatz.person"), "12-31");
+        List<WerkzeugDaten.Monatszeile> zeilen = IntStream.range(0, 51)
+                .mapToObj(i -> zeile("id-" + i, "Gruppe " + String.format("%02d", 50 - i), "2026-01"))
+                .toList();
+        Clock uhr = Clock.fixed(Instant.parse("2026-03-10T10:00:00Z"), ZoneId.of("Europe/Zurich"));
+        Lueckenbericht.KategorieIntern intern = new KonfigurierteLuecken(daten(zeilen, List.of(), new Object[2]),
+                () -> config, uhr).erstellenIntern(new MandantCode("urinet"), 2026, SICHT).kategorien().getFirst();
+
+        assertThat(intern.kategorie().reihenGesamt()).isEqualTo(51);
+        assertThat(intern.kategorie().reihen()).hasSize(50);
+        assertThat(intern.gruppenSchluessel()).hasSize(50).first().isEqualTo("id-50");
+        assertThat(intern.kategorie().reihen().getFirst().gruppe()).isEqualTo("Gruppe 00");
+        assertThat(intern.gruppenSchluessel()).doesNotContain("id-0");
     }
 
     @Test

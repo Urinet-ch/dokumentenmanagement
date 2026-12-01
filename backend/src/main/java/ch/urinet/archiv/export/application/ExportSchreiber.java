@@ -9,6 +9,7 @@ import ch.urinet.archiv.export.domain.Pruefsummen;
 import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.security.DigestOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -97,7 +98,9 @@ public class ExportSchreiber {
         this.seite = seite;
     }
 
-    public Ergebnis schreiben(Geschaeftsjahr jahr, OutputStream ziel) throws IOException, InterruptedException {
+    public Ergebnis schreiben(Geschaeftsjahr jahr, OutputStream ziel, ExportVollstaendigkeit.Dateien bericht)
+            throws IOException, InterruptedException {
+        Objects.requireNonNull(bericht, "bericht");
         ZipOutputStream zip = new ZipOutputStream(new NichtSchliessend(ziel), StandardCharsets.UTF_8);
         zip.setLevel(Deflater.BEST_SPEED);
         List<Belegliste.Zeile> zeilen = new ArrayList<>();
@@ -216,6 +219,8 @@ public class ExportSchreiber {
         }
         zip.closeEntry();
         summen.add(new String[]{HEX.formatHex(liste.digest()), Belegliste.DATEINAME});
+        berichtEintrag(zip, summen, "vollstaendigkeit.json", bericht.json());
+        berichtEintrag(zip, summen, "vollstaendigkeit.pdf", bericht.pdf());
         zip.putNextEntry(new ZipEntry(Pruefsummen.DATEINAME));
         for (String[] s : summen) {
             zip.write(Pruefsummen.zeile(s[0], s[1]));
@@ -226,6 +231,15 @@ public class ExportSchreiber {
         int ohneManifest = archivierungstage.entrySet().stream().filter(t -> !mitManifest.contains(t.getKey()))
                 .mapToInt(Map.Entry::getValue).sum();
         return new Ergebnis(anzahl, belegdateien, manifestdateien, ohneManifest);
+    }
+
+    private static void berichtEintrag(ZipOutputStream zip, List<String[]> summen, String name,
+                                       ExportVollstaendigkeit.Datei datei) throws IOException {
+        MessageDigest digest = sha256();
+        zip.putNextEntry(new ZipEntry(name));
+        datei.schreiben(new DigestOutputStream(new NichtSchliessend(zip), digest));
+        zip.closeEntry();
+        summen.add(new String[]{HEX.formatHex(digest.digest()), name});
     }
 
     private Kopie eintrag(ZipOutputStream zip, String pfad, Instant zeit, String schluessel, String versionId)

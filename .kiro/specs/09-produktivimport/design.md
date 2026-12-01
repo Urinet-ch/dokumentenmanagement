@@ -102,8 +102,9 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - Anmeldung nur `PublickeyAuthenticator` gegen die autorisierten Schlüssel je Benutzer aus der Secret-Datei `archiv_sftp_schluessel` (eine Zeile `scan-<mandant> <typ> <schlüssel>`); kein `PasswordAuthenticator`, kein Keyboard-Interactive. Host-Schlüssel aus `archiv_sftp_hostkey` (nur lesen, nie erzeugen).
 - Wurzel je Benutzer über `VirtualFileSystemFactory` auf `/srv/eingang/scan-<mandant>`; die Unterordner `stapel`, `einzeln`, `glas` legt der Dienst beim Start an, `fehler` schreibt nur der Worker.
 - Ein `SftpFileSystemAccessor` bzw. `SftpEventListener` lässt nur `open` zum Schreiben neuer Dateien, `write`, `close`, `stat`/`lstat` und, falls der Spike es verlangt, `rename` innerhalb desselben Unterordners zu; `remove`, `rmdir`, `mkdir`, `symlink`, `link`, `setstat` auf fremde Dateien und Lesen fremder Dateien werden mit `SSH_FX_PERMISSION_DENIED` abgelehnt (Requirement 1.4).
-- Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ältere Verfahren aus dem Spike (z. B. `ssh-rsa` mit SHA-1, `diffie-hellman-group14-sha1`) nur über eine ausdrückliche Liste im README und in der Konfiguration des Dienstes (Requirement 1.5).
-- Sperre je Quelladresse: nach 5 Fehlschlägen in 10 Minuten 1 Stunde gesperrt; höchstens 4 gleichzeitige Sitzungen, Leerlauf-Zeitgrenze 2 Minuten, höchstens eine Datei von 200 MB je Sitzung (Requirement 1.6). Hinter einem TCP-Eingang von Traefik sieht der Dienst nur Traefik als Quelle; dann trägt die IP-Freigabe von Traefik die Begrenzung (E10).
+- Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ausschliesslich das vom Spike benötigte `ssh-rsa` mit SHA-1 darf über die feste Positivliste im README und in der Konfiguration des Dienstes freigeschaltet werden (Requirement 1.5); andere alte oder unbekannte Namen brechen den Start ab.
+- Sperre je Quelladresse: nach 5 Fehlschlägen in 10 Minuten 1 Stunde gesperrt; höchstens 4 globale gleichzeitige SSH-Sitzungen, einschliesslich nicht angemeldeter Verbindungen, Leerlauf-Zeitgrenze 2 Minuten, höchstens eine Datei von 200 MB je Sitzung (Requirement 1.6). Die Sperre wird erst nach `Event.Authenticated` zurückgesetzt. Hinter einem TCP-Eingang von Traefik sieht der Dienst nur Traefik als Quelle; dann trägt die IP-Freigabe von Traefik die Begrenzung (E10).
+- Uploads erscheinen erst nach erfolgreichem SFTP-Handle-Schliessen. Ein Kanal- oder Sitzungsabbruch sowie ein Schreibfehler verwirft die Teildatei; die Veröffentlichung erzeugt atomar einen neuen Endnamen ohne eine bestehende Datei zu ersetzen.
 - Log als JSON auf stdout: Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und je Datei Zeit, Benutzer, Unterordner, Grösse, Dateiname des Geräts (Requirement 1.7, Auslegung: der Name stammt vom Profil des Scanners und trägt nach 0.3 keinen Inhalt; der Worker loggt nur die Stapel-ID).
 - Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `archiv_intern`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
 - Weg nach aussen (E10, entschieden von Fabian am 28.11.2026: Variante (a); die Traefik- und VPS-Seite im Infra-Repo macht Fabian in Aufgabe 28.4), Varianten: **(a)** TCP-Eingang `sftp` in Traefik im Infra-Repo (EntryPoint, Port in der Traefik-Compose, `ipAllowList` für `<heim-adresse>`, Router-Label `traefik.tcp.*` und neue Erlaubnis in `compose-policy.py`, ufw-Regel und Cloud-Firewall) – empfohlen, weil die App-Compose dann keinen Port veröffentlicht und die Prüfungen unverändert bleiben; **(b)** `ports:` im Dienst `sftp` – braucht Ausnahmen in `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und der Compose-Policy, und Docker umgeht ufw, nur die Cloud-Firewall filtert; **(c)** kein Eingang von aussen: Rückfall E6 (Scan per E-Mail an `<archiv-postfach>` oder Netzwerkordner auf dem Mac). Alles im Infra-Repo und in der Cloud-Firewall macht Fabian; kein Agent greift auf die VPS zu.
@@ -137,9 +138,23 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   `ScanEingangVersionTest` hält `sshd.version` in beiden Maven-Projekten gleich. Die Unit-Tests des Moduls laufen in der
   CI erst mit dem Patch `docs/betrieb/sftp-ci-dependabot.diff` (Schritt im Job «Build» und Einträge für Dependabot,
   Maven und Docker); Workflows ändert nur Fabian.
-- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Lokal mit
-  `--read-only`, `--cap-drop ALL`, `--memory 96m`, `--cpus 0.1` gestartet: nach Anmeldung und Upload rund 56 MiB belegt
-  (Richtwert, Messung mit Compose in 28.3). Healthcheck, Compose und Deploy folgen in 28.2 bis 28.4.
+- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Der bereits
+  dokumentierte Richtwert von rund 56 MiB nach Anmeldung und Upload gilt nicht als Nachweis für die Compose-Volume-
+  Auslegung, da der Docker-Smoke-Test in Aufgabe 28.3 nicht ausführbar war. Healthcheck und Compose kommen in 28.3,
+  Workflow und Weg nach aussen in 28.4.
+
+#### Umsetzung (Aufgabe 28.3)
+- `deploy/infomaniak/compose.yml` bindet das Image `archiv:sftp-current` mit `read_only`, `cap_drop: ALL`,
+  `no-new-privileges`, Benutzer `10001:10001`, kleinem `/tmp`, Healthcheck und den E11-Limits 96 MiB / 0.1 CPU ein.
+  `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
+- Das zusätzliche externe Netz hat den Compose-Schlüssel `traefik_archiv` und den Docker-Namen `archiv_traefik`.
+  Es wird in Aufgabe 28.4 im Infra-Repo erstellt und ist nur für Traefik und das Archiv bestimmt. Der Dienst hängt nicht
+  am geteilten Netz `web`; diese Aufgabe veröffentlicht keinen Host-Port und fügt noch keinen TCP-Router hinzu.
+- Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
+  die aktualisierten Workflow-Werte und der Image-/Secret-Transfer liegen als Vorschlag in
+  `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
+- Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
+  ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 
 ### 2. Scan-Eingang im Worker (`stapel/`)
 - `ScanEingangTakt` (Quarkus Scheduler, nur Rolle `worker`, Muster `MailTakt` mit `skipExecutionIf=VorMigrationUeberspringen`), alle 10 s: liest je konfiguriertem Mandanten `stapel/`, `einzeln/`, `glas/`; merkt sich je Datei Grösse und Änderungszeit; nach der Stabilitätszeit → `StapelEmpfang.annehmen(mandant, profil, pfad)`.
@@ -185,8 +200,13 @@ Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
 rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Der Worker unterscheidet Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben
-des PDF-Inhalts werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
+von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
+Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
+Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als `IOException` an
+den Auftrag weiter; mit der Auftragsverdrahtung 28.5 wird sie ins Stapelprotokoll übernommen. Der Worker unterscheidet
+Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben des PDF-Inhalts
+werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
@@ -196,6 +216,8 @@ Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `
 Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
+`PdfBoxSeitenAnalyseTest` prüft zusätzlich 300/600-dpi-Farbscans, ein synthetisches JBIG2-Bild und die Gesamtfrist
+über die Prozessgrenze.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```
@@ -227,7 +249,8 @@ halten den Stapel vor einer Dokumenterfassung an. Erst nach Erstellung sämtlich
 `DokumentErfassen.imKontextErfassen` mit Quelle `SCAN`, ohne Dateinamen und mit Art-Hinweis erfasst. Der S3-Download
 und die Auszugserzeugung laufen ausserhalb der Transaktion. `StapelTrennungSpeichern` erfasst die Dokumente, speichert
 Seitenbereiche und -zuordnungen sowie Bilanz, `knapp_leer`-Meldungen und Status `GETRENNT` und reiht den
-`STAPEL_ABSCHLUSS` in einer Transaktion ein. Deren Zeitgrenze beträgt 540 Sekunden und liegt unter der
+`STAPEL_ABSCHLUSS` in einer Transaktion ein. Deren Zeitgrenze `archiv.stapel.trennung.transaktion-zeitgrenze`
+beträgt 540 Sekunden und liegt unter der
 Auftrags-Zeitgrenze von 15 Minuten; Anweisungen und Sperren sind zusätzlich auf 30 bzw. 5 Sekunden begrenzt. Ein
 Fehler rollt Dokumente, Upload-Objekte, Zuordnungen, Stapelstatus und Folgeauftrag gemeinsam zurück. Ein deterministisch
 abgelehnter Auszug führt nach dem Rollback direkt zu `ANGEHALTEN` mit `AUSZUG_ABGELEHNT`. Der Hinweis enthält
@@ -289,7 +312,11 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   gesetzlicher Pflicht die späteste Frist der archivierten Pflicht-Dokumente, sonst die aller archivierten Dokumente;
   ein unbefristetes Dokument der jeweiligen Gruppe macht auch diese Frist unbefristet. Die bestehende Sperre und
   Aufbewahrungsvorgabe werden nie verkürzt. Bei neu entstehender Pflicht wird
-  eine fehlende Sperre über `AblagePort.sperreVerlaengern` gesetzt. Schlüssel und Versions-ID stammen aus `stapel`;
+  eine fehlende Sperre über `AblagePort.sperreVerlaengern` mit der Frist der Pflicht-Dokumente gesetzt; die
+  Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
+  Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
+  abgeschlossenen Stapel wird mit Stapel-ID protokolliert und über `alarm` gemeldet; die Dokumentänderung läuft weiter.
+  Schlüssel und Versions-ID stammen aus `stapel`;
   `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
   Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
   verlängerte S3-Sperre ist sicher und ein Wiederholungsversuch idempotent. Die Datenbankabfragen haben je
@@ -584,8 +611,32 @@ Korrespondenz ohne Anhang ist optional.
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
 - Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
-- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Lückenschlüssel: Belegnummer bzw. `JJJJ-MM` plus Gruppe.
+- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Die Lückenkennung wird aus Belegnummer bzw. `JJJJ-MM` und Gruppe abgeleitet.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
+
+#### Umsetzung (Aufgabe 29.8)
+- Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
+  aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
+  Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
+- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 32-Byte-Geheimnis aus dem jeweiligen
+  Mandantenschema gebildet. Changeset 165 legt es bei der Migration bestehender und der Provisionierung neuer Mandanten
+  einmalig an; ein vorhandener Schlüssel bleibt erhalten. Zwei kryptografisch zufällige PostgreSQL-UUIDs liefern
+  zusammen 244 zufällige Bits ohne zusätzliche Erweiterung. Der Bericht liest das Geheimnis nur; fehlt es, meldet er
+  einen Fehler. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
+  Datenbankadapter bezieht den `EntityManager` verzögert, damit die PWA-Auslieferung ohne Datenbank starten kann.
+  Getrennte Kennungen für Gruppen und Lücken erhalten unterschiedliche Präfixe.
+  Das Geheimnis liegt ausschliesslich
+  in der Mandantendatenbank, nicht in der Konfiguration oder im Repository. Changeset 157 wird vor dem Merge von #779
+  um die Tabelle für dieses Geheimnis ergänzt. Eine Übernahme alter IDs ist nicht nötig: Changeset 157 und seine
+  Begründungstabelle sind Teil dieses noch nicht gemergten PR und wurden nicht produktiv verwendet.
+- Der Bericht verbindet Lücken, Bestand und aktive Begründungen; Chat, API, PDF und Jahresexport verwenden denselben
+  Dienst. Nicht vollständig einsehbare oder abgeschnittene Ergebnisse und fehlende Zuordnungen verhindern eine
+  Vollständigmeldung. Die Endpunkte begründen und ziehen innerhalb derselben Transaktion zurück und protokollieren
+  dies als `AENDERN` mit Vorgang und Lückenkennung, ohne Begründungstext.
+- Gruppen- und Lückenkennungen sind stabile, mandantengebundene HMACs längengetrennter Schlüsselbestandteile; interne
+  Gruppenschlüssel werden nicht direkt ausgegeben.
+  PDF und JSON enthalten keine Dokumentinhalte. Im PDF werden nicht darstellbare Zeichen mit einem Hinweis als
+  Unicode-Codepunkte und umgekehrte Schrägstriche verdoppelt ausgegeben; das JSON enthält den unveränderten Text.
 
 ### 11. Scanqualität (Option, `stapel/`)
 - Effektive Auflösung je Seite: Breite des grössten Bildes in Pixeln geteilt durch Seitenbreite in Zoll; unter 290 dpi → Vermerk.

@@ -68,6 +68,7 @@ export class Export implements OnInit {
   protected readonly inhalt: readonly { symbol: SymbolName; name: string; text: string }[] = [
     { symbol: 'dokument', ...this.texte.inhalt.belege },
     { symbol: 'tabelle', ...this.texte.inhalt.belegliste },
+    { symbol: 'dokument', ...this.texte.inhalt.vollstaendigkeit },
     { symbol: 'protokoll', ...this.texte.inhalt.pruefsummen },
     { symbol: 'schloss', ...this.texte.inhalt.manifeste },
   ];

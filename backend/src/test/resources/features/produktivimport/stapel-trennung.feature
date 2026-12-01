@@ -16,6 +16,13 @@ Funktionalität: Dokumente aus einem analysierten Stapel erzeugen
     Dann bleibt der Stapel ungetrennt und der Auftrag schlägt fehl
 
   @req-3.8
+  Szenario: Ein abgelehnter Auszug hält den Stapel ohne Auftragsfehler an
+    Angenommen ein synthetischer Stapel ist analysiert
+    Und der zweite Auszug wird bei der Erfassung abgelehnt
+    Wenn der Auftrag STAPEL_TRENNEN ausgeführt wird
+    Dann wird der Stapel mit der Seite des abgelehnten Auszugs angehalten und der Auftrag endet ohne Fehler
+
+  @req-3.8
   Szenario: Eine Analyse kürzer als das Original hält den Stapel an, ohne Dokumente zu erfassen
     Angenommen ein synthetischer Stapel ist analysiert
     Und die Seitenanalyse lässt eine Originalseite aus

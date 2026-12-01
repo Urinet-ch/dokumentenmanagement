@@ -5,9 +5,12 @@ import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.Sperrfrist;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.domain.StapelEntscheid;
 import ch.urinet.archiv.stapel.domain.StapelStatus;
+import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
+import ch.urinet.archiv.verarbeitung.domain.Befund;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -70,6 +73,39 @@ class StapelSperreNachfuehrenTest {
         assertThat(aufruf.vorgaben).containsExactly(new Sperrvorgabe(true, LocalDate.of(2037, 12, 31), false));
         assertThat(aufruf.aktuell.get().sperreBis()).isEqualTo(LocalDate.of(2037, 12, 31));
         assertThat(aufruf.aktuell.get().gesetzlichePflicht()).isTrue();
+    }
+
+    @Test
+    void neuEntstehendePflichtSperrtNurBisZurPflichtfristUndVerlaengertSpaeter() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(false, null, LocalDate.of(2045, 12, 31), false),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, false, 2036),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.ARCHIVIERT, false, 2045)));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2037, 12, 31));
+        assertThat(aufruf.vorgaben).containsExactly(Sperrvorgabe.bis(LocalDate.of(2037, 12, 31)));
+        assertThat(aufruf.aktuell.get().aufbewahrenBis()).isEqualTo(LocalDate.of(2045, 12, 31));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+        assertThat(aufruf.vorgaben).containsExactly(Sperrvorgabe.bis(LocalDate.of(2037, 12, 31)),
+                Sperrvorgabe.bis(LocalDate.of(2038, 12, 31)));
+        assertThat(aufruf.aktuell.get().aufbewahrenBis()).isEqualTo(LocalDate.of(2045, 12, 31));
+    }
+
+    @Test
+    void unerwarteterEntscheidWirdProtokolliertUndGemeldet() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.OFFEN, false, 2045)));
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+            assertThat(log.volltext()).contains("Unerwarteter Entscheid", STAPEL_ID.toString());
+        }
+        assertThat(aufruf.befunde).containsExactly(new Befund(Befund.Quelle.DOKUMENT, STAPEL_ID.toString(),
+                Befund.STAPEL_ENTSCHEID_UNGUELTIG));
+        assertThat(aufruf.vorgaben).isEmpty();
+        assertThat(aufruf.updates).isEmpty();
     }
 
     @Test
@@ -179,6 +215,7 @@ class StapelSperreNachfuehrenTest {
         private final List<Sperrvorgabe> vorgaben = new ArrayList<>();
         private final List<AbgelegteDatei> dateien = new ArrayList<>();
         private final List<List<Object>> updates = new ArrayList<>();
+        private final List<Befund> befunde = new ArrayList<>();
         private final StapelSperreNachfuehren service;
 
         private Aufruf(StapelAbschlussPort.Stand stand) {
@@ -212,7 +249,17 @@ class StapelSperreNachfuehrenTest {
                         return List.of(new SperrAenderung(SCHLUESSEL, VERSION, SperrAenderung.Ergebnis.VERLAENGERT,
                                 Optional.of(bis)));
                     });
-            service = new StapelSperreNachfuehren(port, objectStorage,
+            InhaberBenachrichtigung benachrichtigung = (InhaberBenachrichtigung) Proxy.newProxyInstance(
+                    getClass().getClassLoader(), new Class<?>[]{InhaberBenachrichtigung.class},
+                    (proxy, methode, argumente) -> {
+                        if (!methode.getName().equals("alarm")) {
+                            throw new UnsupportedOperationException(methode.getName());
+                        }
+                        assertThat(argumente[0]).isEqualTo(MANDANT);
+                        befunde.add((Befund) argumente[1]);
+                        return false;
+                    });
+            service = new StapelSperreNachfuehren(port, objectStorage, benachrichtigung,
                     Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
         }
     }

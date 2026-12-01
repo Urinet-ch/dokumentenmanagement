@@ -17,7 +17,14 @@ DOCKERFILES = (
     "backend/src/main/docker/Dockerfile.jvm",
     "deploy/infomaniak/db/Dockerfile",
     "deploy/infomaniak/keycloak/Dockerfile",
+    "deploy/infomaniak/sftp/Dockerfile",
 )
+EIGENE_IMAGES = {
+    "api": "archiv:current",
+    "db": "archiv:db-current",
+    "kc": "archiv:kc-current",
+    "sftp": "archiv:sftp-current",
+}
 
 
 def positiv(wert):
@@ -63,13 +70,15 @@ def pruefe_compose(compose):
 
     dienste = compose.get("services", {})
     netze = compose.get("networks", {})
-    for name in ("api", "db", "kc"):
+    for name in ("api", "db", "kc", "sftp"):
         if name not in dienste:
             melde("DIENST_FEHLT", name, "Erwarteter Dienst fehlt.")
     if not netze.get("intern", {}).get("internal"):
         melde("NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
     if not netze.get("web", {}).get("external"):
         melde("NETZ_WEB", "networks.web", "Externes Webnetz fehlt.")
+    if not netze.get("traefik_archiv", {}).get("external"):
+        melde("NETZ_TRAEFIK", "networks.traefik_archiv", "Eigenes externes Netz für Traefik und Archiv fehlt.")
 
     for name, dienst in sorted(dienste.items()):
         ort = f"services.{name}"
@@ -88,7 +97,8 @@ def pruefe_compose(compose):
             melde("WEB_ZUGRIFF", ort, "Webnetz darf nur API und Keycloak verbinden.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
-        if not DIGEST.fullmatch(str(dienst.get("image", ""))):
+        image = str(dienst.get("image", ""))
+        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name):
             melde("IMAGE_DIGEST", ort, "Dienstimage ist nicht mit SHA-256-Digest gepinnt.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
@@ -117,6 +127,44 @@ def pruefe_compose(compose):
                 if len(teile) > 2 or (len(teile) == 2 and teile[1] != "docker") or teile[0] not in definiert:
                     melde("MIDDLEWARE_FREMDER_DIENST", f"{ort}.routers.{router.group(1)}",
                           f"Middleware {mittel} ist nicht am Dienst des Routers definiert.")
+
+    sftp = dienste.get("sftp", {})
+    sftp_netze = set(sftp.get("networks") or [])
+    if sftp_netze != {"intern", "traefik_archiv"}:
+        melde("SFTP_NETZ", "services.sftp.networks",
+              "SFTP darf nur am internen Netz und am eigenen Traefik-Archiv-Netz hängen.")
+
+    def mount(dienst, ziel):
+        return [
+            eintrag for eintrag in dienst.get("volumes", [])
+            if isinstance(eintrag, dict) and eintrag.get("target") == ziel
+        ]
+
+    api_eingang = mount(dienste.get("api", {}), "/srv/eingang")
+    sftp_eingang = mount(sftp, "/srv/eingang")
+    if (len(api_eingang) != 1 or len(sftp_eingang) != 1
+            or api_eingang[0].get("source") != sftp_eingang[0].get("source")):
+        melde("SFTP_VOLUME", "services.sftp.volumes",
+              "API und SFTP müssen dasselbe Volume unter /srv/eingang verwenden.")
+    else:
+        volumen = compose.get("volumes", {}).get(api_eingang[0]["source"], {})
+        if volumen.get("name") != "archiv_eingang":
+            melde("SFTP_VOLUME", "volumes.eingang", "Das gemeinsame Volume muss archiv_eingang heissen.")
+
+    def secret_namen(dienst):
+        return {
+            str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
+            for eintrag in dienst.get("secrets", [])
+        }
+
+    erwartete_secrets = {"archiv_sftp_hostkey", "archiv_sftp_schluessel"}
+    if secret_namen(sftp) != erwartete_secrets:
+        melde("SFTP_SECRETS", "services.sftp.secrets",
+              "SFTP darf ausschliesslich Host-Schlüssel und autorisierte Scan-Schlüssel erhalten.")
+    if secret_namen(dienste.get("api", {})) & erwartete_secrets:
+        melde("SFTP_SECRETS", "services.api.secrets", "API darf keine SFTP-Schlüssel erhalten.")
+    if not erwartete_secrets <= set(compose.get("secrets", {})):
+        melde("SFTP_SECRETS", "secrets", "SFTP-Schlüsseldateien müssen als Compose-Secrets deklariert sein.")
 
     labels = dienste.get("api", {}).get("labels") or {}
     if isinstance(labels, list):

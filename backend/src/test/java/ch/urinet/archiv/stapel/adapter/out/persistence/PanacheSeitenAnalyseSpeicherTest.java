@@ -182,6 +182,25 @@ class PanacheSeitenAnalyseSpeicherTest {
         assertThat(stapelMeldungen(B)).isEqualTo("[]");
     }
 
+    @Test
+    void anhaltenIstBeiBereitsGeaendertemStatusIdempotentUndMandantengetrennt() throws Exception {
+        vorbereitenFuerTrennung(A, UUID.randomUUID());
+        vorbereitenFuerTrennung(B, UUID.randomUUID());
+        StapelTrennungSpeicher.Meldung meldung = new StapelTrennungSpeicher.Meldung("AUSZUG_ABGELEHNT", 2);
+
+        CompletableFuture.runAsync(() -> kontext.mit(A, () -> {
+            trennungSpeicher.anhalten(stapel, meldung);
+            trennungSpeicher.anhalten(stapel, meldung);
+            trennungSpeicher.anhalten(UUID.randomUUID(), meldung);
+        }), worker).get(1, TimeUnit.MINUTES);
+
+        assertThat(stapelStatus(A)).isEqualTo("ANGEHALTEN");
+        assertThat(stapelMeldungen(A).replace(" ", ""))
+                .isEqualTo("[{\"code\":\"AUSZUG_ABGELEHNT\",\"seite\":2}]");
+        assertThat(stapelStatus(B)).isEqualTo("ANALYSIERT");
+        assertThat(stapelMeldungen(B)).isEqualTo("[]");
+    }
+
     private void vorbereitenFuerTrennung(MandantCode mandant, UUID dokument) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement status = verbindung.prepareStatement(
