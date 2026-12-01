@@ -93,6 +93,7 @@ class PanacheSeitenAnalyseSpeicherTest {
         assertThat(tintenanteil(A, 2)).isEqualByComparingTo("0.12");
         assertThat(knappLeer(B, 1)).isFalse();
 
+        anhalten(A);
         speichern(A, List.of(leer));
         assertThat(seiten(A)).containsExactly("1:LEER:");
         assertThat(seiten(B)).containsExactly("1:LEER:");
@@ -294,6 +295,15 @@ class PanacheSeitenAnalyseSpeicherTest {
             throw new IllegalStateException(e);
         } catch (TimeoutException e) {
             throw new IllegalStateException(e);
+        }
+    }
+
+    private void anhalten(MandantCode mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement update = verbindung.prepareStatement(
+                     "update " + mandant.schema() + ".stapel set status = 'ANGEHALTEN' where id = ?")) {
+            update.setObject(1, stapel);
+            assertThat(update.executeUpdate()).isEqualTo(1);
         }
     }
 

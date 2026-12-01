@@ -82,7 +82,7 @@ public class PanacheStapelTrennungSpeicher implements StapelTrennungSpeicher {
         String meldungen = json(List.of(meldung));
         int aktualisiert = entityManager.get().createNativeQuery("""
                 update stapel set status = 'ANGEHALTEN', meldungen = meldungen || cast(:meldungen as jsonb)
-                where id = :id and status = 'ANALYSIERT'
+                where id = :id and status in ('EMPFANGEN', 'ANALYSIERT', 'ANGEHALTEN')
                 """).setParameter("id", id).setParameter("meldungen", meldungen).executeUpdate();
         if (aktualisiert != 1) {
             throw new IllegalStateException("Stapel kann nicht angehalten werden");

@@ -3,6 +3,7 @@ package ch.urinet.archiv.stapel.application;
 import ch.urinet.archiv.dokument.application.DokumentErfassen;
 import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.StapelRundlaufPdf;
 import ch.urinet.archiv.stapel.adapter.out.pdf.PdfBoxSeitenAnalyse;
@@ -256,9 +257,18 @@ public class StapelTrennungSchritte {
             }
         };
         StapelOriginalPort originalPort = (mandant, stapel, ziel) -> Files.copy(original, ziel);
+        SeitenAnalysePort seitenAnalyse = (pdf, schwelle) -> {
+            throw new UnsupportedOperationException();
+        };
+        SeitenAnalyseSpeicher seitenSpeicher = (id, seiten) -> {
+            throw new UnsupportedOperationException();
+        };
+        KonfigurationLesen konfiguration = () -> {
+            throw new UnsupportedOperationException();
+        };
         StapelAbschlussAusloesen abschluss = id -> abschlussId = id;
-        return new StapelDokumentErzeuger(auftragService, stapelSpeicher, originalPort, pdfAuszug,
-                abschluss, dokumente, arbeitsverzeichnis);
+        return new StapelDokumentErzeuger(auftragService, stapelSpeicher, originalPort, seitenAnalyse,
+                seitenSpeicher, konfiguration, pdfAuszug, abschluss, dokumente, arbeitsverzeichnis);
     }
 
     private static void dateiMitGroesse(Path ziel, long groesse) throws IOException {

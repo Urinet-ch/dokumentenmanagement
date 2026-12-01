@@ -13,7 +13,7 @@ Funktionalität: Hauptnavigation der Rollen
 
     Beispiele:
       | rolle            | menü                                                                                                                                              |
-      | inhaber          | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Kontakte, Wissen, Wissensentwürfe, Importe, Jahresexport, Einstellungen, Benutzer, Dokumentarten, Zugriffsprotokoll, Chat-Auswertung, API-Tokens, Quellen |
+      | inhaber          | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Stapel, Kontakte, Wissen, Wissensentwürfe, Importe, Jahresexport, Einstellungen, Benutzer, Dokumentarten, Zugriffsprotokoll, Chat-Auswertung, API-Tokens, Quellen |
       | mitarbeiter      | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Wissen                                                                                              |
-      | treuhaender      | Übersicht, Eingangskorb, Suche, Chat, Wissen, Jahresexport, Quellen                                                                                 |
-      | geschaeftsstelle | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Kontakte, Wissen, Wissensentwürfe, Quellen                                             |
+      | treuhaender      | Übersicht, Eingangskorb, Suche, Chat, Stapel, Wissen, Jahresexport, Quellen                                                                         |
+      | geschaeftsstelle | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Stapel, Kontakte, Wissen, Wissensentwürfe, Quellen                                    |

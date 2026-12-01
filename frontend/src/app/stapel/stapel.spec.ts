@@ -1,0 +1,87 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideApi } from '../gemeinsam/api';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { Rolle, darf } from '../gemeinsam/anmeldung/rechte';
+import { Stapel } from './stapel';
+
+describe('Stapel', () => {
+  let fixture: ComponentFixture<Stapel>;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+  let rolle: Rolle;
+
+  beforeEach(() => {
+    rolle = 'treuhaender';
+    TestBed.configureTestingModule({
+      imports: [Stapel],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideApi(''),
+        {
+          provide: AnmeldungService,
+          useValue: { darf: (aktion: Parameters<typeof darf>[1]) => darf(rolle, aktion) },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    http.verify();
+  });
+
+  async function detailLaden(): Promise<void> {
+    fixture = TestBed.createComponent(Stapel);
+    fixture.componentRef.setInput('id', 'stapel-1');
+    fixture.detectChanges();
+    element = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/v1/stapel').flush([]);
+    http.expectOne('/api/v1/stapel/stapel-1').flush({
+      stapel: { id: 'stapel-1', status: 'ANGEHALTEN', seiten: 2, dokumente: 1 },
+      seiten: [
+        { nummer: 1, typ: 'INHALT', knappLeer: true },
+        { nummer: 2, typ: 'LEER', knappLeer: false },
+      ],
+      meldungen: [{ code: 'SEITE_KNAPP_LEER', seite: 1 }],
+      dokumente: [{ id: 'dokument-1', von: 1, bis: 2 }],
+    });
+    const urlApi = URL as typeof URL & { createObjectURL: (obj: Blob) => string };
+    vi.spyOn(urlApi, 'createObjectURL').mockReturnValue('blob:stapel-vorschau');
+    http.expectOne('/api/v1/stapel/stapel-1/seiten/1/vorschau').flush(new Blob(['bild']));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('markiert knapp leere Seiten und zeigt die Vorschau, ohne Bearbeitungsaktionen für Treuhänder', async () => {
+    await detailLaden();
+    expect(element.querySelector('[data-test=stapel-meldungen]')?.textContent).toContain('Seite 1');
+    expect(element.querySelectorAll('.pille.warnung').length).toBeGreaterThan(0);
+    expect(element.querySelector('[data-test=seitenvorschau]')?.getAttribute('src')).toBe(
+      'blob:stapel-vorschau',
+    );
+    expect(element.querySelector('[data-test=neu-analysieren]')).toBeNull();
+    expect(element.querySelector('[data-test=als-ein-dokument]')).toBeNull();
+  });
+
+  it('stellt die A26-Aktionen dem Inhaber für angehaltene Stapel bereit', async () => {
+    rolle = 'inhaber';
+    await detailLaden();
+    const aktion = element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')!;
+    aktion.click();
+    http
+      .expectOne({
+        method: 'POST',
+        url: '/api/v1/stapel/stapel-1/als-ein-dokument',
+      })
+      .flush(null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=status]')?.textContent).toContain('Auftrag');
+  });
+});

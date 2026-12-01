@@ -140,6 +140,7 @@ export class DokumentAnsicht {
   /** Knopf nur mit A6 und in einem änderbaren Status; das Archiv prüft trotzdem selbst (Req 2.6). */
   /** Der Partner verlinkt auf den Kontakt nur mit A6 (Req 17.1). */
   protected readonly darfKontakt = computed(() => this.anmeldung.darf('A6'));
+  protected readonly darfStapelSehen = computed(() => this.anmeldung.darf('A25'));
   protected readonly darfWissensquelle = computed(() => this.anmeldung.darf('A16'));
   /** Menü «Weitere» neben «Metadaten bearbeiten» (Entscheid Fabian 29.11.2026). */
   protected readonly weitereOffen = signal(false);

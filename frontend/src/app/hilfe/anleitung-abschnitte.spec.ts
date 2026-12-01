@@ -42,6 +42,7 @@ const SOLL: readonly Soll[] = [
   { anker: 'eingangskorb', titel: 'Eingangskorb', eine: ['A5'], pfade: ['/eingangskorb'] },
   { anker: 'eingangskorb-bestaetigen', titel: 'Prüfen, korrigieren und bestätigen', eltern: 'eingangskorb', eine: ['A7'] },
   { anker: 'eingangskorb-eigene', titel: 'Ihre erfassten Dokumente verfolgen', eltern: 'eingangskorb', eine: ['A1'], ohne: ['A7'] },
+  { anker: 'stapel', titel: 'Stapel', eine: ['A25'], pfade: ['/stapel'] },
   { anker: 'suche', titel: 'Suche', eine: ['A2'], pfade: ['/suche'] },
   { anker: 'suche-wissen', titel: 'Wissen in der Suche', eltern: 'suche', eine: ['A15'] },
   { anker: 'chat', titel: 'Chat', eine: ['A2'], pfade: ['/chat'] },

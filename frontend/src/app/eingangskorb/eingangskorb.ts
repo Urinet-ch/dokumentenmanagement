@@ -14,7 +14,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
-import { Dokument, Dokumentart, DokumentartenService, DokumenteService } from '../gemeinsam/api';
+import { RouterLink } from '@angular/router';
+import { Dokument, Dokumentart, DokumentartenService, DokumenteService, StapelService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { EingangskorbZaehler } from '../gemeinsam/eingangskorb-zaehler';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
@@ -27,7 +28,7 @@ const GROESSE = 20;
 /** Eingangskorb, neueste zuerst (Req 8.1); das Archiv liefert nur, was der Benutzer sehen darf (Req 2.3, 2.24). */
 @Component({
   selector: 'app-eingangskorb',
-  imports: [MatButtonModule, EingangskorbKarte, Symbol],
+  imports: [MatButtonModule, RouterLink, EingangskorbKarte, Symbol],
   templateUrl: './eingangskorb.html',
   styleUrl: './eingangskorb.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -35,6 +36,7 @@ const GROESSE = 20;
 export class Eingangskorb implements OnInit {
   private readonly api = inject(DokumenteService);
   private readonly artenApi = inject(DokumentartenService);
+  private readonly stapelApi = inject(StapelService);
   private readonly zaehler = inject(EingangskorbZaehler);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly destroyRef = inject(DestroyRef);
@@ -44,6 +46,7 @@ export class Eingangskorb implements OnInit {
 
   protected readonly texte = TEXTE.eingangskorb;
   protected readonly treuhaender = computed(() => this.anmeldung.benutzer()?.rolle === 'treuhaender');
+  protected readonly darfStapelSehen = computed(() => this.anmeldung.darf('A25'));
   protected readonly eintraege = signal<readonly Dokument[]>([]);
   protected readonly gesamt = signal(0);
   protected readonly laedt = signal(true);
@@ -51,12 +54,29 @@ export class Eingangskorb implements OnInit {
   protected readonly fehlerArten = signal<string | null>(null);
   protected readonly fehlerWeitere = signal(false);
   protected readonly meldung = signal('');
+  protected readonly angehalteneStapel = signal<number | null>(null);
+  protected readonly fehlerStapel = signal(false);
   protected readonly arten = signal<ReadonlyMap<string, Dokumentart>>(new Map());
   private seite = 0;
 
   ngOnInit(): void {
     this.laden();
     this.ladenArten();
+    if (this.darfStapelSehen()) this.ladenAngehalteneStapel();
+  }
+
+  protected ladenAngehalteneStapel(): void {
+    this.fehlerStapel.set(false);
+    this.stapelApi
+      .apiV1StapelGet('ANGEHALTEN')
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (stapel) => this.angehalteneStapel.set(stapel.length),
+        error: () => {
+          this.angehalteneStapel.set(null);
+          this.fehlerStapel.set(true);
+        },
+      });
   }
 
   protected ladenArten(): void {

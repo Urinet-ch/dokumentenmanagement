@@ -1,0 +1,184 @@
+package ch.urinet.archiv.stapel;
+
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import io.agroal.api.AgroalDataSource;
+import io.cucumber.java.After;
+import io.cucumber.java.de.Angenommen;
+import io.cucumber.java.de.Dann;
+import io.cucumber.java.de.Wenn;
+import io.restassured.response.Response;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.UUID;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
+
+public class StapelWebSchritte {
+
+    private static final MandantCode URINET = new MandantCode("urinet");
+    private static final MandantCode VHF_GSK = new MandantCode("vhf-gsk");
+
+    @Inject
+    MandantProvisionierung provisionierung;
+
+    @Inject
+    Instance<AgroalDataSource> datenbank;
+
+    private final UUID urinetStapel = UUID.randomUUID();
+    private final UUID vhfStapel = UUID.randomUUID();
+    private Response antwort;
+    private boolean testmandantenBereit;
+
+    @Angenommen("Web-Stapel für beide Testmandanten liegen vor")
+    public void stapelVorbereiten() throws SQLException {
+        testmandantenBereit = true;
+        stapelEintragen(URINET, urinetStapel, "ANGEHALTEN", true);
+        stapelEintragen(VHF_GSK, vhfStapel, "ANGEHALTEN", false);
+    }
+
+    @Wenn("«{word}» die Stapel des Mandanten abruft")
+    public void stapelAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/stapel");
+    }
+
+    @Dann("ist nur der Stapel des eigenen Mandanten sichtbar")
+    public void eigenerStapelSichtbar() {
+        antwort.then().statusCode(200);
+        assertThat(antwort.jsonPath().getList("id", String.class)).containsExactly(urinetStapel.toString());
+    }
+
+    @Wenn("«{word}» das Protokoll des eigenen Stapels abruft")
+    public void eigenesProtokollAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .get("/api/v1/stapel/" + urinetStapel);
+    }
+
+    @Wenn("«{word}» das Protokoll des fremden Stapels abruft")
+    public void fremdesProtokollAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .get("/api/v1/stapel/" + vhfStapel);
+    }
+
+    @Wenn("«{word}» die Vorschau des fremden Stapels abruft")
+    public void fremdeVorschauAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .get("/api/v1/stapel/" + vhfStapel + "/seiten/1/vorschau");
+    }
+
+    @Wenn("«{word}» den fremden Stapel neu analysiert")
+    public void fremdenStapelNeuAnalysieren(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .post("/api/v1/stapel/" + vhfStapel + "/neu-analysieren");
+    }
+
+    @Wenn("«{word}» den fremden Stapel als ein Dokument übernimmt")
+    public void fremdenStapelAlsEinDokumentUebernehmen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .post("/api/v1/stapel/" + vhfStapel + "/als-ein-dokument");
+    }
+
+    @Dann("ist die knapp leere Seite im Protokoll markiert")
+    public void knappLeereSeiteMarkiert() {
+        antwort.then().statusCode(200);
+        assertThat(antwort.jsonPath().getBoolean("seiten[0].knappLeer")).isTrue();
+    }
+
+    @Dann("ist der fremde Stapel nicht auffindbar")
+    public void fremderStapelNichtAuffindbar() {
+        antwort.then().statusCode(404);
+    }
+
+    @Dann("antwortet das Archiv mit HTTP {int}")
+    public void statusPruefen(int status) {
+        antwort.then().statusCode(status);
+    }
+
+    @Wenn("«{word}» den Stapel neu analysiert")
+    public void stapelNeuAnalysieren(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .post("/api/v1/stapel/" + urinetStapel + "/neu-analysieren");
+    }
+
+    @Wenn("«{word}» den Stapel als ein Dokument übernimmt")
+    public void alsEinDokumentUebernehmen(String benutzer) {
+        UUID stapel = benutzer.endsWith("vhf-gsk") ? vhfStapel : urinetStapel;
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .post("/api/v1/stapel/" + stapel + "/als-ein-dokument");
+    }
+
+    @After
+    public void testdatenEntfernen() throws SQLException {
+        if (!testmandantenBereit) {
+            return;
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement loeschen = verbindung.prepareStatement("""
+                     delete from public.auftrag
+                     where typ = 'STAPEL_TRENNEN'
+                       and nutzlast ->> 'stapelId' in (?, ?)
+                     """)) {
+            loeschen.setString(1, urinetStapel.toString());
+            loeschen.setString(2, vhfStapel.toString());
+            loeschen.executeUpdate();
+        }
+        stapelLoeschen(URINET, urinetStapel);
+        stapelLoeschen(VHF_GSK, vhfStapel);
+    }
+
+    private void stapelEintragen(MandantCode mandant, UUID id, String status, boolean knappLeer)
+            throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("""
+                     insert into %s.stapel
+                         (id, profil, eingang, sha256, groesse, s3_schluessel, seiten, inhalt, trenn, ordner, leer,
+                          dokumente, status, bilanz_ok, empfangen)
+                     values (?, 'STAPEL', 'SFTP', ?, 1, ?, 1, ?, 0, 0, ?, 0, ?, true, ?)
+                     """.formatted(mandant.schema()))) {
+            befehl.setObject(1, id);
+            befehl.setString(2, id.toString().replace("-", "").repeat(2));
+            befehl.setString(3, "eingang/stapel/" + id + ".pdf");
+            befehl.setInt(4, knappLeer ? 0 : 1);
+            befehl.setInt(5, knappLeer ? 1 : 0);
+            befehl.setString(6, status);
+            befehl.setTimestamp(7, Timestamp.from(Instant.now()));
+            befehl.executeUpdate();
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement("""
+                     insert into %s.stapel_seite
+                         (stapel_id, nr, typ, tinte_anteil, tinte_anteil_genau, knapp_leer)
+                     values (?, 1, ?, ?, ?, ?)
+                     """.formatted(mandant.schema()))) {
+            befehl.setObject(1, id);
+            befehl.setString(2, knappLeer ? "LEER" : "INHALT");
+            befehl.setBigDecimal(3, knappLeer ? new java.math.BigDecimal("0.00001") : java.math.BigDecimal.ZERO);
+            befehl.setBigDecimal(4, knappLeer ? new java.math.BigDecimal("0.000000000001") : java.math.BigDecimal.ZERO);
+            befehl.setBoolean(5, knappLeer);
+            befehl.executeUpdate();
+        }
+    }
+
+    private void stapelLoeschen(MandantCode mandant, UUID id) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "delete from %s.stapel_seite where stapel_id = ?".formatted(mandant.schema()))) {
+            befehl.setObject(1, id);
+            befehl.executeUpdate();
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "delete from %s.stapel where id = ?".formatted(mandant.schema()))) {
+            befehl.setObject(1, id);
+            befehl.executeUpdate();
+        }
+    }
+}

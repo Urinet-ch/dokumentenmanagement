@@ -251,6 +251,22 @@ ersetzt.
 | POST | `/api/v1/stapel/{id}/neu-analysieren` | nur `ANGEHALTEN`, sonst 409 `STAPEL_STATUS` | A26 |
 | POST | `/api/v1/stapel/{id}/als-ein-dokument` | nur `ANGEHALTEN`, sonst 409 `STAPEL_STATUS` | A26 |
 
+Die Aktionen reihen den Auftrag `STAPEL_TRENNEN` ein und antworten mit 202. «Als ein Dokument» bewahrt alle
+Originalseiten einschliesslich Trenn- und Leerseiten; damit gehen bei dieser expliziten Rückfallaktion keine Seiten
+verloren. Die Neu-Analyse erstellt die Seitenanalyse im Worker neu, bevor der Stapel getrennt wird.
+
+Umsetzung (Aufgabe 28.10):
+- `PanacheStapelWebSpeicher` liest ausschliesslich im aktuellen Mandantenschema. `StapelWeb` filtert Dokumentverweise
+  mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
+- Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
+  PDFBox. Temporäre Dateien werden nach Erfolg oder Fehler entfernt; das PNG ist auf 16 Millionen Pixel begrenzt.
+- A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
+  `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
+  Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
+- `DokumentDto` führt Stapel-ID und Seitenbereich mit; die Dokumentansicht zeigt den Rücksprung zum Stapel nur mit
+  A25. Cucumber deckt Rollen und Mandantentrennung ab; Frontend-Tests prüfen die A25/A26-Anzeige und knapp leere
+  Seiten.
+
 ### 4. Trennblatt-Generator (`stapel/`)
 - `POST /api/v1/trennblaetter` (A1) mit `{"blaetter":[{"typ":"TRENN","art":null,"anzahl":10},{"typ":"TRENN","art":"QUITTUNG","anzahl":5},{"typ":"ORDNER","titel":"Versicherungen","anzahl":1}]}` → `application/pdf`; höchstens 100 Blätter je Anfrage.
 - Je Blatt zwei A4-Seiten (Vorder- und Rückseite gleich): Überschrift «TRENNBLATT» bzw. «ORDNER», Art bzw. Titel in 36 pt, QR-Code 60 mm mittig (ZXing `QRCodeWriter`, Fehlerkorrektur M, Ruhezone 4 Module), unten «Beidseitig auf farbiges Papier drucken. Wiederverwendbar.»

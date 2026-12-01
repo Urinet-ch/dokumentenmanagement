@@ -42,6 +42,7 @@ export const MENUE: readonly Menuepunkt[] = [
     gruppe: 'archiv',
     symbol: 'dokument',
   },
+  { pfad: '/stapel', text: TEXTE.menue.stapel, aktion: 'A25', gruppe: 'archiv', symbol: 'dokument' },
   {
     pfad: '/kontakte',
     text: TEXTE.menue.kontakte,

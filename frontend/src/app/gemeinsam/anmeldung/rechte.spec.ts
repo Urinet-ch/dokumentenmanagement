@@ -53,6 +53,19 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
+  it('erlaubt Stapel-Einsicht A25 lesend und Stapel-Aktionen A26 ohne Treuhänder', () => {
+    for (const rolle of ['inhaber', 'treuhaender', 'geschaeftsstelle'] as const) {
+      expect(darf(rolle, 'A25')).toBe(true);
+    }
+    expect(darf('mitarbeiter', 'A25')).toBe(false);
+    for (const rolle of ['inhaber', 'geschaeftsstelle'] as const) {
+      expect(darf(rolle, 'A26')).toBe(true);
+    }
+    for (const rolle of ['mitarbeiter', 'treuhaender'] as const) {
+      expect(darf(rolle, 'A26')).toBe(false);
+    }
+  });
+
   it('erlaubt Einstellungen und Benutzerverwaltung nur dem Inhaber (A20 bis A23)', () => {
     for (const aktion of ['A20', 'A21', 'A22', 'A23'] as const) {
       expect(darf('inhaber', aktion)).toBe(true);
