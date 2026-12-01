@@ -4,8 +4,8 @@ Eingang für den Netzwerkscanner nach Spec 09, design.md Abschnitt 1 und
 ohne Quarkus, ohne Root, ohne Shell. Der Scanner legt über SFTP ein PDF ab; alles Weitere (Trennen, OCR, Erfassung)
 macht später der Worker des Archivs (Spec 09, Welle 28).
 
-Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Die Compose- und Workflow-Einbindung folgen getrennt mit
-den Aufgaben 28.3 und 28.4.
+Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Compose bindet ihn mit Aufgabe 28.3 als `sftp` ein; der
+Deploy-Workflow und der TCP-Eingang von Traefik folgen als separate Schritte in Aufgabe 28.4.
 
 ## Funktionen
 - Anmeldung nur mit öffentlichem Schlüssel; Passwort, Keyboard-Interactive, GSS und Host-basierte Anmeldung sind aus
@@ -77,9 +77,13 @@ Die Grenzen von einer Datei und 200 MiB je Sitzung übernehmen vorsichtig die in
 ## Bauen und testen
 ```sh
 mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml verify
-# ergibt deploy/infomaniak/sftp/target/scan-eingang-sftp.jar (Java 25), Tests mit dem MINA-Client in-process
+# baut deploy/infomaniak/sftp/target/scan-eingang-sftp.jar (Java 25), führt In-process- und Container-Tests aus
 docker build -t archiv-sftp:lokal deploy/infomaniak/sftp
 ```
+Der Container-Smoke-Test baut das Dienst-Image, startet es mit einem schreibgeschützten Root-Dateisystem und einem
+benannten Docker-Volume und prüft einen Upload mit dem MINA-Client. Er wird von Maven Failsafe im Schritt `verify`
+ausgeführt und übersprungen, wenn Docker nicht verfügbar ist.
+
 Die Szenarien `features/produktivimport/scan-eingang.feature` des Backends starten denselben Code in-process
 (Quellen über `build-helper` wie beim Drive-Import); `ScanEingangVersionTest` hält die Version von MINA SSHD in
 beiden Maven-Projekten gleich.

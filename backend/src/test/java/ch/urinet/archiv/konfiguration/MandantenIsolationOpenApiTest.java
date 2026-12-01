@@ -89,6 +89,10 @@ class MandantenIsolationOpenApiTest {
                 "PATCH /api/v1/quellen/{code}", "PUT /api/v1/quellen/{code}/geheimnis",
                 "POST /api/v1/quellen/{code}/laeufe", "GET /api/v1/quellen/{code}/laeufe",
                 "POST /api/v1/quellen/laeufe/{laufId}/abschliessen");
+        belege(nachweise, "ch.urinet.archiv.vollstaendigkeit.adapter.in.rest.VollstaendigkeitResourceTest",
+                "rechtePersistenzUndProtokollierung",
+                "PUT /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}",
+                "DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}");
         belege(nachweise, "ch.urinet.archiv.dokument.GeneratorSchritte",
                 "fremdeDublettenUndAliasseNichtErreichbar",
                 "DELETE /api/v1/dokumente/belegnummer-aliase/{art}/{alias}",
@@ -159,6 +163,11 @@ class MandantenIsolationOpenApiTest {
                 "GET /api/v1/wissensseiten/{id}/versionen/{nummer}",
                 "POST /api/v1/wissensseiten/{id}/webseitenfreigabe",
                 "GET /api/v1/wissensseiten/{id}/webseitenfreigabe");
+        belege(nachweise, "ch.urinet.archiv.stapel.StapelWebSchritte", "fremderStapelNichtAuffindbar",
+                "GET /api/v1/stapel/{id}",
+                "GET /api/v1/stapel/{id}/seiten/{nummer}/vorschau",
+                "POST /api/v1/stapel/{id}/neu-analysieren",
+                "POST /api/v1/stapel/{id}/als-ein-dokument");
         return Map.copyOf(nachweise);
     }
 

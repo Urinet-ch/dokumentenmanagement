@@ -39,6 +39,8 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
       | manifeste/2025-03-14.sgpki.tsr |
       | manifeste/2025-03-14.sgpki.kette.pem |
       | belegliste.csv |
+      | vollstaendigkeit.json |
+      | vollstaendigkeit.pdf |
       | pruefsummen.sha256 |
     Und im ZIP hat «belege/2025-03-14_AUSGANGSRECHNUNG_2025-007_Mueller-Soehne-AG.pdf» den Inhalt «PDF/A B_RECHNUNG»
     Und im ZIP hat «belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf» den Inhalt «Original B_ORIGINAL»

@@ -138,9 +138,23 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   `ScanEingangVersionTest` hält `sshd.version` in beiden Maven-Projekten gleich. Die Unit-Tests des Moduls laufen in der
   CI erst mit dem Patch `docs/betrieb/sftp-ci-dependabot.diff` (Schritt im Job «Build» und Einträge für Dependabot,
   Maven und Docker); Workflows ändert nur Fabian.
-- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Lokal mit
-  `--read-only`, `--cap-drop ALL`, `--memory 96m`, `--cpus 0.1` gestartet: nach Anmeldung und Upload rund 56 MiB belegt
-  (Richtwert, Messung mit Compose in 28.3). Healthcheck, Compose und Deploy folgen in 28.2 bis 28.4.
+- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Der bereits
+  dokumentierte Richtwert von rund 56 MiB nach Anmeldung und Upload gilt nicht als Nachweis für die Compose-Volume-
+  Auslegung, da der Docker-Smoke-Test in Aufgabe 28.3 nicht ausführbar war. Healthcheck und Compose kommen in 28.3,
+  Workflow und Weg nach aussen in 28.4.
+
+#### Umsetzung (Aufgabe 28.3)
+- `deploy/infomaniak/compose.yml` bindet das Image `archiv:sftp-current` mit `read_only`, `cap_drop: ALL`,
+  `no-new-privileges`, Benutzer `10001:10001`, kleinem `/tmp`, Healthcheck und den E11-Limits 96 MiB / 0.1 CPU ein.
+  `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
+- Das zusätzliche externe Netz hat den Compose-Schlüssel `traefik_archiv` und den Docker-Namen `archiv_traefik`.
+  Es wird in Aufgabe 28.4 im Infra-Repo erstellt und ist nur für Traefik und das Archiv bestimmt. Der Dienst hängt nicht
+  am geteilten Netz `web`; diese Aufgabe veröffentlicht keinen Host-Port und fügt noch keinen TCP-Router hinzu.
+- Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
+  die aktualisierten Workflow-Werte und der Image-/Secret-Transfer liegen als Vorschlag in
+  `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
+- Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
+  ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 
 ### 2. Scan-Eingang im Worker (`stapel/`)
 - `ScanEingangTakt` (Quarkus Scheduler, nur Rolle `worker`, Muster `MailTakt` mit `skipExecutionIf=VorMigrationUeberspringen`), alle 10 s: liest je konfiguriertem Mandanten `stapel/`, `einzeln/`, `glas/`; merkt sich je Datei Grösse und Änderungszeit; nach der Stabilitätszeit → `StapelEmpfang.annehmen(mandant, profil, pfad)`.
@@ -186,8 +200,13 @@ Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
 rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Der Worker unterscheidet Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben
-des PDF-Inhalts werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
+von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
+Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
+Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als `IOException` an
+den Auftrag weiter; mit der Auftragsverdrahtung 28.5 wird sie ins Stapelprotokoll übernommen. Der Worker unterscheidet
+Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben des PDF-Inhalts
+werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
@@ -197,6 +216,8 @@ Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `
 Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
+`PdfBoxSeitenAnalyseTest` prüft zusätzlich 300/600-dpi-Farbscans, ein synthetisches JBIG2-Bild und die Gesamtfrist
+über die Prozessgrenze.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```
@@ -234,6 +255,10 @@ Auftrags-Zeitgrenze von 15 Minuten; Anweisungen und Sperren sind zusätzlich auf
 Fehler rollt Dokumente, Upload-Objekte, Zuordnungen, Stapelstatus und Folgeauftrag gemeinsam zurück. Ein deterministisch
 abgelehnter Auszug führt nach dem Rollback direkt zu `ANGEHALTEN` mit `AUSZUG_ABGELEHNT`. Der Hinweis enthält
 zusätzlich `ohneTrennblatt`, damit Seiten vor dem ersten Trennblatt entsprechend Requirement 3.6 gekennzeichnet sind.
+
+Bei der Aktion «als ein Dokument übernehmen» werden sämtliche Originalseiten einschliesslich Trenn-, Ordner- und
+Leerseiten zu einem Dokument zusammengefasst; die Seitenbilanz wird weiterhin gegen die Seitenzahl des Originals
+geprüft.
 
 **`StapelDokumentErzeuger`** (Auftrag `STAPEL_TRENNEN`):
 - Je Dokument neues `PDDocument`, Seiten mit `importPage` aus dem Original (verlustfrei, keine neue Rasterung); ist ein Auszug grösser als 50 MB → Stapel `ANGEHALTEN` (3.8).
@@ -294,12 +319,22 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   eine fehlende Sperre über `AblagePort.sperreVerlaengern` mit der Frist der Pflicht-Dokumente gesetzt; die
   Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
   Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
-  abgeschlossenen Stapel wird mit Stapel-ID protokolliert und über `alarm` gemeldet; die Dokumentänderung läuft weiter.
+  abgeschlossenen Stapel wird bei jedem Auftreten mit Stapel-ID als `ERROR` protokolliert; die Dokumentänderung läuft
+  weiter, sofern der Alarmanspruch gespeichert werden kann.
   Schlüssel und Versions-ID stammen aus `stapel`;
   `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
   Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
   verlängerte S3-Sperre ist sicher und ein Wiederholungsversuch idempotent. Die Datenbankabfragen haben je
   `statement_timeout` von 30 Sekunden, S3-Aufrufe die konfigurierte API-Zeitgrenze.
+- Alarm beim Nachführen (PR #840): `STAPEL_ENTSCHEID_UNGUELTIG` ist ein Befund mit Quelle `DOKUMENT` und Stapel-ID,
+  getrennt von `STAPEL_ABSCHLUSS_OFFEN`. `JdbcStapelAlarmSpeicher` beansprucht ihn je Mandant, Stapel und Befund atomar
+  unter `stapel:<stapelId>:<STATUS>` in der Tabelle `alarm` des Mandanten. Der Anspruch wird in einer eigenen
+  Transaktion gespeichert und bleibt auch bei Rollback der Dokumentänderung bestehen; der Überwachungsabgleich
+  verändert ihn nicht. Innerhalb von 24 Stunden ab dem Anspruch erfolgt kein weiterer Versandversuch für denselben
+  Schlüssel; ab Ablauf kann ein erneutes Auftreten einen neuen Anspruch auslösen. Das Fenster ist fest im Code und
+  nicht einstellbar. Auch bei fehlendem Empfänger oder fehlgeschlagenem Versand bleibt der Anspruch für das Fenster
+  bestehen; der Mail-Adapter protokolliert den Fehler, ein erneuter Versuch erfolgt erst bei einem weiteren Auftreten
+  nach Ablauf. Ein Absturz nach dem Anspruch und vor dem Versand hat dieselbe Folge.
 - Beim Abschluss wird vor `festhalten` der Stapel in derselben Transaktion zeilengesperrt und der Entscheid aus den
   aktuellen Dokumenten erneut berechnet. Weicht er vom Entscheid der S3-Kopie ab, scheitert der Auftrag wiederholbar;
   der nächste Versuch übernimmt die Kopie und führt deren Sperre nach. Die Dokumentänderung nimmt dieselbe Zeilensperre.
@@ -319,6 +354,22 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
 | GET | `/api/v1/stapel/{id}/seiten/{nr}/vorschau` | PNG, 72 dpi | A25 |
 | POST | `/api/v1/stapel/{id}/neu-analysieren` | nur `ANGEHALTEN`, sonst 409 `STAPEL_STATUS` | A26 |
 | POST | `/api/v1/stapel/{id}/als-ein-dokument` | nur `ANGEHALTEN`, sonst 409 `STAPEL_STATUS` | A26 |
+
+Die Aktionen reihen den Auftrag `STAPEL_TRENNEN` ein und antworten mit 202. «Als ein Dokument» bewahrt alle
+Originalseiten einschliesslich Trenn- und Leerseiten; damit gehen bei dieser expliziten Rückfallaktion keine Seiten
+verloren. Die Neu-Analyse erstellt die Seitenanalyse im Worker neu, bevor der Stapel getrennt wird.
+
+Umsetzung (Aufgabe 28.10):
+- `PanacheStapelWebSpeicher` liest ausschliesslich im aktuellen Mandantenschema. `StapelWeb` filtert Dokumentverweise
+  mit der bestehenden `Sichtbarkeit` und entfernt unzulässige Dokument-IDs auch aus den Seitenzeilen.
+- Die Vorschau kopiert das Stapel-Original temporär ins Arbeitsverzeichnis und rendert die ausgewählte Seite mit
+  PDFBox. Temporäre Dateien werden nach Erfolg oder Fehler entfernt; das PNG ist auf 16 Millionen Pixel begrenzt.
+- A26-Aktionen sperren den Stapel und den Auftragstyp innerhalb der Transaktion und reihen genau einen
+  `STAPEL_TRENNEN`-Auftrag mit der passenden Aktion ein. Die Seite zeigt `knapp_leer` im Protokoll und markiert die
+  Aktion nur mit A26; die Eingangskorb-Abfrage nach angehaltenen Stapeln erfolgt nur mit A25.
+- `DokumentDto` führt Stapel-ID und Seitenbereich mit; die Dokumentansicht zeigt den Rücksprung zum Stapel nur mit
+  A25. Cucumber deckt Rollen und Mandantentrennung ab; Frontend-Tests prüfen die A25/A26-Anzeige und knapp leere
+  Seiten.
 
 ### 4. Trennblatt-Generator (`stapel/`)
 - `POST /api/v1/trennblaetter` (A1) mit `{"blaetter":[{"typ":"TRENN","art":null,"anzahl":10},{"typ":"TRENN","art":"QUITTUNG","anzahl":5},{"typ":"ORDNER","titel":"Versicherungen","anzahl":1}]}` → `application/pdf`; höchstens 100 Blätter je Anfrage.
@@ -590,8 +641,32 @@ Korrespondenz ohne Anhang ist optional.
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
 - Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
-- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Lückenschlüssel: Belegnummer bzw. `JJJJ-MM` plus Gruppe.
+- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Die Lückenkennung wird aus Belegnummer bzw. `JJJJ-MM` und Gruppe abgeleitet.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
+
+#### Umsetzung (Aufgabe 29.8)
+- Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
+  aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
+  Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
+- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 32-Byte-Geheimnis aus dem jeweiligen
+  Mandantenschema gebildet. Changeset 165 legt es bei der Migration bestehender und der Provisionierung neuer Mandanten
+  einmalig an; ein vorhandener Schlüssel bleibt erhalten. Zwei kryptografisch zufällige PostgreSQL-UUIDs liefern
+  zusammen 244 zufällige Bits ohne zusätzliche Erweiterung. Der Bericht liest das Geheimnis nur; fehlt es, meldet er
+  einen Fehler. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
+  Datenbankadapter bezieht den `EntityManager` verzögert, damit die PWA-Auslieferung ohne Datenbank starten kann.
+  Getrennte Kennungen für Gruppen und Lücken erhalten unterschiedliche Präfixe.
+  Das Geheimnis liegt ausschliesslich
+  in der Mandantendatenbank, nicht in der Konfiguration oder im Repository. Changeset 157 wird vor dem Merge von #779
+  um die Tabelle für dieses Geheimnis ergänzt. Eine Übernahme alter IDs ist nicht nötig: Changeset 157 und seine
+  Begründungstabelle sind Teil dieses noch nicht gemergten PR und wurden nicht produktiv verwendet.
+- Der Bericht verbindet Lücken, Bestand und aktive Begründungen; Chat, API, PDF und Jahresexport verwenden denselben
+  Dienst. Nicht vollständig einsehbare oder abgeschnittene Ergebnisse und fehlende Zuordnungen verhindern eine
+  Vollständigmeldung. Die Endpunkte begründen und ziehen innerhalb derselben Transaktion zurück und protokollieren
+  dies als `AENDERN` mit Vorgang und Lückenkennung, ohne Begründungstext.
+- Gruppen- und Lückenkennungen sind stabile, mandantengebundene HMACs längengetrennter Schlüsselbestandteile; interne
+  Gruppenschlüssel werden nicht direkt ausgegeben.
+  PDF und JSON enthalten keine Dokumentinhalte. Im PDF werden nicht darstellbare Zeichen mit einem Hinweis als
+  Unicode-Codepunkte und umgekehrte Schrägstriche verdoppelt ausgegeben; das JSON enthält den unveränderten Text.
 
 ### 11. Scanqualität (Option, `stapel/`)
 - Effektive Auflösung je Seite: Breite des grössten Bildes in Pixeln geteilt durch Seitenbreite in Zoll; unter 290 dpi → Vermerk.

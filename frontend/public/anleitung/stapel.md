@@ -1,0 +1,18 @@
+Die Seite «Stapel» zeigt Stapel, die im Scan-Eingang eingetroffen sind. Sie sehen sie nur mit Recht A25. Wählen Sie einen Stapel, um das Stapelprotokoll, die Seitenbilanz und die Vorschau der Originalseiten zu öffnen.
+
+## Stapelprotokoll
+
+Das Protokoll nennt Empfangszeit, Profil, Prüfsumme, Seitenzahl, Seitenbilanz, Status und Meldungen. Bei jeder Seite sehen Sie den Typ und, falls bereits getrennte Dokumente daraus entstanden sind, den Verweis und die Position im Dokument. Inhalte und Dateinamen stehen nicht im Stapelprotokoll.
+
+Seiten mit dem Hinweis «Knapp leer» wurden als leer erkannt, enthalten aber noch messbare Bildpunkte. Sie bleiben im Stapel-Original erhalten und werden nicht in ein Dokument übernommen.
+
+## Angehaltene Stapel
+
+Ein angehaltener Stapel konnte nicht sicher getrennt werden. Mit Recht A26 können Sie «Neu analysieren» oder «Als ein Dokument übernehmen» wählen. Beide Aktionen starten einen Auftrag; die Seite zeigt nach dem Laden den aktualisierten Status und das neue Protokoll. Die Übernahme als ein Dokument enthält alle Originalseiten.
+
+Der Eingangskorb weist auf angehaltene Stapel hin. Im Dokument führt der Stapelverweis mit Recht A25 zurück zum zugehörigen Protokoll.
+
+## Häufige Meldungen
+
+- «Es sind keine Stapel vorhanden.» Im gewählten Mandanten ist noch kein Stapel eingetroffen.
+- «Die Seitenvorschau konnte nicht geladen werden.» Laden Sie die Seite neu oder versuchen Sie es später erneut.

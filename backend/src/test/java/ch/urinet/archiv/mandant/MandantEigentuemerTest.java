@@ -121,6 +121,13 @@ class MandantEigentuemerTest {
                         .as("public.benutzername_sperre " + recht).isEqualTo(List.of("SELECT", "INSERT").contains(recht));
                 assertThat(wahr(befehl, "has_table_privilege('public.benutzername_sperre_status', '" + recht + "')"))
                         .as("public.benutzername_sperre_status " + recht).isEqualTo(recht.equals("SELECT"));
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant_budget', '" + recht + "')"))
+                        .as("public.mandant_budget " + recht)
+                        .isEqualTo(List.of("SELECT", "INSERT", "UPDATE").contains(recht));
+                assertThat(wahr(befehl, "has_table_privilege('public.sicherung_export', '" + recht + "')"))
+                        .as("public.sicherung_export " + recht).isEqualTo(List.of("SELECT", "INSERT").contains(recht));
+                assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', '" + recht + "')"))
+                        .as("public.token_widerruf " + recht).isTrue();
             }
             assertThat(wahr(befehl, "has_sequence_privilege('public.auftrag_id_seq', 'USAGE')")).isTrue();
             assertThat(wahr(befehl, "has_schema_privilege('public', 'CREATE')")).isFalse();
@@ -153,6 +160,21 @@ class MandantEigentuemerTest {
             assertThat(wert(befehl, "select nextval('m_probe_eigner.spaeter_seq')")).isEqualTo("1");
             assertThat(wahr(befehl, "has_sequence_privilege('m_probe_eigner.spaeter_seq', 'USAGE')")).isTrue();
             assertThat(wahr(befehl, "has_sequence_privilege('m_probe_eigner.spaeter_seq', 'SELECT')")).isTrue();
+        }
+    }
+
+    @Test
+    void restoreStelltRechteAufTokenWiderrufWiederHer() throws SQLException {
+        try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+             Statement befehl = eigentuemer.createStatement()) {
+            befehl.execute("revoke all on public.token_widerruf from archiv_app");
+        }
+
+        datenbank.gemeinsamesSchemaBerechtigen();
+
+        try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+            assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', 'SELECT')")).isTrue();
+            befehl.executeQuery("select ab from public.token_widerruf where benutzer = 'restore-probe'").close();
         }
     }
 

@@ -24,7 +24,7 @@ RUN set -eu; \
     done \
     && rm -rf /var/lib/apt/lists/* \
     && tini --version && ocrmypdf --version && img2pdf --version && gs --version && pdftotext -v && pdftoppm -v \
-    && command -v heif-convert && command -v prlimit \
+    && command -v heif-convert && test -x /usr/bin/prlimit \
     && tesseract --list-langs | grep -qx deu && tesseract --list-langs | grep -qx eng \
     && tesseract --list-langs | grep -qx osd
 

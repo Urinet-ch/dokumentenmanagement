@@ -153,6 +153,36 @@ public class PrueflaufHandler implements AuftragHandler {
         return TYP;
     }
 
+    /** Führt dieselben Prüfungen ohne Auftragsschlange und ohne Sperrverlängerung in der Restore-Probe aus. */
+    public ErgebnisProbe probe(MandantCode mandant) throws InterruptedException {
+        if (stufe != Stufe.P) {
+            throw new IllegalStateException("Der direkte Prüflauf ist nur in Stufe P zulässig.");
+        }
+        UUID id = UUID.randomUUID();
+        Fortsetzung stand = Fortsetzung.beginn(Phase.DATEIEN);
+        Zaehler zaehler = Zaehler.NULL;
+        boolean prueffehler = false;
+        int teil = 0;
+        while (stand.phase() != Phase.ABGESCHLOSSEN) {
+            unterbrochen();
+            Sammler sammler = new Sammler(id, ++teil, true, true);
+            Lauf lauf = new Lauf(id, stufe, teil - 1, stand, zaehler);
+            Ergebnis ergebnis = switch (stand.phase()) {
+                case DATEIEN -> dateien(mandant, lauf, sammler);
+                case ARCHIV_VERSIONEN -> archivVersionen(mandant, lauf, sammler);
+                case MANIFEST_VERSIONEN -> manifeste(mandant, lauf, sammler);
+                case ABGESCHLOSSEN -> throw new IllegalStateException("Prüflauf bereits abgeschlossen");
+            };
+            prueffehler |= ergebnis.abweichungen().stream().anyMatch(a -> a.art() == Art.PRUEFFEHLER);
+            zaehler = zaehler.plus(ergebnis.zaehler());
+            stand = ergebnis.weiter();
+        }
+        return new ErgebnisProbe(id, zaehler, prueffehler);
+    }
+
+    public record ErgebnisProbe(UUID laufId, Zaehler zaehler, boolean prueffehler) {
+    }
+
     @Override
     public void ausfuehren(Auftrag auftrag) throws Exception {
         UUID id = auftrag.nutzlast().uuid(LAUF_ID)
@@ -298,7 +328,7 @@ public class PrueflaufHandler implements AuftragHandler {
             gelesen = manifest.lesen(mandant, fenster.get());
             s.fenster.add(fenster.get());
             s.gelesen.put(fenster.get().datum(), gelesen);
-            if (gelesen instanceof Unbrauchbar u) {
+            if (gelesen instanceof Unbrauchbar u && !s.nurIds) {
                 // nur Datum und Grund, keine Inhalte (Req 16.7)
                 LOG.warnf("Prüflauf %s Teil %d: Manifest %s unbrauchbar (%s)", s.lauf, s.teil, u.datum(), u.grund());
             }
@@ -420,7 +450,11 @@ public class PrueflaufHandler implements AuftragHandler {
                     + ", Teil wird wiederholt", e);
         }
         // nur Schlüssel und Klassennamen, keine Inhalte (Req 16.7)
-        LOG.warnf("Prüflauf %s Teil %d: %s nicht geprüft, ursache=%s", s.lauf, s.teil, schluessel, Ursachen.kette(e));
+        if (s.nurIds) {
+            LOG.warnf("Prüflauf %s Teil %d: Prüfung fehlgeschlagen", s.lauf, s.teil);
+        } else {
+            LOG.warnf("Prüflauf %s Teil %d: %s nicht geprüft, ursache=%s", s.lauf, s.teil, schluessel, Ursachen.kette(e));
+        }
         s.abweichung(Art.PRUEFFEHLER, dokument, schluessel, version);
         if (s.gestoertInFolge >= abbruchNachFehlern && !s.gestoert) {
             s.gestoert = true;
@@ -488,6 +522,7 @@ public class PrueflaufHandler implements AuftragHandler {
         private final UUID lauf;
         private final int teil;
         private final boolean letzterVersuch;
+        private final boolean nurIds;
         private int fehlerInFolge;
         private int gestoertInFolge;
         private boolean gestoert;
@@ -503,9 +538,14 @@ public class PrueflaufHandler implements AuftragHandler {
         private final List<Abweichung> abweichungen = new ArrayList<>();
 
         Sammler(UUID lauf, int teil, boolean letzterVersuch) {
+            this(lauf, teil, letzterVersuch, false);
+        }
+
+        Sammler(UUID lauf, int teil, boolean letzterVersuch, boolean nurIds) {
             this.lauf = lauf;
             this.teil = teil;
             this.letzterVersuch = letzterVersuch;
+            this.nurIds = nurIds;
         }
 
         void geprueft() {

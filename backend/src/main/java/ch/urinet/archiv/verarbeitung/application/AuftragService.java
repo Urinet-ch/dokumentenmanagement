@@ -85,13 +85,17 @@ public class AuftragService {
         return schlange.offen(mandant, typ, schluessel);
     }
 
-    /**
-     * Ob für den Mandanten aus dem Kontext schon ein Auftrag {@code typ} {@code OFFEN} ist, dessen Nutzlast unter
-     * {@code schluessel} den Wert {@code wert} trägt (z. B. dasselbe Dokument). Ein solcher Auftrag liest beim Lauf den
-     * dann aktuellen Stand; ein zweiter wäre doppelte Arbeit.
-     */
+    /** Ob für den Mandanten aus dem Kontext ein Auftrag {@code typ} {@code OFFEN} ist, der denselben Schlüsselwert trägt. */
     public boolean offenMit(AuftragTyp typ, String schluessel, Object wert) {
         return schlange.offenMit(mandant(), typ, schluessel, String.valueOf(wert));
+    }
+
+    /**
+     * Ob für den Mandanten aus dem Kontext ein Auftrag {@code typ} {@code OFFEN} oder {@code LAEUFT} ist, der
+     * denselben Schlüsselwert trägt.
+     */
+    public boolean offenOderLaufendMit(AuftragTyp typ, String schluessel, Object wert) {
+        return schlange.offenOderLaufendMit(mandant(), typ, schluessel, String.valueOf(wert));
     }
 
     /** Der Auftrag gehört nicht mehr diesem Lauf (freigegeben oder neu geholt). */

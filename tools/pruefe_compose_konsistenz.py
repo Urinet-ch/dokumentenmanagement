@@ -17,7 +17,14 @@ DOCKERFILES = (
     "backend/src/main/docker/Dockerfile.jvm",
     "deploy/infomaniak/db/Dockerfile",
     "deploy/infomaniak/keycloak/Dockerfile",
+    "deploy/infomaniak/sftp/Dockerfile",
 )
+EIGENE_IMAGES = {
+    "api": "archiv:current",
+    "db": "archiv:db-current",
+    "kc": "archiv:kc-current",
+    "sftp": "archiv:sftp-current",
+}
 
 
 def positiv(wert):
@@ -63,13 +70,15 @@ def pruefe_compose(compose):
 
     dienste = compose.get("services", {})
     netze = compose.get("networks", {})
-    for name in ("api", "db", "kc"):
+    for name in ("api", "db", "kc", "sftp"):
         if name not in dienste:
             melde("DIENST_FEHLT", name, "Erwarteter Dienst fehlt.")
     if not netze.get("intern", {}).get("internal"):
         melde("NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
     if not netze.get("web", {}).get("external"):
         melde("NETZ_WEB", "networks.web", "Externes Webnetz fehlt.")
+    if not netze.get("traefik_archiv", {}).get("external"):
+        melde("NETZ_TRAEFIK", "networks.traefik_archiv", "Eigenes externes Netz für Traefik und Archiv fehlt.")
 
     for name, dienst in sorted(dienste.items()):
         ort = f"services.{name}"
@@ -88,7 +97,8 @@ def pruefe_compose(compose):
             melde("WEB_ZUGRIFF", ort, "Webnetz darf nur API und Keycloak verbinden.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
-        if not DIGEST.fullmatch(str(dienst.get("image", ""))):
+        image = str(dienst.get("image", ""))
+        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name):
             melde("IMAGE_DIGEST", ort, "Dienstimage ist nicht mit SHA-256-Digest gepinnt.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
@@ -118,6 +128,44 @@ def pruefe_compose(compose):
                     melde("MIDDLEWARE_FREMDER_DIENST", f"{ort}.routers.{router.group(1)}",
                           f"Middleware {mittel} ist nicht am Dienst des Routers definiert.")
 
+    sftp = dienste.get("sftp", {})
+    sftp_netze = set(sftp.get("networks") or [])
+    if sftp_netze != {"intern", "traefik_archiv"}:
+        melde("SFTP_NETZ", "services.sftp.networks",
+              "SFTP darf nur am internen Netz und am eigenen Traefik-Archiv-Netz hängen.")
+
+    def mount(dienst, ziel):
+        return [
+            eintrag for eintrag in dienst.get("volumes", [])
+            if isinstance(eintrag, dict) and eintrag.get("target") == ziel
+        ]
+
+    api_eingang = mount(dienste.get("api", {}), "/srv/eingang")
+    sftp_eingang = mount(sftp, "/srv/eingang")
+    if (len(api_eingang) != 1 or len(sftp_eingang) != 1
+            or api_eingang[0].get("source") != sftp_eingang[0].get("source")):
+        melde("SFTP_VOLUME", "services.sftp.volumes",
+              "API und SFTP müssen dasselbe Volume unter /srv/eingang verwenden.")
+    else:
+        volumen = compose.get("volumes", {}).get(api_eingang[0]["source"], {})
+        if volumen.get("name") != "archiv_eingang":
+            melde("SFTP_VOLUME", "volumes.eingang", "Das gemeinsame Volume muss archiv_eingang heissen.")
+
+    def secret_namen(dienst):
+        return {
+            str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
+            for eintrag in dienst.get("secrets", [])
+        }
+
+    erwartete_secrets = {"archiv_sftp_hostkey", "archiv_sftp_schluessel"}
+    if secret_namen(sftp) != erwartete_secrets:
+        melde("SFTP_SECRETS", "services.sftp.secrets",
+              "SFTP darf ausschliesslich Host-Schlüssel und autorisierte Scan-Schlüssel erhalten.")
+    if secret_namen(dienste.get("api", {})) & erwartete_secrets:
+        melde("SFTP_SECRETS", "services.api.secrets", "API darf keine SFTP-Schlüssel erhalten.")
+    if not erwartete_secrets <= set(compose.get("secrets", {})):
+        melde("SFTP_SECRETS", "secrets", "SFTP-Schlüsseldateien müssen als Compose-Secrets deklariert sein.")
+
     labels = dienste.get("api", {}).get("labels") or {}
     if isinstance(labels, list):
         labels = dict(e.split("=", 1) if "=" in e else (e, "") for e in labels)
@@ -138,6 +186,54 @@ def pruefe_compose(compose):
                 melde("RATELIMIT", mittel, f"Positiver Wert für {feld} fehlt.")
         if not dauer(labels.get(f"{prefix}middlewares.{mittel}.ratelimit.period")):
             melde("RATELIMIT", mittel, "Positive Dauer für period fehlt.")
+    return befunde
+
+
+def pruefe_probe(compose):
+    befunde = []
+    restore_secrets = {"archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
+    s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                  "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
+
+    def melde(code, ort, meldung):
+        befunde.append({"code": code, "ort": ort, "meldung": meldung})
+
+    dienste = compose.get("services") or {}
+    netze = compose.get("networks") or {}
+    if "restore" not in dienste:
+        melde("PROBE_RESTORE_FEHLT", "services.restore", "Restore-Dienst fehlt.")
+    if not (netze.get("intern") or {}).get("internal"):
+        melde("PROBE_NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
+
+    ausgang = set()
+    for name, netz in netze.items():
+        netz = netz or {}
+        if netz.get("external"):
+            melde("PROBE_NETZ_EXTERN", f"networks.{name}", "Externe Netze sind nicht erlaubt.")
+        if not netz.get("internal"):
+            ausgang.add(name)
+    if len(ausgang) != 1:
+        melde("PROBE_NETZ_AUSGANG", "networks", "Genau ein nicht internes Netz ist erforderlich.")
+
+    for name, dienst in sorted(dienste.items()):
+        ort = f"services.{name}"
+        dienstnetze = set(dienst.get("networks") or [])
+        if ("intern" not in dienstnetze or not dienstnetze <= set(netze)
+                or dienst.get("network_mode") or dienstnetze - {"intern"} - ausgang):
+            melde("PROBE_DIENST_NETZ", ort, "Nur das interne und gegebenenfalls das Ausgangsnetz sind erlaubt.")
+        if dienstnetze & ausgang != (ausgang if name == "restore" else set()):
+            melde("PROBE_NETZ_ZUGRIFF", ort, "Nur restore muss das Netz nach aussen nutzen.")
+        if dienst.get("ports"):
+            melde("PROBE_PORTS", ort, "Veröffentlichte Ports sind nicht erlaubt.")
+        if dienst.get("labels"):
+            melde("PROBE_LABELS", ort, "Labels sind nicht erlaubt.")
+        secrets = dienst.get("secrets") or []
+        quellen = {s.get("source") if isinstance(s, dict) else s for s in secrets}
+        ziele = {Path(s.get("target", "")).name for s in secrets if isinstance(s, dict)}
+        if name == "restore" and quellen != restore_secrets:
+            melde("PROBE_RESTORE_SECRETS", ort, "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
+        if name != "restore" and (quellen | ziele) & s3_secrets:
+            melde("PROBE_S3_SECRETS", ort, "Nur restore darf S3-Secrets erhalten.")
     return befunde
 
 
@@ -178,8 +274,9 @@ def pruefe_vorlage(text, ort):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Befunde als JSON ausgeben")
+    parser.add_argument("--probe", action="store_true", help="Netze und Veröffentlichung der Restore-Probe prüfen")
     args = parser.parse_args()
-    datei = REPO / "deploy/infomaniak/compose.yml"
+    datei = REPO / ("deploy/probe/compose.yml" if args.probe else "deploy/infomaniak/compose.yml")
     try:
         result = subprocess.run(
             ["docker", "compose", "-f", str(datei), "config", "--no-interpolate", "--no-env-resolution",
@@ -187,14 +284,15 @@ def main():
             check=True, capture_output=True, text=True,
         )
         compose = json.loads(result.stdout)
-        befunde = pruefe_compose(compose)
-        for dateiname in DOCKERFILES:
-            befunde.extend(pruefe_dockerfile((REPO / dateiname).read_text(encoding="utf-8"), dateiname))
-        vorlagen = sorted((REPO / "deploy/infomaniak/keycloak").glob("*.sh"))
-        if not any(v.name.endswith("-vorlage.sh") for v in vorlagen):
-            raise FileNotFoundError("Keycloak-Vorlagen fehlen")
-        for vorlage in vorlagen:
-            befunde.extend(pruefe_vorlage(vorlage.read_text(encoding="utf-8"), str(vorlage.relative_to(REPO))))
+        befunde = pruefe_probe(compose) if args.probe else pruefe_compose(compose)
+        if not args.probe:
+            for dateiname in DOCKERFILES:
+                befunde.extend(pruefe_dockerfile((REPO / dateiname).read_text(encoding="utf-8"), dateiname))
+            vorlagen = sorted((REPO / "deploy/infomaniak/keycloak").glob("*.sh"))
+            if not any(v.name.endswith("-vorlage.sh") for v in vorlagen):
+                raise FileNotFoundError("Keycloak-Vorlagen fehlen")
+            for vorlage in vorlagen:
+                befunde.extend(pruefe_vorlage(vorlage.read_text(encoding="utf-8"), str(vorlage.relative_to(REPO))))
     except subprocess.CalledProcessError as fehler:
         print(f"Docker Compose konnte die Datei nicht prüfen (Exit {fehler.returncode}).", file=sys.stderr)
         return 2

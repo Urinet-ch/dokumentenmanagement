@@ -68,6 +68,16 @@ class StapelTrennerTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void alsEinDokumentUebernimmtAuchTrennUndLeerseitenOhneSieZuVerlieren() {
+        List<AnalysierteSeite> eingabe = seiten("ITOLI");
+
+        StapelTrenner.Ergebnis ergebnis = StapelTrenner.alsEinDokument(eingabe.size(), eingabe);
+
+        assertThat(ergebnis.dokumente()).containsExactly(d("1,2,3,4,5", null, null, false));
+        assertThat(ergebnis.bilanz()).isEqualTo(b(5, 2, 1, 1, 1));
+    }
+
     private static Arguments f(StapelTrenner.Profil p, String seiten, List<StapelTrenner.Dokument> dokumente,
                                StapelTrenner.Bilanz bilanz, StapelTrenner.Meldung... meldungen) {
         return Arguments.of(p, seiten, dokumente, bilanz, List.of(meldungen));

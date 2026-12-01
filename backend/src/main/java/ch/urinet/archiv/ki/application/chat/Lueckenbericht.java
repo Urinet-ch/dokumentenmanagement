@@ -17,6 +17,34 @@ public interface Lueckenbericht {
     /** Der Bericht des Mandanten für das Geschäftsjahr; ohne Regeln des Mandanten ohne Kategorien. */
     Bericht erstellen(MandantCode mandant, int geschaeftsjahr, Sichtregel sicht);
 
+    /**
+     * Zusätzliche interne Identität der Regeln und Gruppen. Gruppenschlüssel können Dokumentdaten enthalten;
+     * ausschliesslich {@link BerichtIntern#extern()} ist für den bestehenden JSON-Bericht bestimmt.
+     */
+    interface Intern extends Lueckenbericht {
+        BerichtIntern erstellenIntern(MandantCode mandant, int geschaeftsjahr, Sichtregel sicht);
+    }
+
+    /** Die Schlüssel stehen in derselben Reihenfolge wie die sichtbaren Reihen der Kategorie. */
+    record KategorieIntern(Kategorie kategorie, String regelCode, List<String> gruppenSchluessel) {
+        public KategorieIntern {
+            gruppenSchluessel = List.copyOf(gruppenSchluessel);
+            if (gruppenSchluessel.size() != kategorie.reihen().size()) {
+                throw new IllegalArgumentException("Gruppenschlüssel und Reihen stimmen nicht überein");
+            }
+        }
+    }
+
+    record BerichtIntern(int geschaeftsjahr, List<KategorieIntern> kategorien, long belege) {
+        public BerichtIntern {
+            kategorien = List.copyOf(kategorien);
+        }
+
+        public Bericht extern() {
+            return new Bericht(geschaeftsjahr, kategorien.stream().map(KategorieIntern::kategorie).toList(), belege);
+        }
+    }
+
     enum Regel {
         FOLGE,
         ERWARTET

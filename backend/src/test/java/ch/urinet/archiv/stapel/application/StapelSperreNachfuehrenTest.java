@@ -19,8 +19,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -106,6 +108,33 @@ class StapelSperreNachfuehrenTest {
                 Befund.STAPEL_ENTSCHEID_UNGUELTIG));
         assertThat(aufruf.vorgaben).isEmpty();
         assertThat(aufruf.updates).isEmpty();
+    }
+
+    @Test
+    void wiederholterUngueltigerEntscheidWirdJeStapelEinmalGemeldetUndJedesMalProtokolliert() {
+        Set<Befund> ansprueche = new HashSet<>();
+        StapelAbschlussPort.Stand erster = mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.OFFEN, false, 2045));
+        UUID zweiteId = UUID.randomUUID();
+        StapelAbschlussPort.Stand zweiter = new StapelAbschlussPort.Stand(zweiteId, erster.status(), erster.sha256(),
+                erster.groesse(), erster.eingangSchluessel(), erster.eingangVersion(), erster.empfangen(),
+                erster.archivSchluessel(), erster.archivVersion(), erster.sperreBis(), erster.gesetzlichePflicht(),
+                erster.aufbewahrenBis(), erster.dokumente());
+        Aufruf eins = new Aufruf(erster, ansprueche);
+        Aufruf zwei = new Aufruf(zweiter, ansprueche);
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            eins.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+            eins.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+            zwei.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+            assertThat(log.volltext().split("Unerwarteter Entscheid", -1)).hasSize(4);
+        }
+        assertThat(eins.befunde).containsExactly(new Befund(Befund.Quelle.DOKUMENT, STAPEL_ID.toString(),
+                Befund.STAPEL_ENTSCHEID_UNGUELTIG));
+        assertThat(zwei.befunde).containsExactly(new Befund(Befund.Quelle.DOKUMENT, zweiteId.toString(),
+                Befund.STAPEL_ENTSCHEID_UNGUELTIG));
     }
 
     @Test
@@ -219,10 +248,14 @@ class StapelSperreNachfuehrenTest {
         private final StapelSperreNachfuehren service;
 
         private Aufruf(StapelAbschlussPort.Stand stand) {
+            this(stand, new HashSet<>());
+        }
+
+        private Aufruf(StapelAbschlussPort.Stand stand, Set<Befund> ansprueche) {
             aktuell = new AtomicReference<>(stand);
             StapelAbschlussPort port = (StapelAbschlussPort) Proxy.newProxyInstance(getClass().getClassLoader(),
                     new Class<?>[]{StapelAbschlussPort.class}, (proxy, methode, argumente) -> switch (methode.getName()) {
-                        case "stapelVon" -> Optional.of(STAPEL_ID);
+                        case "stapelVon" -> Optional.of(stand.id());
                         case "ladenUndSperren" -> Optional.of(aktuell.get());
                         case "aufbewahrungNachfuehren" -> {
                             updates.add(java.util.Arrays.asList(argumente[1], argumente[2], argumente[3]));
@@ -260,6 +293,7 @@ class StapelSperreNachfuehrenTest {
                         return false;
                     });
             service = new StapelSperreNachfuehren(port, objectStorage, benachrichtigung,
+                    (mandant, befund) -> ansprueche.add(befund),
                     Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
         }
     }

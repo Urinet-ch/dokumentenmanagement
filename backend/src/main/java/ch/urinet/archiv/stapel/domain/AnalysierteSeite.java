@@ -19,7 +19,6 @@ public record AnalysierteSeite(int nummer, Typ typ, TrennblattCode code, BigDeci
             throw new IllegalArgumentException("Ungültiges Seitenanalyse-Ergebnis");
         }
     }
-
     public boolean knappLeer() {
         return typ == Typ.LEER && tintenanteil.signum() > 0;
     }

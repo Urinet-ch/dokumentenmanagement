@@ -102,6 +102,30 @@ public final class StapelTrenner {
         return new Ergebnis(dokumente, new Bilanz(seitenGesamt, inhalt, trenn, deckblatt, leer), meldungen);
     }
 
+    public static Ergebnis alsEinDokument(int seitenGesamt, List<AnalysierteSeite> seiten) {
+        Objects.requireNonNull(seiten, "seiten");
+        if (seitenGesamt < 1 || seiten.size() != seitenGesamt) {
+            throw new IllegalArgumentException("Seitenbilanz stimmt nicht");
+        }
+        List<Integer> alleSeiten = new ArrayList<>(seitenGesamt);
+        int inhalt = 0, trenn = 0, ordner = 0, leer = 0;
+        for (int i = 0; i < seiten.size(); i++) {
+            AnalysierteSeite seite = Objects.requireNonNull(seiten.get(i), "seite");
+            if (seite.nummer() != i + 1) {
+                throw new IllegalArgumentException("Seiten fehlen, sind doppelt oder nicht in Reihenfolge");
+            }
+            alleSeiten.add(seite.nummer());
+            switch (seite.typ()) {
+                case INHALT -> inhalt++;
+                case LEER -> leer++;
+                case TRENN -> trenn++;
+                case ORDNER -> ordner++;
+            }
+        }
+        return new Ergebnis(List.of(new Dokument(alleSeiten, null, null, false)),
+                new Bilanz(seitenGesamt, inhalt, trenn, ordner, leer), List.of());
+    }
+
     private static void abschliessen(List<Dokument> dokumente, List<Meldung> meldungen, List<Integer> seiten,
                                     String art, String ordner, boolean ohneTrennblatt, int ersterLeer) {
         if (!seiten.isEmpty()) {

@@ -33,19 +33,21 @@ public class StapelSperreNachfuehren {
     private final StapelAbschlussPort stapel;
     private final AblagePort ablage;
     private final InhaberBenachrichtigung benachrichtigung;
+    private final StapelAlarmSpeicher alarme;
     private final Clock uhr;
 
     @Inject
     public StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage,
-                                   InhaberBenachrichtigung benachrichtigung) {
-        this(stapel, ablage, benachrichtigung, Clock.systemUTC());
+                                   InhaberBenachrichtigung benachrichtigung, StapelAlarmSpeicher alarme) {
+        this(stapel, ablage, benachrichtigung, alarme, Clock.systemUTC());
     }
 
     StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage,
-                            InhaberBenachrichtigung benachrichtigung, Clock uhr) {
+                            InhaberBenachrichtigung benachrichtigung, StapelAlarmSpeicher alarme, Clock uhr) {
         this.stapel = stapel;
         this.ablage = ablage;
         this.benachrichtigung = benachrichtigung;
+        this.alarme = alarme;
         this.uhr = uhr;
     }
 
@@ -80,8 +82,11 @@ public class StapelSperreNachfuehren {
                 .toList();
         if (!(StapelEntscheid.entscheiden(dokumente) instanceof StapelEntscheid.Archivieren entscheid)) {
             LOG.errorf("Unerwarteter Entscheid für abgeschlossenen Stapel: stapel=%s", stapelId.get());
-            benachrichtigung.alarm(mandant, new Befund(Befund.Quelle.DOKUMENT, stapelId.get().toString(),
-                    Befund.STAPEL_ENTSCHEID_UNGUELTIG));
+            Befund befund = new Befund(Befund.Quelle.DOKUMENT, stapelId.get().toString(),
+                    Befund.STAPEL_ENTSCHEID_UNGUELTIG);
+            if (alarme.beanspruchen(mandant, befund)) {
+                benachrichtigung.alarm(mandant, befund);
+            }
             return;
         }
         boolean neuePflicht = stand.gesetzlichePflicht() || entscheid.gesetzlichePflicht();

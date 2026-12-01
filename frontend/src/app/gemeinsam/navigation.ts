@@ -42,6 +42,7 @@ export const MENUE: readonly Menuepunkt[] = [
     gruppe: 'archiv',
     symbol: 'dokument',
   },
+  { pfad: '/stapel', text: TEXTE.menue.stapel, aktion: 'A25', gruppe: 'archiv', symbol: 'dokument' },
   {
     pfad: '/kontakte',
     text: TEXTE.menue.kontakte,
@@ -64,6 +65,13 @@ export const MENUE: readonly Menuepunkt[] = [
     aktion: 'A12',
     gruppe: 'bestand',
     symbol: 'importe',
+  },
+  {
+    pfad: '/vollstaendigkeit',
+    text: TEXTE.menue.vollstaendigkeit,
+    aktion: 'VOLLSTAENDIGKEIT',
+    gruppe: 'bestand',
+    symbol: 'dokument',
   },
   {
     pfad: '/export',

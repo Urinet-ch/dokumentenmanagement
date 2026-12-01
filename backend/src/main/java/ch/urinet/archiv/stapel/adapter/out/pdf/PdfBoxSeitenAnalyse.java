@@ -5,6 +5,8 @@ import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.stapel.domain.SeitenAnalyse;
 import ch.urinet.archiv.stapel.domain.TrennblattCode;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
@@ -25,17 +27,29 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
     private static final int MAX_ANTWORT = 4096;
     private static final Semaphore PLATZ = new Semaphore(1);
     private static final Duration SEITENFRIST = Duration.ofSeconds(30);
+    private static final Duration GESAMTFRIST_STANDARD = Duration.ofMinutes(10);
     private final Duration seitenfrist;
+    private final Duration gesamtfrist;
 
     public PdfBoxSeitenAnalyse() {
-        this(SEITENFRIST);
+        this(SEITENFRIST, GESAMTFRIST_STANDARD);
     }
 
-    PdfBoxSeitenAnalyse(Duration seitenfrist) {
+    @Inject
+    public PdfBoxSeitenAnalyse(@ConfigProperty(name = "archiv.stapel.seitenanalyse.gesamtzeitgrenze",
+            defaultValue = "10m") Duration gesamtfrist) {
+        this(SEITENFRIST, gesamtfrist);
+    }
+
+    PdfBoxSeitenAnalyse(Duration seitenfrist, Duration gesamtfrist) {
         if (seitenfrist.isZero() || seitenfrist.isNegative() || seitenfrist.toMillis() == 0) {
             throw new IllegalArgumentException("Ungültige Zeitgrenze");
         }
+        if (gesamtfrist.isZero() || gesamtfrist.isNegative() || gesamtfrist.toMillis() == 0) {
+            throw new IllegalArgumentException("Ungültige Gesamtzeitgrenze");
+        }
         this.seitenfrist = seitenfrist;
+        this.gesamtfrist = gesamtfrist;
     }
 
     @Override
@@ -49,12 +63,16 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
         if (!Files.isRegularFile(datei) || Files.size(datei) > MAX_PDF) {
             throw new IOException("Stapeldatei fehlt oder überschreitet die Grössengrenze");
         }
-        PLATZ.acquire();
+        long start = System.nanoTime();
+        if (!PLATZ.tryAcquire(restzeit(start), TimeUnit.NANOSECONDS)) {
+            throw gesamtzeitUeberschritten();
+        }
         try {
             List<AnalysierteSeite> ergebnisse = new ArrayList<>();
             int anzahl = 1;
             for (int nummer = 1; nummer <= anzahl; nummer++) {
-                Ergebnis ergebnis = seite(datei, nummer, schwelle);
+                Ergebnis ergebnis = seite(datei, nummer, schwelle, start);
+                pruefeGesamtzeit(start);
                 if (nummer == 1) {
                     anzahl = ergebnis.anzahl();
                 } else if (anzahl != ergebnis.anzahl()) {
@@ -62,19 +80,21 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
                 }
                 ergebnisse.add(ergebnis.seite());
             }
+            pruefeGesamtzeit(start);
             return List.copyOf(ergebnisse);
         } finally {
             PLATZ.release();
         }
     }
 
-    private Ergebnis seite(Path datei, int nummer, BigDecimal schwelle) throws IOException, InterruptedException {
+    private Ergebnis seite(Path datei, int nummer, BigDecimal schwelle, long start)
+            throws IOException, InterruptedException {
         try (var arbeit = new Arbeitsverzeichnis(Files.createTempDirectory(datei.getParent(), "seitenanalyse-"))) {
-            return seite(datei, nummer, schwelle, arbeit.pfad());
+            return seite(datei, nummer, schwelle, arbeit.pfad(), start);
         }
     }
 
-    private Ergebnis seite(Path datei, int nummer, BigDecimal schwelle, Path arbeit)
+    private Ergebnis seite(Path datei, int nummer, BigDecimal schwelle, Path arbeit, long start)
             throws IOException, InterruptedException {
         List<String> befehl = new ArrayList<>();
         if (System.getProperty("os.name").startsWith("Linux")) {
@@ -93,9 +113,12 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
         Process prozess = starter.start();
         try {
             prozess.getOutputStream().close();
-            if (!prozess.waitFor(seitenfrist.toMillis(), TimeUnit.MILLISECONDS)) {
+            long timeout = Math.min(seitenfrist.toNanos(), restzeit(start));
+            if (!prozess.waitFor(timeout, TimeUnit.NANOSECONDS)) {
+                pruefeGesamtzeit(start);
                 throw new IOException("Zeitgrenze der Seitenanalyse überschritten");
             }
+            pruefeGesamtzeit(start);
             if (prozess.exitValue() != 0) {
                 String ursache = switch (prozess.exitValue()) {
                     case SeitenAnalyseWorker.EXIT_HEAP -> "Arbeitsspeichergrenze überschritten";
@@ -116,6 +139,22 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
                 beenden(prozess);
             }
         }
+    }
+
+    private long restzeit(long start) throws IOException {
+        long rest = gesamtfrist.toNanos() - (System.nanoTime() - start);
+        if (rest <= 0) {
+            throw gesamtzeitUeberschritten();
+        }
+        return rest;
+    }
+
+    private void pruefeGesamtzeit(long start) throws IOException {
+        restzeit(start);
+    }
+
+    private static IOException gesamtzeitUeberschritten() {
+        return new IOException("Gesamtzeitgrenze der Stapelanalyse überschritten");
     }
 
     private static void beenden(Process prozess) throws IOException {

@@ -82,7 +82,6 @@ public final class SeitenAnalyseWorker {
             ausgabe.flush();
         }
     }
-
     private static final class FehlerwerfenderRenderer extends PDFRenderer {
         private FehlerwerfenderRenderer(PDDocument dokument) {
             super(dokument);

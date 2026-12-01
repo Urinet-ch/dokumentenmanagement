@@ -15,7 +15,9 @@ api/konfiguration.service.ts
 api/kontakte.service.ts
 api/protokoll.service.ts
 api/quellen.service.ts
+api/stapel.service.ts
 api/trennblaetter.service.ts
+api/vollstndigkeit.service.ts
 api/wissen-ingest-resource.service.ts
 api/wissen-lint-resource.service.ts
 api/wissensbasis.service.ts
@@ -42,6 +44,8 @@ model/auswirkung.ts
 model/auszug-teil.ts
 model/bearbeitung.ts
 model/befund.ts
+model/begruendung-dto.ts
+model/begruendung.ts
 model/belegnummer-alias.ts
 model/belegnummer-alias1.ts
 model/benutzer-aenderung.ts
@@ -120,6 +124,7 @@ model/import-zuordnung-bestaetigen.ts
 model/import-zuordnung-gespeichert.ts
 model/import-zuordnung.ts
 model/kategorie.ts
+model/kategorie1.ts
 model/kennungen.ts
 model/klassifikation-wert.ts
 model/klassifikation.ts
@@ -144,6 +149,7 @@ model/kopf.ts
 model/letzte-aktion.ts
 model/lint-zeitplan.ts
 model/loeschvorschau.ts
+model/luecke.ts
 model/mandantenfunktionen.ts
 model/models.ts
 model/oeffentliches-chat-budget.ts
@@ -171,7 +177,13 @@ model/reihe.ts
 model/rolle.ts
 model/rollen-aenderung.ts
 model/schlechte-antwort-dto.ts
+model/stand.ts
+model/stapel-dokument.ts
 model/stapel-einstellungen.ts
+model/stapel-meldung.ts
+model/stapel-protokoll.ts
+model/stapel-seite.ts
+model/stapel-zusammenfassung.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
 model/suchergebnis.ts
@@ -187,6 +199,7 @@ model/verwaltung-rollenrecht.ts
 model/verwerfen.ts
 model/verzeichnis-eintrag.ts
 model/vollansicht.ts
+model/vollstaendigkeit-bericht-daten.ts
 model/warnung.ts
 model/webseiten-chat-einstellungen.ts
 model/wissen-analyse.ts

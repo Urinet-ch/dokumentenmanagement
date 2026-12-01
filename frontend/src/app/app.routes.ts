@@ -60,6 +60,18 @@ export const routes: Routes = [
     title: titel(TEXTE.menue.eingangskorb),
   },
   {
+    path: 'stapel',
+    loadComponent: () => import('./stapel/stapel').then((m) => m.Stapel),
+    canActivate: [rechtGuard('A25')],
+    title: titel(TEXTE.stapel.titel),
+  },
+  {
+    path: 'stapel/:id',
+    loadComponent: () => import('./stapel/stapel').then((m) => m.Stapel),
+    canActivate: [rechtGuard('A25')],
+    title: titel(TEXTE.stapel.titel),
+  },
+  {
     path: 'suche',
     loadComponent: () => import('./suche/suche').then((m) => m.Suche),
     canActivate: [rechtGuard('A2')],
@@ -162,6 +174,12 @@ export const routes: Routes = [
     loadComponent: () => import('./quellen/quellen').then((m) => m.QuellenSeite),
     canActivate: [rechtGuard('A27')],
     title: titel(TEXTE.menue.quellen),
+  },
+  {
+    path: 'vollstaendigkeit',
+    loadComponent: () => import('./vollstaendigkeit/vollstaendigkeit').then((m) => m.VollstaendigkeitSeite),
+    canActivate: [rechtGuard('VOLLSTAENDIGKEIT')],
+    title: titel(TEXTE.menue.vollstaendigkeit),
   },
   {
     path: 'importe',

@@ -111,6 +111,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     bedingung: { eine: ['A1'], ohne: ['A7'] },
   },
   {
+    anker: 'stapel',
+    titel: TEXTE.hilfe.abschnitte['stapel'],
+    datei: '/anleitung/stapel.md',
+    bedingung: { eine: ['A25'] },
+    pfade: ['/stapel'],
+  },
+  {
     anker: 'suche',
     titel: TEXTE.hilfe.abschnitte['suche'],
     datei: '/anleitung/suche.md',
@@ -214,6 +221,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     datei: '/anleitung/quellen.md',
     bedingung: { eine: ['A27'] },
     pfade: ['/quellen'],
+  },
+  {
+    anker: 'vollstaendigkeit',
+    titel: TEXTE.hilfe.abschnitte['vollstaendigkeit'],
+    datei: '/anleitung/vollstaendigkeit.md',
+    bedingung: { eine: ['VOLLSTAENDIGKEIT'] },
+    pfade: ['/vollstaendigkeit'],
   },
   {
     anker: 'jahresexport',

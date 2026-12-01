@@ -45,6 +45,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
     private final int maxDateienProSitzung;
     private final long maxGesamtgroesseProSitzung;
     private final KanalOeffner kanalOeffner;
+    private final NachVeroeffentlichung nachVeroeffentlichung;
     private final JsonLog log;
     private final ConcurrentMap<FileHandle, Upload> uploads = new ConcurrentHashMap<>();
     private final ConcurrentMap<Session, Sitzungskontingent> sitzungskontingente = new ConcurrentHashMap<>();
@@ -52,12 +53,20 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
 
     SftpDateisystemAccessor(Path wurzel, long maxDateigroesse, int maxDateienProSitzung,
             long maxGesamtgroesseProSitzung, JsonLog log, KanalOeffner kanalOeffner) {
+        this(wurzel, maxDateigroesse, maxDateienProSitzung, maxGesamtgroesseProSitzung, log, kanalOeffner,
+                _ -> { });
+    }
+
+    SftpDateisystemAccessor(Path wurzel, long maxDateigroesse, int maxDateienProSitzung,
+            long maxGesamtgroesseProSitzung, JsonLog log, KanalOeffner kanalOeffner,
+            NachVeroeffentlichung nachVeroeffentlichung) {
         this.wurzel = wurzel;
         this.maxDateigroesse = maxDateigroesse;
         this.maxDateienProSitzung = maxDateienProSitzung;
         this.maxGesamtgroesseProSitzung = maxGesamtgroesseProSitzung;
         this.log = log;
         this.kanalOeffner = kanalOeffner;
+        this.nachVeroeffentlichung = nachVeroeffentlichung;
     }
 
     void vorbereiten(List<String> benutzer) throws IOException {
@@ -170,7 +179,11 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
                 protokolliereAbbruch(upload, upload.abbruchGrund);
                 return;
             }
+            long groesse = Files.size(upload.staging);
+            upload.groesse = groesse;
+            upload.groesseVorerfasst = true;
             Files.createLink(upload.ziel, upload.staging);
+            nachVeroeffentlichung.ausfuehren(upload.ziel);
             try {
                 Files.delete(upload.staging);
             } catch (IOException e) {
@@ -183,7 +196,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             }
             log.ereignis("datei", "benutzer", upload.benutzer, "unterordner",
                     upload.ziel.getParent().getFileName().toString(), "dateiname", upload.ziel.getFileName().toString(),
-                    "groesse", Files.size(upload.ziel), "ergebnis", "ok");
+                    "groesse", groesse, "ergebnis", "ok");
         } catch (IOException e) {
             upload.verwerfen("schreibfehler");
             protokolliereAbbruch(upload, upload.abbruchGrund);
@@ -348,6 +361,11 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         }
     }
 
+    @FunctionalInterface
+    interface NachVeroeffentlichung {
+        void ausfuehren(Path ziel) throws IOException;
+    }
+
     private static final class Sitzungskontingent {
         private final AtomicInteger dateien = new AtomicInteger();
         private final AtomicLong groesse = new AtomicLong();
@@ -384,6 +402,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         private final String benutzer;
         private final AtomicBoolean abgebrochen = new AtomicBoolean();
         private volatile long groesse;
+        private volatile boolean groesseVorerfasst;
         private volatile String abbruchGrund;
 
         private Upload(Session sitzung, Sitzungskontingent kontingent, Path ziel, Path staging,
@@ -405,7 +424,9 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
                 // Die Teildatei wird unabhängig vom Schliessen des Kanals entfernt.
             }
             try {
-                groesse = Files.exists(staging) ? Files.size(staging) : groesse;
+                if (!groesseVorerfasst) {
+                    groesse = Files.exists(staging) ? Files.size(staging) : groesse;
+                }
                 Files.deleteIfExists(staging);
             } catch (IOException e) {
                 log.ereignis("datei", "benutzer", benutzer, "ergebnis", "aufraeumen-fehler");

@@ -83,6 +83,28 @@ class ScanEingangTest {
     }
 
     @Test
+    void workerKannDateiSofortNachVeroeffentlichungUebernehmen() throws Exception {
+        Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
+                Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
+        TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
+                false, false, SftpDateisystemAccessor.KanalOeffner.dateisystem(), Files::delete);
+        eingang = e;
+        Path ziel = e.wurzel.resolve("scan-test/stapel/sofort-uebernommen.pdf");
+
+        try (ClientSession session = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session)) {
+            try (OutputStream out = sftp.write("/stapel/sofort-uebernommen.pdf")) {
+                out.write("%PDF-1.7".getBytes());
+            }
+        }
+
+        assertThat(ziel).doesNotExist();
+        assertThat(verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging"))).isTrue();
+        assertThat(e.logZeile("\"ereignis\":\"datei\"")).contains("\"groesse\":8", "\"ergebnis\":\"ok\"");
+        assertThat(e.log.stream().noneMatch(zeile -> zeile.contains("\"ergebnis\":\"unvollstaendig\""))).isTrue();
+    }
+
+    @Test
     void dateienKoennenNichtGelesenGeloeschtUmbenanntOderErweitertWerden() throws Exception {
         TestEingang e = starten(List.of());
         Path eigeneDatei = e.wurzel.resolve("scan-test/stapel/fertig.pdf");
@@ -450,9 +472,13 @@ class ScanEingangTest {
             }
         }
 
-        try (ClientSession nachFreigabe = e.verbinden("scan-test")) {
-            assertThat(nachFreigabe.isOpen()).isTrue();
+        try (ClientSession nachFreigabe = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(nachFreigabe);
+             OutputStream out = sftp.write("/stapel/nach-freigabe.pdf")) {
+            out.write("%PDF-1.7\nsynthetischer Test\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
         }
+        assertThat(e.wurzel.resolve("scan-test/stapel/nach-freigabe.pdf"))
+                .hasContent("%PDF-1.7\nsynthetischer Test\n");
     }
 
     @Test

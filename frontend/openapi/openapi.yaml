@@ -154,6 +154,8 @@ components:
           $ref: "#/components/schemas/Datenstand"
         hinweis:
           type: string
+        bericht:
+          $ref: "#/components/schemas/VollstaendigkeitBerichtDaten"
     Antwort1:
       type: object
       properties:
@@ -378,6 +380,20 @@ components:
         code:
           type: string
         meldung:
+          type: string
+    Begruendung:
+      type: object
+      properties:
+        text:
+          type: string
+        benutzer:
+          type: string
+        zeit:
+          $ref: "#/components/schemas/Instant"
+    BegruendungDto:
+      type: object
+      properties:
+        text:
           type: string
     BelegnummerAlias:
       type: object
@@ -1175,6 +1191,26 @@ components:
             $ref: "#/components/schemas/DokumentWissensseitenVerweis"
           description: Sichtbare Wissensseiten mit diesem Dokument als Quelle; nur
             beim Einzelabruf
+        stapelId:
+          description: "Stapel-Original, aus dem das Dokument stammt"
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/UUID"
+          - type: "null"
+        stapelVon:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Erste Seite im Stapel-Original
+        stapelBis:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Letzte Seite im Stapel-Original
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -2537,6 +2573,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Reihe"
+    Kategorie1:
+      type: object
+      properties:
+        regel:
+          type: string
+        art:
+          type: string
+        luecken:
+          type: array
+          items:
+            $ref: "#/components/schemas/Luecke"
     Kennungen:
       type: object
       properties:
@@ -3084,6 +3131,17 @@ components:
         dokumente:
           type: integer
           format: int64
+    Luecke:
+      type: object
+      properties:
+        schluessel:
+          type: string
+        gruppe:
+          $ref: "#/components/schemas/UUID"
+        wert:
+          type: string
+        begruendung:
+          $ref: "#/components/schemas/Begruendung"
     Mandantenfunktionen:
       type: object
       required:
@@ -3639,11 +3697,112 @@ components:
           type: string
         frage:
           type: string
+    Stand:
+      type: object
+      properties:
+        quellenOffen:
+          type: integer
+          format: int64
+        eingangskorbSichtbar:
+          type: integer
+          format: int64
+        eingangskorbVollstaendigEinsehbar:
+          type: boolean
+        stapelAngehalten:
+          type: integer
+          format: int64
+    StapelDokument:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        von:
+          type: integer
+          format: int32
+        bis:
+          type: integer
+          format: int32
     StapelEinstellungen:
       type: object
       properties:
         leerSchwelleProzent:
           type: number
+    StapelMeldung:
+      type: object
+      properties:
+        code:
+          type: string
+        seite:
+          type: integer
+          format: int32
+    StapelProtokoll:
+      type: object
+      properties:
+        stapel:
+          $ref: "#/components/schemas/StapelZusammenfassung"
+        seiten:
+          type: array
+          items:
+            $ref: "#/components/schemas/StapelSeite"
+        dokumente:
+          type: array
+          items:
+            $ref: "#/components/schemas/StapelDokument"
+        meldungen:
+          type: array
+          items:
+            $ref: "#/components/schemas/StapelMeldung"
+    StapelSeite:
+      type: object
+      properties:
+        nummer:
+          type: integer
+          format: int32
+        typ:
+          type: string
+        knappLeer:
+          type: boolean
+        dokumentId:
+          $ref: "#/components/schemas/UUID"
+        seiteImDokument:
+          type: integer
+          format: int32
+    StapelZusammenfassung:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        profil:
+          type: string
+        status:
+          type: string
+        empfangen:
+          $ref: "#/components/schemas/Instant"
+        sha256:
+          type: string
+        groesse:
+          type: integer
+          format: int64
+        seiten:
+          type: integer
+          format: int32
+        inhalt:
+          type: integer
+          format: int32
+        trenn:
+          type: integer
+          format: int32
+        ordner:
+          type: integer
+          format: int32
+        leer:
+          type: integer
+          format: int32
+        dokumente:
+          type: integer
+          format: int32
+        bilanzOk:
+          type: boolean
     StatusAnsicht:
       type: object
       properties:
@@ -4036,6 +4195,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Abschnittsfehler"
+    VollstaendigkeitBerichtDaten:
+      type: object
+      properties:
+        geschaeftsjahr:
+          type: integer
+          format: int32
+        bestand:
+          $ref: "#/components/schemas/Stand"
+        vollstaendig:
+          type: boolean
+        nichtVollstaendigGeprueft:
+          type: boolean
+        kategorien:
+          type: array
+          items:
+            $ref: "#/components/schemas/Kategorie1"
     Warnung:
       type: object
       description: "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)"
@@ -4483,7 +4658,9 @@ tags:
 - name: Kontakte
 - name: Protokoll
 - name: Quellen
+- name: Stapel
 - name: Trennblaetter
+- name: Vollständigkeit
 - name: Wissensbasis
 paths:
   /api/v1/api-tokens:
@@ -8763,6 +8940,159 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+  /api/v1/stapel:
+    get:
+      summary: Stapel nach Status auflisten
+      description: Erfordert Recht A25.
+      tags:
+      - Stapel
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Stapel des angemeldeten Mandanten
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StapelZusammenfassung"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: unbekannter Status"
+        "403":
+          description: "NICHT_ERLAUBT: Recht A25 fehlt"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/stapel/{id}:
+    get:
+      summary: Stapelprotokoll mit Seiten und Dokumentverweisen
+      description: "Dokument-IDs erscheinen nur, wenn der Benutzer das Dokument sehen\
+        \ darf (A25)."
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Stapelprotokoll
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StapelProtokoll"
+        "403":
+          description: "NICHT_ERLAUBT: Recht A25 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel nicht vorhanden"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/stapel/{id}/als-ein-dokument:
+    post:
+      summary: Angehaltenen Stapel als ein Dokument übernehmen
+      description: Erfordert Recht A26.
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "202":
+          description: Übernahmeauftrag eingereiht
+        "403":
+          description: "NICHT_ERLAUBT: Recht A26 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel nicht vorhanden"
+        "409":
+          description: "STAPEL_STATUS: Stapel ist nicht angehalten"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - geschaeftsstelle
+  /api/v1/stapel/{id}/neu-analysieren:
+    post:
+      summary: Angehaltenen Stapel erneut analysieren
+      description: Erfordert Recht A26.
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "202":
+          description: Analyseauftrag eingereiht
+        "403":
+          description: "NICHT_ERLAUBT: Recht A26 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel nicht vorhanden"
+        "409":
+          description: "STAPEL_STATUS: Stapel ist nicht angehalten"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - geschaeftsstelle
+  /api/v1/stapel/{id}/seiten/{nummer}/vorschau:
+    get:
+      summary: Eine Originalseite als PNG mit 72 dpi anzeigen
+      description: Erfordert Recht A25.
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: nummer
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: PNG-Seitenvorschau
+          content:
+            image/png:
+              schema:
+                format: binary
+                type: string
+        "403":
+          description: "NICHT_ERLAUBT: Recht A25 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel oder Seite nicht vorhanden"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF
@@ -8799,6 +9129,115 @@ paths:
         - inhaber
         - mitarbeiter
         - geschaeftsstelle
+  /api/v1/vollstaendigkeit:
+    get:
+      summary: Vollständigkeitsbericht für ein Geschäftsjahr
+      tags:
+      - Vollständigkeit
+      parameters:
+      - name: geschaeftsjahr
+        in: query
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Vollständigkeitsbericht
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VollstaendigkeitBerichtDaten"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "403":
+          description: NICHT_ERLAUBT
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}:
+    delete:
+      summary: Begründung zurückziehen
+      tags:
+      - Vollständigkeit
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: regel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: schluessel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Begründung zurückgezogen
+        "403":
+          description: NICHT_ERLAUBT
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+    put:
+      summary: Lücke begründen
+      tags:
+      - Vollständigkeit
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: regel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: schluessel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BegruendungDto"
+        required: true
+      responses:
+        "204":
+          description: Begründung gespeichert
+        "403":
+          description: NICHT_ERLAUBT
+        "401":
+          description: Not Authorized
+        "400":
+          description: Bad Request
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/wissen/quellen:
     get:
       summary: Sichtbare Wissensquellen auflisten
