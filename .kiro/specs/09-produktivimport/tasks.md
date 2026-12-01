@@ -116,7 +116,10 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 27.1, 28.2_
 
 - [ ] 28.4 Weg nach aussen, Workflow und Secrets [Fabian]
-  - Infra-Repo der VPS nach E10 (TCP-Eingang, Compose-Policy, ufw, Cloud-Firewall, Freigabe `<heim-adresse>`).
+  - Reihenfolge nach E10 (01.12.2026): Infra-PR mergen und `einrichten.sh` mit `SFTP_MODUS=tailnet` ausführen;
+    den Relaisdienst auf dem Heimserver einrichten; `ARCHIV_SFTP_ALLOWED_CIDRS` auf `127.0.0.1/32` setzen;
+    den Cloud-Firewall-Eintrag für SFTP entfernen; das Scanner-Profil auf die Heimserver-Adresse und `SFTP_PORT`
+    einstellen.
   - Patch aus 28.3 in `.github/workflows/infomaniak-deploy.yml` übernehmen; GitHub-Secrets für Host-Schlüssel und
     autorisierte Schlüssel anlegen; Deploy nur über den Workflow.
   - _Anforderungen: 1.6_
