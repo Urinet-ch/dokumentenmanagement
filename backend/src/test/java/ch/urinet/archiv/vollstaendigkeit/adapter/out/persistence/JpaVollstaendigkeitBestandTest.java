@@ -252,9 +252,13 @@ class JpaVollstaendigkeitBestandTest {
     }
 
     private void statusSetzen(String tabelle, UUID id, String status) throws Exception {
+        String zusatz = tabelle.equals("stapel") && status.equals("ABGESCHLOSSEN")
+                ? ", archiv_schluessel = 'archiv/test', archiv_version = 'test', "
+                        + "abgeschlossen = now(), gesetzliche_pflicht = false"
+                : "";
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement update = verbindung.prepareStatement(
-                     "update m_urinet." + tabelle + " set status = ? where id = ?")) {
+                     "update m_urinet." + tabelle + " set status = ?" + zusatz + " where id = ?")) {
             update.setString(1, status);
             update.setObject(2, id);
             assertThat(update.executeUpdate()).isEqualTo(1);

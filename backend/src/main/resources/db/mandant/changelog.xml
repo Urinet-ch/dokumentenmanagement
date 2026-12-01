@@ -83,5 +83,6 @@
     <include file="changesets/156-lohn-dateinamen-regel-periode.xml" relativeToChangelogFile="true"/>
     <include file="changesets/157-luecke-begruendung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/158-stapel-seite-knapp-leer.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
     <include file="changesets/165-vollstaendigkeit-identitaetsschluessel.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

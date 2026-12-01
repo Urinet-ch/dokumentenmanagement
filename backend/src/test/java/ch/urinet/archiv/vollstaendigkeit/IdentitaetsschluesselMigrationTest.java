@@ -2,6 +2,7 @@ package ch.urinet.archiv.vollstaendigkeit;
 
 import ch.urinet.archiv.ki.application.chat.VollstaendigkeitAbfrage;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
+import ch.urinet.archiv.mandant.MandantProvisionierungTestadapter;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,20 +65,62 @@ class IdentitaetsschluesselMigrationTest {
         assertThat(wert("select count(*)::text from " + SCHEMA + ".vollstaendigkeit_identitaet_schluessel")).isEqualTo("0");
 
         ausfuehren("delete from " + SCHEMA + ".databasechangelog where id = '" + CHANGESET + "'");
-        mandantDatenbank.schemaMigrieren(SCHEMA);
+        migrieren(SCHEMA);
         String migriert = geheimnis();
         assertThat(migriert).hasSize(64).isNotEqualTo(ursprung);
-        mandantDatenbank.schemaMigrieren(SCHEMA);
+        migrieren(SCHEMA);
         assertThat(geheimnis()).isEqualTo(migriert);
         ausfuehren("delete from " + SCHEMA + ".databasechangelog where id = '" + CHANGESET + "'");
-        mandantDatenbank.schemaMigrieren(SCHEMA);
+        migrieren(SCHEMA);
         assertThat(geheimnis()).isEqualTo(migriert);
         assertThat(wert("select count(*)::text from " + SCHEMA + ".vollstaendigkeit_identitaet_schluessel")).isEqualTo("1");
+    }
+
+    @Test
+    void migrationNachBereitsAusgefuehrtenChangesets158Und159() throws Exception {
+        String schema = "m_migration_" + UUID.randomUUID().toString().replace("-", "");
+        MandantProvisionierungTestadapter.aufFrischemThread(() -> {
+            mandantDatenbank.schemaAnlegen(schema);
+            return null;
+        });
+        try {
+            ausfuehren("drop table " + schema + ".vollstaendigkeit_identitaet_schluessel");
+            ausfuehren("drop table " + schema + ".luecke_begruendung");
+            ausfuehren("delete from " + schema + ".databasechangelog where id in "
+                    + "('157-luecke-begruendung', '165-vollstaendigkeit-identitaetsschluessel')");
+            String vorher = wert("select string_agg(id || ':' || md5sum, ',' order by id) from "
+                    + schema + ".databasechangelog where id in "
+                    + "('158-stapel-seite-knapp-leer', '159-stapel-abschluss')");
+            assertThat(vorher).contains("158-stapel-seite-knapp-leer:", "159-stapel-abschluss:");
+
+            migrieren(schema);
+            String nachher = wert("select string_agg(id || ':' || md5sum, ',' order by id) from "
+                    + schema + ".databasechangelog where id in "
+                    + "('158-stapel-seite-knapp-leer', '159-stapel-abschluss')");
+            assertThat(nachher).isEqualTo(vorher);
+            assertThat(wert("select count(*)::text from " + schema + ".databasechangelog where id in "
+                    + "('157-luecke-begruendung', '165-vollstaendigkeit-identitaetsschluessel')")).isEqualTo("2");
+            String schluessel = wert("select encode(geheimnis, 'hex') from " + schema
+                    + ".vollstaendigkeit_identitaet_schluessel where id = 1");
+            assertThat(schluessel).hasSize(64);
+            migrieren(schema);
+            assertThat(wert("select encode(geheimnis, 'hex') from " + schema
+                    + ".vollstaendigkeit_identitaet_schluessel where id = 1")).isEqualTo(schluessel);
+        } finally {
+            ausfuehren("drop schema " + schema + " cascade");
+        }
     }
 
     private VollstaendigkeitAbfrage.Antwort chat() {
         return CompletableFuture.supplyAsync(() -> kontext.mit(MANDANT, () -> abfrage.vollstaendigkeit(
                 WerkzeugKontext.fuer(MANDANT, new Benutzer("test", Rolle.INHABER), null), 2003))).join();
+    }
+
+    private void migrieren(String schema) {
+        MandantProvisionierungTestadapter.aufFrischemThread(() -> {
+            mandantDatenbank.schemaMigrieren(schema);
+            return null;
+        });
     }
 
     private String geheimnis() throws Exception {

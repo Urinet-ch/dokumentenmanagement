@@ -112,7 +112,6 @@ class VollstaendigkeitAuswertungTest {
         }
     }
 
-    @Test
     private static Lueckenbericht.Reihe reihe(long anzahl, String fehlend) {
         return new Lueckenbericht.Reihe(null, null, null, 0, anzahl, List.of(fehlend));
     }

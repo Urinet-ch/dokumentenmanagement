@@ -248,8 +248,12 @@ public class VollstaendigkeitSchritte {
                     case "dokument" -> "VERWORFEN";
                     default -> "ABGESCHLOSSEN";
                 };
+                String zusatz = eintrag.getKey().equals("stapel")
+                        ? ", archiv_schluessel = 'archiv/test', archiv_version = 'test', "
+                                + "abgeschlossen = now(), gesetzliche_pflicht = false"
+                        : "";
                 try (PreparedStatement p = c.prepareStatement(
-                        "update m_urinet." + eintrag.getKey() + " set status = ? where id = ?")) {
+                        "update m_urinet." + eintrag.getKey() + " set status = ?" + zusatz + " where id = ?")) {
                     p.setString(1, status);
                     p.setObject(2, eintrag.getValue());
                     p.executeUpdate();
