@@ -7,6 +7,7 @@ import org.apache.sshd.common.config.keys.KeyUtils;
 import org.apache.sshd.common.config.keys.PublicKeyEntry;
 import org.apache.sshd.common.config.keys.writer.openssh.OpenSSHKeyPairResourceWriter;
 import org.apache.sshd.common.keyprovider.KeyPairProvider;
+import org.apache.sshd.common.signature.BuiltinSignatures;
 import org.apache.sshd.server.SshServer;
 
 import java.io.IOException;
@@ -37,24 +38,50 @@ final class TestEingang implements AutoCloseable {
     final SshClient client;
 
     TestEingang(Path verzeichnis, List<String> aeltereVerfahren) throws IOException, GeneralSecurityException {
+        this(verzeichnis, new Konfiguration(2222, verzeichnis.resolve("eingang"), verzeichnis.resolve("hostkey"),
+                verzeichnis.resolve("schluessel"), aeltereVerfahren),
+                KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false);
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa) throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa,
+                SftpDateisystemAccessor.KanalOeffner.dateisystem());
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner)
+            throws IOException, GeneralSecurityException {
         wurzel = verzeichnis.resolve("eingang");
-        scanner = KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256);
+        scanner = scannerSchluessel;
         andere = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
         Path host = verzeichnis.resolve("hostkey");
         try (OutputStream out = Files.newOutputStream(host)) {
             OpenSSHKeyPairResourceWriter.INSTANCE.writePrivateKey(
                     KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), "test", null, out);
+            if (rsaHost) {
+                OpenSSHKeyPairResourceWriter.INSTANCE.writePrivateKey(
+                        KeyUtils.generateKeyPair(KeyPairProvider.SSH_RSA, 2048), "test", null, out);
+            }
         }
         Path schluessel = verzeichnis.resolve("schluessel");
         Files.writeString(schluessel, "# Testschlüssel\n"
                 + "scan-test " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
                 + "scan-andere " + PublicKeyEntry.toString(andere.getPublic()) + "\n", StandardCharsets.UTF_8);
-        Konfiguration konfiguration = new Konfiguration(2222, wurzel, host, schluessel, aeltereVerfahren);
-        server = ScanServer.bauen(konfiguration, new JsonLog(log::add)).server();
+        Konfiguration effektiveKonfiguration = new Konfiguration(konfiguration.port(), wurzel, host, schluessel,
+                konfiguration.aeltereVerfahren(), konfiguration.maxFehlanmeldungen(),
+                konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(),
+                konfiguration.sitzungsLeerlauf(), konfiguration.sitzungsMaxDauer(), konfiguration.maxSitzungen(),
+                konfiguration.maxDateigroesseBytes(), konfiguration.maxDateienProSitzung(),
+                konfiguration.maxGesamtgroesseProSitzungBytes());
+        server = ScanServer.bauen(effektiveKonfiguration, new JsonLog(log::add), kanalOeffner).server();
         server.setPort(0);
         server.start();
         client = SshClient.setUpDefaultClient();
         client.setServerKeyVerifier(AcceptAllServerKeyVerifier.INSTANCE);
+        if (nurSshRsa) {
+            client.setSignatureFactories(List.of(BuiltinSignatures.rsa));
+        }
         client.start();
     }
 
