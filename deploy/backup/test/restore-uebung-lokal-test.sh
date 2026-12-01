@@ -383,6 +383,7 @@ done
 assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
+assert test "$(grep -c 'run --rm restore' "$MOCK_LOG")" -eq 1
 assert grep -q 'down --remove-orphans --volumes' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
