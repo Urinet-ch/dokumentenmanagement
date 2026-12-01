@@ -1,5 +1,7 @@
 Im Eingangskorb landen neue Dokumente, sobald das Archiv sie gelesen hat: mit Vorschaubild und einem Vorschlag für Art, Titel, Belegdatum, Partner und weitere Angaben. Eine dazu berechtigte Person prüft hier den Vorschlag und bestätigt das Dokument; erst danach wird es archiviert. Wie Dokumente hierher kommen, steht im Abschnitt «Erfassen». Mit der Rolle «Treuhänder» sehen Sie die für Sie freigegebenen Dokumente nur zur Ansicht; Prüfen und Bestätigen sind nicht möglich.
 
+Wenn Sie Recht A25 haben und ein Stapel angehalten wurde, erscheint hier ein Hinweis mit einem Link zur Seite «Stapel».
+
 ## Was Sie sehen
 
 - Die neuesten Dokumente stehen zuoberst. Über der Liste steht, wie viele Dokumente gezeigt werden, zum Beispiel 20 von 35 Dokumenten. Mit «Weitere laden» holen Sie die nächsten.

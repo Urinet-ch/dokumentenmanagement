@@ -28,6 +28,8 @@ public enum Fehlercode {
             "Ein abgelaufenes API-Token kann nicht reaktiviert werden. Bitte stellen Sie ein neues API-Token aus."),
     STATUS_KONFLIKT(409, "Aktion im aktuellen Status nicht möglich",
             "Das Dokument steht in einem Status, in dem diese Aktion nicht möglich ist. Bitte laden Sie es neu."),
+    STAPEL_STATUS(409, "Stapelstatus geändert",
+            "Der Stapel steht nicht mehr im angehaltenen Status. Bitte laden Sie den Stapel neu."),
     LETZTER_INHABER(409, "Letzter Inhaber",
             "Diese Änderung kann den letzten aktiven Inhaber entfernen. Bitte behalten Sie mindestens einen aktiven Inhaber."),
     BENUTZER_EXISTIERT(409, "Benutzer existiert",

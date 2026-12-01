@@ -21,7 +21,7 @@ public record Dokument(UUID id, String art, String titel, LocalDate datum, Insta
                        LocalDate sperreBis, boolean fristAbgelaufen, String zusatz, int version, String fehler,
                        boolean pdfaFehlt, Integer seiten, UUID partnerId, String partnerName, String kiVorschlag,
                        String kiSicherheit, String projekt, String dateiname, DokumentFinanz finanz,
-                       DokumentVertrag vertrag) {
+                       DokumentVertrag vertrag, UUID stapelId, Integer stapelVon, Integer stapelBis) {
 
     public static final String PERSONAL = "PERSONAL";
 

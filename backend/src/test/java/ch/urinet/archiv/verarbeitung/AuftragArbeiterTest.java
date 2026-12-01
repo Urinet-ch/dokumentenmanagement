@@ -882,6 +882,11 @@ class AuftragArbeiterTest {
         }
 
         @Override
+        public boolean offenOderLaufendMit(MandantCode mandant, AuftragTyp typ, String schluessel, String wert) {
+            return echt.offenOderLaufendMit(mandant, typ, schluessel, wert);
+        }
+
+        @Override
         public List<Fehlgeschlagen> ohneNachbearbeitung(Map<AuftragTyp, Duration> zeitgrenzen) {
             return echt.ohneNachbearbeitung(zeitgrenzen);
         }

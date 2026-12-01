@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
+import ch.urinet.archiv.verarbeitung.application.EmbeddingSpeichern;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -100,6 +101,7 @@ public class BestaetigenSchritte {
     private final Map<String, Instant> gemerkteSperren = new HashMap<>();
     private final Map<UUID, byte[]> vorschauen = new HashMap<>();
     private Response antwort;
+    private long laufenderEmbeddingAuftrag;
 
     @After
     public void aufraeumen() throws Exception {
@@ -674,6 +676,21 @@ public class BestaetigenSchritte {
     @Dann("ist für das Dokument «{word}» kein Auftrag «{word}» eingereiht")
     public void nichtEingereiht(String name, String typ) throws SQLException {
         assertThat(offeneAuftraege(name, typ)).isZero();
+    }
+
+    @Angenommen("für das Dokument «{word}» läuft bereits ein synthetischer Auftrag «EMBEDDING»")
+    public void embeddingLaeuft(String name) throws SQLException {
+        Ort ort = ort(name);
+        laufenderEmbeddingAuftrag = auftraege.rohEinreihen(ort.mandant(), EmbeddingSpeichern.EMBEDDING,
+                "{\"dokumentId\":\"" + ort.id() + "\"}");
+        auftraege.aendern(laufenderEmbeddingAuftrag, "status = 'LAEUFT', gestartet = now(), lebenszeichen = now()");
+    }
+
+    @Dann("läuft der bestehende Embedding-Auftrag für «{word}» weiter")
+    public void laufenderEmbeddingBleibt(String name) throws SQLException {
+        assertThat(auftraege.zeile(laufenderEmbeddingAuftrag).status()).isEqualTo("LAEUFT");
+        assertThat(auftraege.wert(laufenderEmbeddingAuftrag, "nutzlast ->> 'dokumentId'"))
+                .isEqualTo(ort(name).id().toString());
     }
 
     private long offeneAuftraege(String name, String typ) throws SQLException {

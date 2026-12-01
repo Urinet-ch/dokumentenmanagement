@@ -2,6 +2,8 @@ Die Dokumentansicht zeigt ein Dokument mit Vorschau, allen Angaben, Aufbewahrung
 
 Sie sehen nur Dokumente, die Ihre Rolle sehen darf.
 
+Bei Dokumenten aus einem Stapel zeigt die Ansicht mit Recht A25 den Stapel und den Seitenbereich im Original. Wählen Sie den Stapelverweis, um das Stapelprotokoll zu öffnen.
+
 ## Oben auf der Seite
 
 Oben stehen der Titel, die Dokumentart und der Partner sowie der Zustand, zum Beispiel «Im Eingangskorb», «Wird archiviert» oder «Archiviert». Fehlt ein Titel, steht dort «Ohne Titel» und, falls vorhanden, der Dateiname.

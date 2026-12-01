@@ -131,6 +131,15 @@ public class DokumentEintrag extends PanacheEntityBase {
     @Column(name = "dateiname", updatable = false)
     public String dateiname;
 
+    @Column(name = "stapel_id")
+    public UUID stapelId;
+
+    @Column(name = "stapel_von")
+    public Integer stapelVon;
+
+    @Column(name = "stapel_bis")
+    public Integer stapelBis;
+
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "dateiname_regel", updatable = false, columnDefinition = "jsonb")
     public String dateinameRegel;
