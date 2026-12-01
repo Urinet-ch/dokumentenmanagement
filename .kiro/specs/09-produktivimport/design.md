@@ -147,11 +147,13 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
 - `deploy/infomaniak/compose.yml` bindet das Image `archiv:sftp-current` mit `read_only`, `cap_drop: ALL`,
   `no-new-privileges`, Benutzer `10001:10001`, kleinem `/tmp`, Healthcheck und den E11-Limits 96 MiB / 0.1 CPU ein.
   `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
-- Das zusätzliche externe Netz hat den Compose-Schlüssel `traefik_archiv` und den Docker-Namen `archiv_traefik`.
-  Es wird in Aufgabe 28.4 im Infra-Repo erstellt und ist nur für Traefik und das Archiv bestimmt. Der Dienst hängt nicht
-  am geteilten Netz `web`; diese Aufgabe veröffentlicht keinen Host-Port und fügt noch keinen TCP-Router hinzu.
+- Angleichung an die Infra-Policy: Das externe Netz heisst `web-archiv`; es wird in 28.4 im Infra-Repo eingerichtet.
+  Weil die Policy `web` und `web-archiv` zusammen verbietet, wechseln auch `api` und `kc` dorthin. `sftp` hängt
+  zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
+  Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
+  Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
 - Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
-  die aktualisierten Workflow-Werte und der Image-/Secret-Transfer liegen als Vorschlag in
+  die aktualisierten Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in
   `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
 - Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
   ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.

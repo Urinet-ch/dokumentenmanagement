@@ -2,6 +2,7 @@ import copy
 import contextlib
 import io
 import json
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -26,25 +27,36 @@ def modell():
             "image": "example.invalid/test@sha256:" + "a" * 64,
             "healthcheck": {"test": ["CMD", "true"], "interval": "1s", "timeout": "1s", "retries": 1},
             "mem_limit": "64m", "cpus": "0.5",
-            "networks": {"intern": {}, **({"web": {}} if web else {})},
+            "networks": {"intern": {}, **({"web-archiv": {}} if web else {})},
+            "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
         }
     api, db, kc, sftp = dienst(True), dienst(False), dienst(True), dienst(False)
     sftp["image"] = "archiv:sftp-current"
-    sftp["networks"] = {"intern": {}, "traefik_archiv": {}}
+    sftp["networks"] = {"intern": {}, "web-archiv": {}}
+    sftp["labels"] = {
+        "traefik.enable": "true",
+        "traefik.docker.network": "web-archiv",
+        "traefik.tcp.routers.archiv-sftp.entrypoints": "sftp",
+        "traefik.tcp.routers.archiv-sftp.rule": "HostSNI('*')",
+        "traefik.tcp.routers.archiv-sftp.service": "archiv-sftp",
+        "traefik.tcp.routers.archiv-sftp.middlewares": "archiv-sftp-allow",
+        "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange":
+            "${ARCHIV_SFTP_ALLOWED_CIDRS:?fehlt}",
+        "traefik.tcp.services.archiv-sftp.loadbalancer.server.port": "2222",
+    }
     api["volumes"] = [{"type": "volume", "source": "eingang", "target": "/srv/eingang"}]
     sftp["volumes"] = [{"type": "volume", "source": "eingang", "target": "/srv/eingang"}]
     sftp["secrets"] = [
         {"source": "archiv_sftp_hostkey"},
         {"source": "archiv_sftp_schluessel"},
     ]
-    api["labels"] = labels
+    api["labels"].update(labels)
     return {
         "services": {"api": api, "db": db, "kc": kc, "sftp": sftp},
         "networks": {
             "intern": {"internal": True},
-            "web": {"external": True},
-            "traefik_archiv": {"external": True},
+            "web-archiv": {"external": True, "name": "web-archiv"},
         },
         "volumes": {"eingang": {"name": "archiv_eingang"}},
         "secrets": {"archiv_sftp_hostkey": {}, "archiv_sftp_schluessel": {}},
@@ -78,6 +90,7 @@ class ComposePruefungTest(unittest.TestCase):
         daten = modell()
         daten["services"]["api"]["labels"]["traefik.http.middlewares.archiv-sts.headers.stsseconds"] = "86400"
         daten["services"]["kc"]["labels"] = [
+            "traefik.docker.network=web-archiv",
             "traefik.http.routers.archiv-auth.middlewares=archiv-sts",
         ]
         befunde = pruefung.pruefe_compose(daten)
@@ -89,11 +102,12 @@ class ComposePruefungTest(unittest.TestCase):
     def test_auth_router_mit_eigener_middleware_und_docker_provider(self):
         daten = modell()
         daten["services"]["kc"]["labels"] = [
+            "traefik.docker.network=web-archiv",
             "traefik.http.routers.archiv-auth.middlewares= archiv-auth-sts@docker ",
             "traefik.http.middlewares.archiv-auth-sts.headers.stsseconds=86400",
         ]
         self.assertEqual([], pruefung.pruefe_compose(daten))
-        daten["services"]["kc"]["labels"][0] = "traefik.http.routers.archiv-auth.middlewares=archiv-auth-sts@file"
+        daten["services"]["kc"]["labels"][1] = "traefik.http.routers.archiv-auth.middlewares=archiv-auth-sts@file"
         self.assertIn("MIDDLEWARE_FREMDER_DIENST", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_jede_kategorie_meldet_regression(self):
@@ -102,7 +116,10 @@ class ComposePruefungTest(unittest.TestCase):
             ("HEALTHCHECK", lambda d: d["services"]["db"]["healthcheck"].update(timeout="0s")),
             ("RESSOURCEN", lambda d: d["services"]["api"].update(cpus="0")),
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
-            ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update(web={})),
+            ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
+            ("NETZ_WEB", lambda d: d["networks"].update(web={"external": True, "name": "web"})),
+            ("NETZ_TRAEFIK", lambda d: d["services"]["kc"]["labels"].update(
+                {"traefik.docker.network": "web"})),
             ("PORTS", lambda d: d["services"]["db"].update(ports=["1234:1234"])),
             ("IMAGE_DIGEST", lambda d: d["services"]["kc"].update(image="example.invalid/test:latest")),
             ("PUBLIC_ROUTER", lambda d: d["services"]["api"]["labels"].pop(
@@ -132,6 +149,50 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertIn("WEB_ZUGRIFF", codes)
         self.assertIn("SFTP_VOLUME", codes)
         self.assertIn("SFTP_SECRETS", codes)
+
+    def test_sftp_router_und_pflichtvariable_sind_notwendig(self):
+        labels = modell()["services"]["sftp"]["labels"]
+        for key in labels:
+            with self.subTest(key=key):
+                daten = modell()
+                daten["services"]["sftp"]["labels"].pop(key)
+                self.assertTrue(pruefung.pruefe_compose(daten))
+        for wert in ("", "${ARCHIV_SFTP_ALLOWED_CIDRS:-}", "192.0.2.0/24"):
+            daten = modell()
+            daten["services"]["sftp"]["labels"][
+                "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange"] = wert
+            self.assertIn("SFTP_ROUTER", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_workflow_patch_uebergibt_cidrs_und_schuetzt_env(self):
+        root = pruefung.REPO
+        workflow = Path(".github/workflows/infomaniak-deploy.yml")
+        patchdatei = root / "docs/betrieb/sftp-deploy-workflow-cidrs.diff"
+        with tempfile.TemporaryDirectory() as temp:
+            ordner = Path(temp)
+            ziel = ordner / workflow
+            ziel.parent.mkdir(parents=True)
+            ziel.write_text((root / workflow).read_text())
+            subprocess.run(["git", "apply", str(patchdatei)], cwd=ordner, check=True)
+            text = ziel.read_text()
+            self.assertEqual(2, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
+            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            ende = text.index("          # Die Datenbank sieht", start)
+            befehle = text[start:ende].replace("          bash .github/scripts/schreibe-env.sh bundle/.env",
+                                               "          : > bundle/.env")
+            for wert, erwartet in (("192.0.2.0/24,2001:db8::/32", 0), ("", 1),
+                                   ("192.0.2.1\nFREMD=wert", 1), ("${FREMD}", 1)):
+                with self.subTest(wert=wert):
+                    (ordner / "bundle").mkdir(exist_ok=True)
+                    (ordner / "bundle/.env").unlink(missing_ok=True)
+                    ergebnis = subprocess.run(["bash", "-c", befehle], cwd=ordner,
+                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert},
+                                              text=True, capture_output=True)
+                    self.assertEqual(erwartet, ergebnis.returncode, ergebnis.stdout)
+                    if erwartet == 0:
+                        self.assertEqual("ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n",
+                                         (ordner / "bundle/.env").read_text())
+                    else:
+                        self.assertFalse((ordner / "bundle/.env").exists())
 
     def test_eigene_images_muessen_trotzdem_auf_basiert_digest_geprueft_werden(self):
         daten = modell()
