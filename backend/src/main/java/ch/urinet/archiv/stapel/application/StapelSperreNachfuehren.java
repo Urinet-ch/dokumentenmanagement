@@ -8,12 +8,13 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.domain.StapelEntscheid;
 import ch.urinet.archiv.stapel.domain.StapelStatus;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -27,10 +28,17 @@ public class StapelSperreNachfuehren {
 
     private final StapelAbschlussPort stapel;
     private final AblagePort ablage;
+    private final Clock uhr;
 
+    @Inject
     public StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage) {
+        this(stapel, ablage, Clock.systemUTC());
+    }
+
+    StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage, Clock uhr) {
         this.stapel = stapel;
         this.ablage = ablage;
+        this.uhr = uhr;
     }
 
     /**
@@ -62,10 +70,12 @@ public class StapelSperreNachfuehren {
                 .map(d -> d.id().equals(dokumentId)
                         ? new StapelEntscheid.Dokument(d.id(), d.stand(), gesetzlichePflicht, aufbewahrenBis) : d)
                 .toList();
-        boolean neuePflicht = stand.gesetzlichePflicht()
-                || dokumente.stream().anyMatch(StapelEntscheid.Dokument::gesetzlichePflicht);
-        LocalDate neueFrist = spaetesteFrist(dokumente);
-        neueFrist = nieVerkuerzen(stand.aufbewahrenBis(), neueFrist);
+        if (!(StapelEntscheid.entscheiden(dokumente) instanceof StapelEntscheid.Archivieren entscheid)) {
+            throw new IllegalStateException("Dokumente des abgeschlossenen Stapels sind nicht entschieden");
+        }
+        boolean neuePflicht = stand.gesetzlichePflicht() || entscheid.gesetzlichePflicht();
+        LocalDate neueFrist = stand.gesetzlichePflicht() && !entscheid.gesetzlichePflicht()
+                ? stand.aufbewahrenBis() : nieVerkuerzen(stand.aufbewahrenBis(), entscheid.aufbewahrenBis());
         LocalDate sperreBis = stand.sperreBis();
 
         if (neuePflicht && (sperreBis == null || restriktiver(stand.gesetzlichePflicht(),
@@ -81,7 +91,7 @@ public class StapelSperreNachfuehren {
             SperrAenderung aenderung = ergebnis.stream().findFirst()
                     .orElseThrow(() -> new IllegalStateException("Sperre des Stapel-Originals fehlt im Ergebnis"));
             Optional<Instant> tatsaechlich = aenderung.sperreBis();
-            if (tatsaechlich.isEmpty() && (neueFrist == null || neueFrist.isAfter(LocalDate.now(ZUERICH)))) {
+            if (tatsaechlich.isEmpty() && (neueFrist == null || neueFrist.isAfter(LocalDate.now(uhr.withZone(ZUERICH))))) {
                 throw new IllegalStateException("Sperre des Stapel-Originals wurde nicht gesetzt");
             }
             if (tatsaechlich.isPresent()) {
@@ -103,16 +113,6 @@ public class StapelSperreNachfuehren {
     private static boolean restriktiver(boolean bisherPflicht, LocalDate bisher, boolean neuPflicht, LocalDate neu) {
         return neuPflicht && !bisherPflicht
                 || bisher != null && (neu == null || neu.isAfter(bisher));
-    }
-
-    private static LocalDate spaetesteFrist(List<StapelEntscheid.Dokument> dokumente) {
-        List<StapelEntscheid.Dokument> archiviert = dokumente.stream()
-                .filter(d -> d.stand() == StapelEntscheid.Stand.ARCHIVIERT).toList();
-        if (archiviert.isEmpty() || archiviert.stream().anyMatch(d -> d.aufbewahrenBis() == null)) {
-            return null;
-        }
-        return archiviert.stream().map(StapelEntscheid.Dokument::aufbewahrenBis)
-                .max(Comparator.naturalOrder()).orElseThrow();
     }
 
     private static LocalDate nieVerkuerzen(LocalDate bisher, LocalDate neu) {

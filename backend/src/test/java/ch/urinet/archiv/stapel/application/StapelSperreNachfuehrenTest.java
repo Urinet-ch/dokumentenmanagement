@@ -11,8 +11,10 @@ import ch.urinet.archiv.stapel.domain.StapelStatus;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -94,6 +96,75 @@ class StapelSperreNachfuehrenTest {
         assertThat(aufruf.updates).hasSize(1);
     }
 
+    @Test
+    void verworfenesDokumentBegruendetKeinePflichtUndBestimmtKeineFrist() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(false, null, LocalDate.of(2037, 12, 31), false),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, false, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.VERWORFEN, true, null)));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, false, LocalDate.of(2038, 12, 31));
+
+        assertThat(aufruf.vorgaben).isEmpty();
+        assertThat(aufruf.aktuell.get().gesetzlichePflicht()).isFalse();
+        assertThat(aufruf.aktuell.get().aufbewahrenBis()).isEqualTo(LocalDate.of(2038, 12, 31));
+    }
+
+    @Test
+    void beiPflichtZaehltNurDieSpaetesteFristArchivierterPflichtDokumente() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.ARCHIVIERT, true, 2039),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.ARCHIVIERT, false, 2045),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.VERWORFEN, true, null)));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+
+        assertThat(aufruf.vorgaben).containsExactly(Sperrvorgabe.bis(LocalDate.of(2039, 12, 31)));
+        assertThat(aufruf.aktuell.get().aufbewahrenBis()).isEqualTo(LocalDate.of(2039, 12, 31));
+    }
+
+    @Test
+    void anderesUnbefristetesPflichtDokumentMachtDenStapelUnbefristet() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.ARCHIVIERT, true, null)));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, true, LocalDate.of(2038, 12, 31));
+
+        assertThat(aufruf.vorgaben).containsExactly(Sperrvorgabe.unbefristet());
+        assertThat(aufruf.aktuell.get().aufbewahrenBis()).isNull();
+    }
+
+    @Test
+    void artwechselOhnePflichtVerkuerztNichtUndBeruecksichtigtKeineFristOhnePflicht() {
+        Aufruf aufruf = new Aufruf(mitDokumenten(stand(true, LocalDate.of(2037, 12, 31),
+                LocalDate.of(2037, 12, 31), true),
+                dokument(DOKUMENT_ID, StapelEntscheid.Stand.ARCHIVIERT, true, 2037),
+                dokument(UUID.randomUUID(), StapelEntscheid.Stand.ARCHIVIERT, false, 2045)));
+
+        aufruf.service.nachfuehren(MANDANT, DOKUMENT_ID, false, LocalDate.of(2038, 12, 31));
+
+        assertThat(aufruf.vorgaben).isEmpty();
+        assertThat(aufruf.updates).isEmpty();
+        assertThat(aufruf.aktuell.get().gesetzlichePflicht()).isTrue();
+        assertThat(aufruf.aktuell.get().aufbewahrenBis()).isEqualTo(LocalDate.of(2037, 12, 31));
+    }
+
+    private static StapelEntscheid.Dokument dokument(UUID id, StapelEntscheid.Stand stand, boolean pflicht,
+                                                      Integer jahr) {
+        return new StapelEntscheid.Dokument(id, stand, pflicht, jahr == null ? null : LocalDate.of(jahr, 12, 31));
+    }
+
+    private static StapelAbschlussPort.Stand mitDokumenten(StapelAbschlussPort.Stand stand,
+                                                           StapelEntscheid.Dokument... dokumente) {
+        return new StapelAbschlussPort.Stand(stand.id(), stand.status(), stand.sha256(), stand.groesse(),
+                stand.eingangSchluessel(), stand.eingangVersion(), stand.empfangen(), stand.archivSchluessel(),
+                stand.archivVersion(), stand.sperreBis(), stand.gesetzlichePflicht(), stand.aufbewahrenBis(),
+                List.of(dokumente));
+    }
+
     private static StapelAbschlussPort.Stand stand(boolean pflicht, LocalDate sperreBis, LocalDate aufbewahrenBis,
                                                     boolean dokumentPflicht) {
         return new StapelAbschlussPort.Stand(STAPEL_ID, StapelStatus.ABGESCHLOSSEN, "a".repeat(64), 100,
@@ -141,7 +212,8 @@ class StapelSperreNachfuehrenTest {
                         return List.of(new SperrAenderung(SCHLUESSEL, VERSION, SperrAenderung.Ergebnis.VERLAENGERT,
                                 Optional.of(bis)));
                     });
-            service = new StapelSperreNachfuehren(port, objectStorage);
+            service = new StapelSperreNachfuehren(port, objectStorage,
+                    Clock.fixed(Instant.parse("2026-01-01T00:00:00Z"), ZoneOffset.UTC));
         }
     }
 }
