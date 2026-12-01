@@ -590,8 +590,32 @@ Korrespondenz ohne Anhang ist optional.
 ### 10. Vollständigkeit (`vollstaendigkeit/`)
 - Kein neuer Regeltyp: `VollstaendigkeitBericht` holt die Lücken über den bestehenden Lückenbericht (Port in `ki/application`, heute `KonfigurierteLuecken` und `LueckenberichtResource`) und ergänzt drei feste Prüfungen: Quellen (Register), Eingangskorb (leer), Stapel (keiner `ANGEHALTEN`).
 - Konfiguration `urinet`: neue Regeln `offerte_folge` (`FOLGE`, `GESCHAEFTSJAHR`) und `lieferantenbeleg_folge` (`FOLGE`, `GESAMT`), Beginn und Startmonate der Regeln `lohnabrechnung_erwartet` und `bankbeleg_erwartet` aus `<startwerte-vollstaendigkeit>` (als neue Konfigurationsversion, Spec 05).
-- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Lückenschlüssel: Belegnummer bzw. `JJJJ-MM` plus Gruppe.
+- `luecke_begruendung` (Regel, Geschäftsjahr, Schlüssel, Text, Benutzer, Zeit, zurückgezogen); `GET /api/v1/vollstaendigkeit?geschaeftsjahr=2026`, `PUT` und `DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}` (A29), protokolliert. Die Lückenkennung wird aus Belegnummer bzw. `JJJJ-MM` und Gruppe abgeleitet.
 - PDF-Fassung mit PDFBox (Regel, Status, Lücken, Begründungen); im Jahresexport als `vollstaendigkeit.pdf` und `vollstaendigkeit.json`; Chat-Werkzeug `vollstaendigkeit` liest denselben Dienst.
+
+#### Umsetzung (Aufgabe 29.8)
+- Changeset `157-luecke-begruendung` legt die Tabelle mandantenweise an. Ein Teilindex erlaubt pro Lücke nur eine
+  aktive Begründung; zurückgezogene Begründungen bleiben erhalten. Der Rollback bricht ab, sobald Einträge bestehen.
+  Ein Speicherport liest, erstellt und zieht Begründungen zurück; ein Integrationstest prüft die Mandantentrennung.
+- Die IDs von Gruppen und Lücken werden mit HMAC-SHA-256 und einem zufälligen 32-Byte-Geheimnis aus dem jeweiligen
+  Mandantenschema gebildet. Changeset 165 legt es bei der Migration bestehender und der Provisionierung neuer Mandanten
+  einmalig an; ein vorhandener Schlüssel bleibt erhalten. Zwei kryptografisch zufällige PostgreSQL-UUIDs liefern
+  zusammen 244 zufällige Bits ohne zusätzliche Erweiterung. Der Bericht liest das Geheimnis nur; fehlt es, meldet er
+  einen Fehler. Die HMAC-Berechnung liegt hinter einem Anwendungsport im Adapter; der
+  Datenbankadapter bezieht den `EntityManager` verzögert, damit die PWA-Auslieferung ohne Datenbank starten kann.
+  Getrennte Kennungen für Gruppen und Lücken erhalten unterschiedliche Präfixe.
+  Das Geheimnis liegt ausschliesslich
+  in der Mandantendatenbank, nicht in der Konfiguration oder im Repository. Changeset 157 wird vor dem Merge von #779
+  um die Tabelle für dieses Geheimnis ergänzt. Eine Übernahme alter IDs ist nicht nötig: Changeset 157 und seine
+  Begründungstabelle sind Teil dieses noch nicht gemergten PR und wurden nicht produktiv verwendet.
+- Der Bericht verbindet Lücken, Bestand und aktive Begründungen; Chat, API, PDF und Jahresexport verwenden denselben
+  Dienst. Nicht vollständig einsehbare oder abgeschnittene Ergebnisse und fehlende Zuordnungen verhindern eine
+  Vollständigmeldung. Die Endpunkte begründen und ziehen innerhalb derselben Transaktion zurück und protokollieren
+  dies als `AENDERN` mit Vorgang und Lückenkennung, ohne Begründungstext.
+- Gruppen- und Lückenkennungen sind stabile, mandantengebundene HMACs längengetrennter Schlüsselbestandteile; interne
+  Gruppenschlüssel werden nicht direkt ausgegeben.
+  PDF und JSON enthalten keine Dokumentinhalte. Im PDF werden nicht darstellbare Zeichen mit einem Hinweis als
+  Unicode-Codepunkte und umgekehrte Schrägstriche verdoppelt ausgegeben; das JSON enthält den unveränderten Text.
 
 ### 11. Scanqualität (Option, `stapel/`)
 - Effektive Auflösung je Seite: Breite des grössten Bildes in Pixeln geteilt durch Seitenbreite in Zoll; unter 290 dpi → Vermerk.

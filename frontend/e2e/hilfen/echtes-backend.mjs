@@ -183,11 +183,20 @@ export function echteDokumente(welt) {
  * für EINGANGSKORB setzt der optionale `titel` einen Titel (Chat-Quellen tragen den Titel).
  */
 export async function statusSetzen(mandant, id, status, titel = undefined) {
+  await testhilfe({ mandant, dokument: id, status, ...(titel ? { titel } : {}) });
+}
+
+/** Führt den angegebenen Exportauftrag mit dem echten Handler im Testmodus aus. */
+export async function exportAbarbeiten(exportId) {
+  await testhilfe({ aktion: 'EXPORT_ABARBEITEN', exportId });
+}
+
+async function testhilfe(anfrage) {
   mkdirSync(ANFRAGEN, { recursive: true });
   const name = randomUUID();
   const entwurf = new URL(`${name}.tmp`, ANFRAGEN);
   const antwort = new URL(`${name}.antwort.json`, ANFRAGEN);
-  writeFileSync(entwurf, JSON.stringify({ mandant, dokument: id, status, ...(titel ? { titel } : {}) }));
+  writeFileSync(entwurf, JSON.stringify(anfrage));
   renameSync(entwurf, new URL(`${name}.json`, ANFRAGEN));
   for (const ende = Date.now() + 30_000; Date.now() < ende;) {
     if (existsSync(antwort)) {

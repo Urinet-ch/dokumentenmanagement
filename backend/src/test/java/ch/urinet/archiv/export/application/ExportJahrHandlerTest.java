@@ -184,7 +184,9 @@ class ExportJahrHandlerTest {
         String konfigurierteStufe = stufe == Stufe.P ? Stufe.B.name() : stufe.name();
         ExportJahrHandler handler = new ExportJahrHandler(speichern, leereBelege(), ablage,
                 mandant -> new MandantEinstellungen.Werte(Geschaeftsjahresende.STANDARD, Set.of()),
-                (mandant, id) -> mails.incrementAndGet(), Optional.of(konfigurierteStufe));
+                (mandant, id) -> mails.incrementAndGet(),
+                (mandant, export) -> new ExportVollstaendigkeit.Dateien(out -> out.write(1), out -> out.write(2)),
+                Optional.of(konfigurierteStufe));
         if (stufe == Stufe.P) {
             // Stufe P wird bis zur separaten Freigabe durch die Startkonfiguration abgewiesen.
             try {

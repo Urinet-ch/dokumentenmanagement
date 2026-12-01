@@ -164,6 +164,12 @@ export const routes: Routes = [
     title: titel(TEXTE.menue.quellen),
   },
   {
+    path: 'vollstaendigkeit',
+    loadComponent: () => import('./vollstaendigkeit/vollstaendigkeit').then((m) => m.VollstaendigkeitSeite),
+    canActivate: [rechtGuard('VOLLSTAENDIGKEIT')],
+    title: titel(TEXTE.menue.vollstaendigkeit),
+  },
+  {
     path: 'importe',
     loadComponent: () => import('./importe/importe').then((m) => m.Importe),
     canActivate: [rechtGuard('A12')],

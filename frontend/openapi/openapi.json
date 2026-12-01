@@ -177,6 +177,9 @@
           },
           "hinweis" : {
             "type" : "string"
+          },
+          "bericht" : {
+            "$ref" : "#/components/schemas/VollstaendigkeitBerichtDaten"
           }
         }
       },
@@ -469,6 +472,28 @@
             "type" : "string"
           },
           "meldung" : {
+            "type" : "string"
+          }
+        }
+      },
+      "Begruendung" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "benutzer" : {
+            "type" : "string"
+          },
+          "zeit" : {
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
+      "BegruendungDto" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
             "type" : "string"
           }
         }
@@ -2818,6 +2843,23 @@
           }
         }
       },
+      "Kategorie1" : {
+        "type" : "object",
+        "properties" : {
+          "regel" : {
+            "type" : "string"
+          },
+          "art" : {
+            "type" : "string"
+          },
+          "luecken" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Luecke"
+            }
+          }
+        }
+      },
       "Kennungen" : {
         "type" : "object",
         "properties" : {
@@ -3464,6 +3506,23 @@
           }
         }
       },
+      "Luecke" : {
+        "type" : "object",
+        "properties" : {
+          "schluessel" : {
+            "type" : "string"
+          },
+          "gruppe" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "wert" : {
+            "type" : "string"
+          },
+          "begruendung" : {
+            "$ref" : "#/components/schemas/Begruendung"
+          }
+        }
+      },
       "Mandantenfunktionen" : {
         "type" : "object",
         "required" : [ "finanzVerfuegbar", "wissenVerfuegbar" ],
@@ -4034,6 +4093,26 @@
           }
         }
       },
+      "Stand" : {
+        "type" : "object",
+        "properties" : {
+          "quellenOffen" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eingangskorbSichtbar" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eingangskorbVollstaendigEinsehbar" : {
+            "type" : "boolean"
+          },
+          "stapelAngehalten" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "StapelEinstellungen" : {
         "type" : "object",
         "properties" : {
@@ -4440,6 +4519,30 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Abschnittsfehler"
+            }
+          }
+        }
+      },
+      "VollstaendigkeitBerichtDaten" : {
+        "type" : "object",
+        "properties" : {
+          "geschaeftsjahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "bestand" : {
+            "$ref" : "#/components/schemas/Stand"
+          },
+          "vollstaendig" : {
+            "type" : "boolean"
+          },
+          "nichtVollstaendigGeprueft" : {
+            "type" : "boolean"
+          },
+          "kategorien" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Kategorie1"
             }
           }
         }
@@ -5059,6 +5162,8 @@
     "name" : "Quellen"
   }, {
     "name" : "Trennblaetter"
+  }, {
+    "name" : "Vollständigkeit"
   }, {
     "name" : "Wissensbasis"
   } ],
@@ -10749,6 +10854,153 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber", "mitarbeiter", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/vollstaendigkeit" : {
+      "get" : {
+        "summary" : "Vollständigkeitsbericht für ein Geschäftsjahr",
+        "tags" : [ "Vollständigkeit" ],
+        "parameters" : [ {
+          "name" : "geschaeftsjahr",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Vollständigkeitsbericht",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VollstaendigkeitBerichtDaten"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "403" : {
+            "description" : "NICHT_ERLAUBT"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}" : {
+      "delete" : {
+        "summary" : "Begründung zurückziehen",
+        "tags" : [ "Vollständigkeit" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "regel",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "schluessel",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-Real-Ip",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Begründung zurückgezogen"
+          },
+          "403" : {
+            "description" : "NICHT_ERLAUBT"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "put" : {
+        "summary" : "Lücke begründen",
+        "tags" : [ "Vollständigkeit" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "regel",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "schluessel",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-Real-Ip",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BegruendungDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Begründung gespeichert"
+          },
+          "403" : {
+            "description" : "NICHT_ERLAUBT"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },

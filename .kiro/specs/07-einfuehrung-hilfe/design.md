@@ -183,6 +183,7 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
 | `wissen`                   | Wissen                             | –                | A15               | `/wissen`                   | –          |
 | `wissen-entwuerfe`         | Wissensentwürfe                    | `wissen`         | A17               | `/wissen/entwuerfe`         | –          |
 | `importe`                  | Importe                            | –                | A12               | `/importe`                  | –          |
+| `vollstaendigkeit`         | Vollständigkeit                    | –                | volle Berichtssicht | `/vollstaendigkeit`       | –          |
 | `jahresexport`             | Jahresexport                       | –                | `EXPORT`          | `/export`                   | –          |
 | `verwaltung`               | Verwaltung                         | –                | A11, A13 oder A14 | –                           | –          |
 | `verwaltung-dokumentarten` | Dokumentarten                      | `verwaltung`     | A11               | `/verwaltung/dokumentarten` | –          |

@@ -260,14 +260,20 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 11.8_
   - _Abhängig von: 29.5_
 
-- [ ] 29.8 Vollständigkeitsbericht [Backend] [Frontend]
+- [x] 29.8 Vollständigkeitsbericht [Backend] [Frontend] – umgesetzt in #779; Startwerte FOLGE offen (Fabian)
   - `VollstaendigkeitBericht` auf dem Lückenbericht plus Prüfungen Quellen, Eingangskorb und Stapel;
     `luecke_begruendung` (A29); Endpunkte; PDF-Fassung; Einbindung in Jahresexport und Chat-Werkzeug
-    `vollstaendigkeit`; neue Regeln `FOLGE` in der Konfiguration `urinet` erst mit den Startwerten von Fabian (K11).
+    `vollstaendigkeit`. Neue Regeln `FOLGE` in der Konfiguration `urinet` folgen mit den Startwerten (K11) in 29.8a.
   - Seite «Vollständigkeit» mit Geschäftsjahr, Lücken, Begründen und Zurückziehen; Anleitung nachgeführt.
   - Test mit synthetischen Lücken und Begründungen.
-  - _Anforderungen: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 15.2_
+  - _Anforderungen: 12.1, 12.3, 12.4, 12.5, 12.6, 12.7, 15.2_
   - _Abhängig von: 27.6, 29.7_
+
+- [ ] 29.8a Startwerte für die Vollständigkeitsregeln [Fabian] [Backend]
+  - Nach dem Entscheid K11 die Regeln für Offerten und Lieferantenbelege sowie Beginn und Startmonate der
+    bestehenden Regeln als neue Konfigurationsversion ergänzen.
+  - _Anforderungen: 12.2_
+  - _Abhängig von: 29.8_
 
 - [ ] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend]
   - Abschnitte Scanprofile, Trennblätter, Stapelprotokoll und Seitenbilanz, Leerseiten, fachliche Dubletten, Papier,
