@@ -48,13 +48,3 @@ revoke create on schema public from public;
 create extension if not exists vector;
 create extension if not exists pg_trgm;
 SQL
-
-# Nur die wegwerfbare Restore-Datenbank erlaubt archiv_app, den Dump als Anwendungsrolle einzuspielen.
-if [[ ${ARCHIV_PROBE_RESTORE:-false} == true ]]; then
-  psql -v ON_ERROR_STOP=1 --no-psqlrc --username "$POSTGRES_USER" --dbname postgres <<'SQL'
-grant create on database archiv to archiv_app;
-SQL
-  psql -v ON_ERROR_STOP=1 --no-psqlrc --username "$POSTGRES_USER" --dbname archiv <<'SQL'
-grant create on schema public to archiv_app;
-SQL
-fi

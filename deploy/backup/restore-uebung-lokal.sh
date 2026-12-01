@@ -68,7 +68,7 @@ aufräumen() {
   local status=$?
   trap - EXIT
   if (( compose_started )); then
-    if ! compose down --remove-orphans >/dev/null 2>&1; then
+    if ! compose down --remove-orphans --volumes >/dev/null 2>&1; then
       printf 'FEHLER  Eigener Restore-Compose-Stack konnte nicht entfernt werden.\n' >&2
       (( status != 0 )) || status=3
     fi
@@ -119,7 +119,8 @@ while IFS= read -r image; do
   fi
 done <<< "$images"
 
-mkdir -p "$temp/secrets" "$temp/backup" "$temp/entschluesselt" "$temp/entschluesselt-probe"
+mkdir -p "$temp/secrets" "$temp/backup" "$temp/entschluesselt" \
+  "$temp/entschluesselt-vergleich" "$temp/entschluesselt-probe"
 
 geheimnis_erzeugen() {
   openssl rand -hex 32 > "$temp/secrets/$1"
@@ -136,6 +137,8 @@ printf '%s' synthetischer-test-token > "$temp/secrets/infomaniak_ai_token"
 printf '%s' '${archiv_db_app}' > "$temp/secrets/quarkus.datasource.password"
 printf '%s' '${archiv_db_owner}' > "$temp/secrets/quarkus.liquibase.password"
 openssl genpkey -algorithm Ed25519 -out "$temp/secrets/archiv_manifest_key" >/dev/null 2>&1
+openssl pkey -in "$temp/secrets/archiv_manifest_key" -pubout \
+  -out "$temp/secrets/archiv_manifest_public_key" >/dev/null 2>&1
 chmod 444 "$temp"/secrets/*
 
 age-keygen -o "$temp/sicherung.agekey" >/dev/null 2>&1
@@ -197,7 +200,7 @@ start_dienste() {
   fi
   if (( ! network_retry )) && grep -Fq 'all predefined address pools have been fully subnetted' "$ausgabe"; then
     network_retry=1
-    compose down --remove-orphans >/dev/null 2>&1 || true
+    compose down --remove-orphans --volumes >/dev/null 2>&1 || true
     if compose up -d "$@" >"$ausgabe" 2>&1; then
       bericht OK "Compose-Netzwerk nach Bereinigung des eigenen Stacks erneut gestartet" 0
       return 0
@@ -418,8 +421,8 @@ for artefakt in "$lauf"/*.age; do
   dateiname=${artefakt##*/}
   age --decrypt --identity "$temp/sicherung.agekey" --output "$temp/entschluesselt/${dateiname%.age}" "$artefakt"
   age --decrypt --identity "$temp/probe.agekey" \
-    --output "$temp/entschluesselt-probe/${dateiname%.age}" "$artefakt"
-  cmp -- "$temp/entschluesselt/${dateiname%.age}" "$temp/entschluesselt-probe/${dateiname%.age}" \
+    --output "$temp/entschluesselt-vergleich/${dateiname%.age}" "$artefakt"
+  cmp -- "$temp/entschluesselt/${dateiname%.age}" "$temp/entschluesselt-vergleich/${dateiname%.age}" \
     || fehler "Sicherungs- und Probe-Schlüssel liefern verschiedene Exportdateien."
   rm -- "$temp/entschluesselt-probe/${dateiname%.age}"
 done

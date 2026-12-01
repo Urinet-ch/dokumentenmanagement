@@ -114,7 +114,7 @@ services:
       KC_DB_URL_DATABASE: keycloak_restore
       KC_DB_USERNAME: keycloak
       KC_BOOTSTRAP_ADMIN_USERNAME: archiv-admin
-      KC_HOSTNAME: http://kc_restore:8080
+      KC_HOSTNAME: http://kc-restore:8080
       KC_HOSTNAME_STRICT: "false"
       KC_HTTP_ENABLED: "true"
       KC_HEALTH_ENABLED: "true"
@@ -122,7 +122,9 @@ services:
     secrets:
       - keycloak_db
       - keycloak_admin
-    networks: [intern]
+    networks:
+      intern:
+        aliases: [kc-restore]
     depends_on:
       db:
         condition: service_healthy
@@ -157,7 +159,7 @@ services:
         escape_pgpass() {
           sed 's/\\/\\\\/g; s/:/\\:/g' "$1" | tr -d '\n'
         }
-        printf 'db:5432:archiv_restore:archiv_app:%s\n' "$$(escape_pgpass /run/secrets/archiv_db_app)" > "$$passfile"
+        printf 'db:5432:archiv_restore:archiv_owner:%s\n' "$$(escape_pgpass /run/secrets/archiv_db_owner)" > "$$passfile"
         printf 'db:5432:keycloak_restore:keycloak:%s\n' "$$(escape_pgpass /run/secrets/keycloak_db)" >> "$$passfile"
         export PGPASSFILE="$$passfile"
         archiv_dump=$$(awk -F '\t' '$$1 == "db" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
@@ -166,9 +168,9 @@ services:
         pg_restore --list "/run/restore/$$archiv_dump" > /tmp/archiv.list
         sed -E -i '/ (EXTENSION -|COMMENT - EXTENSION )/d' /tmp/archiv.list
         if ! pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
-          --username=archiv_app --role=archiv_app --host=db --dbname=archiv_restore \
+          --username=archiv_owner --role=archiv_owner --host=db --dbname=archiv_restore \
           --use-list=/tmp/archiv.list < "/run/restore/$$archiv_dump" >/dev/null 2>&1; then
-          echo "Archiv-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
+          echo "Archiv-Datenbankdump konnte nicht als Eigentümerrolle eingespielt werden." >&2
           exit 1
         fi
         pg_restore --list "/run/restore/$$keycloak_dump" > /tmp/keycloak.list
@@ -179,8 +181,32 @@ services:
           echo "Keycloak-Datenbankdump konnte nicht als Anwendungsrolle eingespielt werden." >&2
           exit 1
         fi
+        lock_owner=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="SELECT pg_get_userbyid(relowner) FROM pg_class WHERE oid = 'public.databasechangeloglock'::regclass")
+        [[ "$$lock_owner" == archiv_owner ]] || {
+          echo "Liquibase-Locktabelle gehört nach dem Restore nicht der Eigentümerrolle." >&2
+          exit 1
+        }
+        lock_state=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="SELECT locked::text FROM public.databasechangeloglock WHERE id=1")
+        [[ "$$lock_state" == false ]] || {
+          echo "Liquibase-Lock ist nach dem Restore nicht frei." >&2
+          exit 1
+        }
+        lock_acquired=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="UPDATE public.databasechangeloglock SET locked=true, lockgranted=now(), lockedby='restore-probe' WHERE id=1 AND locked=false RETURNING id")
+        [[ "$$lock_acquired" == 1 ]] || {
+          echo "Liquibase-Lock konnte nach dem Restore nicht gesetzt werden." >&2
+          exit 1
+        }
+        lock_released=$$(psql --quiet --no-password --host=db --dbname=archiv_restore --username=archiv_owner \
+          --tuples-only --no-align --command="UPDATE public.databasechangeloglock SET locked=false, lockgranted=NULL, lockedby=NULL WHERE id=1 AND locked=true AND lockedby='restore-probe' RETURNING id")
+        [[ "$$lock_released" == 1 ]] || {
+          echo "Liquibase-Lock konnte nach dem Restore nicht freigegeben werden." >&2
+          exit 1
+        }
     secrets:
-      - archiv_db_app
+      - archiv_db_owner
       - keycloak_db
     volumes:
       - type: bind
@@ -204,13 +230,16 @@ services:
       - |
         set -euo pipefail
         set +x
+        trap 'status=$$?; trap - ERR; printf "Restore fehlgeschlagen: Phase «Realm-Import», Exit-Code %s.\n" "$$status" >&2; exit "$$status"' ERR
         realm_dump=$$(awk -F '\t' '$$1 == "realm" && $$2 == "-" && $$3 == "-" { print $$4 }' /run/restore/index)
         [[ "$$realm_dump" =~ ^[0-9a-f]{64}$$ ]]
         mkdir -p /tmp/realm-import
         tar -xOf "/run/restore/$$realm_dump" realm/urinet-archiv-realm.json > /tmp/realm-import/urinet-archiv-realm.json
         test -s /tmp/realm-import/urinet-archiv-realm.json
         export KC_DB_PASSWORD="$$(cat /run/secrets/keycloak_db)"
-        exec /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true
+        /opt/keycloak/bin/kc.sh import --optimized --file /tmp/realm-import/urinet-archiv-realm.json --override true \
+          >/dev/null 2>&1
+        trap - ERR
     environment:
       KC_DB: postgres
       KC_DB_URL_HOST: db
@@ -234,11 +263,12 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     mem_limit: 768m
     environment:
       SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS: /run/secrets
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
-      QUARKUS_OIDC_AUTH_SERVER_URL: http://kc_restore:8080/realms/urinet-archiv
+      QUARKUS_OIDC_AUTH_SERVER_URL: http://kc-restore:8080/realms/urinet-archiv
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: api
@@ -273,7 +303,9 @@ services:
         condition: service_healthy
       restore_db:
         condition: service_completed_successfully
-    networks: [intern]
+    networks:
+      intern:
+        aliases: [api-restore]
     healthcheck:
       test:
         - CMD
@@ -292,6 +324,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     mem_limit: 256m
     command:
       - sh
@@ -300,6 +333,7 @@ services:
     environment:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv_restore
       QUARKUS_LIQUIBASE_MIGRATE_AT_START: "false"
+      QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: kommando
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
@@ -309,8 +343,8 @@ services:
       ARCHIV_SECRETS_PFLICHT: archiv_db_app
       ARCHIV_RESTORE_VERZEICHNIS: /run/restore
       ARCHIV_RESTORE_KEYCLOAK_ADMIN_DATEI: /run/secrets/keycloak_admin
-      ARCHIV_RESTORE_KEYCLOAK_URL: http://kc_restore:8080
-      ARCHIV_RESTORE_API_URL: http://api_restore:8080
+      ARCHIV_RESTORE_KEYCLOAK_URL: http://kc-restore:8080
+      ARCHIV_RESTORE_API_URL: http://api-restore:8080
       ARCHIV_TSA_DIENSTE: ""
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
@@ -342,6 +376,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     mem_limit: 256m
     command:
       - sh
@@ -364,15 +399,17 @@ services:
       ARCHIV_TSA_DIENSTE: ""
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
+      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/secrets/archiv_manifest_public_key
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
-        -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
-        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+        -Xmx64m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=8m -XX:MaxDirectMemorySize=8m
+        -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
+      - archiv_manifest_public_key
     volumes:
       - type: bind
         source: ${ARCHIV_RESTORE_TMP:?}/entschluesselt-probe
@@ -400,6 +437,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/infomaniak_ai_token
   archiv_manifest_key:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_manifest_key
+  archiv_manifest_public_key:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_manifest_public_key
   keycloak_db:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_db
   keycloak_admin:

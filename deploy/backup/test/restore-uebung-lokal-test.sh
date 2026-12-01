@@ -5,6 +5,7 @@ repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd -P)
 script="$repo_root/deploy/backup/restore-uebung-lokal.sh"
 compose_file="$repo_root/deploy/backup/test/restore-compose.yml"
 production_compose_file="$repo_root/deploy/infomaniak/compose.yml"
+properties_file="$repo_root/backend/src/main/resources/application.properties"
 temp=$(mktemp -d)
 trap 'rm -rf -- "$temp"' EXIT
 
@@ -40,6 +41,22 @@ keycloak_sicherheitsvorgaben() {
   ' "$1"
 }
 
+service_hat_arbeit_tmpfs() {
+  awk -v ziel="$1" '
+    /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
+    dienst && /^      - \/var\/lib\/archiv\/arbeit:size=16m,uid=10001,gid=10001,mode=0700$/ { gefunden = 1 }
+    END { exit !gefunden }
+  ' "$2"
+}
+
+service_hat_restore_speicher() {
+  awk -v ziel="$1" '
+    /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
+    dienst && /-XX:MaxMetaspaceSize=112m/ { gefunden = 1 }
+    END { exit !gefunden }
+  ' "$2"
+}
+
 keycloak_sicherheitsvorgaben "$compose_file" > "$temp/kc-test-sicherheit"
 keycloak_sicherheitsvorgaben "$production_compose_file" > "$temp/kc-produktion-sicherheit"
 if ! cmp -s "$temp/kc-test-sicherheit" "$temp/kc-produktion-sicherheit"; then
@@ -53,6 +70,10 @@ if grep -Eq 'sha256:[0-9a-f]{64}' "$script"; then
   printf 'Das Übungsskript darf keine eigenen Image-Digests führen.\n' >&2
   exit 1
 fi
+assert grep -q 'entschluesselt-vergleich/${dateiname%.age}' "$script"
+assert grep -q 'archiv_manifest_public_key' "$compose_file"
+assert grep -q 'openssl pkey -in .*archiv_manifest_key.*-pubout' "$script"
+assert grep -q 'archiv_manifest_public_key.*>/dev/null 2>&1' "$script"
 minio_restore=$(compose_images | grep '/minio:')
 minio_dev=$(awk '$1 == "image:" && $2 ~ /\/minio:/ { print $2 }' "$repo_root/backend/compose-devservices.yml")
 assert test -n "$minio_restore"
@@ -61,6 +82,26 @@ db_restore=$(compose_images | grep '^pgvector/' | head -n 1)
 db_deploy=$(from_images "$repo_root/deploy/infomaniak/db/Dockerfile")
 assert test -n "$db_restore"
 assert test "$db_restore" = "$db_deploy"
+assert grep -q -- '--username=archiv_owner --role=archiv_owner --host=db --dbname=archiv_restore' "$compose_file"
+assert grep -q 'archiv_db_owner)' "$compose_file"
+assert grep -q 'quarkus.datasource.username=archiv_app' "$properties_file"
+assert grep -q 'quarkus.liquibase.username=archiv_owner' "$properties_file"
+assert grep -q 'databasechangeloglock.*RETURNING id' "$compose_file"
+service_hat_arbeit_tmpfs api_restore "$compose_file"
+service_hat_arbeit_tmpfs restore_auth "$compose_file"
+service_hat_arbeit_tmpfs restore "$compose_file"
+service_hat_arbeit_tmpfs api "$repo_root/deploy/probe/compose.yml"
+service_hat_arbeit_tmpfs restore-auth "$repo_root/deploy/probe/compose.yml"
+service_hat_arbeit_tmpfs restore "$repo_root/deploy/probe/compose.yml"
+service_hat_restore_speicher restore "$compose_file"
+service_hat_restore_speicher restore "$repo_root/deploy/probe/compose.yml"
+assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$compose_file"
+assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$repo_root/deploy/probe/compose.yml"
+if grep -Eq 'grant (connect, )?create on (database|schema) archiv_restore to archiv_app|grant create on (database|schema) archiv to archiv_app' \
+  "$repo_root/deploy/backup/test/restore-db-init.sh" "$repo_root/deploy/infomaniak/db/10-archiv-rollen.sh"; then
+  printf 'Restore-Initialisierung darf archiv_app keine zusätzlichen CREATE-Rechte geben.\n' >&2
+  exit 1
+fi
 for image in $(compose_images | grep -v '^archiv:'); do
   [[ $image =~ @sha256:[0-9a-f]{64}$ ]] || { printf 'Image ohne Digest: %s\n' "$image" >&2; exit 1; }
 done
@@ -70,6 +111,11 @@ netzpruefung=$(awk '
   /^[^ #]/ { bereich = $1; dienst = ""; netz = "" }
   bereich == "services:" && /^  [a-z_]+:$/ { dienst = $1; sub(/:$/, "", dienst); dienste[dienst] = 1 }
   bereich == "services:" && dienst != "" && /^    ports:/ { ports[dienst] = 1 }
+  bereich == "services:" && dienst != "" && /^    networks:$/ { erweitert[dienst] = 1 }
+  bereich == "services:" && erweitert[dienst] && /^      [A-Za-z0-9_-]+:$/ {
+    netze[dienst] = $1; sub(/:$/, "", netze[dienst])
+    erweitert[dienst] = 0
+  }
   bereich == "services:" && dienst != "" && /^    networks: \[/ {
     liste = $0; sub(/^.*\[/, "", liste); sub(/\].*$/, "", liste); gsub(/ /, "", liste); netze[dienst] = liste
   }
@@ -288,6 +334,7 @@ assert grep -q 'restore anmeldung' "$compose_file"
 assert grep -q 'restore anmeldung' "$repo_root/backend/src/main/java/ch/urinet/archiv/sicherung/adapter/in/kommando/RestoreAnmeldungKommando.java"
 for datei in "$compose_file" "$repo_root/deploy/probe/compose.yml"; do
   assert grep -q 'kc.sh import --optimized ' "$datei"
+  assert grep -Fq 'Phase «Realm-Import», Exit-Code %s.' "$datei"
 done
 # deploy/infomaniak/keycloak/start.sh bricht ohne HTTPS-ARCHIV_BASIS_URL ab; beide Keycloak-Dienste brauchen sie.
 for dienst in kc kc_restore; do
@@ -305,7 +352,7 @@ done
 assert grep -q '^ARCHIV_MANDANTEN=urinet vhf-gsk$' "$MOCK_LOG"
 assert grep -q 'docker compose --project-name archiv-restore-' "$MOCK_LOG"
 assert grep -q 'run --rm restore' "$MOCK_LOG"
-assert grep -q 'down --remove-orphans' "$MOCK_LOG"
+assert grep -q 'down --remove-orphans --volumes' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker build --tag archiv:restore-roundtrip-kc-archiv-restore-' "$MOCK_LOG"
 assert grep -q 'docker image rm archiv:restore-roundtrip-archiv-restore-' "$MOCK_LOG"
@@ -319,8 +366,8 @@ if grep -Eq ' port (kc|api) ' "$MOCK_LOG"; then
   printf 'Quell-Keycloak und API dürfen keinen Host-Port brauchen.\n' >&2
   exit 1
 fi
-if grep -Eq 'down -v|prune' "$script"; then
-  printf 'Der Restore-Lauf darf keine Volumes oder Ressourcen global entfernen.\n' >&2
+if grep -Eq 'docker (system )?prune|compose down -v' "$script"; then
+  printf 'Der Restore-Lauf darf keine Ressourcen global oder ohne eigenes Compose-Projekt entfernen.\n' >&2
   exit 1
 fi
 

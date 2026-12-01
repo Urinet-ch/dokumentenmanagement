@@ -85,7 +85,8 @@
         "branding": { "$ref": "#/$defs/einstellungenBranding" },
         "chat": { "$ref": "#/$defs/chatEinstellungen" },
         "webseitenChat": { "$ref": "#/$defs/webseitenChatEinstellungen" },
-        "wissen": { "$ref": "#/$defs/wissenEinstellungen" }
+        "wissen": { "$ref": "#/$defs/wissenEinstellungen" },
+        "stapel": { "$ref": "#/$defs/stapelEinstellungen" }
       },
       "patternProperties": {
         "^_": { "$ref": "#/$defs/kommentar" }
@@ -132,6 +133,14 @@
       "type": ["object", "null"],
       "properties": {
         "aufbewahrungTage": { "type": ["integer", "null"], "minimum": 1, "maximum": 365 }
+      },
+      "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
+      "additionalProperties": false
+    },
+    "stapelEinstellungen": {
+      "type": ["object", "null"],
+      "properties": {
+        "leerSchwelleProzent": { "type": ["number", "null"], "minimum": 0.1, "maximum": 3.0 }
       },
       "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
       "additionalProperties": false

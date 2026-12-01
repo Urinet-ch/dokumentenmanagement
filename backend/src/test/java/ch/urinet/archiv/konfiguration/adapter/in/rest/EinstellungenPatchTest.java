@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -23,6 +24,20 @@ class EinstellungenPatchTest {
             new Konfiguration.Kennungen(null, List.of("CH000")),
             new Konfiguration.EinstellungenBranding("Archiv", "#eeb111"),
             new Konfiguration.ChatEinstellungen(12), null, null);
+
+    @Test
+    void stapelSchwelleWirdAlsDezimalzahlGeaendertUndZurueckgesetzt() throws Exception {
+        var geaendert = anwenden("{\"stapel\":{\"leerSchwelleProzent\":0.125}}");
+        assertThat(geaendert.befunde()).isEmpty();
+        assertThat(geaendert.ziel().stapel().leerSchwelle()).isEqualByComparingTo("0.00125");
+        assertThat(geaendert.ziel().mitWissen(geaendert.ziel().wissen()).stapel().leerSchwelleProzent())
+                .isEqualByComparingTo(new BigDecimal("0.125"));
+        var reset = EinstellungenPatch.anwenden(json, geaendert.ziel(),
+                EinstellungenZuruecksetzen.gruppenPatch(json, Gruppe.STAPEL));
+        assertThat(reset.ziel().stapel().leerSchwelle()).isEqualByComparingTo("0.005");
+        assertThat(anwenden("{\"stapel\":{\"leerSchwelleProzent\":\"0.5\"}}").befunde())
+                .extracting(KonfigurationUngueltig.Befund::code).containsExactly("TYP_UNGUELTIG");
+    }
 
     @Test
     void patchAendertNurGenannteFelderUndSetztGruppenZurueck() throws Exception {

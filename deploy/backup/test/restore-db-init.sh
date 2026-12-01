@@ -28,11 +28,9 @@ if [[ ${ARCHIV_PROBE_RESTORE:-false} == true ]]; then
   psql -v ON_ERROR_STOP=1 --no-psqlrc --username "$POSTGRES_USER" --dbname postgres <<'SQL'
 create database archiv_restore owner archiv_owner;
 create database keycloak_restore owner keycloak;
-grant connect, create on database archiv_restore to archiv_app;
 SQL
   psql -v ON_ERROR_STOP=1 --no-psqlrc --username "$POSTGRES_USER" --dbname archiv_restore <<'SQL'
 alter schema public owner to archiv_owner;
-grant create on schema public to archiv_app;
 create extension if not exists vector;
 create extension if not exists pg_trgm;
 SQL

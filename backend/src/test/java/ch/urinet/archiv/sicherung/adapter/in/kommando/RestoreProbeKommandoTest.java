@@ -129,7 +129,31 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isEqualTo(3);
         assertThat(bucketZugriffe[0]).isZero();
-        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Restore-Probe fehlgeschlagen.");
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Restore-Probe fehlgeschlagen: Phase «Artefaktliste prüfen», "
+                        + "Artefaktliste abweichend (fehlend 1, überzählig 0).");
+    }
+
+    @Test
+    void fehlerausgabeNenntPhaseOhneExceptionstext(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+                throw new IllegalStateException("synthetische Geheiminformation");
+            }
+        };
+        Path artefakte = artefakteAnlegen(temp, schluessel);
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, mandanten(),
+                new ObjectMapper(), manifestSchluessel(schluessel), artefakte, Optional.of("P"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Probe-Bucket prüfen»", "IllegalStateException")
+                .doesNotContain("synthetische Geheiminformation");
     }
 
     @Test
@@ -142,6 +166,20 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("nur in Stufe P");
+    }
+
+    private static ManifestSchluessel manifestSchluessel(KeyPair schluessel) {
+        return new ManifestSchluessel() {
+            @Override
+            public java.security.PrivateKey privat() {
+                throw new AssertionError("Der Restore benötigt den privaten Konfigurationsschlüssel nicht.");
+            }
+
+            @Override
+            public java.security.PublicKey oeffentlich() {
+                return schluessel.getPublic();
+            }
+        };
     }
 
     private static Path artefakteAnlegen(Path temp, KeyPair schluessel) throws Exception {
