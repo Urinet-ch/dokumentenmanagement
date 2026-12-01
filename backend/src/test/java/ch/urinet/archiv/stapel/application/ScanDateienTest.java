@@ -1,0 +1,57 @@
+package ch.urinet.archiv.stapel.application;
+
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIOException;
+
+class ScanDateienTest {
+    @TempDir
+    Path wurzel;
+
+    @Test
+    void uebernimmtNurStabileDateienImKonfiguriertenMandantenUndProfil() throws Exception {
+        for (String benutzer : List.of("scan-a", "scan-b", "scan-fremd")) {
+            for (String profil : List.of("stapel", "einzeln", "glas")) {
+                Files.createDirectories(wurzel.resolve(benutzer).resolve(profil));
+            }
+        }
+        Path a = Files.writeString(wurzel.resolve("scan-a/stapel/a.pdf"), "a");
+        Path b = Files.writeString(wurzel.resolve("scan-b/glas/b.pdf"), "b");
+        Files.writeString(wurzel.resolve("scan-a/stapel/.teil"), "x");
+        Files.writeString(wurzel.resolve("scan-b/glas/teil.part"), "x");
+        Files.writeString(wurzel.resolve("scan-fremd/stapel/fremd.pdf"), "x");
+        var scanner = new ScanDateien(wurzel, ScanVerzeichnisse.lesen("scan-a=urinet,scan-b=vhf-gsk"),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.(tmp|part)")));
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        List<String> empfangen = new ArrayList<>();
+        ScanDateien.Empfang empfang = (mandant, profil, pfad, attribute) ->
+                empfangen.add(mandant.wert() + ":" + profil + ":" + pfad.getFileName());
+        scanner.abrufen(start, empfang);
+        Files.writeString(b, "neu");
+        scanner.abrufen(start.plusSeconds(30), empfang);
+        assertThat(empfangen).containsExactly("urinet:STAPEL:a.pdf");
+        empfangen.clear();
+        Files.delete(a);
+        scanner.abrufen(start.plusSeconds(60), empfang);
+        assertThat(empfangen).containsExactly("vhf-gsk:GLAS:b.pdf");
+    }
+
+    @Test
+    void verweigertFehlendeProfilverzeichnisse() throws Exception {
+        Files.createDirectory(wurzel.resolve("scan-a"));
+        var scanner = new ScanDateien(wurzel, java.util.Map.of("scan-a", new MandantCode("urinet")),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        assertThatIOException().isThrownBy(() -> scanner.abrufen(Instant.now(), (m, p, d, a) -> { }));
+    }
+}
