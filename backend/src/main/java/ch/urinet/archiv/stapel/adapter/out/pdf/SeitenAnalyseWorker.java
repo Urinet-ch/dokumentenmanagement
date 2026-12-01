@@ -6,6 +6,7 @@ import org.apache.pdfbox.contentstream.operator.Operator;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImage;
 import org.apache.pdfbox.rendering.ImageType;
 import org.apache.pdfbox.rendering.PageDrawer;
 import org.apache.pdfbox.rendering.PageDrawerParameters;
@@ -15,6 +16,7 @@ import java.awt.image.BufferedImage;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -79,17 +81,39 @@ public final class SeitenAnalyseWorker {
             ausgabe.writeUTF(ergebnis.typ().name());
             ausgabe.writeUTF(ergebnis.code() == null ? "" : ergebnis.code().inhalt());
             ausgabe.writeUTF(ergebnis.tintenanteil().toPlainString());
+            BigDecimal aufloesung = renderer.aufloesung(seite.getCropBox().getWidth(), seite.getUserUnit());
+            ausgabe.writeUTF(aufloesung == null ? "" : aufloesung.toPlainString());
             ausgabe.flush();
         }
     }
     private static final class FehlerwerfenderRenderer extends PDFRenderer {
+        private int bildbreite;
+
         private FehlerwerfenderRenderer(PDDocument dokument) {
             super(dokument);
+        }
+
+        private BigDecimal aufloesung(float seitenbreite, float userUnit) {
+            if (bildbreite == 0) {
+                return null;
+            }
+            if (!Float.isFinite(userUnit) || userUnit <= 0) {
+                throw new IllegalArgumentException("Ungültige Seiteneinheit");
+            }
+            return BigDecimal.valueOf(bildbreite).multiply(BigDecimal.valueOf(72))
+                    .divide(BigDecimal.valueOf(seitenbreite).multiply(BigDecimal.valueOf(userUnit)),
+                            6, RoundingMode.HALF_UP);
         }
 
         @Override
         protected PageDrawer createPageDrawer(PageDrawerParameters parameter) throws IOException {
             return new PageDrawer(parameter) {
+                @Override
+                public void drawImage(PDImage bild) throws IOException {
+                    bildbreite = Math.max(bildbreite, bild.getWidth());
+                    super.drawImage(bild);
+                }
+
                 @Override
                 protected void operatorException(Operator operator, List<COSBase> operanden, IOException fehler)
                         throws IOException {

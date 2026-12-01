@@ -39,6 +39,7 @@ function dokument(angaben: Partial<Dokument> = {}): Dokument {
     versionen: [],
     klassifikationen: {},
     klassifikationenUngueltig: [],
+    seitenvermerke: [],
     ...angaben,
   };
 }

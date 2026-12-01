@@ -1,0 +1,18 @@
+:host {
+  display: block;
+  margin: 0.875rem 0;
+}
+
+.seitenwahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.seitenbild {
+  display: block;
+  max-width: min(100%, 16rem);
+  max-height: 22rem;
+  object-fit: contain;
+  background: var(--urinet-papier);
+}

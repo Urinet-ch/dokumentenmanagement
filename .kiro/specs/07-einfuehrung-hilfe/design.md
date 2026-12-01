@@ -170,6 +170,7 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
 | `erfassen-dateien`         | Dateien hochladen                  | `erfassen`       | A1                | –                           | –          |
 | `erfassen-offline`         | Ohne Netz erfassen                 | `erfassen`       | A1                | –                           | ja         |
 | `eingangskorb`             | Eingangskorb                       | –                | A5                | `/eingangskorb`             | –          |
+| `eingangskorb-scanqualitaet` | Scanqualität prüfen               | `eingangskorb`   | A5                | –                           | –          |
 | `eingangskorb-bestaetigen` | Prüfen, korrigieren und bestätigen | `eingangskorb`   | A7                | –                           | –          |
 | `eingangskorb-eigene`      | Ihre erfassten Dokumente verfolgen | `eingangskorb`   | A1 ohne A7        | –                           | –          |
 | `suche`                    | Suche                              | –                | A2                | `/suche`                    | –          |

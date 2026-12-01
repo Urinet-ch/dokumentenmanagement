@@ -40,6 +40,7 @@ const SOLL: readonly Soll[] = [
   // Spec 09, Aufgabe 27.5: Seite /trennblaetter mit A1 wie der Menüpunkt
   { anker: 'erfassen-trennblaetter', titel: 'Trennblätter drucken', eltern: 'erfassen', eine: ['A1'], pfade: ['/trennblaetter'] },
   { anker: 'eingangskorb', titel: 'Eingangskorb', eine: ['A5'], pfade: ['/eingangskorb'] },
+  { anker: 'eingangskorb-scanqualitaet', titel: 'Scanqualität prüfen', eltern: 'eingangskorb', eine: ['A5'] },
   { anker: 'eingangskorb-bestaetigen', titel: 'Prüfen, korrigieren und bestätigen', eltern: 'eingangskorb', eine: ['A7'] },
   { anker: 'eingangskorb-eigene', titel: 'Ihre erfassten Dokumente verfolgen', eltern: 'eingangskorb', eine: ['A1'], ohne: ['A7'] },
   { anker: 'stapel', titel: 'Stapel', eine: ['A25'], pfade: ['/stapel'] },

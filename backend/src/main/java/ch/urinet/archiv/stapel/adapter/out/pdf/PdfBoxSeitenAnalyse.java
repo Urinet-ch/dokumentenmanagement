@@ -188,10 +188,12 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
             TrennblattCode code = inhalt.isEmpty() ? null : TrennblattCode.lesen(inhalt)
                     .orElseThrow(() -> new IOException("Ungültiger Code in der Seitenanalyse"));
             BigDecimal anteil = new BigDecimal(eingabe.readUTF());
+            String dpi = eingabe.readUTF();
             if (anzahl < nummer || anzahl > 300 || eingabe.available() != 0) {
                 throw new IOException("Ungültige Antwort der Seitenanalyse");
             }
-            return new Ergebnis(anzahl, new AnalysierteSeite(nummer, typ, code, anteil));
+            return new Ergebnis(anzahl, new AnalysierteSeite(nummer, typ, code, anteil,
+                    dpi.isEmpty() ? null : new BigDecimal(dpi)));
         } catch (IllegalArgumentException e) {
             throw new IOException("Ungültige Antwort der Seitenanalyse", e);
         }
