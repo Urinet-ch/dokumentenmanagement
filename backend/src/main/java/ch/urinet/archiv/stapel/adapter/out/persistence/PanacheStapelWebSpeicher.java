@@ -103,8 +103,9 @@ public class PanacheStapelWebSpeicher implements StapelWebSpeicher {
         if (!"ANGEHALTEN".equals(statuses.getFirst())) {
             throw new FachFehler(Fehlercode.STAPEL_STATUS);
         }
+        // Der Typ-Lock serialisiert die Prüfung mit dem Einreihen; auch bereits geholte Stapelaufträge zählen.
         auftraege.offen(StapelAuftragstypen.TRENNEN, Optional.empty(), true);
-        if (auftraege.offenMit(StapelAuftragstypen.TRENNEN, "stapelId", id)) {
+        if (auftraege.offenOderLaufendMit(StapelAuftragstypen.TRENNEN, "stapelId", id)) {
             throw new FachFehler(Fehlercode.STAPEL_STATUS);
         }
         Map<String, Object> nutzlast = switch (aktion) {

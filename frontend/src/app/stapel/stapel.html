@@ -235,11 +235,15 @@
             [alt]="texte.seitenVorschau(vorschauSeite())"
             data-test="seitenvorschau"
           />
+        } @else {
+          <p class="leer">{{ texte.keineVorschau }}</p>
+        }
+        @if (vorschauStatus() === 'laedt' || (vorschauStatus() === 'ok' && vorschauUrl())) {
           <div class="seitensteuerung" role="group" [attr.aria-label]="texte.vorschau">
             <button
               mat-stroked-button
               type="button"
-              [disabled]="vorschauSeite() <= 1"
+              [disabled]="vorschauStatus() !== 'ok' || vorschauSeite() <= 1"
               (click)="vorschauLaden(vorschauSeite() - 1)"
             >
               {{ texte.vorherigeSeite }}
@@ -250,14 +254,12 @@
             <button
               mat-stroked-button
               type="button"
-              [disabled]="vorschauSeite() >= seiten().length"
+              [disabled]="vorschauStatus() !== 'ok' || vorschauSeite() >= seiten().length"
               (click)="vorschauLaden(vorschauSeite() + 1)"
             >
               {{ texte.naechsteSeite }}
             </button>
           </div>
-        } @else {
-          <p class="leer">{{ texte.keineVorschau }}</p>
         }
       </section>
     } @else if (!id() && stapel().length > 0) {

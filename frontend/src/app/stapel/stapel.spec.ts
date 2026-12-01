@@ -89,6 +89,22 @@ describe('Stapel', () => {
     expect(element.querySelector('.dokumente')?.textContent).toContain('dokument-2');
   });
 
+  it('behält den Tastaturfokus auf der deaktivierten Vorschau-Navigation während des Ladens', async () => {
+    await detailLaden();
+    const naechsteSeite = element.querySelector<HTMLButtonElement>(
+      '.seitensteuerung button:last-child',
+    )!;
+    naechsteSeite.focus();
+    naechsteSeite.click();
+    fixture.detectChanges();
+
+    const anfrage = http.expectOne('/api/v1/stapel/stapel-1/seiten/2/vorschau');
+    expect(naechsteSeite.disabled).toBe(true);
+    expect(document.activeElement).toBe(naechsteSeite);
+    anfrage.flush(new Blob(['zweites Bild']));
+    await fixture.whenStable();
+  });
+
   it('stellt die A26-Aktionen dem Inhaber für angehaltene Stapel bereit', async () => {
     rolle = 'inhaber';
     await detailLaden();

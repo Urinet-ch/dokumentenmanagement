@@ -1,5 +1,7 @@
 package ch.urinet.archiv.stapel;
 
+import ch.urinet.archiv.ablage.TestAblage;
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -16,7 +18,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.HexFormat;
+import java.util.Map;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
@@ -35,14 +41,51 @@ public class StapelWebSchritte {
 
     private final UUID urinetStapel = UUID.randomUUID();
     private final UUID vhfStapel = UUID.randomUUID();
+    private final Map<String, Long> protokollStand = new HashMap<>();
     private Response antwort;
     private boolean testmandantenBereit;
+    private UUID stapelDokument;
+    private String originalSchluessel;
 
     @Angenommen("Web-Stapel für beide Testmandanten liegen vor")
     public void stapelVorbereiten() throws SQLException {
         testmandantenBereit = true;
         stapelEintragen(URINET, urinetStapel, "ANGEHALTEN", true);
         stapelEintragen(VHF_GSK, vhfStapel, "ANGEHALTEN", false);
+    }
+
+    @Angenommen("das Original des urinet Stapels ist für die Vorschau hinterlegt")
+    public void vorschauOriginalHinterlegen() throws Exception {
+        byte[] pdf = StapelRundlaufPdf.erzeugen();
+        String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf));
+        originalSchluessel = "eingang/stapel/" + urinetStapel + ".pdf";
+        String version = TestAblage.ablegen("urinet", originalSchluessel, pdf);
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.stapel set sha256 = ?, groesse = ?, s3_schluessel = ?, s3_version = ?
+                        where id = ?
+                        """)) {
+            aendern.setString(1, sha256);
+            aendern.setLong(2, pdf.length);
+            aendern.setString(3, originalSchluessel);
+            aendern.setString(4, version);
+            aendern.setObject(5, urinetStapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("ein archiviertes Dokument verweist auf den urinet Stapel")
+    public void stapelDokumentAnlegen() throws SQLException {
+        stapelDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben("urinet", "QUITTUNG",
+                "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.dokument set stapel_id = ?, stapel_von = 1, stapel_bis = 1 where id = ?
+                        """)) {
+            aendern.setObject(1, urinetStapel);
+            aendern.setObject(2, stapelDokument);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
     }
 
     @Wenn("«{word}» die Stapel des Mandanten abruft")
@@ -62,6 +105,18 @@ public class StapelWebSchritte {
                 .get("/api/v1/stapel/" + urinetStapel);
     }
 
+    @Wenn("«{word}» das Dokument mit Stapelverweis abruft")
+    public void dokumentMitStapelverweisAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .get("/api/v1/dokumente/" + stapelDokument);
+    }
+
+    @Dann("enthält das Dokument den Stapelverweis")
+    public void dokumentDtoEnthaeltStapelId() {
+        antwort.then().statusCode(200);
+        assertThat(antwort.jsonPath().getString("stapelId")).isEqualTo(urinetStapel.toString());
+    }
+
     @Wenn("«{word}» das Protokoll des fremden Stapels abruft")
     public void fremdesProtokollAbrufen(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
@@ -72,6 +127,18 @@ public class StapelWebSchritte {
     public void fremdeVorschauAbrufen(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
                 .get("/api/v1/stapel/" + vhfStapel + "/seiten/1/vorschau");
+    }
+
+    @Wenn("«{word}» die Vorschau des eigenen Stapels abruft")
+    public void eigeneVorschauAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
+                .get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
+    }
+
+    @Dann("antwortet die Vorschau mit HTTP {int} und Inhaltstyp «{word}»")
+    public void vorschauStatusUndInhaltstyp(int status, String inhaltstyp) {
+        antwort.then().statusCode(status).contentType(inhaltstyp);
+        assertThat(antwort.asByteArray()).isNotEmpty();
     }
 
     @Wenn("«{word}» den fremden Stapel neu analysiert")
@@ -113,6 +180,34 @@ public class StapelWebSchritte {
         UUID stapel = benutzer.endsWith("vhf-gsk") ? vhfStapel : urinetStapel;
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
                 .post("/api/v1/stapel/" + stapel + "/als-ein-dokument");
+    }
+
+    @Angenommen("der Stand der Stapel-Zugriffsprotokolle von «{word}» ist gemerkt")
+    public void zugriffsprotokollStandMerken(String mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select coalesce(max(id), 0) from " + schema(mandant)
+                        + ".zugriff_protokoll"); var zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            protokollStand.put(mandant, zeile.getLong(1));
+        }
+    }
+
+    @Dann("ist eine Verweigerung «{word}» für «{word}» im Zugriffsprotokoll vermerkt")
+    public void verweigerungProtokolliert(String aktion, String benutzer) throws SQLException {
+        String mandant = benutzer.endsWith("vhf-gsk") ? "vhf-gsk" : "urinet";
+        long stand = java.util.Objects.requireNonNull(protokollStand.get(mandant), "Protokollstand nicht gemerkt");
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("select count(*) from " + schema(mandant) + ".zugriff_protokoll "
+                        + "where id > ? and benutzer = ? and aktion = 'VERWEIGERT' "
+                        + "and details->>'grund' = ? and details->>'fehlercode' = 'NICHT_ERLAUBT'")) {
+            abfrage.setLong(1, stand);
+            abfrage.setString(2, Testanmeldung.sub(benutzer));
+            abfrage.setString(3, aktion);
+            try (var zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getLong(1)).isEqualTo(1);
+            }
+        }
     }
 
     @Angenommen("für den angehaltenen Stapel läuft bereits der Auftrag «{word}»")
@@ -177,8 +272,16 @@ public class StapelWebSchritte {
             loeschen.setString(2, vhfStapel.toString());
             loeschen.executeUpdate();
         }
+        if (stapelDokument != null) {
+            Testdokumente.loeschen(datenbank.get(), "urinet", java.util.List.of(stapelDokument));
+            stapelDokument = null;
+        }
         stapelLoeschen(URINET, urinetStapel);
         stapelLoeschen(VHF_GSK, vhfStapel);
+        if (originalSchluessel != null) {
+            TestAblage.loeschen("urinet", originalSchluessel, originalSchluessel::equals);
+            originalSchluessel = null;
+        }
     }
 
     private void stapelEintragen(MandantCode mandant, UUID id, String status, boolean knappLeer)
@@ -224,6 +327,10 @@ public class StapelWebSchritte {
                 return ergebnis.getString(1);
             }
         }
+    }
+
+    private static String schema(String mandant) {
+        return new MandantCode(mandant).schema();
     }
 
     private void stapelLoeschen(MandantCode mandant, UUID id) throws SQLException {

@@ -27,4 +27,34 @@ class StapelDokumentErzeugerTest {
             schritte.aufraeumen();
         }
     }
+
+    @Test
+    void angehaltenerStapelKannNeuAnalysiertWerden() throws Exception {
+        StapelTrennungSchritte schritte = new StapelTrennungSchritte();
+        try {
+            schritte.angehalteneAktionAusfuehren(false);
+        } finally {
+            schritte.aufraeumen();
+        }
+    }
+
+    @Test
+    void angehaltenerStapelKannAlsEinDokumentUebernommenWerden() throws Exception {
+        StapelTrennungSchritte schritte = new StapelTrennungSchritte();
+        try {
+            schritte.angehalteneAktionAusfuehren(true);
+        } finally {
+            schritte.aufraeumen();
+        }
+    }
+
+    @Test
+    void wiederholtNachErfassungsfehlerDieTrennungOhneErneuteSeitenanalyse() throws Exception {
+        StapelTrennungSchritte schritte = new StapelTrennungSchritte();
+        try {
+            schritte.wiederholungNachFehlerAnalysiertNichtErneut();
+        } finally {
+            schritte.aufraeumen();
+        }
+    }
 }

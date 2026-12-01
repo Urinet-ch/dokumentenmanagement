@@ -7,14 +7,42 @@ Funktionalität: Stapel-Web-App
   Szenario: Stapel und knapp leere Seite nur für berechtigte Rollen und den eigenen Mandanten
     Angenommen die Testmandanten für den Stapel bestehen
     Und Web-Stapel für beide Testmandanten liegen vor
+    Und das Original des urinet Stapels ist für die Vorschau hinterlegt
+    Und ein archiviertes Dokument verweist auf den urinet Stapel
     Wenn «inhaber-urinet» die Stapel des Mandanten abruft
     Dann ist nur der Stapel des eigenen Mandanten sichtbar
     Wenn «treuhaender-urinet» das Protokoll des eigenen Stapels abruft
     Dann ist die knapp leere Seite im Protokoll markiert
+    Wenn «inhaber-urinet» das Dokument mit Stapelverweis abruft
+    Dann enthält das Dokument den Stapelverweis
+    Wenn «inhaber-urinet» die Vorschau des eigenen Stapels abruft
+    Dann antwortet die Vorschau mit HTTP 200 und Inhaltstyp «image/png»
     Wenn «mitarbeiter-urinet» die Stapel des Mandanten abruft
     Dann antwortet das Archiv mit HTTP 403
     Wenn «inhaber-urinet» das Protokoll des fremden Stapels abruft
     Dann antwortet das Archiv mit HTTP 404
+
+  @req-15.2
+  Szenario: Protokoll, Vorschau und beide Aktionen protokollieren verweigerte Zugriffe
+    Angenommen die Testmandanten für den Stapel bestehen
+    Und Web-Stapel für beide Testmandanten liegen vor
+    Und das Original des urinet Stapels ist für die Vorschau hinterlegt
+    Und der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
+    Wenn «mitarbeiter-urinet» das Protokoll des eigenen Stapels abruft
+    Dann antwortet das Archiv mit HTTP 403
+    Und ist eine Verweigerung «A25» für «mitarbeiter-urinet» im Zugriffsprotokoll vermerkt
+    Angenommen der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
+    Wenn «mitarbeiter-urinet» die Vorschau des eigenen Stapels abruft
+    Dann antwortet das Archiv mit HTTP 403
+    Und ist eine Verweigerung «A25» für «mitarbeiter-urinet» im Zugriffsprotokoll vermerkt
+    Angenommen der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
+    Wenn «mitarbeiter-urinet» den Stapel neu analysiert
+    Dann antwortet das Archiv mit HTTP 403
+    Und ist eine Verweigerung «A26» für «mitarbeiter-urinet» im Zugriffsprotokoll vermerkt
+    Angenommen der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
+    Wenn «mitarbeiter-urinet» den Stapel als ein Dokument übernimmt
+    Dann antwortet das Archiv mit HTTP 403
+    Und ist eine Verweigerung «A26» für «mitarbeiter-urinet» im Zugriffsprotokoll vermerkt
 
   @req-3.9 @req-15.2
   Szenario: Nur Inhaber und Geschäftsstelle können angehaltene Stapel bearbeiten

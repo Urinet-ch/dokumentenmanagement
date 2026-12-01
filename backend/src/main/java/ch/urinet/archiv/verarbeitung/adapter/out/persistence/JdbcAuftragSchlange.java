@@ -330,10 +330,19 @@ public class JdbcAuftragSchlange implements AuftragSchlange {
 
     @Override
     public boolean offenMit(MandantCode mandant, AuftragTyp typ, String schluessel, String wert) {
+        return auftragMitStatus(mandant, typ, schluessel, wert, "status = 'OFFEN'");
+    }
+
+    @Override
+    public boolean offenOderLaufendMit(MandantCode mandant, AuftragTyp typ, String schluessel, String wert) {
+        return auftragMitStatus(mandant, typ, schluessel, wert, "status in ('OFFEN', 'LAEUFT')");
+    }
+
+    private boolean auftragMitStatus(MandantCode mandant, AuftragTyp typ, String schluessel, String wert,
+                                     String statusBedingung) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement abfrage =
-                verbindung.prepareStatement("""
-                        select 1 from public.auftrag where status in ('OFFEN', 'LAEUFT') and mandant = ?
-                          and typ = ? and nutzlast ->> ? = ? limit 1
+                verbindung.prepareStatement("select 1 from public.auftrag where " + statusBedingung + """
+                         and mandant = ? and typ = ? and nutzlast ->> ? = ? limit 1
                         """)) {
             abfrage.setString(1, mandant.wert());
             abfrage.setString(2, typ.wert());
@@ -344,7 +353,7 @@ public class JdbcAuftragSchlange implements AuftragSchlange {
                 return zeile.next();
             }
         } catch (SQLException e) {
-            throw fehler("Offene Aufträge nicht gelesen", e);
+            throw fehler("Auftrag nicht geprüft", e);
         }
     }
 

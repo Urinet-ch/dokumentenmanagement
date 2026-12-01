@@ -84,7 +84,8 @@ public class StapelDokumentErzeuger implements AuftragHandler {
         try {
             Path original = temporär.resolve("original.pdf");
             originalPort.nachArbeitsdateiKopieren(auftrag.mandant(), stapel, original);
-            if (neuAnalysieren || (angehalten && alsEinDokument) || stapel.seiten().isEmpty()) {
+            if ((neuAnalysieren && !"ANALYSIERT".equals(stapel.status()))
+                    || (angehalten && alsEinDokument) || stapel.seiten().isEmpty()) {
                 seitenSpeicher.speichern(stapelId,
                         seitenAnalyse.analysieren(original, konfiguration.aktuell().einstellungen().stapel()
                                 .leerSchwelle()));
