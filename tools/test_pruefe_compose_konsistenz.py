@@ -51,6 +51,25 @@ def modell():
     }
 
 
+def probemodell():
+    return {
+        "services": {
+            "api": {"networks": {"intern": {}}},
+            "db": {"networks": {"intern": {}}},
+            "kc": {"networks": {"intern": {}}},
+            "restore": {
+                "networks": {"intern": {}, "ausgang": {}},
+                "secrets": [
+                    {"source": "archiv_db_app"},
+                    {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
+                    {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
+                ],
+            },
+        },
+        "networks": {"intern": {"internal": True}, "ausgang": {}},
+    }
+
+
 class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
@@ -188,6 +207,43 @@ class ComposePruefungTest(unittest.TestCase):
             self.assertEqual(["befunde"], list(ergebnis))
             self.assertEqual({"code", "ort", "meldung"}, set(ergebnis["befunde"][0]))
             self.assertEqual("IMAGE_DIGEST", ergebnis["befunde"][0]["code"])
+
+    def test_probe_nur_restore_am_ausgang(self):
+        self.assertEqual([], pruefung.pruefe_probe(probemodell()))
+        aenderungen = (
+            ("PROBE_RESTORE_FEHLT", lambda d: d["services"].pop("restore")),
+            ("PROBE_NETZ_INTERN", lambda d: d["networks"]["intern"].update(internal=False)),
+            ("PROBE_NETZ_EXTERN", lambda d: d["networks"]["ausgang"].update(external=True)),
+            ("PROBE_NETZ_EXTERN", lambda d: d["networks"].update(fremd={"external": True})),
+            ("PROBE_NETZ_AUSGANG", lambda d: d["networks"].update(weiter={})),
+            ("PROBE_NETZ_ZUGRIFF", lambda d: d["services"]["api"]["networks"].update(ausgang={})),
+            ("PROBE_NETZ_ZUGRIFF", lambda d: d["services"]["restore"]["networks"].pop("ausgang")),
+            ("PROBE_DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
+            ("PROBE_DIENST_NETZ", lambda d: d["services"]["db"].update(network_mode="host")),
+            ("PROBE_DIENST_NETZ", lambda d: (d["networks"].update(zusaetzlich={"internal": True}),
+                                            d["services"]["db"]["networks"].update(zusaetzlich={}))),
+            ("PROBE_PORTS", lambda d: d["services"]["restore"].update(ports=["synthetisch"])),
+            ("PROBE_LABELS", lambda d: d["services"]["kc"].update(labels={"traefik.enable": "true"})),
+            ("PROBE_RESTORE_SECRETS", lambda d: d["services"]["restore"]["secrets"].append(
+                {"source": "archiv_data_key"})),
+            ("PROBE_RESTORE_SECRETS", lambda d: d["services"]["restore"]["secrets"].pop()),
+            ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(secrets=["s3_probe_zugang_id"])),
+            ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(
+                secrets=[{"source": "anderes", "target": "/run/secrets/s3_app_zugang_geheimnis"}])),
+        )
+        for code, aendern in aenderungen:
+            with self.subTest(code=code):
+                daten = probemodell()
+                aendern(daten)
+                self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
+
+    def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
+        antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))
+        with patch.object(pruefung.subprocess, "run", return_value=antwort) as aufruf, \
+                patch.object(pruefung.sys, "argv", ["pruefung", "--probe"]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(0, pruefung.main())
+        self.assertIn("deploy/probe/compose.yml", " ".join(aufruf.call_args.args[0]))
 
 
 if __name__ == "__main__":

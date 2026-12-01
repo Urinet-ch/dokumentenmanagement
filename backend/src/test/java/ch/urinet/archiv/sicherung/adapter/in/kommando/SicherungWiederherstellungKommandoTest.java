@@ -51,10 +51,43 @@ class SicherungWiederherstellungKommandoTest {
 
         assertThat(aufruf).isPresent();
         assertThat(aufruf.orElseThrow().kappen()).isTrue();
+        assertThat(SicherungKommando.lesen(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
+                "inventar.jsonl", "--strom", "voll", "--strom", "zuwachs")).orElseThrow().stroeme())
+                .containsExactly(Path.of("voll"), Path.of("zuwachs"));
         assertThat(SicherungKommando.lesen(List.of("wiederherstellen", "--mandant", "probe", "--strom", "strom.bin")))
                 .isEmpty();
         assertThat(SicherungKommando.lesen(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
                 "inventar.jsonl", "--strom", "strom.bin", "--kappen", "--kappen"))).isEmpty();
+    }
+
+    @Test
+    void kommandoStelltMehrereStroemeOhneZusammenkopierenWiederHer(@org.junit.jupiter.api.io.TempDir Path temp)
+            throws Exception {
+        byte[] inhalt = "synthetisch".getBytes(StandardCharsets.UTF_8);
+        Path voll = temp.resolve("voll.bin");
+        Path zuwachs = temp.resolve("zuwachs.bin");
+        Files.write(voll, frame("archiv/a", "v1", inhalt));
+        Files.write(zuwachs, frame("archiv/b", "v2", inhalt));
+        Path inventar = temp.resolve("inventar.jsonl");
+        ObjectMapper json = new ObjectMapper();
+        var erste = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/a", "v1",
+                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null);
+        var zweite = new SicherungBucketExport.InventarZeile(SicherungBucketExport.INVENTAR_FORMAT, "archiv/b", "v2",
+                false, inhalt.length, LAST_MODIFIED.toString(), "", null, null);
+        Files.writeString(inventar, json.writeValueAsString(erste) + "\n" + json.writeValueAsString(zweite) + "\n");
+        InMemoryZiel ziel = new InMemoryZiel();
+        ByteArrayOutputStream stdout = new ByteArrayOutputStream();
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando(ziel).ausfuehren(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
+                        inventar.toString(), "--strom", voll.toString(), "--strom", zuwachs.toString(), "--kappen"),
+                new PrintStream(stdout, true, StandardCharsets.UTF_8),
+                new PrintStream(stderr, true, StandardCharsets.UTF_8));
+
+        assertThat(exit).isZero();
+        assertThat(json.readTree(stdout.toByteArray()).path("versionen").asLong()).isEqualTo(2);
+        assertThat(ziel.geschriebene).containsExactly("archiv/a@v1", "archiv/b@v2");
+        assertThat(stderr.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
     @Test

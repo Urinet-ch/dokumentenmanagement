@@ -71,7 +71,6 @@ import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 
-import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Lokaler Export-/Datenbank-/Bucket-Roundtrip (Req 16.3, Teilnachweis Spec 04 Req 4.7). */
@@ -122,11 +121,38 @@ class SicherungPaketRoundtripTest {
     @TestHTTPResource("/q/health/ready")
     URI readiness;
 
+    private static KeyPair manifestSchluesselErzeugen() throws Exception {
+        String privatDatei = System.getProperty("archiv.restore.manifest.key-file");
+        String oeffentlichDatei = System.getProperty("archiv.restore.manifest.public-file");
+        if (privatDatei == null || privatDatei.isBlank() || oeffentlichDatei == null || oeffentlichDatei.isBlank()) {
+            return KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        }
+        String privatPem = Files.readString(Path.of(privatDatei), StandardCharsets.US_ASCII);
+        String oeffentlichPem = Files.readString(Path.of(oeffentlichDatei), StandardCharsets.US_ASCII);
+        byte[] privatDer = Base64.getMimeDecoder().decode(pemInhalt(privatPem, "PRIVATE KEY"));
+        byte[] oeffentlichDer = Base64.getMimeDecoder().decode(pemInhalt(oeffentlichPem, "PUBLIC KEY"));
+        KeyFactory factory = KeyFactory.getInstance("Ed25519");
+        return new KeyPair(factory.generatePublic(new X509EncodedKeySpec(oeffentlichDer)),
+                factory.generatePrivate(new PKCS8EncodedKeySpec(privatDer)));
+    }
+
+    private static String pemInhalt(String pem, String typ) {
+        String anfang = "-----BEGIN " + typ + "-----";
+        String ende = "-----END " + typ + "-----";
+        int start = pem.indexOf(anfang);
+        int stop = pem.indexOf(ende);
+        if (start < 0 || stop < start) {
+            throw new IllegalArgumentException("Ungültige synthetische Schlüsseldatei.");
+        }
+        return pem.substring(start + anfang.length(), stop);
+    }
+
     @Test
     void quelleVorbereiten() throws Exception {
         Assumptions.assumeTrue("quelle".equals(System.getProperty("archiv.restore.phase")));
 
         Properties zustand = new Properties();
+        KeyPair schluessel = manifestSchluesselErzeugen();
         for (String code : MANDANTEN) {
             MandantCode mandantCode = new MandantCode(code);
             var mandant = provisionierung.anlegen(code, null, null);
@@ -135,8 +161,8 @@ class SicherungPaketRoundtripTest {
             UUID id = UUID.randomUUID();
             String originalKey = "archiv/2026/" + id + "/original.pdf";
             String pdfaKey = "archiv/2026/" + id + "/pdfa.pdf";
-            String originalVersion = ablegen(mandant.bucket(), originalKey, ORIGINAL);
-            String pdfaVersion = ablegen(mandant.bucket(), pdfaKey, PDFA);
+            String originalVersion = ablegenGesperrt(mandant.bucket(), originalKey, ORIGINAL);
+            String pdfaVersion = ablegenGesperrt(mandant.bucket(), pdfaKey, PDFA);
             dokumentAnlegen(mandant.schema(), id, pdfaKey, pdfaVersion, originalKey, originalVersion);
             wissenAnlegen(mandant.schema(), id);
             restoreNeueDatenAnlegen(mandant.schema());
@@ -144,11 +170,11 @@ class SicherungPaketRoundtripTest {
             long[] wissen = wissenZaehlen(mandant.schema());
             assertThat(wissen).containsExactly(2, 3, 2);
 
-            KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
             ManifestTestdaten manifest = manifestErzeugen(schluessel, code);
             Map<String, String> versionen = new HashMap<>();
             for (var teil : manifest.teile().entrySet()) {
-                versionen.put(teil.getKey(), ablegenGesperrt(mandant.bucket(), teil.getKey(), teil.getValue()));
+                versionen.put(teil.getKey(),
+                        ablegenManifestGesperrt(mandant.bucket(), teil.getKey(), teil.getValue()));
             }
             manifestFesthalten(mandant.schema(), manifest, versionen);
             String prefix = code + ".";
@@ -175,75 +201,67 @@ class SicherungPaketRoundtripTest {
     }
 
     @Test
+    void probeZielBucketsVorbereiten() {
+        Assumptions.assumeTrue("probe-buckets".equals(System.getProperty("archiv.restore.phase")));
+
+        for (String code : MANDANTEN) {
+            String bucket = new MandantCode(code).bucket(ZIEL_PRAEFIX);
+            s3.createBucket(b -> b.bucket(bucket).objectLockEnabledForBucket(true));
+            s3.putBucketVersioning(b -> b.bucket(bucket)
+                    .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
+        }
+    }
+
+    @Test
     void wiederhergestellteAnwendungUndManifestPruefen() throws Exception {
-        Assumptions.assumeTrue("ziel".equals(System.getProperty("archiv.restore.phase")));
+        Assumptions.assumeTrue(wiederhergestellteDatenPhase());
 
         for (String code : MANDANTEN) {
             wiederhergestelltenMandantenPruefen(code);
         }
     }
 
-    @Test
-    void wiederhergestellteOidcAnmeldungPruefen() throws Exception {
-        Assumptions.assumeTrue("ziel".equals(System.getProperty("archiv.restore.phase")));
-
-        String oidcUrl = erforderlicheEigenschaft("archiv.restore.oidc-url");
-        String client = erforderlicheEigenschaft("archiv.restore.oidc-client");
-        String secretDatei = erforderlicheEigenschaft("archiv.restore.oidc-client-secret-datei");
-        String secret = Files.readString(Path.of(secretDatei), StandardCharsets.UTF_8).trim();
-        var anmeldung = given().formParam("grant_type", "client_credentials")
-                .formParam("client_id", client)
-                .formParam("client_secret", secret)
-                .when().post(oidcUrl + "/protocol/openid-connect/token");
-        assertThat(anmeldung.statusCode()).as("Anmeldung am wiederhergestellten Realm: " + anmeldung.asString())
-                .isEqualTo(200);
-        String token = anmeldung.path("access_token");
-        assertThat(token).isNotBlank();
-        given().auth().oauth2(token).when().get("/api/v1/dokumentarten").then().statusCode(200);
-    }
-
-    private static String erforderlicheEigenschaft(String name) {
-        String wert = System.getProperty(name);
-        if (wert == null || wert.isBlank()) {
-            throw new IllegalStateException("Erforderliche Restore-Testeigenschaft fehlt: " + name);
-        }
-        return wert;
+    private static boolean wiederhergestellteDatenPhase() {
+        return "probe-ohne-oidc".equals(System.getProperty("archiv.restore.phase"));
     }
 
     private void wiederhergestelltenMandantenPruefen(String code) throws Exception {
         MandantCode mandant = new MandantCode(code);
         String schema = mandant.schema();
         String zielBucket = mandant.bucket(ZIEL_PRAEFIX);
-        s3.createBucket(b -> b.bucket(zielBucket).objectLockEnabledForBucket(true));
-        s3.putBucketVersioning(b -> b.bucket(zielBucket)
-                .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
+        boolean externWiederhergestellt = wiederhergestellteDatenPhase();
+        if (!externWiederhergestellt) {
+            s3.createBucket(b -> b.bucket(zielBucket).objectLockEnabledForBucket(true));
+            s3.putBucketVersioning(b -> b.bucket(zielBucket)
+                    .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
 
-        Path inventar = restoreDatei("inventar", code);
-        Path bucket = restoreDatei("bucket", code);
-        List<String> inventarzeilen = Files.readAllLines(inventar, StandardCharsets.UTF_8);
-        List<String> ohneManifest = inventarzeilen.stream()
-                .filter(zeile -> !zeile.contains("\"schluessel\":\"manifest/")).toList();
-        assertThat(ohneManifest).hasSizeLessThan(inventarzeilen.size());
-        Path inventarOhneManifest = Files.createTempFile("restore-ohne-manifest-", ".jsonl");
-        try {
-            Files.write(inventarOhneManifest, ohneManifest, StandardCharsets.UTF_8);
-            int fehlendesManifestExit = ohneAnfrage(() -> sicherung.ausfuehren(List.of("wiederherstellen",
-                    "--mandant", code, "--inventar", inventarOhneManifest.toString(), "--strom", bucket.toString(),
-                    "--kappen"),
-                    new PrintStream(new ByteArrayOutputStream()), new PrintStream(new ByteArrayOutputStream())));
-            assertThat(fehlendesManifestExit).isEqualTo(4);
-        } finally {
-            Files.deleteIfExists(inventarOhneManifest);
+            Path inventar = restoreDatei("inventar", code);
+            Path bucket = restoreDatei("bucket", code);
+            List<String> inventarzeilen = Files.readAllLines(inventar, StandardCharsets.UTF_8);
+            List<String> ohneManifest = inventarzeilen.stream()
+                    .filter(zeile -> !zeile.contains("\"schluessel\":\"manifest/")).toList();
+            assertThat(ohneManifest).hasSizeLessThan(inventarzeilen.size());
+            Path inventarOhneManifest = Files.createTempFile("restore-ohne-manifest-", ".jsonl");
+            try {
+                Files.write(inventarOhneManifest, ohneManifest, StandardCharsets.UTF_8);
+                int fehlendesManifestExit = ohneAnfrage(() -> sicherung.ausfuehren(List.of("wiederherstellen",
+                        "--mandant", code, "--inventar", inventarOhneManifest.toString(), "--strom", bucket.toString(),
+                        "--kappen"),
+                        new PrintStream(new ByteArrayOutputStream()), new PrintStream(new ByteArrayOutputStream())));
+                assertThat(fehlendesManifestExit).isEqualTo(4);
+            } finally {
+                Files.deleteIfExists(inventarOhneManifest);
+            }
+
+            var restoreAusgabe = new ByteArrayOutputStream();
+            var restoreFehler = new ByteArrayOutputStream();
+            int restoreExit = ohneAnfrage(() -> sicherung.ausfuehren(List.of("wiederherstellen", "--mandant", code,
+                    "--inventar", inventar.toString(), "--strom", bucket.toString(), "--kappen"),
+                    new PrintStream(restoreAusgabe), new PrintStream(restoreFehler)));
+            assertThat(restoreExit).as(() -> restoreFehler.toString(StandardCharsets.UTF_8)
+                    + restoreAusgabe.toString(StandardCharsets.UTF_8)).isZero();
+            assertThat(restoreFehler.toString(StandardCharsets.UTF_8)).isEmpty();
         }
-
-        var restoreAusgabe = new ByteArrayOutputStream();
-        var restoreFehler = new ByteArrayOutputStream();
-        int restoreExit = ohneAnfrage(() -> sicherung.ausfuehren(List.of("wiederherstellen", "--mandant", code,
-                "--inventar", inventar.toString(), "--strom", bucket.toString(), "--kappen"),
-                new PrintStream(restoreAusgabe), new PrintStream(restoreFehler)));
-        assertThat(restoreExit).as(() -> restoreFehler.toString(StandardCharsets.UTF_8)
-                + restoreAusgabe.toString(StandardCharsets.UTF_8)).isZero();
-        assertThat(restoreFehler.toString(StandardCharsets.UTF_8)).isEmpty();
 
         HttpResponse<Void> health = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(readiness).GET().build(), HttpResponse.BodyHandlers.discarding());
@@ -355,6 +373,12 @@ class SicherungPaketRoundtripTest {
 
     private String ablegenGesperrt(String bucket, String key, byte[] bytes) {
         return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.GOVERNANCE)
+                        .objectLockRetainUntilDate(Instant.now().plus(Duration.ofDays(2))),
+                RequestBody.fromBytes(bytes)).versionId();
+    }
+
+    private String ablegenManifestGesperrt(String bucket, String key, byte[] bytes) {
+        return s3.putObject(r -> r.bucket(bucket).key(key).objectLockMode(ObjectLockMode.COMPLIANCE)
                         .objectLockRetainUntilDate(Instant.now().plus(Duration.ofDays(2))),
                 RequestBody.fromBytes(bytes)).versionId();
     }
@@ -622,7 +646,6 @@ class SicherungPaketRoundtripTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             boolean probe = "P".equals(System.getProperty("archiv.restore.stufe"));
-            boolean ziel = "ziel".equals(System.getProperty("archiv.restore.phase"));
             Map<String, String> konfiguration = new HashMap<>(Map.ofEntries(
                     Map.entry("archiv.rolle", "api"),
                     Map.entry("archiv.stufe", probe ? "P" : "A"),
@@ -641,14 +664,9 @@ class SicherungPaketRoundtripTest {
                     Map.entry("quarkus.oidc.tenant-enabled", "false"),
                     Map.entry("quarkus.oidc.health.enabled", "false"),
                     Map.entry("quarkus.mailer.mock", "true")));
-            if (ziel) {
-                String oidcUrl = System.getProperty("archiv.restore.oidc-url");
-                if (oidcUrl == null || oidcUrl.isBlank()) {
-                    throw new IllegalStateException("OIDC-URL des wiederhergestellten Keycloak fehlt");
-                }
-                konfiguration.put("quarkus.oidc.auth-server-url", oidcUrl);
-                konfiguration.put("quarkus.oidc.tenant-enabled", "true");
-                konfiguration.put("quarkus.oidc.health.enabled", "true");
+            String oeffentlicherSchluessel = System.getProperty("archiv.restore.manifest.public-file");
+            if (oeffentlicherSchluessel != null && !oeffentlicherSchluessel.isBlank()) {
+                konfiguration.put("archiv.manifest.oeffentlicher-schluessel-datei", oeffentlicherSchluessel);
             }
             return konfiguration;
         }

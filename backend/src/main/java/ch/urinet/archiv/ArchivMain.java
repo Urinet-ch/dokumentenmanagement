@@ -13,8 +13,11 @@ import ch.urinet.archiv.protokoll.adapter.in.kommando.ManifestKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.WebseitenSchluesselKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SicherungKommando;
+import ch.urinet.archiv.sicherung.adapter.in.kommando.RestoreProbeKommando;
+import ch.urinet.archiv.sicherung.adapter.in.kommando.RestoreAnmeldungKommando;
 import ch.urinet.archiv.sicherung.adapter.in.kommando.SperrpruefungKommando;
 import ch.urinet.archiv.verarbeitung.adapter.in.kommando.EmbeddingKommando;
+import ch.urinet.archiv.verarbeitung.adapter.in.kommando.PrueflaufKommando;
 import ch.urinet.archiv.wissen.adapter.in.kommando.WissenFreischaltungKommando;
 import io.quarkus.runtime.ApplicationLifecycleManager;
 import io.quarkus.runtime.Quarkus;
@@ -105,7 +108,16 @@ public class ArchivMain implements QuarkusApplication {
     SicherungKommando sicherung;
 
     @Inject
+    RestoreProbeKommando restoreProbe;
+
+    @Inject
+    RestoreAnmeldungKommando restoreAnmeldung;
+
+    @Inject
     SperrpruefungKommando sperrpruefung;
+
+    @Inject
+    PrueflaufKommando probePrueflauf;
 
     @Inject
     MailKommando mail;
@@ -214,9 +226,14 @@ public class ArchivMain implements QuarkusApplication {
                             ? Optional.empty() : Optional.of(WebseitenSchluesselKommando.AUFRUF);
             case "manifest" -> ManifestKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(ManifestKommando.AUFRUF);
+            case "restore" -> rest.isEmpty() ? Optional.empty()
+                    : rest.equals(List.of("anmeldung")) ? Optional.empty()
+                    : Optional.of(rest.getFirst().equals("anmeldung")
+                            ? RestoreAnmeldungKommando.AUFRUF : RestoreProbeKommando.AUFRUF);
             case "sicherung" -> SicherungKommando.lesen(rest).isPresent()
-                    || SperrpruefungKommando.lesen(rest).isPresent() ? Optional.empty()
-                    : Optional.of(SicherungKommando.AUFRUF);
+                    || SperrpruefungKommando.lesen(rest).isPresent()
+                    || PrueflaufKommando.lesen(rest).isPresent() ? Optional.empty()
+                    : Optional.of(SicherungKommando.AUFRUF + System.lineSeparator() + PrueflaufKommando.AUFRUF);
             case "mail" -> MailKommando.lesen(rest).isPresent() ? Optional.empty()
                     : Optional.of(MailKommando.AUFRUF);
             case "alte-links" -> AlteLinksKommando.lesen(rest).isPresent() ? Optional.empty()
@@ -227,6 +244,7 @@ public class ArchivMain implements QuarkusApplication {
                     + TokenKommando.AUFRUF + System.lineSeparator() + WebseitenSchluesselKommando.AUFRUF
                     + System.lineSeparator() + ManifestKommando.AUFRUF
                     + System.lineSeparator() + SicherungKommando.AUFRUF
+                    + System.lineSeparator() + RestoreProbeKommando.AUFRUF
                     + System.lineSeparator() + MailKommando.AUFRUF
                     + System.lineSeparator() + AlteLinksKommando.AUFRUF + System.lineSeparator()
                     + EmbeddingKommando.AUFRUF + System.lineSeparator()
@@ -274,8 +292,12 @@ public class ArchivMain implements QuarkusApplication {
             case "token" -> token.ausfuehren(rest, ergebnis, System.err);
             case "webseite" -> webseitenSchluessel.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "manifest" -> manifest.ausfuehren(rest, ergebnis, System.err);
+            case "restore" -> rest.isEmpty() ? restoreProbe.ausfuehren(rest, ergebnis, System.err)
+                    : restoreAnmeldung.ausfuehren(rest.subList(1, rest.size()), ergebnis, System.err);
             case "sicherung" -> SperrpruefungKommando.lesen(rest).isPresent()
                     ? sperrpruefung.ausfuehren(rest, ergebnis, System.err)
+                    : PrueflaufKommando.lesen(rest).isPresent()
+                    ? probePrueflauf.ausfuehren(rest, ergebnis, System.err)
                     : sicherung.ausfuehren(rest, ergebnis, System.err);
             case "mail" -> mail.ausfuehren(rest, MailPasswortEingabe::nehmen, System.err);
             case "alte-links" -> alteLinks.ausfuehren(rest, ergebnis, System.err);

@@ -1,0 +1,281 @@
+package ch.urinet.archiv.sicherung.adapter.in.kommando;
+
+import ch.urinet.archiv.mandant.application.MandantRegister;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
+import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
+import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.domain.SicherungsArt;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.security.KeyFactory;
+import java.security.spec.PKCS8EncodedKeySpec;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+
+/** Führt den S3-Teil der Restore-Probe über den vom Gate bereitgestellten, vollständigen Artefaktindex aus. */
+@ApplicationScoped
+public class RestoreProbeKommando {
+
+    public static final String INDEX_DATEI = "index";
+    public static final String AUFRUF = "Aufruf: archiv restore";
+    private static final byte[] SCHLUESSEL_PROBE = "manifest-schluessel".getBytes(StandardCharsets.US_ASCII);
+
+    private final SicherungKommando sicherung;
+    private final SperrpruefungKommando sperrpruefung;
+    private final PrueflaufProbe prueflauf;
+    private final MandantRegister mandanten;
+    private final ObjectMapper json;
+    private final ManifestSchluessel manifestSchluessel;
+    private final Path verzeichnis;
+    private final boolean stufeP;
+
+    @Inject
+    public RestoreProbeKommando(SicherungKommando sicherung, SperrpruefungKommando sperrpruefung,
+                                PrueflaufProbe prueflauf, MandantRegister mandanten, ObjectMapper json,
+                                ManifestSchluessel manifestSchluessel,
+                                @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
+                                Path verzeichnis,
+                                @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
+        this.sicherung = sicherung;
+        this.sperrpruefung = sperrpruefung;
+        this.prueflauf = prueflauf;
+        this.mandanten = mandanten;
+        this.json = json;
+        this.manifestSchluessel = manifestSchluessel;
+        this.verzeichnis = verzeichnis;
+        this.stufeP = stufe.filter("P"::equals).isPresent();
+    }
+
+    public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        if (!argumente.isEmpty()) {
+            fehler.println(AUFRUF);
+            return 2;
+        }
+        if (!stufeP) {
+            fehler.println("Restore ist nur in Stufe P zulässig.");
+            return 3;
+        }
+        String phase = "Artefakte prüfen";
+        try {
+            Path wurzel = verzeichnis.toAbsolutePath().normalize();
+            Path indexPfad = wurzel.resolve(INDEX_DATEI);
+            phase = "Restore-Verzeichnis prüfen";
+            pruefeDateien(wurzel, indexPfad);
+            RestoreIndex.Inhalt index;
+            phase = "Restore-Index lesen";
+            try (var leser = Files.newBufferedReader(indexPfad, StandardCharsets.UTF_8)) {
+                index = RestoreIndex.lesen(leser);
+            }
+            phase = "Artefaktliste prüfen";
+            Set<String> erwarteteDateien = dateinamen(index);
+            pruefeDateien(wurzel, indexPfad, erwarteteDateien);
+            phase = "Manifest-Schlüssel prüfen";
+            pruefeManifestSchluessel(pfad(wurzel, index.allgemein().get(SicherungsArt.SCHLUESSEL)));
+
+            List<Map.Entry<MandantCode, RestoreIndex.MandantArtefakte>> mandanten =
+                    index.mandanten().entrySet().stream()
+                            .sorted(Map.Entry.comparingByKey(Comparator.comparing(MandantCode::wert)))
+                            .toList();
+            phase = "Probe-Bucket prüfen";
+            sicherung.probeZieleLeer(mandanten.stream().map(Map.Entry::getKey).toList());
+
+            phase = "Bucket-Kette wiederherstellen";
+            for (var eintrag : mandanten) {
+                int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), aus, fehler);
+                if (exit != 0) {
+                    return exit;
+                }
+            }
+            phase = "Sperren prüfen";
+            for (var eintrag : mandanten) {
+                int exit = aufrufen(sperrpruefung::ausfuehren,
+                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()), aus, fehler);
+                if (exit != 0) {
+                    return exit;
+                }
+            }
+            phase = "Prüflauf ausführen";
+            for (var eintrag : mandanten) {
+                int exit = prueflauf(eintrag.getKey(), aus, fehler);
+                if (exit != 0) {
+                    return exit;
+                }
+            }
+            return aus.checkError() ? 3 : 0;
+        } catch (IOException | RuntimeException e) {
+            if (e instanceof ArtefaktlisteAbweichung abweichung) {
+                fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Artefaktliste abweichend "
+                                + "(fehlend %d, überzählig %d).%n",
+                        phase, abweichung.fehlend(), abweichung.ueberzaehlig());
+            } else {
+                fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
+                        phase, e.getClass().getSimpleName());
+            }
+            return 3;
+        }
+    }
+
+    private int prueflauf(MandantCode mandant, PrintStream aus, PrintStream fehler) {
+        try {
+            if (mandanten.aktive().stream().noneMatch(m -> m.code().equals(mandant))) {
+                fehler.println("Unbekannter oder inaktiver Mandant.");
+                return 3;
+            }
+            PrueflaufHandler.ErgebnisProbe ergebnis = prueflauf.ausfuehren(mandant);
+            aus.println(json.writeValueAsString(Map.of("laufId", ergebnis.laufId(), "zaehler", ergebnis.zaehler())));
+            if (aus.checkError()) {
+                fehler.println("Prüflaufstatus nicht schreibbar.");
+                return 3;
+            }
+            if (ergebnis.prueffehler()) {
+                return 3;
+            }
+            return ergebnis.zaehler().abweichungen() == 0 ? 0 : 1;
+        } catch (JsonProcessingException | RuntimeException e) {
+            fehler.println("Prüflauf fehlgeschlagen.");
+            return 3;
+        }
+    }
+
+    private int wiederherstellen(Path wurzel, MandantCode mandant, RestoreIndex.MandantArtefakte artefakte,
+                                 PrintStream aus, PrintStream fehler) {
+        List<String> argumente = new ArrayList<>(List.of("wiederherstellen", "--mandant", mandant.wert(),
+                "--inventar", pfad(wurzel, artefakte.inventar()).toString()));
+        for (String hash : artefakte.bucket()) {
+            argumente.add("--strom");
+            argumente.add(pfad(wurzel, hash).toString());
+        }
+        argumente.add("--kappen");
+        return aufrufen(sicherung::ausfuehren, argumente, aus, fehler);
+    }
+
+    private static int aufrufen(Kommando kommando, List<String> argumente, PrintStream aus, PrintStream fehler) {
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        ByteArrayOutputStream fehlermeldung = new ByteArrayOutputStream();
+        int exit = kommando.ausfuehren(argumente, new PrintStream(ausgabe, true, StandardCharsets.UTF_8),
+                new PrintStream(fehlermeldung, true, StandardCharsets.UTF_8));
+        if (ausgabe.size() > 0) {
+            aus.print(ausgabe.toString(StandardCharsets.UTF_8));
+        }
+        if (fehlermeldung.size() > 0) {
+            fehler.print(fehlermeldung.toString(StandardCharsets.UTF_8));
+        }
+        if (aus.checkError() || fehler.checkError()) {
+            return 3;
+        }
+        return exit;
+    }
+
+    private void pruefeManifestSchluessel(Path schluesselDatei) throws IOException {
+        String pem = Files.readString(schluesselDatei, StandardCharsets.US_ASCII);
+        String anfang = "-----BEGIN PRIVATE KEY-----";
+        String ende = "-----END PRIVATE KEY-----";
+        int start = pem.indexOf(anfang);
+        int stop = pem.indexOf(ende);
+        if (start < 0 || stop < start) {
+            throw new IllegalArgumentException("Ungültiger Manifest-Schlüssel.");
+        }
+        byte[] kodiert = Base64.getMimeDecoder().decode(pem.substring(start + anfang.length(), stop));
+        try {
+            var privat = KeyFactory.getInstance("Ed25519").generatePrivate(new PKCS8EncodedKeySpec(kodiert));
+            if (!ManifestSignatur.pruefen(manifestSchluessel.oeffentlich(), SCHLUESSEL_PROBE,
+                    ManifestSignatur.signieren(privat, SCHLUESSEL_PROBE))) {
+                throw new IllegalArgumentException("Manifest-Schlüssel passt nicht zum öffentlichen Schlüssel.");
+            }
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalArgumentException("Ungültiger Manifest-Schlüssel.", e);
+        }
+    }
+
+    private static Set<String> dateinamen(RestoreIndex.Inhalt index) {
+        Set<String> dateinamen = new HashSet<>(index.allgemein().values());
+        for (RestoreIndex.MandantArtefakte mandant : index.mandanten().values()) {
+            dateinamen.add(mandant.inventar());
+            dateinamen.addAll(mandant.bucket());
+        }
+        return dateinamen;
+    }
+
+    private static void pruefeDateien(Path wurzel, Path indexPfad) throws IOException {
+        if (Files.isSymbolicLink(wurzel) || !Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)
+                || Files.isSymbolicLink(indexPfad) || !Files.isRegularFile(indexPfad, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("Restore-Artefakte fehlen.");
+        }
+    }
+
+    private static void pruefeDateien(Path wurzel, Path indexPfad, Set<String> dateinamen) throws IOException {
+        Set<String> erwartet = new HashSet<>(dateinamen);
+        erwartet.add(INDEX_DATEI);
+        try (var eintraege = Files.list(wurzel)) {
+            Set<String> vorhanden = new HashSet<>();
+            for (Path eintrag : eintraege.toList()) {
+                String name = eintrag.getFileName().toString();
+                if (Files.isSymbolicLink(eintrag) || !Files.isRegularFile(eintrag, LinkOption.NOFOLLOW_LINKS)) {
+                    throw new IllegalArgumentException("Restore-Artefakte sind ungültig.");
+                }
+                vorhanden.add(name);
+            }
+            if (!vorhanden.equals(erwartet) || !erwartet.contains(indexPfad.getFileName().toString())) {
+                int fehlend = (int) erwartet.stream().filter(name -> !vorhanden.contains(name)).count();
+                int ueberzaehlig = (int) vorhanden.stream().filter(name -> !erwartet.contains(name)).count();
+                throw new ArtefaktlisteAbweichung(fehlend, ueberzaehlig);
+            }
+        }
+        for (String name : dateinamen) {
+            if (!Files.isRegularFile(pfad(wurzel, name), LinkOption.NOFOLLOW_LINKS)) {
+                throw new IllegalArgumentException("Restore-Artefakt fehlt.");
+            }
+        }
+    }
+
+    private static Path pfad(Path wurzel, String name) {
+        Path pfad = wurzel.resolve(name).normalize();
+        if (!pfad.getParent().equals(wurzel) || !name.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Ungültiger Restore-Artefaktname.");
+        }
+        return pfad;
+    }
+
+    private static final class ArtefaktlisteAbweichung extends IllegalArgumentException {
+        private final int fehlend;
+        private final int ueberzaehlig;
+
+        private ArtefaktlisteAbweichung(int fehlend, int ueberzaehlig) {
+            this.fehlend = fehlend;
+            this.ueberzaehlig = ueberzaehlig;
+        }
+
+        private int fehlend() {
+            return fehlend;
+        }
+
+        private int ueberzaehlig() {
+            return ueberzaehlig;
+        }
+    }
+
+    @FunctionalInterface
+    private interface Kommando {
+        int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler);
+    }
+}

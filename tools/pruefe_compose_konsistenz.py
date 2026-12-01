@@ -189,6 +189,54 @@ def pruefe_compose(compose):
     return befunde
 
 
+def pruefe_probe(compose):
+    befunde = []
+    restore_secrets = {"archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
+    s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                  "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
+
+    def melde(code, ort, meldung):
+        befunde.append({"code": code, "ort": ort, "meldung": meldung})
+
+    dienste = compose.get("services") or {}
+    netze = compose.get("networks") or {}
+    if "restore" not in dienste:
+        melde("PROBE_RESTORE_FEHLT", "services.restore", "Restore-Dienst fehlt.")
+    if not (netze.get("intern") or {}).get("internal"):
+        melde("PROBE_NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
+
+    ausgang = set()
+    for name, netz in netze.items():
+        netz = netz or {}
+        if netz.get("external"):
+            melde("PROBE_NETZ_EXTERN", f"networks.{name}", "Externe Netze sind nicht erlaubt.")
+        if not netz.get("internal"):
+            ausgang.add(name)
+    if len(ausgang) != 1:
+        melde("PROBE_NETZ_AUSGANG", "networks", "Genau ein nicht internes Netz ist erforderlich.")
+
+    for name, dienst in sorted(dienste.items()):
+        ort = f"services.{name}"
+        dienstnetze = set(dienst.get("networks") or [])
+        if ("intern" not in dienstnetze or not dienstnetze <= set(netze)
+                or dienst.get("network_mode") or dienstnetze - {"intern"} - ausgang):
+            melde("PROBE_DIENST_NETZ", ort, "Nur das interne und gegebenenfalls das Ausgangsnetz sind erlaubt.")
+        if dienstnetze & ausgang != (ausgang if name == "restore" else set()):
+            melde("PROBE_NETZ_ZUGRIFF", ort, "Nur restore muss das Netz nach aussen nutzen.")
+        if dienst.get("ports"):
+            melde("PROBE_PORTS", ort, "Veröffentlichte Ports sind nicht erlaubt.")
+        if dienst.get("labels"):
+            melde("PROBE_LABELS", ort, "Labels sind nicht erlaubt.")
+        secrets = dienst.get("secrets") or []
+        quellen = {s.get("source") if isinstance(s, dict) else s for s in secrets}
+        ziele = {Path(s.get("target", "")).name for s in secrets if isinstance(s, dict)}
+        if name == "restore" and quellen != restore_secrets:
+            melde("PROBE_RESTORE_SECRETS", ort, "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
+        if name != "restore" and (quellen | ziele) & s3_secrets:
+            melde("PROBE_S3_SECRETS", ort, "Nur restore darf S3-Secrets erhalten.")
+    return befunde
+
+
 def pruefe_dockerfile(text, ort):
     befunde, stufen = [], set()
     gefunden = False
@@ -226,8 +274,9 @@ def pruefe_vorlage(text, ort):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="Befunde als JSON ausgeben")
+    parser.add_argument("--probe", action="store_true", help="Netze und Veröffentlichung der Restore-Probe prüfen")
     args = parser.parse_args()
-    datei = REPO / "deploy/infomaniak/compose.yml"
+    datei = REPO / ("deploy/probe/compose.yml" if args.probe else "deploy/infomaniak/compose.yml")
     try:
         result = subprocess.run(
             ["docker", "compose", "-f", str(datei), "config", "--no-interpolate", "--no-env-resolution",
@@ -235,14 +284,15 @@ def main():
             check=True, capture_output=True, text=True,
         )
         compose = json.loads(result.stdout)
-        befunde = pruefe_compose(compose)
-        for dateiname in DOCKERFILES:
-            befunde.extend(pruefe_dockerfile((REPO / dateiname).read_text(encoding="utf-8"), dateiname))
-        vorlagen = sorted((REPO / "deploy/infomaniak/keycloak").glob("*.sh"))
-        if not any(v.name.endswith("-vorlage.sh") for v in vorlagen):
-            raise FileNotFoundError("Keycloak-Vorlagen fehlen")
-        for vorlage in vorlagen:
-            befunde.extend(pruefe_vorlage(vorlage.read_text(encoding="utf-8"), str(vorlage.relative_to(REPO))))
+        befunde = pruefe_probe(compose) if args.probe else pruefe_compose(compose)
+        if not args.probe:
+            for dateiname in DOCKERFILES:
+                befunde.extend(pruefe_dockerfile((REPO / dateiname).read_text(encoding="utf-8"), dateiname))
+            vorlagen = sorted((REPO / "deploy/infomaniak/keycloak").glob("*.sh"))
+            if not any(v.name.endswith("-vorlage.sh") for v in vorlagen):
+                raise FileNotFoundError("Keycloak-Vorlagen fehlen")
+            for vorlage in vorlagen:
+                befunde.extend(pruefe_vorlage(vorlage.read_text(encoding="utf-8"), str(vorlage.relative_to(REPO))))
     except subprocess.CalledProcessError as fehler:
         print(f"Docker Compose konnte die Datei nicht prüfen (Exit {fehler.returncode}).", file=sys.stderr)
         return 2

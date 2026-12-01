@@ -121,6 +121,36 @@ class PrueflaufHandlerTest {
     }
 
     @Test
+    void direkterProbePrueflaufNutztAllePhasenOhneAuftragOderVerlaengerung() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        var ergebnis = handler(speicher).probe(MANDANT);
+
+        assertThat(ergebnis.zaehler()).isEqualTo(new Zaehler(1, 2, 1, 0, 2, 1));
+        assertThat(ergebnis.prueffehler()).isFalse();
+        assertThat(verlaengert).isEmpty();
+        assertThat(mails).isEmpty();
+        assertThat(speicher.lauf.teil()).isZero();
+    }
+
+    @Test
+    void direkterProbePrueflaufMeldetTechnischePrueffehler() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
+        var ergebnis = handler(speicher).probe(MANDANT);
+
+        assertThat(ergebnis.prueffehler()).isTrue();
+        assertThat(ergebnis.zaehler().abweichungen()).isGreaterThan(0);
+    }
+
+    @Test
+    void direkterProbePrueflaufIstAusserhalbStufePVerboten() {
+        Speicher speicher = new Speicher(Stufe.A);
+        assertThatThrownBy(() -> handler(speicher).probe(MANDANT))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Stufe P");
+        assertThat(geprueft).isEmpty();
+    }
+
+    @Test
     void stufeAVerlaengertHoechstensBisJetztPlusEinTag() throws Exception {
         Speicher speicher = new Speicher(Stufe.A);
         lauf(handler(speicher), speicher);
