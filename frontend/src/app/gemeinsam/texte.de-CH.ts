@@ -2126,6 +2126,8 @@ export const TEXTE = {
       CHAT_BEWERTUNG_EXPORT: 'Chat-Bewertungen exportiert',
       WISSEN_FREIGESCHALTET: 'Wissen freigeschaltet (Betreiber)',
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
+      STAPEL_EMPFANGEN: 'Scan-Stapel empfangen',
+      STAPEL_DUBLETTE: 'Scan-Stapel als Dublette erkannt',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
