@@ -95,7 +95,8 @@ zu den Wellen 27 bis 29.
   - 5.1 und 5.2 bleiben bis zum Integrationstest der Erfassung und Zuordnung in 28.5/28.8 Teilnachweise.
   - _Anforderungen: 5.1, 5.2, 10.6_
 
-- [x] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
+- [ ] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
+  - Umsetzung Dienst in #830; 1.1 und 1.10 bleiben bis 28.3/28.4 Teilnachweise.
   - Ausbau des Prototyps nach dem Spike: Rechte nach 1.4 im Accessor, Sperre je Quelladresse, Sitzungs- und
     Grössengrenzen, ältere Verfahren nur nach Spike-Liste mit Begründung im README des Moduls, Secret-Dateien
     `archiv_sftp_hostkey` und `archiv_sftp_schluessel`.

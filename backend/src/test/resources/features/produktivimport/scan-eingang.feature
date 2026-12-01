@@ -4,11 +4,13 @@ Funktionalität: Scan-Eingang per SFTP
   Der Dienst aus deploy/infomaniak/sftp läuft in-process an einem freien Port, mit Schlüsseln, die nur für den Test
   erzeugt werden. Der Dienst erlaubt nur Listen und neue Uploads in den Profilordnern; Teiluploads werden erst nach
   erfolgreichem Schliessen sichtbar.
+  1.1 ist nur für den eigenständigen Dienst und 1.10 nur für das Laden von Schlüsseldateien nachgewiesen;
+  Compose-Einbindung und Bereitstellung der Secret-Dateien im Deploy folgen in 28.3/28.4.
 
   Hintergrund:
     Angenommen der Scan-Eingang läuft mit den Benutzern «scan-urinet» und «scan-vhf-gsk»
 
-  @req-1.2
+  @req-1.2 @teilnachweis-1.1 @teilnachweis-1.10
   Szenario: Anmeldung nur mit dem eigenen öffentlichen Schlüssel
     Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
     Dann ist die Anmeldung angenommen
