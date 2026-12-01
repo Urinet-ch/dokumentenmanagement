@@ -172,7 +172,8 @@ class ComposePruefungTest(unittest.TestCase):
             ziel = ordner / workflow
             ziel.parent.mkdir(parents=True)
             ziel.write_text((root / workflow).read_text())
-            subprocess.run(["git", "apply", str(patchdatei)], cwd=ordner, check=True)
+            if "ARCHIV_SFTP_ALLOWED_CIDRS" not in ziel.read_text():
+                subprocess.run(["git", "apply", str(patchdatei)], cwd=ordner, check=True)
             text = ziel.read_text()
             self.assertEqual(2, text.count("ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}"))
             start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
