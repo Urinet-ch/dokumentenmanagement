@@ -163,8 +163,42 @@ class ImapPostfachTest {
         assertThat(gelesen).contains(erste);
 
         assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label,
-                LocalDate.now(ZoneOffset.UTC).plusDays(1), 10, n -> Ziel.ARCHIVIERT))
+                LocalDate.now(ZoneOffset.UTC).plusDays(2), 10, n -> Ziel.ARCHIVIERT))
                 .isEqualTo(new Abruf(0, 0));
+    }
+
+    @Test
+    void gmailStartdatumGiltInklusiveAbMitternachtUtcAuchMitCursorUndLaufgrenze() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        Properties eigenschaften = new Properties();
+        eigenschaften.setProperty("mail.imaps.ssl.trust", TestPostfach.HOST);
+        Session session = Session.getInstance(eigenschaften);
+        String davor = "<davor-" + UUID.randomUUID() + "@test.example.invalid>";
+        String grenze = "<grenze-" + UUID.randomUUID() + "@test.example.invalid>";
+        String danach = "<danach-" + UUID.randomUUID() + "@test.example.invalid>";
+        try (Store store = session.getStore("imaps")) {
+            store.connect(TestPostfach.HOST, TestPostfach.port(), test.login(), test.passwort());
+            store.getFolder(label).appendMessages(new Message[] {
+                    nachrichtMitEmpfangsdatum(session, davor, Instant.parse("2020-03-01T23:59:59Z")),
+                    nachrichtMitEmpfangsdatum(session, grenze, Instant.parse("2020-03-02T00:00:00Z")),
+                    nachrichtMitEmpfangsdatum(session, danach, Instant.parse("2020-03-02T00:00:01Z"))
+            });
+        }
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        List<String> gelesen = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = nachricht -> {
+            gelesen.add(nachricht.messageId());
+            return Ziel.ARCHIVIERT;
+        };
+        for (int lauf = 0; lauf < 2; lauf++) {
+            assertThat(postfach().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 3, 2),
+                    Optional.ofNullable(fortschritt.get()), 1, verarbeiter, fortschritt::set))
+                    .isEqualTo(new Abruf(1, 0));
+        }
+        assertThat(gelesen).containsExactly(grenze, danach);
     }
 
     @Test
