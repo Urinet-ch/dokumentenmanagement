@@ -186,8 +186,13 @@ Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
 rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Der Worker unterscheidet Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben
-des PDF-Inhalts werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
+von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
+Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
+Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als `IOException` an
+den Auftrag weiter; mit der Auftragsverdrahtung 28.5 wird sie ins Stapelprotokoll übernommen. Der Worker unterscheidet
+Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben des PDF-Inhalts
+werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
@@ -197,6 +202,8 @@ Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `
 Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
+`PdfBoxSeitenAnalyseTest` prüft zusätzlich 300/600-dpi-Farbscans, ein synthetisches JBIG2-Bild und die Gesamtfrist
+über die Prozessgrenze.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```

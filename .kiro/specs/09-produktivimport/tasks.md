@@ -176,6 +176,7 @@ zu den Wellen 27 bis 29.
   - `StapelResource` nach design.md (A25, A26); Seite «Stapel» mit Liste, Protokoll, Seitenvorschau, Aktionen «neu
     analysieren» und «als ein Dokument übernehmen»; Hinweis auf angehaltene Stapel im Eingangskorb; im Dokument
     Link «aus Stapel …, Seiten x bis y» nur mit A25. Anleitung und Hilfe-Katalog nachgeführt.
+  - Das Stapelprotokoll zeigt die Seiten mit «knapp leer» an (Entscheid Fabian, 30.11.2026).
   - _Anforderungen: 3.9, 5.7, 15.2_
   - _Abhängig von: 28.8_
 
