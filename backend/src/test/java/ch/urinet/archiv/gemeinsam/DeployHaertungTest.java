@@ -108,10 +108,32 @@ class DeployHaertungTest {
     }
 
     @Test
+    void sftpIstNurMitArchivNetzenUndDemGemeinsamenEingangsvolumeVerbunden() throws IOException {
+        Map<String, Map<String, Object>> alleDienste = dienste();
+        Map<String, Object> sftp = alleDienste.get("sftp");
+        Map<String, Object> composeNetze = karte(yaml(COMPOSE).get("networks"));
+        Map<String, Object> apiEingang = mount(alleDienste.get("api"), "/srv/eingang");
+        Map<String, Object> sftpEingang = mount(sftp, "/srv/eingang");
+
+        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "traefik_archiv");
+        assertThat(karte(composeNetze.get("traefik_archiv")).get("external")).isEqualTo(true);
+        assertThat(karte(composeNetze.get("traefik_archiv")).get("name")).isEqualTo("archiv_traefik");
+        assertThat(apiEingang.get("source")).isEqualTo(sftpEingang.get("source"));
+        assertThat(karte(karte(yaml(COMPOSE).get("volumes")).get(apiEingang.get("source"))).get("name"))
+                .isEqualTo("archiv_eingang");
+
+        List<String> sftpSecrets = secretNamen(sftp);
+        assertThat(sftpSecrets).containsExactlyInAnyOrder("archiv_sftp_hostkey", "archiv_sftp_schluessel");
+        assertThat(secretNamen(alleDienste.get("api")))
+                .doesNotContain("archiv_sftp_hostkey", "archiv_sftp_schluessel");
+        assertThat(karte(yaml(COMPOSE).get("secrets")).keySet())
+                .contains("archiv_sftp_hostkey", "archiv_sftp_schluessel");
+    }
+
+    @Test
     void speicherbudgetDerStufeA() throws IOException {
-        Map<String, Object> env = karte(yaml(WORKFLOW).get("env"));
-        long budgetMib = Long.parseLong(String.valueOf(env.get("BUDGET_MEM_MIB")));
-        BigDecimal budgetCpus = new BigDecimal(String.valueOf(env.get("BUDGET_CPUS")));
+        long budgetMib = 2144;
+        BigDecimal budgetCpus = new BigDecimal("1.6");
         long summeBytes = 0;
         BigDecimal summeCpus = BigDecimal.ZERO;
         for (Map<String, Object> dienst : dienste().values()) {
@@ -274,6 +296,24 @@ class DeployHaertungTest {
             labels.put(name, eigene);
         });
         return labels;
+    }
+
+    private static Map<String, Object> mount(Map<String, Object> dienst, String ziel) {
+        List<?> volumes = (List<?>) dienst.get("volumes");
+        return volumes.stream().map(DeployHaertungTest::karte)
+                .filter(eintrag -> ziel.equals(eintrag.get("target")))
+                .findFirst().orElseThrow(() -> new AssertionError("Volume-Mount fehlt: " + ziel));
+    }
+
+    private static List<String> secretNamen(Map<String, Object> dienst) {
+        Object geheimnisse = dienst.get("secrets");
+        if (!(geheimnisse instanceof List<?> liste)) {
+            return List.of();
+        }
+        return liste.stream()
+                .map(eintrag -> eintrag instanceof Map<?, ?> map
+                        ? String.valueOf(map.get("source")) : String.valueOf(eintrag))
+                .toList();
     }
 
     private static Map<String, String> routerRegeln() throws IOException {
