@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <!--
+        Spec 09, Aufgabe 28.9 (Req 5.4, 5.6): Lage des archivierten Stapel-Originals unter archiv/, Versions-ID, Sperre
+        und die Vorgabe der Aufbewahrung für Manifest und Prüflauf. archiv_schluessel ohne archiv_version heisst: der
+        Abschluss hat begonnen, die Kopie ist noch nicht festgehalten (der Prüflauf meldet sie dann nicht als fremd).
+        Nur neue, leere Spalten: ältere Releases lesen sie nicht (tech.md Regel 11).
+    -->
+    <changeSet id="159-stapel-abschluss" author="claude">
+        <sql>
+            alter table stapel
+                add column archiv_schluessel text,
+                add column archiv_version text,
+                add column sperre_bis date,
+                add column gesetzliche_pflicht boolean,
+                add column aufbewahren_bis date,
+                add constraint stapel_archiv_ck
+                    check (archiv_version is null or archiv_schluessel is not null),
+                add constraint stapel_abgeschlossen_ck
+                    check (status &lt;&gt; 'ABGESCHLOSSEN' or (archiv_version is not null and abgeschlossen is not null
+                        and gesetzliche_pflicht is not null));
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from stapel where archiv_schluessel is not null) then
+                        raise exception 'Rollback 159-stapel-abschluss nur vor dem ersten Abschluss eines Stapels';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                alter table stapel
+                    drop constraint stapel_abgeschlossen_ck,
+                    drop constraint stapel_archiv_ck,
+                    drop column aufbewahren_bis,
+                    drop column gesetzliche_pflicht,
+                    drop column sperre_bis,
+                    drop column archiv_version,
+                    drop column archiv_schluessel;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
