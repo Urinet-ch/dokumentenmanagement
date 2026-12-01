@@ -39,6 +39,7 @@ services:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: api,worker
+      ARCHIV_SCAN_MANDANTEN: scan-urinet=urinet
       # Stufe A: ein Platz im Worker (tech.md «Speicherbudget Stufe A», design.md «Stufen der Plattform»), damit OCR
       # und KI-Vorschlag (Rendern, Swiss QR Code) nicht gleichzeitig Heap belegen
       ARCHIV_WORKER_PARALLEL: "1"

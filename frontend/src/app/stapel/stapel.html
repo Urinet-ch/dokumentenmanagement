@@ -71,7 +71,7 @@
               <button
                 mat-stroked-button
                 type="button"
-                [disabled]="aktionLaeuft()"
+                [disabled]="aktionLaeuft() || aktionGesendetFuerId() === id()"
                 (click)="aktionAusfuehren('neu-analysieren')"
                 data-test="neu-analysieren"
               >
@@ -80,7 +80,7 @@
               <button
                 mat-flat-button
                 type="button"
-                [disabled]="aktionLaeuft()"
+                [disabled]="aktionLaeuft() || aktionGesendetFuerId() === id()"
                 (click)="aktionAusfuehren('als-ein-dokument')"
                 data-test="als-ein-dokument"
               >
@@ -238,13 +238,17 @@
         } @else {
           <p class="leer">{{ texte.keineVorschau }}</p>
         }
-        @if (vorschauStatus() === 'laedt' || (vorschauStatus() === 'ok' && vorschauUrl())) {
+        @if (
+          vorschauStatus() === 'laedt' ||
+          vorschauStatus() === 'fehler' ||
+          (vorschauStatus() === 'ok' && vorschauUrl())
+        ) {
           <div class="seitensteuerung" role="group" [attr.aria-label]="texte.vorschau">
             <button
               mat-stroked-button
               type="button"
-              [disabled]="vorschauStatus() !== 'ok' || vorschauSeite() <= 1"
-              (click)="vorschauLaden(vorschauSeite() - 1)"
+              aria-disabled="{{ !vorschauNavigationMoeglich(-1) }}"
+              (click)="vorschauNavigieren(-1)"
             >
               {{ texte.vorherigeSeite }}
             </button>
@@ -254,8 +258,8 @@
             <button
               mat-stroked-button
               type="button"
-              [disabled]="vorschauStatus() !== 'ok' || vorschauSeite() >= seiten().length"
-              (click)="vorschauLaden(vorschauSeite() + 1)"
+              aria-disabled="{{ !vorschauNavigationMoeglich(1) }}"
+              (click)="vorschauNavigieren(1)"
             >
               {{ texte.naechsteSeite }}
             </button>

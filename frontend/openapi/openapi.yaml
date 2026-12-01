@@ -3245,6 +3245,8 @@ components:
       - CHAT_BEWERTUNG_EXPORT
       - WISSEN_FREIGESCHALTET
       - WISSEN_ABGESCHALTET
+      - STAPEL_EMPFANGEN
+      - STAPEL_DUBLETTE
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)

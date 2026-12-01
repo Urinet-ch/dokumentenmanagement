@@ -2136,6 +2136,8 @@ export const TEXTE = {
       CHAT_BEWERTUNG_EXPORT: 'Chat-Bewertungen exportiert',
       WISSEN_FREIGESCHALTET: 'Wissen freigeschaltet (Betreiber)',
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
+      STAPEL_EMPFANGEN: 'Scan-Stapel empfangen',
+      STAPEL_DUBLETTE: 'Scan-Stapel als Dublette erkannt',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
@@ -2570,7 +2572,8 @@ export const TEXTE = {
     neuAnalysieren: 'Neu analysieren',
     alsEinDokument: 'Als ein Dokument übernehmen',
     aktionGesendet: 'Der Auftrag wurde eingereiht.',
-    statusKonflikt: 'Der Stapel ist nicht mehr angehalten. Laden Sie das Protokoll neu.',
+    statusKonflikt:
+      'Der Stapel ist nicht angehalten oder für ihn läuft bereits ein Auftrag. Laden Sie das Protokoll neu.',
     vorschauLaden: 'Vorschau wird geladen …',
     vorschauFehler: 'Die Seitenvorschau konnte nicht geladen werden.',
     vorherigeSeite: 'Vorherige Seite',

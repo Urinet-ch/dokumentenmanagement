@@ -1,0 +1,122 @@
+{
+  "version": 1,
+  "beschreibung": "Synthetischer Probestapel nach Spec 09, Requirement 16.1.",
+  "stapel": {
+    "datei": "probestapel.pdf",
+    "profil": "STAPEL",
+    "blaetter": 20,
+    "seitenGesamt": 40,
+    "trennblaetter": [
+      {"seiten": [5, 6], "art": "QUITTUNG"},
+      {"seiten": [11, 12], "art": null},
+      {"seiten": [15, 16], "art": "QUITTUNG"},
+      {"seiten": [21, 22], "art": null},
+      {"seiten": [31, 32], "art": null}
+    ],
+    "ordnerDeckblaetter": [
+      {"seiten": [25, 26], "titel": "Musterordner 2026"}
+    ]
+  },
+  "dokumente": [
+    {
+      "kennung": "D01",
+      "seiten": [1, 3],
+      "seitenbereich": {"von": 1, "bis": 3},
+      "artVorbelegt": null,
+      "ordnerHinweis": null,
+      "ohneTrennblatt": true,
+      "dublettengruppe": null,
+      "belegnummer": "MUSTER-001",
+      "gegenpartei": "Sonnenwirbel Musterhandel GmbH",
+      "betrag": "CHF 48.20"
+    },
+    {
+      "kennung": "D02",
+      "seiten": [7, 9],
+      "seitenbereich": {"von": 7, "bis": 9},
+      "artVorbelegt": "QUITTUNG",
+      "ordnerHinweis": null,
+      "ohneTrennblatt": false,
+      "dublettengruppe": "DUBLETTE-01",
+      "belegnummer": "MUSTER-002",
+      "gegenpartei": "Nebelbogen Beispielwaren AG",
+      "betrag": "CHF 123.45"
+    },
+    {
+      "kennung": "D03",
+      "seiten": [13],
+      "seitenbereich": {"von": 13, "bis": 13},
+      "artVorbelegt": null,
+      "ordnerHinweis": null,
+      "ohneTrennblatt": false,
+      "dublettengruppe": null,
+      "belegnummer": "MUSTER-003",
+      "gegenpartei": "Kieselmond Musteratelier GmbH",
+      "betrag": "CHF 16.80"
+    },
+    {
+      "kennung": "D04",
+      "seiten": [17, 19],
+      "seitenbereich": {"von": 17, "bis": 19},
+      "artVorbelegt": "QUITTUNG",
+      "ordnerHinweis": null,
+      "ohneTrennblatt": false,
+      "dublettengruppe": "DUBLETTE-01",
+      "belegnummer": "MUSTER-002",
+      "gegenpartei": "Nebelbogen Beispielwaren AG",
+      "betrag": "CHF 123.45"
+    },
+    {
+      "kennung": "D05",
+      "seiten": [23],
+      "seitenbereich": {"von": 23, "bis": 23},
+      "artVorbelegt": null,
+      "ordnerHinweis": null,
+      "ohneTrennblatt": false,
+      "dublettengruppe": null,
+      "belegnummer": "MUSTER-005",
+      "gegenpartei": "Farnlicht Fantasiebedarf AG",
+      "betrag": "CHF 72.10"
+    },
+    {
+      "kennung": "D06",
+      "seiten": [27, 29],
+      "seitenbereich": {"von": 27, "bis": 29},
+      "artVorbelegt": null,
+      "ordnerHinweis": "Musterordner 2026",
+      "ohneTrennblatt": false,
+      "dublettengruppe": null,
+      "belegnummer": "MUSTER-006",
+      "gegenpartei": "Wolkenpfad Erfindungen GmbH",
+      "betrag": "CHF 8.90"
+    },
+    {
+      "kennung": "D07",
+      "seiten": [33, 35, 37, 39],
+      "seitenbereich": {"von": 33, "bis": 39},
+      "artVorbelegt": null,
+      "ordnerHinweis": "Musterordner 2026",
+      "ohneTrennblatt": false,
+      "dublettengruppe": null,
+      "belegnummer": "MUSTER-007",
+      "gegenpartei": "Sternkiesel Beispielmarkt AG",
+      "betrag": "CHF 19.95"
+    }
+  ],
+  "seitenbilanz": {
+    "gescannt": 40,
+    "uebernommen": 14,
+    "verworfen": 26,
+    "knappLeer": 1,
+    "inhalt": 14,
+    "trenn": 10,
+    "ordner": 2,
+    "leer": 14
+  },
+  "leereSeiten": [2, 4, 8, 10, 14, 18, 20, 24, 28, 30, 34, 36, 38, 40],
+  "knappLeereSeiten": [8],
+  "speicherprobe": {
+    "datei": "speicherprobe-100-seiten.pdf",
+    "seiten": 100
+  }
+}

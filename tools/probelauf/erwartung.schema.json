@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Urinet-ch/dokumentenmanagement/tools/probelauf/erwartung.schema.json",
+  "title": "Erwartung fuer den synthetischen Stapel-Probelauf",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "beschreibung", "stapel", "dokumente", "seitenbilanz", "leereSeiten", "knappLeereSeiten", "speicherprobe"],
+  "properties": {
+    "version": {"const": 1},
+    "beschreibung": {"type": "string", "minLength": 1},
+    "stapel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["datei", "profil", "blaetter", "seitenGesamt", "trennblaetter", "ordnerDeckblaetter"],
+      "properties": {
+        "datei": {"const": "probestapel.pdf"},
+        "profil": {"const": "STAPEL"},
+        "blaetter": {"const": 20},
+        "seitenGesamt": {"const": 40},
+        "trennblaetter": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seiten", "art"],
+            "properties": {
+              "seiten": {"$ref": "#/$defs/duplexseiten"},
+              "art": {"type": ["string", "null"]}
+            }
+          }
+        },
+        "ordnerDeckblaetter": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["seiten", "titel"],
+            "properties": {
+              "seiten": {"$ref": "#/$defs/duplexseiten"},
+              "titel": {"type": "string", "minLength": 1}
+            }
+          }
+        }
+      }
+    },
+    "dokumente": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/dokument"}
+    },
+    "seitenbilanz": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gescannt", "uebernommen", "verworfen", "knappLeer", "inhalt", "trenn", "ordner", "leer"],
+      "properties": {
+        "gescannt": {"type": "integer", "minimum": 1},
+        "uebernommen": {"type": "integer", "minimum": 0},
+        "verworfen": {"type": "integer", "minimum": 0},
+        "knappLeer": {"type": "integer", "minimum": 0},
+        "inhalt": {"type": "integer", "minimum": 0},
+        "trenn": {"type": "integer", "minimum": 0},
+        "ordner": {"type": "integer", "minimum": 0},
+        "leer": {"type": "integer", "minimum": 0}
+      }
+    },
+    "knappLeereSeiten": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "leereSeiten": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "speicherprobe": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["datei", "seiten"],
+      "properties": {
+        "datei": {"const": "speicherprobe-100-seiten.pdf"},
+        "seiten": {"const": 100}
+      }
+    }
+  },
+  "$defs": {
+    "duplexseiten": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "dokument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kennung", "seiten", "seitenbereich", "artVorbelegt", "ordnerHinweis", "ohneTrennblatt",
+        "dublettengruppe", "belegnummer", "gegenpartei", "betrag"
+      ],
+      "properties": {
+        "kennung": {"type": "string", "pattern": "^D\\d{2}$"},
+        "seiten": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "integer", "minimum": 1}},
+        "seitenbereich": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["von", "bis"],
+          "properties": {
+            "von": {"type": "integer", "minimum": 1},
+            "bis": {"type": "integer", "minimum": 1}
+          }
+        },
+        "artVorbelegt": {"type": ["string", "null"]},
+        "ordnerHinweis": {"type": ["string", "null"]},
+        "ohneTrennblatt": {"type": "boolean"},
+        "dublettengruppe": {"type": ["string", "null"]},
+        "belegnummer": {"type": "string", "pattern": "^MUSTER-\\d{3}$"},
+        "gegenpartei": {"type": "string", "minLength": 1},
+        "betrag": {"type": "string", "pattern": "^CHF \\d+\\.\\d{2}$"}
+      }
+    }
+  }
+}

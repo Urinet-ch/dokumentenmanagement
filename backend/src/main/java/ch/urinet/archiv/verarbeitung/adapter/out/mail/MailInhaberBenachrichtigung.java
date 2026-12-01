@@ -241,6 +241,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case VERWALTUNG -> "UriNet Archiv: Verwaltungsvorgang " + befund.gegenstand() + " ungeklärt";
             case ABGLEICH -> "UriNet Archiv: Abweichung in der Benutzerverwaltung";
             case VERWALTUNGSALARM -> "UriNet Archiv: Alarm der Benutzerverwaltung";
+            case SCAN -> "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
         };
     }
 
@@ -289,6 +290,8 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Verwaltungsalarms fehlt")
                     + "\nVorgang: " + befund.gegenstand()
                     + "\n\nDen Betreiber zur Klärung benachrichtigen.";
+            case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
+                    + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
         };
         return "Mandant: " + mandant.wert() + "\n" + was
                 + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())

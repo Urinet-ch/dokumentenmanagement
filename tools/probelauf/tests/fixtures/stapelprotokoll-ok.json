@@ -1,0 +1,23 @@
+{
+  "stapel": {
+    "profil": "STAPEL",
+    "status": "GETRENNT",
+    "seiten": 40,
+    "inhalt": 14,
+    "trenn": 10,
+    "ordner": 2,
+    "leer": 14,
+    "dokumente": 7,
+    "bilanzOk": true,
+    "meldungen": [{"code": "SEITE_KNAPP_LEER", "seite": 8}]
+  },
+  "dokumente": [
+    {"seiten": [1, 3], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":null,\"ordner\":null,\"stapel\":\"synthetisch\",\"seiten\":{\"von\":1,\"bis\":3},\"ohneTrennblatt\":true}"},
+    {"seiten": [7, 9], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":\"QUITTUNG\",\"ordner\":null,\"stapel\":\"synthetisch\",\"seiten\":{\"von\":7,\"bis\":9},\"ohneTrennblatt\":false}"},
+    {"seiten": [13], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":null,\"ordner\":null,\"stapel\":\"synthetisch\",\"seiten\":{\"von\":13,\"bis\":13},\"ohneTrennblatt\":false}"},
+    {"seiten": [17, 19], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":\"QUITTUNG\",\"ordner\":null,\"stapel\":\"synthetisch\",\"seiten\":{\"von\":17,\"bis\":19},\"ohneTrennblatt\":false}"},
+    {"seiten": [23], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":null,\"ordner\":null,\"stapel\":\"synthetisch\",\"seiten\":{\"von\":23,\"bis\":23},\"ohneTrennblatt\":false}"},
+    {"seiten": [27, 29], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":null,\"ordner\":\"Musterordner 2026\",\"stapel\":\"synthetisch\",\"seiten\":{\"von\":27,\"bis\":29},\"ohneTrennblatt\":false}"},
+    {"seiten": [33, 35, 37, 39], "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":null,\"ordner\":\"Musterordner 2026\",\"stapel\":\"synthetisch\",\"seiten\":{\"von\":33,\"bis\":39},\"ohneTrennblatt\":false}"}
+  ]
+}

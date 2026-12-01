@@ -152,6 +152,9 @@ Funktionalität: Abschnitte und Embeddings archivierter Dokumente
       | grund | Titel präzisiert       |
     Dann meldet das Archiv Status 200
     Und ist für das Dokument «Q» ein Auftrag «EMBEDDING» eingereiht
+    Wenn der Worker die Archivierung ausführt
+    Dann ist für das Dokument «Q» kein Auftrag «EMBEDDING» eingereiht
+    Und hat das archivierte Dokument «Q» Abschnitte mit Embedding
     Und für das Dokument «Q» läuft bereits ein synthetischer Auftrag «EMBEDDING»
     Wenn «inhaber-urinet» das Dokument «Q» so ändert:
       | titel | Quittung Werkstatt Uri 2 |
