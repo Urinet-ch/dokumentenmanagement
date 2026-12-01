@@ -89,3 +89,7 @@ def test_erwartungsdatei_erfuellt_das_json_schema():
 
     schema = json.loads(generator.ERWARTUNGSDATEI.with_name("erwartung.schema.json").read_text(encoding="utf-8"))
     validate(json.loads(generator.ERWARTUNGSDATEI.read_text(encoding="utf-8")), schema)
+
+
+def test_url_kodierung_stimmt_mit_java_urlencoder_ueberein():
+    assert generator._url_kodieren("Muster ~ A/B") == "Muster+%7E+A%2FB"

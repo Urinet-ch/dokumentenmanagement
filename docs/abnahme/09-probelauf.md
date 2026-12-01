@@ -14,13 +14,23 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 2. Vor dem Scan sicherstellen, dass im Testmandanten die Dokumentart
    `QUITTUNG` aktiv ist. Den 20-Blatt-Stapel beidseitig mit dem Profil «Archiv
    Stapel» einlesen. Keine echten Belege verwenden.
-3. Im Eingangskorb den Stapelprotokoll-Export erzeugen, solange der Stapel noch
-   den Status `GETRENNT` hat; erst danach über Dokumente entscheiden.
+3. Solange der Stapel noch den Status `GETRENNT` hat, das JSON des
+   Stapelprotokolls mit `GET <API-BASIS-URL>/api/v1/stapel/<STAPEL-ID>`
+   abrufen und als `stapelprotokoll.json` sichern; einen Export-Knopf gibt es
+   nicht. Das API-Token aus der Datei
+   `~/.config/urinet-archiv/token` (Rechte 600) lesen, nicht als
+   Kommandozeilenargument oder Umgebungsvariable übergeben. `ARCHIV_TOKEN_DATEI`
+   enthält nach Repo-Muster höchstens den Pfad zur Token-Datei. Ein Beispiel
+   zum Abruf steht in `tools/probelauf/README.md`. Erst danach über Dokumente
+   entscheiden.
 4. Protokoll mit dem mitgelieferten Vergleichswerkzeug gegen
-   `erwartung.json` prüfen. Gate nur dann als erfüllt dokumentieren, wenn die
-   erwarteten Dokumente, Seiten, Arten, Ordnerhinweise und die Seitenbilanz
-   übereinstimmen. Seite 8 muss als knapp leer gemeldet sein; zusätzliche
-   knapp-leere erwartete Leerseiten werden als Bemerkung festgehalten.
+   `erwartung.json` prüfen. Da das Stapelprotokoll keine Art- und
+   Ordnerhinweise enthält, im Eingangskorb zusätzlich alle 7 Dokumente öffnen
+   und Art-Vorschlag sowie Ordner-Hinweis mit den Einträgen in
+   `erwartung.json` vergleichen. Gate nur dann als erfüllt dokumentieren, wenn
+   Dokumente, Seiten, diese Sichtprüfung und die Seitenbilanz übereinstimmen.
+   Seite 8 muss als knapp leer gemeldet sein; zusätzliche knapp-leere erwartete
+   Leerseiten werden als Bemerkung festgehalten.
 5. Für Req 2.9 die generierte `speicherprobe-100-seiten.pdf` im Testsystem
    seitenweise analysieren lassen. Maximalen Speicherverbrauch mit einem
    verfügbaren Messwerkzeug erfassen; Befehl und Messort nur generisch
@@ -40,6 +50,7 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 | Seitenbilanz: verworfen | 26 |  |  |
 | Knapp leere Seiten | Seite 8; weitere nur auf erwarteten Leerseiten |  |  |
 | Vergleichswerkzeug | Gate Probelauf erfüllt |  |  |
+| Sichtprüfung Art und Ordnerhinweis (7 Dokumente) | gemäss `erwartung.json` |  |  |
 | 100-Seiten-Speicherprobe | innerhalb des API-Speicherbudgets |  |  |
 | Gate Probelauf | erfüllt / nicht erfüllt |  |  |
 | Datum |  |  |  |

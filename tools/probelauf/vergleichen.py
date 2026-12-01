@@ -65,8 +65,6 @@ def _erwartung_pruefen(erwartung: Any) -> dict:
         raise ValueError("Erwartung.stapel.seitenGesamt stimmt nicht mit der Bilanz überein.")
     if len(knapp_leere) != len(set(knapp_leere)) or any(not 1 <= seite <= seiten_gesamt for seite in knapp_leere):
         raise ValueError("Erwartung.knappLeereSeiten enthält doppelte oder ungültige Seiten.")
-    if 8 not in knapp_leere:
-        raise ValueError("Erwartung.knappLeereSeiten muss Seite 8 enthalten.")
     if len(leere_seiten) != len(set(leere_seiten)) or any(
         not 1 <= seite <= seiten_gesamt for seite in leere_seiten
     ):
@@ -124,22 +122,30 @@ def _protokoll_lesen(
     probleme: list[str] = []
     try:
         daten = _objekt(protokoll, "Stapelprotokoll")
-        stapel = _objekt(daten.get("stapel"), "Stapelprotokoll.stapel")
+        try:
+            stapel = _objekt(daten.get("stapel"), "Stapelprotokoll.stapel")
+        except ValueError as fehler:
+            probleme.append(str(fehler))
+            stapel = {}
         dokumente = daten.get("dokumente")
         if not isinstance(dokumente, list):
-            raise ValueError("Stapelprotokoll.dokumente muss eine Liste sein.")
-        if "seiten" not in daten:
+            probleme.append("Stapelprotokoll.dokumente muss eine Liste sein.")
+            dokumente = []
+        if "seiten" not in daten and "meldungen" not in daten:
             meldungen = stapel.get("meldungen")
             if not isinstance(meldungen, list):
-                raise ValueError("Stapel.meldungen muss eine Liste sein.")
+                probleme.append("Stapel.meldungen muss eine Liste sein.")
+                meldungen = []
             return stapel, dokumente, meldungen, None, probleme
 
         meldungen = daten.get("meldungen")
         seiten = daten.get("seiten")
         if not isinstance(meldungen, list):
-            raise ValueError("Stapelprotokoll.meldungen muss eine Liste sein.")
+            probleme.append("Stapelprotokoll.meldungen muss eine Liste sein.")
+            meldungen = []
         if not isinstance(seiten, list):
-            raise ValueError("Stapelprotokoll.seiten muss eine Liste sein.")
+            probleme.append("Stapelprotokoll.seiten muss eine Liste sein.")
+            seiten = []
         ids: set[str] = set()
         dokument_seiten: dict[str, list[tuple[int, int]]] = {}
         bereiche: dict[str, tuple[int, int]] = {}

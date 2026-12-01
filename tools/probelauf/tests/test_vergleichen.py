@@ -46,8 +46,13 @@ def test_ungueltige_erwartungsbilanz_wird_nicht_als_gate_gewertet():
 def test_unvollstaendiges_stapelprotokoll_wird_als_abweichung_gemeldet():
     abweichungen = vergleichen.vergleichen(ERWARTUNG, {"stapel": {}, "dokumente": []})
 
+    assert any("Stapel.meldungen" in abweichung for abweichung in abweichungen)
     assert any("Stapel.profil" in abweichung for abweichung in abweichungen)
     assert any("Dokumente: erwartet 7, erhalten 0" in abweichung for abweichung in abweichungen)
+
+
+def test_erwartungsdatensatz_enthaelt_pflichtseite_acht():
+    assert 8 in ERWARTUNG["knappLeereSeiten"]
 
 
 def _api_protokoll():

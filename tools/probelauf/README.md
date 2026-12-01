@@ -30,8 +30,9 @@ nicht die Originale aus der Web-App. Für die Abnahme die Originalblätter aus
 `/trennblaetter` auf farbigem Papier verwenden: Beim Zusammenstellen des
 Probestapels die nachgebildeten Blattpaare an den in `erwartung.json`
 aufgeführten Positionen durch die jeweiligen Originalblätter ersetzen. Die
-Web-App muss im Testmandanten die aktive Dokumentart `QUITTUNG` haben. Es werden
-keine Anfragen an das Archiv, Netzwerke oder KI-Dienste ausgeführt.
+Web-App muss im Testmandanten die aktive Dokumentart `QUITTUNG` haben. Der
+Generator selbst sendet keine Anfragen an das Archiv, andere Netzwerke oder
+KI-Dienste.
 
 ## Stapelprotokoll vergleichen
 
@@ -82,7 +83,33 @@ danach ist der Stapelstatus nicht mehr `GETRENNT`.
 ```sh
 ~/urinet-archiv-probelauf-venv/bin/python -m tools.probelauf.vergleichen \
   ~/urinet-archiv-probelauf/erwartung.json \
-  <pfad-zum-exportierten-stapelprotokoll.json>
+  stapelprotokoll.json
+```
+
+Das Protokoll gibt es nicht als Export-Knopf. Es wird vor einer Entscheidung im
+Eingangskorb mit `GET <API-BASIS-URL>/api/v1/stapel/<STAPEL-ID>` abgerufen und
+als `stapelprotokoll.json` gespeichert. Das API-Token steht als einzelner Wert
+in einer Datei mit Rechten 600 unter
+`~/.config/urinet-archiv/token`; `ARCHIV_TOKEN_DATEI` darf nur den Pfad zur
+Datei enthalten. Der folgende Aufruf liest das Token direkt aus dieser Datei
+und überträgt die Antwort ohne Ausgabe des Tokens:
+
+```sh
+python3 - <<'PY'
+import os
+from pathlib import Path
+from urllib.request import Request, urlopen
+
+token_datei = Path(os.environ.get(
+    "ARCHIV_TOKEN_DATEI", Path.home() / ".config/urinet-archiv/token"
+))
+request = Request(
+    "<API-BASIS-URL>/api/v1/stapel/<STAPEL-ID>",
+    headers={"Authorization": f"Bearer {token_datei.read_text(encoding='utf-8').strip()}"},
+)
+with urlopen(request) as antwort:
+    Path("stapelprotokoll.json").write_bytes(antwort.read())
+PY
 ```
 
 Exit-Code 0 bedeutet «Gate Probelauf erfüllt», 1 bedeutet Abweichungen oder ein

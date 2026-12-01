@@ -7,7 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote_plus
 
 import qrcode
 from qrcode.constants import ERROR_CORRECT_M
@@ -24,6 +24,10 @@ SCHRIFT = "Helvetica"
 FETT = "Helvetica-Bold"
 BREITE, HOEHE = A4
 TRENN_HINWEIS = "Beidseitig auf farbiges Papier drucken. Wiederverwendbar."
+
+
+def _url_kodieren(text: str) -> str:
+    return quote_plus(text, safe="*-._").replace("~", "%7E")
 
 
 def _golden_wurzel() -> Path:
@@ -128,7 +132,7 @@ def _trennblattseite(pdf: canvas.Canvas, art: str | None) -> None:
 
 
 def _ordnerblattseite(pdf: canvas.Canvas, titel: str) -> None:
-    text = f"URINET-ORDNER;v=1;titel={quote(titel, safe='*-._')}"
+    text = f"URINET-ORDNER;v=1;titel={_url_kodieren(titel)}"
     pdf.setFillColorRGB(0, 0, 0)
     pdf.setFont(FETT, 22)
     pdf.drawCentredString(BREITE / 2, HOEHE - 28 * mm, "ORDNER")
