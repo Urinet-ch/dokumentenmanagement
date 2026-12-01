@@ -8,8 +8,10 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -22,9 +24,20 @@ import java.util.UUID;
 @ApplicationScoped
 public class PanacheStapelTrennungSpeicher implements StapelTrennungSpeicher {
     private final Instance<EntityManager> entityManager;
+    private final String anweisungZeitgrenze;
+    private final String sperreWartezeit;
 
-    public PanacheStapelTrennungSpeicher(Instance<EntityManager> entityManager) {
+    public PanacheStapelTrennungSpeicher(Instance<EntityManager> entityManager,
+                                         @ConfigProperty(name = "archiv.stapel.trennung.anweisung-zeitgrenze")
+                                         Duration anweisung,
+                                         @ConfigProperty(name = "archiv.stapel.trennung.sperre-wartezeit")
+                                         Duration sperre) {
+        if (anweisung.toMillis() < 1 || sperre.toMillis() < 1) {
+            throw new IllegalArgumentException("Zeitgrenzen für Stapeltrennung müssen mindestens 1 ms sein");
+        }
         this.entityManager = entityManager;
+        this.anweisungZeitgrenze = anweisung.toMillis() + "ms";
+        this.sperreWartezeit = sperre.toMillis() + "ms";
     }
 
     @Override
@@ -68,11 +81,21 @@ public class PanacheStapelTrennungSpeicher implements StapelTrennungSpeicher {
     }
 
     @Override
+    @Transactional
     public Set<String> aktiveArten() {
         @SuppressWarnings("unchecked")
         List<String> codes = entityManager.get().createNativeQuery(
                 "select code from dokumentart where aktiv order by code").getResultList();
         return Set.copyOf(new HashSet<>(codes));
+    }
+
+    @Override
+    public void zeitgrenzenSetzen() {
+        EntityManager em = entityManager.get();
+        em.createNativeQuery("select set_config('statement_timeout', :wert, true)")
+                .setParameter("wert", anweisungZeitgrenze).getSingleResult();
+        em.createNativeQuery("select set_config('lock_timeout', :wert, true)")
+                .setParameter("wert", sperreWartezeit).getSingleResult();
     }
 
     @Override

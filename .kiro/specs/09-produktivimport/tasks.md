@@ -151,15 +151,18 @@ zu den Wellen 27 bis 29.
 - [x] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend] – umgesetzt in #813.
   - `StapelTrenner` als reine Funktion mit 21 tabellengetriebenen Fällen (design.md, Abschnitt 3).
   - `StapelDokumentErzeuger`: `importPage` verlustfrei, Erfassung über `DokumentErfassen.imKontextErfassen` mit
-    Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze 50 MB je Auszug.
+    Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze aus `archiv.upload.max-datei` je Auszug und
+    Seitenbilanz gegen die Seitenzahl des Originals.
   - Rundlauftest mit synthetischem Stapel, gedrehten Seiten, Swiss-QR-Seite und knapp leerer Rückseite; zusätzlich
-    Abbruch-, Auszugsgrenzen- und Stapelprotokolltests.
+    Abbruch-, Seitenbilanz-, Auszugsgrenzen- und Stapelprotokolltests. Integrationstest mit echtem
+    `DokumentErfassen` und MinIO prüft Rollback nach der zweiten Erfassung und den Erfolgsfall.
   - _Anforderungen: 2.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3, 4.4, 4.5, 6.4_
   - _Abhängig von: 27.5, 28.7_
 
 - [x] 28.9 Lebenszyklus Stapel-Original [Backend]
-  - Umgesetzt in #827; #813 ergänzt den Aufruf von `StapelAbschlussAusloesen.stapelGetrennt`
-    nach dem Status `GETRENNT`; die Auslösung über die Statuswechsel der Dokumente besteht.
+  - Umgesetzt in #827; `StapelAbschlussAusloesen` ist die konkrete `@ApplicationScoped`-Klasse mit
+    `@Transactional(MANDATORY)`. Die Integration in den Stapeltrenner erfolgt in der Transaktion, die `GETRENNT`
+    festhält und den Abschlussauftrag einreiht.
   - `StapelAbschluss`: Kopie nach `archiv/`, Prüfsummenvergleich, Sperre nach 5.4, Manifest und Prüflauf; bei «alle
     verworfen» Löschen mit Protokoll.
   - Test mit MinIO (Object Lock): archiviertes Stapel-Original nicht löschbar, Manifest enthält es.

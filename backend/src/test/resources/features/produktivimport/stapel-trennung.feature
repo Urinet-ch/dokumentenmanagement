@@ -16,6 +16,13 @@ Funktionalität: Dokumente aus einem analysierten Stapel erzeugen
     Dann bleibt der Stapel ungetrennt und der Auftrag schlägt fehl
 
   @req-3.8
+  Szenario: Eine Analyse kürzer als das Original hält den Stapel an, ohne Dokumente zu erfassen
+    Angenommen ein synthetischer Stapel ist analysiert
+    Und die Seitenanalyse lässt eine Originalseite aus
+    Wenn der Auftrag STAPEL_TRENNEN ausgeführt wird
+    Dann wird die Trennung wegen der fehlenden Analyse-Seite angehalten
+
+  @req-3.8
   Szenario: Die Auszugsgrenze von 50 MiB ist einschliesslich
     Angenommen ein PDF-Auszug ist genau 50 MiB gross
     Wenn die Auszugsgrenze geprüft wird

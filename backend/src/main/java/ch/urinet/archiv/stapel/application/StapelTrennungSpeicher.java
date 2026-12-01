@@ -15,6 +15,8 @@ public interface StapelTrennungSpeicher {
 
     Set<String> aktiveArten();
 
+    void zeitgrenzenSetzen();
+
     void anhalten(UUID id, Meldung meldung);
 
     void getrennt(UUID id, StapelTrenner.Ergebnis ergebnis, List<Zuordnung> zuordnungen,

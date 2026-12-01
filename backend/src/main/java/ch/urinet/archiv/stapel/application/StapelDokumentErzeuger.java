@@ -1,17 +1,13 @@
 package ch.urinet.archiv.stapel.application;
 
-import ch.urinet.archiv.dokument.application.DokumentErfassen;
-import ch.urinet.archiv.dokument.application.UploadAnfrage;
-import ch.urinet.archiv.dokument.domain.UploadErgebnis;
+import ch.urinet.archiv.dokument.application.UploadGrenzen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.stapel.domain.StapelTrenner;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
-import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -20,38 +16,34 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Stream;
 
 /** Trennt einen analysierten Stapel und erfasst je Abschnitt ein neues Dokument. */
 @ApplicationScoped
 public class StapelDokumentErzeuger implements AuftragHandler {
-    static final long MAX_AUSZUG_GROESSE = 50L * 1024 * 1024;
+    public static final String NUTZLAST_STAPEL = "stapelId";
     private static final String HEX = "0123456789abcdef";
     private static final Logger LOG = Logger.getLogger(StapelDokumentErzeuger.class);
-    private static final String NUTZLAST_STAPEL = "stapelId";
-    private static final String QUELLE_SCAN = "SCAN";
 
-    private final AuftragService auftragService;
     private final StapelTrennungSpeicher speicher;
     private final StapelOriginalPort originalPort;
+    private final StapelPdfSeitenzahl seitenzahl;
     private final StapelPdfAuszug pdfAuszug;
-    private final StapelAbschlussAusloesen abschluss;
-    private final DokumentErfassen dokumente;
+    private final StapelTrennungSpeichern speichern;
+    private final UploadGrenzen uploadGrenzen;
     private final Path arbeitsverzeichnis;
 
-    public StapelDokumentErzeuger(AuftragService auftragService, StapelTrennungSpeicher speicher,
-                                  StapelOriginalPort originalPort, StapelPdfAuszug pdfAuszug,
-                                  StapelAbschlussAusloesen abschluss, DokumentErfassen dokumente,
+    public StapelDokumentErzeuger(StapelTrennungSpeicher speicher, StapelOriginalPort originalPort,
+                                  StapelPdfSeitenzahl seitenzahl, StapelPdfAuszug pdfAuszug,
+                                  StapelTrennungSpeichern speichern, UploadGrenzen uploadGrenzen,
                                   @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path arbeitsverzeichnis) {
-        this.auftragService = auftragService;
         this.speicher = speicher;
         this.originalPort = originalPort;
+        this.seitenzahl = seitenzahl;
         this.pdfAuszug = pdfAuszug;
-        this.abschluss = abschluss;
-        this.dokumente = dokumente;
+        this.speichern = speichern;
+        this.uploadGrenzen = uploadGrenzen;
         this.arbeitsverzeichnis = arbeitsverzeichnis;
     }
 
@@ -61,9 +53,7 @@ public class StapelDokumentErzeuger implements AuftragHandler {
     }
 
     @Override
-    @Transactional(rollbackOn = Exception.class)
     public void ausfuehren(Auftrag auftrag) throws Exception {
-        auftragService.anspruchSichern(auftrag);
         UUID stapelId = stapelId(auftrag);
         StapelTrennungSpeicher.Stapel stapel = speicher.laden(stapelId)
                 .orElseThrow(() -> new IllegalStateException("Stapel nicht gefunden"));
@@ -86,7 +76,7 @@ public class StapelDokumentErzeuger implements AuftragHandler {
             originalPort.nachArbeitsdateiKopieren(auftrag.mandant(), stapel, original);
             StapelTrenner.Ergebnis ergebnis;
             try {
-                ergebnis = StapelTrenner.trennen(stapel.profil(), stapel.seiten().size(), stapel.seiten(),
+                ergebnis = StapelTrenner.trennen(stapel.profil(), seitenzahl.lesen(original), stapel.seiten(),
                         speicher.aktiveArten());
             } catch (IllegalArgumentException e) {
                 speicher.anhalten(stapelId,
@@ -94,7 +84,7 @@ public class StapelDokumentErzeuger implements AuftragHandler {
                 return;
             }
 
-            List<ErzeugterAuszug> auszüge = new ArrayList<>();
+            List<StapelTrennungSpeichern.Auszug> auszüge = new ArrayList<>();
             for (int i = 0; i < ergebnis.dokumente().size(); i++) {
                 if (Thread.currentThread().isInterrupted()) {
                     throw new InterruptedException("Stapeltrennung abgebrochen");
@@ -103,7 +93,7 @@ public class StapelDokumentErzeuger implements AuftragHandler {
                 Path pdf = temporär.resolve("auszug-" + i + ".pdf");
                 pdfAuszug.erzeugen(original, abschnitt.seiten(), pdf);
                 long groesse = Files.size(pdf);
-                if (auszugZuGross(groesse)) {
+                if (auszugZuGross(groesse, uploadGrenzen.maxDatei())) {
                     speicher.anhalten(stapelId,
                             new StapelTrennungSpeicher.Meldung("AUSZUG_UEBER_50_MB",
                                     abschnitt.seiten().getFirst()));
@@ -112,45 +102,36 @@ public class StapelDokumentErzeuger implements AuftragHandler {
                 if (groesse == 0) {
                     throw new IOException("PDF-Auszug ist leer");
                 }
-                auszüge.add(new ErzeugterAuszug(abschnitt, pdf));
+                auszüge.add(new StapelTrennungSpeichern.Auszug(abschnitt, pdf));
             }
 
-            List<StapelTrennungSpeicher.Zuordnung> zuordnungen = new ArrayList<>();
             List<StapelTrennungSpeicher.Meldung> meldungen = protokoll(ergebnis, stapel.seiten());
-            for (ErzeugterAuszug auszug : auszüge) {
-                UploadAnfrage anfrage = new UploadAnfrage(
-                        List.of(new UploadAnfrage.Seite(auszug.pfad(), null, java.util.Optional.empty())),
-                        false, java.util.Optional.of(hinweis(stapelId, stapel.profil(), auszug.dokument())),
-                        new UploadAnfrage.Erfasser("scan-" + auftrag.mandant().wert(),
-                                java.util.Optional.empty(), QUELLE_SCAN),
-                        auszug.dokument().artHinweis(), Map.of(), false);
-                List<UploadErgebnis> ergebnisse = dokumente.imKontextErfassen(anfrage);
-                if (ergebnisse.size() != 1 || !(ergebnisse.getFirst() instanceof UploadErgebnis.Angenommen angenommen)) {
-                    throw new IllegalStateException("Stapel-Auszug wurde nicht als neues Dokument erfasst");
-                }
-                zuordnungen.add(new StapelTrennungSpeicher.Zuordnung(angenommen.id(), auszug.dokument().seiten()));
+            try {
+                speichern.erfassenUndTrennen(auftrag, stapelId, ergebnis, auszüge, meldungen);
+            } catch (StapelTrennungSpeichern.StapelAuszugAbgelehnt abgelehnt) {
+                speicher.anhalten(stapelId,
+                        new StapelTrennungSpeicher.Meldung("AUSZUG_ABGELEHNT", abgelehnt.seite()));
             }
-            speicher.getrennt(stapelId, ergebnis, zuordnungen, meldungen);
-            abschluss.stapelGetrennt(stapelId);
         } finally {
             dateienLoeschen(temporär);
         }
     }
 
     @Override
-    @Transactional(rollbackOn = Exception.class)
     public void nachLetztemFehlversuch(Auftrag auftrag, UUID fehlerId) {
         UUID stapelId = stapelId(auftrag);
-        speicher.anhalten(stapelId,
-                new StapelTrennungSpeicher.Meldung("TRENNUNG_FEHLGESCHLAGEN", null));
+        if (speicher.laden(stapelId).filter(stapel -> "ANALYSIERT".equals(stapel.status())).isPresent()) {
+            speicher.anhalten(stapelId,
+                    new StapelTrennungSpeicher.Meldung("TRENNUNG_FEHLGESCHLAGEN", null));
+        }
         LOG.warnf("Stapeltrennung angehalten: stapel=%s fehler=%s", stapelId, fehlerId);
     }
 
-    static boolean auszugZuGross(long groesse) {
-        return groesse > MAX_AUSZUG_GROESSE;
+    static boolean auszugZuGross(long groesse, long maxDatei) {
+        return groesse > maxDatei;
     }
 
-    private static String hinweis(UUID stapelId, StapelTrenner.Profil profil, StapelTrenner.Dokument dokument) {
+    static String hinweis(UUID stapelId, StapelTrenner.Profil profil, StapelTrenner.Dokument dokument) {
         return "{\"profil\":" + jsonString(profil.name())
                 + ",\"artVorbelegt\":" + jsonNullableString(dokument.artHinweis())
                 + ",\"ordner\":" + jsonNullableString(dokument.ordnerHinweis())
@@ -209,10 +190,4 @@ public class StapelDokumentErzeuger implements AuftragHandler {
         }
     }
 
-    private record ErzeugterAuszug(StapelTrenner.Dokument dokument, Path pfad) {
-        private ErzeugterAuszug {
-            Objects.requireNonNull(dokument, "dokument");
-            Objects.requireNonNull(pfad, "pfad");
-        }
-    }
 }
