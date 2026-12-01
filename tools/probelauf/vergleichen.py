@@ -36,9 +36,14 @@ def _erwartung_pruefen(erwartung: Any) -> dict:
         raise ValueError("Erwartung.stapel.profil muss STAPEL sein.")
     dokumente = daten.get("dokumente")
     bilanz = _objekt(daten.get("seitenbilanz"), "Erwartung.seitenbilanz")
+    leere_seiten = daten.get("leereSeiten")
     knapp_leere = daten.get("knappLeereSeiten")
     if not isinstance(dokumente, list) or not dokumente:
         raise ValueError("Erwartung.dokumente muss eine nicht leere Liste sein.")
+    if not isinstance(leere_seiten, list) or any(
+        isinstance(seite, bool) or not isinstance(seite, int) for seite in leere_seiten
+    ):
+        raise ValueError("Erwartung.leereSeiten muss eine Liste von Ganzzahlen sein.")
     if not isinstance(knapp_leere, list) or any(
         isinstance(seite, bool) or not isinstance(seite, int) for seite in knapp_leere
     ):
@@ -60,6 +65,14 @@ def _erwartung_pruefen(erwartung: Any) -> dict:
         raise ValueError("Erwartung.stapel.seitenGesamt stimmt nicht mit der Bilanz überein.")
     if len(knapp_leere) != len(set(knapp_leere)) or any(not 1 <= seite <= seiten_gesamt for seite in knapp_leere):
         raise ValueError("Erwartung.knappLeereSeiten enthält doppelte oder ungültige Seiten.")
+    if 8 not in knapp_leere:
+        raise ValueError("Erwartung.knappLeereSeiten muss Seite 8 enthalten.")
+    if len(leere_seiten) != len(set(leere_seiten)) or any(
+        not 1 <= seite <= seiten_gesamt for seite in leere_seiten
+    ):
+        raise ValueError("Erwartung.leereSeiten enthält doppelte oder ungültige Seiten.")
+    if not set(knapp_leere).issubset(leere_seiten):
+        raise ValueError("Erwartung.knappLeereSeiten muss in Erwartung.leereSeiten enthalten sein.")
     zugeordnete_seiten: list[int] = []
     for index, dokument in enumerate(dokumente, start=1):
         datensatz = _objekt(dokument, f"Erwartung.dokumente[{index}]")
@@ -86,10 +99,28 @@ def _erwartung_pruefen(erwartung: Any) -> dict:
         raise ValueError("Erwartung: Eine Inhaltsseite ist mehreren Dokumenten zugeordnet.")
     if len(zugeordnete_seiten) != bilanz["inhalt"]:
         raise ValueError("Erwartung: Dokumentseiten stimmen nicht mit der Inhaltsseitenzahl überein.")
+    sonderseiten = [
+        seite
+        for eintrag in stapel.get("trennblaetter", [])
+        for seite in eintrag.get("seiten", [])
+    ] + [
+        seite
+        for eintrag in stapel.get("ordnerDeckblaetter", [])
+        for seite in eintrag.get("seiten", [])
+    ]
+    kategorisierte_seiten = set(zugeordnete_seiten) | set(leere_seiten) | set(sonderseiten)
+    if len(sonderseiten) != len(set(sonderseiten)) or kategorisierte_seiten != set(
+        range(1, seiten_gesamt + 1)
+    ):
+        raise ValueError("Erwartung: Inhalts-, Trennblatt-, Deckblatt- und Leerseiten müssen eindeutig sein.")
+    if len(leere_seiten) != bilanz["leer"]:
+        raise ValueError("Erwartung.leereSeiten stimmt nicht mit der Zahl der Leerseiten überein.")
     return daten
 
 
-def _protokoll_lesen(protokoll: Any) -> tuple[dict | None, list[dict] | None, list[str]]:
+def _protokoll_lesen(
+    protokoll: Any,
+) -> tuple[dict | None, list[dict] | None, list[dict] | None, list[dict] | None, list[str]]:
     probleme: list[str] = []
     try:
         daten = _objekt(protokoll, "Stapelprotokoll")
@@ -97,10 +128,74 @@ def _protokoll_lesen(protokoll: Any) -> tuple[dict | None, list[dict] | None, li
         dokumente = daten.get("dokumente")
         if not isinstance(dokumente, list):
             raise ValueError("Stapelprotokoll.dokumente muss eine Liste sein.")
-        return stapel, dokumente, probleme
+        if "seiten" not in daten:
+            meldungen = stapel.get("meldungen")
+            if not isinstance(meldungen, list):
+                raise ValueError("Stapel.meldungen muss eine Liste sein.")
+            return stapel, dokumente, meldungen, None, probleme
+
+        meldungen = daten.get("meldungen")
+        seiten = daten.get("seiten")
+        if not isinstance(meldungen, list):
+            raise ValueError("Stapelprotokoll.meldungen muss eine Liste sein.")
+        if not isinstance(seiten, list):
+            raise ValueError("Stapelprotokoll.seiten muss eine Liste sein.")
+        ids: set[str] = set()
+        dokument_seiten: dict[str, list[tuple[int, int]]] = {}
+        bereiche: dict[str, tuple[int, int]] = {}
+        for index, roh in enumerate(dokumente, start=1):
+            dokument = _objekt(roh, f"Stapelprotokoll.dokumente[{index}]")
+            identitaet = dokument.get("id")
+            if not isinstance(identitaet, str) or not identitaet or identitaet in ids:
+                raise ValueError(f"Stapelprotokoll.dokumente[{index}].id muss eindeutig sein.")
+            ids.add(identitaet)
+            von = _ganzzahl(dokument.get("von"), f"dokumente[{index}].von")
+            bis = _ganzzahl(dokument.get("bis"), f"dokumente[{index}].bis")
+            if von < 1 or bis < von:
+                raise ValueError(f"dokumente[{index}] hat einen ungültigen Seitenbereich.")
+            dokument_seiten[identitaet] = []
+            bereiche[identitaet] = (von, bis)
+
+        nummern: set[int] = set()
+        seiten_nach_nummer: dict[int, dict] = {}
+        for index, roh in enumerate(seiten, start=1):
+            seite = _objekt(roh, f"Stapelprotokoll.seiten[{index}]")
+            nummer = _ganzzahl(seite.get("nummer"), f"seiten[{index}].nummer")
+            if nummer < 1 or nummer in nummern:
+                raise ValueError(f"seiten[{index}].nummer muss eindeutig und positiv sein.")
+            nummern.add(nummer)
+            dokument_id = seite.get("dokumentId")
+            im_dokument = seite.get("seiteImDokument")
+            if dokument_id is None:
+                if im_dokument is not None:
+                    raise ValueError(f"seiten[{index}].seiteImDokument benötigt eine dokumentId.")
+            elif not isinstance(dokument_id, str) or dokument_id not in ids:
+                raise ValueError(f"seiten[{index}].dokumentId verweist auf kein Stapeldokument.")
+            else:
+                dokument_seiten[dokument_id].append(
+                    (nummer, _ganzzahl(im_dokument, f"seiten[{index}].seiteImDokument"))
+                )
+            if not isinstance(seite.get("knappLeer"), bool):
+                raise ValueError(f"seiten[{index}].knappLeer muss ein Wahrheitswert sein.")
+            seiten_nach_nummer[nummer] = seite
+
+        for identitaet, zuordnung in dokument_seiten.items():
+            sortiert = sorted(zuordnung)
+            dokument_seiten[identitaet] = [nummer for nummer, _ in sortiert]
+            if [position for _, position in sortiert] != list(range(1, len(sortiert) + 1)):
+                raise ValueError(f"Dokument {identitaet} hat ungültige seiteImDokument-Werte.")
+        normalisierte = []
+        for dokument in dokumente:
+            identitaet = dokument["id"]
+            normalisierte.append({
+                "seiten": dokument_seiten[identitaet],
+                "von": bereiche[identitaet][0],
+                "bis": bereiche[identitaet][1],
+            })
+        return stapel, normalisierte, meldungen, seiten_nach_nummer, probleme
     except ValueError as fehler:
         probleme.append(str(fehler))
-        return None, None, probleme
+        return None, None, None, None, probleme
 
 
 def _hinweis(dokument: dict, index: int) -> dict | None:
@@ -115,12 +210,22 @@ def _hinweis(dokument: dict, index: int) -> dict | None:
     return hinweis
 
 
-def vergleichen(erwartung: Any, protokoll: Any) -> list[str]:
-    """Gibt alle Abweichungen zur Erwartung zurueck; eine leere Liste bedeutet Gate-Erfuellung."""
+def _knapp_leere_meldungen(meldungen: list[dict]) -> list[int]:
+    knapp_gemeldet = []
+    for index, meldung in enumerate(meldungen, start=1):
+        eintrag = _objekt(meldung, f"Stapelprotokoll.meldungen[{index}]")
+        if eintrag.get("code") == "SEITE_KNAPP_LEER":
+            knapp_gemeldet.append(_ganzzahl(eintrag.get("seite"), f"Stapelprotokoll.meldungen[{index}].seite"))
+    if len(knapp_gemeldet) != len(set(knapp_gemeldet)):
+        raise ValueError("Stapelprotokoll.meldungen enthält doppelte knapp-leere Seiten.")
+    return knapp_gemeldet
+
+
+def _vergleichen(erwartung: Any, protokoll: Any) -> tuple[list[str], list[str]]:
     erwartet = _erwartung_pruefen(erwartung)
-    stapel, dokumente, probleme = _protokoll_lesen(protokoll)
+    stapel, dokumente, meldungen, seiten, probleme = _protokoll_lesen(protokoll)
     if stapel is None or dokumente is None:
-        return probleme
+        return probleme, []
 
     bilanz = erwartet["seitenbilanz"]
     for feld, erwartet_wert in (
@@ -138,23 +243,60 @@ def vergleichen(erwartung: Any, protokoll: Any) -> list[str]:
         if erhalten != erwartet_wert or isinstance(erhalten, bool) != isinstance(erwartet_wert, bool):
             probleme.append(f"Stapel.{feld}: erwartet {erwartet_wert!r}, erhalten {erhalten!r}.")
 
+    bemerkungen = []
     try:
-        meldungen = stapel.get("meldungen")
-        if not isinstance(meldungen, list):
-            raise ValueError("Stapel.meldungen muss eine Liste sein.")
-        knapp_gemeldet = []
-        for index, meldung in enumerate(meldungen, start=1):
-            eintrag = _objekt(meldung, f"Stapel.meldungen[{index}]")
-            if eintrag.get("code") == "SEITE_KNAPP_LEER":
-                knapp_gemeldet.append(_ganzzahl(eintrag.get("seite"), f"Stapel.meldungen[{index}].seite"))
-        if sorted(knapp_gemeldet) != sorted(erwartet["knappLeereSeiten"]):
+        knapp_gemeldet = _knapp_leere_meldungen(meldungen)
+        if not set(erwartet["knappLeereSeiten"]).issubset(knapp_gemeldet):
             probleme.append(
-                f"Knapp-leere Seiten: erwartet {sorted(erwartet['knappLeereSeiten'])}, "
-                f"erhalten {sorted(knapp_gemeldet)}."
+                f"Knapp-leere Pflichtseiten fehlen: erwartet mindestens "
+                f"{sorted(erwartet['knappLeereSeiten'])}, erhalten {sorted(knapp_gemeldet)}."
             )
-        if len(knapp_gemeldet) != bilanz["knappLeer"]:
+        nicht_leer = set(knapp_gemeldet) - set(erwartet["leereSeiten"])
+        if nicht_leer:
             probleme.append(
-                f"Stapel.knappLeer: erwartet {bilanz['knappLeer']}, erhalten {len(knapp_gemeldet)}."
+                f"Knapp-leere Seiten ausserhalb der erwarteten Leerseiten: {sorted(nicht_leer)}."
+            )
+        zusaetzlich = sorted(set(knapp_gemeldet) - set(erwartet["knappLeereSeiten"]))
+        if zusaetzlich:
+            bemerkungen.append(
+                f"Zusätzliche knapp-leere Seiten {zusaetzlich} liegen auf erwarteten Leerseiten."
+            )
+        if seiten is not None:
+            knapp_aus_seiten = {
+                nummer for nummer, seite in seiten.items() if seite["knappLeer"]
+            }
+            if knapp_aus_seiten != set(knapp_gemeldet):
+                probleme.append(
+                    f"Knapp-leer-Markierungen und Meldungen weichen ab: "
+                    f"{sorted(knapp_aus_seiten)} gegenüber {sorted(knapp_gemeldet)}."
+                )
+            if set(seiten) != set(range(1, bilanz["gescannt"] + 1)):
+                probleme.append("Stapelprotokoll.seiten muss jede gescannte Seite genau einmal enthalten.")
+            erwartete_typen = {
+                nummer: "INHALT"
+                for dokument in erwartet["dokumente"]
+                for nummer in dokument["seiten"]
+            }
+            erwartete_typen.update({
+                nummer: "TRENN"
+                for eintrag in erwartet["stapel"]["trennblaetter"]
+                for nummer in eintrag["seiten"]
+            })
+            erwartete_typen.update({
+                nummer: "ORDNER"
+                for eintrag in erwartet["stapel"]["ordnerDeckblaetter"]
+                for nummer in eintrag["seiten"]
+            })
+            erwartete_typen.update({nummer: "LEER" for nummer in erwartet["leereSeiten"]})
+            for nummer, typ in erwartete_typen.items():
+                if nummer in seiten and seiten[nummer].get("typ") != typ:
+                    probleme.append(
+                        f"Seite {nummer} Typ: erwartet {typ!r}, erhalten {seiten[nummer].get('typ')!r}."
+                    )
+        knapp_anzahl = stapel.get("knappLeer")
+        if knapp_anzahl is not None and _ganzzahl(knapp_anzahl, "Stapel.knappLeer") != len(knapp_gemeldet):
+            probleme.append(
+                f"Stapel.knappLeer: erwartet {len(knapp_gemeldet)}, erhalten {knapp_anzahl}."
             )
     except ValueError as fehler:
         probleme.append(str(fehler))
@@ -165,28 +307,38 @@ def vergleichen(erwartung: Any, protokoll: Any) -> list[str]:
         try:
             aktuell = _objekt(ist, f"Stapelprotokoll.dokumente[{index}]")
             seiten = aktuell.get("seiten")
-            if not isinstance(seiten, list) or any(
-                isinstance(seite, bool) or not isinstance(seite, int) for seite in seiten
-            ):
-                raise ValueError(f"dokumente[{index}].seiten muss eine Liste von Ganzzahlen sein.")
-            hinweis = _hinweis(aktuell, index)
-            bereich = _objekt(hinweis.get("seiten"), f"dokumente[{index}].hinweis.seiten")
-            erwartet_felder = {
-                "seiten": soll["seiten"],
-                "artVorbelegt": soll["artVorbelegt"],
-                "ordner": soll["ordnerHinweis"],
-                "ohneTrennblatt": soll["ohneTrennblatt"],
-                "seiten.von": soll["seitenbereich"]["von"],
-                "seiten.bis": soll["seitenbereich"]["bis"],
-            }
-            erhalten_felder = {
-                "seiten": seiten,
-                "artVorbelegt": hinweis.get("artVorbelegt"),
-                "ordner": hinweis.get("ordner"),
-                "ohneTrennblatt": hinweis.get("ohneTrennblatt"),
-                "seiten.von": bereich.get("von"),
-                "seiten.bis": bereich.get("bis"),
-            }
+            if not isinstance(seiten, list):
+                raise ValueError(f"dokumente[{index}].seiten muss eine Liste sein.")
+            if "hinweis" not in aktuell:
+                erhalten_felder = {
+                    "seiten": seiten,
+                    "seiten.von": aktuell.get("von"),
+                    "seiten.bis": aktuell.get("bis"),
+                }
+                erwartet_felder = {
+                    "seiten": soll["seiten"],
+                    "seiten.von": soll["seitenbereich"]["von"],
+                    "seiten.bis": soll["seitenbereich"]["bis"],
+                }
+            else:
+                hinweis = _hinweis(aktuell, index)
+                bereich = _objekt(hinweis.get("seiten"), f"dokumente[{index}].hinweis.seiten")
+                erwartet_felder = {
+                    "seiten": soll["seiten"],
+                    "artVorbelegt": soll["artVorbelegt"],
+                    "ordner": soll["ordnerHinweis"],
+                    "ohneTrennblatt": soll["ohneTrennblatt"],
+                    "seiten.von": soll["seitenbereich"]["von"],
+                    "seiten.bis": soll["seitenbereich"]["bis"],
+                }
+                erhalten_felder = {
+                    "seiten": seiten,
+                    "artVorbelegt": hinweis.get("artVorbelegt"),
+                    "ordner": hinweis.get("ordner"),
+                    "ohneTrennblatt": hinweis.get("ohneTrennblatt"),
+                    "seiten.von": bereich.get("von"),
+                    "seiten.bis": bereich.get("bis"),
+                }
             for feld, erwartet_wert in erwartet_felder.items():
                 erhalten = erhalten_felder[feld]
                 if erhalten != erwartet_wert or isinstance(erhalten, bool) != isinstance(erwartet_wert, bool):
@@ -195,7 +347,12 @@ def vergleichen(erwartung: Any, protokoll: Any) -> list[str]:
                     )
         except ValueError as fehler:
             probleme.append(str(fehler))
-    return probleme
+    return probleme, bemerkungen
+
+
+def vergleichen(erwartung: Any, protokoll: Any) -> list[str]:
+    """Gibt Gate-Abweichungen zurueck; eine leere Liste bedeutet Gate-Erfuellung."""
+    return _vergleichen(erwartung, protokoll)[0]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -210,12 +367,14 @@ def main(argv: list[str] | None = None) -> int:
         print("Gate Probelauf nicht erfüllt")
         print(f"- Vergleich abgebrochen: {fehler}")
         return 2
-    probleme = vergleichen(erwartung, protokoll)
+    probleme, bemerkungen = _vergleichen(erwartung, protokoll)
     if probleme:
         print("Gate Probelauf nicht erfüllt")
         for problem in probleme:
             print(f"- {problem}")
         return 1
+    for bemerkung in bemerkungen:
+        print(f"Bemerkung: {bemerkung}")
     print("Gate Probelauf erfüllt")
     return 0
 

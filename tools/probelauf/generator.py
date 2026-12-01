@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+from urllib.parse import quote
 
 import qrcode
 from qrcode.constants import ERROR_CORRECT_M
@@ -127,7 +128,7 @@ def _trennblattseite(pdf: canvas.Canvas, art: str | None) -> None:
 
 
 def _ordnerblattseite(pdf: canvas.Canvas, titel: str) -> None:
-    text = "URINET-ORDNER;v=1;titel=Musterordner%202026"
+    text = f"URINET-ORDNER;v=1;titel={quote(titel, safe='*-._')}"
     pdf.setFillColorRGB(0, 0, 0)
     pdf.setFont(FETT, 22)
     pdf.drawCentredString(BREITE / 2, HOEHE - 28 * mm, "ORDNER")

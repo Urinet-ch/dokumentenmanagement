@@ -21,6 +21,7 @@ def test_erzeugt_druckstapel_speicherprobe_und_erwartung(tmp_path):
         json.dumps(erwartung, ensure_ascii=False, indent=2) + "\n"
     )
     assert (ziel / generator.MARKER).is_file()
+    assert len(erwartung["dokumente"]) == 7
 
 
 def test_generierung_ist_wiederholbar_und_erhaelt_fremde_dateien(tmp_path):
@@ -68,6 +69,7 @@ def test_erwartung_enthaelt_die_fuenf_duplex_trennblaetter_und_faelle():
     assert sum(eintrag["art"] is not None for eintrag in erwartung["stapel"]["trennblaetter"]) == 2
     assert len(erwartung["stapel"]["ordnerDeckblaetter"]) == 1
     assert erwartung["knappLeereSeiten"] == [8]
+    assert erwartung["leereSeiten"] == [2, 4, 8, 10, 14, 18, 20, 24, 28, 30, 34, 36, 38, 40]
     assert erwartung["seitenbilanz"] == {
         "gescannt": 40,
         "uebernommen": 14,
@@ -80,3 +82,10 @@ def test_erwartung_enthaelt_die_fuenf_duplex_trennblaetter_und_faelle():
     }
     dubletten = [d for d in erwartung["dokumente"] if d["dublettengruppe"]]
     assert [d["kennung"] for d in dubletten] == ["D02", "D04"]
+
+
+def test_erwartungsdatei_erfuellt_das_json_schema():
+    from jsonschema import validate
+
+    schema = json.loads(generator.ERWARTUNGSDATEI.with_name("erwartung.schema.json").read_text(encoding="utf-8"))
+    validate(json.loads(generator.ERWARTUNGSDATEI.read_text(encoding="utf-8")), schema)

@@ -4,7 +4,7 @@
   "title": "Erwartung fuer den synthetischen Stapel-Probelauf",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "beschreibung", "stapel", "dokumente", "seitenbilanz", "knappLeereSeiten", "speicherprobe"],
+  "required": ["version", "beschreibung", "stapel", "dokumente", "seitenbilanz", "leereSeiten", "knappLeereSeiten", "speicherprobe"],
   "properties": {
     "version": {"const": 1},
     "beschreibung": {"type": "string", "minLength": 1},
@@ -68,6 +68,11 @@
       }
     },
     "knappLeereSeiten": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "integer", "minimum": 1}
+    },
+    "leereSeiten": {
       "type": "array",
       "uniqueItems": true,
       "items": {"type": "integer", "minimum": 1}

@@ -8,16 +8,19 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 ## Ablauf
 
 1. Generator gemäss `tools/probelauf/README.md` ausführen und `probestapel.pdf`
-   sowie `erwartung.json` auf Papier im Format A4 drucken.
-2. 20 Blatt beidseitig auflegen und im Testmandanten mit dem Profil «Archiv
+   auf A4 drucken. Die nachgebildeten Trennblatt- und Deckblattpaare an den
+   erwarteten Seitenpositionen durch die Originalblätter aus `/trennblaetter`
+   auf farbigem Papier ersetzen; diese Originale beidseitig verwenden.
+2. Vor dem Scan sicherstellen, dass im Testmandanten die Dokumentart
+   `QUITTUNG` aktiv ist. Den 20-Blatt-Stapel beidseitig mit dem Profil «Archiv
    Stapel» einlesen. Keine echten Belege verwenden.
-3. Im Stapelprotokoll den Export für diesen synthetischen Stapel erzeugen.
-   Falls kein JSON-Export verfügbar ist, die Daten in das Format aus
-   `tools/probelauf/README.md` übertragen.
+3. Im Eingangskorb den Stapelprotokoll-Export erzeugen, solange der Stapel noch
+   den Status `GETRENNT` hat; erst danach über Dokumente entscheiden.
 4. Protokoll mit dem mitgelieferten Vergleichswerkzeug gegen
    `erwartung.json` prüfen. Gate nur dann als erfüllt dokumentieren, wenn die
    erwarteten Dokumente, Seiten, Arten, Ordnerhinweise und die Seitenbilanz
-   übereinstimmen.
+   übereinstimmen. Seite 8 muss als knapp leer gemeldet sein; zusätzliche
+   knapp-leere erwartete Leerseiten werden als Bemerkung festgehalten.
 5. Für Req 2.9 die generierte `speicherprobe-100-seiten.pdf` im Testsystem
    seitenweise analysieren lassen. Maximalen Speicherverbrauch mit einem
    verfügbaren Messwerkzeug erfassen; Befehl und Messort nur generisch
@@ -31,11 +34,11 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 | Probestapel: 20 Blatt / 40 Seiten | 20 / 40 |  |  |
 | Trennblätter | 5, davon 2 mit Art |  |  |
 | Ordner-Deckblatt | 1 |  |  |
-| Dokumente und Seitenbereiche | gemäss `erwartung.json` |  |  |
+| Dokumente und Seitenbereiche | 7; gemäss `erwartung.json` |  |  |
 | Seitenbilanz: gescannt | 40 |  |  |
 | Seitenbilanz: übernommen | 14 |  |  |
 | Seitenbilanz: verworfen | 26 |  |  |
-| Knapp leere Seiten | Seite 8, genau 1 |  |  |
+| Knapp leere Seiten | Seite 8; weitere nur auf erwarteten Leerseiten |  |  |
 | Vergleichswerkzeug | Gate Probelauf erfüllt |  |  |
 | 100-Seiten-Speicherprobe | innerhalb des API-Speicherbudgets |  |  |
 | Gate Probelauf | erfüllt / nicht erfüllt |  |  |

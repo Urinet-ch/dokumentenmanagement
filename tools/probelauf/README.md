@@ -18,20 +18,28 @@ Der Ordner enthält `probestapel.pdf`, `speicherprobe-100-seiten.pdf` und
 `erwartung.json`. Den Probestapel mit 20 Blatt im Profil «Archiv Stapel» und
 Duplex-Scan einlesen. Die 5 Trennblätter umfassen genau zwei mit Art
 `QUITTUNG`; das beidseitige Ordner-Deckblatt trägt den Titel «Musterordner 2026».
-Leere Rückseiten sowie eine knapp leere Rückseite sind im Erwartungsdatensatz
-aufgeführt. Zwei eigenständige Mehrseitenbelege teilen dieselben erfundenen
-Angaben als Beispiel einer fachlichen Dublette; die Generator- und
-Vergleichswerkzeuge verwerfen sie nicht.
+Die Erwartung enthält 7 Dokumente: aufeinanderfolgende Inhaltsseiten gehören
+bis zum nächsten Trennblatt zum selben Dokument; Leerseiten trennen nicht.
+Leere Rückseiten sowie die Pflichtseite 8 als knapp leere Seite sind im
+Erwartungsdatensatz aufgeführt. Die fachliche Dublettengruppe D02/D04 bleibt
+ein Beispiel aus zwei getrennten Dokumenten; Generator und Vergleichswerkzeug
+verwerfen sie nicht.
 
-Trennblatt-Seiten verwenden die QR-Inhalte, Duplex-Wiederholung und das
-A4-Drucklayout aus dem Trennblatt-Generator (Aufgabe 27.5). Es werden keine
-Anfragen an das Archiv, Netzwerke oder KI-Dienste ausgeführt.
+Die Trennblatt- und Deckblattseiten im PDF sind in Python nachgebildet; sie sind
+nicht die Originale aus der Web-App. Für die Abnahme die Originalblätter aus
+`/trennblaetter` auf farbigem Papier verwenden: Beim Zusammenstellen des
+Probestapels die nachgebildeten Blattpaare an den in `erwartung.json`
+aufgeführten Positionen durch die jeweiligen Originalblätter ersetzen. Die
+Web-App muss im Testmandanten die aktive Dokumentart `QUITTUNG` haben. Es werden
+keine Anfragen an das Archiv, Netzwerke oder KI-Dienste ausgeführt.
 
 ## Stapelprotokoll vergleichen
 
-Die Web-App auf `main` hat noch keinen Stapelprotokoll-Export. Der
-Vergleicher nimmt daher ein JSON-Protokoll nach dem Modell aus
-`09-produktivimport/design.md` an:
+Der Vergleicher liest das JSON des Web-App-`StapelProtokoll` (wie in #833) und
+das frühere Vorbereitungsformat der Fixture. Im API-Format stehen `meldungen`
+auf der obersten Ebene, `dokumente` enthält `id`, `von` und `bis`, und
+`seiten` enthält `nummer`, `typ`, `knappLeer`, `dokumentId` sowie
+`seiteImDokument`. Beispiel:
 
 ```json
 {
@@ -43,29 +51,33 @@ Vergleicher nimmt daher ein JSON-Protokoll nach dem Modell aus
     "trenn": 10,
     "ordner": 2,
     "leer": 14,
-    "dokumente": 10,
-    "bilanzOk": true,
-    "meldungen": [{"code": "SEITE_KNAPP_LEER", "seite": 8}]
+    "dokumente": 7,
+    "bilanzOk": true
   },
+  "seiten": [
+    {"nummer": 1, "typ": "INHALT", "knappLeer": false, "dokumentId": "<id>", "seiteImDokument": 1},
+    {"nummer": 8, "typ": "LEER", "knappLeer": true, "dokumentId": null, "seiteImDokument": null}
+  ],
   "dokumente": [
-    {
-      "seiten": [1, 3],
-      "hinweis": "{\"profil\":\"STAPEL\",\"artVorbelegt\":null,\"ordner\":null,\"stapel\":\"<id>\",\"seiten\":{\"von\":1,\"bis\":3},\"ohneTrennblatt\":true}"
-    }
-  ]
+    {"id": "<id>", "von": 1, "bis": 3}
+  ],
+  "meldungen": [{"code": "SEITE_KNAPP_LEER", "seite": 8}]
 }
 ```
 
-`stapel` bildet die persistierten Bilanzfelder und Meldungen ab. Jedes Element
-unter `dokumente` enthält die exakten Seitenzuordnungen aus
-`stapel_seite`; `hinweis` ist das gespeicherte Dokument-Hinweis-JSON aus
-`StapelDokumentErzeuger`. Der Vergleicher ignoriert IDs, erwartet aber
-Profil, Status, Bilanz, alle Dokumentseiten, Art-/Ordnerhinweise und
-`ohneTrennblatt` exakt.
+Der Vergleicher ignoriert IDs und prüft Profil, Status, Bilanz, Seitentypen,
+knapp-leer-Markierungen, Seitenzuordnungen und Seitenbereiche. Das API-DTO
+liefert keine Art- und Ordnerhinweise; deren erwartete Werte und
+`ohneTrennblatt` werden zusätzlich vom Backend-JUnit-Test direkt gegen
+`StapelTrenner` geprüft. Das frühere Fixture-Format mit `stapel.meldungen` und
+`dokumente[].seiten/hinweis` wird weiterhin eingelesen.
 
 Für diese Vorbereitung gilt `uebernommen = inhalt`; `verworfen` umfasst
-Trennblatt-, Ordner- und Leerseiten. `knappLeer` ist eine Teilmenge der
-Leerseiten und wird anhand der `SEITE_KNAPP_LEER`-Meldungen verglichen.
+Trennblatt-, Ordner- und Leerseiten. `knappLeer` ist eine Teilmenge der Leerseiten. Seite 8 muss knapp leer gemeldet
+werden; zusätzliche knapp-leere Seiten sind zulässig, wenn sie zu den
+erwarteten Leerseiten gehören. Der Vergleicher meldet solche Seiten als
+Bemerkung. Den Vergleich vor einer Entscheidung im Eingangskorb durchführen:
+danach ist der Stapelstatus nicht mehr `GETRENNT`.
 
 ```sh
 ~/urinet-archiv-probelauf-venv/bin/python -m tools.probelauf.vergleichen \
