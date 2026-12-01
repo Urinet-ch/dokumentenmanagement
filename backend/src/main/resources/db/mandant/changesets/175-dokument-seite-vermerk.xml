@@ -3,7 +3,7 @@
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
-    <changeSet id="174-dokument-seite-vermerk" author="copilot">
+    <changeSet id="175-dokument-seite-vermerk" author="copilot">
         <sql>
             create table dokument_seite_vermerk (
                 dokument_id uuid not null references dokument (id),
@@ -18,7 +18,7 @@
                 do $$
                 begin
                     if exists (select 1 from dokument_seite_vermerk) then
-                        raise exception 'Rollback 174-dokument-seite-vermerk würde Vermerke verlieren';
+                        raise exception 'Rollback 175-dokument-seite-vermerk würde Vermerke verlieren';
                     end if;
                 end
                 $$
