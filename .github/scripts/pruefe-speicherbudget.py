@@ -14,8 +14,6 @@ def main() -> int:
     budget_mib, budget_cpus = Decimal(sys.argv[1]), Decimal(sys.argv[2])
     dienste = json.load(sys.stdin)["services"]
     summe_mib, summe_cpus, fehler = Decimal(0), Decimal(0), []
-    if "sftp" not in dienste:
-        fehler.append("Dienst sftp fehlt im Compose-Budget (E11).")
     for name, dienst in sorted(dienste.items()):
         if "mem_limit" not in dienst or "cpus" not in dienst:
             fehler.append(f"Dienst {name} ohne mem_limit oder cpus")

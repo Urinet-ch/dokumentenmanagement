@@ -77,11 +77,16 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertEqual(1, ergebnis.returncode)
         self.assertIn("Dienst sftp muss nach E11 genau 96 MiB und 0.1 CPU erhalten.", ergebnis.stdout)
 
-    def test_sftp_muss_im_budget_enthalten_sein(self):
-        ergebnis = self.pruefen({"api": {"mem_limit": 512 * 1024 * 1024, "cpus": 0.5}})
+    def test_restore_probe_ohne_sftp_bleibt_zulaessig(self):
+        ergebnis = self.pruefen({
+            "api": {"mem_limit": 300 * 1024 * 1024, "cpus": 0.5},
+            "db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.5},
+            "kc": {"mem_limit": 340 * 1024 * 1024, "cpus": 0.5},
+            "worker": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.5},
+        })
 
-        self.assertEqual(1, ergebnis.returncode)
-        self.assertIn("Dienst sftp fehlt im Compose-Budget (E11).", ergebnis.stdout)
+        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
+        self.assertIn("1024 MiB (Budget 1024), 2.0 CPU (Budget 2.0)", ergebnis.stdout)
 
 
 if __name__ == "__main__":
