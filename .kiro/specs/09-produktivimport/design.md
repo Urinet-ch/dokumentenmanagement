@@ -426,6 +426,9 @@ Korrespondenz ohne Anhang ist optional.
   UID 0 zurückgesetzt und ab dem Startdatum neu gelesen; `mail_eingang` verhindert den erneuten Import bekannter
   Message-IDs, und SHA-256-Dubletten bleiben durch den normalen Erfassungsweg geschützt. Ein Verarbeitungsfehler
   stoppt den Lauf vor dem nächsten UID, damit kein späterer Cursor eine fehlgeschlagene Nachricht überspringt.
+- Das Startdatum gilt inklusive ab 00:00 UTC, entsprechend der bisherigen UTC-Grenze im Adapter. Da IMAP `SINCE`
+  serverseitig Kalendertage vergleicht, beginnt die Suche einen Tag früher; das Empfangsdatum (`INTERNALDATE`) wird
+  anschliessend exakt gegen die UTC-Grenze geprüft. Fehlt es, bricht der Abruf ab, statt eine Nachricht zu übergehen.
 - Wird das Startdatum vorgezogen oder das Postfach gewechselt, löscht die Konfigurationsänderung den Cursor in
   derselben Transaktion. Während ein Quelllauf läuft, wird eine Änderung der Gmail-Konfiguration abgelehnt, damit der
   laufende Import keinen veralteten Cursor nachschreiben kann.

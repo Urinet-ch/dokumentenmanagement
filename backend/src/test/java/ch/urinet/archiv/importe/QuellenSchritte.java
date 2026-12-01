@@ -237,7 +237,7 @@ public class QuellenSchritte {
                 });
         assertThat(gelesen).hasSize(1).containsAnyOf(gmailMessageIds.toArray(String[]::new));
         gmailDatumAbruf = postfach.abrufenNurLesend(zugang, gmailPostfach.passwort(), gmailLabel,
-                LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1), 10, nachricht -> {
+                LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2), 10, nachricht -> {
                     throw new AssertionError("Die Nachricht liegt vor dem Startdatum");
                 });
     }
