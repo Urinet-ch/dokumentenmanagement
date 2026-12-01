@@ -57,7 +57,7 @@ zu den Wellen 27 bis 29.
   - JUnit mit MINA-Client: Upload, Passwort abgelehnt, Shell abgelehnt.
   - _Anforderungen: 1.2, 1.3_
 
-- [ ] 27.4 Spike SFTP mit dem Scanner [Fabian]
+- [x] 27.4 Spike SFTP mit dem Scanner [Fabian]
   - Prototyp aus 27.3 lokal starten; am Gerät Firmware prüfen, Schlüsselpaar erzeugen, Profil «Archiv Stapel» mit
     Host-Schlüssel anlegen, Testscan mit Testseiten senden (keine echten Belege).
   - Bei Fehlschlag Verfahren schrittweise erweitern (nur im Prototyp) und das Log auswerten.
@@ -65,6 +65,9 @@ zu den Wellen 27 bis 29.
     Schreiben, nötige SFTP-Operationen, Dauer für 50 Blatt; Entscheid E6 endgültig, betroffene Aufgaben anpassen.
   - _Anforderungen: 0.2, 0.3, 0.4, 0.5_
   - _Abhängig von: 27.3_
+  - Erledigt 30.11.2026: Bericht `docs/spikes/09-scanner-sftp.md`. Nötig ist nur `ssh-rsa`; das Gerät schreibt direkt
+    unter dem Endnamen. E6 = SFTP (Fabian). Die Dauer für 50 Blatt und das Abbruchverhalten misst Fabian beim ersten
+    Einsatz (28.6).
 
 - [x] 27.5 Trennblatt-Generator [Backend] [Frontend]
   - `TrennblattService` (ZXing `QRCodeWriter`, PDFBox A4 doppelseitig, eingebettete Schrift), `POST /api/v1/trennblaetter`.
@@ -98,6 +101,8 @@ zu den Wellen 27 bis 29.
     `archiv_sftp_hostkey` und `archiv_sftp_schluessel`.
   - Sicherheitstests mit MINA-Client: Passwort, Keyboard-Interactive, Shell, Exec, Weiterleitung, Löschen, `mkdir`,
     Links, `..`, Lesen fremder Dateien abgelehnt.
+  - Aus Spike 27.4: ältere Verfahren nur `ssh-rsa` (Begründung im README); Host-Schlüssel des Betriebs enthält
+    zusätzlich einen RSA-Schlüssel.
   - _Anforderungen: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 1.10_
   - _Abhängig von: 27.4_
 
@@ -121,6 +126,8 @@ zu den Wellen 27 bis 29.
     lokal, Auftrag `STAPEL_ANALYSE`), Zuordnung Verzeichnis → Mandant aus der Konfiguration, Benachrichtigung bei
     Fehlern.
   - Integrationstest mit dem Dienst aus 28.2 und MINA-Client; zwei Mandanten.
+  - Aus Spike 27.4: Das Gerät schreibt direkt unter dem Endnamen. Nur Dateien übernehmen, deren Schliessen der
+    Dienst ohne Fehler protokolliert hat; abgebrochene Übertragungen gelten als unvollständig.
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
   - _Abhängig von: 28.1, 28.2_
 
@@ -165,7 +172,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 3.9, 5.7, 15.2_
   - _Abhängig von: 28.8_
 
-- [ ] 28.11 Rückfall Scan per E-Mail [Backend]
+- [ ] 28.11 Rückfall Scan per E-Mail [Backend] — **entfällt, E6 = SFTP (Entscheid Fabian 30.11.2026)** (nicht umsetzen)
   - Nur wenn E6 den E-Mail-Eingang wählt oder als zweiten Weg will; sonst im PR von 27.4 als entfallen vermerkt.
   - Spalte `integration_mail.scanner_absender`, `MailErfassen` gibt Anhänge dieser Absender an `StapelEmpfang`.
   - _Anforderungen: 2.10_
