@@ -2,6 +2,7 @@ package ch.urinet.archiv.stapel.adapter.out.pdf;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import ch.urinet.archiv.stapel.application.ScanPdfPort;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -12,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 class ScanPdfPruefungTest {
+    private final ScanPdfPruefung pruefung = new ScanPdfPruefung();
     @TempDir
     Path arbeit;
 
@@ -23,30 +25,30 @@ class ScanPdfPruefungTest {
             pdf.addPage(new PDPage());
             pdf.save(datei.toFile());
         }
-        var geprueft = ScanPdfPruefung.pruefsumme(datei);
+        var geprueft = pruefung.pruefsumme(datei);
         assertThat(geprueft.sha256()).matches("[0-9a-f]{64}");
         assertThat(geprueft.groesse()).isEqualTo(Files.size(datei));
-        assertThat(ScanPdfPruefung.seiten(datei, geprueft.groesse(), 1024 * 1024, arbeit)).isEqualTo(2);
+        assertThat(pruefung.seiten(datei, geprueft.groesse(), 1024 * 1024, arbeit)).isEqualTo(2);
     }
 
     @Test
     void kaputtesPdfUndGrenzenWerdenAbgelehnt() throws Exception {
         Path datei = arbeit.resolve("scan.pdf");
         Files.writeString(datei, "%PDF-kaputt");
-        assertThatExceptionOfType(ScanPdfPruefung.UngueltigesPdf.class)
-                .isThrownBy(() -> ScanPdfPruefung.seiten(datei, Files.size(datei), 1024, arbeit))
-                .extracting(ScanPdfPruefung.UngueltigesPdf::grund).isEqualTo("PDF");
-        assertThatExceptionOfType(ScanPdfPruefung.UngueltigesPdf.class)
-                .isThrownBy(() -> ScanPdfPruefung.seiten(datei, Files.size(datei), 1, arbeit))
-                .extracting(ScanPdfPruefung.UngueltigesPdf::grund).isEqualTo("GROESSE");
+        assertThatExceptionOfType(ScanPdfPort.UngueltigesPdf.class)
+                .isThrownBy(() -> pruefung.seiten(datei, Files.size(datei), 1024, arbeit))
+                .extracting(ScanPdfPort.UngueltigesPdf::grund).isEqualTo("PDF");
+        assertThatExceptionOfType(ScanPdfPort.UngueltigesPdf.class)
+                .isThrownBy(() -> pruefung.seiten(datei, Files.size(datei), 1, arbeit))
+                .extracting(ScanPdfPort.UngueltigesPdf::grund).isEqualTo("GROESSE");
         try (PDDocument pdf = new PDDocument()) {
             for (int i = 0; i < 301; i++) {
                 pdf.addPage(new PDPage());
             }
             pdf.save(datei.toFile());
         }
-        assertThatExceptionOfType(ScanPdfPruefung.UngueltigesPdf.class)
-                .isThrownBy(() -> ScanPdfPruefung.seiten(datei, Files.size(datei), 1024 * 1024, arbeit))
-                .extracting(ScanPdfPruefung.UngueltigesPdf::grund).isEqualTo("SEITENZAHL");
+        assertThatExceptionOfType(ScanPdfPort.UngueltigesPdf.class)
+                .isThrownBy(() -> pruefung.seiten(datei, Files.size(datei), 1024 * 1024, arbeit))
+                .extracting(ScanPdfPort.UngueltigesPdf::grund).isEqualTo("SEITENZAHL");
     }
 }

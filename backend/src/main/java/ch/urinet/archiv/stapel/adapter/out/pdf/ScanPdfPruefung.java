@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.adapter.out.pdf;
 
-import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.stapel.application.ScanPdfPort;
+import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.pdmodel.PDDocument;
@@ -14,23 +15,24 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 
 /** Prüfsumme vor der Dateiprüfung; PDFBox verwendet dateibasierten Zwischenspeicher. */
-public final class ScanPdfPruefung {
+@ApplicationScoped
+public class ScanPdfPruefung implements ScanPdfPort {
     private static final long MAX_SCRATCH = 512L * 1024 * 1024;
     private static final int MAX_SEITEN = 300;
 
-    private ScanPdfPruefung() {
-    }
-
-    public static PruefsummenErgebnis pruefsumme(Path datei) throws IOException {
-        MessageDigest digest = Pruefsumme.sha256();
+    @Override
+    public ScanPdfPort.Pruefsumme pruefsumme(Path datei) throws IOException {
+        MessageDigest digest = ch.urinet.archiv.ablage.domain.Pruefsumme.sha256();
         long groesse;
-        try (InputStream eingabe = new DigestInputStream(Files.newInputStream(datei), digest)) {
+        try (InputStream eingabe = new DigestInputStream(Files.newInputStream(datei,
+                java.nio.file.LinkOption.NOFOLLOW_LINKS), digest)) {
             groesse = eingabe.transferTo(OutputStream.nullOutputStream());
         }
-        return new PruefsummenErgebnis(Pruefsumme.hex(digest), groesse);
+        return new ScanPdfPort.Pruefsumme(ch.urinet.archiv.ablage.domain.Pruefsumme.hex(digest), groesse);
     }
 
-    public static int seiten(Path datei, long groesse, long maxGroesse, Path arbeit) throws IOException {
+    @Override
+    public int seiten(Path datei, long groesse, long maxGroesse, Path arbeit) throws IOException {
         if (maxGroesse < 1 || groesse < 1 || groesse > maxGroesse) {
             throw new UngueltigesPdf("GROESSE");
         }
@@ -53,24 +55,4 @@ public final class ScanPdfPruefung {
         }
     }
 
-    public record PruefsummenErgebnis(String sha256, long groesse) {
-    }
-
-    public static final class UngueltigesPdf extends IOException {
-        private final String grund;
-
-        UngueltigesPdf(String grund) {
-            super(grund);
-            this.grund = grund;
-        }
-
-        UngueltigesPdf(String grund, IOException ursache) {
-            super(grund, ursache);
-            this.grund = grund;
-        }
-
-        public String grund() {
-            return grund;
-        }
-    }
 }

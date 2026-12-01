@@ -1,0 +1,160 @@
+package ch.urinet.archiv.stapel.application;
+
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
+import ch.urinet.archiv.ablage.domain.StapelSchluessel;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.adapter.out.pdf.ScanPdfPruefung;
+import ch.urinet.archiv.verarbeitung.application.DokumentArchivierungSperre;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class StapelEmpfangTest {
+    private static final MandantCode MANDANT = new MandantCode("urinet");
+    @TempDir
+    Path wurzel;
+    private final ScanPdfPruefung pruefung = new ScanPdfPruefung();
+    private final Speicher speichern = new Speicher();
+    private final List<String> schritte = new ArrayList<>();
+    private boolean ablageFehler;
+
+    @Test
+    void protokolliertVorAblageUndLoeschtErstNachFesthalten() throws Exception {
+        Path datei = pdf();
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.GLAS, datei, attribute(datei));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "anlegen");
+        assertThat(Files.exists(datei)).isFalse();
+        assertThat(speichern.profil).isEqualTo(ScanProfil.GLAS);
+        assertThat(speichern.seiten).isEqualTo(1);
+    }
+
+    @Test
+    void dubletteWirdProtokolliertUndNichtNochmalsAbgelegt() throws Exception {
+        Path datei = pdf();
+        speichern.vorhanden = true;
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "dublette");
+        assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Test
+    void ungueltigesPdfWirdMitAlarmInFehlerverzeichnisVerschoben() throws Exception {
+        Path datei = eingang("kaputt.pdf");
+        Files.writeString(datei, "%PDF-kaputt");
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.EINZELN, datei, attribute(datei));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "fehler");
+        assertThat(speichern.grund).isEqualTo("PDF");
+        assertThat(Files.exists(datei)).isFalse();
+        try (var dateien = Files.list(datei.getParent().getParent().resolve("fehler"))) {
+            assertThat(dateien.map(p -> p.getFileName().toString()).toList())
+                    .hasSize(2).noneMatch(n -> n.contains("kaputt"));
+        }
+    }
+
+    @Test
+    void beiAblagefehlerBleibtDieQuelldateiErhalten() throws Exception {
+        Path datei = pdf();
+        ablageFehler = true;
+        assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(Files.exists(datei)).isTrue();
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage");
+    }
+
+    @Test
+    void nachAenderungSeitBeobachtungKeineUebernahme() throws Exception {
+        Path datei = pdf();
+        BasicFileAttributes alt = attribute(datei);
+        Files.writeString(datei, "neuer Inhalt");
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, alt);
+        assertThat(schritte).isEmpty();
+        assertThat(Files.exists(datei)).isTrue();
+    }
+
+    private StapelEmpfang empfang(long max) {
+        AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {
+                    if (!methode.getName().equals("ablegenStapelEingang")) {
+                        throw new UnsupportedOperationException(methode.getName());
+                    }
+                    schritte.add("ablage");
+                    if (ablageFehler) {
+                        throw new IllegalStateException("Ablagefehler");
+                    }
+                    UUID id = (UUID) args[1];
+                    var summe = pruefung.pruefsumme((Path) args[2]);
+                    return new AbgelegteDatei(StapelSchluessel.eingang(id), "version", summe.sha256(),
+                            summe.groesse(), Optional.empty());
+                });
+        DokumentArchivierungSperre sperre = (mandant, id) -> () -> { };
+        return new StapelEmpfang(pruefung, speichern, ablage, sperre, wurzel.resolve("arbeit").toString(), max);
+    }
+
+    private Path pdf() throws Exception {
+        Path datei = eingang("synthetisch.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(datei.toFile());
+        }
+        return datei;
+    }
+
+    private Path eingang(String name) throws Exception {
+        return Files.createDirectories(wurzel.resolve("scan-urinet/stapel")).resolve(name);
+    }
+
+    private static BasicFileAttributes attribute(Path datei) throws Exception {
+        return Files.readAttributes(datei, BasicFileAttributes.class);
+    }
+
+    private class Speicher implements StapelEmpfangSpeicher {
+        boolean vorhanden;
+        String grund;
+        ScanProfil profil;
+        int seiten;
+
+        @Override
+        public void empfangen(UUID id, String sha256) {
+            schritte.add("empfangen");
+        }
+
+        @Override
+        public boolean vorhanden(String sha256) {
+            schritte.add("vorhanden");
+            return vorhanden;
+        }
+
+        @Override
+        public void dublette(UUID id, String sha256) {
+            schritte.add("dublette");
+        }
+
+        @Override
+        public void anlegen(MandantCode mandant, UUID id, ScanProfil profil, String sha256, int seiten,
+                            AbgelegteDatei datei) {
+            schritte.add("anlegen");
+            this.profil = profil;
+            this.seiten = seiten;
+        }
+
+        @Override
+        public void fehler(UUID id, String grund) {
+            schritte.add("fehler");
+            this.grund = grund;
+        }
+    }
+}

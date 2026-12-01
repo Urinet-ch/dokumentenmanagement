@@ -33,6 +33,9 @@ public final class ScanDateien {
 
     public void abrufen(Instant jetzt, Empfang empfang) throws IOException {
         Set<Path> gesehen = new HashSet<>();
+        if (!verzeichnisse.isEmpty() && !Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Scan-Wurzel fehlt oder ist ein Link");
+        }
         for (var zuordnung : verzeichnisse.entrySet()) {
             Path benutzer = wurzel.resolve(zuordnung.getKey());
             if (!Files.isDirectory(benutzer, LinkOption.NOFOLLOW_LINKS)) {
