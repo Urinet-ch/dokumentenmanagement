@@ -55,6 +55,7 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
   protected readonly vorschauUrl = signal<string | null>(null);
   protected readonly vorschauSeite = signal(1);
   protected readonly aktionLaeuft = signal(false);
+  protected readonly aktionGesendetFuerId = signal<string | null>(null);
   protected readonly meldung = signal('');
   protected readonly fehlerAktion = signal<string | null>(null);
   protected readonly darfBearbeiten = computed(() => this.anmeldung.darf('A26'));
@@ -62,9 +63,14 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
   protected readonly dokumente = computed(() => this.protokoll()?.dokumente ?? []);
   private vorschauAnfrage = 0;
   private protokollAnfrage = 0;
+  private aktionAnfrage = 0;
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['id'] && !changes['id'].firstChange) {
+      this.aktionAnfrage++;
+      this.aktionLaeuft.set(false);
+      this.meldung.set('');
+      this.fehlerAktion.set(null);
       this.laden();
     }
   }
@@ -76,6 +82,7 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
   ngOnDestroy(): void {
     this.protokollAnfrage++;
     this.vorschauAnfrage++;
+    this.aktionAnfrage++;
     this.vorschauZuruecksetzen();
   }
 
@@ -145,9 +152,22 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
       });
   }
 
+  protected vorschauNavigationMoeglich(richtung: number): boolean {
+    const status = this.vorschauStatus();
+    const nummer = this.vorschauSeite() + richtung;
+    return (status === 'ok' || status === 'fehler') && nummer >= 1 && nummer <= this.seiten().length;
+  }
+
+  protected vorschauNavigieren(richtung: number): void {
+    if (this.vorschauNavigationMoeglich(richtung)) {
+      this.vorschauLaden(this.vorschauSeite() + richtung);
+    }
+  }
+
   protected aktionAusfuehren(aktion: 'neu-analysieren' | 'als-ein-dokument'): void {
     const id = this.id();
-    if (!id) return;
+    if (!id || this.aktionGesendetFuerId() === id) return;
+    const anfrageNr = ++this.aktionAnfrage;
     this.aktionLaeuft.set(true);
     this.fehlerAktion.set(null);
     const anfrage =
@@ -156,10 +176,13 @@ export class Stapel implements OnChanges, OnDestroy, OnInit {
         : this.api.apiV1StapelIdAlsEinDokumentPost(id);
     anfrage.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
+        if (anfrageNr !== this.aktionAnfrage || id !== this.id()) return;
         this.meldung.set(this.texte.aktionGesendet);
+        this.aktionGesendetFuerId.set(id);
         this.aktionLaeuft.set(false);
       },
       error: (fehler: unknown) => {
+        if (anfrageNr !== this.aktionAnfrage || id !== this.id()) return;
         this.fehlerAktion.set(
           fehler instanceof HttpErrorResponse && fehler.status === 409
             ? this.texte.statusKonflikt

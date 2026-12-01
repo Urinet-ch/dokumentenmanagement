@@ -95,8 +95,8 @@ zu den Wellen 27 bis 29.
   - 5.1 und 5.2 sind im Rundlauf 28.5/28.8 mit den vollständigen Protokollfeldern und Dokumentverweisen geprüft.
   - _Anforderungen: 5.1, 5.2, 10.6_
 
-- [ ] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
-  - Umsetzung Dienst in #830; 1.1 und 1.10 bleiben bis 28.3/28.4 Teilnachweise.
+- [x] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
+  - Umsetzung Dienst in #830; Teilnachweise 1.1/1.10 mit 28.4.
   - Ausbau des Prototyps nach dem Spike: Rechte nach 1.4 im Accessor, Sperre je Quelladresse, Sitzungs- und
     Grössengrenzen, ältere Verfahren nur nach Spike-Liste mit Begründung im README des Moduls, Secret-Dateien
     `archiv_sftp_hostkey` und `archiv_sftp_schluessel`.
@@ -104,7 +104,7 @@ zu den Wellen 27 bis 29.
     Links, `..`, Lesen fremder Dateien abgelehnt.
   - Aus Spike 27.4: ältere Verfahren nur `ssh-rsa` (Begründung im README); Host-Schlüssel des Betriebs enthält
     zusätzlich einen RSA-Schlüssel.
-  - _Anforderungen: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 1.10_
+  - _Anforderungen: 1.2, 1.3, 1.4, 1.5, 1.7_
   - _Abhängig von: 27.4_
 
 - [x] 28.3 Compose, Härtung und Budget [Infra] (PR #836)
@@ -123,7 +123,7 @@ zu den Wellen 27 bis 29.
   - #847 und den Zusatzpatch `docs/betrieb/sftp-deploy-workflow-cidrs.diff` übernehmen; Deploy nur über den Workflow.
   - Scanner-Profil mit Host, Betriebsport und geprüftem Host-Fingerabdruck einrichten; erlaubte und nicht erlaubte
     Quelle prüfen.
-  - _Anforderungen: 1.6_
+  - _Anforderungen: 1.1, 1.6, 1.10_
   - _Abhängig von: 28.3_
 
 - [x] 28.5 Scan-Eingang im Worker [Backend]
@@ -282,7 +282,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 12.2_
   - _Abhängig von: 29.8_
 
-- [ ] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend]
+- [x] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend] – umgesetzt in #842, inhaltlich freigegeben durch Fabian (Merge 01.12.2026).
   - Abschnitte Scanprofile, Trennblätter, Stapelprotokoll und Seitenbilanz, Leerseiten, fachliche Dubletten, Papier,
     verworfene Seiten im Stapel-Original (E13); Anhang zum Scan-Eingang; Längengrenze nach Spec 01, 16.6.
   - _Anforderungen: 14.1, 14.2, 14.3_

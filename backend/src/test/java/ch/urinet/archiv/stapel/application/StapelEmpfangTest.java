@@ -31,6 +31,7 @@ class StapelEmpfangTest {
     private final Speicher speichern = new Speicher();
     private final List<String> schritte = new ArrayList<>();
     private boolean ablageFehler;
+    private Runnable beimSperren;
 
     @Test
     void protokolliertVorAblageUndLoeschtErstNachFesthalten() throws Exception {
@@ -162,6 +163,49 @@ class StapelEmpfangTest {
         assertThat(Files.exists(datei)).isTrue();
     }
 
+    @Test
+    void wiederaufnahmeIgnoriertBereitsVonAnderemWorkerVerarbeiteteDatei() throws Exception {
+        Path datei = privateDatei();
+        BasicFileAttributes beobachtet = attribute(datei);
+        speichern.vorhanden = true;
+        beimSperren = () -> {
+            try {
+                Files.delete(datei);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, beobachtet);
+
+        assertThat(schritte).isEmpty();
+        assertThat(datei).doesNotExist();
+    }
+
+    @Test
+    void wiederaufnahmeIgnoriertNachDerBeobachtungErsetzteDatei() throws Exception {
+        Path datei = privateDatei();
+        BasicFileAttributes beobachtet = attribute(datei);
+        beimSperren = () -> {
+            try {
+                Files.writeString(datei, "neuer synthetischer Inhalt");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, beobachtet);
+
+        assertThat(schritte).isEmpty();
+        assertThat(datei).hasContent("neuer synthetischer Inhalt");
+    }
+
+    private Path privateDatei() throws Exception {
+        Path datei = pdf();
+        Path privat = Files.createDirectories(wurzel.resolve(".worker/urinet/stapel")).resolve("claim.pdf");
+        return Files.move(datei, privat);
+    }
+
     private StapelEmpfang empfang(long max) {
         return empfang(pruefung, max);
     }
@@ -182,7 +226,12 @@ class StapelEmpfangTest {
                     return new AbgelegteDatei(StapelSchluessel.eingang(id), "version", summe.sha256(),
                             summe.groesse(), Optional.empty());
                 });
-        DokumentArchivierungSperre sperre = (mandant, id) -> () -> { };
+        DokumentArchivierungSperre sperre = (mandant, id) -> {
+            if (beimSperren != null) {
+                beimSperren.run();
+            }
+            return () -> { };
+        };
         return new StapelEmpfang(scanPruefung, speichern, ablage, sperre, wurzel.resolve("arbeit").toString(), max);
     }
 

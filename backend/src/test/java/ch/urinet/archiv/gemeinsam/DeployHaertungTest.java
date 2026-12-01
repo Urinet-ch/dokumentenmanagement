@@ -114,6 +114,8 @@ class DeployHaertungTest {
                 .containsEntry("ARCHIV_STUFE", "P");
         assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
         assertThat(netze).containsKey("ausgang");
+        assertThat(karte(karte(netze.get("ausgang")).get("driver_opts")))
+                .containsEntry("com.docker.network.bridge.name", "br-archiv-probe");
         assertThat(restore.get("networks")).isEqualTo(List.of("intern", "ausgang"));
         assertThat(api.get("networks")).isEqualTo(List.of("intern"));
         assertThat(restore.get("ports")).isNull();

@@ -422,7 +422,9 @@ services:
 networks:
   intern:
     internal: true
-  ausgang: {}
+  ausgang:
+    driver_opts:
+      com.docker.network.bridge.name: br-archiv-probe
 
 volumes:
   daten:

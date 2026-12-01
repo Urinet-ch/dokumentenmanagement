@@ -175,6 +175,11 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   wird einmal ein Alarm vorgemerkt. Eine geänderte Datei setzt den Versuchszähler zurück, erfolgreiche Verarbeitung
   entfernt ihn. `STAPEL_EMPFANGEN` wird mit einer transaktionalen Sperre je Stapel nur einmal protokolliert.
 - Beim Start meldet `WARN`, wenn unter der Eingangs-Wurzel `scan-*`-Verzeichnisse ohne Zuordnung liegen.
+- Folge aus dem Review von 28.5: Auch fehlgeschlagene Übernahmen nach dem Beanspruchen und private Claims ohne
+  Mandantenzuordnung werden mit `WARN` gemeldet, ohne Dateinamen oder Inhalte. Bei der Wiederaufnahme prüft der
+  Worker nach Erwerb der Stapelsperre erneut die beobachteten Dateiattribute, bevor er den Empfang protokolliert.
+  Ein partieller Ausdrucksindex auf `zugriff_protokoll` für `STAPEL_EMPFANGEN` beschleunigt die Idempotenzprüfung;
+  ein `EXPLAIN`-Test belegt die Nutzbarkeit in beiden Mandanten.
 - Wegen der eindeutigen Prüfsumme in `stapel` zählen auch verworfene Stapel mit gelöschtem Original als Dublette.
   Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Nach erfolgreicher Seitenanalyse
   werden `ANALYSIERT`, die Seiten und der Auftrag `STAPEL_TRENNEN` in derselben Transaktion gespeichert.
@@ -351,7 +356,7 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
   Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
   abgeschlossenen Stapel wird bei jedem Auftreten mit Stapel-ID als `ERROR` protokolliert; die Dokumentänderung läuft
-  weiter, sofern der Alarmanspruch gespeichert werden kann.
+  weiter, sofern der Alarmanspruch gespeichert werden kann. Scheitert das Speichern des Alarmanspruchs, wird die Ausnahme nach aussen weitergereicht, die Dokumentänderung zurückgerollt und kein Alarm versandt.
   Schlüssel und Versions-ID stammen aus `stapel`;
   `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
   Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
