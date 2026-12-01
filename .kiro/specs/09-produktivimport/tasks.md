@@ -278,7 +278,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 12.2_
   - _Abhängig von: 29.8_
 
-- [ ] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend]
+- [x] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend] – umgesetzt in #842, inhaltlich freigegeben durch Fabian (Merge 01.12.2026).
   - Abschnitte Scanprofile, Trennblätter, Stapelprotokoll und Seitenbilanz, Leerseiten, fachliche Dubletten, Papier,
     verworfene Seiten im Stapel-Original (E13); Anhang zum Scan-Eingang; Längengrenze nach Spec 01, 16.6.
   - _Anforderungen: 14.1, 14.2, 14.3_
