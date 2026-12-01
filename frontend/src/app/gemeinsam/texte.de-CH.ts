@@ -2561,7 +2561,8 @@ export const TEXTE = {
     neuAnalysieren: 'Neu analysieren',
     alsEinDokument: 'Als ein Dokument übernehmen',
     aktionGesendet: 'Der Auftrag wurde eingereiht.',
-    statusKonflikt: 'Der Stapel ist nicht mehr angehalten. Laden Sie das Protokoll neu.',
+    statusKonflikt:
+      'Der Stapel ist nicht angehalten oder für ihn läuft bereits ein Auftrag. Laden Sie das Protokoll neu.',
     vorschauLaden: 'Vorschau wird geladen …',
     vorschauFehler: 'Die Seitenvorschau konnte nicht geladen werden.',
     vorherigeSeite: 'Vorherige Seite',

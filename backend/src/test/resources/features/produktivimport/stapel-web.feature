@@ -28,6 +28,10 @@ Funktionalität: Stapel-Web-App
     Und Web-Stapel für beide Testmandanten liegen vor
     Und das Original des urinet Stapels ist für die Vorschau hinterlegt
     Und der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
+    Wenn «mitarbeiter-urinet» die Stapel des Mandanten abruft
+    Dann antwortet das Archiv mit HTTP 403
+    Und ist eine Verweigerung «A25» für «mitarbeiter-urinet» im Zugriffsprotokoll vermerkt
+    Angenommen der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
     Wenn «mitarbeiter-urinet» das Protokoll des eigenen Stapels abruft
     Dann antwortet das Archiv mit HTTP 403
     Und ist eine Verweigerung «A25» für «mitarbeiter-urinet» im Zugriffsprotokoll vermerkt
@@ -50,8 +54,10 @@ Funktionalität: Stapel-Web-App
     Und Web-Stapel für beide Testmandanten liegen vor
     Wenn «inhaber-urinet» den Stapel neu analysiert
     Dann antwortet das Archiv mit HTTP 202
+    Angenommen der Stand der Stapel-Zugriffsprotokolle von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den Stapel als ein Dokument übernimmt
     Dann antwortet das Archiv mit HTTP 403
+    Und ist eine Verweigerung «A26» für «treuhaender-urinet» im Zugriffsprotokoll vermerkt
     Wenn «geschaeftsstelle-vhf-gsk» den Stapel als ein Dokument übernimmt
     Dann antwortet das Archiv mit HTTP 202
 
