@@ -42,6 +42,8 @@ export const ProtokollAktion = {
     ChatBewertungExport: 'CHAT_BEWERTUNG_EXPORT',
     WissenFreigeschaltet: 'WISSEN_FREIGESCHALTET',
     WissenAbgeschaltet: 'WISSEN_ABGESCHALTET',
+    StapelEmpfangen: 'STAPEL_EMPFANGEN',
+    StapelDublette: 'STAPEL_DUBLETTE',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];
 
