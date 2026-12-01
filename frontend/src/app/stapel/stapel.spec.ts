@@ -89,20 +89,40 @@ describe('Stapel', () => {
     expect(element.querySelector('.dokumente')?.textContent).toContain('dokument-2');
   });
 
-  it('behält den Tastaturfokus auf der deaktivierten Vorschau-Navigation während des Ladens', async () => {
+  it('erlaubt das Überspringen einer fehlerhaften Vorschauseite', async () => {
     await detailLaden();
-    const naechsteSeite = element.querySelector<HTMLButtonElement>(
-      '.seitensteuerung button:last-child',
-    )!;
-    naechsteSeite.focus();
-    naechsteSeite.click();
+    element.querySelector<HTMLButtonElement>('.seitensteuerung button:last-child')!.click();
+    http
+      .expectOne('/api/v1/stapel/stapel-1/seiten/2/vorschau')
+      .error(new ProgressEvent('error'));
+    await fixture.whenStable();
     fixture.detectChanges();
 
-    const anfrage = http.expectOne('/api/v1/stapel/stapel-1/seiten/2/vorschau');
-    expect(naechsteSeite.disabled).toBe(true);
-    expect(document.activeElement).toBe(naechsteSeite);
-    anfrage.flush(new Blob(['zweites Bild']));
+    const vorherigeSeite = element.querySelector<HTMLButtonElement>(
+      '.seitensteuerung button:first-child',
+    )!;
+    expect(vorherigeSeite.getAttribute('aria-disabled')).toBe('false');
+    vorherigeSeite.click();
+    http.expectOne('/api/v1/stapel/stapel-1/seiten/1/vorschau').flush(new Blob(['erste Seite']));
     await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=seitenvorschau]')?.getAttribute('alt')).toBe(
+      'Vorschau von Seite 1',
+    );
+  });
+
+  it('behält den Tastaturfokus auf aria-deaktivierter Vorschau-Navigation', async () => {
+    await detailLaden();
+    const vorherigeSeite = element.querySelector<HTMLButtonElement>(
+      '.seitensteuerung button:first-child',
+    )!;
+    expect(vorherigeSeite.getAttribute('aria-disabled')).toBe('true');
+    expect(vorherigeSeite.disabled).toBe(false);
+    vorherigeSeite.focus();
+    vorherigeSeite.click();
+    http.expectNone('/api/v1/stapel/stapel-1/seiten/0/vorschau');
+    expect(document.activeElement).toBe(vorherigeSeite);
   });
 
   it('stellt die A26-Aktionen dem Inhaber für angehaltene Stapel bereit', async () => {
@@ -119,5 +139,35 @@ describe('Stapel', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(element.querySelector('[role=status]')?.textContent).toContain('Auftrag');
+    expect(aktion.disabled).toBe(true);
+  });
+
+  it('verwirft eine verspätete Aktionsantwort nach einem Stapel-ID-Wechsel', async () => {
+    rolle = 'inhaber';
+    await detailLaden();
+    element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')!.click();
+    const aktion = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/stapel/stapel-1/als-ein-dokument',
+    });
+
+    fixture.componentRef.setInput('id', 'stapel-2');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/stapel').flush([]);
+    http.expectOne('/api/v1/stapel/stapel-2').flush({
+      stapel: { id: 'stapel-2', status: 'ANGEHALTEN', seiten: 1, dokumente: 1 },
+      seiten: [{ nummer: 1, typ: 'INHALT', knappLeer: false }],
+      meldungen: [],
+      dokumente: [{ id: 'dokument-2', von: 1, bis: 1 }],
+    });
+    http.expectOne('/api/v1/stapel/stapel-2/seiten/1/vorschau').flush(new Blob(['neues Bild']));
+    aktion.flush(null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role=status]')?.textContent).toBe('');
+    expect(element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')?.disabled).toBe(
+      false,
+    );
   });
 });
