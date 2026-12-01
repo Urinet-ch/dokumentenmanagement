@@ -120,7 +120,7 @@ zu den Wellen 27 bis 29.
     `<heim-adresse>` beschränken, Netz `web-archiv` und Traefik-Eingang prüfen.
   - GitHub-Variable `ARCHIV_SFTP_ALLOWED_CIDRS` mit den erlaubten Quellbereichen setzen; die Proxy-Netze für
     `web-archiv` prüfen. GitHub-Secrets für Host-Schlüssel und autorisierte Schlüssel anlegen.
-  - #847 und den Zusatzpatch `docs/betrieb/sftp-deploy-workflow-cidrs.diff` übernehmen; Deploy nur über den Workflow.
+  - #847 gemergt (01.12.2026); Zusatzpatch `docs/betrieb/sftp-deploy-workflow-cidrs.diff` noch übernehmen; Deploy nur über den Workflow.
   - Scanner-Profil mit Host, Betriebsport und geprüftem Host-Fingerabdruck einrichten; erlaubte und nicht erlaubte
     Quelle prüfen.
   - _Anforderungen: 1.1, 1.6, 1.10_

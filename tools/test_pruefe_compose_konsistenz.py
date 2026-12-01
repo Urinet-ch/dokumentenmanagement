@@ -166,7 +166,7 @@ class ComposePruefungTest(unittest.TestCase):
     def test_workflow_patch_uebergibt_cidrs_und_schuetzt_env(self):
         root = pruefung.REPO
         workflow = Path(".github/workflows/infomaniak-deploy.yml")
-        patchdatei = root / "docs/betrieb/sftp-deploy-workflow.diff"
+        patchdatei = root / "docs/betrieb/sftp-deploy-workflow-cidrs.diff"
         with tempfile.TemporaryDirectory() as temp:
             ordner = Path(temp)
             ziel = ordner / workflow
