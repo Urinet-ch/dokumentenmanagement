@@ -4,8 +4,8 @@ Eingang für den Netzwerkscanner nach Spec 09, design.md Abschnitt 1 und
 ohne Quarkus, ohne Root, ohne Shell. Der Scanner legt über SFTP ein PDF ab; alles Weitere (Trennen, OCR, Erfassung)
 macht später der Worker des Archivs (Spec 09, Welle 28).
 
-Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Die Compose- und Workflow-Einbindung folgen getrennt mit
-den Aufgaben 28.3 und 28.4.
+Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Compose bindet ihn mit Aufgabe 28.3 als `sftp` ein; der
+Deploy-Workflow und der TCP-Eingang von Traefik folgen als separate Schritte in Aufgabe 28.4.
 
 ## Funktionen
 - Anmeldung nur mit öffentlichem Schlüssel; Passwort, Keyboard-Interactive, GSS und Host-basierte Anmeldung sind aus
