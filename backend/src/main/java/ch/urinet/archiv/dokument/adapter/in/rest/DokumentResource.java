@@ -316,7 +316,10 @@ public class DokumentResource {
                     + "fehlende Pflicht-Werte zählen erst bei der Bestätigung. Bestätigt: wie beim Ändern")
                     List<String> klassifikationenUngueltig,
             @Schema(nullable = true, description = "Sichtbare Wissensseiten mit diesem Dokument als Quelle; "
-                    + "nur beim Einzelabruf") List<WissensseitenVerweisDto> wissensseiten) {
+                    + "nur beim Einzelabruf") List<WissensseitenVerweisDto> wissensseiten,
+            @Schema(nullable = true, description = "Stapel-Original, aus dem das Dokument stammt") UUID stapelId,
+            @Schema(nullable = true, description = "Erste Seite im Stapel-Original") Integer stapelVon,
+            @Schema(nullable = true, description = "Letzte Seite im Stapel-Original") Integer stapelBis) {
     }
 
     @Schema(name = "DokumentWissensseitenVerweis")
@@ -722,7 +725,7 @@ public class DokumentResource {
                 d.partnerId(), d.partnerName(), vorschlag, unsicher, d.projekt(), d.personBenutzer(), d.dateiname(),
                 FinanzDto.aus(d.finanz()), VertragDto.aus(d.vertrag()),
                 fassungen.stream().map(VersionDto::aus).toList(), klassifikationen, klassifikationenUngueltig,
-                wissensseiten);
+                wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis());
     }
 
     static Map<String, List<String>> klassifikationen(Map<String, List<String>> eingabe) {

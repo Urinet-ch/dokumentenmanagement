@@ -173,11 +173,12 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 5.3, 5.4, 5.5, 5.6, 5.8_
   - _Abhängig von: 28.8_
 
-- [ ] 28.10 Stapel in der Web-App [Backend] [Frontend]
+- [x] 28.10 Stapel in der Web-App [Backend] [Frontend]
   - `StapelResource` nach design.md (A25, A26); Seite «Stapel» mit Liste, Protokoll, Seitenvorschau, Aktionen «neu
     analysieren» und «als ein Dokument übernehmen»; Hinweis auf angehaltene Stapel im Eingangskorb; im Dokument
     Link «aus Stapel …, Seiten x bis y» nur mit A25. Anleitung und Hilfe-Katalog nachgeführt.
   - Das Stapelprotokoll zeigt die Seiten mit «knapp leer» an (Entscheid Fabian, 30.11.2026).
+  - Umsetzung: PR #833.
   - _Anforderungen: 3.9, 5.7, 15.2_
   - _Abhängig von: 28.8_
 

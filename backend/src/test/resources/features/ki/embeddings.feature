@@ -152,8 +152,15 @@ Funktionalität: Abschnitte und Embeddings archivierter Dokumente
       | grund | Titel präzisiert       |
     Dann meldet das Archiv Status 200
     Und ist für das Dokument «Q» ein Auftrag «EMBEDDING» eingereiht
+    Und für das Dokument «Q» läuft bereits ein synthetischer Auftrag «EMBEDDING»
+    Wenn «inhaber-urinet» das Dokument «Q» so ändert:
+      | titel | Quittung Werkstatt Uri 2 |
+      | grund | Laufender Auftrag       |
+    Dann meldet das Archiv Status 200
+    Und ist für das Dokument «Q» ein Auftrag «EMBEDDING» eingereiht
+    Und läuft der bestehende Embedding-Auftrag für «Q» weiter
     Wenn der Worker die Archivierung ausführt
-    Dann beginnt jeder Abschnitt des archivierten Dokuments «Q» mit dem Titel "Quittung Werkstatt Uri" und endet seine Kopfzeile mit dem Partner "Probe-Garage"
+    Dann beginnt jeder Abschnitt des archivierten Dokuments «Q» mit dem Titel "Quittung Werkstatt Uri 2" und endet seine Kopfzeile mit dem Partner "Probe-Garage"
     Und hat das archivierte Dokument «Q» Abschnitte mit Embedding
     Wenn «inhaber-urinet» das Dokument «Q» so ändert:
       | tags  | Werkstatt   |

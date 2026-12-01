@@ -60,5 +60,13 @@ public class PanacheSeitenAnalyseSpeicher implements SeitenAnalyseSpeicher {
                     .setParameter("knappLeer", seite.knappLeer())
                     .executeUpdate();
         }
+        int aktualisiert = em.createNativeQuery("""
+                update stapel set status = 'ANALYSIERT', seiten = :seiten, inhalt = null, trenn = null,
+                    ordner = null, leer = null, dokumente = null, bilanz_ok = null
+                where id = :id and status in ('EMPFANGEN', 'ANGEHALTEN')
+                """).setParameter("seiten", geprueft.size()).setParameter("id", stapel).executeUpdate();
+        if (aktualisiert != 1) {
+            throw new IllegalStateException("Stapel kann nicht als analysiert gespeichert werden");
+        }
     }
 }

@@ -237,6 +237,6 @@ public class PanacheDokumentRepository implements DokumentRepository {
                 f == null ? null : new DokumentFinanz(f.belegnummer, f.richtung, f.betrag, f.waehrung, f.faelligkeit,
                         f.qrReferenz, f.konto),
                 v == null ? null : new DokumentVertrag(v.gueltigAb, v.gueltigBis, v.kuendigungsfrist,
-                        v.naechsteFrist));
+                        v.naechsteFrist), e.stapelId, e.stapelVon, e.stapelBis);
     }
 }
