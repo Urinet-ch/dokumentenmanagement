@@ -70,25 +70,6 @@ def probemodell():
     }
 
 
-def probemodell():
-    return {
-        "services": {
-            "api": {"networks": {"intern": {}}},
-            "db": {"networks": {"intern": {}}},
-            "kc": {"networks": {"intern": {}}},
-            "restore": {
-                "networks": {"intern": {}, "ausgang": {}},
-                "secrets": [
-                    {"source": "archiv_db_app"},
-                    {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
-                    {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
-                ],
-            },
-        },
-        "networks": {"intern": {"internal": True}, "ausgang": {}},
-    }
-
-
 class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
