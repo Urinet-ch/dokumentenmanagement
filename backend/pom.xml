@@ -78,7 +78,7 @@
             <dependency>
                 <groupId>io.cucumber</groupId>
                 <artifactId>query</artifactId>
-                <version>14.7.0</version>
+                <version>16.4.0</version>
             </dependency>
             <!-- Sicherheitsfix GHSA-xxph-c9ww-hj94 (Guava < 33.7.2); Guava kommt nur im Test-Scope (quarkus-junit).
                  Entfernen, sobald die Quarkus-BOM Guava >= 33.7.2 verwaltet, sonst pinnt dieser Eintrag abwärts. -->
