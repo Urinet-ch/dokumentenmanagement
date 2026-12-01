@@ -138,9 +138,10 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   `ScanEingangVersionTest` hält `sshd.version` in beiden Maven-Projekten gleich. Die Unit-Tests des Moduls laufen in der
   CI erst mit dem Patch `docs/betrieb/sftp-ci-dependabot.diff` (Schritt im Job «Build» und Einträge für Dependabot,
   Maven und Docker); Workflows ändert nur Fabian.
-- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Lokal mit
-  `--read-only`, `--cap-drop ALL`, `--memory 96m`, `--cpus 0.1` gestartet: nach Anmeldung und Upload rund 56 MiB belegt
-  (Richtwert, Messung mit Compose in 28.3). Healthcheck, Compose und Deploy folgen in 28.2 bis 28.4.
+- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Der bereits
+  dokumentierte Richtwert von rund 56 MiB nach Anmeldung und Upload gilt nicht als Nachweis für die Compose-Volume-
+  Auslegung, da der Docker-Smoke-Test in Aufgabe 28.3 nicht ausführbar war. Healthcheck und Compose kommen in 28.3,
+  Workflow und Weg nach aussen in 28.4.
 
 #### Umsetzung (Aufgabe 28.3)
 - `deploy/infomaniak/compose.yml` bindet das Image `archiv:sftp-current` mit `read_only`, `cap_drop: ALL`,
