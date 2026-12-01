@@ -196,6 +196,74 @@ class SicherungKommandoDbTest {
         }
     }
 
+    /** Spec 09, Aufgabe 28.9: Stapel-Originale unter archiv/ und eingang/stapel/ zeigen danach auf die neuen Versionen. */
+    @Test
+    void aktualisiertNachRestoreAuchStapelOriginale() throws Exception {
+        vorhanden(AKTIV);
+        UUID archiviert = UUID.randomUUID();
+        UUID offen = UUID.randomUUID();
+        String archivSchluessel = "archiv/2026/stapel/" + archiviert + ".pdf";
+        String eingangArchiviert = "eingang/stapel/" + archiviert + ".pdf";
+        String eingangOffen = "eingang/stapel/" + offen + ".pdf";
+        MandantCode mandant = new MandantCode(AKTIV);
+        try {
+            stapel(archiviert, "ABGESCHLOSSEN", eingangArchiviert, "quelle-eingang-" + archiviert, archivSchluessel,
+                    "quelle-archiv-" + archiviert);
+            stapel(offen, "GETRENNT", eingangOffen, "quelle-eingang-" + offen, null, null);
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> {
+                    wiederherstellungsReferenz.versionErsetzt(mandant, archivSchluessel, "quelle-archiv-" + archiviert,
+                            "ziel-archiv-" + archiviert);
+                    wiederherstellungsReferenz.versionErsetzt(mandant, eingangOffen, "quelle-eingang-" + offen,
+                            "ziel-eingang-" + offen);
+                    // eine andere alte Version unter demselben Schlüssel ändert nichts
+                    wiederherstellungsReferenz.versionErsetzt(mandant, archivSchluessel, "fremd", "ziel-fremd");
+                }).get();
+            }
+
+            assertThat(stapelSpalte(archiviert, "archiv_version")).isEqualTo("ziel-archiv-" + archiviert);
+            assertThat(stapelSpalte(archiviert, "s3_version")).isEqualTo("quelle-eingang-" + archiviert);
+            assertThat(stapelSpalte(offen, "s3_version")).isEqualTo("ziel-eingang-" + offen);
+            assertThat(stapelSpalte(offen, "archiv_version")).isNull();
+        } finally {
+            try (Connection v = datenbank.get().getConnection();
+                 PreparedStatement p = v.prepareStatement("delete from m_urinet.stapel where id = any (?)")) {
+                p.setArray(1, v.createArrayOf("uuid", new Object[]{archiviert, offen}));
+                p.executeUpdate();
+            }
+        }
+    }
+
+    private void stapel(UUID id, String status, String eingang, String eingangVersion, String archiv,
+                        String archivVersion) throws SQLException {
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(
+                "insert into m_urinet.stapel (id, profil, eingang, sha256, groesse, s3_schluessel, s3_version, status, "
+                        + "empfangen, abgeschlossen, archiv_schluessel, archiv_version, gesetzliche_pflicht) "
+                        + "values (?, 'STAPEL', 'SFTP', ?, 1, ?, ?, ?, now(), "
+                        + "case when ? = 'ABGESCHLOSSEN' then now() end, ?, ?, true)")) {
+            p.setObject(1, id);
+            p.setString(2, sha());
+            p.setString(3, eingang);
+            p.setString(4, eingangVersion);
+            p.setString(5, status);
+            p.setString(6, status);
+            p.setString(7, archiv);
+            p.setString(8, archivVersion);
+            p.executeUpdate();
+        }
+    }
+
+    private String stapelSpalte(UUID id, String spalte) throws SQLException {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("select " + spalte + " from m_urinet.stapel where id = ?")) {
+            p.setObject(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                return r.getString(1);
+            }
+        }
+    }
+
     private String dateiVersion(UUID id, String schluessel) throws SQLException {
         try (Connection v = datenbank.get().getConnection();
              PreparedStatement p = v.prepareStatement(

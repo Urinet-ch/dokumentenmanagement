@@ -63,6 +63,11 @@ public class PrueflaufSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Set<String> inArchivierung(Collection<String> schluessel) {
+        return dokumente.inArchivierung(schluessel);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Map<UUID, DokumentStatus> status(Collection<UUID> ids) {
         return dokumente.status(ids);
     }

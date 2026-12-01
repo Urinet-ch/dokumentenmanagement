@@ -21,12 +21,24 @@ public interface DokumentPrueflaufPort {
 
     /**
      * Dokumente mit mindestens einer Datei unter {@code archiv/} (Original, Arbeitsfassung oder PDF/A), nach ID
-     * aufsteigend, nach {@code nach}, höchstens {@code anzahl}; alle Status.
+     * aufsteigend, nach {@code nach}, höchstens {@code anzahl}; alle Status. Abgeschlossene Stapel mit archiviertem
+     * Original (Spec 09, Req 5.6) stehen in derselben Reihenfolge als {@code ARCHIVIERT} mit ihrer Stapel-ID, der Vorgabe
+     * aus dem Abschluss, {@code archiviert} = Abschluss und einer Datei der Variante {@code stapel}, Nummer 1.
      */
     List<Pruefdokument> archivierte(Optional<UUID> nach, int anzahl);
 
-    /** Welche der Versionen unter diesen Schlüsseln in der Datenbank stehen (Dateien und PDF/A, alle Status). */
+    /**
+     * Welche der Versionen unter diesen Schlüsseln in der Datenbank stehen (Dateien und PDF/A, alle Status, sowie
+     * archivierte Stapel-Originale, Spec 09).
+     */
     Set<Bekannt> bekannte(Collection<String> schluessel);
+
+    /**
+     * Welche dieser Schlüssel zu einer begonnenen, noch nicht festgehaltenen Archivierung eines Stapel-Originals
+     * gehören (Spec 09, Aufgabe 28.9): Die Kopie liegt dann womöglich schon unter {@code archiv/}, ihre Versions-ID
+     * aber noch nicht in der Datenbank, wie bei Dokumenten in {@code ARCHIVIERUNG}.
+     */
+    Set<String> inArchivierung(Collection<String> schluessel);
 
     /** Status der genannten Dokumente; fehlende IDs fehlen in der Antwort. */
     Map<UUID, DokumentStatus> status(Collection<UUID> ids);

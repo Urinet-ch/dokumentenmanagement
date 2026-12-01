@@ -12,6 +12,7 @@ import ch.urinet.archiv.stapel.domain.StapelTrenner;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
+import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.cucumber.java.After;
@@ -46,6 +47,7 @@ public class StapelTrennungSchritte {
     private Path original;
     private StapelSpeicher speicher;
     private UUID abschlussId;
+    private int abschlussAuftraege;
     private boolean grenzeExaktZulaessig;
     private boolean grenzePlusByteAngehalten;
     private StapelTrenner.Ergebnis leerseitenErgebnis;
@@ -105,6 +107,7 @@ public class StapelTrennungSchritte {
         assertThat(speicher.stapel.seiten().get(6).tintenanteil()).isPositive();
         assertThat(speicher.stapel.seiten().get(6).knappLeer()).isTrue();
         assertThat(abschlussId).isEqualTo(STAPEL_ID);
+        assertThat(abschlussAuftraege).isEqualTo(1);
 
         try (PDDocument pdf = Loader.loadPDF(original.toFile())) {
             assertThat(pdf.getNumberOfPages()).isEqualTo(7);
@@ -135,6 +138,7 @@ public class StapelTrennungSchritte {
         assertThat(speicher.ergebnis).isNull();
         assertThat(speicher.zuordnungen).isEmpty();
         assertThat(abschlussId).isNull();
+        assertThat(abschlussAuftraege).isZero();
     }
 
     @Angenommen("ein PDF-Auszug ist genau 50 MiB gross")
@@ -254,9 +258,17 @@ public class StapelTrennungSchritte {
             @Override
             public void anspruchSichern(Auftrag auftrag) {
             }
+
+            @Override
+            public long einreihen(AuftragTyp typ, Nutzlast nutzlast) {
+                assertThat(stapelSpeicher.stapel.status()).isEqualTo("GETRENNT");
+                assertThat(typ).isEqualTo(StapelAbschluss.TYP);
+                abschlussId = nutzlast.uuid(StapelAbschluss.STAPEL_ID).orElseThrow();
+                return ++abschlussAuftraege;
+            }
         };
         StapelOriginalPort originalPort = (mandant, stapel, ziel) -> Files.copy(original, ziel);
-        StapelAbschlussAusloesen abschluss = id -> abschlussId = id;
+        StapelAbschlussAusloesen abschluss = new StapelAbschlussAusloesen(null, auftragService);
         return new StapelDokumentErzeuger(auftragService, stapelSpeicher, originalPort, pdfAuszug,
                 abschluss, dokumente, arbeitsverzeichnis);
     }

@@ -45,9 +45,29 @@ public class JdbcDokumentUeberwachung implements DokumentUeberwachung {
                     befunde.add(new Befund(Befund.Quelle.DOKUMENT, zeilen.getString(1), zeilen.getString(2)));
                 }
             }
+            befunde.addAll(stapelAbschlussOffen(verbindung, mandant, grenze));
             return befunde;
         } catch (SQLException e) {
             throw fehler("Dokumente nicht überwacht", e);
+        }
+    }
+
+    /** Stapel in {@code GETRENNT} mit mindestens einem Dokument, alle entschieden, letzter Entscheid älter als die Grenze. */
+    private static List<Befund> stapelAbschlussOffen(Connection verbindung, MandantCode mandant, Duration grenze)
+            throws SQLException {
+        String schema = mandant.schema();
+        try (PreparedStatement suchen = verbindung.prepareStatement("select t.id from " + schema + ".stapel t "
+                + "join " + schema + ".dokument d on d.stapel_id = t.id where t.status = 'GETRENNT' group by t.id "
+                + "having bool_and(d.status in ('ARCHIVIERT', 'VERWORFEN')) "
+                + "and max(d.status_seit) < clock_timestamp() - ? * interval '1 ms' order by max(d.status_seit), t.id")) {
+            suchen.setLong(1, grenze.toMillis());
+            List<Befund> befunde = new ArrayList<>();
+            try (ResultSet zeilen = suchen.executeQuery()) {
+                while (zeilen.next()) {
+                    befunde.add(new Befund(Befund.Quelle.DOKUMENT, zeilen.getString(1), Befund.STAPEL_ABSCHLUSS_OFFEN));
+                }
+            }
+            return befunde;
         }
     }
 
