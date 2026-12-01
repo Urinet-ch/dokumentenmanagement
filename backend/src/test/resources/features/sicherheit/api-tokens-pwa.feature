@@ -55,5 +55,5 @@ Funktionalität: API-Tokens in der PWA
     Beispiele:
       | rolle            | mandant | menü                          |
       | mitarbeiter      | urinet  | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Wissen |
-      | treuhaender      | urinet  | Übersicht, Eingangskorb, Suche, Chat, Wissen, Jahresexport, Quellen |
-      | geschaeftsstelle | vhf-gsk | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Kontakte, Wissen, Wissensentwürfe, Quellen |
+      | treuhaender      | urinet  | Übersicht, Eingangskorb, Suche, Chat, Stapel, Wissen, Jahresexport, Quellen |
+      | geschaeftsstelle | vhf-gsk | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Stapel, Kontakte, Wissen, Wissensentwürfe, Quellen |
