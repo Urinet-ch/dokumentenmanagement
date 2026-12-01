@@ -175,11 +175,12 @@ zu den Wellen 27 bis 29.
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
   - _Anforderungen: 13.1, 13.2, 13.3_
 
-- [ ] 28.13 Sperre des Stapel-Originals nachführen [Backend]
+- [x] 28.13 Sperre des Stapel-Originals nachführen [Backend]
   - Ändert sich nach dem Abschluss die Vorgabe eines archivierten Dokuments des Stapels (späteres `aufbewahren_bis`,
     unbefristet, Wechsel zu einer Art mit `gesetzliche_pflicht`, Spec 01, Req 9.7), die Sperre des archivierten
     Stapel-Originals in derselben Änderung über `AblagePort.sperreVerlaengern` mitführen (nie verkürzen) und
     `stapel.sperre_bis`, `gesetzliche_pflicht`, `aufbewahren_bis` nachtragen (Auslegung in design.md, Umsetzung 28.9).
+  - Erledigt in #832.
   - _Anforderungen: 5.4_
   - _Abhängig von: 28.9_
 
