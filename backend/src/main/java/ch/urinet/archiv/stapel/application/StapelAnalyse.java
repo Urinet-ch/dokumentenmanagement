@@ -6,6 +6,7 @@ import ch.urinet.archiv.ablage.domain.StapelSchluessel;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
 import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
+import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -70,6 +71,16 @@ public class StapelAnalyse implements AuftragHandler {
 
     @Override
     public void nachLetztemFehlversuch(Auftrag auftrag, UUID fehlerId) {
-        auftrag.nutzlast().uuid("stapelId").ifPresent(id -> speichern.fehlgeschlagen(id, fehlerId));
+        nachLetztemFehlversuch(auftrag, new AuftragFehler("fehlgeschlagen", fehlerId, null));
+    }
+
+    @Override
+    public void nachLetztemFehlversuch(Auftrag auftrag, AuftragFehler fehler) {
+        String meldung = "zeitgrenze".equals(fehler.art())
+                || fehler.ursache() != null
+                && fehler.ursache().contains("Gesamtzeitgrenze der Stapelanalyse überschritten")
+                ? "Gesamtzeitgrenze der Stapelanalyse überschritten"
+                : "Analyse gescheitert (Fehler-ID " + fehler.fehlerId() + ").";
+        auftrag.nutzlast().uuid("stapelId").ifPresent(id -> speichern.fehlgeschlagen(id, meldung));
     }
 }

@@ -164,14 +164,28 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   aus 28.2 den Endnamen nach fehlerfreiem Schliessen atomar veröffentlicht; er prüft zusätzlich Grösse und
   Änderungszeit über die Ruhezeit. Ein noch bestehender Hardlink im Staging verhindert die Übernahme nicht;
   Dateien ausschliesslich im Staging werden nicht gelesen.
+- Der Worker beansprucht jede Datei vor der Verarbeitung mit einem atomaren Verschieben nach
+  `.worker/<mandant>/<profil>/<uuid>.pdf`. Beim Start und in jedem Takt nimmt er Dateien aus diesen privaten
+  Profilordnern wieder auf; die Zuordnung wird ausschliesslich aus den konfigurierten Mandanten abgeleitet.
+  Scheitert die Verarbeitung und ist der ursprüngliche Name inzwischen belegt, legt er den beanspruchten Scan unter
+  einem eindeutigen Namen im Profilordner zurück und setzt einen `SCAN`-Alarm. Fehler im Scan bleiben im privaten
+  Ordner wiederaufnehmbar. Unveränderte Fehler erhalten exponentiellen Backoff bis fünf Minuten; nach fünf Versuchen
+  wird einmal ein Alarm vorgemerkt. Eine geänderte Datei setzt den Versuchszähler zurück, erfolgreiche Verarbeitung
+  entfernt ihn. `STAPEL_EMPFANGEN` wird mit einer transaktionalen Sperre je Stapel nur einmal protokolliert.
+- Beim Start meldet `WARN`, wenn unter der Eingangs-Wurzel `scan-*`-Verzeichnisse ohne Zuordnung liegen.
 - Wegen der eindeutigen Prüfsumme in `stapel` zählen auch verworfene Stapel mit gelöschtem Original als Dublette.
   Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Nach erfolgreicher Seitenanalyse
   werden `ANALYSIERT`, die Seiten und der Auftrag `STAPEL_TRENNEN` in derselben Transaktion gespeichert.
 - `StapelEmpfang.annehmen` (Port `ScanEingang` für Dateisystem, `AblagePort` für S3):
-  1. Grösse und PDF-Kopf `%PDF` prüfen, mit PDFBox (`MemoryUsageSetting` mit Temp-Datei in `archiv_arbeit`) öffnen. Fehler → Datei nach `fehler/` mit `<name>.grund.txt`, Benachrichtigung über `InhaberBenachrichtigung` (nur Stapel-Kennung und Grund).
-  2. SHA-256 berechnen, Ereignis `STAPEL_EMPFANGEN` ins Zugriffsprotokoll (vor allem anderen, tech.md Regel 3).
-  3. Gibt es im Mandanten einen `stapel` mit gleicher Prüfsumme: protokollieren, Datei löschen, fertig (2.7).
-  4. Hochladen nach `eingang/stapel/<stapelId>.pdf` (ohne Sperre), Zeile in `stapel` (Status `EMPFANGEN`), Datei löschen, Auftrag `STAPEL_ANALYSE`.
+  1. SHA-256 berechnen, danach die Datei beanspruchen und `STAPEL_EMPFANGEN` idempotent ins Zugriffsprotokoll schreiben
+     (tech.md Regel 3).
+  2. Gibt es im Mandanten einen `stapel` mit gleicher Prüfsumme: protokollieren, Datei löschen, fertig (2.7).
+  3. Grösse und PDF-Inhalt prüfen; ein ungültiger oder zu grosser Scan geht nach `fehler/` mit einem Grundprotokoll und
+     `SCAN`-Alarm.
+  4. Hochladen nach `eingang/stapel/<stapelId>.pdf` (ohne Sperre), Zeile in `stapel` (Status `EMPFANGEN`), beanspruchte
+     Datei löschen, Auftrag `STAPEL_ANALYSE`.
+- Der Worker entfernt Dateien in `fehler/` nicht automatisch; eine Aufbewahrungsfrist oder automatische Bereinigung
+  ist nicht Gegenstand dieser Aufgabe.
 - Rückfall E-Mail (2.10): `integration_mail` erhält die Spalte `scanner_absender text[]`; `MailErfassen` gibt Anhänge dieser Absender an `StapelEmpfang.annehmen` statt an den Upload-Weg. Die Grösse begrenzt weiter `archiv.mail.max-groesse`.
 
 ### 3. Stapelverarbeitung (`stapel/`)
@@ -211,8 +225,12 @@ rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analys
 von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
 die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
 Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
-Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als `IOException` an
-den Auftrag weiter; mit der Auftragsverdrahtung 28.5 wird sie ins Stapelprotokoll übernommen. Der Worker unterscheidet
+Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als wertefreie
+`IOException` an den Auftrag weiter; nach dem letzten Fehlversuch erscheint «Gesamtzeitgrenze der Stapelanalyse
+überschritten» im Stapelprotokoll. Die Zeitgrenze des Auftrags `STAPEL_ANALYSE` beträgt 15 Minuten und umfasst
+Download plus Seitenanalyse; sie lässt fünf Minuten Reserve gegenüber dem 10-Minuten-Analyse-Limit für S3-Download
+und Abschluss, verhindert aber unbegrenztes Festhängen.
+Der Worker unterscheidet
 Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben des PDF-Inhalts
 werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
@@ -746,6 +764,7 @@ Einstellungen» ein.
 | scan.stabil | 30s | Stabilitätszeit (2.1) |
 | scan.max-groesse | 200M | Grenze je Stapel (2.6) |
 | scan.ignorieren | ^\..*, .*\.(tmp|part)$ | temporäre Namen (2.2) |
+| scan.alarm-nach | 5 | Fehlversuche einer unveränderten Datei bis zum `SCAN`-Alarm |
 | stapel.render-dpi | 150 | Rasterung der Analyse |
 | stapel.leer-rand | 0.05 | Rand der Leerseiten-Prüfung |
 | stapel.leer-schwelle | 0.005 | Standard; je Mandant als Einstellung der Klasse (a) in Spec 06 (4.2) |

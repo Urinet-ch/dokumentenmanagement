@@ -66,17 +66,24 @@ class StapelEmpfangTest {
     }
 
     @Test
-    void beiAblagefehlerBleibtDieQuelldateiErhalten() throws Exception {
+    void nachAblagefehlerWirdBeanspruchteDateiWiederAufgenommen() throws Exception {
         Path datei = pdf();
         ablageFehler = true;
         assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(Files.exists(datei)).isTrue();
-        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage");
+        Path beansprucht = beanspruchteDatei();
+        assertThat(Files.exists(datei)).isFalse();
+        assertThat(Files.exists(beansprucht)).isTrue();
+        ablageFehler = false;
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, beansprucht, attribute(beansprucht));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "empfangen", "vorhanden",
+                "ablage", "anlegen");
+        assertThat(Files.exists(beansprucht)).isFalse();
+        assertThat(speichern.seiten).isEqualTo(1);
     }
 
     @Test
-    void beiAblagefehlerWirdEinNeuerScanAmUrsprungsnamenNichtUeberschrieben() throws Exception {
+    void beiBelegtemUrsprungsnamenWirdDerBeanspruchteScanEindeutigZurueckgelegt() throws Exception {
         Path datei = pdf();
         speichern.beimAblage = () -> {
             try {
@@ -87,9 +94,15 @@ class StapelEmpfangTest {
         };
         ablageFehler = true;
         assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
-                .isInstanceOf(java.io.IOException.class);
+                .isInstanceOf(IllegalStateException.class);
         assertThat(Files.readString(datei)).isEqualTo("neuer Scan");
-        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage");
+        try (var dateien = Files.list(datei.getParent())) {
+            Path original = dateien.filter(p -> p.getFileName().toString().contains("-wiederhergestellt-"))
+                    .findFirst().orElseThrow();
+            assertThat(new String(Files.readAllBytes(original), java.nio.charset.StandardCharsets.ISO_8859_1))
+                    .startsWith("%PDF-");
+        }
+        assertThat(speichern.grund).isEqualTo("SCAN");
     }
 
     @Test
@@ -110,7 +123,8 @@ class StapelEmpfangTest {
                 .annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
                 .isInstanceOf(java.io.IOException.class)
                 .hasMessage("synthetischer Lesefehler");
-        assertThat(Files.exists(datei)).isTrue();
+        assertThat(Files.exists(datei)).isFalse();
+        assertThat(beanspruchteDatei()).exists();
         assertThat(speichern.grund).isNull();
         assertThat(schritte).containsExactly("empfangen", "vorhanden");
     }
@@ -120,7 +134,6 @@ class StapelEmpfangTest {
         Path datei = pdf();
         speichern.beimEmpfang = () -> {
             try {
-                Files.delete(datei);
                 Files.writeString(datei, "ersetzte synthetische Datei");
             } catch (Exception e) {
                 throw new java.io.UncheckedIOException(new java.io.IOException(e));
@@ -128,7 +141,7 @@ class StapelEmpfangTest {
         };
         empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
         assertThat(Files.readString(datei)).isEqualTo("ersetzte synthetische Datei");
-        assertThat(schritte).containsExactly("empfangen");
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "anlegen");
     }
 
     @Test
@@ -184,6 +197,14 @@ class StapelEmpfangTest {
 
     private Path eingang(String name) throws Exception {
         return Files.createDirectories(wurzel.resolve("scan-urinet/stapel")).resolve(name);
+    }
+
+    private Path beanspruchteDatei() throws Exception {
+        try (var mandanten = Files.list(wurzel.resolve(".worker"));
+             var profile = Files.list(mandanten.findFirst().orElseThrow());
+             var dateien = Files.list(profile.findFirst().orElseThrow())) {
+            return dateien.findFirst().orElseThrow();
+        }
     }
 
     private static BasicFileAttributes attribute(Path datei) throws Exception {

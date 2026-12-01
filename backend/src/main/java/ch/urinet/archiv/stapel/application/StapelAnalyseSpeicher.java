@@ -12,7 +12,7 @@ public interface StapelAnalyseSpeicher {
 
     void speichern(Auftrag auftrag, UUID id, List<AnalysierteSeite> seiten);
 
-    void fehlgeschlagen(UUID id, UUID fehlerId);
+    void fehlgeschlagen(UUID id, String meldung);
 
     record Stand(String status, String schluessel, String version, String sha256, long groesse,
                  BigDecimal schwelle) {

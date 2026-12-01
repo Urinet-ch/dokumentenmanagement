@@ -87,12 +87,12 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 27.2_
 
 ## Welle 28 — Scan-Eingang und Stapelverarbeitung
-- [ ] 28.1 Datenmodell Stapel [Backend]
+- [x] 28.1 Datenmodell Stapel [Backend]
   - Changesets `stapel`, `stapel_seite`, Spalten `dokument.stapel_id`, `stapel_von`, `stapel_bis`; Auftragstypen.
   - Verbindlich (10.6): Die Prüfsummen-Abfrage aus 27.6 (`JdbcQuellenRegister.vorhandenePruefsummen`) meldet auch
     die SHA-256 nicht verworfener Stapel-Originale; für Benutzer nur Stapel, die sie sehen dürfen (Sichtregel mit
     dieser Aufgabe festlegen, Vorgabe wie bei Dokumenten), für das Import-Token alle. Szenario dazu unter `@req-10.6`.
-  - 5.1 und 5.2 bleiben bis zum Integrationstest der Erfassung und Zuordnung in 28.5/28.8 Teilnachweise.
+  - 5.1 und 5.2 sind im Rundlauf 28.5/28.8 mit den vollständigen Protokollfeldern und Dokumentverweisen geprüft.
   - _Anforderungen: 5.1, 5.2, 10.6_
 
 - [ ] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
@@ -143,12 +143,12 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.4, 6.3_
   - _Abhängig von: 27.5, 28.4_
 
-- [ ] 28.7 Seitenanalyse und Leerseiten [Backend]
+- [x] 28.7 Seitenanalyse und Leerseiten [Backend]
   - `SeitenAnalyse` im Auftrag `STAPEL_ANALYSE`: Rastern mit 150 dpi seitenweise, QR mit ZXing (normal und
     invertiert, Swiss QR bleibt Inhalt), Leerseiten mit Rand 5 % und Schwelle des Mandanten (Einstellung Spec 06,
     Klasse (a)), Ergebnis in `stapel_seite`.
-  - Kern umgesetzt in #811: Seiteneinstufung, PDF-Rasterung, Bildauswertung, Speicheradapter und
-    Mandanteneinstellung. Die Auftragsverdrahtung erfolgt in 28.5.
+  - Erledigt: Kern in #811, Auftragsverdrahtung und End-to-End-Rundlauf in 28.5; die Auftragszeitgrenze umfasst
+    Download und Analyse.
   - _Anforderungen: 3.1, 4.1, 4.2_
   - _Abhängig von: 28.5_
 

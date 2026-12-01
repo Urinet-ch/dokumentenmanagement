@@ -75,4 +75,22 @@ class ScanDateienTest {
         assertThat(teil).hasContent("unvollständig");
         assertThat(Files.isSameFile(ziel, gemeinsam)).isTrue();
     }
+
+    @Test
+    void nimmtNachAbbruchBeanspruchteDateiBeimNaechstenTaktWiederAuf() throws Exception {
+        for (String profil : List.of("stapel", "einzeln", "glas")) {
+            Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));
+        }
+        Path beansprucht = Files.createDirectories(wurzel.resolve(".worker/urinet/stapel"))
+                .resolve("zufall.pdf");
+        Files.writeString(beansprucht, "synthetischer Scan");
+        var scanner = new ScanDateien(wurzel, ScanVerzeichnisse.lesen("scan-urinet=urinet"),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        List<String> aufnahmen = new ArrayList<>();
+
+        scanner.abrufen(Instant.now(), (mandant, profil, datei, attribute) ->
+                aufnahmen.add(mandant.wert() + ":" + profil + ":" + datei.getFileName()));
+
+        assertThat(aufnahmen).containsExactly("urinet:STAPEL:zufall.pdf");
+    }
 }

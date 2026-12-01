@@ -154,7 +154,7 @@ public class PdfBoxSeitenAnalyse implements SeitenAnalysePort {
     }
 
     private static IOException gesamtzeitUeberschritten() {
-        return new IOException("Gesamtzeitgrenze der Stapelanalyse überschritten");
+        return new SeitenAnalysePort.Gesamtzeitgrenze();
     }
 
     private static void beenden(Process prozess) throws IOException {

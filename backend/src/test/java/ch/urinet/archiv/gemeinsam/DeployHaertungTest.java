@@ -131,6 +131,14 @@ class DeployHaertungTest {
     }
 
     @Test
+    void scanEingangIstDemMandantenImApiDienstZugeordnet() throws IOException {
+        Map<String, Object> api = dienste().get("api");
+        Map<String, Object> umgebung = karte(api.get("environment"));
+
+        assertThat(umgebung.get("ARCHIV_SCAN_MANDANTEN")).isEqualTo("scan-urinet=urinet");
+    }
+
+    @Test
     void speicherbudgetDerStufeA() throws IOException {
         long budgetMib = 2144;
         BigDecimal budgetCpus = new BigDecimal("1.6");

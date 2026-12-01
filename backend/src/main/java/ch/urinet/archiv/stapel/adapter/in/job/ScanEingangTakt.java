@@ -8,7 +8,9 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.stapel.application.ScanDateien;
 import ch.urinet.archiv.stapel.application.ScanStabilitaet;
 import ch.urinet.archiv.stapel.application.ScanVerzeichnisse;
+import ch.urinet.archiv.stapel.application.ScanWiederholungen;
 import ch.urinet.archiv.stapel.application.StapelEmpfang;
+import jakarta.annotation.PostConstruct;
 import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -16,6 +18,8 @@ import org.jboss.logging.Logger;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
@@ -30,6 +34,7 @@ public class ScanEingangTakt {
     private final StapelEmpfang empfang;
     private final MandantKontext kontext;
     private final boolean aktiv;
+    private final ScanWiederholungen wiederholungen;
 
     public ScanEingangTakt(StapelEmpfang empfang, MandantKontext kontext,
                            @ConfigProperty(name = "archiv.rolle") String rolle,
@@ -37,13 +42,27 @@ public class ScanEingangTakt {
                            @ConfigProperty(name = "archiv.scan.verzeichnis") String wurzel,
                            @ConfigProperty(name = "archiv.scan.mandanten") Optional<String> zuordnung,
                            @ConfigProperty(name = "archiv.scan.stabil") Duration stabil,
-                           @ConfigProperty(name = "archiv.scan.ignorieren") String ignorieren) {
+                           @ConfigProperty(name = "archiv.scan.ignorieren") String ignorieren,
+                           @ConfigProperty(name = "archiv.scan.alarm-nach", defaultValue = "5") int alarmNach) {
         this.empfang = empfang;
         this.kontext = kontext;
         this.aktiv = Arrays.stream(rolle.split(",")).map(String::trim).anyMatch("worker"::equals)
                 && Stufe.aus(Optional.ofNullable(stufe)) != Stufe.P;
         this.dateien = new ScanDateien(Path.of(wurzel), ScanVerzeichnisse.lesen(zuordnung.orElse("")),
                 new ScanStabilitaet(stabil, Pattern.compile(ignorieren)));
+        this.wiederholungen = new ScanWiederholungen(alarmNach);
+    }
+
+    @PostConstruct
+    void start() {
+        try {
+            var fehlend = dateien.nichtZugeordneteVerzeichnisse();
+            if (!fehlend.isEmpty()) {
+                LOG.warnf("Scan-Verzeichnisse ohne Mandantenzuordnung: %s", fehlend);
+            }
+        } catch (IOException e) {
+            LOG.warnf("Scan-Verzeichnisse konnten beim Start nicht geprüft werden, ursache=%s", Ursachen.kette(e));
+        }
     }
 
     @Scheduled(identity = "scan-eingang", every = "${archiv.scan.takt}",
@@ -62,6 +81,11 @@ public class ScanEingangTakt {
     void einmal() {
         try {
             dateien.abrufen(Instant.now(), (mandant, profil, datei, beobachtet) -> {
+                Instant jetzt = Instant.now();
+                if (!wiederholungen.bereit(datei, beobachtet.size(), beobachtet.lastModifiedTime(),
+                        beobachtet.fileKey(), jetzt)) {
+                    return;
+                }
                 try {
                     kontext.mit(mandant, () -> {
                         try {
@@ -70,13 +94,38 @@ public class ScanEingangTakt {
                             throw new UncheckedIOException(e);
                         }
                     });
+                    wiederholungen.erfolgreich(datei);
+                } catch (UncheckedIOException e) {
+                    if (e.getCause() instanceof java.nio.file.NoSuchFileException) {
+                        wiederholungen.erfolgreich(datei);
+                        return;
+                    }
+                    fehlgeschlagen(mandant, datei, beobachtet, e);
                 } catch (RuntimeException e) {
-                    LOG.warnf("Scan-Empfang für Mandant %s fehlgeschlagen, ursache=%s",
-                            mandant.wert(), Ursachen.kette(e));
+                    fehlgeschlagen(mandant, datei, beobachtet, e);
                 }
             });
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private void fehlgeschlagen(ch.urinet.archiv.mandant.domain.MandantCode mandant, Path datei,
+                               java.nio.file.attribute.BasicFileAttributes beobachtet, RuntimeException ursache) {
+        if (!Files.exists(datei, LinkOption.NOFOLLOW_LINKS)) {
+            wiederholungen.erfolgreich(datei);
+            return;
+        }
+        boolean alarmieren = wiederholungen.fehlgeschlagen(datei, beobachtet.size(),
+                beobachtet.lastModifiedTime(), beobachtet.fileKey(), Instant.now());
+        LOG.warnf("Scan-Empfang für Mandant %s fehlgeschlagen, ursache=%s", mandant.wert(), Ursachen.kette(ursache));
+        if (alarmieren) {
+            try {
+                empfang.scanFehlgeschlagen(mandant, datei);
+                wiederholungen.alarmiert(datei);
+            } catch (RuntimeException alarmFehler) {
+                LOG.warnf("Scan-Alarm konnte nicht vorgemerkt werden, ursache=%s", Ursachen.kette(alarmFehler));
+            }
         }
     }
 }

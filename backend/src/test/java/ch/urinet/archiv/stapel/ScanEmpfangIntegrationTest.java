@@ -116,9 +116,32 @@ class ScanEmpfangIntegrationTest {
             assertThat(wert("select count(*) from " + a.schema()
                     + ".zugriff_protokoll where aktion = 'STAPEL_DUBLETTE' and details ->> 'grund' = ?", "Stapel " + idA))
                     .isEqualTo(1);
+            assertThat(wert("select count(*) from " + a.schema()
+                    + ".zugriff_protokoll where aktion = 'STAPEL_EMPFANGEN' and details ->> 'grund' = ?",
+                    "Stapel " + idA)).isEqualTo(1);
         } finally {
             loeschen(a, idA);
             loeschen(b, idB);
+        }
+    }
+
+    @Test
+    void wiederholteScanFehlerKoennenEinenMandantenalarmAusloesen() throws Exception {
+        auftraege.vorbereiten();
+        MandantCode mandant = new MandantCode("urinet");
+        Path datei = temp.resolve("private-scan.pdf");
+        UUID id = UUID.nameUUIDFromBytes(("scan-fehler:" + mandant.wert() + ":"
+                + datei.toAbsolutePath().normalize()).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        try {
+            try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> kontext.mit(mandant, () -> empfang.scanFehlgeschlagen(mandant, datei))).get();
+            }
+            assertThat(alarmQuelle.offene(mandant)).anySatisfy(befund -> {
+                assertThat(befund.gegenstand()).isEqualTo(id.toString());
+                assertThat(befund.status()).isEqualTo("SCAN_SCAN");
+            });
+        } finally {
+            ausfuehren("delete from " + mandant.schema() + ".alarm where schluessel = ?", "scan:" + id + ":SCAN_SCAN");
         }
     }
 

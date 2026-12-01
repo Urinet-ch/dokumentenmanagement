@@ -36,7 +36,17 @@ public class JpaStapelEmpfangSpeicher implements StapelEmpfangSpeicher {
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void empfangen(UUID id, String sha256) {
-        eintrag(id, sha256, ProtokollAktion.STAPEL_EMPFANGEN);
+        EntityManager em = entityManager.get();
+        em.createNativeQuery("select pg_advisory_xact_lock(hashtextextended(:schluessel, 0))")
+                .setParameter("schluessel", "scan:" + id).getSingleResult();
+        boolean vorhanden = (Boolean) em.createNativeQuery("""
+                select exists(select 1 from zugriff_protokoll
+                  where aktion = 'STAPEL_EMPFANGEN' and details ->> 'grund' = :grund
+                    and details ->> 'sha256' = :sha256)
+                """).setParameter("grund", "Stapel " + id).setParameter("sha256", sha256).getSingleResult();
+        if (!vorhanden) {
+            eintrag(id, sha256, ProtokollAktion.STAPEL_EMPFANGEN);
+        }
     }
 
     @Override
@@ -75,7 +85,7 @@ public class JpaStapelEmpfangSpeicher implements StapelEmpfangSpeicher {
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void fehler(UUID id, String grund) {
-        if (!java.util.Set.of("PDF", "GROESSE", "SEITENZAHL").contains(grund)) {
+        if (!java.util.Set.of("PDF", "GROESSE", "SEITENZAHL", "SCAN").contains(grund)) {
             throw new IllegalArgumentException("Unbekannter Scan-Fehler");
         }
         entityManager.get().createNativeQuery("""

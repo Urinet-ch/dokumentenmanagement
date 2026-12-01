@@ -7,6 +7,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
+import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -51,6 +52,15 @@ class StapelAnalyseTest {
         assertThat(speicher.ergebnis).isNull();
     }
 
+    @Test
+    void zeitgrenzenMeldungWirdWertefreiInsStapelprotokollUebernommen() {
+        UUID fehlerId = UUID.randomUUID();
+
+        analyse().nachLetztemFehlversuch(auftrag, new AuftragFehler("zeitgrenze", fehlerId, null));
+
+        assertThat(speicher.meldung).isEqualTo("Gesamtzeitgrenze der Stapelanalyse überschritten");
+    }
+
     private StapelAnalyse analyse() {
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {
@@ -69,6 +79,7 @@ class StapelAnalyseTest {
     private class Speicher implements StapelAnalyseSpeicher {
         String status = "EMPFANGEN";
         List<AnalysierteSeite> ergebnis;
+        String meldung;
 
         @Override
         public Stand laden(UUID stapel) {
@@ -82,8 +93,8 @@ class StapelAnalyseTest {
         }
 
         @Override
-        public void fehlgeschlagen(UUID stapel, UUID fehlerId) {
-            throw new UnsupportedOperationException();
+        public void fehlgeschlagen(UUID stapel, String meldung) {
+            this.meldung = meldung;
         }
     }
 }

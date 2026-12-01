@@ -36,6 +36,7 @@ public final class ScanDateien {
         if (!verzeichnisse.isEmpty() && !Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Scan-Wurzel fehlt oder ist ein Link");
         }
+        wiederaufnehmen(empfang);
         IOException fehler = null;
         for (var zuordnung : verzeichnisse.entrySet()) {
             Path benutzer = wurzel.resolve(zuordnung.getKey());
@@ -72,6 +73,67 @@ public final class ScanDateien {
         stabilitaet.behalten(gesehen);
         if (fehler != null) {
             throw fehler;
+        }
+    }
+
+    public Set<String> nichtZugeordneteVerzeichnisse() throws IOException {
+        if (!Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)) {
+            return Set.of();
+        }
+        Set<String> zugeordnet = verzeichnisse.keySet();
+        Set<String> fehlend = new HashSet<>();
+        try (var ordner = Files.newDirectoryStream(wurzel, "scan-*")) {
+            for (Path verzeichnis : ordner) {
+                if (Files.isDirectory(verzeichnis, LinkOption.NOFOLLOW_LINKS)
+                        && !zugeordnet.contains(verzeichnis.getFileName().toString())) {
+                    fehlend.add(verzeichnis.getFileName().toString());
+                }
+            }
+        }
+        return Set.copyOf(fehlend);
+    }
+
+    private void wiederaufnehmen(Empfang empfang) throws IOException {
+        Path privat = wurzel.resolve(".worker");
+        if (!Files.exists(privat, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        if (!Files.isDirectory(privat, LinkOption.NOFOLLOW_LINKS)) {
+            throw new IOException("Privater Scan-Eingang fehlt oder ist ein Link");
+        }
+        Set<MandantCode> mandanten = Set.copyOf(verzeichnisse.values());
+        try (var ordner = Files.newDirectoryStream(privat)) {
+            for (Path mandantOrdner : ordner) {
+                if (!Files.isDirectory(mandantOrdner, LinkOption.NOFOLLOW_LINKS)) {
+                    continue;
+                }
+                MandantCode mandant = mandanten.stream()
+                        .filter(code -> code.wert().equals(mandantOrdner.getFileName().toString()))
+                        .findFirst().orElse(null);
+                if (mandant == null) {
+                    continue;
+                }
+                for (ScanProfil profil : ScanProfil.values()) {
+                    Path profilOrdner = mandantOrdner.resolve(profil.name().toLowerCase(Locale.ROOT));
+                    if (!Files.isDirectory(profilOrdner, LinkOption.NOFOLLOW_LINKS)) {
+                        continue;
+                    }
+                    try (var dateien = Files.newDirectoryStream(profilOrdner, "*.pdf")) {
+                        for (Path datei : dateien) {
+                            BasicFileAttributes attribute;
+                            try {
+                                attribute = Files.readAttributes(datei, BasicFileAttributes.class,
+                                        LinkOption.NOFOLLOW_LINKS);
+                            } catch (java.nio.file.NoSuchFileException e) {
+                                continue;
+                            }
+                            if (attribute.isRegularFile()) {
+                                empfang.annehmen(mandant, profil, datei, attribute);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 

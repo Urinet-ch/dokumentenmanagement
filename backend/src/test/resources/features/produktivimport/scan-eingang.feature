@@ -41,13 +41,6 @@ Funktionalität: Scan-Eingang per SFTP
     Wenn «scan-urinet» die Datei «/../scan-vhf-gsk/stapel/fremd.pdf» hochzuladen versucht
     Dann liegt im Eingang von «scan-vhf-gsk» keine Datei
 
-  @teilnachweis-2.1 @teilnachweis-2.2 @teilnachweis-2.8
-  Szenario: Der Worker beobachtet den Scan im zugeordneten Mandantenverzeichnis
-    Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
-    Und «scan-urinet» die Datei «/stapel/scan-0001.pdf» hochlädt
-    Und «scan-urinet» die Datei «/stapel/unfertig.tmp» hochlädt
-    Dann wird nur der unveränderte Scan nach der Ruhezeit für den Mandanten «urinet» angeboten
-
   @req-2.1 @req-2.2
   Szenario: Der Worker wartet die Ruhezeit ab und ignoriert temporäre Namen
     Angenommen der Scan-Worker ist bereit
@@ -76,31 +69,7 @@ Funktionalität: Scan-Eingang per SFTP
     Und ist für den Scan «empfang» ein Analyseauftrag im Mandanten «urinet» eingereiht
     Und ist der Scan «empfang.pdf» aus dem Eingang entfernt
 
-  @teilnachweis-2.4
-  Szenariogrundriss: Der Unterordner wird als Scan-Profil gespeichert
-    Angenommen der Scan-Worker ist bereit
-    Wenn «scan-urinet» lädt den Scan «profil» im Profil «<profil>» hoch
-    Und der Worker den Scan-Eingang beobachtet
-    Und der Worker nach 30 Sekunden erneut abruft
-    Dann ist der Scan «profil» im Mandanten «urinet» als Profil «<profil>» gespeichert
-
-    Beispiele:
-      | profil  |
-      | stapel  |
-      | einzeln |
-      | glas    |
-
-  @teilnachweis-2.5
-  Szenario: Die Scan-Aufnahme erzeugt noch keine Einzeldokumente
-    Angenommen der Scan-Worker ist bereit
-    Wenn «scan-urinet» lädt den Scan «stapel-ohne-trennung» im Profil «stapel» hoch
-    Und der Worker den Scan-Eingang beobachtet
-    Und der Worker nach 30 Sekunden erneut abruft
-    Dann ist der Scan «stapel-ohne-trennung» im Mandanten «urinet» als Profil «stapel» gespeichert
-    Und ist für den Scan «stapel-ohne-trennung» ein Analyseauftrag im Mandanten «urinet» eingereiht
-    Und ist für den Scan «stapel-ohne-trennung» im Mandanten «urinet» noch kein Einzeldokument angelegt
-
-  @req-2.4 @req-2.5
+  @req-2.4 @req-2.5 @req-5.1 @req-5.2
   Szenariogrundriss: SFTP-Scan wird passend zum Profil analysiert und erfasst
     Angenommen der Scan-Worker ist bereit
     Wenn «scan-urinet» lädt einen mehrseitigen Scan «rundlauf» im Profil «<profil>» hoch

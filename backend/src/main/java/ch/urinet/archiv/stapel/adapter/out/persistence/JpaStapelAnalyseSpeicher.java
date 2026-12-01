@@ -83,12 +83,12 @@ public class JpaStapelAnalyseSpeicher implements StapelAnalyseSpeicher {
 
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void fehlgeschlagen(UUID id, UUID fehlerId) {
+    public void fehlgeschlagen(UUID id, String meldung) {
         entityManager.get().createNativeQuery("""
                 update stapel set status = 'ANGEHALTEN',
                   meldungen = meldungen || jsonb_build_array(cast(:meldung as text))
                 where id = :id and status = 'EMPFANGEN'
-                """).setParameter("meldung", "Analyse gescheitert (Fehler-ID " + fehlerId + ").")
+                """).setParameter("meldung", meldung)
                 .setParameter("id", id).executeUpdate();
     }
 }

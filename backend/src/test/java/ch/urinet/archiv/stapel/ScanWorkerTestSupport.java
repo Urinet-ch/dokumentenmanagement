@@ -173,6 +173,40 @@ public class ScanWorkerTestSupport {
             }
             org.assertj.core.api.Assertions.assertThat(wert("select count(*) from " + mandant.schema()
                     + ".stapel where id = ? and status = 'GETRENNT' and bilanz_ok", id)).isEqualTo(1);
+            try (Connection c = datenbank.get().getConnection(); PreparedStatement s = c.prepareStatement("""
+                    select empfangen, profil, sha256, seiten, inhalt, trenn, ordner, leer, dokumente,
+                           status, bilanz_ok, meldungen::text
+                    from %s.stapel where id = ?
+                    """.formatted(mandant.schema()))) {
+                s.setObject(1, id);
+                try (ResultSet r = s.executeQuery()) {
+                    org.assertj.core.api.Assertions.assertThat(r.next()).isTrue();
+                    org.assertj.core.api.Assertions.assertThat(r.getTimestamp(1)).isNotNull();
+                    org.assertj.core.api.Assertions.assertThat(r.getString(2)).isEqualTo(profil);
+                    org.assertj.core.api.Assertions.assertThat(r.getString(3)).isEqualTo(hash);
+                    int seitenGesamt = r.getInt(4);
+                    org.assertj.core.api.Assertions.assertThat(seitenGesamt).isEqualTo(7);
+                    org.assertj.core.api.Assertions.assertThat(r.getInt(5) + r.getInt(6) + r.getInt(7) + r.getInt(8))
+                            .isEqualTo(seitenGesamt);
+                    org.assertj.core.api.Assertions.assertThat(r.getInt(9)).isEqualTo(anzahl);
+                    org.assertj.core.api.Assertions.assertThat(r.getString(10)).isEqualTo("GETRENNT");
+                    org.assertj.core.api.Assertions.assertThat(r.getBoolean(11)).isTrue();
+                    org.assertj.core.api.Assertions.assertThat(r.getString(12)).doesNotContain("rundlauf.pdf");
+                    org.assertj.core.api.Assertions.assertThat(r.next()).isFalse();
+                }
+            }
+            try (Connection c = datenbank.get().getConnection(); PreparedStatement s = c.prepareStatement("""
+                    select details::text from %s.zugriff_protokoll
+                    where aktion = 'STAPEL_EMPFANGEN' and details ->> 'sha256' = ?
+                    """.formatted(mandant.schema()))) {
+                s.setString(1, hash);
+                try (ResultSet r = s.executeQuery()) {
+                    org.assertj.core.api.Assertions.assertThat(r.next()).isTrue();
+                    org.assertj.core.api.Assertions.assertThat(r.getString(1)).contains(hash)
+                            .doesNotContain("rundlauf.pdf", "dateiname", "inhalt");
+                    org.assertj.core.api.Assertions.assertThat(r.next()).isFalse();
+                }
+            }
         }
 
     void beobachten(Path wurzel) throws IOException {

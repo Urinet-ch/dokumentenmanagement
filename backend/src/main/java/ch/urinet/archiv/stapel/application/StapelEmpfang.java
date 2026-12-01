@@ -20,6 +20,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.Locale;
 
 @ApplicationScoped
 public class StapelEmpfang {
@@ -49,17 +50,21 @@ public class StapelEmpfang {
 
     public void annehmen(MandantCode mandant, ScanProfil profil, Path datei, BasicFileAttributes beobachtet)
             throws IOException {
+        boolean wiederaufnahme = beansprucht(datei, mandant, profil);
         if (!unveraendert(datei, beobachtet)) {
             return;
         }
-        var geprueft = pruefung.pruefsumme(datei);
+        ScanPdfPort.Pruefsumme geprueft;
+        try {
+            geprueft = pruefung.pruefsumme(datei);
+        } catch (java.nio.file.NoSuchFileException e) {
+            return;
+        }
         if (!unveraendert(datei, beobachtet) || geprueft.groesse() != beobachtet.size()) {
             return;
         }
         UUID id = UUID.nameUUIDFromBytes(("scan:" + mandant.wert() + ":" + geprueft.sha256())
                 .getBytes(StandardCharsets.UTF_8));
-        speichern.empfangen(id, geprueft.sha256());
-        LOG.infof("Stapel empfangen: mandant=%s stapel=%s sha256=%s", mandant.wert(), id, geprueft.sha256());
         DokumentArchivierungSperre.Sperre gehalten;
         try {
             gehalten = sperre.sperren(mandant, id);
@@ -68,71 +73,78 @@ public class StapelEmpfang {
             throw new IOException("Scan-Empfang unterbrochen", e);
         }
         try (gehalten) {
-            Path uebernahme = beanspruchen(datei, beobachtet, geprueft);
+            Path uebernahme = wiederaufnahme ? datei : beanspruchen(datei, mandant, profil, beobachtet, geprueft);
             if (uebernahme == null) {
                 return;
             }
-            boolean abgeschlossen = false;
+            speichern.empfangen(id, geprueft.sha256());
+            LOG.infof("Stapel empfangen: mandant=%s stapel=%s sha256=%s", mandant.wert(), id, geprueft.sha256());
             try {
-            if (speichern.vorhanden(geprueft.sha256())) {
-                speichern.dublette(id, geprueft.sha256());
-                Files.delete(uebernahme);
-                abgeschlossen = true;
-                return;
-            }
-            if (geprueft.groesse() > maxGroesse || geprueft.groesse() == 0) {
-                fehler(uebernahme, datei, id, "GROESSE");
-                abgeschlossen = true;
-                return;
-            }
-            Files.createDirectories(arbeit);
-            Path kopie = Files.createTempFile(arbeit, "scan-", ".pdf");
-            try {
-                try (InputStream eingabe = Files.newInputStream(uebernahme, LinkOption.NOFOLLOW_LINKS)) {
-                    Files.copy(eingabe, kopie, StandardCopyOption.REPLACE_EXISTING);
-                }
-                if (!pruefung.pruefsumme(kopie).equals(geprueft)) {
-                    throw new IOException("Beanspruchte Scan-Datei hat sich verändert");
-                }
-                int seiten;
-                try {
-                    seiten = pruefung.seiten(kopie, geprueft.groesse(), maxGroesse, arbeit);
-                } catch (ScanPdfPort.UngueltigesPdf e) {
-                    fehler(uebernahme, datei, id, e.grund());
-                    abgeschlossen = true;
+                if (speichern.vorhanden(geprueft.sha256())) {
+                    speichern.dublette(id, geprueft.sha256());
+                    Files.delete(uebernahme);
                     return;
                 }
-                AbgelegteDatei abgelegt = ablage.ablegenStapelEingang(mandant, id, kopie);
-                if (!abgelegt.schluessel().equals(StapelSchluessel.eingang(id))
-                        || !abgelegt.sha256().equals(geprueft.sha256()) || abgelegt.groesse() != geprueft.groesse()
-                        || abgelegt.versionId() == null || abgelegt.versionId().isBlank()) {
-                    throw new IllegalStateException("Stapel-Ablage stimmt nicht mit dem Eingang überein");
+                if (geprueft.groesse() > maxGroesse || geprueft.groesse() == 0) {
+                    fehler(uebernahme, fehlerOrdner(datei, mandant, profil), id, "GROESSE");
+                    return;
                 }
-                speichern.anlegen(mandant, id, profil, geprueft.sha256(), seiten, abgelegt);
-                Files.delete(uebernahme);
-                abgeschlossen = true;
-            } finally {
-                Files.deleteIfExists(kopie);
-            }
+                Files.createDirectories(arbeit);
+                Path kopie = Files.createTempFile(arbeit, "scan-", ".pdf");
+                try {
+                    try (InputStream eingabe = Files.newInputStream(uebernahme, LinkOption.NOFOLLOW_LINKS)) {
+                        Files.copy(eingabe, kopie, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                    if (!pruefung.pruefsumme(kopie).equals(geprueft)) {
+                        throw new IOException("Beanspruchte Scan-Datei hat sich verändert");
+                    }
+                    int seiten;
+                    try {
+                        seiten = pruefung.seiten(kopie, geprueft.groesse(), maxGroesse, arbeit);
+                    } catch (ScanPdfPort.UngueltigesPdf e) {
+                        fehler(uebernahme, fehlerOrdner(datei, mandant, profil), id, e.grund());
+                        return;
+                    }
+                    AbgelegteDatei abgelegt = ablage.ablegenStapelEingang(mandant, id, kopie);
+                    if (!abgelegt.schluessel().equals(StapelSchluessel.eingang(id))
+                            || !abgelegt.sha256().equals(geprueft.sha256()) || abgelegt.groesse() != geprueft.groesse()
+                            || abgelegt.versionId() == null || abgelegt.versionId().isBlank()) {
+                        throw new IllegalStateException("Stapel-Ablage stimmt nicht mit dem Eingang überein");
+                    }
+                    speichern.anlegen(mandant, id, profil, geprueft.sha256(), seiten, abgelegt);
+                    Files.delete(uebernahme);
+                } finally {
+                    Files.deleteIfExists(kopie);
+                }
             } catch (IOException | RuntimeException e) {
-                if (!abgeschlossen) {
-                    zuruecklegen(uebernahme, datei, e);
+                if (!wiederaufnahme && Files.exists(datei, LinkOption.NOFOLLOW_LINKS)
+                        && Files.exists(uebernahme, LinkOption.NOFOLLOW_LINKS)) {
+                    zuruecklegen(uebernahme, datei, mandant, profil, id);
+                } else if (!wiederaufnahme && Files.exists(datei, LinkOption.NOFOLLOW_LINKS)) {
+                    speichern.fehler(id, "SCAN");
                 }
                 throw e;
             }
         }
     }
 
-    private Path beanspruchen(Path datei, BasicFileAttributes beobachtet, ScanPdfPort.Pruefsumme erwartet)
-            throws IOException {
-        Path wurzel = datei.getParent().getParent().getParent();
-        Path privat = wurzel.resolve(".worker");
+    public void scanFehlgeschlagen(MandantCode mandant, Path datei) {
+        UUID id = UUID.nameUUIDFromBytes(("scan-fehler:" + mandant.wert() + ":"
+                + datei.toAbsolutePath().normalize()).getBytes(StandardCharsets.UTF_8));
+        speichern.fehler(id, "SCAN");
+    }
+
+    private Path beanspruchen(Path datei, MandantCode mandant, ScanProfil profil,
+                              BasicFileAttributes beobachtet, ScanPdfPort.Pruefsumme erwartet) throws IOException {
+        Path privat = datei.getParent().getParent().getParent().resolve(".worker")
+                .resolve(mandant.wert()).resolve(profil.name().toLowerCase(Locale.ROOT));
         Files.createDirectories(privat);
-        if (!Files.isDirectory(privat, LinkOption.NOFOLLOW_LINKS)) {
-            throw new IOException("Privates Scan-Verzeichnis fehlt oder ist ein Link");
-        }
         Path beansprucht = privat.resolve(UUID.randomUUID() + ".pdf");
-        Files.move(datei, beansprucht, StandardCopyOption.ATOMIC_MOVE);
+        try {
+            Files.move(datei, beansprucht);
+        } catch (java.nio.file.NoSuchFileException e) {
+            return null;
+        }
         try {
             BasicFileAttributes nachVerschieben = Files.readAttributes(beansprucht, BasicFileAttributes.class,
                     LinkOption.NOFOLLOW_LINKS);
@@ -140,20 +152,20 @@ public class StapelEmpfang {
                     || nachVerschieben.size() != beobachtet.size()
                     || !nachVerschieben.lastModifiedTime().equals(beobachtet.lastModifiedTime())
                     || !pruefung.pruefsumme(beansprucht).equals(erwartet)) {
-                zuruecklegen(beansprucht, datei, new IOException("Scan-Datei änderte sich beim Beanspruchen"));
+                zuruecklegen(beansprucht, datei, mandant, profil, UUID.randomUUID());
                 return null;
             }
             return beansprucht;
         } catch (IOException | RuntimeException e) {
-            if (Files.exists(beansprucht, LinkOption.NOFOLLOW_LINKS)) {
-                zuruecklegen(beansprucht, datei, e);
+            if (e instanceof java.nio.file.NoSuchFileException) {
+                return null;
             }
             throw e;
         }
     }
 
-    private void fehler(Path uebernahme, Path datei, UUID id, String grund) throws IOException {
-        Path fehler = datei.getParent().getParent().resolve("fehler");
+    private void fehler(Path uebernahme, Path fehlerOrdner, UUID id, String grund) throws IOException {
+        Path fehler = fehlerOrdner.resolve("fehler");
         Files.createDirectories(fehler);
         if (!Files.isDirectory(fehler, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Scan-Fehlerverzeichnis fehlt oder ist ein Link");
@@ -171,13 +183,36 @@ public class StapelEmpfang {
         LOG.warnf("Scan fehlgeschlagen: stapel=%s grund=%s", id, grund);
     }
 
-    private static void zuruecklegen(Path uebernahme, Path ursprung, Exception ursache) throws IOException {
+    private Path fehlerOrdner(Path datei, MandantCode mandant, ScanProfil profil) {
+        if (beansprucht(datei, mandant, profil)) {
+            return datei.getParent().getParent().getParent().getParent()
+                    .resolve("scan-" + mandant.wert());
+        }
+        return datei.getParent().getParent();
+    }
+
+    private void zuruecklegen(Path uebernahme, Path ursprung, MandantCode mandant, ScanProfil profil, UUID id)
+            throws IOException {
         try {
             Files.move(uebernahme, ursprung);
-        } catch (IOException ruecklageFehler) {
-            ruecklageFehler.addSuppressed(ursache);
-            throw new IOException("Scan-Datei konnte nach einem Fehler nicht zurückgelegt werden", ruecklageFehler);
+        } catch (java.nio.file.FileAlreadyExistsException e) {
+            Path wiederhergestellt = ursprung.resolveSibling(id + "-wiederhergestellt-" + UUID.randomUUID() + ".pdf");
+            try {
+                Files.move(uebernahme, wiederhergestellt);
+                speichern.fehler(id, "SCAN");
+            } catch (IOException ruecklageFehler) {
+                speichern.fehler(id, "SCAN");
+                throw new IOException("Scan-Datei konnte nicht zurückgelegt werden", ruecklageFehler);
+            }
         }
+    }
+
+    private boolean beansprucht(Path datei, MandantCode mandant, ScanProfil profil) {
+        Path parent = datei.toAbsolutePath().normalize().getParent();
+        return parent != null && parent.getFileName().toString().equals(profil.name().toLowerCase(Locale.ROOT))
+                && parent.getParent() != null && parent.getParent().getFileName().toString().equals(mandant.wert())
+                && parent.getParent().getParent() != null
+                && parent.getParent().getParent().getFileName().toString().equals(".worker");
     }
 
     private static boolean unveraendert(Path datei, BasicFileAttributes erwartet) throws IOException {
