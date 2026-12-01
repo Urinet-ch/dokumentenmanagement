@@ -54,7 +54,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_WURZEL` | `/srv/eingang` | Wurzel des Eingangs (später Volume `archiv_eingang`) |
 | `ARCHIV_SFTP_HOSTSCHLUESSEL` | `/run/secrets/archiv_sftp_hostkey` | privater Host-Schlüssel; mehrere Schlüssel (z. B. Ed25519 und RSA) hintereinander in einer Datei |
 | `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<mandant> <typ> <schlüssel> [kommentar]` |
-| `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer; im Betrieb `ssh-rsa` | einzige vom Spike verlangte ältere Signatur |
+| `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer; im Betrieb `ssh-rsa` | einzige zugelassene ältere Signatur; jeder andere Name bricht den Start ab |
 | `ARCHIV_SFTP_MAX_FEHLANMELDUNGEN` | `5` | Fehlversuche je Quelladresse |
 | `ARCHIV_SFTP_FEHLANMELDE_FENSTER` | `PT10M` | Zeitfenster für Fehlversuche |
 | `ARCHIV_SFTP_FEHLANMELDE_SPERRZEIT` | `PT1H` | Sperrdauer nach fünf Fehlversuchen |
@@ -62,11 +62,15 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_SITZUNGS_MAX_DAUER` | `PT30M` | absolute Sitzungsdauer |
 | `ARCHIV_SFTP_MAX_SITZUNGEN` | `4` | gleichzeitige Sitzungen |
 | `ARCHIV_SFTP_MAX_DATEIGROESSE_BYTES` | `209715200` | maximale Grösse einer Datei (200 MiB) |
+| `ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG` | `1` | maximale Anzahl Uploads je Sitzung |
+| `ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES` | `209715200` | maximale übertragene Datenmenge je Sitzung (200 MiB) |
 
 Die Schlüsseldateien werden ausschliesslich als schreibgeschützte Datei-Mounts unter `/run/secrets/` bereitgestellt.
 Umgebungsvariablen enthalten nur Dateipfade und Konfigurationswerte, nie Schlüssel oder deren Inhalte; Schlüssel
 liegen weder im Image noch im Repository. Die absolute Sitzungsdauer ist in design.md nicht festgelegt; 30 Minuten
 ist die technische Auslegung für diese Aufgabe und kann über `ARCHIV_SFTP_SITZUNGS_MAX_DAUER` angepasst werden.
+Die Grenzen von einer Datei und 200 MiB je Sitzung übernehmen vorsichtig die in design.md vorgesehene Obergrenze
+«eine Datei von 200 MB je Sitzung»; die Gesamtmenge zählt alle Schreibdaten der Sitzung.
 
 ## Bauen und testen
 ```sh

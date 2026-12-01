@@ -15,12 +15,13 @@ import java.time.Duration;
  * @param wurzel             Wurzel des Eingangs; je Benutzer ein Ordner {@code <wurzel>/scan-<mandant>}
  * @param hostSchluessel     Datei mit dem privaten Host-Schlüssel (OpenSSH- oder PEM-Format), wird nie erzeugt
  * @param schluesselDatei    Datei mit Zeilen {@code scan-<mandant> <typ> <schlüssel>}
- * @param aeltereVerfahren   ausdrücklich erlaubte ältere Verfahren (Spike 27.4, Requirement 1.5), Standard leer
+ * @param aeltereVerfahren   ausdrücklich erlaubtes älteres Verfahren (nur ssh-rsa nach Spike 27.4, Standard leer)
  */
 public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path schluesselDatei,
         List<String> aeltereVerfahren, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
         Duration fehlanmeldeSperre, Duration sitzungsLeerlauf, Duration sitzungsMaxDauer,
-        int maxSitzungen, long maxDateigroesseBytes) {
+        int maxSitzungen, long maxDateigroesseBytes, int maxDateienProSitzung,
+        long maxGesamtgroesseProSitzungBytes) {
 
     static final String PORT = "ARCHIV_SFTP_PORT";
     static final String WURZEL = "ARCHIV_SFTP_WURZEL";
@@ -34,19 +35,27 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
     static final String SITZUNGS_MAX_DAUER = "ARCHIV_SFTP_SITZUNGS_MAX_DAUER";
     static final String MAX_SITZUNGEN = "ARCHIV_SFTP_MAX_SITZUNGEN";
     static final String MAX_DATEIGROESSE = "ARCHIV_SFTP_MAX_DATEIGROESSE_BYTES";
+    static final String MAX_DATEIEN_PRO_SITZUNG = "ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG";
+    static final String MAX_GESAMTGROESSE_PRO_SITZUNG = "ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES";
 
     private static final Duration STANDARD_FEHLANMELDE_FENSTER = Duration.ofMinutes(10);
     private static final Duration STANDARD_FEHLANMELDE_SPERRZEIT = Duration.ofHours(1);
     private static final Duration STANDARD_SITZUNGS_LEERLAUF = Duration.ofMinutes(2);
     private static final Duration STANDARD_SITZUNGS_MAX_DAUER = Duration.ofMinutes(30);
     private static final long STANDARD_MAX_DATEIGROESSE = 200L * 1024 * 1024;
+    private static final int STANDARD_MAX_DATEIEN_PRO_SITZUNG = 1;
+    private static final long STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG = 200L * 1024 * 1024;
 
     public Konfiguration {
         if (port <= 1024 || port > 65535) {
             throw new IllegalArgumentException(PORT + " muss zwischen 1025 und 65535 liegen (Dienst ohne Root)");
         }
         aeltereVerfahren = List.copyOf(aeltereVerfahren);
-        if (maxFehlanmeldungen < 1 || maxSitzungen < 1 || maxDateigroesseBytes < 1) {
+        if (aeltereVerfahren.stream().anyMatch(name -> !name.equals("ssh-rsa"))) {
+            throw new IllegalArgumentException(AELTERE_VERFAHREN + " erlaubt ausschliesslich ssh-rsa");
+        }
+        if (maxFehlanmeldungen < 1 || maxSitzungen < 1 || maxDateigroesseBytes < 1
+                || maxDateienProSitzung < 1 || maxGesamtgroesseProSitzungBytes < 1) {
             throw new IllegalArgumentException("SFTP-Grenzwerte müssen positiv sein");
         }
         dauerPruefen(fehlanmeldeFenster, FEHLANMELDE_FENSTER);
@@ -59,7 +68,17 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
             List<String> aeltereVerfahren) {
         this(port, wurzel, hostSchluessel, schluesselDatei, aeltereVerfahren, 5,
                 STANDARD_FEHLANMELDE_FENSTER, STANDARD_FEHLANMELDE_SPERRZEIT, STANDARD_SITZUNGS_LEERLAUF,
-                STANDARD_SITZUNGS_MAX_DAUER, 4, STANDARD_MAX_DATEIGROESSE);
+                STANDARD_SITZUNGS_MAX_DAUER, 4, STANDARD_MAX_DATEIGROESSE,
+                STANDARD_MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG);
+    }
+
+    public Konfiguration(int port, Path wurzel, Path hostSchluessel, Path schluesselDatei,
+            List<String> aeltereVerfahren, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
+            Duration fehlanmeldeSperre, Duration sitzungsLeerlauf, Duration sitzungsMaxDauer,
+            int maxSitzungen, long maxDateigroesseBytes) {
+        this(port, wurzel, hostSchluessel, schluesselDatei, aeltereVerfahren, maxFehlanmeldungen,
+                fehlanmeldeFenster, fehlanmeldeSperre, sitzungsLeerlauf, sitzungsMaxDauer, maxSitzungen,
+                maxDateigroesseBytes, STANDARD_MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG);
     }
 
     static Konfiguration aus(Map<String, String> umgebung) {
@@ -83,7 +102,10 @@ public record Konfiguration(int port, Path wurzel, Path hostSchluessel, Path sch
                 dauer(umgebung, SITZUNGS_LEERLAUF, STANDARD_SITZUNGS_LEERLAUF),
                 dauer(umgebung, SITZUNGS_MAX_DAUER, STANDARD_SITZUNGS_MAX_DAUER),
                 positivInt(umgebung, MAX_SITZUNGEN, 4),
-                positivLong(umgebung, MAX_DATEIGROESSE, STANDARD_MAX_DATEIGROESSE));
+                positivLong(umgebung, MAX_DATEIGROESSE, STANDARD_MAX_DATEIGROESSE),
+                positivInt(umgebung, MAX_DATEIEN_PRO_SITZUNG, STANDARD_MAX_DATEIEN_PRO_SITZUNG),
+                positivLong(umgebung, MAX_GESAMTGROESSE_PRO_SITZUNG,
+                        STANDARD_MAX_GESAMTGROESSE_PRO_SITZUNG));
     }
 
     private static int positivInt(Map<String, String> umgebung, String name, int standard) {

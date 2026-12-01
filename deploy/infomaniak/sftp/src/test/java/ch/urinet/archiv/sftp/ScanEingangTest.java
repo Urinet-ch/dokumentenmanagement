@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
@@ -219,6 +221,103 @@ class ScanEingangTest {
     }
 
     @Test
+    void schreibfehlerBeimSchliessenVerwirftTeildatei() throws Exception {
+        SftpDateisystemAccessor.KanalOeffner kanalOeffner = staging -> {
+            SeekableByteChannel kanal = SftpDateisystemAccessor.KanalOeffner.dateisystem().oeffnen(staging);
+            return new SeekableByteChannel() {
+                @Override
+                public int read(ByteBuffer ziel) throws IOException {
+                    return kanal.read(ziel);
+                }
+
+                @Override
+                public int write(ByteBuffer quelle) throws IOException {
+                    throw new IOException("synthetischer Schreibfehler");
+                }
+
+                @Override
+                public long position() throws IOException {
+                    return kanal.position();
+                }
+
+                @Override
+                public SeekableByteChannel position(long position) throws IOException {
+                    kanal.position(position);
+                    return this;
+                }
+
+                @Override
+                public long size() throws IOException {
+                    return kanal.size();
+                }
+
+                @Override
+                public SeekableByteChannel truncate(long groesse) throws IOException {
+                    kanal.truncate(groesse);
+                    return this;
+                }
+
+                @Override
+                public boolean isOpen() {
+                    return kanal.isOpen();
+                }
+
+                @Override
+                public void close() throws IOException {
+                    kanal.close();
+                }
+            };
+        };
+        TestEingang e = new TestEingang(tmp, konfiguration(List.of(), 5, Duration.ofMinutes(10),
+                Duration.ofHours(1), Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024),
+                KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256), false, false, kanalOeffner);
+        eingang = e;
+
+        try (ClientSession session = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             SftpClient.CloseableHandle handle = sftp.open("/stapel/schreibfehler.pdf",
+                     EnumSet.of(SftpClient.OpenMode.Write, SftpClient.OpenMode.Create,
+                             SftpClient.OpenMode.Truncate))) {
+            byte[] daten = "%PDF-1.7".getBytes();
+            assertThatThrownBy(() -> sftp.write(handle, 0, daten, 0, daten.length)).isInstanceOf(IOException.class);
+        }
+
+        assertThat(e.wurzel.resolve("scan-test/stapel/schreibfehler.pdf")).doesNotExist();
+        assertThat(verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging"))).isTrue();
+        assertThat(e.logZeile("\"ergebnis\":\"unvollstaendig\"")).contains("\"grund\":\"schreibfehler\"");
+    }
+
+    @Test
+    void dateienUndGesamtmengeJeSitzungSindBegrenzt() throws Exception {
+        Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
+                Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 16, 1, 8);
+        TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
+                false, false);
+        eingang = e;
+
+        try (ClientSession session = e.anmelden("scan-test", e.scanner);
+             SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
+             SftpClient.CloseableHandle handle = sftp.open("/stapel/erste.pdf",
+                     EnumSet.of(SftpClient.OpenMode.Write, SftpClient.OpenMode.Create,
+                             SftpClient.OpenMode.Truncate))) {
+            assertThatThrownBy(() -> sftp.open("/stapel/zweite.pdf",
+                    EnumSet.of(SftpClient.OpenMode.Write, SftpClient.OpenMode.Create,
+                            SftpClient.OpenMode.Truncate))).isInstanceOf(IOException.class);
+
+            byte[] ersterTeil = new byte[4];
+            sftp.write(handle, 0, ersterTeil, 0, ersterTeil.length);
+            byte[] zweiterTeil = new byte[5];
+            assertThatThrownBy(() -> sftp.write(handle, ersterTeil.length, zweiterTeil, 0, zweiterTeil.length))
+                    .isInstanceOf(IOException.class);
+        }
+
+        assertThat(e.wurzel.resolve("scan-test/stapel/erste.pdf")).doesNotExist();
+        assertThat(e.wurzel.resolve("scan-test/stapel/zweite.pdf")).doesNotExist();
+        assertThat(verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging"))).isTrue();
+        assertThat(e.logZeile("\"ergebnis\":\"unvollstaendig\"")).contains("\"grund\":\"sitzungsgroesse\"");
+    }
+
+    @Test
     void sitzungsabbruchMachtKeineTeildateiSichtbar() throws Exception {
         TestEingang e = starten(List.of());
         ClientSession session = e.anmelden("scan-test", e.scanner);
@@ -325,7 +424,7 @@ class ScanEingangTest {
     }
 
     @Test
-    void sha1VerfahrenNurUeberDieListe() throws Exception {
+    void andereAeltereVerfahrenBleibenGesperrt() throws Exception {
         String sha1 = BuiltinDHFactories.dhg14.getName();
         TestEingang ohne = starten(List.of());
         assertThat(Verfahren.namen(ohne.server).values()).allSatisfy(namen ->
@@ -335,11 +434,9 @@ class ScanEingangTest {
         ohne.close();
         eingang = null;
 
-        TestEingang mit = starten(List.of(sha1));
-        try (ClientSession session = nurMit(mit, sha1)) {
-            assertThat(session.isAuthenticated()).isTrue();
-        }
-        assertThat(mit.logZeile("\"ausgehandelt\"")).contains(sha1);
+        assertThatThrownBy(() -> konfiguration(List.of(sha1), 5, Duration.ofMinutes(10),
+                Duration.ofHours(1), Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024))
+                .hasMessageContaining("ausschliesslich ssh-rsa");
     }
 
     /** Client, der als Schlüsseltausch nur {@code kex} anbietet, wie ein älteres Gerät. */
@@ -362,6 +459,14 @@ class ScanEingangTest {
         return new Konfiguration(2222, tmp.resolve("eingang"), tmp.resolve("hostkey"), tmp.resolve("schluessel"),
                 aeltere, maxFehlanmeldungen, fehlanmeldeFenster, fehlanmeldeSperre, leerlauf, maxDauer,
                 maxSitzungen, maxDateigroesse);
+    }
+
+    private Konfiguration konfiguration(List<String> aeltere, int maxFehlanmeldungen, Duration fehlanmeldeFenster,
+            Duration fehlanmeldeSperre, Duration leerlauf, Duration maxDauer, int maxSitzungen,
+            long maxDateigroesse, int maxDateienProSitzung, long maxGesamtgroesseProSitzung) {
+        return new Konfiguration(2222, tmp.resolve("eingang"), tmp.resolve("hostkey"), tmp.resolve("schluessel"),
+                aeltere, maxFehlanmeldungen, fehlanmeldeFenster, fehlanmeldeSperre, leerlauf, maxDauer,
+                maxSitzungen, maxDateigroesse, maxDateienProSitzung, maxGesamtgroesseProSitzung);
     }
 
     private static void lese(SftpClient sftp, String pfad) throws IOException {

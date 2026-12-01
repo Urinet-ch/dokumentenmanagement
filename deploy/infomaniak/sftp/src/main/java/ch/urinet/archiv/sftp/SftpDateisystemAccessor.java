@@ -32,6 +32,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Begrenzter SFTP-Zugriff mit atomarem Sichtbarwerden fertig geschriebener Dateien. */
 final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEventListener, SessionListener {
@@ -40,14 +42,22 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
 
     private final Path wurzel;
     private final long maxDateigroesse;
+    private final int maxDateienProSitzung;
+    private final long maxGesamtgroesseProSitzung;
+    private final KanalOeffner kanalOeffner;
     private final JsonLog log;
     private final ConcurrentMap<FileHandle, Upload> uploads = new ConcurrentHashMap<>();
+    private final ConcurrentMap<Session, Sitzungskontingent> sitzungskontingente = new ConcurrentHashMap<>();
     private final Set<Path> reservierteZiele = ConcurrentHashMap.newKeySet();
 
-    SftpDateisystemAccessor(Path wurzel, long maxDateigroesse, JsonLog log) {
+    SftpDateisystemAccessor(Path wurzel, long maxDateigroesse, int maxDateienProSitzung,
+            long maxGesamtgroesseProSitzung, JsonLog log, KanalOeffner kanalOeffner) {
         this.wurzel = wurzel;
         this.maxDateigroesse = maxDateigroesse;
+        this.maxDateienProSitzung = maxDateienProSitzung;
+        this.maxGesamtgroesseProSitzung = maxGesamtgroesseProSitzung;
         this.log = log;
+        this.kanalOeffner = kanalOeffner;
     }
 
     void vorbereiten(List<String> benutzer) throws IOException {
@@ -109,7 +119,14 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         if (Files.exists(file, LinkOption.NOFOLLOW_LINKS) || !reservierteZiele.add(file)) {
             throw verweigert(file.toString());
         }
-        String benutzer = subsystem.getSession().getUsername();
+        Session sitzung = subsystem.getSession();
+        Sitzungskontingent kontingent = sitzungskontingente.computeIfAbsent(sitzung,
+                _ -> new Sitzungskontingent());
+        if (!kontingent.dateiReservieren(maxDateienProSitzung)) {
+            reservierteZiele.remove(file);
+            throw verweigert(file.toString());
+        }
+        String benutzer = sitzung.getUsername();
         Path stagingVerzeichnis = file.getParent().getParent().resolve(".sftp-staging");
         if (Files.isSymbolicLink(stagingVerzeichnis)) {
             reservierteZiele.remove(file);
@@ -119,12 +136,12 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         SeekableByteChannel kanal;
         try {
             Files.createDirectories(stagingVerzeichnis);
-            kanal = Files.newByteChannel(staging, Set.of(StandardOpenOption.WRITE, StandardOpenOption.CREATE_NEW));
+            kanal = kanalOeffner.oeffnen(staging);
         } catch (IOException e) {
             reservierteZiele.remove(file);
             throw e;
         }
-        Upload upload = new Upload(subsystem.getSession(), file, staging, kanal, benutzer);
+        Upload upload = new Upload(sitzung, kontingent, file, staging, kanal, benutzer);
         uploads.put(fileHandle, upload);
         return new BegrenzterKanal(kanal, upload);
     }
@@ -239,6 +256,7 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
                 protokolliereAbbruch(upload, upload.abbruchGrund);
             }
         }
+        sitzungskontingente.remove(session);
     }
 
     @Override
@@ -262,13 +280,22 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
             upload.verwerfen("dateigroesse");
             throw new IOException("Dateigrenze überschritten");
         }
+        if (!upload.kontingent.groesseReservieren(dataLen, maxGesamtgroesseProSitzung)) {
+            upload.verwerfen("sitzungsgroesse");
+            throw new IOException("Sitzungsgrenze überschritten");
+        }
     }
 
     @Override
     public void written(ServerSession session, String remotePath, FileHandle fileHandle, long offset,
             byte[] data, int dataOffset, int dataLen, Throwable thrown) {
         Upload upload = uploads.get(fileHandle);
-        if (upload != null && thrown == null) {
+        if (upload == null) {
+            return;
+        }
+        if (thrown != null) {
+            upload.verwerfen("schreibfehler");
+        } else {
             try {
                 upload.groesse = Files.size(upload.staging);
             } catch (IOException e) {
@@ -291,8 +318,46 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         return new AccessDeniedException(pfad);
     }
 
+    @FunctionalInterface
+    interface KanalOeffner {
+        SeekableByteChannel oeffnen(Path staging) throws IOException;
+
+        static KanalOeffner dateisystem() {
+            return staging -> Files.newByteChannel(staging,
+                    Set.of(StandardOpenOption.WRITE, StandardOpenOption.CREATE_NEW));
+        }
+    }
+
+    private static final class Sitzungskontingent {
+        private final AtomicInteger dateien = new AtomicInteger();
+        private final AtomicLong groesse = new AtomicLong();
+
+        private boolean dateiReservieren(int maximum) {
+            return dateien.getAndUpdate(aktuell -> aktuell < maximum ? aktuell + 1 : aktuell) < maximum;
+        }
+
+        private boolean groesseReservieren(long betrag, long maximum) {
+            while (true) {
+                long aktuell = groesse.get();
+                long neu;
+                try {
+                    neu = Math.addExact(aktuell, betrag);
+                } catch (ArithmeticException e) {
+                    return false;
+                }
+                if (neu > maximum) {
+                    return false;
+                }
+                if (groesse.compareAndSet(aktuell, neu)) {
+                    return true;
+                }
+            }
+        }
+    }
+
     private final class Upload {
         private final Session sitzung;
+        private final Sitzungskontingent kontingent;
         private final Path ziel;
         private final Path staging;
         private final SeekableByteChannel kanal;
@@ -301,8 +366,10 @@ final class SftpDateisystemAccessor implements SftpFileSystemAccessor, SftpEvent
         private volatile long groesse;
         private volatile String abbruchGrund;
 
-        private Upload(Session sitzung, Path ziel, Path staging, SeekableByteChannel kanal, String benutzer) {
+        private Upload(Session sitzung, Sitzungskontingent kontingent, Path ziel, Path staging,
+                SeekableByteChannel kanal, String benutzer) {
             this.sitzung = sitzung;
+            this.kontingent = kontingent;
             this.ziel = ziel;
             this.staging = staging;
             this.kanal = kanal;

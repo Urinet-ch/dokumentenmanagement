@@ -45,6 +45,13 @@ final class TestEingang implements AutoCloseable {
 
     TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
             boolean nurSshRsa) throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa,
+                SftpDateisystemAccessor.KanalOeffner.dateisystem());
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner)
+            throws IOException, GeneralSecurityException {
         wurzel = verzeichnis.resolve("eingang");
         scanner = scannerSchluessel;
         andere = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
@@ -65,8 +72,9 @@ final class TestEingang implements AutoCloseable {
                 konfiguration.aeltereVerfahren(), konfiguration.maxFehlanmeldungen(),
                 konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(),
                 konfiguration.sitzungsLeerlauf(), konfiguration.sitzungsMaxDauer(), konfiguration.maxSitzungen(),
-                konfiguration.maxDateigroesseBytes());
-        server = ScanServer.bauen(effektiveKonfiguration, new JsonLog(log::add)).server();
+                konfiguration.maxDateigroesseBytes(), konfiguration.maxDateienProSitzung(),
+                konfiguration.maxGesamtgroesseProSitzungBytes());
+        server = ScanServer.bauen(effektiveKonfiguration, new JsonLog(log::add), kanalOeffner).server();
         server.setPort(0);
         server.start();
         client = SshClient.setUpDefaultClient();

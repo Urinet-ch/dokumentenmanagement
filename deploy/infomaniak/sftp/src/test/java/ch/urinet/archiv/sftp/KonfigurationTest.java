@@ -30,8 +30,10 @@ class KonfigurationTest {
         assertThat(k.hostSchluessel()).isEqualTo(Path.of("/run/secrets/archiv_sftp_hostkey"));
         assertThat(k.schluesselDatei()).isEqualTo(Path.of("/run/secrets/archiv_sftp_schluessel"));
         assertThat(k.aeltereVerfahren()).isEmpty();
-        assertThat(Konfiguration.aus(Map.of(Konfiguration.AELTERE_VERFAHREN, " ssh-rsa, ,hmac-sha1 "))
-                .aeltereVerfahren()).containsExactly("ssh-rsa", "hmac-sha1");
+        assertThat(Konfiguration.aus(Map.of(Konfiguration.AELTERE_VERFAHREN, " ssh-rsa "))
+                .aeltereVerfahren()).containsExactly("ssh-rsa");
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.AELTERE_VERFAHREN, "ssh-rsa,hmac-sha1")))
+                .hasMessageContaining(Konfiguration.AELTERE_VERFAHREN);
         assertThat(k.maxFehlanmeldungen()).isEqualTo(5);
         assertThat(k.fehlanmeldeFenster()).isEqualTo(Duration.ofMinutes(10));
         assertThat(k.fehlanmeldeSperre()).isEqualTo(Duration.ofHours(1));
@@ -39,6 +41,8 @@ class KonfigurationTest {
         assertThat(k.sitzungsMaxDauer()).isEqualTo(Duration.ofMinutes(30));
         assertThat(k.maxSitzungen()).isEqualTo(4);
         assertThat(k.maxDateigroesseBytes()).isEqualTo(200L * 1024 * 1024);
+        assertThat(k.maxDateienProSitzung()).isEqualTo(1);
+        assertThat(k.maxGesamtgroesseProSitzungBytes()).isEqualTo(200L * 1024 * 1024);
     }
 
     @Test
@@ -50,7 +54,9 @@ class KonfigurationTest {
                 Konfiguration.SITZUNGS_LEERLAUF, "PT1M",
                 Konfiguration.SITZUNGS_MAX_DAUER, "PT20M",
                 Konfiguration.MAX_SITZUNGEN, "2",
-                Konfiguration.MAX_DATEIGROESSE, "1024"));
+                Konfiguration.MAX_DATEIGROESSE, "1024",
+                Konfiguration.MAX_DATEIEN_PRO_SITZUNG, "2",
+                Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG, "2048"));
         assertThat(k.maxFehlanmeldungen()).isEqualTo(3);
         assertThat(k.fehlanmeldeFenster()).isEqualTo(Duration.ofMinutes(5));
         assertThat(k.fehlanmeldeSperre()).isEqualTo(Duration.ofHours(2));
@@ -58,9 +64,15 @@ class KonfigurationTest {
         assertThat(k.sitzungsMaxDauer()).isEqualTo(Duration.ofMinutes(20));
         assertThat(k.maxSitzungen()).isEqualTo(2);
         assertThat(k.maxDateigroesseBytes()).isEqualTo(1024);
+        assertThat(k.maxDateienProSitzung()).isEqualTo(2);
+        assertThat(k.maxGesamtgroesseProSitzungBytes()).isEqualTo(2048);
 
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_SITZUNGEN, "0")))
                 .hasMessageContaining(Konfiguration.MAX_SITZUNGEN);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_DATEIEN_PRO_SITZUNG, "0")))
+                .hasMessageContaining(Konfiguration.MAX_DATEIEN_PRO_SITZUNG);
+        assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG, "0")))
+                .hasMessageContaining(Konfiguration.MAX_GESAMTGROESSE_PRO_SITZUNG);
         assertThatThrownBy(() -> Konfiguration.aus(Map.of(Konfiguration.SITZUNGS_LEERLAUF, "PT0S")))
                 .hasMessageContaining(Konfiguration.SITZUNGS_LEERLAUF);
     }
@@ -108,17 +120,18 @@ class KonfigurationTest {
     @Test
     void aeltereVerfahrenNurBekannteUndHinten() {
         SshServer server = SshServer.setUpDefaultServer();
-        Verfahren.anwenden(server, List.of("ssh-rsa", "diffie-hellman-group14-sha1", "hmac-sha1"));
+        Verfahren.anwenden(server, List.of("ssh-rsa"));
         Map<String, List<String>> namen = Verfahren.namen(server);
         assertThat(namen.get("signatur")).endsWith("ssh-rsa");
-        assertThat(namen.get("schluesseltausch")).endsWith("diffie-hellman-group14-sha1");
-        assertThat(namen.get("mac")).endsWith("hmac-sha1");
+        assertThat(namen.get("schluesseltausch")).noneMatch(Verfahren::istAelter);
+        assertThat(namen.get("mac")).noneMatch(Verfahren::istAelter);
         assertThat(namen.get("verschluesselung")).noneMatch(Verfahren::istAelter);
 
         assertThatThrownBy(() -> Verfahren.anwenden(SshServer.setUpDefaultServer(), List.of("ssh-rza")))
-                .hasMessageContaining("unbekannte Verfahren [ssh-rza]");
-        assertThatThrownBy(() -> Verfahren.anwenden(SshServer.setUpDefaultServer(), List.of("none")))
-                .hasMessageContaining("[none]");
+                .hasMessageContaining("ausschliesslich ssh-rsa");
+        assertThatThrownBy(() -> Verfahren.anwenden(SshServer.setUpDefaultServer(),
+                List.of("diffie-hellman-group14-sha1", "hmac-sha1")))
+                .hasMessageContaining("ausschliesslich ssh-rsa");
     }
 
     @Test

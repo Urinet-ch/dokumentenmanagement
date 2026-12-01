@@ -44,6 +44,11 @@ public final class ScanServer {
 
     public static Eingang bauen(Konfiguration konfiguration, JsonLog log)
             throws IOException, GeneralSecurityException {
+        return bauen(konfiguration, log, SftpDateisystemAccessor.KanalOeffner.dateisystem());
+    }
+
+    static Eingang bauen(Konfiguration konfiguration, JsonLog log,
+            SftpDateisystemAccessor.KanalOeffner kanalOeffner) throws IOException, GeneralSecurityException {
         Map<String, List<PublicKey>> schluessel = SchluesselDatei.lesen(konfiguration.schluesselDatei());
         List<KeyPair> hostSchluessel = hostSchluessel(konfiguration.hostSchluessel());
 
@@ -111,7 +116,8 @@ public final class ScanServer {
 
         Protokoll protokoll = new Protokoll(log);
         SftpDateisystemAccessor accessor = new SftpDateisystemAccessor(
-                konfiguration.wurzel(), konfiguration.maxDateigroesseBytes(), log);
+                konfiguration.wurzel(), konfiguration.maxDateigroesseBytes(), konfiguration.maxDateienProSitzung(),
+                konfiguration.maxGesamtgroesseProSitzungBytes(), log, kanalOeffner);
         SftpSubsystemFactory sftp = new SftpSubsystemFactory.Builder()
                 .withFileSystemAccessor(accessor)
                 .build();
