@@ -11,7 +11,14 @@ import ch.urinet.archiv.stapel.application.ScanProfil;
 import ch.urinet.archiv.stapel.application.ScanStabilitaet;
 import ch.urinet.archiv.stapel.application.ScanVerzeichnisse;
 import ch.urinet.archiv.stapel.application.StapelEmpfang;
+import ch.urinet.archiv.stapel.application.StapelAnalyse;
+import ch.urinet.archiv.stapel.application.StapelDokumentErzeuger;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
+import ch.urinet.archiv.verarbeitung.application.Auftrag;
+import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
+import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
+import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -51,6 +58,8 @@ public class ScanWorkerTestSupport {
     @Inject MandantBucket buckets;
     @Inject AblagePort ablage;
     @Inject ScanPdfPort pdf;
+    @Inject StapelAnalyse analyse;
+    @Inject StapelDokumentErzeuger trenner;
     @Inject Instance<AgroalDataSource> datenbank;
     @ConfigProperty(name = "archiv.ablage.bucket-praefix") String bucketPraefix;
 
@@ -74,6 +83,97 @@ public class ScanWorkerTestSupport {
             Files.deleteIfExists(output);
         }
     }
+
+    byte[] rundlaufPdf() throws Exception {
+            try (PDDocument dokument = org.apache.pdfbox.Loader.loadPDF(StapelRundlaufPdf.erzeugen())) {
+                PDDocumentInformation info = new PDDocumentInformation();
+                info.setTitle(UUID.randomUUID().toString());
+                dokument.setDocumentInformation(info);
+                var ausgabe = new java.io.ByteArrayOutputStream();
+                dokument.save(ausgabe);
+                return ausgabe.toByteArray();
+            }
+        }
+
+        void analysierenUndTrennen(MandantCode mandant, String hash) throws Exception {
+            UUID id = stapelId(mandant, hash);
+            ausfuehren(mandant, id, StapelAuftragstypen.ANALYSE, analyse);
+            ausfuehren(mandant, id, StapelAuftragstypen.TRENNEN, trenner);
+        }
+
+        private void ausfuehren(MandantCode mandant, UUID stapel, AuftragTyp typ, AuftragHandler handler)
+                throws Exception {
+            long id;
+            try (Connection c = datenbank.get().getConnection(); PreparedStatement s = c.prepareStatement("""
+                    update public.auftrag set status = 'LAEUFT', versuche = 1, gestartet = now(), lebenszeichen = now()
+                    where mandant = ? and typ = ? and nutzlast ->> 'stapelId' = ? and status = 'OFFEN'
+                    returning id
+                    """)) {
+                s.setString(1, mandant.wert());
+                s.setString(2, typ.wert());
+                s.setString(3, stapel.toString());
+                try (ResultSet r = s.executeQuery()) {
+                    if (!r.next()) {
+                        throw new IllegalStateException("Erwarteter Stapelauftrag fehlt: " + typ);
+                    }
+                    id = r.getLong(1);
+                    if (r.next()) {
+                        throw new IllegalStateException("Mehrere Stapelaufträge: " + typ);
+                    }
+                }
+            }
+            Auftrag auftrag = new Auftrag(id, mandant, typ, new Nutzlast(Map.of("stapelId", stapel)), 1);
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> kontext.mit(mandant, () -> {
+                    try {
+                        handler.ausfuehren(auftrag);
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
+                })).get();
+            }
+        }
+
+        void dokumentePruefen(MandantCode mandant, String hash, String profil, int anzahl) throws Exception {
+            UUID id = stapelId(mandant, hash);
+            List<Integer> seiten = new ArrayList<>();
+            try (Connection c = datenbank.get().getConnection(); PreparedStatement s = c.prepareStatement(
+                    "select nr from " + mandant.schema()
+                            + ".stapel_seite where stapel_id = ? and dokument_id is not null order by nr")) {
+                s.setObject(1, id);
+                try (ResultSet r = s.executeQuery()) {
+                    while (r.next()) {
+                        seiten.add(r.getInt(1));
+                    }
+                }
+            }
+            org.assertj.core.api.Assertions.assertThat(seiten).isEqualTo(
+                    profil.equals("STAPEL") ? List.of(1, 4, 6) : List.of(1, 2, 3, 4, 5, 6));
+            try (Connection c = datenbank.get().getConnection(); PreparedStatement s = c.prepareStatement("""
+                    select d.quelle, d.dateiname, d.hinweis, d.stapel_von, d.stapel_bis
+                    from %s.dokument d where d.stapel_id = ? order by d.stapel_von
+                    """.formatted(mandant.schema()))) {
+                s.setObject(1, id);
+                int gefunden = 0;
+                try (ResultSet r = s.executeQuery()) {
+                    while (r.next()) {
+                        gefunden++;
+                        org.assertj.core.api.Assertions.assertThat(r.getString(1)).isEqualTo("SCAN");
+                        org.assertj.core.api.Assertions.assertThat(r.getString(2)).isNull();
+                        var hinweis = new com.fasterxml.jackson.databind.ObjectMapper().readTree(r.getString(3));
+                        org.assertj.core.api.Assertions.assertThat(hinweis.path("profil").asText()).isEqualTo(profil);
+                        org.assertj.core.api.Assertions.assertThat(hinweis.path("stapel").asText()).isEqualTo(id.toString());
+                        org.assertj.core.api.Assertions.assertThat(hinweis.path("seiten").path("von").asInt())
+                                .isEqualTo(r.getInt(4));
+                        org.assertj.core.api.Assertions.assertThat(hinweis.path("seiten").path("bis").asInt())
+                                .isEqualTo(r.getInt(5));
+                    }
+                }
+                org.assertj.core.api.Assertions.assertThat(gefunden).isEqualTo(anzahl);
+            }
+            org.assertj.core.api.Assertions.assertThat(wert("select count(*) from " + mandant.schema()
+                    + ".stapel where id = ? and status = 'GETRENNT' and bilanz_ok", id)).isEqualTo(1);
+        }
 
     void beobachten(Path wurzel) throws IOException {
         scan = new ScanDateien(wurzel,
@@ -169,16 +269,51 @@ public class ScanWorkerTestSupport {
         for (var eintrag : empfangene.entrySet()) {
             UUID id = eintrag.getKey();
             MandantCode mandant = eintrag.getValue();
+            List<UUID> dokumentIds = new ArrayList<>();
             try (Connection c = datenbank.get().getConnection()) {
+                try (PreparedStatement s = c.prepareStatement("select id from " + mandant.schema()
+                        + ".dokument where stapel_id = ?")) {
+                    s.setObject(1, id);
+                    try (ResultSet r = s.executeQuery()) {
+                        while (r.next()) {
+                            dokumentIds.add(r.getObject(1, UUID.class));
+                        }
+                    }
+                }
                 try (PreparedStatement s = c.prepareStatement(
-                        "delete from public.auftrag where typ = 'STAPEL_ANALYSE' and nutzlast ->> 'stapelId' = ?")) {
+                        "delete from public.auftrag where nutzlast ->> 'stapelId' = ? and mandant = ?")) {
                     s.setString(1, id.toString());
+                    s.setString(2, mandant.wert());
                     s.executeUpdate();
                 }
                 try (PreparedStatement s = c.prepareStatement(
                         "delete from " + mandant.schema() + ".stapel_seite where stapel_id = ?")) {
                     s.setObject(1, id);
                     s.executeUpdate();
+                }
+                for (UUID dokumentId : dokumentIds) {
+                    try (PreparedStatement s = c.prepareStatement(
+                            "delete from public.auftrag where mandant = ? and nutzlast ->> 'dokumentId' = ?")) {
+                        s.setString(1, mandant.wert());
+                        s.setString(2, dokumentId.toString());
+                        s.executeUpdate();
+                    }
+                    try (PreparedStatement s = c.prepareStatement(
+                            "delete from " + mandant.schema() + ".dokument_datei where dokument_id = ?")) {
+                        s.setObject(1, dokumentId);
+                        s.executeUpdate();
+                    }
+                    try (PreparedStatement s = c.prepareStatement(
+                            "delete from " + mandant.schema() + ".dokument where id = ? returning "
+                                    + "extract(year from eingang at time zone 'Europe/Zurich')::int")) {
+                        s.setObject(1, dokumentId);
+                        try (ResultSet r = s.executeQuery()) {
+                            if (!r.next()) {
+                                throw new IllegalStateException("Testdokument fehlt");
+                            }
+                            ablage.loeschenEingang(mandant, r.getInt(1), dokumentId);
+                        }
+                    }
                 }
                 try (PreparedStatement s = c.prepareStatement(
                         "delete from " + mandant.schema() + ".stapel where id = ?")) {

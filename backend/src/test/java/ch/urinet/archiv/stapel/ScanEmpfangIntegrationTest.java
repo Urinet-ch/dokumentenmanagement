@@ -141,6 +141,37 @@ class ScanEmpfangIntegrationTest {
         }
     }
 
+    @Test
+    void offenerSftpUploadBleibtUnsichtbarBisZumSchliessen() throws Exception {
+        try (SftpTestdienst dienst = new SftpTestdienst(temp.resolve("teilupload"));
+             var session = dienst.client.connect("scan-urinet", "127.0.0.1", dienst.server.getPort())
+                     .verify(Duration.ofSeconds(10)).getSession()) {
+            session.addPublicKeyIdentity(dienst.schluessel.get("scan-urinet"));
+            session.auth().verify(Duration.ofSeconds(10));
+            var scan = new ScanDateien(dienst.wurzel, ScanVerzeichnisse.lesen("scan-urinet=urinet"),
+                    new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*[.]part")));
+            var empfangen = new java.util.ArrayList<Path>();
+            ScanDateien.Empfang empfang = (mandant, profil, datei, attr) -> empfangen.add(datei);
+            Instant zeit = Instant.now();
+            try (var sftp = SftpClientFactory.instance().createSftpClient(session)) {
+                try (var ausgabe = sftp.write("/stapel/offen.pdf")) {
+                    ausgabe.write("%PDF-1.7\nsynthetisch".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                    ausgabe.flush();
+                    scan.abrufen(zeit, empfang);
+                    scan.abrufen(zeit.plusSeconds(60), empfang);
+                    assertThat(empfangen).isEmpty();
+                    assertThat(dienst.wurzel.resolve("scan-urinet/stapel/offen.pdf")).doesNotExist();
+                    try (var staging = Files.list(dienst.wurzel.resolve("scan-urinet/.sftp-staging"))) {
+                        assertThat(staging).hasSize(1);
+                    }
+                }
+                scan.abrufen(zeit.plusSeconds(61), empfang);
+                scan.abrufen(zeit.plusSeconds(91), empfang);
+                assertThat(empfangen).containsExactly(dienst.wurzel.resolve("scan-urinet/stapel/offen.pdf"));
+            }
+        }
+    }
+
     private void annehmen(MandantCode mandant, ScanProfil profil, Path datei) throws Exception {
         BasicFileAttributes attribute = Files.readAttributes(datei, BasicFileAttributes.class);
         try (var thread = java.util.concurrent.Executors.newSingleThreadExecutor()) {

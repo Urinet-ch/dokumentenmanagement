@@ -100,6 +100,21 @@ Funktionalität: Scan-Eingang per SFTP
     Und ist für den Scan «stapel-ohne-trennung» ein Analyseauftrag im Mandanten «urinet» eingereiht
     Und ist für den Scan «stapel-ohne-trennung» im Mandanten «urinet» noch kein Einzeldokument angelegt
 
+  @req-2.4 @req-2.5
+  Szenariogrundriss: SFTP-Scan wird passend zum Profil analysiert und erfasst
+    Angenommen der Scan-Worker ist bereit
+    Wenn «scan-urinet» lädt einen mehrseitigen Scan «rundlauf» im Profil «<profil>» hoch
+    Und der Worker den Scan-Eingang beobachtet
+    Und der Worker nach 30 Sekunden erneut abruft
+    Und die Analyse und die eingereihte Trennung für «rundlauf» ausgeführt werden
+    Dann entstehen für «rundlauf» im Profil «<profil>» genau <anzahl> Dokumente mit Scan-Herkunft
+
+    Beispiele:
+      | profil  | anzahl |
+      | stapel  | 3      |
+      | einzeln | 1      |
+      | glas    | 1      |
+
   @req-2.6
   Szenario: Eine ungültige PDF wird verschoben und der Fehleralarm vorgemerkt
     Angenommen der Scan-Worker ist bereit

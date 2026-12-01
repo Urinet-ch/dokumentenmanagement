@@ -6,12 +6,15 @@ import ch.urinet.archiv.stapel.application.StapelAnalyseSpeicher;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
+import ch.urinet.archiv.verarbeitung.application.StapelAuftragstypen;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @ApplicationScoped
@@ -75,6 +78,7 @@ public class JpaStapelAnalyseSpeicher implements StapelAnalyseSpeicher {
         if (aktualisiert != 1) {
             throw new IllegalStateException("Stapel kann nicht analysiert werden");
         }
+        auftraege.einreihen(StapelAuftragstypen.TRENNEN, new Nutzlast(Map.of("stapelId", id)));
     }
 
     @Override

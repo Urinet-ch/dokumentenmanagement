@@ -54,4 +54,25 @@ class ScanDateienTest {
                 new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
         assertThatIOException().isThrownBy(() -> scanner.abrufen(Instant.now(), (m, p, d, a) -> { }));
     }
+
+    @Test
+    void liestEndnamenAuchWennEinHardlinkImStagingVerbleibt() throws Exception {
+        for (String profil : List.of("stapel", "einzeln", "glas")) {
+            Files.createDirectories(wurzel.resolve("scan-urinet").resolve(profil));
+        }
+        Path staging = Files.createDirectories(wurzel.resolve("scan-urinet/.sftp-staging"));
+        Path teil = Files.writeString(staging.resolve("unfertig.pdf"), "unvollständig");
+        Path gemeinsam = Files.writeString(staging.resolve("veroeffentlicht.part"), "fertig");
+        Path ziel = Files.createLink(wurzel.resolve("scan-urinet/stapel/fertig.pdf"), gemeinsam);
+        var scanner = new ScanDateien(wurzel, ScanVerzeichnisse.lesen("scan-urinet=urinet"),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        Instant start = Instant.parse("2026-01-01T00:00:00Z");
+        List<Path> empfangen = new ArrayList<>();
+        ScanDateien.Empfang empfang = (mandant, profil, pfad, attribute) -> empfangen.add(pfad);
+        scanner.abrufen(start, empfang);
+        scanner.abrufen(start.plusSeconds(30), empfang);
+        assertThat(empfangen).containsExactly(ziel);
+        assertThat(teil).hasContent("unvollständig");
+        assertThat(Files.isSameFile(ziel, gemeinsam)).isTrue();
+    }
 }

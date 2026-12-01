@@ -40,7 +40,8 @@ public class StapelAnalyse implements AuftragHandler {
         UUID id = auftrag.nutzlast().uuid("stapelId")
                 .orElseThrow(() -> new IllegalArgumentException("Nutzlast ohne stapelId"));
         var stand = speichern.laden(id);
-        if ("ANALYSIERT".equals(stand.status())) {
+        if (java.util.Set.of("ANALYSIERT", "GETRENNT", "ANGEHALTEN", "ABGESCHLOSSEN", "VERWORFEN")
+                .contains(stand.status())) {
             return;
         }
         if (!"EMPFANGEN".equals(stand.status()) || stand.version() == null

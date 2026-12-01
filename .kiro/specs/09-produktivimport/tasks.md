@@ -122,13 +122,12 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 1.6_
   - _Abhängig von: 28.3_
 
-- [ ] 28.5 Scan-Eingang im Worker [Backend]
+- [x] 28.5 Scan-Eingang im Worker [Backend]
   - `ScanEingangTakt`, `StapelEmpfang.annehmen` (Prüfungen, SHA-256 zuerst, Ablage unter `eingang/stapel/`, Löschen
     lokal, Auftrag `STAPEL_ANALYSE`), Zuordnung Verzeichnis → Mandant aus der Konfiguration, Benachrichtigung bei
     Fehlern.
-  - Integrationstest mit SFTP-Prototyp in-process und MINA-Client; zwei Mandanten. Der Test mit dem vollständigen
-    Dienst aus #830 steht nach dessen Integration noch aus. Anforderungen 2.4 und 2.5 sind bis Aufgabe 28.8 nur
-    Teilnachweise.
+  - Integrationstest mit dem vollständigen SFTP-Dienst in-process und MINA-Client; zwei Mandanten. Rundläufe mit
+    Analyse und Trennung belegen die Profile und die Scan-Herkunft der erzeugten Dokumente.
   - Aus Spike 27.4: Das Gerät schreibt direkt unter dem Endnamen. Nur Dateien übernehmen, deren Schliessen der
     Dienst ohne Fehler protokolliert hat; abgebrochene Übertragungen gelten als unvollständig. Der Dienst aus 28.2
     veröffentlicht nach erfolgreichem SFTP-Schliessen atomar; der Worker liest nur abgeschlossene Profil-Dateien
@@ -149,7 +148,7 @@ zu den Wellen 27 bis 29.
     invertiert, Swiss QR bleibt Inhalt), Leerseiten mit Rand 5 % und Schwelle des Mandanten (Einstellung Spec 06,
     Klasse (a)), Ergebnis in `stapel_seite`.
   - Kern umgesetzt in #811: Seiteneinstufung, PDF-Rasterung, Bildauswertung, Speicheradapter und
-    Mandanteneinstellung. Die Auftragsverdrahtung bleibt bis 28.5 offen.
+    Mandanteneinstellung. Die Auftragsverdrahtung erfolgt in 28.5.
   - _Anforderungen: 3.1, 4.1, 4.2_
   - _Abhängig von: 28.5_
 

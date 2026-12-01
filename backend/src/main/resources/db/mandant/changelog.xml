@@ -83,5 +83,5 @@
     <include file="changesets/156-lohn-dateinamen-regel-periode.xml" relativeToChangelogFile="true"/>
     <include file="changesets/158-stapel-seite-knapp-leer.xml" relativeToChangelogFile="true"/>
     <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
-    <include file="changesets/162-scan-protokoll.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/166-scan-protokoll.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

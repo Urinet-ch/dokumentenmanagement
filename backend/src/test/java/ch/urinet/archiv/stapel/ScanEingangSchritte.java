@@ -327,6 +327,28 @@ public class ScanEingangSchritte {
         hochladen("/" + profil + "/" + name + ".pdf", daten);
     }
 
+    @Wenn("«{word}» lädt einen mehrseitigen Scan «{word}» im Profil «{word}» hoch")
+    public void mehrseitigenScanHochladen(String benutzer, String name, String profil) throws Exception {
+        assertThat(session.getUsername()).isEqualTo(benutzer);
+        byte[] daten = worker.rundlaufPdf();
+        Path lokal = Files.write(verzeichnis.resolve(name + ".pdf"), daten);
+        hashes.put(name, worker.sha256(lokal));
+        hochgeladeneDateien.put(name, verzeichnis.resolve("eingang").resolve(benutzer)
+                .resolve(profil).resolve(name + ".pdf"));
+        hochladen("/" + profil + "/" + name + ".pdf", daten);
+    }
+
+    @Wenn("die Analyse und die eingereihte Trennung für «{word}» ausgeführt werden")
+    public void stapelVerarbeiten(String name) throws Exception {
+        worker.analysierenUndTrennen(new MandantCode("urinet"), hashes.get(name));
+    }
+
+    @Dann("entstehen für «{word}» im Profil «{word}» genau {int} Dokumente mit Scan-Herkunft")
+    public void dokumentePruefen(String name, String profil, int anzahl) throws Exception {
+        worker.dokumentePruefen(new MandantCode("urinet"), hashes.get(name),
+                profil.toUpperCase(java.util.Locale.ROOT), anzahl);
+    }
+
     @Wenn("«{word}» lädt denselben Scan «{word}» erneut als «{word}» im Profil «{word}» hoch")
     public void scanErneutHochladen(String benutzer, String ursprung, String name, String profil) throws Exception {
         assertThat(session.getUsername()).isEqualTo(benutzer);
@@ -439,6 +461,9 @@ public class ScanEingangSchritte {
     }
 
     private void hochladen(String pfad, byte[] daten) throws IOException {
+        String benutzer = session.getUsername();
+        anmelden(benutzer, s -> s.addPublicKeyIdentity(schluessel.get(benutzer)));
+        assertThat(angenommen).isTrue();
         try (SftpClient sftp = SftpClientFactory.instance().createSftpClient(session);
              OutputStream out = sftp.write(pfad)) {
             out.write(daten);

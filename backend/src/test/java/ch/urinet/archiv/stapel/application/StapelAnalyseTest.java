@@ -36,8 +36,10 @@ class StapelAnalyseTest {
         analyse.ausfuehren(auftrag);
         assertThat(analysen).isEqualTo(1);
         assertThat(speicher.ergebnis).hasSize(1);
-        speicher.status = "ANALYSIERT";
-        analyse.ausfuehren(auftrag);
+        for (String status : List.of("ANALYSIERT", "GETRENNT", "ANGEHALTEN", "ABGESCHLOSSEN", "VERWORFEN")) {
+            speicher.status = status;
+            analyse.ausfuehren(auftrag);
+        }
         assertThat(analysen).isEqualTo(1);
     }
 

@@ -147,11 +147,12 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
 - Zuordnung Verzeichnis → Mandant nur aus der Konfiguration des Deploys (Requirement 2.8), nie aus dem Dateinamen.
 - Umsetzung 28.5: `archiv.scan.mandanten` ordnet ausdrücklich `scan-<mandant>=<mandant>` zu; abweichende
   Zuordnungen werden abgewiesen. Ohne Zuordnung ruht der Takt. Der Worker verlässt sich darauf, dass der Dienst
-  aus 28.2 den Endnamen erst nach fehlerfreiem Schliessen veröffentlicht; er prüft zusätzlich Grösse und
-  Änderungszeit über die Ruhezeit. Der Prototyp allein gewährleistet das fehlerfreie Schliessen nicht.
+  aus 28.2 den Endnamen nach fehlerfreiem Schliessen atomar veröffentlicht; er prüft zusätzlich Grösse und
+  Änderungszeit über die Ruhezeit. Ein noch bestehender Hardlink im Staging verhindert die Übernahme nicht;
+  Dateien ausschliesslich im Staging werden nicht gelesen.
 - Wegen der eindeutigen Prüfsumme in `stapel` zählen auch verworfene Stapel mit gelöschtem Original als Dublette.
-  Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Der Analyseauftrag hält nach der
-  Seitenanalyse bei `ANALYSIERT` an; Trennung und Dokumenterzeugung folgen in 28.8.
+  Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Nach erfolgreicher Seitenanalyse
+  werden `ANALYSIERT`, die Seiten und der Auftrag `STAPEL_TRENNEN` in derselben Transaktion gespeichert.
 - `StapelEmpfang.annehmen` (Port `ScanEingang` für Dateisystem, `AblagePort` für S3):
   1. Grösse und PDF-Kopf `%PDF` prüfen, mit PDFBox (`MemoryUsageSetting` mit Temp-Datei in `archiv_arbeit`) öffnen. Fehler → Datei nach `fehler/` mit `<name>.grund.txt`, Benachrichtigung über `InhaberBenachrichtigung` (nur Stapel-Kennung und Grund).
   2. SHA-256 berechnen, Ereignis `STAPEL_EMPFANGEN` ins Zugriffsprotokoll (vor allem anderen, tech.md Regel 3).
@@ -201,7 +202,7 @@ temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontro
 Die Schutzgrenzen sind 200 MiB je PDF, 300 Seiten, 16 Millionen Pixel je gerasterter Seite und 512 MiB Scratch-Speicher.
 Überschreitungen brechen die Analyse ab, statt Seiten stillschweigend auszulassen. Der spätere Auftrag muss die
 Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `scan.max-groesse` abstimmen.
-Die Auftragsverdrahtung fehlt noch und folgt mit 28.5.
+Die Auftragsverdrahtung erfolgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
 
