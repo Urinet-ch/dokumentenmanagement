@@ -72,7 +72,7 @@ class ScanqualitaetIntegrationTest {
                 for (int nr = 1; nr <= 3; nr++) {
                     seiteInsert.setObject(1, stapel);
                     seiteInsert.setInt(2, nr);
-                    seiteInsert.setString(3, nr == 3 ? "LEER" : "INHALT");
+                    seiteInsert.setString(3, nr == 3 ? "LEER" : nr == 2 ? "TRENN" : "INHALT");
                     seiteInsert.setObject(4, dokument);
                     seiteInsert.setInt(5, nr);
                     seiteInsert.setBigDecimal(6, BigDecimal.valueOf(nr == 1 ? 150 : 300));
@@ -108,7 +108,7 @@ class ScanqualitaetIntegrationTest {
         var aktiv = new PanacheSeitenvermerke(entityManager, true, new BigDecimal("290"), 20);
         var inaktiv = new PanacheSeitenvermerke(entityManager, false, new BigDecimal("290"), 20);
         var ergebnis = new Verarbeitungsergebnis(null, null, null, true, "PDF/A fehlt", 3,
-                "kurz\f12345678901234567890\f\f");
+                "kurz\f1234567890123456789\f\f");
 
         assertThatThrownBy(() -> ausfuehren(A, () -> QuarkusTransaction.requiringNew().run(() -> {
             new PanacheDokumentVerarbeitung(aktiv).ergebnisSpeichern(dokument, ergebnis, DokumentStatus.EINGANGSKORB);
@@ -123,7 +123,7 @@ class ScanqualitaetIntegrationTest {
                 assertThat(new PanacheDokumentVerarbeitung(inaktiv)
                         .ergebnisSpeichern(dokument, ergebnis, DokumentStatus.EINGANGSKORB)).isPresent()));
         assertThat(vermerke(A, aktiv)).extracting(v -> v.seite() + ":" + v.grund())
-                .containsExactly("1:AUFLOESUNG", "1:WENIG_ZEICHEN");
+                .containsExactly("1:AUFLOESUNG", "1:WENIG_ZEICHEN", "2:WENIG_ZEICHEN");
         assertThat(vermerke(B, aktiv)).isEmpty();
     }
 

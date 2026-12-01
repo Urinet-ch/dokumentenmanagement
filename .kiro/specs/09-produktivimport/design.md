@@ -673,6 +673,19 @@ Korrespondenz ohne Anhang ist optional.
 - Zeichen je Seite aus dem OCR-Ergebnis; unter 20 Zeichen auf einer nicht leeren Seite → «Seite prüfen».
 - Vermerke in `dokument_seite_vermerk`, Anzeige im Eingangskorb.
 
+**Umsetzung 28.12:** Die bestehende, je Seite isolierte Stapelanalyse merkt die Breite des grössten tatsächlich
+gezeichneten Bildes und berechnet damit die Auflösung über die CropBox-Breite einschliesslich PDF-`UserUnit`. Ein
+Vektor-PDF oder eine Seite ohne Bild hat keinen Auflösungswert; es wird kein dpi-Wert erfunden. Die Messwerte stehen
+in `stapel_seite` und gelangen über `seite_im_dokument` zur Verarbeitung des geschnittenen Dokuments. Bei aktivierter
+Option werden sie mit dem seitenweise durch `\f` getrennten, vorhandenen OCR- bzw. Textschicht-Ergebnis ausgewertet;
+Leerraum und NUL zählen nicht als erkannte Zeichen. Fehlt für eine Inhaltsseite der Text, wird sie vorsichtig als
+«Seite prüfen» markiert. Vermerke und Verarbeitungsergebnis werden in derselben Transaktion geschrieben. Die Anzeige
+fragt Vorschaubilder nur für das bereits sichtbare Dokument ab und lässt die Bestätigung unverändert zu.
+Bei «als ein Dokument übernehmen» gelten auch übernommene Trenn- und Deckblattseiten als nicht leer;
+die ausdrücklich mitübernommenen Leerseiten erhalten keinen Qualitätsvermerk.
+`archiv.qualitaet.aktiv` ist standardmässig `false`, `archiv.qualitaet.dpi-schwelle` ist `290` und
+`archiv.qualitaet.zeichen-schwelle` ist `20` (instanzweite Konfiguration, Klasse b).
+
 ## Data Models (neu, Liquibase `db/mandant`, nur neue Changesets)
 ```sql
 create table stapel (

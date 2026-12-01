@@ -45,7 +45,7 @@ public class PanacheSeitenvermerke implements Seitenvermerke {
                 from stapel_seite where dokument_id = :id order by seite_im_dokument
                 """).setParameter("id", dokumentId).getResultList();
         List<Scanqualitaet.Seite> seiten = zeilen.stream().map(z ->
-                new Scanqualitaet.Seite(((Number) z[0]).intValue(), "INHALT".equals(z[1]), (BigDecimal) z[2]))
+                new Scanqualitaet.Seite(((Number) z[0]).intValue(), !"LEER".equals(z[1]), (BigDecimal) z[2]))
                 .toList();
         for (Scanqualitaet.Vermerk vermerk : Scanqualitaet.pruefen(seiten, volltext, dpiSchwelle, zeichenSchwelle)) {
             em.createNativeQuery("""
