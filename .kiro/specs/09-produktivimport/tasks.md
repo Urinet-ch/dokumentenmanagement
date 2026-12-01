@@ -107,7 +107,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 1.10_
   - _Abhängig von: 27.4_
 
-- [ ] 28.3 Compose, Härtung und Budget [Infra]
+- [x] 28.3 Compose, Härtung und Budget [Infra] (PR #836)
   - Dienst `sftp` und Volume `archiv_eingang` in `deploy/infomaniak/compose.yml` (Limits nach E11), Einbindung des
     Volumes in `api`; `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und
     `.github/scripts/pruefe-speicherbudget.py` (Skript, kein Workflow) für den neuen Dienst.
@@ -177,6 +177,7 @@ zu den Wellen 27 bis 29.
   - `StapelResource` nach design.md (A25, A26); Seite «Stapel» mit Liste, Protokoll, Seitenvorschau, Aktionen «neu
     analysieren» und «als ein Dokument übernehmen»; Hinweis auf angehaltene Stapel im Eingangskorb; im Dokument
     Link «aus Stapel …, Seiten x bis y» nur mit A25. Anleitung und Hilfe-Katalog nachgeführt.
+  - Das Stapelprotokoll zeigt die Seiten mit «knapp leer» an (Entscheid Fabian, 30.11.2026).
   - _Anforderungen: 3.9, 5.7, 15.2_
   - _Abhängig von: 28.8_
 

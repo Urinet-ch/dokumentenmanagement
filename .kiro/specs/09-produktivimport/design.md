@@ -138,9 +138,23 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   `ScanEingangVersionTest` hält `sshd.version` in beiden Maven-Projekten gleich. Die Unit-Tests des Moduls laufen in der
   CI erst mit dem Patch `docs/betrieb/sftp-ci-dependabot.diff` (Schritt im Job «Build» und Einträge für Dependabot,
   Maven und Docker); Workflows ändert nur Fabian.
-- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Lokal mit
-  `--read-only`, `--cap-drop ALL`, `--memory 96m`, `--cpus 0.1` gestartet: nach Anmeldung und Upload rund 56 MiB belegt
-  (Richtwert, Messung mit Compose in 28.3). Healthcheck, Compose und Deploy folgen in 28.2 bis 28.4.
+- Image: Basis wie die API (Temurin 25 JRE per Digest), uid 10001, Heap 48 MiB, `-XX:+UseSerialGC`. Der bereits
+  dokumentierte Richtwert von rund 56 MiB nach Anmeldung und Upload gilt nicht als Nachweis für die Compose-Volume-
+  Auslegung, da der Docker-Smoke-Test in Aufgabe 28.3 nicht ausführbar war. Healthcheck und Compose kommen in 28.3,
+  Workflow und Weg nach aussen in 28.4.
+
+#### Umsetzung (Aufgabe 28.3)
+- `deploy/infomaniak/compose.yml` bindet das Image `archiv:sftp-current` mit `read_only`, `cap_drop: ALL`,
+  `no-new-privileges`, Benutzer `10001:10001`, kleinem `/tmp`, Healthcheck und den E11-Limits 96 MiB / 0.1 CPU ein.
+  `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
+- Das zusätzliche externe Netz hat den Compose-Schlüssel `traefik_archiv` und den Docker-Namen `archiv_traefik`.
+  Es wird in Aufgabe 28.4 im Infra-Repo erstellt und ist nur für Traefik und das Archiv bestimmt. Der Dienst hängt nicht
+  am geteilten Netz `web`; diese Aufgabe veröffentlicht keinen Host-Port und fügt noch keinen TCP-Router hinzu.
+- Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
+  die aktualisierten Workflow-Werte und der Image-/Secret-Transfer liegen als Vorschlag in
+  `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
+- Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
+  ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
 
 ### 2. Scan-Eingang im Worker (`stapel/`)
 - `ScanEingangTakt` (Quarkus Scheduler, nur Rolle `worker`, Muster `MailTakt` mit `skipExecutionIf=VorMigrationUeberspringen`), alle 10 s: liest je konfiguriertem Mandanten `stapel/`, `einzeln/`, `glas/`; merkt sich je Datei Grösse und Änderungszeit; nach der Stabilitätszeit → `StapelEmpfang.annehmen(mandant, profil, pfad)`.
@@ -194,8 +208,13 @@ Die Mandanteneinstellung `stapel.leerSchwelleProzent` ist als Prozentwert von 0.
 `StapelEinstellungen.leerSchwelle()` liefert den Anteil für die Seitenanalyse. Die Einstellung ist in der Verwaltung
 sichtbar, wirkt aber erst mit der Auftragsverdrahtung. `PdfBoxSeitenAnalyse` implementiert `SeitenAnalysePort`: Sie
 rastert jede Seite bei 150 dpi in einer eigenen JVM, mit höchstens einem Analyseprozess gleichzeitig und einer Frist
-von 30 Sekunden je Seite. Der Worker unterscheidet Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben
-des PDF-Inhalts werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
+von 30 Sekunden je Seite. Zusätzlich begrenzt `archiv.stapel.seitenanalyse.gesamtzeitgrenze` (Standard 10 Minuten)
+die gesamte Analyse eines Stapels einschliesslich Wartezeit auf den Analyseplatz. Bei Ablauf wird ein laufender
+Worker beendet, die Analyse mit der Meldung «Gesamtzeitgrenze der Stapelanalyse überschritten» abgebrochen und keine
+Teilergebnisliste zurückgegeben; das Original bleibt unverändert. Der Adapter gibt die Meldung als `IOException` an
+den Auftrag weiter; mit der Auftragsverdrahtung 28.5 wird sie ins Stapelprotokoll übernommen. Der Worker unterscheidet
+Speicher-, Render- und PDF-Fehler über Exit-Codes; Diagnoseausgaben des PDF-Inhalts
+werden nicht protokolliert. Der Heap ist auf 192 MiB begrenzt. Unter Linux begrenzen `prlimit` den
 Adressraum auf 2 GiB und den Datenspeicher auf 576 MiB;
 auf macOS begrenzen nur die JVM-Einstellungen den Heap. PDFBox verwendet dateibasierten Scratch-Speicher im
 temporären Arbeitsverzeichnis neben der Stapeldatei; nach Abschluss oder kontrolliertem Abbruch wird es entfernt.
@@ -205,6 +224,8 @@ Stapeldatei im Volume `archiv_arbeit` bereitstellen und die 200-MiB-Grenze mit `
 Die Auftragsverdrahtung erfolgt mit 28.5.
 `features/produktivimport/seitenanalyse.feature` belegt ein gedrehtes Trennblatt, einen kleinen Swiss-QR-Code unter der
 Leerschwelle und die mandantenbezogene Einstellung; Domain-, Rasterungs- und Speichertests ergänzen die Szenarien.
+`PdfBoxSeitenAnalyseTest` prüft zusätzlich 300/600-dpi-Farbscans, ein synthetisches JBIG2-Bild und die Gesamtfrist
+über die Prozessgrenze.
 
 **`StapelTrenner`** (reine Funktion in `stapel/domain`, vollständig unit-getestet):
 ```
