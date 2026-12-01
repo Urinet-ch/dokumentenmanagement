@@ -67,6 +67,7 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 256m
@@ -122,7 +123,7 @@ services:
         read_only: true
       - type: volume
         source: arbeit
-        target: /var/lib/archiv/arbeit
+        target: /var/lib/archiv/arbeit/ablage
     networks:
       - intern
       - ausgang

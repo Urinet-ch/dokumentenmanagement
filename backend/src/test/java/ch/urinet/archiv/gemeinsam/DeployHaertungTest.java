@@ -120,7 +120,7 @@ class DeployHaertungTest {
         assertThat(restore.get("labels")).isNull();
         assertThat((List<?>) restore.get("volumes")).anySatisfy(volume ->
                 assertThat(karte(volume)).containsEntry("source", "arbeit")
-                        .containsEntry("target", "/var/lib/archiv/arbeit"));
+                        .containsEntry("target", "/var/lib/archiv/arbeit/ablage"));
         assertThat(karte(compose.get("volumes"))).containsKey("arbeit");
 
         List<String> secrets = ((List<?>) restore.get("secrets")).stream()
