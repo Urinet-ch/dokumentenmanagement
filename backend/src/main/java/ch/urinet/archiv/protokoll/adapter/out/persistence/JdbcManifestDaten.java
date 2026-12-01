@@ -187,9 +187,13 @@ public class JdbcManifestDaten implements ManifestDaten {
         String sql = "select d.id, lower(f.rolle), f.nr, f.sha256, f.s3_version from " + s + ".dokument d join " + s
                 + ".dokument_datei f on f.dokument_id = d.id and f.status = 'AKTIV' where " + fenster("d.archiviert")
                 + " union all select d.id, 'pdfa', 1, d.sha256_pdfa, d.s3_version_pdfa from " + s + ".dokument d "
-                + "where d.sha256_pdfa is not null and " + fenster("d.archiviert");
+                + "where d.sha256_pdfa is not null and " + fenster("d.archiviert")
+                // archivierte Stapel-Originale wie andere archivierte Dateien (Spec 09, Req 5.6)
+                + " union all select t.id, 'stapel', 1, t.sha256, t.archiv_version from " + s + ".stapel t "
+                + "where t.status = 'ABGESCHLOSSEN' and " + fenster("t.abgeschlossen");
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             int i = fensterSetzen(p, 1, von, bis);
+            i = fensterSetzen(p, i, von, bis);
             fensterSetzen(p, i, von, bis);
             List<ManifestEintrag> liste = new ArrayList<>();
             try (ResultSet r = p.executeQuery()) {
@@ -207,10 +211,12 @@ public class JdbcManifestDaten implements ManifestDaten {
     @Override
     public Fristen fristen(Instant von, Instant bis) {
         String s = schema();
-        String sql = "select count(*), bool_or(aufbewahren_bis is null), max(aufbewahren_bis) from " + s
-                + ".dokument where " + fenster("archiviert");
+        String sql = "select count(*), bool_or(aufbewahren_bis is null), max(aufbewahren_bis) from (select "
+                + "aufbewahren_bis from " + s + ".dokument where " + fenster("archiviert")
+                + " union all select aufbewahren_bis from " + s + ".stapel where status = 'ABGESCHLOSSEN' and "
+                + fenster("abgeschlossen") + ") f";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
-            fensterSetzen(p, 1, von, bis);
+            fensterSetzen(p, fensterSetzen(p, 1, von, bis), von, bis);
             try (ResultSet r = p.executeQuery()) {
                 r.next();
                 long anzahl = r.getLong(1);

@@ -15,7 +15,10 @@ import java.sql.SQLException;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Schreibt beim Restore die veränderlichen Dateireferenzen unter {@code archiv/} und {@code eingang/} um. */
+/**
+ * Schreibt beim Restore die veränderlichen Dateireferenzen unter {@code archiv/} und {@code eingang/} um: Dateien und
+ * PDF/A der Dokumente sowie Stapel-Originale ({@code stapel.archiv_version}, {@code stapel.s3_version}).
+ */
 @ApplicationScoped
 public class JdbcWiederherstellungsReferenz implements WiederherstellungsReferenz {
 
@@ -26,6 +29,14 @@ public class JdbcWiederherstellungsReferenz implements WiederherstellungsReferen
     private static final String PDFA_AKTUALISIEREN = """
             update %s.dokument set s3_version_pdfa = ?
             where s3_pdfa = ? and s3_version_pdfa = ?""";
+    /** Stapel-Original unter {@code archiv/} (Spec 09, Aufgabe 28.9). */
+    private static final String STAPEL_ARCHIV_AKTUALISIEREN = """
+            update %s.stapel set archiv_version = ?
+            where archiv_schluessel = ? and archiv_version = ?""";
+    /** Stapel-Original unter {@code eingang/stapel/}, solange es nicht abgeschlossen ist (Spec 09, Req 5.3). */
+    private static final String STAPEL_EINGANG_AKTUALISIEREN = """
+            update %s.stapel set s3_version = ?
+            where s3_schluessel = ? and s3_version = ?""";
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -62,6 +73,10 @@ public class JdbcWiederherstellungsReferenz implements WiederherstellungsReferen
             try {
                 aktualisieren(verbindung, DATEI_AKTUALISIEREN.formatted(schema), schluessel, alteVersion, neueVersion);
                 aktualisieren(verbindung, PDFA_AKTUALISIEREN.formatted(schema), schluessel, alteVersion, neueVersion);
+                aktualisieren(verbindung, STAPEL_ARCHIV_AKTUALISIEREN.formatted(schema), schluessel, alteVersion,
+                        neueVersion);
+                aktualisieren(verbindung, STAPEL_EINGANG_AKTUALISIEREN.formatted(schema), schluessel, alteVersion,
+                        neueVersion);
                 verbindung.commit();
             } catch (SQLException | RuntimeException e) {
                 try {

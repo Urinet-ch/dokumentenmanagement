@@ -4,6 +4,7 @@ import ch.urinet.archiv.dokument.application.DokumentArchivierungPort;
 import ch.urinet.archiv.dokument.application.DokumentArchivierungPort.Archiviert;
 import ch.urinet.archiv.dokument.application.DokumentArchivierungPort.Archivierungsstand;
 import ch.urinet.archiv.dokument.application.DokumentEreignisse;
+import ch.urinet.archiv.stapel.application.StapelAbschlussAusloesen;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -24,12 +25,14 @@ public class ArchivierungSpeichern {
     private final DokumentArchivierungPort dokumente;
     private final DokumentEreignisse ereignisse;
     private final AuftragService auftraege;
+    private final StapelAbschlussAusloesen stapelAbschluss;
 
     public ArchivierungSpeichern(DokumentArchivierungPort dokumente, DokumentEreignisse ereignisse,
-                                 AuftragService auftraege) {
+                                 AuftragService auftraege, StapelAbschlussAusloesen stapelAbschluss) {
         this.dokumente = dokumente;
         this.ereignisse = ereignisse;
         this.auftraege = auftraege;
+        this.stapelAbschluss = stapelAbschluss;
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -40,7 +43,7 @@ public class ArchivierungSpeichern {
     /**
      * Hält die Archivierung fest, meldet sie mit der in dieser Transaktion gelesenen Art an {@link DokumentEreignisse}
      * (Spec 04, Req 5.1) und reiht in derselben Transaktion {@code EMBEDDING} ein (Spec 02, Req 2.1), sobald es dafür
-     * einen Handler gibt.
+     * einen Handler gibt, und für ein Dokument aus einem Stapel {@code STAPEL_ABSCHLUSS} (Spec 09, Req 5.4).
      *
      * @return {@code false}, wenn das Dokument nicht mehr in {@code ARCHIVIERUNG} ist (nichts geschrieben)
      */
@@ -56,6 +59,7 @@ public class ArchivierungSpeichern {
         if (auftraege.hatHandler(EmbeddingSpeichern.EMBEDDING)) {
             auftraege.einreihen(EmbeddingSpeichern.EMBEDDING, EmbeddingSpeichern.einzeln(id));
         }
+        stapelAbschluss.dokumentEntschieden(id);
         return true;
     }
 
