@@ -39,13 +39,13 @@ public class VollstaendigkeitBericht {
 
     public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
         Lueckenbericht.BerichtIntern quelle = luecken.erstellenIntern(mandant, jahr, sicht);
-        return auswerten(quelle, jahr, sicht, identitaetsschluessel.lesenOderErstellen());
+        return auswerten(quelle, jahr, sicht, identitaetsschluessel.lesen());
     }
 
     /** Beide Sichten beruhen auf derselben Abfrage; die ältere Chat-Sicht enthält nur Gruppenkennungen. */
     public Gesamt mitLueckenbericht(MandantCode mandant, int jahr, Sichtregel sicht) {
         Lueckenbericht.BerichtIntern quelle = luecken.erstellenIntern(mandant, jahr, sicht);
-        byte[] geheimnis = identitaetsschluessel.lesenOderErstellen();
+        byte[] geheimnis = identitaetsschluessel.lesen();
         var kategorien = new ArrayList<Lueckenbericht.Kategorie>();
         for (var intern : quelle.kategorien()) {
             var kategorie = intern.kategorie();

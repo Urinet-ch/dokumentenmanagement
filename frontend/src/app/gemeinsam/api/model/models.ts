@@ -151,6 +151,7 @@ export * from './rolle';
 export * from './rollen-aenderung';
 export * from './schlechte-antwort-dto';
 export * from './stand';
+export * from './stapel-einstellungen';
 export * from './status-ansicht';
 export * from './sterne-dto';
 export * from './suchergebnis';

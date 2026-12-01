@@ -317,15 +317,16 @@ final class ArchivClient {
         int status = antwort.statusCode();
         JsonNode inhalt = json(antwort.body());
         String fehlercode = code(inhalt, "");
-        if (status >= 400 && status < 500 && !fehlercode.isBlank()) {
+        if (status == 401 || status == 403) {
+            String statusText = fehlercode.isBlank() ? Integer.toString(status) : status + " " + fehlercode;
             if (status == 401) {
-                return new Ergebnis(Status.ABBRUCH, "Archiv lehnt das Token ab (401 " + fehlercode
+                return new Ergebnis(Status.ABBRUCH, "Archiv lehnt das Token ab (" + statusText
                         + "); bitte ein gültiges Token mit Scope «import» ablegen");
             }
-            if (status == 403) {
-                return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (403 " + fehlercode
-                        + "); bitte ein Token mit Scope «import» verwenden");
-            }
+            return new Ergebnis(Status.ABBRUCH, "Token darf nicht erfassen (" + statusText
+                    + "); bitte ein Token mit Scope «import» verwenden");
+        }
+        if (status >= 400 && status < 500 && !fehlercode.isBlank()) {
             return abgelehnt(beschreiben(antwort));
         }
         JsonNode ergebnis = null;

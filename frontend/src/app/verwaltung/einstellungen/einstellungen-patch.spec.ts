@@ -7,6 +7,7 @@ describe('Einstellungen als Merge Patch', () => {
     { schluessel: 'kennungen.ibans', typ: 'IBANS' },
     { schluessel: 'branding.name', typ: 'TEXT' },
     { schluessel: 'wissen.lintZeitplan.stunde', typ: 'GANZZAHL' },
+    { schluessel: 'stapel.leerSchwelleProzent', typ: 'DEZIMALZAHL' },
   ];
 
   it('übernimmt nur geänderte Felder, Listen und ausdrückliche Rücksetzungen', () => {
@@ -17,6 +18,16 @@ describe('Einstellungen als Merge Patch', () => {
       chat: { aufbewahrungMonate: 12 }, kennungen: { ibans: ['CH00', 'CH01'] },
       branding: { name: null }, wissen: { lintZeitplan: { stunde: 4 } },
     });
+  });
+
+  it('übernimmt einen Prozentwert mit Schweizer Dezimalkomma', () => {
+    expect(einstellungenPatch(katalog, { 'stapel.leerSchwelleProzent': '0,5' }))
+      .toEqual({ stapel: { leerSchwelleProzent: 0.5 } });
+  });
+
+  it.each(['', 'Infinity', '1e3', '0,1.2'])('weist ungültige Dezimalzahl %s zurück', (zahl) => {
+    expect(() => einstellungenPatch(katalog, { 'stapel.leerSchwelleProzent': zahl }))
+      .toThrow(EinstellungenEingabeFehler);
   });
 
   it.each(['', '1.5', 'Infinity', '2147483648'])('weist ungültige ganze Zahl %s zurück', (zahl) => {
