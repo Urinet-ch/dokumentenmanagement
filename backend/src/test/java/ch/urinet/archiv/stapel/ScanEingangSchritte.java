@@ -3,6 +3,9 @@ package ch.urinet.archiv.stapel;
 import ch.urinet.archiv.sftp.JsonLog;
 import ch.urinet.archiv.sftp.Konfiguration;
 import ch.urinet.archiv.sftp.ScanServer;
+import ch.urinet.archiv.stapel.application.ScanDateien;
+import ch.urinet.archiv.stapel.application.ScanStabilitaet;
+import ch.urinet.archiv.stapel.application.ScanVerzeichnisse;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
@@ -35,6 +38,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -43,6 +47,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -239,6 +244,22 @@ public class ScanEingangSchritte {
         try (Stream<Path> pfade = Files.walk(verzeichnis.resolve("eingang").resolve(benutzer))) {
             assertThat(pfade.filter(Files::isRegularFile)).isEmpty();
         }
+    }
+
+    @Dann("wird nur der unveränderte Scan nach der Ruhezeit für den Mandanten «{word}» angeboten")
+    public void scanNachRuhezeit(String mandant) throws IOException {
+        var dateien = new ScanDateien(verzeichnis.resolve("eingang"),
+                ScanVerzeichnisse.lesen("scan-urinet=urinet,scan-vhf-gsk=vhf-gsk"),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*[.]tmp")));
+        List<String> angeboten = new ArrayList<>();
+        Instant jetzt = Instant.now();
+        ScanDateien.Empfang empfang = (m, profil, datei, attr) ->
+                angeboten.add(m.wert() + ":" + profil + ":" + datei.getFileName());
+        dateien.abrufen(jetzt, empfang);
+        dateien.abrufen(jetzt.plusSeconds(29), empfang);
+        assertThat(angeboten).isEmpty();
+        dateien.abrufen(jetzt.plusSeconds(30), empfang);
+        assertThat(angeboten).containsExactly(mandant + ":STAPEL:scan-0001.pdf");
     }
 
     private interface Anmeldung {

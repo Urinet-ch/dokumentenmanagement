@@ -23,6 +23,9 @@ public final class ScanVerzeichnisse {
                 throw new IllegalArgumentException("Ungültige Scan-Verzeichniszuordnung");
             }
             MandantCode mandant = new MandantCode(teile[1].trim());
+            if (!teile[0].equals("scan-" + mandant.wert())) {
+                throw new IllegalArgumentException("Scan-Verzeichnis und Mandant stimmen nicht überein");
+            }
             if (zuordnung.putIfAbsent(teile[0], mandant) != null) {
                 throw new IllegalArgumentException("Scan-Verzeichnis mehrfach zugeordnet");
             }

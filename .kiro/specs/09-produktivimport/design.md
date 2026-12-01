@@ -144,6 +144,13 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
 ### 2. Scan-Eingang im Worker (`stapel/`)
 - `ScanEingangTakt` (Quarkus Scheduler, nur Rolle `worker`, Muster `MailTakt` mit `skipExecutionIf=VorMigrationUeberspringen`), alle 10 s: liest je konfiguriertem Mandanten `stapel/`, `einzeln/`, `glas/`; merkt sich je Datei Grösse und Änderungszeit; nach der Stabilitätszeit → `StapelEmpfang.annehmen(mandant, profil, pfad)`.
 - Zuordnung Verzeichnis → Mandant nur aus der Konfiguration des Deploys (Requirement 2.8), nie aus dem Dateinamen.
+- Umsetzung 28.5: `archiv.scan.mandanten` ordnet ausdrücklich `scan-<mandant>=<mandant>` zu; abweichende
+  Zuordnungen werden abgewiesen. Ohne Zuordnung ruht der Takt. Der Worker verlässt sich darauf, dass der Dienst
+  aus 28.2 den Endnamen erst nach fehlerfreiem Schliessen veröffentlicht; er prüft zusätzlich Grösse und
+  Änderungszeit über die Ruhezeit. Der Prototyp allein gewährleistet das fehlerfreie Schliessen nicht.
+- Wegen der eindeutigen Prüfsumme in `stapel` zählen auch verworfene Stapel mit gelöschtem Original als Dublette.
+  Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Der Analyseauftrag hält nach der
+  Seitenanalyse bei `ANALYSIERT` an; Trennung und Dokumenterzeugung folgen in 28.8.
 - `StapelEmpfang.annehmen` (Port `ScanEingang` für Dateisystem, `AblagePort` für S3):
   1. Grösse und PDF-Kopf `%PDF` prüfen, mit PDFBox (`MemoryUsageSetting` mit Temp-Datei in `archiv_arbeit`) öffnen. Fehler → Datei nach `fehler/` mit `<name>.grund.txt`, Benachrichtigung über `InhaberBenachrichtigung` (nur Stapel-Kennung und Grund).
   2. SHA-256 berechnen, Ereignis `STAPEL_EMPFANGEN` ins Zugriffsprotokoll (vor allem anderen, tech.md Regel 3).

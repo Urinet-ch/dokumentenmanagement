@@ -4,6 +4,8 @@ Funktionalität: Scan-Eingang per SFTP (Prototyp des Dienstes «sftp»)
   Der Dienst aus deploy/infomaniak/sftp läuft in-process an einem freien Port, mit Schlüsseln, die nur für den Test
   erzeugt werden (Aufgabe 27.3). Die Rechte im Eingang (1.4), die Sperre je Quelladresse (1.6) und die
   Secret-Dateien im Deploy (1.10) folgen mit Aufgabe 28.2; Agent- und X11-Weiterleitung prüft 28.2 mit.
+  Der Teilnachweis zu 2.1, 2.2 und 2.8 prüft nur die Dateiauswahl mit dem Prototyp. Der vollständige Nachweis
+  der Übernahme und der Mandantentrennung mit dem Dienst aus 28.2 steht noch aus.
 
   Hintergrund:
     Angenommen der Scan-Eingang läuft mit den Benutzern «scan-urinet» und «scan-vhf-gsk»
@@ -36,3 +38,10 @@ Funktionalität: Scan-Eingang per SFTP (Prototyp des Dienstes «sftp»)
     Und das Log des Scan-Eingangs nennt die Datei «scan-0001.pdf» im Unterordner «stapel» mit ihrer Grösse
     Wenn «scan-urinet» die Datei «/../scan-vhf-gsk/stapel/fremd.pdf» hochzuladen versucht
     Dann liegt im Eingang von «scan-vhf-gsk» keine Datei
+
+  @teilnachweis-2.1 @teilnachweis-2.2 @teilnachweis-2.8
+  Szenario: Der Worker beobachtet den Scan im zugeordneten Mandantenverzeichnis
+    Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
+    Und «scan-urinet» die Datei «/stapel/scan-0001.pdf» hochlädt
+    Und «scan-urinet» die Datei «/stapel/unfertig.tmp» hochlädt
+    Dann wird nur der unveränderte Scan nach der Ruhezeit für den Mandanten «urinet» angeboten

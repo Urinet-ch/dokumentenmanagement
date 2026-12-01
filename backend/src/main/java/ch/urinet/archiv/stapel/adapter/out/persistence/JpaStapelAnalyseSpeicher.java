@@ -44,10 +44,14 @@ public class JpaStapelAnalyseSpeicher implements StapelAnalyseSpeicher {
     public void speichern(Auftrag auftrag, UUID id, List<AnalysierteSeite> seiten) {
         auftraege.anspruchSichern(auftrag);
         EntityManager em = entityManager.get();
-        String status = (String) em.createNativeQuery("select status from stapel where id = :id for update")
+        Object[] stapel = (Object[]) em.createNativeQuery("select status, seiten from stapel where id = :id for update")
                 .setParameter("id", id).getSingleResult();
+        String status = (String) stapel[0];
         if ("ANALYSIERT".equals(status)) {
             return;
+        }
+        if (stapel[1] == null || ((Number) stapel[1]).intValue() != seiten.size()) {
+            throw new IllegalStateException("Seitenzahl des Stapels stimmt nicht");
         }
         seitenSpeicher.speichern(id, seiten);
         int inhalt = 0;

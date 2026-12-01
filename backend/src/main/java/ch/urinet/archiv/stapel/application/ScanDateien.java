@@ -36,15 +36,18 @@ public final class ScanDateien {
         if (!verzeichnisse.isEmpty() && !Files.isDirectory(wurzel, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("Scan-Wurzel fehlt oder ist ein Link");
         }
+        IOException fehler = null;
         for (var zuordnung : verzeichnisse.entrySet()) {
             Path benutzer = wurzel.resolve(zuordnung.getKey());
             if (!Files.isDirectory(benutzer, LinkOption.NOFOLLOW_LINKS)) {
-                throw new IOException("Konfiguriertes Scan-Verzeichnis fehlt oder ist ein Link");
+                fehler = new IOException("Konfiguriertes Scan-Verzeichnis fehlt oder ist ein Link");
+                continue;
             }
             for (ScanProfil profil : ScanProfil.values()) {
                 Path ordner = benutzer.resolve(profil.name().toLowerCase(Locale.ROOT));
                 if (!Files.isDirectory(ordner, LinkOption.NOFOLLOW_LINKS)) {
-                    throw new IOException("Scan-Profilverzeichnis fehlt oder ist ein Link");
+                    fehler = new IOException("Scan-Profilverzeichnis fehlt oder ist ein Link");
+                    continue;
                 }
                 try (var dateien = Files.newDirectoryStream(ordner)) {
                     for (Path datei : dateien) {
@@ -67,6 +70,9 @@ public final class ScanDateien {
             }
         }
         stabilitaet.behalten(gesehen);
+        if (fehler != null) {
+            throw fehler;
+        }
     }
 
     @FunctionalInterface

@@ -21,17 +21,17 @@ class ScanDateienTest {
 
     @Test
     void uebernimmtNurStabileDateienImKonfiguriertenMandantenUndProfil() throws Exception {
-        for (String benutzer : List.of("scan-a", "scan-b", "scan-fremd")) {
+        for (String benutzer : List.of("scan-urinet", "scan-vhf-gsk", "scan-fremd")) {
             for (String profil : List.of("stapel", "einzeln", "glas")) {
                 Files.createDirectories(wurzel.resolve(benutzer).resolve(profil));
             }
         }
-        Path a = Files.writeString(wurzel.resolve("scan-a/stapel/a.pdf"), "a");
-        Path b = Files.writeString(wurzel.resolve("scan-b/glas/b.pdf"), "b");
-        Files.writeString(wurzel.resolve("scan-a/stapel/.teil"), "x");
-        Files.writeString(wurzel.resolve("scan-b/glas/teil.part"), "x");
+        Path a = Files.writeString(wurzel.resolve("scan-urinet/stapel/a.pdf"), "a");
+        Path b = Files.writeString(wurzel.resolve("scan-vhf-gsk/glas/b.pdf"), "b");
+        Files.writeString(wurzel.resolve("scan-urinet/stapel/.teil"), "x");
+        Files.writeString(wurzel.resolve("scan-vhf-gsk/glas/teil.part"), "x");
         Files.writeString(wurzel.resolve("scan-fremd/stapel/fremd.pdf"), "x");
-        var scanner = new ScanDateien(wurzel, ScanVerzeichnisse.lesen("scan-a=urinet,scan-b=vhf-gsk"),
+        var scanner = new ScanDateien(wurzel, ScanVerzeichnisse.lesen("scan-urinet=urinet,scan-vhf-gsk=vhf-gsk"),
                 new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.(tmp|part)")));
         Instant start = Instant.parse("2026-01-01T00:00:00Z");
         List<String> empfangen = new ArrayList<>();

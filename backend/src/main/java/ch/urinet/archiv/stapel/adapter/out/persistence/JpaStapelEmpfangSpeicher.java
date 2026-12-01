@@ -79,7 +79,10 @@ public class JpaStapelEmpfangSpeicher implements StapelEmpfangSpeicher {
             throw new IllegalArgumentException("Unbekannter Scan-Fehler");
         }
         entityManager.get().createNativeQuery("""
-                insert into alarm (schluessel) values (:schluessel) on conflict (schluessel) do nothing
+                insert into alarm (schluessel) values (:schluessel)
+                on conflict (schluessel) do update
+                set erstmals = clock_timestamp(), gemeldet = null, erledigt = null, anspruch_bis = null
+                where alarm.erledigt is not null
                 """).setParameter("schluessel", "scan:" + id + ":SCAN_" + grund).executeUpdate();
     }
 }
