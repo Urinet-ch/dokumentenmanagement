@@ -25,6 +25,9 @@ services:
       - type: volume
         source: arbeit
         target: /var/lib/archiv/arbeit
+      - type: volume
+        source: eingang
+        target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     # api 1024m (23.11.2026, VPS auf 4 GB erweitert): Heap von 112m auf 384m (der Deploy am 22.11.2026 kam nicht gesund;
@@ -190,6 +193,42 @@ services:
       traefik.http.routers.archiv-health.service: archiv
       traefik.http.routers.archiv-health.middlewares: archiv-sts,archiv-drossel-health
 
+  sftp:
+    image: archiv:sftp-current
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,uid=10001,gid=10001,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 96m
+    cpus: 0.1
+    init: true
+    environment:
+      ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
+    secrets:
+      - archiv_sftp_hostkey
+      - archiv_sftp_schluessel
+    volumes:
+      - type: volume
+        source: eingang
+        target: /srv/eingang
+    networks:
+      intern: {}
+      traefik_archiv: {}
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/2222
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
+
   db:
     image: archiv:db-current
     restart: unless-stopped
@@ -319,6 +358,10 @@ networks:
     internal: true
   web:
     external: true
+  # Wird in Aufgabe 28.4 im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
+  traefik_archiv:
+    name: archiv_traefik
+    external: true
 
 volumes:
   daten:
@@ -326,6 +369,9 @@ volumes:
   # Arbeitsverzeichnis der API (flüchtig): Docker übernimmt beim ersten Anlegen Besitzer 10001 aus dem Image
   arbeit:
     name: archiv_arbeit
+  # Scan-Eingang (flüchtig): Dateien dort sind noch nicht vom Worker übernommen und werden nicht gesichert.
+  eingang:
+    name: archiv_eingang
 
 secrets:
   archiv_db_app:
@@ -366,3 +412,7 @@ secrets:
     file: ./secrets/google_client_id
   google_client_secret:
     file: ./secrets/google_client_secret
+  archiv_sftp_hostkey:
+    file: ./secrets/archiv_sftp_hostkey
+  archiv_sftp_schluessel:
+    file: ./secrets/archiv_sftp_schluessel
