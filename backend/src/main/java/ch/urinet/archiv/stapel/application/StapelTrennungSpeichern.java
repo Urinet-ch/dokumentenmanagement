@@ -23,7 +23,7 @@ public class StapelTrennungSpeichern {
     private final int zeitgrenzeSekunden;
 
     public StapelTrennungSpeichern(StapelTrennungTransaktion transaktion, TransactionManager transaktionen,
-                                   @ConfigProperty(name = "archiv.stapel.trennung-transaktion-zeitgrenze")
+                                   @ConfigProperty(name = "archiv.stapel.trennung.transaktion-zeitgrenze")
                                    Duration zeitgrenze,
                                    @ConfigProperty(name = "archiv.auftrag.zeitgrenze.STAPEL_TRENNEN")
                                    Duration auftragZeitgrenze,

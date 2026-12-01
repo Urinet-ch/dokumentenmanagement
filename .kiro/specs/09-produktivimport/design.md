@@ -228,7 +228,8 @@ halten den Stapel vor einer Dokumenterfassung an. Erst nach Erstellung sämtlich
 `DokumentErfassen.imKontextErfassen` mit Quelle `SCAN`, ohne Dateinamen und mit Art-Hinweis erfasst. Der S3-Download
 und die Auszugserzeugung laufen ausserhalb der Transaktion. `StapelTrennungSpeichern` erfasst die Dokumente, speichert
 Seitenbereiche und -zuordnungen sowie Bilanz, `knapp_leer`-Meldungen und Status `GETRENNT` und reiht den
-`STAPEL_ABSCHLUSS` in einer Transaktion ein. Deren Zeitgrenze beträgt 540 Sekunden und liegt unter der
+`STAPEL_ABSCHLUSS` in einer Transaktion ein. Deren Zeitgrenze `archiv.stapel.trennung.transaktion-zeitgrenze`
+beträgt 540 Sekunden und liegt unter der
 Auftrags-Zeitgrenze von 15 Minuten; Anweisungen und Sperren sind zusätzlich auf 30 bzw. 5 Sekunden begrenzt. Ein
 Fehler rollt Dokumente, Upload-Objekte, Zuordnungen, Stapelstatus und Folgeauftrag gemeinsam zurück. Ein deterministisch
 abgelehnter Auszug führt nach dem Rollback direkt zu `ANGEHALTEN` mit `AUSZUG_ABGELEHNT`. Der Hinweis enthält
@@ -290,7 +291,11 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   gesetzlicher Pflicht die späteste Frist der archivierten Pflicht-Dokumente, sonst die aller archivierten Dokumente;
   ein unbefristetes Dokument der jeweiligen Gruppe macht auch diese Frist unbefristet. Die bestehende Sperre und
   Aufbewahrungsvorgabe werden nie verkürzt. Bei neu entstehender Pflicht wird
-  eine fehlende Sperre über `AblagePort.sperreVerlaengern` gesetzt. Schlüssel und Versions-ID stammen aus `stapel`;
+  eine fehlende Sperre über `AblagePort.sperreVerlaengern` mit der Frist der Pflicht-Dokumente gesetzt; die
+  Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
+  Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
+  abgeschlossenen Stapel wird mit Stapel-ID protokolliert und über `alarm` gemeldet; die Dokumentänderung läuft weiter.
+  Schlüssel und Versions-ID stammen aus `stapel`;
   `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
   Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
   verlängerte S3-Sperre ist sicher und ein Wiederholungsversuch idempotent. Die Datenbankabfragen haben je
