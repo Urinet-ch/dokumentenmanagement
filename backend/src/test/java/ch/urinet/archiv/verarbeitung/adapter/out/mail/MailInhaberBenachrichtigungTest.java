@@ -178,6 +178,17 @@ class MailInhaberBenachrichtigungTest {
     }
 
     @Test
+    void ungueltigerStapelEntscheidNenntDieNichtNachgefuehrteSperre() {
+        String stapel = UUID.randomUUID().toString();
+        Befund befund = new Befund(Befund.Quelle.DOKUMENT, stapel, Befund.STAPEL_ENTSCHEID_UNGUELTIG);
+
+        assertThat(MailInhaberBenachrichtigung.betreff(MANDANT, befund)).contains(stapel, "ungültig");
+        assertThat(MailInhaberBenachrichtigung.text(MANDANT, befund))
+                .contains(stapel, "Stapelsperre wurde nicht nachgeführt", "Betreiber")
+                .doesNotContain("keine weitere Mail");
+    }
+
+    @Test
     void fehlgeschlageneDublettenpruefungMeldetWiederholungUndSperre() {
         var post = benachrichtigung("inhaber@example.ch", mails -> gesendet.addAll(List.of(mails)));
         assertThat(post.dublettenPruefungFehlgeschlagen(MANDANT, DOKUMENT, false)).isTrue();

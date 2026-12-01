@@ -22,6 +22,7 @@ Auf der Seite klappen Sie die Übersicht unter «Inhalt des ZIP» auf. Das ZIP e
 
 - `belege/`: die PDF/A-Fassung jedes archivierten Belegs des Jahres, sonst das Original. Die Dateinamen folgen dem Muster Datum, Art, Belegnummer und Partner.
 - `belegliste.csv`: eine Zeile je Beleg mit ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256 und Dateiname, zum Öffnen in Excel.
+- `vollstaendigkeit.json` und `vollstaendigkeit.pdf`: der Vollständigkeitsbericht des Geschäftsjahres mit Lücken und Begründungen.
 - `pruefsummen.sha256`: die SHA-256 jeder Datei im ZIP.
 - `manifeste/`: die Tages-Manifeste des Jahres mit Signatur und Zeitstempel.
 

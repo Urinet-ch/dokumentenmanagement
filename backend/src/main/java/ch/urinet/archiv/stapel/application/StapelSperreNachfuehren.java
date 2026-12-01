@@ -7,9 +7,12 @@ import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.domain.StapelEntscheid;
 import ch.urinet.archiv.stapel.domain.StapelStatus;
+import ch.urinet.archiv.verarbeitung.application.InhaberBenachrichtigung;
+import ch.urinet.archiv.verarbeitung.domain.Befund;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
+import org.jboss.logging.Logger;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -25,19 +28,24 @@ import java.util.UUID;
 public class StapelSperreNachfuehren {
 
     private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
+    private static final Logger LOG = Logger.getLogger(StapelSperreNachfuehren.class);
 
     private final StapelAbschlussPort stapel;
     private final AblagePort ablage;
+    private final InhaberBenachrichtigung benachrichtigung;
     private final Clock uhr;
 
     @Inject
-    public StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage) {
-        this(stapel, ablage, Clock.systemUTC());
+    public StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage,
+                                   InhaberBenachrichtigung benachrichtigung) {
+        this(stapel, ablage, benachrichtigung, Clock.systemUTC());
     }
 
-    StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage, Clock uhr) {
+    StapelSperreNachfuehren(StapelAbschlussPort stapel, AblagePort ablage,
+                            InhaberBenachrichtigung benachrichtigung, Clock uhr) {
         this.stapel = stapel;
         this.ablage = ablage;
+        this.benachrichtigung = benachrichtigung;
         this.uhr = uhr;
     }
 
@@ -71,15 +79,19 @@ public class StapelSperreNachfuehren {
                         ? new StapelEntscheid.Dokument(d.id(), d.stand(), gesetzlichePflicht, aufbewahrenBis) : d)
                 .toList();
         if (!(StapelEntscheid.entscheiden(dokumente) instanceof StapelEntscheid.Archivieren entscheid)) {
-            throw new IllegalStateException("Dokumente des abgeschlossenen Stapels sind nicht entschieden");
+            LOG.errorf("Unerwarteter Entscheid für abgeschlossenen Stapel: stapel=%s", stapelId.get());
+            benachrichtigung.alarm(mandant, new Befund(Befund.Quelle.DOKUMENT, stapelId.get().toString(),
+                    Befund.STAPEL_ENTSCHEID_UNGUELTIG));
+            return;
         }
         boolean neuePflicht = stand.gesetzlichePflicht() || entscheid.gesetzlichePflicht();
         LocalDate neueFrist = stand.gesetzlichePflicht() && !entscheid.gesetzlichePflicht()
                 ? stand.aufbewahrenBis() : nieVerkuerzen(stand.aufbewahrenBis(), entscheid.aufbewahrenBis());
         LocalDate sperreBis = stand.sperreBis();
 
-        if (neuePflicht && (sperreBis == null || restriktiver(stand.gesetzlichePflicht(),
-                stand.aufbewahrenBis(), neuePflicht, neueFrist))) {
+        LocalDate sperrZiel = entscheid.aufbewahrenBis();
+        if (entscheid.gesetzlichePflicht() && (!stand.gesetzlichePflicht() || sperreBis == null
+                || sperrZiel == null || sperrZiel.isAfter(sperreBis))) {
             String schluessel = stand.archivSchluessel()
                     .orElseThrow(() -> new IllegalStateException("Abgeschlossenem Stapel fehlt der Archivschlüssel"));
             String version = stand.archivVersion()
@@ -87,11 +99,11 @@ public class StapelSperreNachfuehren {
             AbgelegteDatei original = new AbgelegteDatei(schluessel, version, stand.sha256(), stand.groesse(),
                     Optional.empty());
             List<SperrAenderung> ergebnis = ablage.sperreVerlaengern(mandant, List.of(original),
-                    new Sperrvorgabe(true, neueFrist, false));
+                    new Sperrvorgabe(true, sperrZiel, false));
             SperrAenderung aenderung = ergebnis.stream().findFirst()
                     .orElseThrow(() -> new IllegalStateException("Sperre des Stapel-Originals fehlt im Ergebnis"));
             Optional<Instant> tatsaechlich = aenderung.sperreBis();
-            if (tatsaechlich.isEmpty() && (neueFrist == null || neueFrist.isAfter(LocalDate.now(uhr.withZone(ZUERICH))))) {
+            if (tatsaechlich.isEmpty() && (sperrZiel == null || sperrZiel.isAfter(LocalDate.now(uhr.withZone(ZUERICH))))) {
                 throw new IllegalStateException("Sperre des Stapel-Originals wurde nicht gesetzt");
             }
             if (tatsaechlich.isPresent()) {

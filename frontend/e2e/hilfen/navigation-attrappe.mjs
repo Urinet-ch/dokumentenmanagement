@@ -58,6 +58,20 @@ export async function navigationAttrappe(welt) {
       if (pfad === '/api/v1/exporte' || pfad === '/api/v1/api-tokens') {
         return json(route, []);
       }
+      if (pfad === '/api/v1/vollstaendigkeit') {
+        return json(route, {
+          geschaeftsjahr: Number(url.searchParams.get('geschaeftsjahr')),
+          bestand: {
+            quellenOffen: 0,
+            eingangskorbSichtbar: 0,
+            eingangskorbVollstaendigEinsehbar: true,
+            stapelAngehalten: 0,
+          },
+          vollstaendig: true,
+          nichtVollstaendigGeprueft: false,
+          kategorien: [],
+        });
+      }
       if (pfad === '/api/v1/mandant/einstellungen') {
         return json(route, { katalog: [] }, { etag: ETAG });
       }

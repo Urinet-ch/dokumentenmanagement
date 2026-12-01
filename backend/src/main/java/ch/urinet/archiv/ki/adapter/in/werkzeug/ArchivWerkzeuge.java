@@ -182,8 +182,10 @@ public class ArchivWerkzeuge {
             Meldet Lücken für ein Geschäftsjahr, je Kategorie: fehlende Nummern in Belegnummern-Folgen (z. B. \
             Ausgangsrechnungen) und Monate ohne Dokument (z. B. Lohnabrechnungen je Person, Kontoauszüge je Partner), \
             jeweils ab dem ersten Beleg und nur bis zum letzten abgeschlossenen Monat. Monate stehen als JJJJ-MM. \
-            Dazu der Datenstand und unter nichtGeprueft, was dieses Werkzeug nicht prüfen kann. Eine Reihe ohne \
-            fehlende Einträge ist vollständig. Nur für Rollen mit Einsicht in interne und Personal-Dokumente.""")
+            Dazu der Datenstand und unter nichtGeprueft, was dieses Werkzeug nicht prüfen kann. Der Bericht enthält \
+            auch Quellen, Eingangskorb und Stapel; begründete Lücken sind als solche zu nennen. Eine Reihe ohne \
+            fehlende Einträge allein bedeutet nicht, dass der gesamte Bericht vollständig ist. Gruppen werden nur \
+            durch Kennungen bezeichnet. Nur für Rollen mit Einsicht in interne und Personal-Dokumente.""")
     public String vollstaendigkeit(
             @ToolMemoryId Object laufId,
             @P("Geschäftsjahr, vierstellig, z. B. 2026") Integer geschaeftsjahr) {

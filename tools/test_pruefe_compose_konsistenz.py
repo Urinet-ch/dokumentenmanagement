@@ -29,10 +29,26 @@ def modell():
             "networks": {"intern": {}, **({"web": {}} if web else {})},
             "environment": {},
         }
-    api, db, kc = dienst(True), dienst(False), dienst(True)
+    api, db, kc, sftp = dienst(True), dienst(False), dienst(True), dienst(False)
+    sftp["image"] = "archiv:sftp-current"
+    sftp["networks"] = {"intern": {}, "traefik_archiv": {}}
+    api["volumes"] = [{"type": "volume", "source": "eingang", "target": "/srv/eingang"}]
+    sftp["volumes"] = [{"type": "volume", "source": "eingang", "target": "/srv/eingang"}]
+    sftp["secrets"] = [
+        {"source": "archiv_sftp_hostkey"},
+        {"source": "archiv_sftp_schluessel"},
+    ]
     api["labels"] = labels
-    return {"services": {"api": api, "db": db, "kc": kc},
-            "networks": {"intern": {"internal": True}, "web": {"external": True}}}
+    return {
+        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp},
+        "networks": {
+            "intern": {"internal": True},
+            "web": {"external": True},
+            "traefik_archiv": {"external": True},
+        },
+        "volumes": {"eingang": {"name": "archiv_eingang"}},
+        "secrets": {"archiv_sftp_hostkey": {}, "archiv_sftp_schluessel": {}},
+    }
 
 
 def probemodell():
@@ -103,6 +119,26 @@ class ComposePruefungTest(unittest.TestCase):
                 daten = modell()
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_sftp_getrenntes_netz_volume_und_nur_eigene_secrets(self):
+        daten = modell()
+        daten["services"]["sftp"]["networks"]["web"] = {}
+        daten["services"]["sftp"]["volumes"][0]["source"] = "anderes"
+        daten["services"]["sftp"]["secrets"].append({"source": "archiv_data_key"})
+
+        codes = {befund["code"] for befund in pruefung.pruefe_compose(daten)}
+
+        self.assertIn("SFTP_NETZ", codes)
+        self.assertIn("WEB_ZUGRIFF", codes)
+        self.assertIn("SFTP_VOLUME", codes)
+        self.assertIn("SFTP_SECRETS", codes)
+
+    def test_eigene_images_muessen_trotzdem_auf_basiert_digest_geprueft_werden(self):
+        daten = modell()
+        daten["services"]["sftp"]["image"] = "archiv:sftp-latest"
+
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        self.assertIn("deploy/infomaniak/sftp/Dockerfile", pruefung.DOCKERFILES)
 
     def test_klartext_und_defaultwerte_werden_ohne_wert_gemeldet(self):
         daten = modell()
