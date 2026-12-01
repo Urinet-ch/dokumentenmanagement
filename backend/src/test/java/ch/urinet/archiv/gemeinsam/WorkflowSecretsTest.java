@@ -134,7 +134,7 @@ class WorkflowSecretsTest {
         for (String name : List.of("SSH_KEY", "KNOWN_HOSTS", "ANDERE_APPS", "ARCHIV_DB_POSTGRES",
                 "ARCHIV_DB_OWNER", "ARCHIV_DB_APP", "KEYCLOAK_DB", "KEYCLOAK_ADMIN", "S3_APP_ZUGANG_ID",
                 "S3_APP_ZUGANG_GEHEIMNIS", "INFOMANIAK_AI_TOKEN", "KEYCLOAK_VERWALTUNG_SECRET",
-                "KEYCLOAK_SMTP_PASSWORT")) {
+                "KEYCLOAK_SMTP_PASSWORT", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL")) {
             umgebung.put(name, "attrappe");
         }
         umgebung.put("NAMENSSPERRE_SALZ", salz);

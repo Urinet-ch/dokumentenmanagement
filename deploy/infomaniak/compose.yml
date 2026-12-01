@@ -92,7 +92,7 @@ services:
       - keycloak_verwaltung_secret
     networks:
       intern: {}
-      web: {}
+      web-archiv: {}
     depends_on:
       db:
         condition: service_healthy
@@ -119,7 +119,7 @@ services:
       start_period: 120s
     labels:
       traefik.enable: "true"
-      traefik.docker.network: web
+      traefik.docker.network: web-archiv
       traefik.http.services.archiv.loadbalancer.server.port: "8080"
       # Drosselung je Client-IP (design.md «Sicherheit», Argon2-Sperre): jede Anfrage mit «Bearer ua_…» rechnet
       # Argon2, auf allen Pfaden (proaktive Anmeldung)
@@ -220,7 +220,16 @@ services:
         target: /srv/eingang
     networks:
       intern: {}
-      traefik_archiv: {}
+      web-archiv: {}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: web-archiv
+      traefik.tcp.routers.archiv-sftp.entrypoints: sftp
+      traefik.tcp.routers.archiv-sftp.rule: "HostSNI('*')"
+      traefik.tcp.routers.archiv-sftp.service: archiv-sftp
+      traefik.tcp.routers.archiv-sftp.middlewares: archiv-sftp-allow
+      traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange: ${ARCHIV_SFTP_ALLOWED_CIDRS:?ARCHIV_SFTP_ALLOWED_CIDRS fehlt}
+      traefik.tcp.services.archiv-sftp.loadbalancer.server.port: "2222"
     healthcheck:
       test:
         - CMD
@@ -318,7 +327,7 @@ services:
       - google_client_secret
     networks:
       intern: {}
-      web: {}
+      web-archiv: {}
     depends_on:
       db:
         condition: service_healthy
@@ -336,7 +345,7 @@ services:
       start_period: 180s
     labels:
       traefik.enable: "true"
-      traefik.docker.network: web
+      traefik.docker.network: web-archiv
       traefik.http.services.archiv-auth.loadbalancer.server.port: "8080"
       # HSTS für den Anmeldedienst: eigene Middleware am Dienst kc. Der Router archiv-auth darf nicht von einer Middleware
       # des Dienstes api abhängen: Die API wartet beim Start auf Keycloak über archiv-auth, Traefik führt Router nur für
@@ -360,11 +369,8 @@ networks:
     name: archiv_intern
     driver: bridge
     internal: true
-  web:
-    external: true
-  # Wird in Aufgabe 28.4 im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
-  traefik_archiv:
-    name: archiv_traefik
+  # Wird im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
+  web-archiv:
     external: true
 
 volumes:
