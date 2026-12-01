@@ -424,7 +424,6 @@ for artefakt in "$lauf"/*.age; do
     --output "$temp/entschluesselt-vergleich/${dateiname%.age}" "$artefakt"
   cmp -- "$temp/entschluesselt/${dateiname%.age}" "$temp/entschluesselt-vergleich/${dateiname%.age}" \
     || fehler "Sicherungs- und Probe-Schlüssel liefern verschiedene Exportdateien."
-  rm -- "$temp/entschluesselt-probe/${dateiname%.age}"
 done
 pruefe_mandantendateien
 tar -tf "$temp/entschluesselt/keycloak-realm.tar" >/dev/null \
