@@ -263,12 +263,23 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
 - Wiederherstellung (Nachbesserung Review #827): `JdbcWiederherstellungsReferenz` schreibt auch `stapel.archiv_version`
   (über `archiv_schluessel`) und `stapel.s3_version` (über `s3_schluessel`) auf die neuen Versions-IDs um; Prüflauf und
   Restore-Probe lesen die Stapel-Originale danach mit den Versionen des Ziel-Buckets.
-- Auslegung: Die Sperre des archivierten Originals wird beim Abschluss festgelegt. Verlängert sich später das
-  `aufbewahren_bis` eines archivierten Dokuments des Stapels, wird es unbefristet oder wechselt es zu einer Art mit
-  `gesetzliche_pflicht` (Spec 01, Req 9.7), verlängert `sperreVerlaengern` bisher nur die Dateien des Dokuments; das
-  Nachführen der Sperre des Stapel-Originals ist Folgeaufgabe 28.13. Ebenso gilt ein vorgemerkter Archivschlüssel eines
-  endgültig gescheiterten Abschlusses im Prüflauf weiter als «in Archivierung», bis der Stapel abgeschlossen ist; den
-  Fall meldet die Überwachung.
+- Nachführen der Sperre (Aufgabe 28.13): `DokumentAendern` ruft `StapelSperreNachfuehren` vor dem Speichern der
+  Dokumentmetadaten in derselben Transaktion auf. Die Anwendung lädt den Stapel im Mandantenkontext mit
+  `FOR UPDATE`, ersetzt die Vorgabe des betroffenen archivierten Dokuments für die Neuberechnung und berücksichtigt
+  alle archivierten Dokumente und ignoriert verworfene. Der `StapelEntscheid` bestimmt wie beim Abschluss bei
+  gesetzlicher Pflicht die späteste Frist der archivierten Pflicht-Dokumente, sonst die aller archivierten Dokumente;
+  ein unbefristetes Dokument der jeweiligen Gruppe macht auch diese Frist unbefristet. Die bestehende Sperre und
+  Aufbewahrungsvorgabe werden nie verkürzt. Bei neu entstehender Pflicht wird
+  eine fehlende Sperre über `AblagePort.sperreVerlaengern` gesetzt. Schlüssel und Versions-ID stammen aus `stapel`;
+  `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
+  Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
+  verlängerte S3-Sperre ist sicher und ein Wiederholungsversuch idempotent. Die Datenbankabfragen haben je
+  `statement_timeout` von 30 Sekunden, S3-Aufrufe die konfigurierte API-Zeitgrenze.
+- Beim Abschluss wird vor `festhalten` der Stapel in derselben Transaktion zeilengesperrt und der Entscheid aus den
+  aktuellen Dokumenten erneut berechnet. Weicht er vom Entscheid der S3-Kopie ab, scheitert der Auftrag wiederholbar;
+  der nächste Versuch übernimmt die Kopie und führt deren Sperre nach. Die Dokumentänderung nimmt dieselbe Zeilensperre.
+- Ein vorgemerkter Archivschlüssel eines endgültig gescheiterten Abschlusses gilt im Prüflauf weiter als «in
+  Archivierung», bis der Stapel abgeschlossen ist; den Fall meldet die Überwachung.
 - Schema: Changeset `159-stapel-abschluss` (Spalten `archiv_schluessel`, `archiv_version`, `sperre_bis`,
   `gesetzliche_pflicht`, `aufbewahren_bis`; `ABGESCHLOSSEN` nur mit Version, Zeitpunkt und Vorgabe).
 - Nachweis: `stapel-abschluss.feature` (`@req-5.3` bis `@req-5.6`, `@req-5.8`) gegen MinIO mit Object Lock,

@@ -109,9 +109,9 @@ class StapelAbschlussTest {
 
     @Test
     void originalUnterAnderemSchluesselWirdNichtKopiert() {
-        speicher = new Speicher(new StapelAbschlussPort.Stand(STAPEL, StapelStatus.GETRENNT, SHA,
-                "eingang/stapel/anders.pdf", Optional.of("v-eingang"), EMPFANGEN, Optional.empty(),
-                List.of(dok(StapelEntscheid.Stand.ARCHIVIERT, true, null))));
+        speicher = new Speicher(new StapelAbschlussPort.Stand(STAPEL, StapelStatus.GETRENNT, SHA, 10,
+                "eingang/stapel/anders.pdf", Optional.of("v-eingang"), EMPFANGEN, Optional.empty(), Optional.empty(),
+                null, false, null, List.of(dok(StapelEntscheid.Stand.ARCHIVIERT, true, null))));
 
         assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isInstanceOf(IllegalStateException.class);
         assertThat(schritte).containsExactly("sperren", "laden", "freigeben");
@@ -132,6 +132,42 @@ class StapelAbschlussTest {
 
         assertThatThrownBy(() -> handler().ausfuehren(auftrag())).isInstanceOf(IllegalStateException.class);
         assertThat(schritte).doesNotContain("loeschen");
+    }
+
+    @Test
+    void festhaltenPrueftDenAktuellenEntscheidUnterStapelZeilensperreUndErlaubtWiederholung() {
+        List<String> aufrufe = new ArrayList<>();
+        LocalDate alt = LocalDate.of(2037, 12, 31);
+        LocalDate neu = LocalDate.of(2038, 12, 31);
+        StapelAbschlussPort.Stand aktuellerStand = stand(StapelStatus.GETRENNT,
+                dok(StapelEntscheid.Stand.ARCHIVIERT, true, neu));
+        StapelAbschlussPort port = (StapelAbschlussPort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{StapelAbschlussPort.class}, (p, m, a) -> switch (m.getName()) {
+                    case "ladenUndSperren" -> {
+                        aufrufe.add("sperren");
+                        yield Optional.of(aktuellerStand);
+                    }
+                    case "festhalten" -> {
+                        aufrufe.add("festhalten");
+                        yield true;
+                    }
+                    default -> throw new UnsupportedOperationException(m.getName());
+                });
+        AuftragService auftraege = new AuftragService(null, null, null, null) {
+            @Override
+            public void anspruchSichern(Auftrag auftrag) {
+                aufrufe.add("anspruch");
+            }
+        };
+        StapelAbschlussSpeichern speichern = new StapelAbschlussSpeichern(port, auftraege);
+
+        assertThatThrownBy(() -> speichern.festhalten(auftrag(), STAPEL, ARCHIV, "v-archiv", alt, true, alt, ""))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("während des Abschlusses geändert");
+        assertThat(aufrufe).containsExactly("anspruch", "sperren");
+
+        aufrufe.clear();
+        assertThat(speichern.festhalten(auftrag(), STAPEL, ARCHIV, "v-archiv", neu, true, neu, "")).isTrue();
+        assertThat(aufrufe).containsExactly("anspruch", "sperren", "festhalten");
     }
 
     @Test
@@ -220,8 +256,9 @@ class StapelAbschlussTest {
     }
 
     private static StapelAbschlussPort.Stand stand(StapelStatus status, StapelEntscheid.Dokument... dokumente) {
-        return new StapelAbschlussPort.Stand(STAPEL, status, SHA, StapelSchluessel.eingang(STAPEL),
-                Optional.of("v-eingang"), EMPFANGEN, Optional.empty(), List.of(dokumente));
+        return new StapelAbschlussPort.Stand(STAPEL, status, SHA, 10, StapelSchluessel.eingang(STAPEL),
+                Optional.of("v-eingang"), EMPFANGEN, Optional.empty(), Optional.empty(), null, false, null,
+                List.of(dokumente));
     }
 
     private static StapelEntscheid.Dokument dok(StapelEntscheid.Stand status, boolean pflicht, LocalDate bis) {

@@ -1,5 +1,7 @@
 package ch.urinet.archiv.stapel.application;
 
+import ch.urinet.archiv.stapel.domain.StapelEntscheid;
+import ch.urinet.archiv.stapel.domain.StapelStatus;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -41,6 +43,14 @@ public class StapelAbschlussSpeichern {
                               LocalDate sperreBis, boolean gesetzlichePflicht, LocalDate aufbewahrenBis,
                               String meldung) {
         auftraege.anspruchSichern(auftrag);
+        Optional<StapelAbschlussPort.Stand> stand = stapel.ladenUndSperren(id);
+        if (stand.isEmpty() || stand.get().status() != StapelStatus.GETRENNT) {
+            return false;
+        }
+        if (!new StapelEntscheid.Archivieren(gesetzlichePflicht, aufbewahrenBis)
+                .equals(StapelEntscheid.entscheiden(stand.get().dokumente()))) {
+            throw new IllegalStateException("Aufbewahrung des Stapels während des Abschlusses geändert");
+        }
         return stapel.festhalten(id, archivSchluessel, archivVersion, sperreBis, gesetzlichePflicht, aufbewahrenBis,
                 meldung);
     }
