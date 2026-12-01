@@ -315,12 +315,22 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   eine fehlende Sperre über `AblagePort.sperreVerlaengern` mit der Frist der Pflicht-Dokumente gesetzt; die
   Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
   Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
-  abgeschlossenen Stapel wird mit Stapel-ID protokolliert und über `alarm` gemeldet; die Dokumentänderung läuft weiter.
+  abgeschlossenen Stapel wird bei jedem Auftreten mit Stapel-ID als `ERROR` protokolliert; die Dokumentänderung läuft
+  weiter, sofern der Alarmanspruch gespeichert werden kann.
   Schlüssel und Versions-ID stammen aus `stapel`;
   `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
   Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
   verlängerte S3-Sperre ist sicher und ein Wiederholungsversuch idempotent. Die Datenbankabfragen haben je
   `statement_timeout` von 30 Sekunden, S3-Aufrufe die konfigurierte API-Zeitgrenze.
+- Alarm beim Nachführen (PR #840): `STAPEL_ENTSCHEID_UNGUELTIG` ist ein Befund mit Quelle `DOKUMENT` und Stapel-ID,
+  getrennt von `STAPEL_ABSCHLUSS_OFFEN`. `JdbcStapelAlarmSpeicher` beansprucht ihn je Mandant, Stapel und Befund atomar
+  unter `stapel:<stapelId>:<STATUS>` in der Tabelle `alarm` des Mandanten. Der Anspruch wird in einer eigenen
+  Transaktion gespeichert und bleibt auch bei Rollback der Dokumentänderung bestehen; der Überwachungsabgleich
+  verändert ihn nicht. Innerhalb von 24 Stunden ab dem Anspruch erfolgt kein weiterer Versandversuch für denselben
+  Schlüssel; ab Ablauf kann ein erneutes Auftreten einen neuen Anspruch auslösen. Das Fenster ist fest im Code und
+  nicht einstellbar. Auch bei fehlendem Empfänger oder fehlgeschlagenem Versand bleibt der Anspruch für das Fenster
+  bestehen; der Mail-Adapter protokolliert den Fehler, ein erneuter Versuch erfolgt erst bei einem weiteren Auftreten
+  nach Ablauf. Ein Absturz nach dem Anspruch und vor dem Versand hat dieselbe Folge.
 - Beim Abschluss wird vor `festhalten` der Stapel in derselben Transaktion zeilengesperrt und der Entscheid aus den
   aktuellen Dokumenten erneut berechnet. Weicht er vom Entscheid der S3-Kopie ab, scheitert der Auftrag wiederholbar;
   der nächste Versuch übernimmt die Kopie und führt deren Sperre nach. Die Dokumentänderung nimmt dieselbe Zeilensperre.
