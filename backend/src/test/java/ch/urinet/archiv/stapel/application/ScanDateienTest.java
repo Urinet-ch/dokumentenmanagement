@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -92,5 +93,25 @@ class ScanDateienTest {
                 aufnahmen.add(mandant.wert() + ":" + profil + ":" + datei.getFileName()));
 
         assertThat(aufnahmen).containsExactly("urinet:STAPEL:zufall.pdf");
+    }
+
+    @Test
+    void meldetNichtZugeordneteClaimsOhneDateiOderMandantennamen() throws Exception {
+        Path claim = Files.createDirectories(wurzel.resolve(".worker/fremd/stapel")).resolve("geheim.pdf");
+        Files.writeString(claim, "synthetisch");
+        var scanner = new ScanDateien(wurzel, java.util.Map.of(),
+                new ScanStabilitaet(Duration.ofSeconds(30), Pattern.compile(".*\\.part")));
+        List<Path> empfangen = new ArrayList<>();
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            scanner.abrufen(Instant.now(), (mandant, profil, datei, attribute) -> empfangen.add(datei));
+            assertThat(log.eintraege()).anySatisfy(eintrag -> {
+                assertThat(eintrag.getLevel()).isEqualTo(java.util.logging.Level.WARNING);
+                assertThat(log.nachricht(eintrag)).contains("ohne Mandantenzuordnung")
+                        .doesNotContain("fremd", "geheim.pdf");
+            });
+        }
+        assertThat(empfangen).isEmpty();
+        assertThat(claim).exists();
     }
 }

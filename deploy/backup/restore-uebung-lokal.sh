@@ -305,26 +305,50 @@ pruefe_mandantendateien() {
   done
 }
 
-probe_index_erzeugen() {
-  local index="$temp/entschluesselt-probe/index"
-  local art mandant position hash quelle
-  tail -n +2 "$lauf/LAUF-MANIFEST" > "$index"
-  while IFS=$'\t' read -r art mandant position hash; do
-    case "$art" in
-      db) quelle="$temp/entschluesselt/archiv.dump" ;;
-      keycloak) quelle="$temp/entschluesselt/keycloak.dump" ;;
-      realm) quelle="$temp/entschluesselt/keycloak-realm.tar" ;;
-      schluessel) quelle="$temp/entschluesselt/manifest.key" ;;
-      inventar) quelle="$temp/entschluesselt/inventar-$mandant.jsonl" ;;
-      bucket) quelle="$temp/entschluesselt/bucket-$mandant.bin" ;;
-      *) fehler "Unbekanntes Artefakt im Lauf-Manifest." ;;
-    esac
-    [[ $hash =~ ^[0-9a-f]{64}$ && -s $quelle ]] \
-      || fehler "Artefakt im Lauf-Manifest ist ungültig oder fehlt."
-    cp -- "$quelle" "$temp/entschluesselt-probe/$hash"
-  done < "$index"
-  chmod 0444 "$temp/entschluesselt-probe"/*
-  chmod 0555 "$temp/entschluesselt-probe"
+probe_sammlung_vollstaendig() {
+  local erwartete vorhanden
+  erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
+  vorhanden=$(find "$temp/entschluesselt-probe" -mindepth 1 -maxdepth 1 -type f \
+    ! -name index -exec basename {} \; | LC_ALL=C sort)
+  [[ -s $temp/entschluesselt-probe/index && $erwartete == "$vorhanden" ]]
+}
+
+simuliere_probe_gate() {
+  local format lauf_id hash dateiname zeilen=0 erwartete quellen
+  [[ -s $lauf/LAUF-MANIFEST ]] || fehler "Lauf-Manifest fehlt."
+  IFS=$'\t' read -r format lauf_id < "$lauf/LAUF-MANIFEST"
+  [[ $format == urinet-probe-lauf-v1 && $lauf_id == lauf-* ]] || fehler "Lauf-Manifest hat ein ungültiges Format."
+  erwartete=$(awk -F '\t' 'NR > 1 {print $4}' "$lauf/LAUF-MANIFEST" | LC_ALL=C sort)
+  quellen=$(awk '{print $1}' "$lauf/SHA256SUMS" | LC_ALL=C sort)
+  [[ -n $erwartete && $erwartete == "$quellen" ]] \
+    || fehler "Lauf-Manifest und verschlüsselte Sicherungsartefakte sind nicht vollständig deckungsgleich."
+
+  : > "$temp/entschluesselt-probe/index"
+  while IFS=$'\t' read -r art mandant position hash extra; do
+    [[ -n $art && -n $mandant && -n $position && -z ${extra:-} \
+      && $hash =~ ^[0-9a-f]{64}$ ]] || fehler "Lauf-Manifest enthält eine ungültige Artefaktzeile."
+    dateiname=$(awk -v erwartet="$hash" '$1 == erwartet {sub(/^\*/, "", $2); print $2}' "$lauf/SHA256SUMS")
+    [[ -n $dateiname && -s $lauf/$dateiname ]] || fehler "Verschlüsseltes Artefakt aus dem Manifest fehlt."
+    age --decrypt --identity "$temp/probe.agekey" \
+      --output "$temp/entschluesselt-probe/$hash" "$lauf/$dateiname"
+    chmod 444 "$temp/entschluesselt-probe/$hash"
+    printf '%s\t%s\t%s\t%s\n' "$art" "$mandant" "$position" "$hash" \
+      >> "$temp/entschluesselt-probe/index"
+    ((zeilen += 1))
+  done < <(awk 'NR > 1' "$lauf/LAUF-MANIFEST")
+  chmod 444 "$temp/entschluesselt-probe/index"
+  [[ $zeilen -eq $(awk 'END {print NR - 1}' "$lauf/LAUF-MANIFEST") ]] \
+    || fehler "Gate-Simulation hat nicht alle Manifest-Artefakte gesammelt."
+  probe_sammlung_vollstaendig || fehler "Gate-Simulation hat keine vollständige Artefaktsammlung erzeugt."
+  bericht OK "Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben" 0
+}
+
+probe_gate_start() {
+  if ! probe_sammlung_vollstaendig; then
+    return 2
+  fi
+  printf 'aufgerufen\n' > "$temp/restore-gestartet"
+  compose run --rm restore
 }
 
 start_dienste db minio kc
@@ -408,17 +432,27 @@ openssl pkey -in "$temp/entschluesselt/manifest.key" -noout >/dev/null 2>&1 \
   || fehler "Wiederhergestellter Manifest-Schlüssel ist ungültig."
 bericht OK "Alle Sicherungsartefakte mit beiden Wegwerf-Schlüsseln entschlüsseln" 0
 
-probe_index_erzeugen
 compose stop api kc >/dev/null || fehler "Quell-Anwendung konnte vor dem Restore nicht angehalten werden."
 test_maven probe-buckets P urinet-archiv-p- archiv
+simuliere_probe_gate
+fehlender_hash=$(awk -F '\t' 'NR > 1 {print $4; exit}' "$lauf/LAUF-MANIFEST")
+mv -- "$temp/entschluesselt-probe/$fehlender_hash" "$temp/fehlendes-artefakt"
+if probe_gate_start >"$temp/probe-fehlt.log" 2>&1; then
+  fehler "Unvollständige Probe-Sammlung wurde nicht zurückgewiesen."
+fi
+[[ ! -e $temp/restore-gestartet ]] || fehler "Restore wurde trotz fehlendem Artefakt gestartet."
+mv -- "$temp/fehlendes-artefakt" "$temp/entschluesselt-probe/$fehlender_hash"
+probe_sammlung_vollstaendig || fehler "Probe-Sammlung konnte für den vollständigen Lauf nicht repariert werden."
+chmod 0555 "$temp/entschluesselt-probe"
+bericht OK "Fehlendes Artefakt vor dem Start von restore zurückweisen" 0
 
 start=$SECONDS
-if compose run --rm restore >"$temp/restore.log" 2>&1; then
-  bericht OK "Einziger Restore-Einstieg: docker compose run --rm restore" "$((SECONDS - start))"
+if probe_gate_start >"$temp/probe-restore.log" 2>&1; then
+  bericht OK "compose run --rm restore und Prüflauf" "$((SECONDS - start))"
 else
   status=$?
-  bericht FEHLER "Restore-Einstieg (Exit $status)" "$((SECONDS - start))"
-  tail -n 20 "$temp/restore.log" >&2 || true
+  bericht FEHLER "compose run --rm restore (Exit $status)" "$((SECONDS - start))"
+  tail -n 20 "$temp/probe-restore.log" >&2 || true
   compose logs --no-color --tail 40 restore_db realm_import kc_restore api_restore restore_auth >&2 || true
   exit 3
 fi
