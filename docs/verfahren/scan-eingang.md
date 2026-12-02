@@ -1,7 +1,7 @@
 # Anhang «Scan-Eingang»
 
 > **Entwurf, gemäss Design; Umsetzung in Arbeit.** Dieser Anhang ergänzt die
-> [Verfahrensbeschreibung «Erfassen und Archivieren»](../verfahrensbeschreibung-erfassen-archivieren.md).
+> [Verfahrensbeschreibung «Erfassen und Archivieren»](../verfahrensbeschreibung.md).
 > Es werden keine Betriebsadressen oder Zugangsdaten festgehalten.
 
 ## Ablauf vom Scanner bis zum Dokument

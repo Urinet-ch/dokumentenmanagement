@@ -134,4 +134,4 @@ Zusätzliche Caches, temporäre Dateien, Analyse-/Exportdateien oder Kopien auss
 - [Spec 02, Requirement 3.4](../02-abgleich-chat/requirements.md)
 - [Spec 06, Identitätsquelle und Benutzerlebenszyklus](../06-verwaltung-einstellungen-benutzer/requirements.md), [Design](../06-verwaltung-einstellungen-benutzer/design.md)
 - [ADR-004: Zweistufige Ablage](../../../docs/adr/ADR-004-zweistufige-ablage.md), [ADR-007: Unveränderbarkeit](../../../docs/adr/ADR-007-unveraenderbarkeit-governance.md), [ADR-008: Sicherung](../../../docs/adr/ADR-008-sicherung-zweitkopie.md)
-- [Verfahrensbeschreibung](../../../docs/verfahrensbeschreibung-erfassen-archivieren.md)
+- [Verfahrensbeschreibung](../../../docs/verfahrensbeschreibung.md)
