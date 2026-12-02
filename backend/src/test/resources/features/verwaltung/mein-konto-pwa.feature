@@ -169,7 +169,7 @@ Funktionalität: Mein Konto
 
  @req-11.11
  Szenario: Läuft die Sitzung offline ab, bleibt «Mein Konto» ohne Angaben nutzbar
-  Angenommen Keycloak stellt Tokens mit 6 Sekunden Gültigkeit aus
+  Angenommen Keycloak stellt Tokens mit 34 Sekunden Gültigkeit aus
   Und ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Und das Gerät sofort offline geht

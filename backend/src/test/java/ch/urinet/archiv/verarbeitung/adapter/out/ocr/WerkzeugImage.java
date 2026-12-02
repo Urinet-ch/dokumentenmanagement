@@ -27,7 +27,7 @@ public final class WerkzeugImage {
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.INHERIT)
                 .start();
-        if (!bau.waitFor(20, TimeUnit.MINUTES) || bau.exitValue() != 0) {
+        if (!bau.waitFor(30, TimeUnit.MINUTES) || bau.exitValue() != 0) {
             throw new IllegalStateException("Werkzeug-Image nicht gebaut (Docker nötig, siehe backend/README.md)");
         }
         bereit = true;
