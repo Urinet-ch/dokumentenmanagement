@@ -43,8 +43,8 @@ Stapel-Original erhalten. Eine Dublette wird nie selbständig verworfen.
 
 ## Zugriffe und Kontrollen
 
-Die Rechtematrix regelt Zugriffe nach Mandant, Rolle und Vertraulichkeit. Der Treuhänder liest, bestätigt
-und ändert aber nicht. Anzeigen, Herunterladen, Ändern, Bestätigen, Verwerfen, Export und verweigerte
+Die Rechtematrix regelt Zugriffe nach Mandant, Rolle und Vertraulichkeit. Der Treuhänder liest nur; er
+bestätigt und ändert nicht (Rechtematrix A6/A7). Anzeigen, Herunterladen, Ändern, Bestätigen, Verwerfen, Export und verweigerte
 Zugriffe werden protokolliert; ohne Eintrag wird die Aktion nicht ausgeführt. Nur der Inhaber sieht das
 Zugriffsprotokoll. Es dient dem GeBüV-Nachweis und der Datensicherheit, nicht der Verhaltensauswertung.
 Einträge bleiben mindestens bis zum Ende des Geschäftsjahres des Eintrags plus zehn Jahre und, bei
