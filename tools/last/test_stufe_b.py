@@ -12,7 +12,7 @@ import serverauswertung
 
 
 def histogramm(n, innerhalb, methode="GET", status="200"):
-    labels = f'method="{methode}",status="{status}",uri="/api/v1/dokumente"'
+    labels = f'method="{methode}",status="{status}",uri="/dokumente"'
     return "\n".join([
         f'http_server_requests_seconds_count{{{labels}}} {n}',
         f'http_server_requests_seconds_bucket{{{labels},le="1.0"}} {innerhalb}',
@@ -42,6 +42,18 @@ class BestandTest(unittest.TestCase):
                 bestand.schreiben(pfad, "überschreiben")
         with self.assertRaises(ValueError):
             bestand.schreiben(Path(__file__).parent / "nicht-erzeugen.sql", "")
+
+    def test_kleiner_probelauf_ist_eindeutig_und_begrenzt(self):
+        sql = bestand.sql(anzahl=120)
+        self.assertIn("generate_series(1,120)", sql)
+        self.assertIn("PROBELAUF: KEIN LEISTUNGSNACHWEIS", sql)
+        self.assertIn("length(volltext)>20000) <> 6", sql)
+        self.assertIn("dokument_finanz) <> 40", sql)
+        for anzahl in (0, 61, 3060):
+            with self.assertRaises(ValueError):
+                bestand.sql(anzahl=anzahl)
+            with self.assertRaises(ValueError):
+                bestand.kontroll_sql(anzahl)
 
 
 class HistogrammTest(unittest.TestCase):

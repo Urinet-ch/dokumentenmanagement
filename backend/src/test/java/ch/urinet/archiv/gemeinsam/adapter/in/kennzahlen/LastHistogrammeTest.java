@@ -15,7 +15,7 @@ class LastHistogrammeTest {
         var registry = new SimpleMeterRegistry();
         try {
             registry.config().meterFilter(new LastHistogramme().filter(true));
-            var timer = registry.timer("http.server.requests", "uri", "/api/v1/dokumente");
+            var timer = registry.timer("http.server.requests", "uri", "/dokumente");
             timer.record(1, TimeUnit.SECONDS);
             timer.record(2001, TimeUnit.MILLISECONDS);
             var buckets = timer.takeSnapshot().histogramCounts();
@@ -30,13 +30,13 @@ class LastHistogrammeTest {
     @Test
     void nurAktivierteDokumentAnfragenErhaltenFesteGrenzen() {
         var config = DistributionStatisticConfig.builder().build();
-        var id = new Meter.Id("http.server.requests", Tags.of("uri", "/api/v1/dokumente"),
+        var id = new Meter.Id("http.server.requests", Tags.of("uri", "/dokumente"),
                 null, null, Meter.Type.TIMER);
         var filter = new LastHistogramme();
         assertThat(filter.filter(false).configure(id, config)).isSameAs(config);
         assertThat(filter.filter(true).configure(id, config).getServiceLevelObjectiveBoundaries())
                 .containsExactly(1_000_000_000.0, 2_000_000_000.0);
-        var anderer = new Meter.Id("http.server.requests", Tags.of("uri", "/api/v1/dokumente/{id}"),
+        var anderer = new Meter.Id("http.server.requests", Tags.of("uri", "/dokumente/{id}"),
                 null, null, Meter.Type.TIMER);
         assertThat(filter.filter(true).configure(anderer, config)).isSameAs(config);
     }

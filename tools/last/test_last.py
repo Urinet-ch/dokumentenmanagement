@@ -213,6 +213,15 @@ class SkriptTest(unittest.TestCase):
         self.assertEqual(len(Server.anfragen), 1 + 4 + 6)  # Probe, Aufwärmen, Messung
         self.assertEqual(bericht["modus"], "volltext")
 
+    def test_suche_im_messfenster_ohne_zusaetzliche_vorabfrage(self):
+        lauf = self.starten("suche.py", "--url", self.url, "--anzahl", "6", "--parallel", "2",
+                            "--ohne-bestandsabfrage", "--grenze", "30", "--json")
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        bericht = json.loads(lauf.stdout)
+        self.assertEqual(bericht["beantwortet"], 6)
+        self.assertIsNone(bericht["sichtbare_dokumente"])
+        self.assertEqual(len(Server.anfragen), 6)
+
     def test_hybridsuche_sendet_begriffe_und_verwendet_p95_grenze_zwei(self):
         lauf = self.starten("suche.py", "--url", self.url, "--anzahl", "8", "--parallel", "2", "--modus", "hybrid",
                             "--json")

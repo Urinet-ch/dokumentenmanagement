@@ -92,6 +92,13 @@ UPDATE m_last.dokument SET status='EINGANGSKORB'
             self.assertEqual(export.returncode, 0, export.stderr)
             with self.assertRaises(ValueError):
                 auftragsauswertung.auswerten(list(csv.DictReader(io.StringIO(export.stdout))))
+            self.assertEqual(psql("DELETE FROM m_last.dokument_finanz; DELETE FROM m_last.dokument; "
+                                  "DELETE FROM public.auftrag;").returncode, 0)
+            probe = psql(bestand.sql(anzahl=120))
+            self.assertEqual(probe.returncode, 0, probe.stderr)
+            self.assertIn("PROBELAUF: KEIN LEISTUNGSNACHWEIS", probe.stdout)
+            self.assertEqual(psql(bestand.kontroll_sql(120)).returncode, 0)
+            self.assertNotEqual(psql(bestand.kontroll_sql()).returncode, 0)
         finally:
             subprocess.run(["docker", "rm", "-fv", container], check=True, capture_output=True)
 
