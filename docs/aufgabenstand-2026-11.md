@@ -154,7 +154,7 @@ Produktivimport in Welle 30.
 | 28.9 | Kein vollständiger Lebenszyklus des Stapel-Originals belegt. | Backend; nach 28.8 |
 | 28.10 | Keine Stapel-Oberfläche samt Aktionsnachweisen belegt. | Backend / Frontend; nach 28.8 |
 | 28.11 | Rückfall nach E6 noch nicht endgültig entschieden; weder umgesetzt noch als entfallen belegt. | Backend / Fabian; Entscheid in 27.4 |
-| 28.12 | Option Scanqualität ohne Umsetzungsbeleg. | Backend / Frontend; kein Abschluss |
+| 28.12 | **Abgehakt:** #837; Scanqualität, Seitenvermerke und Anzeige im Eingangskorb. Review-Folgen für Schwellenprüfung, gebündelte Vermerke und Rollback-Wachen im Folge-PR. | Kein offener Teilpunkt belegt |
 | 29.1 | **Abgehakt:** #765; Drive-/Python-Client, Quellläufe, Trockenlauf, Quellen-Seite und Anleitung; vollständige CI im PR belegt. | Mac-Eingang bleibt die eigene Aufgabe 29.2 |
 | 29.2 | #775 offen; kein Merge-Nachweis für Mac-Eingang. | Backend |
 | 29.3 | #774 offen; kein Merge-Nachweis für Dateinamen-Regeln, Aliasse und Nachlauf. Formatbestätigung und Startwerte nicht vorwegnehmen. | Backend / Fabian |
