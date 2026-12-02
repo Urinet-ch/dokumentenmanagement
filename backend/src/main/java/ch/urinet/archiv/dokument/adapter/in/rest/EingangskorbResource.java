@@ -75,12 +75,13 @@ public class EingangskorbResource {
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
         Seite<Dokument> treffer = lesen.eingangskorb(benutzer, seite, groesse);
         var regeln = lesen.regeln();
+        var vermerke = seitenvermerke.laden(treffer.eintraege().stream().map(Dokument::id).toList());
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationen.laden(d.id());
             return DokumentResource.dtoImEingangskorb(d, json, lesen.warnungen(benutzer, d, werte, regeln),
                     lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
-                            d.bestaetigt() != null), seitenvermerke.laden(d.id()));
+                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()));
         }).toList(),
                 treffer.gesamt(), seite, groesse);
     }

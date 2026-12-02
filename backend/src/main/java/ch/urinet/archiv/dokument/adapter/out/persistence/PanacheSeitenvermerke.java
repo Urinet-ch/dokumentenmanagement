@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.dokument.domain.Scanqualitaet;
+import io.quarkus.runtime.Startup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
@@ -10,9 +11,12 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @ApplicationScoped
+@Startup
 public class PanacheSeitenvermerke implements Seitenvermerke {
     private final Instance<EntityManager> entityManager;
     private final boolean aktiv;
@@ -21,15 +25,25 @@ public class PanacheSeitenvermerke implements Seitenvermerke {
 
     public PanacheSeitenvermerke(Instance<EntityManager> entityManager,
                                  @ConfigProperty(name = "archiv.qualitaet.aktiv") boolean aktiv,
-                                 @ConfigProperty(name = "archiv.qualitaet.dpi-schwelle") BigDecimal dpiSchwelle,
-                                 @ConfigProperty(name = "archiv.qualitaet.zeichen-schwelle") int zeichenSchwelle) {
-        if (dpiSchwelle.signum() <= 0 || zeichenSchwelle < 1) {
-            throw new IllegalArgumentException("Ungültige Qualitätsschwellen");
-        }
+                                 @ConfigProperty(name = "archiv.qualitaet.dpi-schwelle") String dpiSchwelle,
+                                 @ConfigProperty(name = "archiv.qualitaet.zeichen-schwelle") String zeichenSchwelle) {
         this.entityManager = entityManager;
         this.aktiv = aktiv;
-        this.dpiSchwelle = dpiSchwelle;
-        this.zeichenSchwelle = zeichenSchwelle;
+        if (!aktiv) {
+            this.dpiSchwelle = BigDecimal.ZERO;
+            this.zeichenSchwelle = 0;
+            return;
+        }
+        try {
+            this.dpiSchwelle = new BigDecimal(dpiSchwelle);
+            this.zeichenSchwelle = Integer.parseInt(zeichenSchwelle);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("Ungültige Qualitätsschwellen (archiv.qualitaet.*)", e);
+        }
+        if (this.dpiSchwelle.signum() <= 0 || this.zeichenSchwelle < 1) {
+            throw new IllegalArgumentException("Qualitätsschwellen müssen positiv sein "
+                    + "(archiv.qualitaet.dpi-schwelle, archiv.qualitaet.zeichen-schwelle)");
+        }
     }
 
     @Override
@@ -60,13 +74,18 @@ public class PanacheSeitenvermerke implements Seitenvermerke {
 
     @Override
     @Transactional
-    public List<Scanqualitaet.Vermerk> laden(UUID dokumentId) {
+    public Map<UUID, List<Scanqualitaet.Vermerk>> laden(List<UUID> dokumentIds) {
+        if (dokumentIds.isEmpty()) {
+            return Map.of();
+        }
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = entityManager.get().createNativeQuery("""
-                select seite, grund, wert from dokument_seite_vermerk
-                where dokument_id = :id order by seite, grund
-                """).setParameter("id", dokumentId).getResultList();
-        return zeilen.stream().map(z -> new Scanqualitaet.Vermerk(((Number) z[0]).intValue(),
-                Scanqualitaet.Grund.valueOf((String) z[1]), (BigDecimal) z[2])).toList();
+                select dokument_id, seite, grund, wert from dokument_seite_vermerk
+                where dokument_id in (:ids) order by dokument_id, seite, grund
+                """).setParameter("ids", dokumentIds).getResultList();
+        return zeilen.stream().collect(Collectors.groupingBy(z -> (UUID) z[0], Collectors.mapping(
+                z -> new Scanqualitaet.Vermerk(((Number) z[1]).intValue(),
+                        Scanqualitaet.Grund.valueOf((String) z[2]), (BigDecimal) z[3]),
+                Collectors.toList())));
     }
 }
