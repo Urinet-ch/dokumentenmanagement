@@ -242,6 +242,8 @@ public class StapelWebSchritte {
     @Dann("bleibt genau ein laufender Stapelauftrag für den angehaltenen Stapel bestehen")
     public void genauEinLaufenderAuftragBleibt() throws SQLException {
         antwort.then().statusCode(409);
+        assertThat(antwort.jsonPath().getString("fehlercode")).isEqualTo("STAPEL_STATUS");
+        assertThat(antwort.jsonPath().getString("detail")).contains("Auftrag");
         assertThat(stapelStatus(URINET, urinetStapel)).isEqualTo("ANGEHALTEN");
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement("""

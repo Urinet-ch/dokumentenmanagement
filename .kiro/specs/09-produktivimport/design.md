@@ -147,11 +147,13 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
 - `deploy/infomaniak/compose.yml` bindet das Image `archiv:sftp-current` mit `read_only`, `cap_drop: ALL`,
   `no-new-privileges`, Benutzer `10001:10001`, kleinem `/tmp`, Healthcheck und den E11-Limits 96 MiB / 0.1 CPU ein.
   `archiv_eingang` wird nur von `api` und `sftp` unter `/srv/eingang` gemeinsam verwendet und nicht gesichert.
-- Das zusätzliche externe Netz hat den Compose-Schlüssel `traefik_archiv` und den Docker-Namen `archiv_traefik`.
-  Es wird in Aufgabe 28.4 im Infra-Repo erstellt und ist nur für Traefik und das Archiv bestimmt. Der Dienst hängt nicht
-  am geteilten Netz `web`; diese Aufgabe veröffentlicht keinen Host-Port und fügt noch keinen TCP-Router hinzu.
+- Angleichung an die Infra-Policy: Das externe Netz heisst `web-archiv`; es wird in 28.4 im Infra-Repo eingerichtet.
+  Weil die Policy `web` und `web-archiv` zusammen verbietet, wechseln auch `api` und `kc` dorthin. `sftp` hängt
+  zusätzlich am internen Netz, nie an `web`; Traefik erreicht ihn über den TCP-Router `archiv-sftp` mit Pflicht-
+  Middleware `archiv-sftp-allow`. Deren Quellbereiche kommen ohne Standard aus `ARCHIV_SFTP_ALLOWED_CIDRS`.
+  Ein Host-Port wird nicht veröffentlicht. Der Netzwechsel setzt die Einrichtung in 28.4 voraus.
 - Das Compose-Budget beträgt mit `sftp` 2144 MiB / 1.6 CPU. Die Budgetprüfung verlangt für `sftp` genau die E11-Limits;
-  die aktualisierten Workflow-Werte und der Image-/Secret-Transfer liegen als Vorschlag in
+  die aktualisierten Workflow-Werte, die Pflichtvariable und der Image-/Secret-Transfer liegen als Vorschlag in
   `docs/betrieb/sftp-deploy-workflow.diff` und werden nicht in `.github/workflows/` geändert.
 - Die erfolgreiche Dateiübernahme protokolliert die Grösse aus dem Staging vor dem atomaren Hardlink. Dadurch bleibt
   ein Upload erfolgreich, wenn der Worker den Zielnamen unmittelbar nach der Veröffentlichung übernimmt.
@@ -173,6 +175,11 @@ Port `<sftp-port>`, Zielordner `/stapel`, `/einzeln`, `/glas`.
   wird einmal ein Alarm vorgemerkt. Eine geänderte Datei setzt den Versuchszähler zurück, erfolgreiche Verarbeitung
   entfernt ihn. `STAPEL_EMPFANGEN` wird mit einer transaktionalen Sperre je Stapel nur einmal protokolliert.
 - Beim Start meldet `WARN`, wenn unter der Eingangs-Wurzel `scan-*`-Verzeichnisse ohne Zuordnung liegen.
+- Folge aus dem Review von 28.5: Auch fehlgeschlagene Übernahmen nach dem Beanspruchen und private Claims ohne
+  Mandantenzuordnung werden mit `WARN` gemeldet, ohne Dateinamen oder Inhalte. Bei der Wiederaufnahme prüft der
+  Worker nach Erwerb der Stapelsperre erneut die beobachteten Dateiattribute, bevor er den Empfang protokolliert.
+  Ein partieller Ausdrucksindex auf `zugriff_protokoll` für `STAPEL_EMPFANGEN` beschleunigt die Idempotenzprüfung;
+  ein `EXPLAIN`-Test belegt die Nutzbarkeit in beiden Mandanten.
 - Wegen der eindeutigen Prüfsumme in `stapel` zählen auch verworfene Stapel mit gelöschtem Original als Dublette.
   Sie werden nicht erneut erfasst; der Entscheid zum Verwerfen bleibt erhalten. Nach erfolgreicher Seitenanalyse
   werden `ANALYSIERT`, die Seiten und der Auftrag `STAPEL_TRENNEN` in derselben Transaktion gespeichert.
@@ -349,7 +356,7 @@ Umsetzung (Aufgabe 28.9, 30.11.2026):
   Aufbewahrungsvorgabe bleibt auch dann monoton, wenn sie vorher wegen eines anderen Dokuments länger war. Die
   Verlängerung orientiert sich am tatsächlichen Sperrende, nicht an dieser Vorgabe. Ein unerwarteter Entscheid für einen
   abgeschlossenen Stapel wird bei jedem Auftreten mit Stapel-ID als `ERROR` protokolliert; die Dokumentänderung läuft
-  weiter, sofern der Alarmanspruch gespeichert werden kann.
+  weiter, sofern der Alarmanspruch gespeichert werden kann. Scheitert das Speichern des Alarmanspruchs, wird die Ausnahme nach aussen weitergereicht, die Dokumentänderung zurückgerollt und kein Alarm versandt.
   Schlüssel und Versions-ID stammen aus `stapel`;
   `sperre_bis` wird aus dem S3-Ergebnis in Europe/Zurich nachgeführt. Datenbankfehler und S3-Fehler laufen wie bei der
   Dokumentänderung nach aussen und verhindern das Speichern der Metadaten; eine vor einem späteren DB-Fehler bereits
@@ -702,6 +709,19 @@ Korrespondenz ohne Anhang ist optional.
 - Zeichen je Seite aus dem OCR-Ergebnis; unter 20 Zeichen auf einer nicht leeren Seite → «Seite prüfen».
 - Vermerke in `dokument_seite_vermerk`, Anzeige im Eingangskorb.
 
+**Umsetzung 28.12:** Die bestehende, je Seite isolierte Stapelanalyse merkt die Breite des grössten tatsächlich
+gezeichneten Bildes und berechnet damit die Auflösung über die CropBox-Breite einschliesslich PDF-`UserUnit`. Ein
+Vektor-PDF oder eine Seite ohne Bild hat keinen Auflösungswert; es wird kein dpi-Wert erfunden. Die Messwerte stehen
+in `stapel_seite` und gelangen über `seite_im_dokument` zur Verarbeitung des geschnittenen Dokuments. Bei aktivierter
+Option werden sie mit dem seitenweise durch `\f` getrennten, vorhandenen OCR- bzw. Textschicht-Ergebnis ausgewertet;
+Leerraum und NUL zählen nicht als erkannte Zeichen. Fehlt für eine Inhaltsseite der Text, wird sie vorsichtig als
+«Seite prüfen» markiert. Vermerke und Verarbeitungsergebnis werden in derselben Transaktion geschrieben. Die Anzeige
+fragt Vorschaubilder nur für das bereits sichtbare Dokument ab und lässt die Bestätigung unverändert zu.
+Bei «als ein Dokument übernehmen» gelten auch übernommene Trenn- und Deckblattseiten als nicht leer;
+die ausdrücklich mitübernommenen Leerseiten erhalten keinen Qualitätsvermerk.
+`archiv.qualitaet.aktiv` ist standardmässig `false`, `archiv.qualitaet.dpi-schwelle` ist `290` und
+`archiv.qualitaet.zeichen-schwelle` ist `20` (instanzweite Konfiguration, Klasse b).
+
 ## Data Models (neu, Liquibase `db/mandant`, nur neue Changesets)
 ```sql
 create table stapel (
@@ -913,7 +933,7 @@ Alle Fixtures sind synthetisch (wie `tools/golden_synth`); keine echten Belege, 
 - E7: **entschieden von Fabian am 28.11.2026** mit Variante B: Stichtag 01.01.2027, Bestand 2026 bis 31.01.2027 importiert (bisher «Richtwert 01.01.2027 … Richtwert 31.01.2027, abhängig vom Entscheid #731»).
 - E8 (entschieden von Fabian am 28.11.2026): ja, private Zahlungsquittungen kommen als Anhang zum Beleg (Aktion `ANHANG`, Requirement 11.6).
 - E9 (entschieden von Fabian am 28.11.2026): ja, Projektdokumente nur als freigegebene PDF (Quelle `<quelle-projekt>`).
-- E10 (entschieden von Fabian am 01.12.2026): Variante (c), Tailnet über Heimserver-Relais. Die VPS veröffentlicht `SFTP_PORT` nur auf `127.0.0.1`; `tailscale serve --tcp` macht den Eingang im Tailnet erreichbar. Der Heimserver leitet über einen gehärteten systemd-Dienst an den als Variable konfigurierten Tailnet-DNS-Namen der VPS weiter. Auf der VPS entfällt die ufw- und Cloud-Firewall-Regel für `SFTP_PORT`; die Compose-Policy erlaubt im Tailnet-Modus ausschliesslich `127.0.0.1/32`. Die App-Compose bleibt ohne `ports:` und braucht keine Änderung, sofern `ARCHIV_SFTP_ALLOWED_CIDRS=127.0.0.1/32` gesetzt ist (Compose-Vertrag in #848, zum Entscheidungszeitpunkt offen). Die Quelladress-Sperre im SFTP-Dienst unterscheidet wegen des Relais keine Clients mehr; sie sieht nur `127.0.0.1`. Das ist vertretbar, weil der Eingang nur aus dem Tailnet erreichbar ist, Schlüssel-Anmeldung Pflicht bleibt und die globale Sitzungsgrenze gilt.
+- E10 (entschieden von Fabian am 01.12.2026): Variante (c), Tailnet über Heimserver-Relais. Die VPS veröffentlicht `SFTP_PORT` nur auf `127.0.0.1`; `tailscale serve --tcp` macht den Eingang im Tailnet erreichbar. Der Heimserver leitet über einen gehärteten systemd-Dienst an den als Variable konfigurierten Tailnet-DNS-Namen der VPS weiter. Nach dem Cutover entfällt die ufw- und nach erfolgreicher Prüfung die Cloud-Firewall-Regel für `SFTP_PORT`; die Compose-Policy erlaubt im Tailnet-Modus ausschliesslich `127.0.0.1/32`. Die App-Compose bleibt ohne `ports:` und braucht keine Änderung, sofern `ARCHIV_SFTP_ALLOWED_CIDRS=127.0.0.1/32` gesetzt ist (Compose-Vertrag #848 und Workflow #864 auf `main`). Der öffentliche Eingang bleibt bis zum Cutover bestehen; Reihenfolge und operativer Rollback stehen in Aufgabe 28.4. Die Quelladress-Sperre im SFTP-Dienst unterscheidet wegen des Relais keine Clients mehr; sie sieht nur `127.0.0.1`. Das ist vertretbar, weil der Eingang nur aus dem Tailnet erreichbar ist, Schlüssel-Anmeldung Pflicht bleibt und die globale Sitzungsgrenze gilt.
 - E11 (entschieden von Fabian am 28.11.2026): Budget Stufe A +96 MiB und +0.1 CPU für den Dienst `sftp` (`mem_limit` 96m, Heap 48m, `cpus` 0.1), neu höchstens 2144 MiB und 1.6 CPU; Compose, `DeployHaertungTest` und `.github/scripts/pruefe-speicherbudget.py` ziehen das mit Aufgabe 28.3 nach, bis dahin gilt 2048 MiB und 1.5 CPU.
 - E12 (entschieden von Fabian am 28.11.2026): ja, Dateinamen-Regeln dürfen Vorschlagsfelder mit Sicherheit 1.0 vorsetzen; der Mensch bestätigt wie bisher im Eingangskorb, ein Widerspruch zur OCR ergibt einen Hinweis (9.3); der Dateiname bleibt aus dem Prompt (Ergänzung zu Spec 01, 3.11 und 3.12).
 - E13 (entschieden von Fabian am 28.11.2026): Seiten verworfener Dokumente bleiben im gesperrten Stapel-Original (ADR-018); die Alternative (Original nach der Entscheidung durch die Auszüge ersetzen) entfällt.

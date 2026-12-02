@@ -97,6 +97,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/eingangskorb'],
   },
   {
+    anker: 'eingangskorb-scanqualitaet',
+    titel: TEXTE.hilfe.abschnitte['eingangskorb-scanqualitaet'],
+    datei: '/anleitung/eingangskorb-scanqualitaet.md',
+    eltern: 'eingangskorb',
+    bedingung: { eine: ['A5'] },
+  },
+  {
     anker: 'eingangskorb-bestaetigen',
     titel: TEXTE.hilfe.abschnitte['eingangskorb-bestaetigen'],
     datei: '/anleitung/eingangskorb-bestaetigen.md',

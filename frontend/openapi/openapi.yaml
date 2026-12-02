@@ -1000,6 +1000,7 @@ components:
       - versionen
       - klassifikationen
       - klassifikationenUngueltig
+      - seitenvermerke
       properties:
         id:
           $ref: "#/components/schemas/UUID"
@@ -1211,6 +1212,11 @@ components:
           - "null"
           format: int32
           description: Letzte Seite im Stapel-Original
+        seitenvermerke:
+          type: array
+          items:
+            $ref: "#/components/schemas/DokumentSeitenvermerk"
+          description: Scanqualitätsvermerke; nur im Eingangskorb
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -1391,6 +1397,25 @@ components:
           - "null"
       required:
       - waehrung
+    DokumentSeitenvermerk:
+      type: object
+      required:
+      - seite
+      - grund
+      - wert
+      properties:
+        seite:
+          type: integer
+          format: int32
+          description: "Seitennummer im Dokument, ab 1"
+        grund:
+          type: string
+          enum:
+          - AUFLOESUNG
+          - WENIG_ZEICHEN
+        wert:
+          type: number
+          description: Gemessene dpi oder Anzahl erkannter Zeichen
     DokumentVersion:
       type: object
       description: "Gesicherte Fassung der Metadaten (Req 10.1): Nummer, Konfigurationsversion,\

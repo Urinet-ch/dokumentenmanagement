@@ -74,6 +74,7 @@ model/day-of-week.ts
 model/diff-eintrag.ts
 model/dokument-aenderung.ts
 model/dokument-finanz.ts
+model/dokument-seitenvermerk.ts
 model/dokument-version.ts
 model/dokument-vertrag.ts
 model/dokument-wissensseiten-verweis.ts

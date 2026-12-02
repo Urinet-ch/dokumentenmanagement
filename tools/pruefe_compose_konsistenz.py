@@ -75,10 +75,10 @@ def pruefe_compose(compose):
             melde("DIENST_FEHLT", name, "Erwarteter Dienst fehlt.")
     if not netze.get("intern", {}).get("internal"):
         melde("NETZ_INTERN", "networks.intern", "Internes Netz fehlt oder ist nicht isoliert.")
-    if not netze.get("web", {}).get("external"):
-        melde("NETZ_WEB", "networks.web", "Externes Webnetz fehlt.")
-    if not netze.get("traefik_archiv", {}).get("external"):
-        melde("NETZ_TRAEFIK", "networks.traefik_archiv", "Eigenes externes Netz für Traefik und Archiv fehlt.")
+    if not netze.get("web-archiv", {}).get("external") or netze.get("web-archiv", {}).get("name") != "web-archiv":
+        melde("NETZ_TRAEFIK", "networks.web-archiv", "Externes Netz web-archiv fehlt.")
+    if any(netz.get("external") and netz.get("name") != "web-archiv" for netz in netze.values()):
+        melde("NETZ_WEB", "networks", "Nur web-archiv darf extern sein.")
 
     for name, dienst in sorted(dienste.items()):
         ort = f"services.{name}"
@@ -93,8 +93,8 @@ def pruefe_compose(compose):
         dienstnetze = set(dienst.get("networks") or [])
         if "intern" not in dienstnetze or not dienstnetze <= set(netze):
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
-        if ("web" in dienstnetze) != (name in {"api", "kc"}):
-            melde("WEB_ZUGRIFF", ort, "Webnetz darf nur API und Keycloak verbinden.")
+        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp"}) or "web" in dienstnetze:
+            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak und SFTP müssen mit web-archiv verbunden sein.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
@@ -110,6 +110,8 @@ def pruefe_compose(compose):
         dienstlabels = dienst.get("labels") or {}
         if isinstance(dienstlabels, list):
             dienstlabels = dict(e.split("=", 1) if "=" in e else (e, "") for e in dienstlabels)
+        if name in {"api", "kc", "sftp"} and dienstlabels.get("traefik.docker.network") != "web-archiv":
+            melde("NETZ_TRAEFIK", ort, "Traefik muss web-archiv verwenden.")
         definiert = {
             treffer.group(1)
             for label in dienstlabels
@@ -130,9 +132,27 @@ def pruefe_compose(compose):
 
     sftp = dienste.get("sftp", {})
     sftp_netze = set(sftp.get("networks") or [])
-    if sftp_netze != {"intern", "traefik_archiv"}:
+    if sftp_netze != {"intern", "web-archiv"}:
         melde("SFTP_NETZ", "services.sftp.networks",
               "SFTP darf nur am internen Netz und am eigenen Traefik-Archiv-Netz hängen.")
+
+    sftp_labels = sftp.get("labels") or {}
+    if isinstance(sftp_labels, list):
+        sftp_labels = dict(e.split("=", 1) if "=" in e else (e, "") for e in sftp_labels)
+    tcp_labels = {
+        "traefik.enable": "true",
+        "traefik.tcp.routers.archiv-sftp.entrypoints": "sftp",
+        "traefik.tcp.routers.archiv-sftp.rule": "HostSNI('*')",
+        "traefik.tcp.routers.archiv-sftp.service": "archiv-sftp",
+        "traefik.tcp.routers.archiv-sftp.middlewares": "archiv-sftp-allow",
+        "traefik.tcp.services.archiv-sftp.loadbalancer.server.port": "2222",
+    }
+    cidr_label = "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange"
+    if (any(sftp_labels.get(k) != v for k, v in tcp_labels.items())
+            or not re.fullmatch(r"\$\{ARCHIV_SFTP_ALLOWED_CIDRS:\?[^}]+}", str(sftp_labels.get(cidr_label, "")))
+            or {k for k in sftp_labels if k.startswith("traefik.tcp.")} !=
+            {k for k in tcp_labels if k.startswith("traefik.tcp.")} | {cidr_label}):
+        melde("SFTP_ROUTER", "services.sftp.labels", "SFTP-TCP-Router oder Pflicht-IP-Freigabe ist ungültig.")
 
     def mount(dienst, ziel):
         return [

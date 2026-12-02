@@ -95,8 +95,8 @@ zu den Wellen 27 bis 29.
   - 5.1 und 5.2 sind im Rundlauf 28.5/28.8 mit den vollständigen Protokollfeldern und Dokumentverweisen geprüft.
   - _Anforderungen: 5.1, 5.2, 10.6_
 
-- [ ] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
-  - Umsetzung Dienst in #830; 1.1 und 1.10 bleiben bis 28.3/28.4 Teilnachweise.
+- [x] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
+  - Umsetzung Dienst in #830; Teilnachweise 1.1/1.10 mit 28.4.
   - Ausbau des Prototyps nach dem Spike: Rechte nach 1.4 im Accessor, Sperre je Quelladresse, Sitzungs- und
     Grössengrenzen, ältere Verfahren nur nach Spike-Liste mit Begründung im README des Moduls, Secret-Dateien
     `archiv_sftp_hostkey` und `archiv_sftp_schluessel`.
@@ -104,7 +104,7 @@ zu den Wellen 27 bis 29.
     Links, `..`, Lesen fremder Dateien abgelehnt.
   - Aus Spike 27.4: ältere Verfahren nur `ssh-rsa` (Begründung im README); Host-Schlüssel des Betriebs enthält
     zusätzlich einen RSA-Schlüssel.
-  - _Anforderungen: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 1.10_
+  - _Anforderungen: 1.2, 1.3, 1.4, 1.5, 1.7_
   - _Abhängig von: 27.4_
 
 - [x] 28.3 Compose, Härtung und Budget [Infra] (PR #836)
@@ -116,13 +116,20 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 27.1, 28.2_
 
 - [ ] 28.4 Weg nach aussen, Workflow und Secrets [Fabian]
-  - Reihenfolge nach E10 (01.12.2026): Infra-PR mergen und `einrichten.sh` mit `SFTP_MODUS=tailnet` ausführen;
-    den Relaisdienst auf dem Heimserver einrichten; `ARCHIV_SFTP_ALLOWED_CIDRS` auf `127.0.0.1/32` setzen;
-    den Cloud-Firewall-Eintrag für SFTP entfernen; das Scanner-Profil auf die Heimserver-Adresse und `SFTP_PORT`
-    einstellen.
-  - Patch aus 28.3 in `.github/workflows/infomaniak-deploy.yml` übernehmen; GitHub-Secrets für Host-Schlüssel und
-    autorisierte Schlüssel anlegen; Deploy nur über den Workflow.
-  - _Anforderungen: 1.6_
+  - Der öffentliche Eingang mit IP-Freigabe bleibt bis zum geplanten Cutover aktiv (#847, #848 und #864).
+    Vorher den Relais-PR mergen, den Dienst auf dem Heimserver einrichten und aktivieren, seine Konfiguration setzen
+    und den LAN-Zugang auf den Scanner begrenzen; Tailscale auf der VPS auf Bereitschaft prüfen.
+  - Im Wartungsfenster den VPS-Infra-PR mergen und `einrichten.sh` mit `SFTP_MODUS=tailnet` ausführen,
+    `ARCHIV_SFTP_ALLOWED_CIDRS=127.0.0.1/32` setzen und über den Deploy-Workflow übernehmen; das Scanner-Profil
+    auf den Relais-Eingang mit geprüftem Host-Fingerabdruck umstellen. Den gesamten SFTP-Weg mit erlaubter und
+    nicht erlaubter Quelle prüfen; erst bei Erfolg den öffentlichen Cloud-Firewall-Eintrag entfernen.
+  - Bei Fehlern im Wartungsfenster den öffentlichen Modus mit bisherigem Port und `SFTP_MODUS=oeffentlich`
+    wiederherstellen, die Cloud-Firewall auf die bisherigen Quellbereiche beschränken, die bisherige App-Allowlist
+    über den Deploy-Workflow und das bisherige Scanner-Profil zurücksetzen und den gesamten öffentlichen Scan-Weg
+    erneut prüfen. Der fachliche Rückfall «kein Eingang von aussen» ersetzt diesen Rollback nicht.
+  - Netz `web-archiv` und vertrauenswürdige Proxy-Netze prüfen; GitHub-Secrets für Host-Schlüssel und autorisierte
+    Schlüssel bereitstellen. Deploy nur über den Workflow.
+  - _Anforderungen: 1.1, 1.6, 1.10_
   - _Abhängig von: 28.3_
 
 - [x] 28.5 Scan-Eingang im Worker [Backend]
@@ -191,8 +198,9 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.10_
   - _Abhängig von: 28.5_
 
-- [ ]* 28.12 Scanqualität [Backend] [Frontend]
+- [x]* 28.12 Scanqualität [Backend] [Frontend]
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
+  - Umsetzung: PR #837.
   - _Anforderungen: 13.1, 13.2, 13.3_
 
 - [x] 28.13 Sperre des Stapel-Originals nachführen [Backend]
@@ -281,7 +289,7 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 12.2_
   - _Abhängig von: 29.8_
 
-- [ ] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend]
+- [x] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend] – umgesetzt in #842, inhaltlich freigegeben durch Fabian (Merge 01.12.2026).
   - Abschnitte Scanprofile, Trennblätter, Stapelprotokoll und Seitenbilanz, Leerseiten, fachliche Dubletten, Papier,
     verworfene Seiten im Stapel-Original (E13); Anhang zum Scan-Eingang; Längengrenze nach Spec 01, 16.6.
   - _Anforderungen: 14.1, 14.2, 14.3_

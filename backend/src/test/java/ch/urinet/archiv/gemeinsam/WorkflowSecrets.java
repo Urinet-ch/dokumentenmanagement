@@ -34,6 +34,8 @@ final class WorkflowSecrets {
             "ARCHIV_DATA_KEY",
             // Aufgabe 5.6 (Entscheid Fabian 14.11.2026): Passwort des Postfachs für Benachrichtigungen, optional
             "ARCHIV_SMTP_PASSWORT",
+            // Spec 09, Aufgabe 28.4: Host-Schlüssel und autorisierte Schlüssel des Scan-Eingangs (sftp) als Secret-Dateien
+            "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL",
             // O.8: Google-Anmeldung, als Secret-Dateien für Keycloak
             "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"));
 

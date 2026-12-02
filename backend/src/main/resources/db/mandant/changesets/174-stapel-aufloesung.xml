@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="174-stapel-aufloesung" author="copilot">
+        <sql>
+            alter table stapel_seite add column aufloesung_dpi numeric
+                constraint stapel_seite_aufloesung_ck check (aufloesung_dpi > 0);
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from stapel_seite where aufloesung_dpi is not null) then
+                        raise exception 'Rollback 174-stapel-aufloesung würde Messwerte verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>alter table stapel_seite drop column aufloesung_dpi</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

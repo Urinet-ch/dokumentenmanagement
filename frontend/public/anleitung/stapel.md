@@ -4,7 +4,7 @@ Die Seite «Stapel» zeigt Stapel, die im Scan-Eingang eingetroffen sind. Sie se
 
 Das Protokoll nennt Empfangszeit, Profil, Prüfsumme, Seitenzahl, Seitenbilanz, Status und Meldungen. Bei jeder Seite sehen Sie den Typ und, falls bereits getrennte Dokumente daraus entstanden sind, den Verweis und die Position im Dokument. Inhalte und Dateinamen stehen nicht im Stapelprotokoll.
 
-Seiten mit dem Hinweis «Knapp leer» wurden als leer erkannt, enthalten aber noch messbare Bildpunkte. Sie bleiben im Stapel-Original erhalten und werden nicht in ein Dokument übernommen.
+Seiten mit dem Hinweis «Knapp leer» wurden als leer erkannt, enthalten aber noch messbare Bildpunkte. Bei der normalen Trennung bleiben sie im Stapel-Original erhalten und werden nicht in ein Dokument übernommen. Bei «Als ein Dokument übernehmen» werden dagegen alle Originalseiten übernommen, auch knapp leere Seiten.
 
 ## Angehaltene Stapel
 

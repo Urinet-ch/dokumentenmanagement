@@ -10,6 +10,7 @@ Wenn Sie Recht A25 haben und ein Stapel angehalten wurde, erscheint hier ein Hin
 - Jede Karte zeigt die erste Seite, den Titel, den Zustand und das Datum des Eingangs. Fehlt ein Titel, steht dort «Ohne Titel» und, falls vorhanden, der Dateiname.
 - Unsichere Angaben im Vorschlag sind mit «bitte prüfen» markiert. Dazu zählt auch eine Belegnummer aus dem Dateinamen, wenn sie im erkannten Text fehlt. Unten auf der Karte steht, wie viele unsichere Felder es gibt, oder «Vorschlag vollständig».
 - Hat das Archiv einen Partner erkannt, den es noch keinem Kontakt zuordnen konnte, steht der erkannte Name mit dem Zusatz «noch keinem Kontakt zugeordnet» dabei.
+- Ist die Prüfung der Scanqualität aktiv, zeigt die Karte markierte Seiten mit Vorschau und Grund. Details stehen unter «Scanqualität prüfen».
 
 ## Zustände
 

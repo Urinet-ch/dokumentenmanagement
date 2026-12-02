@@ -28,6 +28,7 @@ const dokument = (id: string, titel: string): Dokument => ({
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
   art: 'QUITTUNG',
 });
 

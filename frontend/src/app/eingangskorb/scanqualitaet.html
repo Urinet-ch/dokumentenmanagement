@@ -1,0 +1,25 @@
+@if (aktuelleSeite(); as seite) {
+  <section class="hinweis warnung" [attr.aria-label]="texte.titel" data-test="scanqualitaet">
+    <app-symbol name="warnung" />
+    <div>
+      <strong>{{ texte.titel }}</strong>
+      <p>{{ texte.beschreibung }}</p>
+      <div class="seitenwahl" [attr.aria-label]="texte.seitenwahl">
+        @for (nummer of seiten(); track nummer) {
+          <button mat-button type="button" [attr.aria-pressed]="nummer === seite"
+            [attr.data-seite]="nummer" (click)="auswahl.set(nummer)">{{ texte.seite(nummer) }}</button>
+        }
+      </div>
+      <ul>
+        @for (vermerk of aktuelleVermerke(); track vermerk.grund) {
+          <li>{{ vermerk.grund === 'AUFLOESUNG' ? texte.aufloesung : texte.wenigZeichen }}</li>
+        }
+      </ul>
+      @if (bild(); as url) {
+        <img class="seitenbild" [src]="url" [alt]="texte.vorschau(seite)" />
+      } @else if (fehler()) {
+        <p role="status">{{ texte.vorschauFehlt }}</p>
+      }
+    </div>
+  </section>
+}

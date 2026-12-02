@@ -13,6 +13,7 @@ import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,6 +59,7 @@ class PdfBoxSeitenAnalyseTest {
                 .containsExactly(AnalysierteSeite.Typ.LEER, AnalysierteSeite.Typ.INHALT);
         assertThat(seiten.get(0).tintenanteil()).isEqualByComparingTo(BigDecimal.ZERO);
         assertThat(seiten.get(1).tintenanteil()).isGreaterThan(SCHWELLE);
+        assertThat(seiten).extracting(AnalysierteSeite::aufloesungDpi).containsExactly(null, null);
     }
 
     @Test
@@ -119,7 +121,7 @@ class PdfBoxSeitenAnalyseTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {300, 600})
+    @ValueSource(ints = {150, 300, 600})
     void farbigerA4ScanWirdUeberDieProzessgrenzeGerendert(int dpi) throws Exception {
         Path scan = temp.resolve("scan-" + dpi + ".jpg");
         int breite = Math.round(PDRectangle.A4.getWidth() / 72 * dpi);
@@ -145,6 +147,34 @@ class PdfBoxSeitenAnalyseTest {
 
         assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.INHALT);
         assertThat(seite.tintenanteil()).isGreaterThan(SCHWELLE);
+        assertThat(seite.aufloesungDpi().doubleValue()).isCloseTo(dpi, org.assertj.core.data.Offset.offset(0.1));
+    }
+
+    @Test
+    void aufloesungNutztDasGroessteGezeichneteBildUndDieSeiteneinheit() throws Exception {
+        Path datei = temp.resolve("mehrere-bilder.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            PDPage seite = new PDPage(new PDRectangle(72, 72));
+            seite.setUserUnit(2);
+            dokument.addPage(seite);
+            BufferedImage klein = new BufferedImage(100, 100, BufferedImage.TYPE_BYTE_GRAY);
+            BufferedImage gross = new BufferedImage(300, 300, BufferedImage.TYPE_BYTE_GRAY);
+            BufferedImage ungenutzt = new BufferedImage(600, 600, BufferedImage.TYPE_BYTE_GRAY);
+            seite.setResources(new PDResources());
+            seite.getResources().add(LosslessFactory.createFromImage(dokument, ungenutzt));
+            try (PDPageContentStream inhalt = new PDPageContentStream(dokument, seite)) {
+                inhalt.drawImage(LosslessFactory.createFromImage(dokument, klein), 0, 0, 72, 72);
+                inhalt.drawImage(LosslessFactory.createFromImage(dokument, gross), 0, 0, 36, 36);
+            } finally {
+                klein.flush();
+                gross.flush();
+                ungenutzt.flush();
+            }
+            dokument.save(datei.toFile());
+        }
+
+        assertThat(analyseStandard().analysieren(datei, SCHWELLE).getFirst().aufloesungDpi())
+                .isEqualByComparingTo("150");
     }
 
     @Test

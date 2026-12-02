@@ -21,6 +21,7 @@ const DOKUMENT: Dokument = {
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
 };
 
 describe('DublettenVergleich', () => {

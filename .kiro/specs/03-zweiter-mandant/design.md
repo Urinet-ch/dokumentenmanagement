@@ -643,6 +643,10 @@ Jedes Kriterium ohne Nachweis-Vermerk hat ein Cucumber-Szenario mit Tag `@req-<x
 - Der Test-Seed mit `PROBE_VHF_BULLETIN` ist entfernt; die betroffenen Szenarien verwenden `BULLETIN` aus dem Produktions-Seed. Der Finanzwerkzeug-Nachweis läuft ebenfalls gegen den echten Seed.
 - Die Code- und Testnachweise erledigen nicht die Produktiv-Provisionierung samt Object Lock/Bucket Policy oder die manuelle Keycloak-Einrichtung. Diese Betreiberarbeiten bleiben offen; Aufgabe 10.2 wird deshalb nicht abgehakt. Die S3-Isolationsabnahme ist separat in Aufgabe 12.3 geführt.
 
+## Nachweisabgleich (Aufgabe 10.2, 01.12.2026)
+- Der Produktions-Seed hat weiterhin leere Listen `klassifikationen` und `regeln`. `fachgebiet` und `verband` als Zusatzfelder und `_hinweise` ersetzen die nach Spec 05 geforderten Klassifikationen nicht; für Ausgabe und Jahr fehlen `EINDEUTIG` und `FOLGE`. Der bestehende `VhfGskDokumentartSeedTest` prüft die alte Zusatzfeld-Form, `KonfigurationSeedTest` die Stammdaten von `urinet`. Eine vollständige Überarbeitung mit Zuordnungen und Nachweisen ist keine kleine, isolierte Korrektur.
+- `ReqAbdeckung` prüft nur abgehakte Aufgaben. Bei probeweise gesetztem Haken in einer Kopie fehlen für Spec 03 die Tags `@req-1.2`, `@req-1.3`, `@req-1.5` und `@req-1.6`; `@req-1.1` und `@req-3.7` sind formal vorhanden, aber das Szenario zu 1.1 prüft nur die Verwaltungsrollen. Die bestehenden Spec-01- und Spec-02-Szenarien zählen nicht als Spec-03-Tags. Der Haken bleibt offen.
+
 ## Umsetzung (Aufgabe 11.4, 22.11.2026)
 - Zwischenstand: Einstellungen verschlüsseln Webseiten-Schlüssel mit einem Schlüssel aus `wp-config.php`; der Lese-Client trennt Transients nach URL, Schlüssel, Anfrage und Zugriffsstufe. Unbekannte Antwortfelder verhindern die Verarbeitung nicht. Der Änderungs-Feed für sofortige Invalidierung fehlt bis Aufgabe 11.12; das Grundgerüst ist nicht für den Einsatz freigegeben.
 - Die Oberfläche nutzt die vorhandenen WordPress-Admin-Komponenten statt eigener PWA-Tokens. PHPUnit mit der WordPress-Test-Suite, PHP 8.2, WordPress Coding Standards und die vollständigen Szenarien sind noch nachzuweisen. Die Checkbox bleibt offen.

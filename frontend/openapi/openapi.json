@@ -1159,7 +1159,7 @@
       "Dokument" : {
         "description" : "Metadaten eines sichtbaren Dokuments",
         "type" : "object",
-        "required" : [ "id", "eingang", "quelle", "tags", "vertraulichkeit", "status", "fristAbgelaufen", "version", "warnungen", "pdfaFehlt", "unsicher", "versionen", "klassifikationen", "klassifikationenUngueltig" ],
+        "required" : [ "id", "eingang", "quelle", "tags", "vertraulichkeit", "status", "fristAbgelaufen", "version", "warnungen", "pdfaFehlt", "unsicher", "versionen", "klassifikationen", "klassifikationenUngueltig", "seitenvermerke" ],
         "properties" : {
           "id" : {
             "$ref" : "#/components/schemas/UUID"
@@ -1367,6 +1367,13 @@
             "type" : [ "integer", "null" ],
             "format" : "int32",
             "description" : "Letzte Seite im Stapel-Original"
+          },
+          "seitenvermerke" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DokumentSeitenvermerk"
+            },
+            "description" : "Scanqualitätsvermerke; nur im Eingangskorb"
           }
         }
       },
@@ -1535,6 +1542,25 @@
           }
         },
         "required" : [ "waehrung" ]
+      },
+      "DokumentSeitenvermerk" : {
+        "type" : "object",
+        "required" : [ "seite", "grund", "wert" ],
+        "properties" : {
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Seitennummer im Dokument, ab 1"
+          },
+          "grund" : {
+            "type" : "string",
+            "enum" : [ "AUFLOESUNG", "WENIG_ZEICHEN" ]
+          },
+          "wert" : {
+            "type" : "number",
+            "description" : "Gemessene dpi oder Anzahl erkannter Zeichen"
+          }
+        }
       },
       "DokumentVersion" : {
         "type" : "object",

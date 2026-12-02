@@ -114,6 +114,8 @@ class DeployHaertungTest {
                 .containsEntry("ARCHIV_STUFE", "P");
         assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
         assertThat(netze).containsKey("ausgang");
+        assertThat(karte(karte(netze.get("ausgang")).get("driver_opts")))
+                .containsEntry("com.docker.network.bridge.name", "br-archiv-probe");
         assertThat(restore.get("networks")).isEqualTo(List.of("intern", "ausgang"));
         assertThat(api.get("networks")).isEqualTo(List.of("intern"));
         assertThat(restore.get("ports")).isNull();
@@ -133,16 +135,22 @@ class DeployHaertungTest {
     }
 
     @Test
-    void amNetzWebNurApiUndKeycloak() throws IOException {
+    void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
         List<String> amWeb = new ArrayList<>();
         dienste().forEach((name, dienst) -> {
-            if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web")
-                    || dienst.get("networks") instanceof List<?> liste && liste.contains("web")) {
+            if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web-archiv")
+                    || dienst.get("networks") instanceof List<?> liste && liste.contains("web-archiv")) {
                 amWeb.add(name);
             }
         });
-        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc");
-        assertThat(karte(karte(yaml(COMPOSE).get("networks")).get("intern")).get("internal")).isEqualTo(true);
+        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp");
+        Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
+        assertThat(netze).doesNotContainKeys("web", "traefik_archiv");
+        assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
+        for (String dienst : List.of("api", "kc", "sftp")) {
+            assertThat(karte(dienste().get(dienst).get("labels")))
+                    .containsEntry("traefik.docker.network", "web-archiv");
+        }
     }
 
     @Test
@@ -153,9 +161,17 @@ class DeployHaertungTest {
         Map<String, Object> apiEingang = mount(alleDienste.get("api"), "/srv/eingang");
         Map<String, Object> sftpEingang = mount(sftp, "/srv/eingang");
 
-        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "traefik_archiv");
-        assertThat(karte(composeNetze.get("traefik_archiv")).get("external")).isEqualTo(true);
-        assertThat(karte(composeNetze.get("traefik_archiv")).get("name")).isEqualTo("archiv_traefik");
+        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(karte(composeNetze.get("web-archiv")).get("external")).isEqualTo(true);
+        assertThat(karte(sftp.get("labels")))
+                .containsEntry("traefik.enable", "true")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.entrypoints", "sftp")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.rule", "HostSNI('*')")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.service", "archiv-sftp")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.middlewares", "archiv-sftp-allow")
+                .containsEntry("traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange",
+                        "${ARCHIV_SFTP_ALLOWED_CIDRS:?ARCHIV_SFTP_ALLOWED_CIDRS fehlt}")
+                .containsEntry("traefik.tcp.services.archiv-sftp.loadbalancer.server.port", "2222");
         assertThat(apiEingang.get("source")).isEqualTo(sftpEingang.get("source"));
         assertThat(karte(karte(yaml(COMPOSE).get("volumes")).get(apiEingang.get("source"))).get("name"))
                 .isEqualTo("archiv_eingang");

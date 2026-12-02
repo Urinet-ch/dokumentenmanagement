@@ -112,13 +112,13 @@ public class ScanEingangTakt {
 
     private void fehlgeschlagen(ch.urinet.archiv.mandant.domain.MandantCode mandant, Path datei,
                                java.nio.file.attribute.BasicFileAttributes beobachtet, RuntimeException ursache) {
+        LOG.warnf("Scan-Empfang für Mandant %s fehlgeschlagen, ursache=%s", mandant.wert(), Ursachen.kette(ursache));
         if (!Files.exists(datei, LinkOption.NOFOLLOW_LINKS)) {
             wiederholungen.erfolgreich(datei);
             return;
         }
         boolean alarmieren = wiederholungen.fehlgeschlagen(datei, beobachtet.size(),
                 beobachtet.lastModifiedTime(), beobachtet.fileKey(), Instant.now());
-        LOG.warnf("Scan-Empfang für Mandant %s fehlgeschlagen, ursache=%s", mandant.wert(), Ursachen.kette(ursache));
         if (alarmieren) {
             try {
                 empfang.scanFehlgeschlagen(mandant, datei);

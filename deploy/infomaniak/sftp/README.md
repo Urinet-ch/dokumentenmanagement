@@ -5,7 +5,10 @@ ohne Quarkus, ohne Root, ohne Shell. Der Scanner legt über SFTP ein PDF ab; all
 macht später der Worker des Archivs (Spec 09, Welle 28).
 
 Der Dienst ist für den produktiven Scan-Eingang ausgelegt. Compose bindet ihn mit Aufgabe 28.3 als `sftp` ein; der
-Deploy-Workflow und der TCP-Eingang von Traefik folgen als separate Schritte in Aufgabe 28.4.
+Deploy-Workflow und die Einrichtung des TCP-Eingangs von Traefik folgen in Aufgabe 28.4.
+Compose verwendet für API, Keycloak und SFTP das externe Netz `web-archiv`; die Infra-Policy verbietet zugleich
+`web`. Der SFTP-TCP-Router verlangt `ARCHIV_SFTP_ALLOWED_CIDRS` als GitHub-Betriebsvariable ohne Standardwert.
+Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Patch gemäss Aufgabe 28.4.
 
 ## Funktionen
 - Anmeldung nur mit öffentlichem Schlüssel; Passwort, Keyboard-Interactive, GSS und Host-basierte Anmeldung sind aus

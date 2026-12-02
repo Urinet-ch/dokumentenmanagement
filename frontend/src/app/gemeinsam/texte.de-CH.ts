@@ -762,6 +762,16 @@ export const TEXTE = {
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',
+    scanqualitaet: {
+      titel: 'Scanqualität: Seite prüfen',
+      beschreibung: 'Prüfen Sie die markierten Seiten. Sie können das Dokument trotzdem bestätigen.',
+      seitenwahl: 'Markierte Seiten',
+      seite: (nummer: number) => `Seite ${nummer}`,
+      aufloesung: 'Geringe Auflösung.',
+      wenigZeichen: 'Wenige erkannte Zeichen auf einer nicht leeren Seite.',
+      vorschau: (nummer: number) => `Vorschau der markierten Seite ${nummer}`,
+      vorschauFehlt: 'Die Vorschau konnte nicht geladen werden. Öffnen Sie das Dokument und versuchen Sie es erneut.',
+    },
     hinweisFrist: 'Frist abgelaufen: Die Aufbewahrungsfrist dieses Dokuments ist schon vorbei.',
     warnungBelegnummer:
       'Ein Dokument mit gleicher Belegnummer, gleichem Partner und gleicher Art ist schon im Archiv.',
@@ -2287,6 +2297,7 @@ export const TEXTE = {
       'erfassen-offline': 'Ohne Netz erfassen',
       'erfassen-trennblaetter': 'Trennblätter drucken',
       eingangskorb: 'Eingangskorb',
+      'eingangskorb-scanqualitaet': 'Scanqualität prüfen',
       'eingangskorb-bestaetigen': 'Prüfen, korrigieren und bestätigen',
       'eingangskorb-eigene': 'Ihre erfassten Dokumente verfolgen',
       stapel: 'Stapel',
@@ -2561,7 +2572,8 @@ export const TEXTE = {
     neuAnalysieren: 'Neu analysieren',
     alsEinDokument: 'Als ein Dokument übernehmen',
     aktionGesendet: 'Der Auftrag wurde eingereiht.',
-    statusKonflikt: 'Der Stapel ist nicht mehr angehalten. Laden Sie das Protokoll neu.',
+    statusKonflikt:
+      'Der Stapel ist nicht angehalten oder für ihn läuft bereits ein Auftrag. Laden Sie das Protokoll neu.',
     vorschauLaden: 'Vorschau wird geladen …',
     vorschauFehler: 'Die Seitenvorschau konnte nicht geladen werden.',
     vorherigeSeite: 'Vorherige Seite',

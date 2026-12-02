@@ -17,6 +17,7 @@ import ch.urinet.archiv.dokument.application.Warnung;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentFinanz;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.dokument.domain.Scanqualitaet;
 import ch.urinet.archiv.dokument.domain.DokumentVertrag;
 import ch.urinet.archiv.dokument.domain.KiSicherheit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
@@ -319,7 +320,16 @@ public class DokumentResource {
                     + "nur beim Einzelabruf") List<WissensseitenVerweisDto> wissensseiten,
             @Schema(nullable = true, description = "Stapel-Original, aus dem das Dokument stammt") UUID stapelId,
             @Schema(nullable = true, description = "Erste Seite im Stapel-Original") Integer stapelVon,
-            @Schema(nullable = true, description = "Letzte Seite im Stapel-Original") Integer stapelBis) {
+            @Schema(nullable = true, description = "Letzte Seite im Stapel-Original") Integer stapelBis,
+            @Schema(required = true, description = "Scanqualitätsvermerke; nur im Eingangskorb")
+            List<SeitenvermerkDto> seitenvermerke) {
+    }
+
+    @Schema(name = "DokumentSeitenvermerk")
+    public record SeitenvermerkDto(
+            @Schema(required = true, description = "Seitennummer im Dokument, ab 1") int seite,
+            @Schema(required = true, enumeration = {"AUFLOESUNG", "WENIG_ZEICHEN"}) String grund,
+            @Schema(required = true, description = "Gemessene dpi oder Anzahl erkannter Zeichen") BigDecimal wert) {
     }
 
     @Schema(name = "DokumentWissensseitenVerweis")
@@ -713,6 +723,22 @@ public class DokumentResource {
     private static DokumentDto dto(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten) {
+        return dto(d, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig,
+                wissensseiten, List.of());
+    }
+
+    static DokumentDto dtoImEingangskorb(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+                                         Map<String, List<String>> klassifikationen,
+                                         List<String> klassifikationenUngueltig,
+                                         List<Scanqualitaet.Vermerk> seitenvermerke) {
+        return dto(d, json, warnungen, schwelle, List.of(), klassifikationen, klassifikationenUngueltig,
+                null, seitenvermerke);
+    }
+
+    private static DokumentDto dto(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+                           List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
+                           List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten,
+                           List<Scanqualitaet.Vermerk> seitenvermerke) {
         boolean eingangskorb = DokumentStatus.EINGANGSKORB_STATUS.contains(d.status());
         JsonNode vorschlag = eingangskorb ? lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json) : null;
         List<String> unsicher = eingangskorb
@@ -725,7 +751,8 @@ public class DokumentResource {
                 d.partnerId(), d.partnerName(), vorschlag, unsicher, d.projekt(), d.personBenutzer(), d.dateiname(),
                 FinanzDto.aus(d.finanz()), VertragDto.aus(d.vertrag()),
                 fassungen.stream().map(VersionDto::aus).toList(), klassifikationen, klassifikationenUngueltig,
-                wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis());
+                wissensseiten, d.stapelId(), d.stapelVon(), d.stapelBis(), seitenvermerke.stream()
+                        .map(v -> new SeitenvermerkDto(v.seite(), v.grund().name(), v.wert())).toList());
     }
 
     static Map<String, List<String>> klassifikationen(Map<String, List<String>> eingabe) {
