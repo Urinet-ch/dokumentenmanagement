@@ -32,6 +32,36 @@ class StapelRollbackWacheTest {
     @Inject AgroalDataSource datenbank;
 
     @Test
+    void rollbackBrichtSobaldStapelDatenVorhandenSind() throws Exception {
+        String sql = wache("db/mandant/changesets/143-stapel-datenmodell.xml");
+        String schema = "wache_" + UUID.randomUUID().toString().replace("-", "");
+        List<String> nutzung = List.of(
+                "insert into stapel values ('00000000-0000-0000-0000-000000000001')",
+                "insert into stapel_seite values ('00000000-0000-0000-0000-000000000001')",
+                "insert into dokument values ('00000000-0000-0000-0000-000000000001')");
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("create schema " + schema);
+                befehl.execute("set local search_path to " + schema);
+                befehl.execute("create table stapel (id uuid)");
+                befehl.execute("create table stapel_seite (stapel_id uuid)");
+                befehl.execute("create table dokument (stapel_id uuid)");
+                befehl.execute("savepoint leer");
+                assertThatCode(() -> befehl.execute(sql)).doesNotThrowAnyException();
+                for (String schritt : nutzung) {
+                    befehl.execute(schritt);
+                    assertThatThrownBy(() -> befehl.execute(sql)).as(schritt).isInstanceOf(SQLException.class)
+                            .hasMessageContaining("nur vor der ersten Nutzung");
+                    befehl.execute("rollback to savepoint leer");
+                }
+            } finally {
+                verbindung.rollback();
+            }
+        }
+    }
+
+    @Test
     void rollbackWachenBringenVorhandeneDatenNichtInVerlust() throws Exception {
         String schema = "wache_" + UUID.randomUUID().toString().replace("-", "");
         try (Connection verbindung = datenbank.getConnection()) {
