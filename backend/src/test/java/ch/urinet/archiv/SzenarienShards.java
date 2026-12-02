@@ -2,7 +2,8 @@ package ch.urinet.archiv;
 
 /**
  * Aufteilung der Backend-Szenarien: {@link SzenarienTest} läuft die Szenarien mit {@link #ABGRENZUNG},
- * {@link SzenarienRestTest} alle übrigen ausser dem isolierten Webseiten-Messfall. {@link #SHARD_3} läuft in
+ * {@link SzenarienRestTest} alle übrigen ausser dem isolierten Webseiten-Messfall. Markierte Chat-Auswertungsfälle
+ * laufen in Shard 2, damit der langsamere Shard 1 entlastet wird. {@link #SHARD_3} läuft in
  * {@link ch.urinet.archiv.integration.WebseitenDateiMessfallTest}, damit dessen verlängertes Leerlauflimit die übrigen
  * Webseiten-Szenarien nicht beeinflusst. Die Browser-Szenarien sind für zwei isolierte CI-Jobs aufgeteilt;
  * {@code SzenarienShardTest} beweist für beide Aufteilungen, dass jedes Szenario genau einmal läuft.
@@ -18,7 +19,7 @@ public final class SzenarienShards {
                     + " and not @google-oidc and not @wordpress";
 
     /** Tag-Ausdruck, der Shard 1 von Shard 2 trennt. */
-    public static final String ABGRENZUNG = "@spec-01 or @chat-auswertung";
+    public static final String ABGRENZUNG = "@spec-01 or (@chat-auswertung and not @ci-shard-2)";
 
     private static final String STANDARD = AUSGENOMMEN + " and not @webseiten-datei-messfall";
 

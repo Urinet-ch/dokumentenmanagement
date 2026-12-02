@@ -31,6 +31,7 @@ Funktionalität: Chat-Bewertungen auswerten und exportieren
     Und enthält der Chat-Auswertungs-Export 1 Bewertungen
     Und enthält der Chat-Auswertungs-Export den Text «SYNTH-VHF-FREMD-TEXT-9173» nicht
 
+  @ci-shard-2
   @req-15.6
   @req-15.8
   Szenario: Inhaber exportiert ein ZIP nach bestätigter frischer Anmeldung
@@ -48,6 +49,7 @@ Funktionalität: Chat-Bewertungen auswerten und exportieren
     Dann ist der Chat-Auswertungs-Export mit Status 401 beantwortet
     Und ist der Fehlercode der Chat-Auswertung «STEP_UP_NOETIG»
 
+  @ci-shard-2
   @req-15.6
   Szenario: Export enthält den gespeicherten Chat-Modus
     Angenommen im Mandanten «urinet» gibt es eine synthetische Chat-Bewertung mit 2 Sternen im Modus «WISSEN»
@@ -83,6 +85,7 @@ Funktionalität: Chat-Bewertungen auswerten und exportieren
     Wenn der Webseiten-Schlüssel die Chat-Auswertung exportiert
     Dann ist der Chat-Auswertungs-Export mit Status 403 beantwortet
 
+  @ci-shard-2
   @req-15.6
   Szenario: Export mit mehr als 5000 Bewertungen wird vor dem Download abgelehnt
     Angenommen im Mandanten «urinet» gibt es 5001 synthetische Chat-Bewertungen
@@ -90,6 +93,7 @@ Funktionalität: Chat-Bewertungen auswerten und exportieren
     Dann ist der Chat-Auswertungs-Export mit Status 413 beantwortet
     Und ist der Fehlercode der Chat-Auswertung «BEWERTUNG_EXPORT_ZU_GROSS»
 
+  @ci-shard-2
   @req-15.6
   Szenario: Export mit genau 5000 Bewertungen bleibt innerhalb der Grenze
     Angenommen im Mandanten «urinet» gibt es 5000 synthetische Chat-Bewertungen

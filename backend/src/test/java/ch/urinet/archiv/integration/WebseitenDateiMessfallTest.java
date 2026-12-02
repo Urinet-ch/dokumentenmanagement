@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Tag;
 import java.util.Map;
 
 /** Isoliert die Heap-Messung vom kürzeren Leerlauflimit der übrigen Webseiten-Szenarien. */
-@Tag("start-1")
+@Tag("start-3")
 @QuarkusTest
 @QuarkusTestResource(TsaTestRessource.class)
 @TestProfile(WebseitenDateiMessfallTest.MessfallProfil.class)

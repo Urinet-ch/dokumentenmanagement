@@ -84,6 +84,7 @@ class SzenarienShardTest {
         List<List<String>> szenarien = List.of(
                 List.of("@spec-01", "@req-1.1"),            // Shard 1
                 List.of("@spec-02", "@chat-auswertung"),     // Shard 1
+                List.of("@spec-02", "@chat-auswertung", "@ci-shard-2"), // Shard 2
                 List.of("@spec-02"),                         // Shard 2
                 List.of(),                                   // ohne Tag: Shard 2, geht nicht verloren
                 List.of("@spec-07", "@req-9.9"),            // neues Spec-Tag: Shard 2
@@ -96,7 +97,7 @@ class SzenarienShardTest {
                 List.of("@spec-01", "@google-oidc")); // eigener Runner
 
         assertThat(fehler(szenarien)).isEmpty();
-        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(3);
+        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(4);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate)).hasSize(1);
         // ein Szenario in beiden oder keinem Shard wird gemeldet: Ausdruck von Shard 1 ohne Komplement
         assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1,
