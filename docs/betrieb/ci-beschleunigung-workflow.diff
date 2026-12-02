@@ -28,7 +28,8 @@ index 0000000..0000000 100644
 +            tags: '@browser and not @flaky and not (@spec-01 or @spec-06)'
      steps:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-@@ -457,10 +465,16 @@
+@@ -451,18 +459,22 @@
+       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
          with:
            node-version: '22'
            cache: npm
@@ -43,9 +44,22 @@ index 0000000..0000000 100644
          with:
            name: quarkus-app
            path: backend/target/quarkus-app/
-       - working-directory: frontend
-         run: |
-@@ -508,6 +521,8 @@
+-      - working-directory: frontend
+-        run: |
+-          npm ci
+-          for source in /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources; do
+-            test -f "$source" || continue
+-            if grep -qF 'packages.microsoft.com' "$source"; then sudo mv "$source" "$source.disabled"; fi
+-          done
+-          npx playwright install --with-deps chromium
++      - name: npm ci
++        working-directory: frontend
++        run: npm ci
++      - name: Playwright Chromium installieren
++        working-directory: frontend
++        run: npx playwright install chromium
+       # Die Upload-Szenarien (Aufgabe 2.4) laufen gegen das echte Archiv im Testmodus: Dev Services (PostgreSQL,
+@@ -508,6 +520,8 @@
            exit 1
        - working-directory: frontend
 -        run: npx cucumber-js

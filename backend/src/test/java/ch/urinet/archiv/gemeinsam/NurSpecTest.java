@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import ch.urinet.archiv.SzenarienShards;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -255,6 +256,15 @@ class NurSpecTest {
                     specTests.contains(n) || specTests.contains(NUTZER_AUSSERHALB.get(n)))
                     .as(n + " nutzt " + klasse + ", ist aber nicht in SPEC_TESTS").isTrue());
         }
+    }
+
+    @Test
+    void browserWorkflowPatchVerwendetDieGeprueftenShardAusdruecke() throws IOException {
+        String workflowPatch = Files.readString(
+                REPO.resolve("docs/betrieb/ci-beschleunigung-workflow.diff"), StandardCharsets.UTF_8);
+        assertThat(workflowPatch).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
+                "tags: '" + SzenarienShards.BROWSER_SHARD_1 + "'",
+                "tags: '" + SzenarienShards.BROWSER_SHARD_2 + "'");
     }
 
     private record Ergebnis(int code, String ausgabe) {

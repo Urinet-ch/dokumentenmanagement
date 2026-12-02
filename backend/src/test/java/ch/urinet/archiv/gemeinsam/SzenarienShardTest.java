@@ -69,7 +69,7 @@ class SzenarienShardTest {
     }
 
     @Test
-    void runnerNutzenDieAusdruecke() throws IOException {
+    void runnerNutzenDieAusdruecke() {
         assertThat(SzenarienTest.class.getAnnotation(CucumberOptions.class).tags()).isEqualTo(SzenarienShards.SHARD_1);
         assertThat(SzenarienRestTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_2);
@@ -77,11 +77,6 @@ class SzenarienShardTest {
                 .isEqualTo("@google-oidc");
         assertThat(WebseitenDateiMessfallTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_3);
-        String workflowPatch = Files.readString(
-                GemeinsamSchritte.REPO.resolve("docs/betrieb/ci-beschleunigung-workflow.diff"));
-        assertThat(workflowPatch).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
-                "tags: '" + SzenarienShards.BROWSER_SHARD_1 + "'",
-                "tags: '" + SzenarienShards.BROWSER_SHARD_2 + "'");
     }
 
     @Test
