@@ -116,13 +116,23 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 27.1, 28.2_
 
 - [ ] 28.4 Weg nach aussen, Workflow und Secrets [Fabian]
-  - Infra-Repo nach E10 einrichten: `SFTP_PORT` festlegen und `einrichten.sh` ausführen; Cloud-Firewall auf
-    `<heim-adresse>` beschränken, Netz `web-archiv` und Traefik-Eingang prüfen.
-  - GitHub-Variable `ARCHIV_SFTP_ALLOWED_CIDRS` mit den erlaubten Quellbereichen setzen; die Proxy-Netze für
-    `web-archiv` prüfen. GitHub-Secrets für Host-Schlüssel und autorisierte Schlüssel anlegen.
-  - #847 gemergt (01.12.2026); Zusatzpatch `docs/betrieb/sftp-deploy-workflow-cidrs.diff` noch übernehmen; Deploy nur über den Workflow.
-  - Scanner-Profil mit Host, Betriebsport und geprüftem Host-Fingerabdruck einrichten; erlaubte und nicht erlaubte
-    Quelle prüfen.
+  - Der öffentliche Eingang mit IP-Freigabe bleibt bis zum geplanten Cutover aktiv (#847, #848 und #864).
+    Vorher den Relais-PR mergen, den Dienst auf dem Heimserver einrichten und aktivieren, seine Konfiguration setzen
+    und den LAN-Zugang auf den Scanner begrenzen; Tailscale auf der VPS auf Bereitschaft prüfen.
+  - Vor dem Umschalten Tailnet-Zugangsregeln für den VPS-Port auf das Relais einschränken und prüfen;
+    den lokalen SFTP-Docker-Test im VPS-Repo und die Prüfung auf unmarkierte alte Firewall-Regeln beachten.
+    Erkannte Altregeln im Wartungsfenster anhand des vollständigen Regelsatzes zuordnen und nur überflüssige
+    SFTP-Regeln entfernen; fremde Freigaben nicht pauschal löschen.
+  - Im Wartungsfenster den VPS-Infra-PR mergen und `einrichten.sh` mit `SFTP_MODUS=tailnet` ausführen,
+    `ARCHIV_SFTP_ALLOWED_CIDRS=172.31.254.1/32` setzen und über den Deploy-Workflow übernehmen; das Scanner-Profil
+    auf den Relais-Eingang mit geprüftem Host-Fingerabdruck umstellen. Den gesamten SFTP-Weg mit erlaubter und
+    nicht erlaubter LAN- und Tailnet-Quelle prüfen; erst bei Erfolg den öffentlichen Cloud-Firewall-Eintrag entfernen.
+  - Bei Fehlern im Wartungsfenster den öffentlichen Modus mit bisherigem Port und `SFTP_MODUS=oeffentlich`
+    wiederherstellen, die Cloud-Firewall auf die bisherigen Quellbereiche beschränken, die bisherige App-Allowlist
+    über den Deploy-Workflow und das bisherige Scanner-Profil zurücksetzen und den gesamten öffentlichen Scan-Weg
+    erneut prüfen. Der fachliche Rückfall «kein Eingang von aussen» ersetzt diesen Rollback nicht.
+  - Netz `web-archiv` und vertrauenswürdige Proxy-Netze prüfen; GitHub-Secrets für Host-Schlüssel und autorisierte
+    Schlüssel bereitstellen. Deploy nur über den Workflow.
   - _Anforderungen: 1.1, 1.6, 1.10_
   - _Abhängig von: 28.3_
 
