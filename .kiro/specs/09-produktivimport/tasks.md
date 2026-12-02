@@ -119,13 +119,14 @@ zu den Wellen 27 bis 29.
   - Der öffentliche Eingang mit IP-Freigabe bleibt bis zum geplanten Cutover aktiv (#847, #848 und #864).
     Vorher den Relais-PR mergen, den Dienst auf dem Heimserver einrichten und aktivieren, seine Konfiguration setzen
     und den LAN-Zugang auf den Scanner begrenzen; Tailscale auf der VPS auf Bereitschaft prüfen.
-  - **Cutover gesperrt:** Die erwartete Loopback-Quelladresse an Traefik ist noch nicht nachgewiesen. Ein isolierter
-    Docker-Test zeigt stattdessen die Gateway-Adresse des Container-Netzes. Erst eine sicher freigegebene Lösung
-    für die Quelladressprüfung und ein Ende-zu-Ende-Nachweis erlauben die Umstellung; bis dahin öffentlich bleiben.
+  - Vor dem Umschalten Tailnet-Zugangsregeln für den VPS-Port auf das Relais einschränken und prüfen;
+    den lokalen SFTP-Docker-Test im VPS-Repo und die Prüfung auf unmarkierte alte Firewall-Regeln beachten.
+    Erkannte Altregeln im Wartungsfenster anhand des vollständigen Regelsatzes zuordnen und nur überflüssige
+    SFTP-Regeln entfernen; fremde Freigaben nicht pauschal löschen.
   - Im Wartungsfenster den VPS-Infra-PR mergen und `einrichten.sh` mit `SFTP_MODUS=tailnet` ausführen,
-    `ARCHIV_SFTP_ALLOWED_CIDRS=127.0.0.1/32` setzen und über den Deploy-Workflow übernehmen; das Scanner-Profil
+    `ARCHIV_SFTP_ALLOWED_CIDRS=172.31.254.1/32` setzen und über den Deploy-Workflow übernehmen; das Scanner-Profil
     auf den Relais-Eingang mit geprüftem Host-Fingerabdruck umstellen. Den gesamten SFTP-Weg mit erlaubter und
-    nicht erlaubter Quelle prüfen; erst bei Erfolg den öffentlichen Cloud-Firewall-Eintrag entfernen.
+    nicht erlaubter LAN- und Tailnet-Quelle prüfen; erst bei Erfolg den öffentlichen Cloud-Firewall-Eintrag entfernen.
   - Bei Fehlern im Wartungsfenster den öffentlichen Modus mit bisherigem Port und `SFTP_MODUS=oeffentlich`
     wiederherstellen, die Cloud-Firewall auf die bisherigen Quellbereiche beschränken, die bisherige App-Allowlist
     über den Deploy-Workflow und das bisherige Scanner-Profil zurücksetzen und den gesamten öffentlichen Scan-Weg
