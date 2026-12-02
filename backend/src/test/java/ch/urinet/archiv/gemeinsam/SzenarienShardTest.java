@@ -52,7 +52,24 @@ class SzenarienShardTest {
     }
 
     @Test
-    void runnerNutzenDieAusdruecke() {
+    void jedesBrowserSzenarioLaeuftInGenauEinemShard() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        Expression basis = TagExpressionParser.parse(SzenarienShards.BROWSER_BASIS);
+        long gesamt = szenarien.stream().filter(basis::evaluate).count();
+        long shard1 = szenarien.stream()
+                .filter(TagExpressionParser.parse(SzenarienShards.BROWSER_SHARD_1)::evaluate).count();
+        long shard2 = szenarien.stream()
+                .filter(TagExpressionParser.parse(SzenarienShards.BROWSER_SHARD_2)::evaluate).count();
+
+        assertThat(shard1).as("Browser-Szenarien in Shard 1").isPositive();
+        assertThat(shard2).as("Browser-Szenarien in Shard 2").isPositive();
+        assertThat(fehler(szenarien, SzenarienShards.BROWSER_BASIS,
+                SzenarienShards.BROWSER_SHARD_1, SzenarienShards.BROWSER_SHARD_2)).isEmpty();
+        assertThat(shard1 + shard2).as("Summe der Browser-Shards = %s Szenarien", gesamt).isEqualTo(gesamt);
+    }
+
+    @Test
+    void runnerNutzenDieAusdruecke() throws IOException {
         assertThat(SzenarienTest.class.getAnnotation(CucumberOptions.class).tags()).isEqualTo(SzenarienShards.SHARD_1);
         assertThat(SzenarienRestTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_2);
@@ -60,12 +77,18 @@ class SzenarienShardTest {
                 .isEqualTo("@google-oidc");
         assertThat(WebseitenDateiMessfallTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_3);
+        String workflowPatch = Files.readString(
+                GemeinsamSchritte.REPO.resolve("docs/betrieb/ci-beschleunigung-workflow.diff"));
+        assertThat(workflowPatch).contains("run: npx cucumber-js --tags \"$CUCUMBER_TAGS\"",
+                "tags: '" + SzenarienShards.BROWSER_SHARD_1 + "'",
+                "tags: '" + SzenarienShards.BROWSER_SHARD_2 + "'");
     }
 
     @Test
     void gegenprobe() {
         List<List<String>> szenarien = List.of(
                 List.of("@spec-01", "@req-1.1"),            // Shard 1
+                List.of("@spec-02", "@chat-auswertung"),     // Shard 1
                 List.of("@spec-02"),                         // Shard 2
                 List.of(),                                   // ohne Tag: Shard 2, geht nicht verloren
                 List.of("@spec-07", "@req-9.9"),            // neues Spec-Tag: Shard 2
@@ -81,16 +104,17 @@ class SzenarienShardTest {
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(3);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate)).hasSize(1);
         // ein Szenario in beiden oder keinem Shard wird gemeldet: Ausdruck von Shard 1 ohne Komplement
-        assertThat(fehler(szenarien, SzenarienShards.SHARD_1, SzenarienShards.AUSGENOMMEN + " and @spec-02",
-                SzenarienShards.SHARD_3)).hasSize(2);
+        assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1,
+                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(3);
     }
 
     static List<String> fehler(List<List<String>> szenarien) {
-        return fehler(szenarien, SzenarienShards.SHARD_1, SzenarienShards.SHARD_2, SzenarienShards.SHARD_3);
+        return fehler(szenarien, SzenarienShards.AUSGENOMMEN,
+                SzenarienShards.SHARD_1, SzenarienShards.SHARD_2, SzenarienShards.SHARD_3);
     }
 
-    private static List<String> fehler(List<List<String>> szenarien, String... ausdruecke) {
-        Expression basis = TagExpressionParser.parse(SzenarienShards.AUSGENOMMEN);
+    private static List<String> fehler(List<List<String>> szenarien, String basisAusdruck, String... ausdruecke) {
+        Expression basis = TagExpressionParser.parse(basisAusdruck);
         List<Expression> runner = java.util.Arrays.stream(ausdruecke).map(TagExpressionParser::parse).toList();
         List<String> fehler = new ArrayList<>();
         for (List<String> tags : szenarien) {
