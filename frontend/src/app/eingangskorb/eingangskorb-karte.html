@@ -32,6 +32,9 @@
   </div>
 
   <div class="rumpf">
+    @if (d.seitenvermerke?.length) {
+      <app-scanqualitaet [dokumentId]="d.id" [vermerke]="d.seitenvermerke" />
+    }
     @if (angaben().length > 0) {
       <dl class="vorschlag">
         @for (zeile of angaben(); track zeile.feld) {

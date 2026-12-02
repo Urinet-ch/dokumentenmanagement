@@ -106,6 +106,7 @@ const DOKUMENT: Dokument = {
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
 };
 
 class Attrappe extends DokumentPort {

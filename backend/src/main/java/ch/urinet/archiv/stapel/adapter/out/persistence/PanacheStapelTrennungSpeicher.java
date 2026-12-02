@@ -55,7 +55,7 @@ public class PanacheStapelTrennungSpeicher implements StapelTrennungSpeicher {
         Object[] stapel = stapelZeilen.getFirst();
         @SuppressWarnings("unchecked")
         List<Object[]> seitenZeilen = em.createNativeQuery("""
-                select nr, typ, qr_inhalt, tinte_anteil_genau, knapp_leer
+                select nr, typ, qr_inhalt, tinte_anteil_genau, knapp_leer, aufloesung_dpi
                 from stapel_seite where stapel_id = :id order by nr
                 """).setParameter("id", id).getResultList();
         List<AnalysierteSeite> seiten = new ArrayList<>(seitenZeilen.size());
@@ -69,7 +69,7 @@ public class PanacheStapelTrennungSpeicher implements StapelTrennungSpeicher {
             if (tinte == null) {
                 throw new IllegalStateException("Tintenanteil fehlt im Stapelprotokoll");
             }
-            AnalysierteSeite seite = new AnalysierteSeite(nummer, typ, code, tinte);
+            AnalysierteSeite seite = new AnalysierteSeite(nummer, typ, code, tinte, (BigDecimal) zeile[5]);
             if (!Objects.equals(zeile[4], seite.knappLeer())) {
                 throw new IllegalStateException("Kennzeichnung knapp_leer stimmt nicht mit der Seitenanalyse überein");
             }

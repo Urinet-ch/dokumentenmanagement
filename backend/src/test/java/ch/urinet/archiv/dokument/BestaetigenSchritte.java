@@ -114,6 +114,10 @@ public class BestaetigenSchritte {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
         for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
+            for (UUID id : eintrag.getValue()) {
+                ausfuehren("delete from " + schema(eintrag.getKey())
+                        + ".dokument_seite_vermerk where dokument_id = ?", id);
+            }
             Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
         }
         for (Ort ort : dokumente.values()) {
@@ -242,6 +246,22 @@ public class BestaetigenSchritte {
             Files.deleteIfExists(datei);
         }
         vorschauen.put(ort.id(), bild);
+    }
+
+    @Angenommen("für das Dokument «{word}» ist Seite {int} wegen geringer Auflösung markiert")
+    public void scanvermerk(String name, int seite) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("insert into " + schema(ort.mandant())
+                + ".dokument_seite_vermerk (dokument_id, seite, grund, wert) values (?, ?, 'AUFLOESUNG', 150)",
+                ort.id(), seite);
+    }
+
+    @Dann("zeigt der Eingangskorb beim Dokument «{word}» den Scanvermerk für Seite {int}")
+    public void scanvermerkImEingangskorb(String name, int seite) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        String pfad = "eintraege.find { it.id == '" + ort(name).id() + "' }.seitenvermerke";
+        assertThat(antwort.jsonPath().<Integer>getList(pfad + ".seite")).containsExactly(seite);
+        assertThat(antwort.jsonPath().<String>getList(pfad + ".grund")).containsExactly("AUFLOESUNG");
     }
 
     @Angenommen("die gespeicherte Prüfsumme des Originals von «{word}» ist verfälscht")

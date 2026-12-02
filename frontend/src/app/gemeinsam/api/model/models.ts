@@ -49,6 +49,7 @@ export * from './diff-eintrag';
 export * from './dokument';
 export * from './dokument-aenderung';
 export * from './dokument-finanz';
+export * from './dokument-seitenvermerk';
 export * from './dokument-version';
 export * from './dokument-vertrag';
 export * from './dokument-wissensseiten-verweis';

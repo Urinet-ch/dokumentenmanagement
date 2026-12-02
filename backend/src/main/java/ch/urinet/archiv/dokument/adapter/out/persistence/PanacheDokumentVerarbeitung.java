@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
+import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -41,6 +42,12 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
     };
 
     private static final String OFFEN = "status in ('NEU', 'VERARBEITUNG')";
+
+    private final Seitenvermerke seitenvermerke;
+
+    public PanacheDokumentVerarbeitung(Seitenvermerke seitenvermerke) {
+        this.seitenvermerke = seitenvermerke;
+    }
 
     @Override
     public Optional<Verarbeitungsstand> laden(UUID id) {
@@ -98,7 +105,11 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 .setParameter("status", neuerStatus.name())
                 .setParameter("id", id)
                 .getResultList();
-        return zeilen.isEmpty() ? OptionalInt.empty() : OptionalInt.of(((Number) zeilen.getFirst()).intValue());
+        if (zeilen.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        seitenvermerke.speichern(id, ergebnis.volltext());
+        return OptionalInt.of(((Number) zeilen.getFirst()).intValue());
     }
 
     @Override

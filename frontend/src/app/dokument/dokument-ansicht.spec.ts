@@ -45,6 +45,7 @@ const DOKUMENT: Dokument = {
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
 };
 
 const ART: Dokumentart = {

@@ -45,6 +45,7 @@ import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
 import { DublettenVergleich } from './dubletten-vergleich';
+import { Scanqualitaet } from './scanqualitaet';
 import {
   ZusatzFeld,
   anzeigeText,
@@ -99,6 +100,7 @@ const IM_FORMULAR: Record<string, string> = {
     Listenfeld,
     KlassifikationenFormular,
     DublettenVergleich,
+    Scanqualitaet,
     Info,
     Symbol,
   ],

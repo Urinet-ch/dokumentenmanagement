@@ -81,10 +81,11 @@ class PanacheSeitenAnalyseSpeicherTest {
     }
 
     @Test
-    void speichertUndErsetztNurSeitenDesAktuellenMandanten() throws SQLException {
+    void speichertUndErsetztNurSeitenDesAktuellenMandanten() throws Exception {
         var trenn = new AnalysierteSeite(1, AnalysierteSeite.Typ.TRENN,
                 TrennblattCode.trenn("QUITTUNG"), new BigDecimal("0.001"));
-        var inhalt = new AnalysierteSeite(2, AnalysierteSeite.Typ.INHALT, null, new BigDecimal("0.12"));
+        var inhalt = new AnalysierteSeite(2, AnalysierteSeite.Typ.INHALT, null, new BigDecimal("0.12"),
+                new BigDecimal("150.123456"));
         var leer = new AnalysierteSeite(1, AnalysierteSeite.Typ.LEER, null, BigDecimal.ZERO);
         speichern(A, List.of(trenn, inhalt));
         speichern(B, List.of(leer));
@@ -92,6 +93,12 @@ class PanacheSeitenAnalyseSpeicherTest {
         assertThat(seiten(B)).containsExactly("1:LEER:");
         assertThat(tintenanteil(A, 2)).isEqualByComparingTo("0.12");
         assertThat(knappLeer(B, 1)).isFalse();
+        var geladenA = CompletableFuture.supplyAsync(() -> kontext.mit(A,
+                () -> trennungSpeicher.laden(stapel).orElseThrow()), worker).get(1, TimeUnit.MINUTES);
+        var geladenB = CompletableFuture.supplyAsync(() -> kontext.mit(B,
+                () -> trennungSpeicher.laden(stapel).orElseThrow()), worker).get(1, TimeUnit.MINUTES);
+        assertThat(geladenA.seiten().get(1).aufloesungDpi()).isEqualByComparingTo("150.123456");
+        assertThat(geladenB.seiten().getFirst().aufloesungDpi()).isNull();
 
         anhalten(A);
         speichern(A, List.of(leer));
