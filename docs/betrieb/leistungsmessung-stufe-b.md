@@ -5,16 +5,25 @@ Vorbereitung für Fabian bis 22.12.2026, **kein Betriebsnachweis**. Die Checkbox
 ADR-020 sowie die weiterhin gültigen Messbedingungen von Aufgabe 5.11.
 Nur synthetische Daten; keine VPS-Adressen, Schlüssel oder Rohberichte ins Repo.
 
-**Blockiert:** Das gepackte Artefakt lehnt `ARCHIV_KI_STUB=true` auch in Stufe A
-beim Start ab (`PortAuswahlPruefung`). Die Vorlage ist damit für die geplante
-Foto-Messung ohne KI-Wartezeit derzeit nicht startfähig. Diese Schutzprüfung
-nicht umgehen und die Vorlage nicht als betriebsbereit ausgeben. Vor der
-Messung braucht es einen freigegebenen, isolierten Messweg, der die
-Startschutzregeln und Req 5.5 gleichzeitig erfüllt.
-Zusätzlich ist die KI für den neuen Messmandanten zunächst nicht freigegeben:
-Ohne Betreiberfreigabe entsteht kein `KI_VORSCHLAG`-Auftrag und der bestehende
-Export mit zwei Aufträgen ist nicht anwendbar. Eine Freigabe allein behebt
-den Startschutzblocker nicht.
+**Zulässiger Foto-Messweg:** Die Vorlage verwendet die echten OCR- und
+Ablageadapter, `ARCHIV_KI_STUB=false` und die unabgeschwächte Startschutzprüfung.
+Im Seed bleibt die KI global nicht freigegeben; auch die synthetischen Arten
+haben keinen KI-Vorschlag. Das ist keine KI-Freigabe und erfordert keinen
+KI-Aufruf. Bei nicht freigegebener KI speichert `VERARBEITEN` PDF/A, OCR-Text
+und Vorschau und setzt das Dokument direkt auf `EINGANGSKORB`, ohne einen
+`KI_VORSCHLAG`-Auftrag einzureihen (`VerarbeitungSpeichern`, Req 5.5).
+Produktivcode bleibt unverändert.
+
+Die Fotoauswertung misst ausschliesslich den serverseitigen Auftrag
+`VERARBEITEN` vom Start bis zum Abschluss. Ein Export ist nur gültig, wenn
+genau ein erfolgreicher Erstversuch vorliegt, die KI-Freigabe im Mandanten
+weiterhin aus ist, kein `KI_VORSCHLAG`-Auftrag für das Foto existiert und das
+Dokument mit vorhandener PDF/A-Fassung, Seitenzahl und nichtleerem OCR-Text im
+`EINGANGSKORB` liegt. Das Fotowerkzeug prüft nach dem Zeitstopp zusätzlich die
+lesbare Vorschau der ersten Seite. KI-Schritte sind ausdrücklich
+**«nicht gemessen»**; sie werden weder durch einen Dev-Stub ersetzt noch
+abgezogen. Ein KI-Lauf oder Bildweg mit freigegebener KI ist ein separater,
+hier nicht enthaltener Nachweis.
 
 ## Befehlsfolge für Fabian
 
@@ -123,8 +132,9 @@ Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant
 `last`. Die Anwendung konfiguriert den Präfix, nicht den vollständigen Namen;
 für diese Messung diesen Wert behalten. `archiv.stufe=A`, Sperren höchstens einen Tag,
-Manifest-Modus COMPLIANCE. Die Vorlage setzt den KI-Stub und echte OCR und S3;
-mit diesem KI-Stub startet das gepackte Artefakt nicht (siehe Blocker oben).
+Manifest-Modus COMPLIANCE. Die Vorlage verwendet echte OCR- und S3-Adapter,
+setzt `ARCHIV_KI_STUB=false` und startet ein gepacktes Artefakt ohne die
+Startschutzprüfung zu umgehen oder abzuschwächen.
 
 Vorbereitung durch Fabian im freigegebenen Betriebsweg:
 
@@ -296,27 +306,29 @@ Für Suchlast den Scanstatus vor und während des Lastblocks unabhängig
 beobachten und Zeiten dokumentieren; fehlt beobachtete OCR, Block wiederholen
 mit neuem Scan. Keine künstliche Verzögerung als Nachweis echter OCR.
 
-Serverzeit aus vorhandenen DB-Zeitstempeln: vom Start des `VERARBEITEN`-
-Auftrags bis zum Ende des `KI_VORSCHLAG`-Auftrags. Bei aktivem KI-Stub ist keine
-KI-Netzwartezeit enthalten; die Zwischenwarteschlange und Abschlussarbeiten
-zählen konservativ mit. Kein Abzug aus `ki_verbrauch` (enthält keine Dauer).
+Serverzeit aus vorhandenen DB-Zeitstempeln: Start und Ende des einzelnen
+`VERARBEITEN`-Auftrags. Weil die KI im Messmandanten nicht freigegeben ist,
+gibt es keinen KI-Folgeauftrag und keine KI-Netzwartezeit; die Dauer enthält
+die vollständige Verarbeitung einschliesslich PDF/A, OCR, Vorschau und
+Abschlussarbeiten. Der Export verwirft Datensätze mit fehlender PDF/A-Fassung,
+leerer Textextraktion, fehlender Seitenzahl, KI-Freigabe oder einem
+KI-Folgeauftrag. Kein Abzug aus `ki_verbrauch`.
 
 ```sh
-# Zuerst tatsächliche Laufzeitkonfiguration prüfen: KI-Stub true, OCR-Stub false.
+# Die SQL-Prüfung bestätigt KI-Freigabe aus und genau einen VERARBEITEN-Auftrag.
 python3 tools/last/auftrags_export.py /ausserhalb/jpeg-ids.json \
-  /ausserhalb/jpeg-export.sql --ki-stub-bestaetigt
+  /ausserhalb/jpeg-export.sql
 docker compose -p archiv-last -f /messbundle/compose.yml exec -T db \
   psql -U postgres -d archiv -q < /ausserhalb/jpeg-export.sql > /ausserhalb/jpeg-server.csv
 python3 tools/last/auftragsauswertung.py /ausserhalb/jpeg-server.csv
 ```
 
 Nur die 50 Messfoto-IDs, keine Aufwärm- oder Scan-IDs. Export und Auswertung
-verlangen zwei erfolgreiche Aufträge ohne Fehlversuch und Status EINGANGSKORB.
-Ziel Req 5.5: p95 höchstens 30 Sekunden. Die Bestätigung des KI-Stubs ist eine
-Selbstauskunft nach tatsächlicher Prüfung, kein automatischer Konfigurationsnachweis.
-Der zweite Auftrag setzt zudem die Betreiberfreigabe für die KI des
-Messmandanten voraus; die Freigabe darf nicht durch einen direkten Datenbankeingriff
-ersetzt werden.
+verlangen ausschliesslich `VERARBEITEN` ohne Fehlversuch und Status
+`EINGANGSKORB`. Ziel Req 5.5: p95 höchstens 30 Sekunden. Die SQL-Ausgabe
+kennzeichnet KI als `NICHT_GEMESSEN` und bricht die Auswertung ab, falls die KI
+freigegeben oder ein KI-Folgeauftrag vorhanden ist. Keine direkte Änderung
+der KI-Freigabe in der Datenbank.
 Für isolierte OCR-/Renderzeit liefern diese DB-Werte **keinen** separaten Messpunkt.
 
 Das dreiseitige PDF zusätzlich über die API erfassen und mit echtem KI-Bildweg
@@ -359,13 +371,13 @@ der SQL-Trockenlauf: eigene PostgreSQL-Instanz ohne Netz und veröffentlichte
 Ports, 50'000er-Bestand samt Prüfung und Foto-Auftragsexport. Er entfernt nur
 seinen Container und dessen anonymes Datenvolume; kein Image-Pull oder Prune.
 Compose wird nur normalisiert, HEIC dekodiert und das dreiseitige PDF gerendert.
-Lokale Suchprobe vom 02.12.2026 (PR #876): eigenes Compose-Projekt mit
-synthetischem Mandanten, 120 Dokumenten, lokalem Keycloak und MinIO; ein
-Suchblock mit zwei parallelen Anfragen und Serverhistogramm wurde ausgewertet.
-Wegen der oben genannten Startschutzprüfung lief die API ohne Worker und ohne
-KI-Token, mit deaktiviertem KI-Stub. Keine Foto-, Upload- oder OCR-Messung;
-aus der Probe lassen sich keine Zielwerte ableiten. Das ersetzt keinen
-vollständigen Messlauf und keinen freigegebenen Deploy-Betriebsweg.
+Lokale Generalprobe auf Mac 2 vom 03.12.2026 (PR #876): gepacktes Artefakt mit
+unveränderter Startschutzprüfung, synthetischer Mandant `last` und ein Foto mit
+echtem OCR-/Ablageadapter. PDF/A, OCR-Text und PNG-Vorschau wurden geprüft;
+SQL bestätigte die nicht freigegebene KI, genau einen erfolgreichen
+Erstversuch `VERARBEITEN` und keinen KI-Folgeauftrag. Der Einzellauf ist kein
+Leistungsnachweis und ersetzt weder den vollständigen 50-Läufe-Block noch den
+freigegebenen Deploy-Betriebsweg.
 
 `docs/betrieb/leistungsmessung-ci.diff` ist ein **nicht angewendeter** Vorschlag:
 Der bestehende CI-Schritt startet nur `test_last.py`. Der Patch lässt zusätzlich

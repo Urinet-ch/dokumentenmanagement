@@ -120,6 +120,26 @@ def auf_abschluss_warten(basis: str, token: str, dokument: str, intervall: float
     raise RuntimeError(f"Dokument {dokument} nach {grenze:.0f} s nicht im Eingangskorb.")
 
 
+def verarbeitung_artefakte_pruefen(basis: str, token: str, dokument: str) -> None:
+    status, daten = anfrage(f"{basis}/api/v1/dokumente/{dokument}", token)
+    if status != 200 or not isinstance(daten, dict) or daten.get("status") != "EINGANGSKORB":
+        raise RuntimeError(f"Dokument {dokument} nach Verarbeitung nicht lesbar (HTTP {status}).")
+    if daten.get("pdfaFehlt") is not False or type(daten.get("seiten")) is not int or daten["seiten"] < 1:
+        raise RuntimeError(f"Dokument {dokument} hat keine gültige PDF/A-Fassung oder Seitenzahl.")
+    req = urllib.request.Request(
+        f"{basis}/api/v1/dokumente/{dokument}/vorschau?seite=1",
+        headers={"Authorization": f"Bearer {token}", "Accept": "image/png"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=60) as antwort:
+            bild = antwort.read()
+            if (antwort.headers.get_content_type() != "image/png" or not bild.startswith(b"\x89PNG\r\n\x1a\n")
+                    or not bild.endswith(b"\0\0\0\0IEND\xaeB`\x82")):
+                raise RuntimeError(f"Dokument {dokument} hat keine lesbare PNG-Vorschau.")
+    except urllib.error.HTTPError as fehler:
+        raise RuntimeError(f"Vorschau für Dokument {dokument} nicht lesbar (HTTP {fehler.code}).") from fehler
+
+
 def ein_lauf(basis: str, token: str, foto: bytes, intervall: float, grenze: float, beobachten=None,
              angenommen=None) -> float:
     endung, typ = fototyp(foto)
@@ -131,7 +151,9 @@ def ein_lauf(basis: str, token: str, foto: bytes, intervall: float, grenze: floa
         raise RuntimeError(f"Upload nicht angenommen (HTTP {status}).")
     if angenommen:
         angenommen(ergebnis[0]["id"])
-    return auf_abschluss_warten(basis, token, ergebnis[0]["id"], intervall, grenze, start, beobachten)
+    dauer = auf_abschluss_warten(basis, token, ergebnis[0]["id"], intervall, grenze, start, beobachten)
+    verarbeitung_artefakte_pruefen(basis, token, ergebnis[0]["id"])
+    return dauer
 
 
 def begleit_scan_einreihen(basis: str, token: str, pfad: Path) -> str:
