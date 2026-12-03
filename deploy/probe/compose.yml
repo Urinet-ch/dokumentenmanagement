@@ -15,7 +15,10 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 256m
-    cpus: 0.1
+    # Die Restore-Probe erreichte mit engem CPU-Deckel trotz abgeschlossener Migration
+    # und ohne OOM oder Startfehler die Readiness nicht vor dem Healthcheck-Abbruch.
+    # Ein CPU-Deckel ist keine Reservierung; die Produktions-API ruht während der Probe.
+    cpus: 1.0
     init: true
     environment:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
@@ -60,7 +63,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
-      start_period: 120s
+      start_period: 600s
 
   restore:
     image: archiv:current
@@ -73,7 +76,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 256m
-    cpus: 0.2
+    cpus: 1.0
     init: true
     command:
       - sh
@@ -134,7 +137,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
-      start_period: 5s
+      start_period: 600s
     depends_on:
       db:
         condition: service_healthy
@@ -285,7 +288,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 384m
-    cpus: 0.2
+    cpus: 1.0
     init: true
     entrypoint: ["/bin/bash", "-c"]
     command:
@@ -341,7 +344,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 384m
-    cpus: 0.2
+    cpus: 1.0
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: keycloak
@@ -378,7 +381,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
-      start_period: 180s
+      start_period: 600s
 
   restore-auth:
     image: archiv:current
@@ -391,7 +394,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 256m
-    cpus: 0.1
+    cpus: 1.0
     init: true
     command:
       - sh
