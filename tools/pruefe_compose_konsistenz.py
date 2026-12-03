@@ -278,6 +278,20 @@ def pruefe_probe(compose):
         secrets = dienst.get("secrets") or []
         quellen = {s.get("source") if isinstance(s, dict) else s for s in secrets}
         ziele = {Path(s.get("target", "")).name for s in secrets if isinstance(s, dict)}
+        secret_pfade = {
+            Path(s.get("target") or s.get("source", "")) if isinstance(s, dict) else Path(s)
+            for s in secrets
+        }
+        secret_dateien = {pfad.name for pfad in secret_pfade if pfad.parent in (Path("."), Path("/run/secrets"))}
+        image = str(dienst.get("image", ""))
+        umgebung = dienst.get("environment") or {}
+        if isinstance(umgebung, list):
+            umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
+        if (image.startswith("archiv:") and not image.startswith("archiv:kc-")
+                and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien
+                and umgebung.get("QUARKUS_S3_AWS_CREDENTIALS_TYPE") != "anonymous"):
+            melde("PROBE_S3_CREDENTIALS", f"{ort}.environment.QUARKUS_S3_AWS_CREDENTIALS_TYPE",
+                  "Ohne beide S3-Secret-Dateien muss der Credentials-Typ anonymous sein.")
         if name == "restore" and quellen != restore_secrets:
             melde("PROBE_RESTORE_SECRETS", ort, "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
         if name != "restore" and (quellen | ziele) & s3_secrets:

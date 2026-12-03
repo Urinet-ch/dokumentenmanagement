@@ -299,6 +299,45 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
 
+    def test_probe_archiv_image_braucht_anonym_oder_beide_s3_secret_ziele(self):
+        faelle = (
+            ("archiv:current", {}, [], True),
+            ("archiv:current", {"QUARKUS_S3_AWS_CREDENTIALS_TYPE": "static"}, [], True),
+            ("archiv:current", ["QUARKUS_S3_AWS_CREDENTIALS_TYPE=anonymous"], [], False),
+            ("archiv:current", {}, ["s3_app_zugang_id"], True),
+            ("archiv:current", {}, ["s3_app_zugang_id", "s3_app_zugang_geheimnis"], False),
+            ("archiv:current", {}, [
+                {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
+                {"source": "s3_probe_zugang_geheimnis", "target": "s3_app_zugang_geheimnis"},
+            ], False),
+            ("archiv:current", {}, [
+                {"source": "s3_app_zugang_id", "target": "anderes"},
+                "s3_app_zugang_geheimnis",
+            ], True),
+            ("archiv:current", {}, [
+                {"source": "s3_app_zugang_id", "target": "/anderswo/s3_app_zugang_id"},
+                "s3_app_zugang_geheimnis",
+            ], True),
+            ("archiv:db-current", {}, [], True),
+            ("archiv:kc-current", {"JAVA_OPTS": "-Xmx128m -XX:MaxMetaspaceSize=128m"}, [], False),
+            ("postgres:17", {}, [], False),
+        )
+        for image, umgebung, secrets, erwartet in faelle:
+            with self.subTest(image=image, umgebung=umgebung, secrets=secrets):
+                daten = probemodell()
+                daten["services"]["restore"].update(image=image, environment=umgebung, secrets=secrets)
+                befunde = pruefung.pruefe_probe(daten)
+                self.assertEqual(erwartet, any(b["code"] == "PROBE_S3_CREDENTIALS" for b in befunde))
+
+    def test_probe_compose_hat_gueltige_s3_credentials(self):
+        antwort = subprocess.run(
+            ["docker", "compose", "-f", str(pruefung.REPO / "deploy/probe/compose.yml"), "config",
+             "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+            check=True, capture_output=True, text=True,
+        )
+        befunde = pruefung.pruefe_probe(json.loads(antwort.stdout))
+        self.assertEqual([], [b for b in befunde if b["code"] == "PROBE_S3_CREDENTIALS"])
+
     def test_keycloak_braucht_heap_und_metaspace_grenzen(self):
         opts = "-Xmx128m -XX:MaxMetaspaceSize=128m"
         for dienst in (
