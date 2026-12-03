@@ -1,17 +1,10 @@
 diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 --- a/.github/workflows/ci.yml
 +++ b/.github/workflows/ci.yml
-@@ -164,0 +165,32 @@
-+  # Ein Bau je Dockerfile-Hash; das Image wird ohne Push als Artefakt an die Backend-Jobs verteilt.
-+  ocr-image:
-+    name: OCR-Werkzeug-Image (bauen und bereitstellen)
-+    if: needs.art.outputs.nur-spec != 'true'
-+    needs: art
-+    runs-on: ubuntu-24.04
-+    steps:
-+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-+        with:
-+          persist-credentials: false
+@@ -273,6 +273,19 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
 +      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 +      - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
 +        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
@@ -19,60 +12,30 @@ diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
 +          context: backend/src/main/docker
 +          file: backend/src/main/docker/Dockerfile.jvm
 +          target: werkzeuge
-+          tags: |
-+            urinet-archiv-werkzeuge:${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
-+            urinet-archiv-werkzeuge:test
++          tags: urinet-archiv-werkzeuge:${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
 +          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
-+          cache-to: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max
++          # Nur dieser Job schreibt den Cache; die Gruppen lesen ihn, ohne auf diesen Job zu warten.
++          cache-to: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
 +          load: true
 +          push: false
-+      - name: Image-Archiv speichern
-+        run: docker save --output "$RUNNER_TEMP/ocr-werkzeuge.tar" "urinet-archiv-werkzeuge:${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}"
-+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-+        with:
-+          name: ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
-+          path: ${{ runner.temp }}/ocr-werkzeuge.tar
-+          compression-level: 0
-+          retention-days: 1
-@@ -268,12 +300,18 @@ jobs:
-   backend:
-     name: Backend-Tests (JUnit, ArchUnit, SpotBugs)
-     if: needs.art.outputs.nur-spec != 'true'
--    needs: art
-+    needs: [art, ocr-image]
-     runs-on: ubuntu-24.04
-     steps:
-       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-         with:
-           persist-credentials: false
-+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-+        with:
-+          name: ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
-+          path: ${{ runner.temp }}
-+      - name: OCR-Werkzeug-Image laden
-+        run: docker load --input "$RUNNER_TEMP/ocr-werkzeuge.tar"
        - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
          with:
            distribution: temurin
-@@ -312,7 +350,7 @@ jobs:
-   gruppen:
-     name: Backend-Gruppe (${{ matrix.name }})
-     if: needs.art.outputs.nur-spec != 'true'
--    needs: art
-+    needs: [art, ocr-image]
-     runs-on: ubuntu-24.04
-     strategy:
-       fail-fast: false
-@@ -328,6 +366,12 @@ jobs:
+@@ -328,6 +341,17 @@ jobs:
        - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
          with:
            persist-credentials: false
-+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
++      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
++      - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
++        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
 +        with:
-+          name: ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
-+          path: ${{ runner.temp }}
-+      - name: OCR-Werkzeug-Image laden
-+        run: docker load --input "$RUNNER_TEMP/ocr-werkzeuge.tar"
++          context: backend/src/main/docker
++          file: backend/src/main/docker/Dockerfile.jvm
++          target: werkzeuge
++          tags: urinet-archiv-werkzeuge:${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
++          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
++          load: true
++          push: false
        - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
          with:
            distribution: temurin
