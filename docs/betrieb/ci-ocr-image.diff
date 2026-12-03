@@ -1,0 +1,51 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -273,6 +273,24 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Dockerfile-Hash berechnen
++        id: werkzeug-image
++        run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
++      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
++      - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
++        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
++        with:
++          context: backend/src/main/docker
++          file: backend/src/main/docker/Dockerfile.jvm
++          target: werkzeuge
++          tags: urinet-archiv-werkzeuge:${{ steps.werkzeug-image.outputs.tag }}
++          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
++          # Nur dieser Job schreibt den Cache; die Gruppen lesen ihn, ohne auf diesen Job zu warten.
++          cache-to: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
++          load: true
++          push: false
++      - name: OCR-Werkzeug-Image prüfen
++        run: docker image inspect "urinet-archiv-werkzeuge:$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" > /dev/null
+       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+         with:
+           distribution: temurin
+@@ -328,6 +346,22 @@ jobs:
+       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+         with:
+           persist-credentials: false
++      - name: Dockerfile-Hash berechnen
++        id: werkzeug-image
++        run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
++      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
++      - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
++        uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
++        with:
++          context: backend/src/main/docker
++          file: backend/src/main/docker/Dockerfile.jvm
++          target: werkzeuge
++          tags: urinet-archiv-werkzeuge:${{ steps.werkzeug-image.outputs.tag }}
++          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
++          load: true
++          push: false
++      - name: OCR-Werkzeug-Image prüfen
++        run: docker image inspect "urinet-archiv-werkzeuge:$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" > /dev/null
+       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+         with:
+           distribution: temurin
