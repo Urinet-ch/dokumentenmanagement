@@ -15,7 +15,9 @@ Object-Storage-Projekt je VPS mit eigenem OpenStack-Benutzer und eigenen S3-Zuga
 Spike 10.13 (sonst Projekt je Kunde); gemeinsamer Keycloak-Realm wie Spec 03; ein Export, ein age-Sicherungsschlüssel
 und ein restic-Repository je VPS; Obergrenze Kunden je VPS statt harter Ressourcenquote; Kündigung bis Spec 08 nur
 Export, Übergabe und Deaktivierung. Nach einer durch Spec 08 erlaubten Löschung werden die Bucket-Daten des Kunden
-einmalig per `restic rewrite` und anschliessendem `prune` mit dem Offline-Schlüssel aus der Zweitkopie entfernt;
+einmalig per `restic rewrite --forget` (oder Rewrite mit anschliessendem `forget` der Original-Snapshots) über den
+Ausdünn-Zugang mit dem Offline-Schlüssel herausgelöst; danach folgen `prune` und `check` über denselben Zugang. Die
+Tags der Bucket-Zuwächse bleiben an den Ersatz-Snapshots erhalten.
 Datenbank-Dumps bleiben bis zum Ablauf ihrer Aufbewahrung erhalten (bis zu 10 Jahresstände). Die verbleibende
 Aufbewahrung wird je Kunde in Verfahrensbeschreibung und Vertrag offengelegt.
 
@@ -122,9 +124,13 @@ damit mehrere Kunden auf einer Plattform verwaltet werden können, ohne andere M
 4. WENN eine Löschung zulässig und ausgeführt ist, DANN SOLL das Archiv einen prüfbaren Löschbericht über alle
    betroffenen Primär-, Ableitungs- und Sicherungsorte erzeugen; der Bericht SOLL noch vorhandene, gesperrte oder
    nur nach Ablauf einer Sicherungsfrist löschbare Daten ausdrücklich aufführen. Nach einer von Spec 08 erlaubten
-   Löschung SOLL das Archiv die Bucket-Stände des Kunden einmalig mit `restic rewrite` unter Ausschluss des
-   konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads neu schreiben und danach mit dem Offline-Schlüssel
-   `prune` ausführen. Datenbank-Dumps bleiben bis zum Ablauf ihrer Aufbewahrung in der Zweitkopie und altern gemäss
+   Löschung SOLL das Archiv die Bucket-Stände des Kunden einmalig mit `restic rewrite --forget` unter Ausschluss des
+   konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads neu schreiben. Falls Rewrite ohne `--forget`
+   ausgeführt wird, SOLL es die Original-Snapshots danach ausdrücklich mit `forget` entfernen, sonst bleiben sie im
+   Repository stehen. Rewrite, Entfernen der Originale sowie anschliessendes `prune` und `check` SOLLEN über den
+   Ausdünn-Zugang mit dem Offline-Schlüssel erfolgen. Die Tags der Bucket-Zuwächse SOLLEN an den Ersatz-Snapshots
+   erhalten bleiben. Datenbank-Dumps bleiben bis zum Ablauf ihrer Aufbewahrung in der Zweitkopie und
+   altern gemäss
    Aufbewahrungsregel aus (bis zu 10 Jahresstände); der Löschbericht nennt diese Restdaten und Fristen. Die
    Verfahrensbeschreibung und der Vertrag je Kunde SOLLEN offenlegen, dass Sicherungen bis zum Fristablauf verbleiben.
    Nachweis: Dokument und manuelle Abnahme [Fabian].
@@ -236,10 +242,11 @@ damit der Betrieb auch bei Ausfall oder Trennung des Heimnetzes überwacht bleib
 1. Eine neue Archiv-VPS SOLL externe Erreichbarkeit, App-Health, Sicherung, Restore-Probe, Ressourcenbudget und
    Update-Ergebnis ohne Tailnet oder Heimserver überwachen lassen. Nachweis: Dokument (Überwachungsplan) und
    manuelle Prüfung [Fabian].
-2. WENN ein konfigurierter Alarm ausgelöst wird, DANN SOLL er über einen vom Kunden oder Betreiber konfigurierten,
-   von der VPS unabhängigen Meldeweg zugestellt: Mail an den Betreiber plus ein externer Dead-man-Check je VPS; der Kunde
-   erhält nur Statusmeldungen ohne Inhalte (entschieden 03.12.2026) und der Zustellstatus nachvollziehbar
-   festgehalten werden. Nachweis: manuelle Prüfung [Fabian] (End-to-End-Alarmtest).
+2. WENN ein konfigurierter Alarm ausgelöst wird, DANN SOLL das Alarmsignal über einen vom Kunden oder Betreiber
+   konfigurierten, von der VPS unabhängigen Meldeweg zugestellt werden: per Mail an den Betreiber und über einen
+   externen Dead-man-Check je VPS. Der Kunde erhält nur Statusmeldungen ohne Inhalte (entschieden 03.12.2026).
+   Der Zustellstatus SOLL nachvollziehbar festgehalten werden. Nachweis: manuelle Prüfung [Fabian]
+   (End-to-End-Alarmtest).
 3. Alarm- und Monitoringdaten SOLLEN nur notwendige Statuswerte, IDs und Zähler enthalten, nie Dokumentinhalte,
    Zugangsdaten oder unnötige Personendaten. Nachweis: Infra-Test (Log- und Nutzlastprüfung) und Dokument.
 4. Die bestehende Urinet-VPS SOLL bis zu einem ausdrücklichen, separaten Entscheid ihr bestehendes Monitoring und
@@ -255,7 +262,7 @@ Relais laufen muss.
 
 1. Ein neuer Scan-Eingang SOLL ohne Tailnet und ohne Heimserver-Relais erreichbar sein. WENN ein Kunde SFTP nutzt,
    DANN SOLL der Eingang einen eigenen, nur für diesen Kunden gültigen Zugang erzwingen und die Kunden-IP-Allowlist
-   je Konto im SFTP-Dienst prüfen; dafür MUSS die Quelladresse des Clients im Dienst ankommen (direkt veröffentlichter
+   je Konto im SFTP-Dienst prüfen; dafür SOLL die Quelladresse des Clients im Dienst ankommen (direkt veröffentlichter
    Port oder PROXY-Protokoll, entschieden 03.12.2026). Die äussere Firewall ist nur die Vereinigungsmenge. Nachweis: Infra-Test (Konten- und Allowlist-Isolation) sowie manuelle Prüfung [Fabian].
 2. Der SFTP-Dienst SOLL nur Dateiübertragung erlauben, keine Shell, Befehle, Weiterleitungen oder Zugriffe ausserhalb
    des konfigurierten Eingangs zulassen und gehärtet nach Compose-Policy betrieben werden. Nachweis: Infra-Test

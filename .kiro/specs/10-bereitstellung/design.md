@@ -123,15 +123,19 @@ weiterem Kunden auf einer bestehenden VPS. Als gebündelte Handlungen je neue VP
    Eintragung eines Zieles sind durch den versionierten Workflow überflüssig.
 8. Erste Läufe von Hand abnehmen (Abholung, Restore-Probe, Alarmtest); Archiv-Timer aktivieren.
 9. SFTP-Host-Key-Fingerabdruck prüfen und mitteilen (H37), den Kundenschlüssel entgegennehmen und das Scanner-Profil
-   für den ersten Kunden einrichten (H38); Keycloak-Benutzer und -Gruppe werden vom Workflow provisioniert.
+   für den ersten Kunden einrichten (H38); Keycloak-Benutzer und -Gruppe werden vom Workflow provisioniert. Falls ein
+   Kunde wegen Theme oder Redirect-URI einen mandantenspezifischen Keycloak-Client benötigt, richtet der Betreiber
+   diesen gemäss Spec 03 manuell ein (H36).
 10. Notfall- und Verfahrenssatz je VPS übernehmen, Abnahmebericht prüfen und Betriebsfreigabe erteilen.
 
-Je weiterem Kunden auf einer bestehenden VPS bleiben drei menschliche Einzelschritte (H6, H15, H38): den
+Je weiterem Kunden auf einer bestehenden VPS bleiben im Standardpfad drei menschliche Einzelschritte (H6, H15, H38): den
 Object-Storage-Benutzer und S3-Zugang ausstellen, die kundenbezogenen Secrets gemäss H15 über den freigegebenen
 Secret-Weg setzen sowie den SFTP-Kundenschlüssel entgegennehmen und das Scanner-Profil einrichten. Die Kunden-IP-Liste (H39)
 kommt aus der geprüften Konfiguration und wird automatisiert angewendet und geprüft. Keycloak-Benutzer und -Gruppe
-werden je Kunde automatisiert provisioniert (H35); die manuelle Einrichtung von Client und Theme in der Admin-Konsole
-entfällt (H36). Workflow-Patches zur Eintragung eines Zieles (H16) entfallen durch den versionierten Workflow.
+werden je Kunde automatisiert provisioniert (H35); gemeinsame Clients bleiben mandantenneutral. Ein zusätzlicher
+Handschritt (H36) ist nur nötig, wenn ein Kunde wegen Theme oder Redirect-URI einen mandantenspezifischen Client
+benötigt; das Archiv legt solche Clients nicht selbst an (Spec 03, Requirement 2.3, Entscheid 17.11.2026).
+Workflow-Patches zur Eintragung eines Zieles (H16) entfallen durch den versionierten Workflow.
 
 Die Einzelhandlungen `archiv-sicherung.conf` ausfüllen, `restic init` manuell über den Forced Command ausführen,
 Tailscale-Policy ändern und alte UFW-Regeln von Hand bearbeiten werden nicht als eigenständige Handlungen
@@ -141,8 +145,9 @@ erhält seine Firewallregeln aus dem Bootstrap. Cloud-Firewall und DNS bleiben v
 (entschieden 03.12.2026).
 
 Die Checkliste ist ein Zielbild. Die genaue Zuordnung steht im Spike-Bericht; die Liste wird erst nach Fabians
-Abnahme in Aufgabe 10.1 verbindliche Betriebsfolge. Die Quellen des Ist-Ablaufs (Nachtbericht, LLM-Wiki) waren für die
-Erstellung nicht lesbar; die Bestandsaufnahme nennt das und bleibt dort zu prüfen.
+Abnahme in Aufgabe 10.1 verbindliche Betriebsfolge. Der Quellenabgleich mit Nachtbericht und LLM-Wiki ist im
+Nachreview R dokumentiert; dabei wurde ergänzt, dass der Erstdeploy des SFTP-Dienstes über einen manuell gestarteten
+Workflow ausgelöst wird (H9).
 
 ## Mandantentrennung und gemeinsame Ressourcen
 
@@ -236,9 +241,11 @@ Löschweg und erfolgreiche Wiederherstellung. Unbekannte oder nicht verifizierte
 
 **Folgen des gemeinsamen Repositorys (ehrlich festgehalten):** Bis eine Löschung nach Spec 08 freigegeben und
 ausgeführt ist, bleiben Kundendaten in der Zweitkopie. Danach werden die Bucket-Stände des Kunden einmalig durch
-`restic rewrite` mit Ausschluss des konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads herausgelöst und
-anschliessend mit dem Offline-Schlüssel per `prune` bereinigt. Datenbank-Dumps bleiben bis zum Ablauf ihrer
-Aufbewahrung erhalten und altern gemäss Aufbewahrungsregel aus (bis zu 10 Jahresstände). Die Verfahrensbeschreibung
+`restic rewrite --forget` mit Ausschluss des konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads
+herausgelöst; alternativ werden nach erfolgreichem Rewrite die Original-Snapshots ausdrücklich mit `forget`
+entfernt. Rewrite, Entfernen der Originale sowie anschliessendes `prune` und `check` laufen über den Ausdünn-Zugang
+mit dem Offline-Schlüssel. Die Tags der Bucket-Zuwächse bleiben an den Ersatz-Snapshots erhalten. Datenbank-Dumps bleiben
+bis zum Ablauf ihrer Aufbewahrung erhalten und altern gemäss Aufbewahrungsregel aus (bis zu 10 Jahresstände). Die Verfahrensbeschreibung
 und der Vertrag je Kunde legen offen, dass Sicherungen bis zum Fristablauf verbleiben; Löschbericht und Prüfung nennen
 die Restdaten. Die Notfallunterlagen sind je VPS, Zuständigkeiten je Kunde.
 
@@ -331,8 +338,10 @@ aktuelle API.
 Der Export und die geordnete Deaktivierung bauen auf Spec 03, Requirement 8.3 und 8.5 auf. Spec 08 ist zurzeit ein
 nicht freigegebener Entwurf und entscheidet weder Berechtigung noch Aufbewahrung und Löschung. Bis zu ihrer Freigabe
 ist automatische Kundenlöschung gesperrt; die Kündigung beschränkt sich auf Export, Übergabe und Deaktivierung
-(entschieden 03.12.2026). Nach einer zulässigen Löschung werden Bucket-Stände einmalig via `restic rewrite` und
-anschliessendem `prune` mit Offline-Schlüssel aus der Zweitkopie entfernt; Datenbank-Dumps bleiben bis zum Ablauf
+(entschieden 03.12.2026). Nach einer zulässigen Löschung werden Bucket-Stände einmalig mit `restic rewrite --forget`
+(oder Rewrite mit anschliessendem `forget` der Original-Snapshots) über den Ausdünn-Zugang mit Offline-Schlüssel
+herausgelöst; Rewrite, ein nötiges `forget`, `prune` und `check` laufen über diesen Zugang. Die Tags der
+Bucket-Zuwächse bleiben an den Ersatz-Snapshots erhalten. Datenbank-Dumps bleiben bis zum Ablauf
 ihrer Aufbewahrungsfrist (bis zu 10 Jahresstände). Diese Aufbewahrung ist je Kunde in Verfahrensbeschreibung und
 Vertrag offenzulegen und im Löschbericht auszuweisen. Selbst nach Freigabe dürfen Object-Lock-Sperren nie verkürzt
 werden; ein Exportbericht muss ausstehende Primärdaten, abgeleitete Daten, Sicherungskopien und deren Fristen nennen.

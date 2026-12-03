@@ -132,11 +132,15 @@ Netz, Workflow, Betrieb), **[Backend]** (Mandanten-/Identitätsintegration, Prov
   - _Abhängig von: separatem Entscheid von Fabian_
 
 - [ ] 10.14 Gekündigte Kundendaten aus der Zweitkopie entfernen [Fabian] [Infra]
-  - Nach Freigabe der Löschung gemäss Spec 08 die Bucket-Stände des Kunden einmalig mit `restic rewrite` unter
-    Ausschluss des konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads herauslösen und danach `prune` mit
-    dem Offline-Schlüssel ausführen. In Verfahrensbeschreibung und Vertrag je Kunde offenlegen, dass Datenbank-Dumps
-    bis zum Ablauf der Aufbewahrung (bis zu 10 Jahresstände) verbleiben.
-  - Danach die Restore-Probe ausführen und die Snapshot-/Inhaltsliste prüfen: kein Stand enthält mehr das
+  - Nach Freigabe der Löschung gemäss Spec 08 die Bucket-Stände des Kunden einmalig mit `restic rewrite --forget`
+    unter Ausschluss des konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads herauslösen. Falls Rewrite
+    ohne `--forget` ausgeführt wird, die Original-Snapshots danach ausdrücklich mit `forget` entfernen; sonst
+    bleiben sie im Repository stehen. Rewrite und Entfernen der Originale über den Ausdünn-Zugang mit dem
+    Offline-Schlüssel ausführen; Rewrite, ein nötiges `forget`, `prune` und `check` laufen alle über diesen Zugang.
+    Die Tags der Bucket-Zuwächse müssen an den
+    Ersatz-Snapshots erhalten bleiben. In Verfahrensbeschreibung und Vertrag je Kunde offenlegen, dass
+    Datenbank-Dumps bis zum Ablauf der Aufbewahrung (bis zu 10 Jahresstände) verbleiben.
+  - Danach Restore-Probe ausführen und Snapshot-/Inhaltsliste prüfen: kein Stand enthält mehr das
     Bucket-Präfix des Kunden; Daten anderer Kunden bleiben erhalten.
   - _Anforderungen: 3.3–3.4, 5.6, 6.1–6.5, 10.1_
   - _Abhängig von: Spec 08 Freigabe, 10.6–10.8_

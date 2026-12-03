@@ -49,8 +49,11 @@ weiter verwendet, aber nicht als Voraussetzung für neue Kunden-VPS.
    Rollenfehler wirkt kundenübergreifend. Gegenmassnahme: Tests je Mandant und Isolationstests nach Spec 03, Aufgabe 12.3.
 9. **Sicherung je VPS:** ein Export, ein age-Sicherungsschlüssel und ein restic-Repository für alle Kunden der VPS; die
    Restore-Probe prüft je VPS alle Mandanten. Nach einer durch Spec 08 erlaubten Löschung werden die Bucket-Stände
-   eines Kunden einmalig mit `restic rewrite` unter Ausschluss des Bucket-Präfixes beziehungsweise Mandantenpfads
-   herausgelöst und anschliessend mit `prune` und dem Offline-Schlüssel entfernt. Datenbank-Dumps verbleiben bis zum
+   eines Kunden einmalig mit `restic rewrite --forget` unter Ausschluss des Bucket-Präfixes beziehungsweise
+   Mandantenpfads herausgelöst; alternativ werden nach einem Rewrite die Original-Snapshots ausdrücklich mit `forget`
+   entfernt. Rewrite, Entfernen der Originale sowie `prune` und `check` erfolgen über den Ausdünn-Zugang mit
+   Offline-Schlüssel. Die Tags der Bucket-Zuwächse bleiben an den Ersatz-Snapshots erhalten.
+   Datenbank-Dumps verbleiben bis zum
    Ablauf ihrer Aufbewahrung (bis zu 10 Jahresstände). Verfahrensbeschreibung und Vertrag je Kunde legen offen, dass
    Sicherungen bis zum Fristablauf bestehen. Die Einzel-Wiederherstellung eines Kunden erfolgt aus dem gemeinsamen
    Lauf über Schema und Bucket-Präfix beziehungsweise Bucket (Spec 10, design.md).
