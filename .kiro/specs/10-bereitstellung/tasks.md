@@ -30,11 +30,12 @@ Netz, Workflow, Betrieb), **[Backend]** (Mandanten-/Identitätsintegration, Prov
   - _Abhängig von: 10.1, 10.13_
 
 - [ ] 10.13 Spike Benutzergrenze im Object Storage [Fabian] [Infra]
-  - Mit Wegwerf-Buckets und zwei OpenStack-Benutzern im selben Projekt belegen: Benutzer A kann Buckets von Benutzer B
-    weder lesen noch schreiben, keine GOVERNANCE-Sperre mit dem Bypass-Header verkürzen oder löschen und keine Bucket
-    Policy ändern. Den 403-Befund vom 03.12.2026 (`head-bucket` des Probe-Benutzers) einordnen.
-  - Bericht unter `docs/spikes/`; fällt der Nachweis negativ aus, gilt der Rückfall «Projekt je Kunde» und die
-    Aufgaben 10.3 bis 10.7 passen ihre Zuordnung an. Keine echten Daten, keine Betriebswerte im Bericht.
+  - Vor Aufgabe 10.3 mit Wegwerf-Buckets und zwei OpenStack-Benutzern im selben Projekt beide Richtungen (A→B und
+    B→A) prüfen: Lesen, Schreiben, GOVERNANCE-Sperre mit Bypass-Header verkürzen und löschen, Bucket-Policy ändern
+    sowie Bucket anlegen und prüfen, ob dabei der zugeordnete Bucket des anderen beeinflusst werden kann.
+  - Ein unklarer oder nicht belegbarer Befund gilt als negativ und führt zum Rückfall «Projekt je Kunde»; die
+    Aufgaben 10.3 bis 10.7 passen ihre Zuordnung an. Den 403-Befund vom 03.12.2026 (`head-bucket` des
+    Probe-Benutzers) einordnen. Keine echten Daten, keine Betriebswerte im Bericht.
   - _Anforderungen: 4.5_
 
 ## Welle 2 — Infrastruktur-Repository und Kundenkonfiguration
@@ -120,8 +121,8 @@ Netz, Workflow, Betrieb), **[Backend]** (Mandanten-/Identitätsintegration, Prov
 - [ ] 10.11 Kundenunterlagen und Notfalltest [Fabian] [Infra] [QA]
   - Verfahrensbeschreibung, Abbau-/Exportfolge, Notfallunterlagen und Wiederherstellungsnachweis je Kunde mit
     Platzhaltern erstellen; Offline-Schlüsselverwahrung und Zuständigkeit durch Fabian prüfen.
-  - Mit synthetischen Daten den vollständigen Ablauf vom Bereitstellen über Alarm und Restore bis zum kontrollierten
-    Kündigungs-/Löschabschluss durchspielen.
+  - Mit synthetischen Daten den Ablauf vom Bereitstellen über Alarm und Restore bis zu Export, Übergabe und
+    Deaktivierung durchspielen; Löschung und Bereinigung der Zweitkopie erfolgen erst gemäss Aufgabe 10.14.
   - _Anforderungen: 3.2–3.4, 6.1–6.4, 7.1–7.3, 10.1–10.3_
   - _Abhängig von: 10.6–10.10_
 
@@ -129,3 +130,13 @@ Netz, Workflow, Betrieb), **[Backend]** (Mandanten-/Identitätsintegration, Prov
   - Vorerst nicht vorgesehen (entschieden 03.12.2026). Nur nach einem separaten, ausdrücklichen Entscheid einen Migrationsplan, Datenexport, Restore und Cutover
     ausarbeiten. Bestehende VPS, Heimserver-Relais und andere Apps bleiben bis dahin unverändert.
   - _Abhängig von: separatem Entscheid von Fabian_
+
+- [ ] 10.14 Gekündigte Kundendaten aus der Zweitkopie entfernen [Fabian] [Infra]
+  - Nach Freigabe der Löschung gemäss Spec 08 die Bucket-Stände des Kunden einmalig mit `restic rewrite` unter
+    Ausschluss des konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads herauslösen und danach `prune` mit
+    dem Offline-Schlüssel ausführen. In Verfahrensbeschreibung und Vertrag je Kunde offenlegen, dass Datenbank-Dumps
+    bis zum Ablauf der Aufbewahrung (bis zu 10 Jahresstände) verbleiben.
+  - Danach die Restore-Probe ausführen und die Snapshot-/Inhaltsliste prüfen: kein Stand enthält mehr das
+    Bucket-Präfix des Kunden; Daten anderer Kunden bleiben erhalten.
+  - _Anforderungen: 3.3–3.4, 5.6, 6.1–6.5, 10.1_
+  - _Abhängig von: Spec 08 Freigabe, 10.6–10.8_

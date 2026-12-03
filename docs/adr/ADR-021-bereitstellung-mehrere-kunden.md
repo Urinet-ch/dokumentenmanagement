@@ -40,15 +40,20 @@ weiter verwendet, aber nicht als Voraussetzung für neue Kunden-VPS.
 
 7. **Object Storage:** ein gemeinsames Public-Cloud-Projekt je VPS mit eigenem OpenStack-Benutzer und eigenen
    S3-Zugangsdaten je Kunde, bedingt durch den Spike 10.13 ([Fabian][Infra], nur Wegwerf-Buckets). Er muss belegen,
-   dass Benutzer A Buckets von Benutzer B weder lesen noch schreiben, keine GOVERNANCE-Sperre mit dem Bypass-Header
-   verkürzen oder löschen und keine Bucket Policy ändern kann. Belegt er das nicht, gilt der Rückfall «Projekt je
-   Kunde». Hinweis, kein Beweis: Ein Probe-Benutzer erhielt am 03.12.2026 auf den Stufe-A-Bucket 403 (`head-bucket`).
+   dass in beiden Richtungen (A→B und B→A) kein Zugriff auf Buckets des anderen möglich ist: Lesen, Schreiben,
+   GOVERNANCE-Sperren mit dem Bypass-Header verkürzen oder löschen, Bucket-Policies ändern sowie durch Bucket-Anlage
+   den zugeordneten Bucket des anderen beeinträchtigen. Ein unklarer oder nicht belegbarer Befund gilt als negativ;
+   dann gilt der Rückfall «Projekt je Kunde». Hinweis, kein Beweis: Ein Probe-Benutzer erhielt am 03.12.2026 auf den
+   Stufe-A-Bucket 403 (`head-bucket`).
 8. **Keycloak:** gemeinsamer Realm wie Spec 03, Requirement 8.3, Trennung über Mandanten-Claims und Gruppen. Risiko: Ein
    Rollenfehler wirkt kundenübergreifend. Gegenmassnahme: Tests je Mandant und Isolationstests nach Spec 03, Aufgabe 12.3.
 9. **Sicherung je VPS:** ein Export, ein age-Sicherungsschlüssel und ein restic-Repository für alle Kunden der VPS; die
-   Restore-Probe prüft je VPS alle Mandanten. Folgen: Kündigung oder Löschung eines Kunden erreicht die Zweitkopie erst
-   über das Ausdünnen beziehungsweise Spec 08; die Einzel-Wiederherstellung eines Kunden erfolgt aus dem gemeinsamen Lauf
-   über Schema und Bucket-Präfix beziehungsweise Bucket (Spec 10, design.md).
+   Restore-Probe prüft je VPS alle Mandanten. Nach einer durch Spec 08 erlaubten Löschung werden die Bucket-Stände
+   eines Kunden einmalig mit `restic rewrite` unter Ausschluss des Bucket-Präfixes beziehungsweise Mandantenpfads
+   herausgelöst und anschliessend mit `prune` und dem Offline-Schlüssel entfernt. Datenbank-Dumps verbleiben bis zum
+   Ablauf ihrer Aufbewahrung (bis zu 10 Jahresstände). Verfahrensbeschreibung und Vertrag je Kunde legen offen, dass
+   Sicherungen bis zum Fristablauf bestehen. Die Einzel-Wiederherstellung eines Kunden erfolgt aus dem gemeinsamen
+   Lauf über Schema und Bucket-Präfix beziehungsweise Bucket (Spec 10, design.md).
 10. **Zweitkopie-Ziele:** Hostpoint mit eigenem Konto je VPS, cloudscale.ch mit Object Lock, Kundenspeicher nur mit
     nachgewiesenem append-only oder Object Lock in der Schweiz; append-only oder Object Lock ist zwingend.
 11. **Betrieb:** keine harte Ressourcenquote, sondern Obergrenze Kunden je VPS mit Zulassungskontrolle; Kündigung bis
@@ -117,12 +122,18 @@ GeBüV-Nachweis und vertragliche Verantwortlichkeiten zu prüfen.
 - **Negativ/Risiko:** Gemeinsame VPS-Ressourcen, PostgreSQL-/Keycloak-Dienste und Admin-Ebenen können Kunden
   verbinden. Die Isolation muss durch Tests und ausdrückliche Grenzen belegt werden; offene technische und
   rechtliche Fragen sind vor produktiver Nutzung zu entscheiden.
+- **Negativ/Risiko:** Trotz S3-Zugang je Kunde haben API und Exportprozess auf der VPS Zugriff auf alle dortigen
+  S3-Zugangsdaten. Der Export liest je Bucket mit der zugeordneten Kundenidentität, nicht mit einem projektweiten
+  Admin-Schlüssel. Eine Kompromittierung von API, Exportprozess oder Host-root kann dennoch die Daten aller Kunden
+  dieser VPS betreffen; die Benutzergrenze schützt nicht gegen diese gemeinsame Vertrauensdomäne.
 - **Negativ/Risiko:** Anbieterbestellung, DNS, Secret-Setzen, Offline-Schlüsselverwahrung und gegebenenfalls
   Anbieter-Firewall (von Hand, kein Provider-Token) bleiben manuelle Handlungen und begrenzen den Anspruch «per Knopfdruck».
 - **Umsetzung:** Spec 10, Wellen 1 bis 5. Beginn frühestens Januar 2027. Migration der Urinet-VPS ist eine optionale
   spätere Aufgabe und braucht einen eigenen Entscheid.
 - **Negativ/Risiko:** Ein Export, ein Schlüssel und ein Repository je VPS: Kündigung oder Löschung erreicht die Zweitkopie
-  erst über Ausdünnen beziehungsweise Spec 08; Ausdünnen betrifft immer die ganze VPS.
+  nach Freigabe gemäss Spec 08 über einmaliges Rewrite der Bucket-Stände des Kunden und anschliessendes Prune mit
+  Offline-Schlüssel. Datenbank-Dumps altern erst nach Ablauf ihrer Aufbewahrung aus (bis zu 10 Jahresstände); diese
+  Restaufbewahrung wird je Kunde offengelegt.
 - **Folge-ADRs:** Das Ergebnis des Spikes 10.13 und spätere Änderungen werden als eigener, datierter Nachtrag
   dokumentiert und ändern Spec 10 nicht stillschweigend.
 

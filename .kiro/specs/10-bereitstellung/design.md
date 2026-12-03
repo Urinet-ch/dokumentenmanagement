@@ -119,14 +119,19 @@ weiterem Kunden auf einer bestehenden VPS. Als gebündelte Handlungen je neue VP
 5. Plattform- und Kunden-Secrets sowie Alarm-Zugangsdaten über den freigegebenen Secret-Weg setzen; externen
    Dead-man-Check je VPS anlegen.
 6. DNS-Einträge setzen und Anbieter-Firewall von Hand für die freigegebenen Dienste und Scan-Quellnetze pflegen.
-7. Initialen Lauf starten; Workflow-Patches übernehmen und den Probe-Schlüssel entstehen lassen (als root auf der VPS).
+7. Initialen Lauf starten und den Probe-Schlüssel entstehen lassen (als root auf der VPS); Workflow-Patches zur
+   Eintragung eines Zieles sind durch den versionierten Workflow überflüssig.
 8. Erste Läufe von Hand abnehmen (Abholung, Restore-Probe, Alarmtest); Archiv-Timer aktivieren.
-9. Ersten Keycloak-Benutzer und Client einrichten; SFTP-Fingerabdruck und Scanner-Profil beim Kunden hinterlegen.
+9. SFTP-Host-Key-Fingerabdruck prüfen und mitteilen (H37), den Kundenschlüssel entgegennehmen und das Scanner-Profil
+   für den ersten Kunden einrichten (H38); Keycloak-Benutzer und -Gruppe werden vom Workflow provisioniert.
 10. Notfall- und Verfahrenssatz je VPS übernehmen, Abnahmebericht prüfen und Betriebsfreigabe erteilen.
 
-Je weiterem Kunden auf einer bestehenden VPS (3 Einzelschritte): Object-Storage-Benutzer und S3-Zugang des Kunden
-ausstellen, Keycloak-Benutzer und -Gruppe einrichten, SFTP-Fingerabdruck und Scanner-Profil beim Kunden hinterlegen
-(inklusive IP-Liste).
+Je weiterem Kunden auf einer bestehenden VPS bleiben drei menschliche Einzelschritte (H6, H15, H38): den
+Object-Storage-Benutzer und S3-Zugang ausstellen, die kundenbezogenen Secrets gemäss H15 über den freigegebenen
+Secret-Weg setzen sowie den SFTP-Kundenschlüssel entgegennehmen und das Scanner-Profil einrichten. Die Kunden-IP-Liste (H39)
+kommt aus der geprüften Konfiguration und wird automatisiert angewendet und geprüft. Keycloak-Benutzer und -Gruppe
+werden je Kunde automatisiert provisioniert (H35); die manuelle Einrichtung von Client und Theme in der Admin-Konsole
+entfällt (H36). Workflow-Patches zur Eintragung eines Zieles (H16) entfallen durch den versionierten Workflow.
 
 Die Einzelhandlungen `archiv-sicherung.conf` ausfüllen, `restic init` manuell über den Forced Command ausführen,
 Tailscale-Policy ändern und alte UFW-Regeln von Hand bearbeiten werden nicht als eigenständige Handlungen
@@ -173,11 +178,13 @@ Veränderungen auf, verhindert sie aber nicht. Über Benutzergrenzen hinweg ist 
 Beweis: Ein Probe-Benutzer erhielt am 03.12.2026 auf den Stufe-A-Bucket 403 (`head-bucket`).
 
 **Entscheid 03.12.2026:** ein gemeinsames Public-Cloud-Projekt je VPS, mit eigenem OpenStack-Benutzer und eigenen
-S3-Zugangsdaten je Kunde. Bedingung ist der Spike 10.13 ([Fabian][Infra], nur Wegwerf-Buckets): Er muss belegen, dass
-Benutzer A Buckets von Benutzer B weder lesen noch schreiben, keine GOVERNANCE-Sperre mit dem Bypass-Header verkürzen
-oder löschen und keine Bucket Policy ändern kann. Belegt der Spike das nicht, gilt der Rückfall «Projekt je Kunde»
-(mehr Bestellschritte, stärkere Trennung). Bis der Spike vorliegt, darf die Umsetzung (Aufgabe 10.2 und folgende) nicht
-von Isolation durch Benutzer im selben Projekt sprechen. `[offen: Ergebnis Spike 10.13]`
+S3-Zugangsdaten je Kunde. Bedingung ist der Spike 10.13 ([Fabian][Infra], nur Wegwerf-Buckets): Er muss beide
+Richtungen (A→B und B→A) prüfen und belegen, dass Benutzer nicht auf Buckets des anderen lesen oder schreiben, dessen
+GOVERNANCE-Sperre mit dem Bypass-Header verkürzen oder löschen, dessen Bucket-Policy ändern oder über Bucket-Anlage
+dessen zugeordneten Bucket beeinträchtigen kann. Jeder unklare oder nicht belegbare Befund gilt als negativ und führt
+zum Rückfall «Projekt je Kunde» (mehr Bestellschritte, stärkere Trennung). Der Spike ist vor Aufgabe 10.3
+abzuschliessen; bis dahin darf die Umsetzung nicht von Isolation durch Benutzer im selben Projekt sprechen.
+`[offen: Ergebnis Spike 10.13]`
 
 ### Keycloak
 
@@ -198,6 +205,13 @@ nur root-lesbar auf der zugeordneten VPS), App-/S3-Schlüssel (nur für den erfo
 append-only-Sicherungszugang und gesonderter Ausdünnungsschlüssel. Sicherungs-, Ausdünn- und Probe-Schlüssel gelten je VPS (entschieden 03.12.2026), App- und S3-Schlüssel je Kunde
 (S3-Zugang je OpenStack-Benutzer, vorbehaltlich Spike 10.13). Ein Kunde erhält nie einen Schlüssel, der Daten anderer
 Kunden öffnet.
+
+Die API und der Exportprozess auf der VPS erhalten Zugriff auf die S3-Zugangsdaten aller Kunden dieser VPS. Der Export
+liest jeden Kunden-Bucket mit dessen eigener, zugeordneter S3-Identität und nicht mit einem gemeinsamen
+projektweiten Admin-Schlüssel. Die Trennung der Provider-Identitäten beschränkt einzelne Zugangsdaten, aber sie
+isoliert Kunden nicht gegeneinander, wenn der gemeinsame API- oder Exportprozess kompromittiert wird: Ein solcher
+Prozess kann die auf der VPS verfügbaren Identitäten aller Kunden verwenden. Host-root kann dieselben Zugangsdaten
+erreichen; dies bleibt eine gemeinsame Vertrauens- und Ausfallgrenze auch bei bestandenem Spike 10.13.
 
 Der Probe-Schlüssel bleibt je VPS auf der VPS und wird nur dem Einmal-Dienst der Restore-Probe zugänglich. Weil host-root alle Dateien auf dieser VPS erreichen kann, schützt diese Aufteilung gegen Fehler und
 gewöhnliche Containerkompromittierung, nicht gegen einen Host-root-Einbruch. Die Root-Trust-Domäne der
@@ -220,10 +234,13 @@ Append-only oder Object Lock ist zwingend (Req 5.4). Ein Zieladapter muss validi
 Verschlüsselung vor Transport, Hash-Register, vollständige Artefaktkette, Restic/Object-Lock-Eigenschaften, Fristen,
 Löschweg und erfolgreiche Wiederherstellung. Unbekannte oder nicht verifizierte Backends werden abgelehnt.
 
-**Folgen des gemeinsamen Repositorys (ehrlich festgehalten):** Eine Kündigung oder Löschung eines Kunden erreicht die
-Zweitkopie erst über das Ausdünnen mit dem gesonderten Schlüssel beziehungsweise über Spec 08; bis dahin liegen seine
-Chiffrate im gemeinsamen Repository. Das Ausdünnen betrifft immer die ganze VPS, einzelne Kunden lassen sich nicht
-herauslösen; der Löschbericht (Req 3.4) nennt das. Die Notfallunterlagen sind je VPS, Zuständigkeiten je Kunde.
+**Folgen des gemeinsamen Repositorys (ehrlich festgehalten):** Bis eine Löschung nach Spec 08 freigegeben und
+ausgeführt ist, bleiben Kundendaten in der Zweitkopie. Danach werden die Bucket-Stände des Kunden einmalig durch
+`restic rewrite` mit Ausschluss des konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads herausgelöst und
+anschliessend mit dem Offline-Schlüssel per `prune` bereinigt. Datenbank-Dumps bleiben bis zum Ablauf ihrer
+Aufbewahrung erhalten und altern gemäss Aufbewahrungsregel aus (bis zu 10 Jahresstände). Die Verfahrensbeschreibung
+und der Vertrag je Kunde legen offen, dass Sicherungen bis zum Fristablauf verbleiben; Löschbericht und Prüfung nennen
+die Restdaten. Die Notfallunterlagen sind je VPS, Zuständigkeiten je Kunde.
 
 **Einzel-Wiederherstellung eines Kunden** aus dem gemeinsamen Lauf: Wiederherstellung in den Wegwerfbereich der
 Restore-Probe, dann nur das Schema des Mandanten, den Bucket beziehungsweise Bucket-Präfix des Kunden und die
@@ -314,8 +331,11 @@ aktuelle API.
 Der Export und die geordnete Deaktivierung bauen auf Spec 03, Requirement 8.3 und 8.5 auf. Spec 08 ist zurzeit ein
 nicht freigegebener Entwurf und entscheidet weder Berechtigung noch Aufbewahrung und Löschung. Bis zu ihrer Freigabe
 ist automatische Kundenlöschung gesperrt; die Kündigung beschränkt sich auf Export, Übergabe und Deaktivierung
-(entschieden 03.12.2026). Selbst nach Freigabe dürfen Object-Lock-Sperren nie verkürzt werden;
-ein Exportbericht muss ausstehende Primärdaten, abgeleitete Daten, Sicherungskopien und deren Fristen nennen.
+(entschieden 03.12.2026). Nach einer zulässigen Löschung werden Bucket-Stände einmalig via `restic rewrite` und
+anschliessendem `prune` mit Offline-Schlüssel aus der Zweitkopie entfernt; Datenbank-Dumps bleiben bis zum Ablauf
+ihrer Aufbewahrungsfrist (bis zu 10 Jahresstände). Diese Aufbewahrung ist je Kunde in Verfahrensbeschreibung und
+Vertrag offenzulegen und im Löschbericht auszuweisen. Selbst nach Freigabe dürfen Object-Lock-Sperren nie verkürzt
+werden; ein Exportbericht muss ausstehende Primärdaten, abgeleitete Daten, Sicherungskopien und deren Fristen nennen.
 
 Die gemeinsame VPS teilt Host-root, Kernel, Containerdaemon und Ressourcen. Ein Root- oder Hostkompromiss kann
 mehrere Kunden treffen. Datenbank-Schemas, Buckets und Keycloak-Realm allein sind keine physische Trennung. Die
@@ -340,8 +360,10 @@ Kündigung brauchen eine fachliche/rechtliche Prüfung vor dem Produktiveinsatz.
   Health und Protokollierung.
 - Monitoring/SFTP: Tests ohne Heimserver; IP-Allowlist wird mit zwei Kunden und kollidierenden/überlappenden
   Quellnetzen geprüft.
-- Spike 10.13 (Benutzergrenze im Object Storage) vor Aufgabe 10.2; Nachweisart der Infra-Kriterien ist ein Infra-Test
-  (Shell/Python) im `<archiv-infrastruktur>`-Repository, nicht JUnit.
+- Spike 10.13 (Benutzergrenze im Object Storage) vor Aufgabe 10.3: Wegwerf-Buckets, beide Richtungen (A→B und B→A),
+  Lesen, Schreiben, Bypass-Verkürzen und -Löschen von GOVERNANCE-Sperren, Policy-Änderung und Bucket-Anlage prüfen;
+  ein unklarer Befund gilt als negativ und führt zu «Projekt je Kunde». Nachweisart der Infra-Kriterien ist ein
+  Infra-Test (Shell/Python) im `<archiv-infrastruktur>`-Repository, nicht JUnit.
 - Produktive Freigabe erst nach Review der offenen Sicherheitsfragen in `requirements.md`, Restore-Protokoll,
   manueller Checkliste und rechtlicher Prüfung von Vertragsende und GeBüV.
 

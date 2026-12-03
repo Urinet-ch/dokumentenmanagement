@@ -14,7 +14,10 @@ Entschieden von Fabian am 03.12.2026 (Zusammenfassung, Einzelheiten in den Krite
 Object-Storage-Projekt je VPS mit eigenem OpenStack-Benutzer und eigenen S3-Zugangsdaten je Kunde, bedingt durch den
 Spike 10.13 (sonst Projekt je Kunde); gemeinsamer Keycloak-Realm wie Spec 03; ein Export, ein age-Sicherungsschlüssel
 und ein restic-Repository je VPS; Obergrenze Kunden je VPS statt harter Ressourcenquote; Kündigung bis Spec 08 nur
-Export, Übergabe und Deaktivierung.
+Export, Übergabe und Deaktivierung. Nach einer durch Spec 08 erlaubten Löschung werden die Bucket-Daten des Kunden
+einmalig per `restic rewrite` und anschliessendem `prune` mit dem Offline-Schlüssel aus der Zweitkopie entfernt;
+Datenbank-Dumps bleiben bis zum Ablauf ihrer Aufbewahrung erhalten (bis zu 10 Jahresstände). Die verbleibende
+Aufbewahrung wird je Kunde in Verfahrensbeschreibung und Vertrag offengelegt.
 
 **Nachweisarten.** «Infra-Test» ist ein Shell- oder Python-Test im Infrastruktur-Repository `<archiv-infrastruktur>`
 (wo nötig mit Docker-in-Docker), kein JUnit-Test; JUnit gilt nur für Backend und SFTP-Dienst im Archiv-Repository.
@@ -118,10 +121,13 @@ damit mehrere Kunden auf einer Plattform verwaltet werden können, ohne andere M
    Nachweis: Infra-Test (Abbruch bei offener Freigabe oder aktiver Sperre) und Dokument.
 4. WENN eine Löschung zulässig und ausgeführt ist, DANN SOLL das Archiv einen prüfbaren Löschbericht über alle
    betroffenen Primär-, Ableitungs- und Sicherungsorte erzeugen; der Bericht SOLL noch vorhandene, gesperrte oder
-   nur nach Ablauf einer Sicherungsfrist löschbare Daten ausdrücklich aufführen. Weil Export, Schlüssel und
-   restic-Repository je VPS alle Kunden enthalten, erreicht eine Kündigung oder Löschung die Zweitkopie erst über das
-   Ausdünnen (gesonderter Schlüssel, Req 5.5) beziehungsweise Spec 08; der Bericht nennt das ausdrücklich. Nachweis: Dokument und manuelle
-   Abnahme [Fabian].
+   nur nach Ablauf einer Sicherungsfrist löschbare Daten ausdrücklich aufführen. Nach einer von Spec 08 erlaubten
+   Löschung SOLL das Archiv die Bucket-Stände des Kunden einmalig mit `restic rewrite` unter Ausschluss des
+   konfigurierten Bucket-Präfixes beziehungsweise Mandantenpfads neu schreiben und danach mit dem Offline-Schlüssel
+   `prune` ausführen. Datenbank-Dumps bleiben bis zum Ablauf ihrer Aufbewahrung in der Zweitkopie und altern gemäss
+   Aufbewahrungsregel aus (bis zu 10 Jahresstände); der Löschbericht nennt diese Restdaten und Fristen. Die
+   Verfahrensbeschreibung und der Vertrag je Kunde SOLLEN offenlegen, dass Sicherungen bis zum Fristablauf verbleiben.
+   Nachweis: Dokument und manuelle Abnahme [Fabian].
 5. Die Zuordnung von Kunde zu Mandanten SOLL unabhängig vom Domainnamen, Dateinamen und Benutzereingaben aus der
    geprüften Konfiguration beziehungsweise dem verifizierten Token stammen. Nachweis: Infra-Test (Konfigurations- und
    Mandantentrennungstest).
@@ -153,11 +159,13 @@ bleiben, auch wenn sie dieselbe VPS nutzen.
    Auswirkung auf andere Kunden SOLLEN explizit dokumentiert sein. Nachweis: Dokument (Bedrohungsmodell und
    Isolationstest).
 5. Das Archiv SOLL den Object Storage je VPS in einem gemeinsamen Public-Cloud-Projekt führen, mit eigenem
-   OpenStack-Benutzer und eigenen S3-Zugangsdaten je Kunde (entschieden 03.12.2026), aber nur, wenn der Spike 10.13
-   mit Wegwerf-Buckets belegt, dass Benutzer A Buckets von Benutzer B weder lesen noch schreiben, keine
-   GOVERNANCE-Sperre mit dem Bypass-Header verkürzen oder löschen und keine Bucket-Policy ändern kann. Belegt der Spike
-   das nicht, gilt der Rückfall «Projekt je Kunde». Hinweis, kein Beweis: Der Probe-Benutzer erhielt am 03.12.2026 auf
-   den Stufe-A-Bucket 403 (`head-bucket`). Nachweis: Spike-Bericht (manuell [Fabian][Infra]).
+   OpenStack-Benutzer und eigenen S3-Zugangsdaten je Kunde (entschieden 03.12.2026), aber nur, wenn Spike 10.13 mit
+   Wegwerf-Buckets beide Richtungen (A→B und B→A) prüft und belegt, dass ein Benutzer die Buckets des anderen weder
+   lesen noch beschreiben, eine GOVERNANCE-Sperre des anderen mit dem Bypass-Header verkürzen oder löschen, dessen
+   Bucket-Policy ändern oder eine Bucket-Anlage auslösen kann, die dessen zugeordneten Bucket beeinträchtigt. Ein
+   unklarer oder nicht belegbarer Befund gilt als negativ; dann gilt der Rückfall «Projekt je Kunde». Hinweis, kein
+   Beweis: Der Probe-Benutzer erhielt am 03.12.2026 auf den Stufe-A-Bucket 403 (`head-bucket`). Nachweis: Spike-Bericht
+   (manuell [Fabian][Infra]).
 6. Das Archiv SOLL einen gemeinsamen Keycloak-Realm wie in Spec 03, Requirement 8.3 verwenden (entschieden
    03.12.2026; Trennung über Mandanten-Claim und Gruppen). Das Risiko, dass ein Rollen- oder Gruppenfehler
    kundenübergreifend wirkt, SOLL im Bedrohungsmodell stehen; Gegenmassnahme sind Tests je Mandant und die
