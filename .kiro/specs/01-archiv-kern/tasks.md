@@ -556,6 +556,7 @@ Arbeitsweise je Aufgabe (Claude Code):
 
 - [ ] 5.7 Verfahrensbeschreibung «Erfassen und Archivieren» [Fabian]
   - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Gegenlesen bleiben offen.
+  - Freigegeben durch Fabian am 03.12.2026 (gültig ab 03.12.2026). Offen: Gegenlesen durch den Treuhänder, Ablage als PDF/A im Archiv; der Haken folgt danach.
   - `docs/verfahrensbeschreibung.md` (≤ 2 Seiten, neu anzulegen): Eingänge, Scan-Regeln (ganze Seite, lesbar, ≥ 300 dpi), Prüfung im Eingangskorb, Sperre, Manifest, Zugriffe (Frist nach Req 10.9, Zweck Nachweis nach GeBüV und Datensicherheit, keine Auswertung des Verhaltens, Einsicht nur Inhaber nach A13; vorgemerkt mit 4.9-E6), Umgang mit Papier (Konzept-Entscheid E5, entschieden 15.11.2026: Papieroriginale werden nach dem Scan nicht vernichtet, sondern aufbewahrt, das Archiv ist eine Kopie; darum keine Vernichtungskontrolle und kein Vernichtungsprotokoll im Verfahren), Notfallablauf für den Treuhänder und Ort der Notfallunterlagen (ohne Zugangsdaten); vom Treuhänder gegenlesen lassen (K3)
   - Die früheren Entwürfe unter `docs/verfahren/erfassen-und-archivieren.md` und `docs/verfahrensbeschreibung-erfassen-archivieren.md` verweisen auf den ungeprüften Entwurf am Zielpfad. Prüfung und Freigabe durch Fabian sowie Gegenlesen durch den Treuhänder bleiben offen; der Haken 5.7 bleibt offen.
   - jede freigegebene Fassung mit «gültig ab» als PDF/A im Archiv ablegen
@@ -586,6 +587,7 @@ Arbeitsweise je Aufgabe (Claude Code):
 
 - [ ] 5.10 Notfallunterlagen [Fabian]
   - Entwurf nachgeführt 02.12.2026 (PR #874); Prüfung, Freigabe und Ausfüllen bleiben offen.
+  - Struktur und Inhalt freigegeben durch Fabian am 03.12.2026. Offen: Platzhalter ausfüllen (u.a. age-Sicherungsschlüssel, restic-Passwort und -Schlüssel vom 03.12.2026), versiegeln, Vollständigkeit mit dem Notfallablauf aus 5.7 prüfen; der Haken folgt danach.
   - versiegelt zusammenstellen: Keycloak-Admin-Zugang, TOTP-Backup-Codes, restic-Schlüssel, privater Sicherungsschlüssel (Export-Verschlüsselung), S3-Zugang des Inhabers (Inhaber-Zugang, 6.10), öffentlicher Manifest-Schlüssel, zweiter SSH-Schlüssel für das Ausdünnen der Zweitkopie auf dem Hostpoint-Webhosting (16.2); Ablage ausserhalb des Systems am Ort aus der Verfahrensbeschreibung, nie im Repository
   - nicht hinein gehört der Probe-Schlüssel: Er ist ersetzbar (neuer Empfänger, danach neuer Vollexport, 16.23)
   - Vollständigkeit einmal mit dem Notfallablauf aus 5.7 prüfen

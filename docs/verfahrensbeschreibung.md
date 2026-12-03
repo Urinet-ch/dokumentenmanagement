@@ -1,7 +1,7 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
-> **Entwurf vom 02.12.2026, ungeprüft und nicht freigegeben.** Prüfung und Freigabe durch Fabian,
-> Gegenlesen durch den Treuhänder und Ablage als PDF/A stehen aus. Gültig ab: `<Datum nach Freigabe>`.
+> **Freigegeben durch Fabian am 03.12.2026** (Fassung vom 02.12.2026). Gegenlesen durch den Treuhänder und
+> Ablage als PDF/A stehen aus. Gültig ab: 03.12.2026.
 > Die beschriebenen Betriebsabläufe sind teilweise noch nicht eingerichtet oder nachgewiesen.
 
 ## Eingang und Prüfung
