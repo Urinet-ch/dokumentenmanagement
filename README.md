@@ -12,6 +12,7 @@ Die Specs folgen dem Kiro-Format; umgesetzt wird mit Claude Code, nicht mit dem 
 - `.kiro/specs/01-archiv-kern/` – Phase 0 und 1
 - `.kiro/specs/02-abgleich-chat/` – Phase 2
 - `.kiro/specs/03-zweiter-mandant/` – Phase 3
+- `.kiro/specs/11-steuerunterlagen/` – Steuerunterlagen je Mandant und Steuerjahr (Entwurf)
 - `docs/umsetzungsplan.md` – Wellen, Crew, Gates, Zeitplan, Risiken
 - [Handbuch für Entwickler von Webseiten](docs/schnittstelle/handbuch.md) – serverseitige Anbindung an die Webseiten-Schnittstelle
 
