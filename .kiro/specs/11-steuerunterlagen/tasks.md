@@ -2,12 +2,13 @@
 
 ## Status und Arbeitsweise
 
-Diese Aufgaben sind ein Vorschlag; sie sind erst nach Freigabe von Spec 11 und Abschluss der
-Entscheide OD-1 bis OD-8 umsetzbar. Der Auftrag vom 03.12.2026 umfasst ausschliesslich
+Diese Aufgaben sind ein Vorschlag; der Merge gibt das Zielbild von Spec 11 und ADR-022 frei,
+die Umsetzung bleibt bis zur Freigabe der Entscheid-Nachträge in Welle 32 gesperrt. Der Auftrag
+vom 03.12.2026 umfasst ausschliesslich
 Bestandsaufnahme und Spec, keine Code-, Datenbank-, Seed-, UI-, Infrastruktur- oder
 Workflow-Änderung.
 
-Wellen folgen auf die Nummern von Spec 09/10 und sind nach den tatsächlichen Abhängigkeiten zu
+Wellen 32–35 schliessen an Spec 01, Welle 31 an und sind nach den tatsächlichen Abhängigkeiten zu
 starten. Pro Aufgabe gilt ein eigener Branch und PR gemäss `CLAUDE.md`. Anforderungen werden als
 `@req-x.y` mit dem Spec-Tag `@spec-11` in `features/steuerunterlagen/` abgedeckt, ausser das
 Requirement nennt einen Dokument- oder manuellen Nachweis. Alle Testdaten sind synthetisch. Keine
@@ -19,21 +20,24 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 32 — Entscheide und Freigabe
 
-- [ ] 32.1 Offene Produktentscheide OD-1 bis OD-7 klären [Fabian]
+- [ ] 32.1 Offene Produktentscheide OD-1 bis OD-7 und OD-9 bis OD-12 klären [Fabian]
   - Privater Mandant, Kantons-/Formularbezug, Startkategorien, Teilbeträge, Treuhänderfreigabe je
-    Jahr, Steuerjahr/MWST-Perioden und PDF-Grenzen festhalten.
+    Jahr einschliesslich Dokumenten und Jahresexport, Steuerjahr/MWST-Perioden, alle
+    Artefaktgrenzen und Ablagen, KI-Nachlauf, sensible Kategorien, Chat-Ablagen und
+    Steuer-Funktionsschalter festhalten.
   - Requirements, Datenmodell und Rollenentscheid in Spec 11 nachführen, ohne Kriterien
     stillschweigend umzudeuten.
-  - _Anforderungen: 1.4, 2.3, 3.4, 6.4, 8.3, 8.5, 9.3, 12.3_
+  - _Anforderungen: 1.4–1.6, 2.6, 3.4, 3.10–3.11, 5.5, 6.4, 7.5, 8.3, 8.5–8.6, 9.3, 12.3_
 
 - [ ] 32.2 Aufbewahrung und Löschung fachlich prüfen [Fabian]
-  - OD-8 mit einer Fachperson prüfen; Umgang mit Markierungshistorie, Mappe und Sicherungen in
+  - OD-8 mit einer Fachperson prüfen; Umgang mit Markierungshistorie, CSV/XLSX, Mappe und Sicherungen in
     Spec 08 nachführen, falls dafür ein Entscheid vorliegt.
   - _Anforderungen: 11.1–11.3_
 
-- [ ] 32.3 Spec- und ADR-Freigabe [Fabian]
-  - Requirements, Design, Aufgaben und ADR-022 als Zielbild freigeben; die Spezifikation bleibt
-    ausdrücklich keine Steuerberatung oder Rechtsauskunft.
+- [ ] 32.3 Entscheid-Nachträge freigeben [Fabian]
+  - Die Nachträge aus 32.1 und 32.2 sowie erforderliche Folgeänderungen an Specs und ADR-022
+    per Merge freigeben; das Zielbild ist bereits durch den Merge von Spec 11 freigegeben.
+    Die Spezifikation bleibt ausdrücklich keine Steuerberatung oder Rechtsauskunft.
   - _Anforderungen: 1.1–1.4, 12.1–12.3_
   - _Abhängig von: 32.1, 32.2_
 
@@ -41,28 +45,31 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 - [ ] 33.1 Steuerkategorien in die Konfigurationsmechanik integrieren [Backend] [Frontend]
   - Spec 05 versioniertes Abbild, JSON-Schema, Validierung, Mandantenkonfiguration,
-    Konfigurationshistorie und Pflege in der App erweitern; Kategorienamen und optionale
+    Konfigurationshistorie und Pflege in der App erweitern; Kategorienamen und gegebenenfalls
     Formularabbildung nur aus dem jeweiligen Mandantenstand lesen.
-  - _Anforderungen: 1.1–1.4, 9.1_
+  - _Anforderungen: 1.1–1.6, 9.1_
   - _Abhängig von: 32.3_
 
 - [ ] 33.2 Markierungen, Append-only-Historie und REST-Vertrag [Backend]
   - Mandantenschema, aktuelle Markierungsversion, Statuswechsel, Betragspräzision,
     Optimistic Locking, Fehlerantworten und Audit implementieren; keine Änderungen an bestehenden
     Changesets.
-  - _Anforderungen: 3.1–3.7, 10.1–10.3, 11.1–11.3_
+  - Nachträgliches manuelles Markieren archivierter Dokumente und gemeinsame Statusmenge
+    umsetzen.
+  - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
 - [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
   - Bestehende Rechtematrix aus Spec 01 und Vertraulichkeit vor Listen, Summen, Quellen,
     Exporten und Downloads anwenden; Jahresfreigabe nur gemäss Entscheid 32.1.
-  - _Anforderungen: 8.1–8.5, 9.1–9.2_
+  - _Anforderungen: 8.1–8.6, 9.1–9.3_
   - _Abhängig von: 33.2_
 
 - [ ] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
-    Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen.
-  - _Anforderungen: 2.1–2.5, 3.2–3.4_
+    Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen; KI-Nachlauf
+    nur falls und soweit OD-9 dies erlaubt.
+  - _Anforderungen: 2.1–2.6, 3.2–3.4_
   - _Abhängig von: 33.1, 33.2_
 
 ## Welle 34 — Übersicht, Export und Chat
@@ -75,8 +82,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 - [ ] 34.2 CSV- und XLSX-Export [Backend] [QA]
   - Export mit identischem Sicht- und Summenvertrag zur Übersicht, Schutz gegen
-    Tabellenformeln und Protokolleintrag.
-  - _Anforderungen: 5.1–5.4_
+    Tabellenformeln und Protokolleintrag; Ablage, Ablauf, Löschung und Benachrichtigung
+    nach OD-7/OD-8.
+  - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
 - [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
@@ -88,8 +96,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 - [ ] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
   - Festes Werkzeug mit gebundenen SQL-Abfragen, Quellenlinks, Berechtigungsprüfung,
-    Injection-Schutz und explizitem Leer-Ergebnis; keine freie Text-zu-SQL-Umsetzung.
-  - _Anforderungen: 7.1–7.4_
+    Injection-Schutz, Schutz der Chat-Ablagen nach OD-11 und explizitem Leer-Ergebnis;
+    keine freie Text-zu-SQL-Umsetzung.
+  - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 34.1_
 
 ## Welle 35 — Integration, Dokumentation und Gate
@@ -98,7 +107,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, eine widerrufene Jahresfreigabe (sofern beschlossen) und unzulässige
     Summen/Downloads prüfen.
-  - _Anforderungen: 8.1–8.5, 9.1–9.3, 10.1–10.3_
+  - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_
   - _Abhängig von: 34.2, 34.3, 34.4_
 
 - [ ] 35.2 Benutzeranleitung, Hilfe und Einführung nachführen [Frontend] [QA]
@@ -110,5 +119,5 @@ Agentenzugriff auf Server, Secrets oder VPS.
 - [ ] 35.3 Abnahme und Freigabe des Steuerbereichs [Fabian] [QA]
   - Nur synthetische Tests; Gate-Bericht mit Summen, Quellen, Mandantentrennung,
     Rollenprüfung und vollständiger Mappe. Keine echten Steuerdaten in CI.
-  - _Anforderungen: 4.1–4.4, 5.1–5.4, 6.1–6.5, 7.1–7.4, 12.1–12.3_
+  - _Anforderungen: 4.1–4.4, 5.1–5.5, 6.1–6.5, 7.1–7.5, 12.1–12.3_
   - _Abhängig von: 35.1, 35.2_

@@ -1,6 +1,7 @@
 # ADR-022: Steuerunterlagen je Mandant und Steuerjahr
 
-**Status:** Vorgeschlagen – Freigabe per Merge von Spec 11; offene Entscheide gemäss
+**Status:** Vorgeschlagen – der Merge von Spec 11 gibt das Zielbild frei; die Umsetzung bleibt
+bis zum Abschluss der Entscheid-Nachträge in Welle 32 gesperrt. Offene Entscheide gemäss
 `.kiro/specs/11-steuerunterlagen/design.md`.
 
 **Datum:** 03.12.2026
@@ -25,17 +26,18 @@ Steuermarkierungshistorie. Die Bestandsaufnahme ist in Spec 11, `design.md`, dok
    MWST). Beide nutzen dasselbe Grundkonzept, jedoch getrennt je Mandant und Steuerjahr.
 2. KI darf Steuerjahr und Kategorien vorschlagen. Ein Mensch bestätigt im Eingangskorb; bestätigte
    Markierungen bleiben nachträglich änderbar.
-3. Ein Dokument kann mehrere Steuerpositionen enthalten. Die Steuerübersicht und Summen beruhen
-   auf bestätigten Markierungsbeträgen, nicht auf einem pauschal wiederholten Dokumentbetrag.
 4. Ergebnisse umfassen Übersicht mit Datum, Partner, Betrag und Summen, CSV/XLSX, PDF-Mappe mit
    Inhaltsverzeichnis und Chat mit Quellenangabe.
 5. `treuhaender` erhält nur lesenden Zugriff auf bestätigte Steuerunterlagen eines Jahres; die
    vorhandene Vertraulichkeit und Dokumentberechtigungen bleiben massgeblich.
-6. Kanton und konkrete Formularziffern (z. B. eTax) werden nicht angenommen. Eine optionale
-   Abbildung von Kategorie zu Formularziffer kann mandantenspezifisch konfiguriert werden.
 
 ## Vorgeschlagene Leitlinien
 
+- Ein Dokument kann mehrere Steuerpositionen enthalten. Übersicht und Summen beruhen auf
+  bestätigten Markierungsbeträgen, nicht auf einem pauschal wiederholten Dokumentbetrag.
+- Kanton und konkrete Formularziffern (z. B. eTax) werden nicht angenommen. Eine optionale
+  mandantenspezifische Formularabbildung ist ein Vorschlag; ob und wie sie angeboten wird,
+  bleibt OD-2.
 - Kategorienkatalog für private und betriebliche Bereiche ist ein Vorschlag und wird je Mandant
   durch die versionierte Konfiguration nach Spec 05 gepflegt.
 - KI-Vorschläge werden nie automatisch bestätigt. Dokumenttexte bleiben nicht vertrauenswürdige
@@ -60,15 +62,22 @@ der Umsetzung:
 3. **Kategorien:** den vorgeschlagenen privaten und Firmenkatalog bestätigen oder ändern.
 4. **Teilbeträge:** manuelle Teilbeträge und Korrekturen zulassen? Falls ja, welche Begründung und
    Aufteilung ist Pflicht?
-5. **Treuhänderzugriff:** Steuerjahr standardmässig gesperrt und je Jahr durch Inhaber
-   freigegeben, oder bestätigte Steuerunterlagen automatisch lesbar? Rechte übriger Rollen
-   festlegen.
+5. **Treuhänderzugriff:** Jahresfreigabe oder automatisch lesbar? Im Privatmandanten auch
+   bestehende Rechte für Dokumente und Jahresexport einbeziehen; Rechte übriger Rollen festlegen.
 6. **Jahr/Perioden:** Kalenderjahr oder Geschäftsjahr, insbesondere für MWST Perioden kleiner als
    ein Jahr?
-7. **PDF-Mappe:** Maximalzahl Dokumente, Seiten, Eingabe- und Ausgabebytes, Verhalten bei
-   Überschreitung und Ablauf der fertigen Mappe.
-8. **Aufbewahrung/Löschung:** rechtliche Einordnung und Behandlung von Historie, Mappe und
-   Sicherungskopien in der nicht freigegebenen Spec 08 festlegen.
+7. **Steuer-Artefakte:** CSV/XLSX/Mappe: Ablage oder Streaming, Ablauf, Löschung, Sicherung,
+   Downloadfrist und Benachrichtigung; für die Mappe zusätzlich Grenzen und Überschreitung.
+8. **Aufbewahrung/Löschung:** rechtliche Einordnung und Behandlung von Historie, allen
+   Steuer-Artefakten und Sicherungskopien in Abstimmung mit Spec 08 festlegen.
+9. **KI-Nachlauf:** ja/nein, Umfang des archivierten Bestands einschliesslich Import 2026,
+   Verbrauch, Kosten und Budgetbezug zu Spec 01.
+10. **Sensible Kategorien:** Mindest-Vertraulichkeit, private Kategorien im Firmenmandanten
+    und Sichtbarkeit von Kategorie und Betrag für Dokumentleser.
+11. **Chat-Ablagen:** Schutz, Zugriff und Fristen für Verlauf, Bewertungsexport und
+    Wissensbasis-Vorschlag; Folgeänderungen an Spec 02 und 04.
+12. **Funktionsschalter:** Aktivierung der Steuerfunktion je Mandant und Verhältnis zu
+    `finanzVerfuegbar()`.
 
 ## Betrachtete Alternativen
 
@@ -89,7 +98,7 @@ der Umsetzung:
 ## Folgen
 
 - Neue mandantenspezifische Konfiguration und ein Markierungs-/Historienmodell werden nötig.
-- Spec 01, 02, 05 und 08 benötigen bei Umsetzung die in Spec 11, `design.md`,
+- Spec 01, 02, 04, 05 und 08 benötigen bei Umsetzung die in Spec 11, `design.md`,
   «Folgeänderungen bei Freigabe» beschriebenen Ergänzungen.
 - Proben, Akzeptanztests und CI bleiben synthetisch; echte Steuerdaten sind nicht im Repository.
 - Vor der Umsetzung müssen die offenen Entscheide und die rechtliche Aufbewahrungsbehandlung

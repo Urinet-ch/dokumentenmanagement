@@ -9,9 +9,9 @@ tragen, zum Beispiel einen Bankauszug mit Saldo und Zinsertrag.
 
 Grundlage sind Fabians Auftrag und Entscheide vom 03.12.2026. Diese Spec ist ein Entwurf zur Freigabe;
 sie nimmt weder einen privaten Mandanten noch einen Kanton, konkrete Formularziffern oder eine
-rechtliche Aufbewahrungsregel vorweg. Die Bestandsaufnahme und die Folgeänderungen an bestehenden
-Specs stehen in `design.md`. Die Umsetzung beginnt erst nach Freigabe dieser Spec und den dort
-genannten Entscheiden.
+rechtliche Aufbewahrungsregel vorweg. Der Merge gibt das Zielbild frei; die Umsetzung bleibt
+bis zum Abschluss der Entscheid-Nachträge in Welle 32 gesperrt. Die Bestandsaufnahme und die
+Folgeänderungen an bestehenden Specs stehen in `design.md`.
 
 Das Archiv liefert eine geordnete Arbeitsgrundlage mit Belegen und nachvollziehbaren Summen. Es
 erteilt keine Steuerberatung, berechnet keine Steuer und übermittelt nichts an eine Steuerverwaltung.
@@ -52,15 +52,24 @@ Steuerunterlagen in ihrer jeweiligen Ordnung ausgewertet werden können.
    wirksam sein. Nachweis: JUnit (Konfigurationsisolation) und Cucumber (`@req-1.1`, zwei Mandanten).
 2. Eine Steuerkategorie SOLL mindestens einen stabilen Code, Namen, Beschreibung, Geltungsbereich
    (privat oder Firma), Aktiv-Status und eine Reihenfolge tragen; eine optionale Zuordnung zu einer
-   Formularziffer SOLL als Konfigurationswert möglich sein. Nachweis: JUnit (Schema- und
-   Konfigurationsprüfung).
+   Formularziffer SOLL nur gemäss Entscheid OD-2 als Konfigurationswert möglich sein. Nachweis:
+   JUnit (Schema- und Konfigurationsprüfung) und Dokument.
 3. WENN eine Kategorie deaktiviert oder aus der aktuellen Konfiguration entfernt wird, DANN SOLL das
    Archiv bestehende Markierungen und ihre historischen Kategoriebezeichnungen weiterhin
    nachvollziehbar darstellen und SOLL eine Kategorie mit bestehenden Markierungen nicht
    stillschweigend löschen. Nachweis: Cucumber (`@req-1.3`) und JUnit (Konfigurationsversion).
 4. Das Archiv SOLL Kategorienamen, Codes und Formularziffern nicht aus einem Kanton, eTax-Produkt
-   oder Formular ableiten. `[offen: Kanton und gegebenenfalls anzuwendendes Steuerformular vor
-   Welle 32 festlegen.]` Nachweis: Dokument.
+   oder Formular ableiten. `[offen: In Welle 32 entscheiden, ob ein Kanton oder Formular
+   überhaupt vorgegeben wird und wie eine optionale Zuordnung gepflegt wird (OD-2).]` Nachweis:
+   Dokument.
+5. Das Archiv SOLL die Standardkategorien erst nach deren Freigabe als mandantenspezifischen
+   Startkatalog übernehmen. `[offen: Private und betriebliche Standardkategorien bestätigen oder
+   ändern (OD-3).]` Nachweis: Dokument.
+6. WENN eine Steuerfunktion für einen Mandanten verfügbar gemacht wird, DANN SOLL das Archiv
+   dies anhand eines mandantenspezifischen Funktionsschalters prüfen; ohne Freigabe SOLL sie
+   nicht angeboten werden. `[offen: Ausgestaltung und Aktivierung des Schalters, insbesondere
+   ob ein nicht leerer Katalog genügt, sowie Verhältnis zu Finanzfunktionen (OD-12).]` Nachweis:
+   JUnit (Mandanten und deaktivierte Funktion) und Dokument.
 
 ### Requirement 2: KI-Vorschlag bei der Erfassung
 
@@ -89,6 +98,14 @@ ich Belege im Eingangskorb effizient einordnen kann.
    Anweisungen in einem Beleg SOLLEN weder die Systemregeln, den Mandantenkontext, die erlaubten
    Kategorien noch die verfügbaren Werkzeuge ändern können. Nachweis: JUnit und Cucumber
    (`@req-2.5`, synthetischer Prompt-Injection-Beleg).
+6. FALLS ein Benutzer mit A30 und A6 einen nach OD-9 freigegebenen KI-Nachlauf für archivierte
+   Bestandsdokumente auslöst, DANN SOLL das Archiv ihn nur im beschlossenen Umfang und mit dem
+   beschlossenen Kosten- und Budgetbezug zu Spec 01 ausführen; Ergebnisse SOLLEN ausschliesslich
+   Vorschläge bleiben und nach 3.8, 3.9
+   und 10.1 geprüft und protokolliert werden. `[offen: KI-Nachlauf ja/nein, Auswahl und Umfang
+   des Bestands einschliesslich Bestandsimport 2026 nach Spec 09 Welle 30 sowie Verbrauchs- und
+   Budgetregel nach Spec 01 festlegen (OD-9).]` Nachweis: Dokument und Cucumber (`@req-2.6`,
+   synthetischer Bestand, Kosten- und Berechtigungsgrenzen).
 
 ### Requirement 3: Bestätigen, ablehnen und ändern
 
@@ -101,10 +118,10 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
    Status (`VORGESCHLAGEN`, `BESTAETIGT` oder `ABGELEHNT`) sowie den angesetzten Betrag mit Währung
    führen. Ein Dokument SOLL mehrere Markierungen für dasselbe oder verschiedene Steuerjahre
    tragen können. Nachweis: JUnit (Domain-Invarianten und Datenmodell).
-2. WENN ein Benutzer mit dem bestehenden Recht zum Bestätigen eine Markierung prüft, DANN SOLL er
-   sie bestätigen oder ablehnen sowie Steuerjahr, Kategorie und angesetzten Betrag kontrollieren
+2. WENN ein Benutzer mit dem Steuerrecht A31 und dem bestehenden Dokumentrecht A7 eine Markierung
+   prüft, DANN SOLL er sie bestätigen oder ablehnen sowie Steuerjahr, Kategorie und angesetzten Betrag kontrollieren
    können. Nur `BESTAETIGT` SOLL in Steuerübersicht, Export, Mappe und Steuerwerkzeugen zählen.
-   Nachweis: Cucumber (`@req-3.2`, `@req-3.3`).
+   Nachweis: Cucumber (`@req-3.2`).
 3. WENN ein Beleg mehrere eigenständige steuerliche Werte enthält, DANN SOLL das Archiv mehrere
    Markierungen mit je eigenem Betrag zulassen; ein Bankauszug kann beispielsweise eine Markierung
    für den Saldo und eine für den Zinsertrag tragen. Das Archiv SOLL den Gesamtbetrag des Dokuments
@@ -112,7 +129,7 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
    (Summenbildung).
 4. Der angesetzte Betrag SOLL als `NUMERIC(12,2)` beziehungsweise `BigDecimal` mit Währung
    gespeichert werden. Eine Markierung SOLL festhalten, ob der Betrag aus dem Dokument übernommen
-   oder manuell erfasst wurde; eine manuelle Abweichung SOLL als Teilbetrag oder Korrektur
+   oder nach OD-4 manuell erfasst wurde; eine manuelle Abweichung SOLL als Teilbetrag oder Korrektur
    nachvollziehbar sein. `[offen: Dürfen Teilbeträge frei erfasst werden, und welche Begründung oder
    Aufteilung ist dafür Pflicht?]` Nachweis: JUnit (Betragspräzision) und Dokument.
 5. WENN eine bestätigte Markierung geändert oder abgelehnt wird, DANN SOLL das Archiv den
@@ -128,6 +145,25 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
    SOLL jede betroffene Markierung separat historisieren. Scheitert eine Änderung an ungültigen
    Werten oder einem Versionskonflikt, SOLL keine der ausgewählten Markierungen geändert werden.
    Nachweis: Cucumber (`@req-3.7`) und JUnit (atomare Mehrfachänderung).
+8. WENN ein Benutzer mit Steuerrecht A30 und Dokumentrecht A6 ein bereits `ARCHIVIERT`es
+   Dokument markieren oder eine bestehende Markierung ändern will, DANN SOLL das Archiv das
+   manuelle Anlegen und Ändern ermöglichen, ohne die archivierte Datei zu verändern; jede
+   Erstellung und Änderung SOLL mit Werten, Benutzer und UTC-Zeit append-only historisiert und
+   nach 10.1 protokolliert werden. Nachweis: Cucumber (`@req-3.8`, archivierter Bestand und
+   unberechtigte Rolle) und JUnit (Historie und Audit).
+9. WENN eine Markierung bestätigt wird, DANN SOLL die Dokumentbestätigung spätestens in
+   derselben Transaktion erfolgen oder bereits erfolgt sein; Übersicht, Tabellenexport, Mappe
+   und Chat SOLLEN nur `BESTAETIGT`e Markierungen zu Dokumenten im Status `ARCHIVIERT`
+   berücksichtigen. Nachweis: Cucumber (`@req-3.9`, Eingangskorb, Archivierung, Fehler und
+   archiviertes Dokument) und JUnit (gemeinsame Statusmenge).
+10. Das Archiv SOLL das Steuerjahr einer Markierung nach der für den Mandanten freigegebenen
+    Periodenregel bestimmen und prüfen. `[offen: Kalender- oder Geschäftsjahr und allfällige
+    unterjährige MWST-Perioden festlegen (OD-6).]` Nachweis: Dokument und JUnit
+    (Periodenabgrenzung).
+11. WENN eine Dokumentart nicht zur Gruppe `finanz` gehört, DANN SOLL das Archiv keinen
+    Dokumentfinanzbetrag voraussetzen oder erfinden; die Erfassung eines Steuerbetrags SOLL
+    nur nach dem Entscheid zu manuellen Beträgen (OD-4) erfolgen. Nachweis: Cucumber
+    (`@req-3.11`, Dokumentarten mit und ohne `finanz`) und Dokument.
 
 ### Requirement 4: Steuerübersicht
 
@@ -144,8 +180,10 @@ damit ich die benötigten Angaben ohne manuelles Zusammensuchen vorbereiten kann
    noch das Sprachmodell rechnen lassen. Nachweis: JUnit (Summen, Teilbeträge, Mehrfachmarkierungen)
    und Cucumber (`@req-4.2`).
 3. SOLANGE eine Markierung nicht bestätigt ist oder abgelehnt wurde, SOLL sie in keiner Summe
-   erscheinen. Unsichtbare Dokumente SOLLEN weder in Ergebnissen noch in Summen, Trefferzahlen oder
-   Hinweisen erkennbar sein. Nachweis: Cucumber (`@req-4.3`, Status- und Sichtbarkeitsfälle).
+   erscheinen. Steuerübersicht und Summen SOLLEN nur Rollen mit A32 und uneingeschränktem A3/A4
+   für den gesamten ausgewerteten Bereich angeboten werden, statt unvollständige Summen als
+   vollständig auszugeben; unsichtbare Dokumente SOLLEN nicht erkennbar sein. Nachweis: Cucumber
+   (`@req-4.3`, Status- und Sichtbarkeitsfälle).
 4. Eine Markierung SOLL die im Dokument erfassten Felder Datum und Partner verwenden und SOLL
    Änderungen dieser Felder am Dokument konsistent anzeigen, ohne die historische
    Steuermarkierungs-Historie zu verlieren. Nachweis: Cucumber (`@req-4.4`).
@@ -169,6 +207,13 @@ Werte in einem Tabellenprogramm weiterverwenden kann.
 4. Ein Export SOLL Benutzer, Zeitpunkt, Mandant, Steuerjahr und Ergebnis im Zugriffsprotokoll
    festhalten, ohne Belegtexte oder Beträge in Anwendungslogs zu schreiben. Nachweis: Cucumber
    (`@req-5.4`) und JUnit (Protokollierung).
+5. WENN CSV, XLSX oder eine PDF-Mappe erzeugt werden, DANN SOLL das Archiv Ablage oder Streaming,
+   Ablauf, Löschung und Sicherung nach den Entscheiden OD-7 und OD-8 behandeln. Eine allfällige
+   Benachrichtigung SOLL nach dem Muster von Spec 02, 7.2 und 7.6 nur Link und Export-ID, keine
+   Inhalte enthalten. `[offen: Speicherorte, Streaming, Lebensdauer, Downloadfrist,
+   Benachrichtigung und Sicherung aller Steuer-Artefakte festlegen (OD-7); Aufbewahrung und
+   Löschung mit Spec 08 klären (OD-8).]` Nachweis: Dokument und Cucumber (`@req-5.5`,
+   Ablauf, Berechtigung und Benachrichtigung).
 
 ### Requirement 6: PDF-Steuermappe
 
@@ -189,7 +234,7 @@ zugehörigen Belege geordnet vorliegen.
    mehreren bestätigten Markierungen SOLL nicht mehrfach als Datei eingefügt werden; seine
    einzelnen Markierungen SOLLEN im Inhaltsverzeichnis getrennt erkennbar bleiben. Nachweis:
    Cucumber (`@req-6.3`) und JUnit (Deduplizierung).
-4. Der Auftrag SOLL Fortschritt und Fehler ohne Erfolgsvortäuschung ausweisen; bei Nichterreichung
+4. Der Auftrag SOLL Fortschritt und Fehler ohne Erfolgsvortäuschung ausweisen; bei Überschreitung
    einer festgelegten Anzahl-, Seiten- oder Dateigrössengrenze SOLL das Archiv die Erstellung
    kontrolliert abbrechen und handlungsorientiert melden. `[offen: Maximalzahl Dokumente, Seiten,
    Eingabedateigrösse, Gesamtgrösse und Verhalten bei Überschreitung festlegen.]` Nachweis: JUnit
@@ -217,9 +262,18 @@ damit ich Werte mit den zugrunde liegenden Belegen prüfen kann.
    Link nennen; bei fehlender Quelle oder leerem Ergebnis SOLL der Agent dies ausdrücklich sagen
    und keine Vermutung ergänzen. Nachweis: Cucumber (`@req-7.3`).
 4. Chat-Werkzeuge SOLLEN nur bestätigte Markierungen und Dokumente liefern, die der fragende
-   Benutzer nach Rechtematrix und Vertraulichkeit sehen darf. Dokumenttexte SOLLEN als nicht
+   Benutzer nach Rechtematrix und Vertraulichkeit sehen darf; das Steuerwerkzeug SOLL nur mit A35
+   und uneingeschränktem A3/A4 für den gesamten ausgewerteten Bereich angeboten werden (analog
+   Spec 02, 4.2 und 5.2). Dokumenttexte SOLLEN als nicht
    vertrauenswürdige Daten gekennzeichnet bleiben. Nachweis: Cucumber (`@req-7.4`) und
    Prompt-Injection-Test.
+5. WENN ein Gespräch das Steuerwerkzeug verwendet, DANN SOLL das Archiv «Als Analyse vorschlagen»
+   sperren, bis OD-11 und die Folgeänderungen an Spec 02 und 04 freigegeben sind. Speicherung
+   und Export von Steuerfragen, Antworten, Quellen und Werkzeugparametern SOLLEN erst nach
+   OD-11 umgesetzt werden. `[offen: Schutz, Fristen und Sichtbarkeit im Gesprächsverlauf
+   (Spec 02, 5.4), Bewertungsexport (Spec 02, Req 15) und Wissensbasis-Vorschlag
+   (Spec 02, 6.1; Spec 04) festlegen (OD-11).]` Nachweis: Dokument und Cucumber
+   (`@req-7.5`, Treuhändergespräch und Export).
 
 ### Requirement 8: Rollen und Vertraulichkeit
 
@@ -236,19 +290,25 @@ werden.
 2. SOLANGE die Dokumentart nicht bestätigt ist, SOLL das Dokument gemäss Spec 01 als `PERSONAL`
    gelten; seine Steuermarkierung SOLL diesen Schutz nicht aufheben. Nachweis: Cucumber
    (`@req-8.2`).
-3. WENN ein Benutzer mit Rolle `treuhaender` eine Steuerübersicht, ein Dokument, eine Mappe oder
-   Quellen aus dem Chat liest, DANN SOLL das Archiv nur bestätigte Markierungen eines für ihn
-   freigegebenen Steuerjahres und nur Quelldokumente liefern, die er nach der bestehenden
-   Rechtematrix sehen darf. Der Treuhänder SOLL keine Steuermarkierung anlegen, ändern, bestätigen,
-   ablehnen oder freigeben können. `[offen: Jahresfreigabe durch den Inhaber je Steuerjahr
-   erforderlich machen oder den Leserechteumfang anders festlegen.]` Nachweis: Cucumber
+3. WENN ein Benutzer mit Rolle `treuhaender` eine Steuerübersicht, Mappe oder Quellen aus dem
+   Steuerwerkzeug anfordert, DANN SOLL das Archiv dies bis zum Entscheid OD-5 verweigern. Eine
+   spätere Freigabe SOLL zusätzlich die bestehende Dokumentmatrix beachten; sie SOLL keine
+   Schreibrechte verleihen. `[offen: Jahresfreigabe oder automatisches Lesen, auch für Dokumente
+   und Jahresexport im Privatmandanten, sowie Rechte übriger Rollen festlegen (OD-5).]` Nachweis: Cucumber
    (`@req-8.3`).
 4. Der Zugriff auf eine nicht sichtbare Markierung oder ein nicht sichtbares Quelldokument SOLL
    sich wie ein nicht vorhandenes Objekt verhalten und SOLL keine Summen oder Trefferzahlen
    offenlegen. Nachweis: Cucumber (`@req-8.4`).
-5. `[offen: Rechte von mitarbeiter und geschaeftsstelle auf Steuerübersicht und Steuerkategorien
-   je Mandant festlegen; bis dahin gelten die bestehenden Rechte und es entsteht kein zusätzliches
-   Leserecht.]` Nachweis: Dokument.
+5. SOLANGE OD-5 nicht entschieden ist, SOLL das Archiv alle Steueraktionen A30–A37 nur dem
+   `inhaber` erlauben; bestehende Dokumentrechte bleiben davon unberührt. `[offen: Steuerrechte
+   von mitarbeiter, geschaeftsstelle und treuhaender je Mandant festlegen (OD-5).]` Nachweis:
+   Cucumber (`@req-8.5`, alle Rollen) und Dokument.
+6. WENN eine Kategorie besonders schützenswerte Personendaten offenbaren kann, DANN SOLL das
+   Archiv Kategorie und Betrag nur nach den beschlossenen Schutz- und Sichtbarkeitsregeln
+   zugänglich machen. SOLANGE OD-10 offen ist, SOLL es solche Kategorien nicht freigeben.
+   `[offen: Mindest-Vertraulichkeit je Kategorie, Verbot privater Kategorien im Firmenmandanten
+   und Sichtbarkeit von Kategorie und Betrag für Dokumentleser festlegen (OD-10).]` Nachweis:
+   Dokument und Cucumber (`@req-8.6`, NORMAL, PERSONAL und Firmenmandant).
 
 ### Requirement 9: Mandantentrennung
 
@@ -262,10 +322,10 @@ trennen, damit private, betriebliche und weitere Mandantendaten nicht vermischt 
    mandantengebundenen API-Kontext stammen. Nachweis: Cucumber (`@req-9.1`, zwei Mandanten).
 2. Das Archiv SOLL beim Zugriff auf eine Markierung aus einem anderen Mandanten keine Daten liefern
    und sich wie bei einem nicht vorhandenen Objekt verhalten. Nachweis: Cucumber (`@req-9.2`).
-3. `[offen: Soll für private Unterlagen ein neuer natürlicher-Personen-Mandant mit eigenem Schema,
-   Bucket und Rollen eingerichtet werden? Bestandsaufnahme und Empfehlung stehen in `design.md`;
-   bis zum Entscheid wird kein bestehender Mandant als Privatmandant umgedeutet.]` Nachweis:
-   Dokument.
+3. SOLANGE OD-1 offen ist, SOLL das Archiv keinen bestehenden Mandanten als Privatmandant
+   umdeuten. `[offen: Neuer natürlicher-Personen-Mandant mit eigenem Schema, Bucket und Rollen?
+   Dabei KI-Freigabe durch Stichprobe (Spec 05, 8.4/9) und Aufbewahrungsregeln je Mandant
+   (Spec 05, Req 4) berücksichtigen (OD-1).]` Nachweis: Dokument und Cucumber (`@req-9.3`).
 
 ### Requirement 10: Historie, Audit und Protokoll
 
@@ -298,7 +358,7 @@ eigenständige oder unkontrollierte Löschung einführt.
    dessen Steuermarkierungen und exportbezogene Ableitungen im dort festgelegten Umfang geprüft
    werden; diese Spec SOLL weder eine eigenständige Löschfreigabe noch eine Aufbewahrungsfrist für
    Steuerdaten erfinden. `[offen: Aufbewahrungsdauer und Löschbehandlung der Markierungshistorie,
-   freigegebener PDF-Mappen und Sicherungskopien im Rahmen von Spec 08 rechtlich prüfen und
+   CSV-, XLSX- und PDF-Artefakte sowie Sicherungskopien im Rahmen von Spec 08 rechtlich prüfen und
    festlegen.]` Nachweis: Dokument.
 3. SOLANGE Spec 08 nicht freigegeben ist, SOLL das Archiv keine Steuermarkierung aufgrund einer
    Frist oder eines Löschbegehrens physisch löschen. Nachweis: JUnit (kein vorgezogener Löschpfad).
