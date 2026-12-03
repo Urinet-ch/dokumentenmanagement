@@ -38,7 +38,7 @@ def modell():
         "traefik.enable": "true",
         "traefik.docker.network": "web-archiv",
         "traefik.tcp.routers.archiv-sftp.entrypoints": "sftp",
-        "traefik.tcp.routers.archiv-sftp.rule": "HostSNI('*')",
+        "traefik.tcp.routers.archiv-sftp.rule": "HostSNI(`*`)",
         "traefik.tcp.routers.archiv-sftp.service": "archiv-sftp",
         "traefik.tcp.routers.archiv-sftp.middlewares": "archiv-sftp-allow",
         "traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange":
@@ -85,6 +85,20 @@ def probemodell():
 class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
+
+    def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
+        for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):
+            for protokoll in ("http", "tcp"):
+                with self.subTest(pruefe=pruefe.__name__, protokoll=protokoll):
+                    fall = copy.deepcopy(daten)
+                    fall["services"]["api"]["labels"] = [
+                        f"traefik.{protokoll}.routers.test.rule=Host('falsch')",
+                    ]
+                    self.assertIn("TRAEFIK_REGEL_ANFUEHRUNG", {b["code"] for b in pruefe(fall)})
+                    fall["services"]["api"]["labels"][0] = (
+                        f'traefik.{protokoll}.routers.test.rule=Host("doppelt") && Path(`apostroph\'s`)'
+                    )
+                    self.assertNotIn("TRAEFIK_REGEL_ANFUEHRUNG", {b["code"] for b in pruefe(fall)})
 
     def test_auth_router_darf_nicht_middleware_der_api_nutzen(self):
         daten = modell()
@@ -157,6 +171,11 @@ class ComposePruefungTest(unittest.TestCase):
                 daten = modell()
                 daten["services"]["sftp"]["labels"].pop(key)
                 self.assertTrue(pruefung.pruefe_compose(daten))
+        daten = modell()
+        daten["services"]["sftp"]["labels"]["traefik.tcp.routers.archiv-sftp.rule"] = "HostSNI('*')"
+        codes = {b["code"] for b in pruefung.pruefe_compose(daten)}
+        self.assertIn("SFTP_ROUTER", codes)
+        self.assertIn("TRAEFIK_REGEL_ANFUEHRUNG", codes)
         for wert in ("", "${ARCHIV_SFTP_ALLOWED_CIDRS:-}", "192.0.2.0/24"):
             daten = modell()
             daten["services"]["sftp"]["labels"][
