@@ -1,0 +1,29 @@
+# Restore-Probe: Diagnose
+
+Dieses Runbook ergänzt die [Wiederherstellungsanleitung](../wiederherstellung.md). Es behandelt Fehlerbilder aus den
+ersten echten Läufen; für den vollständigen Restore-Ablauf gilt weiterhin die Wiederherstellungsanleitung.
+
+## Ablauf der Probe
+
+1. Das Lauf-Manifest des jüngsten vollständigen Sicherungslaufs auswählen und seine Prüfsummen im Register abgleichen.
+2. Alle benötigten Chiffrate aus der Zweitkopie holen und einzeln beim Probe-Gate mit ihrer SHA-256 registrieren.
+3. Die Probe erst starten, wenn das Gate alle erwarteten Artefakte angenommen hat.
+4. Datenbanken, Realm und Bucket wiederherstellen, Sperren prüfen und die Anmeldung testen.
+5. Den Prüflauf ausführen; Ergebnis und Alarm enthalten nur IDs und Zähler.
+
+## Fehlerbilder
+
+| Fehlerbild | Ort | Befehl oder Filter | Bekannte Ursache und Verweis |
+| --- | --- | --- | --- |
+| «SHA-256 steht nicht im Sicherungsregister» | Workflow-Log mit `Probe-Gate:`; Journal des Hash-Schreibers und Sicherungsregister | `sudo journalctl -u archiv-probe-hash-schreiber.service` und `sudo wc -l /srv/etc/archiv-probe-spiegel/hashes` | Der Hash-Schreiber las den Inhalt von `FERTIG` als ASCII und brach am UTF-8-Marker ab. Seit Urinet-ch/infomaniak-vps#25 gilt `FERTIG` nur als Marker: Schutz und Grösse werden geprüft, der Inhalt nicht gelesen; der Marker ist jetzt ASCII. Die Zeilenzahl des Registers muss mindestens der Anzahl Artefakte entsprechen; das Sicherungsverzeichnis steht in `probe-hash-schreiber.conf`. |
+| `realm-import` endet mit Exit 137 | Workflow-Log mit `Probe-Restore: Dienst «…» …`; Kernel- und Docker-Journal | `sudo journalctl -k --since "<Zeit> UTC" \| grep oom-kill` und `sudo journalctl -u docker --since "<Zeit> UTC"` | Der Container-cgroup beendete den Import wegen Speichermangels: `kc.sh`-Vorgaben ohne passende `JAVA_OPTS` sowie zu knappes Metaspace-Limit. Anpassung: #884. |
+| Probe-`api` startet nicht; S3-Zugang ist anonym | Workflow-Log mit `Probe-Restore: Dienst «…» …`; Container-Log im Journal | `sudo journalctl -t archiv-probe-logs --since "<Zeit> UTC"` | `credentials.type=static` war gesetzt, aber S3-Zugangsdaten fehlten; auf `anonymous` umgestellt (#885). |
+| Probe-`api` wird erst spät gesund | Workflow-Log mit `Probe-Restore: Dienst «…» …`; Container-Log im Journal | `sudo journalctl -t archiv-probe-logs --since "<Zeit> UTC"` | Mit `cpus: 0.1` dauerte der Start lokal rund 208 s und auf der VPS mehr als 180 s; der Healthcheck gab nach 120 s + 4 × 15 s auf. #887 verlängert die Healthcheck-Schonfrist (`start_period`) auf 600 s, ohne die CPU anzuheben; das Budget nach Aufgabe 31.13 und Req 16.30 bleibt bestehen. |
+| S3/Egress: «S3-Konfiguration oder Wegwerf-Secrets sind ungültig» oder «Egress-Filter …» | Workflow-Log mit `Probe-Gate:`; Secret-Prüfung und Egress-Konfiguration | `sudo /usr/local/sbin/probe-secrets check` und `/srv/etc/probe-egress-targets` prüfen | S3-Konfiguration und Wegwerf-Secrets sowie die Ziele des Egress-Filters prüfen. |
+
+Die Workflow-Logs nach den genannten Markern filtern. Das Journal mit dem Laufzeitpunkt in UTC eingrenzen; bei Exit 137
+zusätzlich das Kernel-Journal prüfen. `sudo journalctl -u docker` zeigt nur Container-Zeitpunkte wie Start, Neustart und
+ExitCode. Auf der VPS Docker-Befehle ausschliesslich mit `sudo` ausführen. Die Ausgabe von `docker compose run` enthält
+keine Ausgabe der `depends_on`-Dienste; im Workflow-Log steht nur die Compose-Zeile «Probe-Restore: Dienst «…» endete
+mit Exit-Code …» beziehungsweise «Probe-Restore: Dienst «…» ist nicht gesund». Die Ausgabe der Dienste selbst steht seit
+Urinet-ch/infomaniak-vps#27 im Journal `archiv-probe-logs`.
