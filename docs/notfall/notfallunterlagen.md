@@ -1,7 +1,7 @@
 # Notfallunterlagen
 
-> **Entwurf, ungeprüft – nicht freigegeben.** Prüfung durch Fabian und Gegenlesen anhand des Notfallablaufs aus
-> Aufgabe 5.7 stehen aus. Notfallkontakt: `<Name/Rolle, Kontaktweg; Fabian festlegen>`. Ablageort des versiegelten
+> **Freigegeben durch Fabian am 03.12.2026** (Struktur und Inhalt). Ausfüllen der Platzhalter, Versiegeln und die
+> Prüfung anhand des Notfallablaufs aus Aufgabe 5.7 stehen aus. Notfallkontakt: `<Name/Rolle, Kontaktweg; Fabian festlegen>`. Ablageort des versiegelten
 > Satzes ausserhalb des Systems: `<Ablageort; Fabian festlegen>`, wie in der
 > [Verfahrensbeschreibung](../verfahrensbeschreibung.md). Einträge sind eine Prüfliste, kein Nachweis vorhandener
 > Zugänge. Sicherung, Restore-Probe, Hash-Spiegel und Tailnet-Relais sind vor dem Einsatz gesondert nachzuweisen.
