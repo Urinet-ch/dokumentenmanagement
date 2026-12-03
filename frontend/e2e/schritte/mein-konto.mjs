@@ -287,6 +287,7 @@ When('das Gerät sofort offline geht', async function () {
   // Die Keycloak-Attrappe antwortet über eine Route auch offline; wie im echten Netz scheitert die Erneuerung hier
   await this.kontext.route(`${AUSSTELLER}/**`, (route) => route.abort('internetdisconnected'));
   await this.kontext.setOffline(true);
+  await this.seite.waitForFunction(() => !navigator.onLine);
 });
 
 Then(/^ist die Seite «\/konto» als Ziel nach der Anmeldung gemerkt$/, async function () {
