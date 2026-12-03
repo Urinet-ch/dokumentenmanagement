@@ -31,7 +31,7 @@ services:
       ARCHIV_ABLAGE_MANIFEST_SPERRMODUS: COMPLIANCE
       QUARKUS_S3_ENDPOINT_OVERRIDE: ${LAST_S3_ENDPOINT:?Infomaniak-Endpunkt einsetzen}
       QUARKUS_S3_AWS_REGION: ${LAST_S3_REGION:?Region einsetzen}
-      ARCHIV_KI_STUB: "true"
+      ARCHIV_KI_STUB: "false"
       ARCHIV_OCR_STUB: "false"
       ARCHIV_ABLAGE_STUB: "false"
       ARCHIV_LAST_HISTOGRAMME: "true"

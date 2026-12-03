@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wertet serverseitige Auftragszeitstempel bei deaktivierter KI-Wartezeit aus."""
+"""Wertet serverseitige Verarbeitungszeitstempel ohne KI-Folgeauftrag aus."""
 
 import argparse
 import csv
@@ -16,8 +16,9 @@ def auswerten(zeilen):
     zeiten = []
     ids = set()
     for z in zeilen:
-        if z["status"] != "FERTIG" or z["versuche"] != "0" or z["ki_stub"] != "true" or z["auftraege"] != "2":
-            raise ValueError("Kein erfolgreicher Erstversuch ohne KI-Wartezeit.")
+        if (z["status"] != "FERTIG" or z["versuche"] != "0" or z["ki_status"] != "NICHT_GEMESSEN"
+                or z["auftraege"] != "1"):
+            raise ValueError("Kein erfolgreicher Erstversuch mit ausschliesslich VERARBEITEN.")
         if z["id"] in ids:
             raise ValueError("Auftrag doppelt.")
         ids.add(z["id"])

@@ -120,6 +120,8 @@ def main() -> int:
                         help="Suchmodus (Standard: volltext)")
     parser.add_argument("--begriffe", help="Datei mit synthetischen Suchbegriffen, einer je Zeile")
     parser.add_argument("--aufwaermen", type=int, default=0, help="Suchen vorweg, die nicht zählen")
+    parser.add_argument("--ohne-bestandsabfrage", action="store_true",
+                        help="Keine zusätzliche Vorabfrage; für ein bereits geöffnetes Histogramm-Messfenster")
     parser.add_argument("--grenze", type=float, help="Grenze für p95 in Sekunden (Standard: volltext 1, hybrid 2)")
     parser.add_argument("--seed", type=int, default=143, help="Startwert für die Auswahl der Anfragen")
     parser.add_argument("--json", action="store_true", help="Ergebnis als JSON ausgeben")
@@ -131,9 +133,11 @@ def main() -> int:
 
     token = token_lesen()
     begriffe = begriffe_lesen(args.begriffe)
-    status, _, sichtbar = suchen(args.url, token, {"modus": "volltext", "groesse": "1"})
-    if status != 200:
-        sys.exit(f"Die Suche antwortet mit Status {status}. Bitte URL und Token (Recht A2) prüfen.")
+    sichtbar = None
+    if not args.ohne_bestandsabfrage:
+        status, _, sichtbar = suchen(args.url, token, {"modus": "volltext", "groesse": "1"})
+        if status != 200:
+            sys.exit(f"Die Suche antwortet mit Status {status}. Bitte URL und Token (Recht A2) prüfen.")
     grenze = args.grenze if args.grenze is not None else (2.0 if args.modus == "hybrid" else 1.0)
     if not math.isfinite(grenze) or grenze <= 0:
         parser.error("--grenze muss endlich und grösser als 0 sein")
@@ -170,7 +174,8 @@ def main() -> int:
     if args.json:
         print(json.dumps(bericht, ensure_ascii=False))
     else:
-        print(f"Suchen: {args.anzahl} (parallel {args.parallel}), sichtbare Dokumente: {sichtbar}, "
+        bestand = sichtbar if sichtbar is not None else "nicht abgefragt"
+        print(f"Suchen: {args.anzahl} (parallel {args.parallel}), sichtbare Dokumente: {bestand}, "
               f"beantwortet: {len(zeiten)}")
         if fehler:
             # Status 0: keine Antwort (Verbindung abgebrochen oder Zeitüberschreitung)

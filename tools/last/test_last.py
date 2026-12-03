@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -43,6 +44,18 @@ def boxen(daten: bytes) -> list[bytes]:
 
 HEIC = box(b"ftyp", b"heic" + b"\0\0\0\0" + b"mif1heic") + box(b"meta", b"\0" * 12) + box(b"mdat", b"bild")
 JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 16 + b"\xff\xd9"
+
+
+def png_testbild() -> bytes:
+    def chunk(typ: bytes, inhalt: bytes) -> bytes:
+        daten = typ + inhalt
+        return struct.pack(">I", len(inhalt)) + daten + struct.pack(">I", zlib.crc32(daten) & 0xFFFFFFFF)
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\0\0\0\0")) + chunk(b"IEND", b""))
+
+
+PNG_TESTBILD = png_testbild()
 
 
 class FototypTest(unittest.TestCase):
@@ -88,6 +101,7 @@ class Server(BaseHTTPRequestHandler):
     scan_abfragen = 0
     scan_sofort_fertig = False
     upload_status = "NEU"
+    vorschau_inhalt = PNG_TESTBILD
 
     def log_message(self, *_):
         pass
@@ -103,12 +117,19 @@ class Server(BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
         with self.sperre:
             self.anfragen.append(("GET", self.path, b""))
+        if self.path.endswith("/vorschau?seite=1"):
+            self.send_response(200)
+            self.send_header("Content-Type", "image/png")
+            self.send_header("Content-Length", str(len(Server.vorschau_inhalt)))
+            self.end_headers()
+            self.wfile.write(Server.vorschau_inhalt)
+            return
         if self.path == "/api/v1/dokumente/scan":
             Server.scan_abfragen += 1
             status = "EINGANGSKORB" if Server.scan_sofort_fertig or Server.scan_abfragen > 1 else "VERARBEITUNG"
             self.antworten(200, {"status": status})
         elif self.path.startswith("/api/v1/dokumente/"):
-            self.antworten(200, {"status": "EINGANGSKORB"})
+            self.antworten(200, {"status": "EINGANGSKORB", "pdfaFehlt": False, "seiten": 1})
         else:
             self.antworten(200, {"gesamt": 7, "treffer": []})
 
@@ -147,6 +168,7 @@ class SkriptTest(unittest.TestCase):
         Server.scan_abfragen = 0
         Server.scan_sofort_fertig = False
         Server.upload_status = "NEU"
+        Server.vorschau_inhalt = PNG_TESTBILD
 
     def starten(self, skript: str, *argumente: str) -> subprocess.CompletedProcess:
         umgebung = {**os.environ, "ARCHIV_TOKEN_DATEI": str(self.token),
@@ -180,6 +202,15 @@ class SkriptTest(unittest.TestCase):
         self.assertIn("Upload nicht angenommen", lauf.stderr)
         self.assertEqual(len(Server.anfragen), 1)
 
+    def test_foto_lehnt_ungueltige_vorschau_ab(self):
+        Server.vorschau_inhalt = b"\x89PNG\r\n\x1a\n"
+        foto = Path(self.ordner.name) / "foto-vorschau.jpg"
+        foto.write_bytes(JPEG)
+        lauf = self.starten("verarbeitung_foto.py", "--basis-url", self.url, "--foto", str(foto),
+                            "--anzahl", "1", "--aufwaermen", "0")
+        self.assertEqual(lauf.returncode, 1)
+        self.assertIn("Vorschau", lauf.stderr)
+
     def test_upload_pdf_hat_gueltige_kreuzreferenz_und_eine_seite(self):
         dokument = upload.pdf(200000)
         xref = int(dokument.split(b"startxref\n")[1].splitlines()[0])
@@ -212,6 +243,15 @@ class SkriptTest(unittest.TestCase):
         self.assertEqual((bericht["beantwortet"], bericht["aufwaermen"]), (6, 4))
         self.assertEqual(len(Server.anfragen), 1 + 4 + 6)  # Probe, Aufwärmen, Messung
         self.assertEqual(bericht["modus"], "volltext")
+
+    def test_suche_im_messfenster_ohne_zusaetzliche_vorabfrage(self):
+        lauf = self.starten("suche.py", "--url", self.url, "--anzahl", "6", "--parallel", "2",
+                            "--ohne-bestandsabfrage", "--grenze", "30", "--json")
+        self.assertEqual(lauf.returncode, 0, lauf.stderr)
+        bericht = json.loads(lauf.stdout)
+        self.assertEqual(bericht["beantwortet"], 6)
+        self.assertIsNone(bericht["sichtbare_dokumente"])
+        self.assertEqual(len(Server.anfragen), 6)
 
     def test_hybridsuche_sendet_begriffe_und_verwendet_p95_grenze_zwei(self):
         lauf = self.starten("suche.py", "--url", self.url, "--anzahl", "8", "--parallel", "2", "--modus", "hybrid",

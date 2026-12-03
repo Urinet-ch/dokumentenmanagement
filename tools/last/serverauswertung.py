@@ -16,7 +16,7 @@ def lesen(text, methode, status):
         if not match:
             continue
         labels = dict(re.findall(r'(\w+)="([^"]*)"', match[2]))
-        if labels.get("uri") != "/api/v1/dokumente" or labels.get("method") != methode:
+        if labels.get("uri") != "/dokumente" or labels.get("method") != methode:
             continue
         # Jede Antwort ausser dem erwarteten Erfolg ist ein Messfehler.
         schluessel = (match[1].rsplit("_", 1)[1], labels.get("le", ""), labels.get("status", ""))
