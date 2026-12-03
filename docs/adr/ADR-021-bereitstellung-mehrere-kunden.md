@@ -1,6 +1,6 @@
 # ADR-021: Neue Archiv-VPS mit mehreren Kunden per Knopfdruck bereitstellen
 
-**Status:** Vorgeschlagen – Entscheide von Fabian am 03.12.2026; Freigabe per Merge dieser Spec.
+**Status:** Entschieden 03.12.2026 (Fabian), mit Vorbehalt Spike 10.13; Freigabe per Merge dieser Spec.
 
 **Datum:** 03.12.2026
 
@@ -24,29 +24,67 @@ weiter verwendet, aber nicht als Voraussetzung für neue Kunden-VPS.
    sie ist.
 2. «Per Knopfdruck» bedeutet einen freigegebenen Workflow oder ein Skript mit kurzer Checkliste. Automatisiert wird,
    was ohne weitreichende API-Tokens möglich ist. Menschliche Schritte wie VPS-/Object-Storage-Bestellung,
-   Offline-Verwahrung von Schlüsseln, Setzen von Secrets und DNS bleiben manuell. Ziel sind rund zehn statt rund
-   vierzig Handgriffe.
+   Offline-Verwahrung von Schlüsseln, Setzen von Secrets und DNS bleiben manuell. Ziel sind rund zehn gebündelte
+   Handlungen je neue VPS statt rund vierzig Einzelschritte (Zählung in der Bestandsaufnahme).
 3. Forced Commands, append-only-Zweitkopie, getrennte Age-Sicherungs- und Probe-Schlüssel, Restore-Probe,
    Egress-Filter und Compose-Policy bleiben bestehen. Vereinfacht werden Einrichtung und Betrieb, nicht die
    Sicherheitskontrollen.
 4. Neue VPS hängen nicht am Heimserver. Monitoring, Alarme und Scan-Eingang funktionieren ohne Tailnet-Relais;
    für den Scan-Eingang ist beispielsweise öffentliches SFTP mit Kunden-IP-Allowlist vorgesehen. Das bestehende
    Relais bleibt für Urinet.
-5. Das Zweitkopie-Ziel wird pro Kunde oder pro VPS gewählt: Hostpoint (restic über SSH, append-only),
+5. Das Zweitkopie-Ziel wird je VPS gewählt (siehe Entscheide 8 bis 10): Hostpoint (restic über SSH, append-only),
    cloudscale.ch Object Storage mit Object Lock oder ein vom Kunden bereitgestellter Speicher.
 6. Dieser Auftrag ändert nur Specs und Dokumentation. Umsetzung beginnt frühestens im Januar 2027.
 
-## Abgrenzung und noch nicht entschiedene Varianten
+## Weitere Entscheide von Fabian (entschieden 03.12.2026)
 
-Dieser ADR legt keine gemeinsame Object-Storage-Projektgrenze, Keycloak-Realm-Struktur, Anbieter-API-Berechtigung,
-harte Ressourcenquote, konkrete SFTP-Listener-Aufteilung oder rechtliche Löschfrist fest. Diese Punkte bleiben in
-Spec 10 als `[offen: …]` stehen und sind vor der produktiven Nutzung mehrerer Kunden auf einer VPS zu entscheiden.
+7. **Object Storage:** ein gemeinsames Public-Cloud-Projekt je VPS mit eigenem OpenStack-Benutzer und eigenen
+   S3-Zugangsdaten je Kunde, bedingt durch den Spike 10.13 ([Fabian][Infra], nur Wegwerf-Buckets). Er muss belegen,
+   dass Benutzer A Buckets von Benutzer B weder lesen noch schreiben, keine GOVERNANCE-Sperre mit dem Bypass-Header
+   verkürzen oder löschen und keine Bucket Policy ändern kann. Belegt er das nicht, gilt der Rückfall «Projekt je
+   Kunde». Hinweis, kein Beweis: Ein Probe-Benutzer erhielt am 03.12.2026 auf den Stufe-A-Bucket 403 (`head-bucket`).
+8. **Keycloak:** gemeinsamer Realm wie Spec 03, Requirement 8.3, Trennung über Mandanten-Claims und Gruppen. Risiko: Ein
+   Rollenfehler wirkt kundenübergreifend. Gegenmassnahme: Tests je Mandant und Isolationstests nach Spec 03, Aufgabe 12.3.
+9. **Sicherung je VPS:** ein Export, ein age-Sicherungsschlüssel und ein restic-Repository für alle Kunden der VPS; die
+   Restore-Probe prüft je VPS alle Mandanten. Folgen: Kündigung oder Löschung eines Kunden erreicht die Zweitkopie erst
+   über das Ausdünnen beziehungsweise Spec 08; die Einzel-Wiederherstellung eines Kunden erfolgt aus dem gemeinsamen Lauf
+   über Schema und Bucket-Präfix beziehungsweise Bucket (Spec 10, design.md).
+10. **Zweitkopie-Ziele:** Hostpoint mit eigenem Konto je VPS, cloudscale.ch mit Object Lock, Kundenspeicher nur mit
+    nachgewiesenem append-only oder Object Lock in der Schweiz; append-only oder Object Lock ist zwingend.
+11. **Betrieb:** keine harte Ressourcenquote, sondern Obergrenze Kunden je VPS mit Zulassungskontrolle; Kündigung bis
+    Spec 08 nur Export, Übergabe und Deaktivierung; Anbieter-Firewall von Hand, kein Provider-Token; SFTP-Allowlist je
+    Konto im Dienst (direkter Port oder PROXY-Protokoll); Alarme per Mail plus externer Dead-man-Check je VPS; Bootstrap
+    in Shell, nach dem Pilot neu bewerten; keine Migration der Urinet-VPS vorerst.
 
-Insbesondere stellt ein gemeinsamer S3-Schlüssel eines Infomaniak-Projekts keine Bucket-Isolation dar:
-projektweite Bypass-Rechte können GOVERNANCE-Sperren verkürzen und Bucket Policies ändern; COMPLIANCE-Manifeste
-verhindern diese Änderung an den Manifesten, aber nicht am Dokumentbestand. Die Sicherheit einer gemeinsamen VPS
-ist zudem durch Host-root, Containerdaemon, Kernel, gemeinsame Datenbank-/Keycloak-Komponenten und Ressourcen
-begrenzt. Diese Risiken sind nicht durch die reine Mandantenfähigkeit der Anwendung aufgehoben.
+## Verhältnis zu bestehenden ADRs
+
+Geändert wird nur für neue Archiv-VPS; die Urinet-VPS bleibt nach ADR-020 unverändert.
+
+- **ADR-016 (Scan-Eingang):** statt SFTP über Traefik-TCP mit IP-Freigabe des Heimanschlusses gilt für neue VPS ein
+  Eingang ohne Heimserver mit Allowlist je Konto im SFTP-Dienst; die Quelladresse muss dort ankommen (direkter Port
+  oder PROXY-Protokoll). Der Eingang bleibt bis zum Test geschlossen.
+- **ADR-008, Punkt 3 und Nachtrag 12.11.2026 (Zweitkopie):** statt des festen Ziels Hostpoint im Webhosting der Urinet gilt
+  je VPS ein eigenes Hostpoint-Konto oder ein anderes zulässiges Ziel (Entscheid 10). Verschlüsselung auf dem Server,
+  asymmetrisch, vor jedem Transport (Punkt 2) bleibt unverändert; ein Schlüsselpaar je VPS statt je Installation.
+- **ADR-008, Nachtrag 03.12.2026 (Probe-Bucket im selben Projekt):** für neue VPS gilt der Probe-Zugang im Projekt der VPS
+  mit eigenem Benutzer, nach dem Ergebnis des Spikes 10.13.
+- **ADR-007 (Object Lock, GOVERNANCE-Bypass):** unverändert; die Grenze «Benutzer» ist nicht belegt und wird durch den
+  Spike 10.13 geklärt.
+- **ADR-020 (Produktivbetrieb Urinet-VPS):** unverändert.
+
+## Abgrenzung und verbleibende Vorbehalte
+
+Noch offen ist nur das Ergebnis des Spikes 10.13 (Durchführung Fabian/Infra mit Wegwerf-Buckets) und die rechtliche
+Prüfung von gemeinsamer VPS, Zweitkopie fremder Kunden und Löschung bis Spec 08. Bis der Spike vorliegt, darf kein
+Kunde auf Grundlage einer Benutzergrenze im Object Storage produktiv genommen werden.
+
+Quelle der Object-Storage-Aussage ist ADR-008 (Nachträge vom 03.12.2026): Für Schlüssel desselben Benutzers ist
+nachgewiesen, dass die Deny-Policy auf den Bypass das Versehen verhindert; über Benutzergrenzen ist nichts
+nachgewiesen. Ein gemeinsamer S3-Schlüssel eines Projekts ist keine Bucket-Isolation: projektweite Bypass-Rechte können
+GOVERNANCE-Sperren verkürzen und Bucket Policies ändern; COMPLIANCE-Manifeste verhindern das an den Manifesten, nicht am
+Dokumentbestand. Die Sicherheit einer gemeinsamen VPS ist zudem durch Host-root, Containerdaemon, Kernel, gemeinsame
+Datenbank-/Keycloak-Komponenten (gemeinsamer Realm, Rollenfehler wirkt kundenübergreifend) und Ressourcen begrenzt.
+Diese Risiken sind nicht durch die Mandantenfähigkeit der Anwendung aufgehoben.
 
 Spec 08 ist ein nicht freigegebener Entwurf. Die Kündigung eines Kunden führt daher nicht zu einer automatischen
 Löschung. Vor produktiver Umsetzung sind die Löschfreigabe, aktive Sperren, Sicherungsstände, Datenstandort,
@@ -61,8 +99,12 @@ GeBüV-Nachweis und vertragliche Verantwortlichkeiten zu prüfen.
   Heimnetzverfügbarkeit betrieben werden; das bestehende Urinet-Relais bleibt eine Ausnahme.
 - **Sicherheitskontrollen für Einfachheit entfernen:** abgelehnt. Forced Commands, append-only, getrennte Schlüssel,
   Probe, Egress-Filter und Compose-Policy bleiben verbindlich.
-- **Ein festes Zweitkopie-Ziel für alle Kunden:** abgelehnt. Zielart kann je Kunde oder VPS variieren; jede
-  Adaptervariante muss ihre Sicherheits- und Wiederherstellungseigenschaften nachweisen.
+- **Ein festes Zweitkopie-Ziel für alle Kunden:** abgelehnt. Die Zielart kann je VPS variieren; jede Adaptervariante
+  muss ihre Sicherheits- und Wiederherstellungseigenschaften nachweisen.
+- **Sicherung je Kunde:** abgelehnt zugunsten «je VPS» (weniger Handschritte), obwohl Einzellöschung und -Wiederherstellung
+  dadurch schwerer werden.
+- **Realm je Kunde:** abgelehnt zugunsten des gemeinsamen Realms wie Spec 03.
+- **Projekt je Kunde im Object Storage:** nur Rückfall, falls der Spike 10.13 die Benutzergrenze nicht belegt.
 - **Automatisierung über breit berechtigte Provider-Tokens:** abgelehnt als Standard. Wo eine Automatisierung solche
   Rechte erfordern würde, bleibt der Vorgang manuell, bis ein eng begrenzter und geprüfter Weg besteht.
 
@@ -76,18 +118,20 @@ GeBüV-Nachweis und vertragliche Verantwortlichkeiten zu prüfen.
   verbinden. Die Isolation muss durch Tests und ausdrückliche Grenzen belegt werden; offene technische und
   rechtliche Fragen sind vor produktiver Nutzung zu entscheiden.
 - **Negativ/Risiko:** Anbieterbestellung, DNS, Secret-Setzen, Offline-Schlüsselverwahrung und gegebenenfalls
-  Anbieter-Firewall bleiben manuelle Handlungen und begrenzen den Anspruch «per Knopfdruck».
+  Anbieter-Firewall (von Hand, kein Provider-Token) bleiben manuelle Handlungen und begrenzen den Anspruch «per Knopfdruck».
 - **Umsetzung:** Spec 10, Wellen 1 bis 5. Beginn frühestens Januar 2027. Migration der Urinet-VPS ist eine optionale
   spätere Aufgabe und braucht einen eigenen Entscheid.
-- **Folge-ADRs:** Ein Entscheid zu S3-Projektgrenzen, Keycloak-Isolation, Sicherungsadapter oder Kündigung wird als
-  eigener, datierter Entscheid dokumentiert und ändert Spec 10 nicht stillschweigend.
+- **Negativ/Risiko:** Ein Export, ein Schlüssel und ein Repository je VPS: Kündigung oder Löschung erreicht die Zweitkopie
+  erst über Ausdünnen beziehungsweise Spec 08; Ausdünnen betrifft immer die ganze VPS.
+- **Folge-ADRs:** Das Ergebnis des Spikes 10.13 und spätere Änderungen werden als eigener, datierter Nachtrag
+  dokumentiert und ändern Spec 10 nicht stillschweigend.
 
 ## Verweise
 
 - Spec 10: `requirements.md`, `design.md`, `tasks.md`
 - Bestandsaufnahme: `docs/spikes/10-bestandsaufnahme.md`
 - ADR-007 Object Lock und GOVERNANCE-Bypass
-- ADR-008 verschlüsselte Zweitkopie und Restore-Probe
+- ADR-008 verschlüsselte Zweitkopie und Restore-Probe (Nachträge 12.11.2026 und 03.12.2026)
 - ADR-016 Scan-Eingang per SFTP
 - ADR-020 Produktivbetrieb auf der bestehenden Urinet-VPS
 - Spec 03, Requirement 8 (Mandantenlebenszyklus)

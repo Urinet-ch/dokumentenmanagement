@@ -10,8 +10,9 @@ Umbau des bestehenden Heimserver-Relais.
 Die Zielsetzung «per Knopfdruck» bedeutet einen freigegebenen Workflow oder ein Skript mit einer kurzen
 Checkliste. Providerbestellungen, DNS, das Offline-Verwahren privater Schlüssel und das Setzen notwendiger Secrets
 bleiben menschliche Schritte. Automatisiert wird der Rest, soweit dafür keine weitreichenden Anbieter-API-Tokens
-erforderlich sind. Zielgrösse sind rund zehn manuelle Schritte; eine genaue Zählung folgt in Aufgabe 10.1 anhand der
-Bestandsaufnahme.
+erforderlich sind. Zielgrösse sind rund zehn gebündelte Handlungen je neue VPS; die Bestandsaufnahme zählt die Einzelschritte (heute 41,
+nach Automatisierung 25 von Hand: 22 je neue VPS, 3 je weiterem Kunden) und die Abnahme erfolgt in Aufgabe 10.1.
+Die Entscheide vom 03.12.2026 sind im ADR-021 festgehalten.
 
 ## Bestandsaufnahme und Wiederverwendung
 
@@ -27,11 +28,11 @@ Die konkrete Inventarliste und die Einordnung jedes manuellen Schritts stehen in
   bleiben für Urinet bestehen, sind aber kein Bestandteil des neuen Standard-Betriebswegs.
 - Archiv-Repository: Schema pro Mandant (ADR-002), Provisionierungsbefehl und Buckets pro Mandant, Compose-Policy,
   Workflow-Deploy und Rollback, verschlüsselte Sicherung, Probe-Schlüssel auf der VPS, Probe-Egress-Filter und
-  SFTP-Dienst ohne Shell (ADR-007, ADR-008, ADR-016, ADR-020).
+  SFTP-Dienst ohne Shell (ADR-002, ADR-007, ADR-008, ADR-016, ADR-020).
 
 Die bestehende Deployment-Pipeline ist auf eine Plattform zugeschnitten und ein gemeinsamer Sicherungskonfigurations-
-und Probeweg bedient aktuell mehrere Mandanten gemeinsam. Das ist keine ausreichende Isolation für unabhängige
-Kunden-Restore-Proben oder wählbare Sicherungsziele; die neuen Adapter und Kundenkonfigurationen sind daher
+und Probeweg bedient aktuell mehrere Mandanten gemeinsam. Für neue VPS gilt ein Export, ein Schlüssel und ein Repository je VPS (entschieden 03.12.2026); wählbare Sicherungsziele
+verlangen aber neue Adapter; die neuen Adapter und Kundenkonfigurationen sind daher
 eigenständige Liefergegenstände.
 
 ## Zielbild
@@ -81,7 +82,7 @@ hat einen Vorabtest, eine eindeutige Ergebnisdatei mit IDs und Zählern und eine
 1. **Eingabe prüfen:** Kunden- und VPS-Konfiguration gegen Schema, Versionsstand, Abhängigkeiten und feste
    Sicherheitsregeln validieren; Diffs und Ressourcenbudget anzeigen.
 2. **Menschliche Vorbedingungen bestätigen:** Bestellung und Zugang zur VPS, Object-Storage-Projekt und
-   Berechtigungen, DNS, Secret-Dateien sowie Offline-Verwahrung bestätigen. Kein Schritt wird als erledigt
+   Berechtigungen (Benutzer je Kunde), DNS, Secret-Dateien sowie Offline-Verwahrung bestätigen. Kein Schritt wird als erledigt
    angenommen, nur weil ein Secret-Name gesetzt ist.
 3. **Host bootstrap:** Betriebssystem-Grundlage, Benutzer, SSH-Härtung, Firewall, Egress-Filter, Docker und
    Compose-Policy aus dem versionierten Stand idempotent installieren. Nur ausdrücklich erlaubte Eingänge werden
@@ -105,30 +106,38 @@ versionierte Konfiguration, nicht automatisch Datenbankmigrationen oder Object-L
 
 ### Human-in-the-loop-Checkliste
 
-Auf Grundlage des Einrichtungsablaufs vom 02./03.12.2026 wird die lange Einzelabfolge auf wenige gruppierte
-Vorbedingungen reduziert. Ziel sind höchstens rund zehn nummerierte Handlungen:
+Auf Grundlage des Einrichtungsablaufs vom 02./03.12.2026 sind die Einzelschritte in der Bestandsaufnahme (H1–H41)
+aufgezählt. Ehrlich gezählt bleiben nach der Automatisierung 25 Einzelschritte von Hand: 22 je neue VPS und 3 je
+weiterem Kunden auf einer bestehenden VPS. Als gebündelte Handlungen je neue VPS (Ziel: rund zehn):
 
-1. VPS und erforderliche Kapazität bestellen.
-2. Object-Storage-Projekt(e) bestellen und kontrollierte Zugangsdaten ausstellen lassen.
-3. Kunden-/VPS-Zuordnung und Anbieterwahl in der versionierten, geheimnisfreien Konfiguration freigeben.
-4. Age-Sicherungsschlüssel erzeugen und privaten Schlüssel offline verwahren.
-5. Kunden- und Plattform-Secrets sowie Alarm-Zugangsdaten über den freigegebenen Secret-Weg setzen.
-6. DNS-Einträge auf den bereitgestellten Dienst zeigen lassen.
-7. Anbieter-Firewall für die freigegebenen öffentlichen Dienste und Scan-Quellnetze bestätigen.
-8. Den initialen Workflow ausführen und die menschenpflichtigen Bestätigungen protokollieren.
-9. Den generierten Notfall- und Verfahrenssatz übernehmen und ausserhalb des Systems verwahren.
-10. Den Abnahmebericht prüfen und die Betriebsfreigabe erteilen.
+1. VPS bestellen; Object-Storage-Projekt der VPS bestellen und den OpenStack-Benutzer sowie S3-Zugang des ersten
+   Kunden ausstellen lassen.
+2. VPS- und Kundenkonfiguration freigeben (geheimnisfrei, inklusive Zweitkopie-Ziel und Obergrenze Kunden je VPS).
+3. Age-Sicherungsschlüssel und Ausdünn-Schlüssel erzeugen und offline verwahren (je VPS).
+4. Zweitkopie-Ziel einrichten (Hostpoint: eigenes Konto je VPS mit `authorized_keys` und `restic init`; cloudscale:
+   Bucket mit Object Lock) und Zugang eintragen.
+5. Plattform- und Kunden-Secrets sowie Alarm-Zugangsdaten über den freigegebenen Secret-Weg setzen; externen
+   Dead-man-Check je VPS anlegen.
+6. DNS-Einträge setzen und Anbieter-Firewall von Hand für die freigegebenen Dienste und Scan-Quellnetze pflegen.
+7. Initialen Lauf starten; Workflow-Patches übernehmen und den Probe-Schlüssel entstehen lassen (als root auf der VPS).
+8. Erste Läufe von Hand abnehmen (Abholung, Restore-Probe, Alarmtest); Archiv-Timer aktivieren.
+9. Ersten Keycloak-Benutzer und Client einrichten; SFTP-Fingerabdruck und Scanner-Profil beim Kunden hinterlegen.
+10. Notfall- und Verfahrenssatz je VPS übernehmen, Abnahmebericht prüfen und Betriebsfreigabe erteilen.
+
+Je weiterem Kunden auf einer bestehenden VPS (3 Einzelschritte): Object-Storage-Benutzer und S3-Zugang des Kunden
+ausstellen, Keycloak-Benutzer und -Gruppe einrichten, SFTP-Fingerabdruck und Scanner-Profil beim Kunden hinterlegen
+(inklusive IP-Liste).
 
 Die Einzelhandlungen `archiv-sicherung.conf` ausfüllen, `restic init` manuell über den Forced Command ausführen,
 Tailscale-Policy ändern und alte UFW-Regeln von Hand bearbeiten werden nicht als eigenständige Handlungen
 fortgeführt: die Sicherungskonfiguration wird aus geprüfter Konfiguration generiert, das Repo-Initialisieren wird
 durch ein enges und idempotentes Gate kontrolliert, neue Kunden haben kein Tailnet-Relais und ein frischer Host
-erhält seine Firewallregeln aus dem Bootstrap. Änderungen an Cloud-Firewall und DNS bleiben menschlich, solange
-dafür kein eng begrenzter API-Zugang freigegeben ist.
+erhält seine Firewallregeln aus dem Bootstrap. Cloud-Firewall und DNS bleiben von Hand; es gibt kein Provider-Token
+(entschieden 03.12.2026).
 
-Die Checkliste ist ein Zielbild. Der Ist-Abgleich, die Zuordnung aller am 02./03.12. genannten Einzelschritte und
-die genaue Zählung stehen im Spike-Bericht; die Liste darf erst nach Fabians Prüfung als verbindliche Betriebsfolge
-freigegeben werden.
+Die Checkliste ist ein Zielbild. Die genaue Zuordnung steht im Spike-Bericht; die Liste wird erst nach Fabians
+Abnahme in Aufgabe 10.1 verbindliche Betriebsfolge. Die Quellen des Ist-Ablaufs (Nachtbericht, LLM-Wiki) waren für die
+Erstellung nicht lesbar; die Bestandsaufnahme nennt das und bleibt dort zu prüfen.
 
 ## Mandantentrennung und gemeinsame Ressourcen
 
@@ -141,100 +150,105 @@ einem konfigurierten Kunden/Mandanten.
 
 Eine gemeinsame PostgreSQL-Instanz und ein gemeinsames Quarkus-Verfahren reduzieren die Betriebsfläche. Sie sind
 jedoch eine gemeinsame Fehler- und Ressourcen-Domäne: ein PostgreSQL-Administrator, Host-root, Datenbank-Superuser
-oder Fehler in einem Schema-Suchpfad kann mehr als einen Kunden betreffen. Backups der gemeinsamen Datenbank
-enthalten zunächst Daten mehrerer Kunden. Ein per-Kunde-Export für die Restore-Probe muss deshalb nachweisen, dass
-keine anderen Mandantendaten in Probe-Dumps, Logs oder Artefakten verbleiben. Jedes per-Mandantenschema wird
+oder Fehler in einem Schema-Suchpfad kann mehr als einen Kunden betreffen. Sicherungen enthalten je VPS die Daten aller Kunden dieser VPS (entschieden 03.12.2026, siehe «Sicherungsziele»);
+für die Einzel-Wiederherstellung eines Kunden gilt dort beschriebene Schema- bzw. Präfix-Auswahl. Jedes per-Mandantenschema wird
 weiterhin über Liquibase provisioniert; bestehende Changesets werden nicht geändert.
 
-**Ressourcen:** das VPS-Gesamtbudget umfasst Betriebssystem, Proxy, Monitoring, Datenbank, Keycloak, API/Worker,
-SFTP und Probe. Je Kunde sind Admission-Budget, Speicherwachstum, Dokumentmenge, Auftragsmenge und Sicherungsvolumen
-als messbare Quoten zu konfigurieren. Ein einzelnes Quarkus- oder PostgreSQL-Containerlimit ist keine harte
-Mandantenquota; bis zu einer technischen Durchsetzung schützt die Konfiguration nur durch konservative
-Kapazitätsplanung und Ablehnung einer Überbelegung. Die Umsetzung muss diese Grenze offen ausweisen.
+**Ressourcen (entschieden 03.12.2026):** das VPS-Gesamtbudget umfasst Betriebssystem, Proxy, Monitoring, Datenbank,
+Keycloak, API/Worker, SFTP und Probe. Es gibt keine harte Ressourcenquote je Kunde; ein Quarkus- oder
+PostgreSQL-Containerlimit ist keine Mandantenquota. Stattdessen gilt je VPS eine versionierte Obergrenze für die Zahl
+der Kunden mit Zulassungskontrolle (Req 4.3): Speicherwachstum, Dokument- und Auftragsmenge und Sicherungsvolumen werden
+gemessen (Aufgabe 10.8), eine Überbelegung wird vor dem Deploy abgelehnt, bei Bedarf erhält ein Kunde eine eigene VPS.
+Grössenordnung: Das Archiv belegt heute rund 2 GiB auf einer VPS mit 2 vCPU und 4 GB für einen Mandanten. Die Umsetzung
+weist diese Grenze offen aus.
 
 ### Object Storage und Object-Lock-Risiko
 
-**Wichtiger Befund aus ADR-007 und seinem Nachtrag vom 03.12.2026:** beim verwendeten Infomaniak-Object-Storage ist
-ein S3-Schlüssel projektweit wirksam. Alle Schlüssel des Projekts können `s3:BypassGovernanceRetention` verwenden
-und eine Bucket Policy ändern oder entfernen; ein Bucket pro Mandant und eine Deny-Policy sind daher keine
-Sicherheitsgrenze zwischen Kunden. `archiv/` im Modus GOVERNANCE kann mit einem kompromittierten Schlüssel
-verändert oder gelöscht werden. Nur COMPLIANCE-gesperrte Manifeste verhindern die Verkürzung der eigenen Sperre;
-das zeitgestempelte Manifest deckt Veränderungen auf, verhindert sie aber nicht.
+**Befund aus ADR-008 (Nachtrag vom 03.12.2026) und ADR-007:** beim verwendeten Infomaniak-Object-Storage hat der
+S3-Schlüssel das Bypass-Recht; für Schlüssel desselben Benutzers ist nachgewiesen, dass eine Bucket Policy mit Deny auf
+`s3:BypassGovernanceRetention` das Versehen verhindert, nicht aber einen Schlüsselinhaber, der die Policy ändern kann.
+`archiv/` im Modus GOVERNANCE kann mit einem kompromittierten Schlüssel verändert oder gelöscht werden. Nur
+COMPLIANCE-gesperrte Manifeste verhindern die Verkürzung der eigenen Sperre; das zeitgestempelte Manifest deckt
+Veränderungen auf, verhindert sie aber nicht. Über Benutzergrenzen hinweg ist nichts nachgewiesen. Hinweis, kein
+Beweis: Ein Probe-Benutzer erhielt am 03.12.2026 auf den Stufe-A-Bucket 403 (`head-bucket`).
 
-**Empfehlung, vorbehaltlich eines Entscheids:** ein eigenes Object-Storage-Projekt und eigene Credentials pro Kunde,
-damit ein kompromittierter Projektschlüssel nicht alle Kunden desselben VPS umfasst. Das erzeugt zusätzliche
-Bestell- und Secret-Schritte. Ein gemeinsames Projekt pro VPS vereinfacht das Setup, verbindet aber alle Kunden
-durch den projektweiten Schlüssel und erhöht das Risiko bei Governance-Bypass, Bucket-Policy-Änderung und
-Probe-Zugriff. Die tatsächliche Projektgrenze ist `[offen: Object-Storage-Projekt je Kunde oder je VPS]`; bis zu
-ihrem Entscheid darf die Spec nicht von Isolation durch einzelne Buckets oder Schlüssel im selben Projekt sprechen.
+**Entscheid 03.12.2026:** ein gemeinsames Public-Cloud-Projekt je VPS, mit eigenem OpenStack-Benutzer und eigenen
+S3-Zugangsdaten je Kunde. Bedingung ist der Spike 10.13 ([Fabian][Infra], nur Wegwerf-Buckets): Er muss belegen, dass
+Benutzer A Buckets von Benutzer B weder lesen noch schreiben, keine GOVERNANCE-Sperre mit dem Bypass-Header verkürzen
+oder löschen und keine Bucket Policy ändern kann. Belegt der Spike das nicht, gilt der Rückfall «Projekt je Kunde»
+(mehr Bestellschritte, stärkere Trennung). Bis der Spike vorliegt, darf die Umsetzung (Aufgabe 10.2 und folgende) nicht
+von Isolation durch Benutzer im selben Projekt sprechen. `[offen: Ergebnis Spike 10.13]`
 
 ### Keycloak
 
-Varianten:
+**Entscheid 03.12.2026:** gemeinsamer Realm wie in Spec 03, Requirement 8.3 (Entscheid 17.11.2026); die Trennung
+erfolgt über Mandanten-Claims und Gruppen. Das passt zur bestehenden Anwendung (Mandant aus dem Token-Claim) und
+erfordert keine Backend-Änderung für mehrere Issuer. Die Alternativen (Realm oder Instanz je Kunde) entfallen vorerst.
 
-- **Ein Realm je Kunde (Empfehlung):** Rollen, Clients, Einladungen und Realm-Export sind je Kunde getrennt und
-  werden aus Kundenkonfiguration provisioniert. Ein gemeinsamer Keycloak-Prozess und eine gemeinsame Datenbank
-  bleiben eine Host- und Administrationsgrenze. Die Anwendung muss für jeden konfigurierten Issuer eine explizite
-  Zuordnung zu einem Kunden und Mandanten prüfen; ein Claim allein darf keine beliebige Mandantenauswahl bewirken.
-- **Gemeinsamer Realm mit kundenspezifischen Gruppen:** weniger Instanzen und einfacher zentraler Login, aber
-  gemeinsame Realm-Rollen, Benutzerverwaltung, Client-Konfiguration und Realm-Admin-Fläche. Fehler bei
-  Gruppenzuordnung oder Adminrechten können mehrere Kunden betreffen.
-- **Keycloak-Instanz je Kunde:** stärkere Laufzeit- und Datenbanktrennung, aber mehr Container, CPU/RAM, Updates und
-  Restore-Aufwand pro Kunde; dies kann dem Ziel einer gemeinsamen, kostengünstigen VPS widersprechen.
-
-Offen sind der Entscheid Realm/Gruppen/Instanz, die sichere Issuer-Zuordnung im Quarkus-OIDC-Betrieb und der
-nachweisbare Export bzw. Restore eines einzelnen Kunden ohne Benutzer- oder Realm-Daten anderer Kunden.
+**Risiko:** gemeinsame Realm-Rollen, Benutzerverwaltung, Client-Konfiguration und Realm-Admin-Fläche; ein Rollen-,
+Gruppen- oder Adminfehler wirkt kundenübergreifend, ebenso ein gemeinsamer Keycloak-Prozess und seine Datenbank.
+**Gegenmassnahme:** Tests je Mandant, die Isolationstests nach Spec 03, Aufgabe 12.3 (Anmeldung, Rollen, Gruppen,
+Cross-Tenant-Zugriffe) mit zwei Kunden und die Bedrohungsmodell-Einträge nach Req 4.4. Der Realm-Export enthält alle
+Mandanten der VPS; die Einzel-Wiederherstellung eines Kunden beschreibt der Abschnitt «Sicherungsziele».
 
 ### Schlüssel und Admin-Zugänge
 
 Mindestens getrennte Schlüsselrollen: age-Sicherungsschlüssel (privater Teil offline), Probe-Schlüssel (privater Teil
 nur root-lesbar auf der zugeordneten VPS), App-/S3-Schlüssel (nur für den erforderlichen Archivdienst), täglicher
-append-only-Sicherungszugang und gesonderter Ausdünnungsschlüssel. Schlüssel werden nicht zwischen Kunden
-wiederverwendet, ausser die nachgewiesene Providerfunktion erlaubt keine getrennten Rollen; eine solche
-Einschränkung wird als offene Sicherheitslücke ausgewiesen.
+append-only-Sicherungszugang und gesonderter Ausdünnungsschlüssel. Sicherungs-, Ausdünn- und Probe-Schlüssel gelten je VPS (entschieden 03.12.2026), App- und S3-Schlüssel je Kunde
+(S3-Zugang je OpenStack-Benutzer, vorbehaltlich Spike 10.13). Ein Kunde erhält nie einen Schlüssel, der Daten anderer
+Kunden öffnet.
 
-Der Probe-Schlüssel bleibt je Kunde auf der VPS und wird nur dem Einmal-Dienst der passenden Restore-Probe
-zugänglich. Weil host-root alle Dateien auf dieser VPS erreichen kann, schützt diese Aufteilung gegen Fehler und
+Der Probe-Schlüssel bleibt je VPS auf der VPS und wird nur dem Einmal-Dienst der Restore-Probe zugänglich. Weil host-root alle Dateien auf dieser VPS erreichen kann, schützt diese Aufteilung gegen Fehler und
 gewöhnliche Containerkompromittierung, nicht gegen einen Host-root-Einbruch. Die Root-Trust-Domäne der
 gemeinsamen VPS ist eine verbleibende gemeinsame Ausfallgrenze.
 
 ## Sicherungsziele und Restore-Probe
 
-Die Kunden- oder VPS-Konfiguration wählt einen Zieladapter aus:
+Die VPS-Konfiguration wählt einen Zieladapter aus; je VPS gibt es einen Export, einen age-Sicherungsschlüssel und ein
+restic-Repository für alle Kunden der VPS (entschieden 03.12.2026). Abgewogen wurde «Sicherung je Kunde» (saubere
+Löschung und Einzelwiederherstellung, aber je Kunde Schlüssel, Repository und Zweitkopie-Konto) gegen «je VPS»
+(weniger Handschritte, ein Lauf); gewählt ist «je VPS».
 
 | Zieltyp | Vorgesehener Zugriff | Unveränderbarkeit / offene Prüfung |
 | --- | --- | --- |
-| Hostpoint | restic über SSH mit Forced Command und append-only | append-only begrenzt den täglichen Schlüssel; Kontokompromittierung kann das Ziel weiterhin betreffen. Vertrag, Speicherort und Wiederherstellung je Kunde prüfen. |
-| cloudscale.ch Object Storage | S3-kompatibler Adapter und eigener Zugang | Object Lock und Retention technisch nachweisen; Provider- und Konto-Isolation gegenüber dem Primärspeicher prüfen. |
-| Kundenspeicher | nur über einen geprüften, dokumentierten Adapter | Kunde muss Standort, Rechte, append-only/Object Lock, Kontinuität und Restore-Verfügbarkeit nachweisen. |
+| Hostpoint | restic über SSH mit Forced Command und append-only; eigenes Konto je VPS, nicht im Webhosting der Urinet | append-only begrenzt den täglichen Schlüssel; Kontokompromittierung kann das Ziel weiterhin betreffen. Speicherort und Wiederherstellung prüfen. |
+| cloudscale.ch Object Storage | S3-kompatibler Adapter und eigener Zugang, mit Object Lock | Object Lock und Retention technisch nachweisen; Provider- und Konto-Isolation gegenüber dem Primärspeicher prüfen. |
+| Kundenspeicher | nur über einen geprüften, dokumentierten Adapter | nur mit nachgewiesenem append-only oder Object Lock in der Schweiz; sonst abgelehnt. |
 
-Die Auswahl ist pro Kunde oder pro VPS möglich, jedoch nicht pro freiem Laufparameter. Ein Zieladapter muss
-validieren: Schweizer Speicherort, Verschlüsselung vor Transport, Hash-Register, vollständige Artefaktkette,
-Restic/Object-Lock-Eigenschaften, Fristen, Löschweg und erfolgreiche Wiederherstellung. Unbekannte oder nicht
-verifizierte Backends werden abgelehnt.
+Append-only oder Object Lock ist zwingend (Req 5.4). Ein Zieladapter muss validieren: Schweizer Speicherort,
+Verschlüsselung vor Transport, Hash-Register, vollständige Artefaktkette, Restic/Object-Lock-Eigenschaften, Fristen,
+Löschweg und erfolgreiche Wiederherstellung. Unbekannte oder nicht verifizierte Backends werden abgelehnt.
 
-Sicherungsinhalte werden vor dem Verlassen des Servers mit age an getrennte Empfänger verschlüsselt. Der
+**Folgen des gemeinsamen Repositorys (ehrlich festgehalten):** Eine Kündigung oder Löschung eines Kunden erreicht die
+Zweitkopie erst über das Ausdünnen mit dem gesonderten Schlüssel beziehungsweise über Spec 08; bis dahin liegen seine
+Chiffrate im gemeinsamen Repository. Das Ausdünnen betrifft immer die ganze VPS, einzelne Kunden lassen sich nicht
+herauslösen; der Löschbericht (Req 3.4) nennt das. Die Notfallunterlagen sind je VPS, Zuständigkeiten je Kunde.
+
+**Einzel-Wiederherstellung eines Kunden** aus dem gemeinsamen Lauf: Wiederherstellung in den Wegwerfbereich der
+Restore-Probe, dann nur das Schema des Mandanten, den Bucket beziehungsweise Bucket-Präfix des Kunden und die
+Mandanteneinträge des Realm-Exports übernehmen; Daten anderer Kunden werden nicht herausgegeben (Req 5.6). Das Runbook
+und ein Test mit zwei Kunden gehören zu Aufgabe 10.7.
+
+Sicherungsinhalte werden auf dem Server, vor jedem Transport, mit age an getrennte Empfänger verschlüsselt. Der
 Sicherungsworkflow liest und transportiert nur Chiffrat. Sein SSH-Zugang bleibt auf Forced Commands beschränkt;
 der tägliche Schlüssel ist append-only, und Ausdünnen erfordert einen zweiten Offline-Schlüssel. Der private
 age-Schlüssel bleibt offline. Der private Probe-Schlüssel ist separat und nur auf der VPS; restic-Zugangsdaten
 werden nie zur VPS übertragen.
 
-Die Restore-Probe ist je Kunde auswählbar und liefert ein kundengebundenes Ergebnis. Sie verwendet einen
-wegwerfbaren Wiederherstellungsbereich, Lauf-IDs, Hash-Manifest und eine eingeschränkte Egress-Allowlist. Der
-Probe-Eingang nimmt ausschliesslich erwartete Chiffrate mit übereinstimmenden Hashes an. Kein Erfolg wird
-ausgewiesen, solange Inventar, DB-Schemas, Realm-/Identitätsdaten, Dateien, Object-Lock-Status, Anmeldung und
-Prüflauf nicht übereinstimmen.
-
-Offen bleibt, ob die gemeinsame PostgreSQL- und Keycloak-Datenbank einen wirklich kundenisolierten Restore erlaubt
-oder ob deren Exporte nach Kunde partitioniert beziehungsweise zusätzliche Datenbank-/Keycloak-Instanzen je Kunde
-erforderlich sind. Diese Frage ist ein Freigabegate, nicht eine Implementierungsannahme.
+Die Restore-Probe läuft je VPS, stellt alle Mandanten der VPS wieder her und weist das Ergebnis je Mandant aus; ein
+roter Mandant macht den Lauf rot (Req 6). Sie verwendet einen wegwerfbaren Wiederherstellungsbereich, Lauf-IDs,
+Hash-Manifest und eine eingeschränkte Egress-Allowlist. Der Probe-Eingang nimmt ausschliesslich erwartete Chiffrate mit
+übereinstimmenden Hashes an. Kein Erfolg wird ausgewiesen, solange Inventar, DB-Schemas, Realm-/Identitätsdaten,
+Dateien, Object-Lock-Status, Anmeldung und Prüflauf je Mandant nicht übereinstimmen.
 
 ## Netzwerk, Scan-Eingang und Betrieb
 
 ### Kein Tailnet für neue Archiv-VPS
 
 Neue Archiv-VPS erhalten keine Tailscale-Abhängigkeit, keinen Heimserver als Relais und keine Abhängigkeit von
-Home-Grafana. Externe Health-Prüfung, E-Mail- oder Healthchecks-Alarme müssen ohne Heimserver funktionieren.
+Home-Grafana. Externe Health-Prüfung und Alarme per Mail plus ein externer Dead-man-Check je VPS müssen ohne Heimserver funktionieren
+(entschieden 03.12.2026).
 Der Betrieb kann interne Kennzahlen auf der VPS sammeln und nur erforderliche Statuswerte nach aussen melden.
 Die Urinet-VPS und deren Tailnet-Monitoring/Relais bleiben unberührt.
 
@@ -242,16 +256,14 @@ Die Urinet-VPS und deren Tailnet-Monitoring/Relais bleiben unberührt.
 
 Für neue Kunden wird ein direkter, öffentlicher SFTP-Eingang mit kundenspezifischem Schlüssel, virtueller Wurzel,
 Zugriff nur auf Schreiben, ohne Shell/Exec/Weiterleitung und mit Sitzungs-, Mengen- und Fehlversuchsgrenzen
-vorgesehen. Die vom Kunden konfigurierte IP-Allowlist ist Bestandteil der versionierten Konfiguration. Eine
-äussere Firewall kann bei gemeinsamer VPS nur die Vereinigung der freigegebenen Quellnetze am gemeinsamen Eingang
-filtern; die Zuordnung und Prüfung je SFTP-Konto muss zusätzlich im Dienst oder in einer nachweislich
-kundenspezifischen Netzwerkgrenze erfolgen. Quelladressen hinter TCP-Proxy/NAT dürfen nicht als eindeutige
-Kundenidentität angenommen werden.
+vorgesehen. Die vom Kunden konfigurierte IP-Allowlist ist Bestandteil der versionierten Konfiguration.
 
-Offen ist die konkrete Durchsetzung je SFTP-Konto bei gemeinsamem Listener und die Frage, ob eigene Listener oder
-Ports je Kunde nötig sind. Ohne einen nachgewiesenen, kundengenauen Filter bleibt der Eingang geschlossen und ein
-alternativer Scanweg ist ausdrücklich zu entscheiden. Der bestehende Urinet-Weg über das Tailnet-Relais wird
-dadurch nicht verändert.
+**Entscheid 03.12.2026:** Die Allowlist wird je Konto im SFTP-Dienst durchgesetzt; die äussere Firewall filtert nur die
+Vereinigung der Quellnetze. Dafür muss die Quelladresse im Dienst ankommen: entweder wird der Port direkt veröffentlicht
+oder ein Proxy übergibt sie per PROXY-Protokoll (Req 8.1). Quelladressen hinter TCP-Proxy/NAT ohne PROXY-Protokoll
+gelten nicht als Kundenidentität. Der Eingang bleibt geschlossen, bis die Prüfung je Konto mit zwei Kunden und
+überlappenden Netzen getestet ist (Aufgabe 10.9). Das ändert ADR-016 für neue VPS (siehe ADR-021); der bestehende
+Urinet-Weg bleibt unverändert.
 
 ### Compose- und Egress-Policy
 
@@ -273,14 +285,14 @@ zurückrollbar sein.
 | Versionierter Shell-Bootstrap | passt zu `einrichten.sh`/`bootstrap.sh`, kein zusätzliches Laufzeit- oder Controller-System, kann über bestehenden engen Forced-Command-Zugang ausgeliefert werden | Idempotenz, Wiederaufnahme und Tests müssen konsequent selbst umgesetzt werden; Shell-Fehler können teilweise Hoständerungen hinterlassen. |
 | Ansible | deklarative Ressourcen, gute Wiederholbarkeit, Check-/Diff-Modus und Rollen für Host, Firewall und Dienste | zusätzliche Laufzeit und Abhängigkeit; SSH-Zugriff und Privilegien müssen ebenso eng begrenzt bleiben; Facts oder Module können unerwartete Hoständerungen vornehmen. |
 
-**Vorläufige Empfehlung:** Shell-Bootstrap für den kleinen, einmaligen Host-Footprint, weil das bestehende VPS-Repo
+**Entscheid 03.12.2026:** Shell-Bootstrap für den kleinen, einmaligen Host-Footprint, weil das bestehende VPS-Repo
 bereits einen idempotenten Bootstrap mit Tests und Forced-Command-Deploy besitzt. Kunden- und VPS-Zielzustände
 bleiben deklarativ in Dateien; jede Phase bekommt Syntax-/Policy-Prüfung, Probe im Wegwerfhost, Wiederholungstests
 und eine sichere Abbruchbehandlung. Ansible bleibt eine Alternative, falls der Pilot zeigt, dass eine
-Shell-Lösung für mehrere VPS schlechter prüf- oder wartbar ist. `[offen: Shell oder Ansible nach Pilot]`.
+Shell-Lösung für mehrere VPS schlechter prüf- oder wartbar ist. Entschieden 03.12.2026: Shell; nach dem Pilot neu bewerten.
 
 Keine Variante darf eine volle VPS-Admin-Shell oder einen weitreichenden Cloud-API-Token in GitHub voraussetzen.
-Falls der Provider nur mit einem solchen Token erreichbar ist, bleibt die notwendige Provideraktion manuell.
+Die Anbieter-Firewall wird von Hand gepflegt; es gibt kein Provider-Token (entschieden 03.12.2026).
 
 ## Updates und Rollback
 
@@ -293,14 +305,16 @@ kompatibel ist. Rollback stellt weder Compose-Datei noch Schema, Buckets oder Sp
 
 Ein Deploy desselben unveränderten Release- und Konfigurationspaars ist ein No-op. Konfigurationsänderungen sind
 sichtbar, Geheimnisrotationen nur auf ausdrückliche Anforderung und nie als Nebeneffekt eines wiederholten Deploys.
-Anwendungsänderungen, die mehrere OIDC-Issuer, kundenbezogene Sicherungen oder Kundenlöschung betreffen, benötigen
-vorherige Backend-Aufgaben und ihre Tests; dieses Design allein ändert keine aktuelle API.
+Anwendungsänderungen, die kundenbezogene Sicherungen oder Kundenlöschung betreffen, benötigen vorherige Backend-Aufgaben
+und ihre Tests; mehrere OIDC-Issuer sind mit dem gemeinsamen Realm nicht nötig. Dieses Design allein ändert keine
+aktuelle API.
 
 ## Kündigung und GeBüV / Datenschutz
 
 Der Export und die geordnete Deaktivierung bauen auf Spec 03, Requirement 8.3 und 8.5 auf. Spec 08 ist zurzeit ein
 nicht freigegebener Entwurf und entscheidet weder Berechtigung noch Aufbewahrung und Löschung. Bis zu ihrer Freigabe
-ist automatische Kundenlöschung gesperrt. Selbst nach Freigabe dürfen Object-Lock-Sperren nie verkürzt werden;
+ist automatische Kundenlöschung gesperrt; die Kündigung beschränkt sich auf Export, Übergabe und Deaktivierung
+(entschieden 03.12.2026). Selbst nach Freigabe dürfen Object-Lock-Sperren nie verkürzt werden;
 ein Exportbericht muss ausstehende Primärdaten, abgeleitete Daten, Sicherungskopien und deren Fristen nennen.
 
 Die gemeinsame VPS teilt Host-root, Kernel, Containerdaemon und Ressourcen. Ein Root- oder Hostkompromiss kann
@@ -317,7 +331,7 @@ Kündigung brauchen eine fachliche/rechtliche Prüfung vor dem Produktiveinsatz.
   Secret-Wert im Klartext werden vor jedem Hostzugriff abgelehnt.
 - Idempotenz: zwei gleiche Deploys erzeugen keine geänderten Kundenressourcen und rotieren keine Schlüssel.
 - Isolation: zwei synthetische Kunden werden über Datenbank, Keycloak/OIDC, API, Object Storage,
-  SFTP-Benutzer, Sicherungsziel und Restore-Probe geprüft; Cross-tenant-Lese-, Schreib- und Delete-Versuche scheitern.
+  SFTP-Benutzer und die Einzel-Wiederherstellung aus dem gemeinsamen Lauf geprüft; die Restore-Probe prüft beide Mandanten; Cross-tenant-Lese-, Schreib- und Delete-Versuche scheitern.
 - Bootstrap: frischer Testhost, Wiederholung, Abbruch nach jeder Phase, verwaiste Teilressourcen, Netzfilter und
   Rollback testen.
 - Sicherung: je Zieltyp `backup`, Integritätsprüfung und vollständiger Restore; append-only verweigert Löschen,
@@ -326,19 +340,18 @@ Kündigung brauchen eine fachliche/rechtliche Prüfung vor dem Produktiveinsatz.
   Health und Protokollierung.
 - Monitoring/SFTP: Tests ohne Heimserver; IP-Allowlist wird mit zwei Kunden und kollidierenden/überlappenden
   Quellnetzen geprüft.
+- Spike 10.13 (Benutzergrenze im Object Storage) vor Aufgabe 10.2; Nachweisart der Infra-Kriterien ist ein Infra-Test
+  (Shell/Python) im `<archiv-infrastruktur>`-Repository, nicht JUnit.
 - Produktive Freigabe erst nach Review der offenen Sicherheitsfragen in `requirements.md`, Restore-Protokoll,
   manueller Checkliste und rechtlicher Prüfung von Vertragsende und GeBüV.
 
 ## Offene Punkte
 
-- `[offen: Object-Storage-Projektgrenze je Kunde oder je VPS und Auswirkung der projektweiten Bypass-Rechte]`
-- `[offen: Keycloak-Isolationsmodell und kundenisolierter Realm-/DB-Restore]`
-- `[offen: Durchsetzung harter Ressourcenquoten je Mandant innerhalb gemeinsamer Dienste]`
-- `[offen: Per-Kunde-Backup und Restore, wenn Primär- und Keycloak-Datenbank physisch geteilt sind]`
-- `[offen: Zieladapter-Eigenschaften und Zulassung der drei Zweitkopie-Zielarten]`
-- `[offen: SFTP-IP-Allowlist je Kundenkonto am gemeinsamen öffentlichen Listener]`
-- `[offen: Anbieter-Firewall-API oder manuelle Freigabe; minimal zulässige Tokens]`
-- `[offen: Kündigungs- und Löschverfahren bis zur Freigabe von Spec 08]`
-- `[offen: Alarmkanäle, Zustellnachweis, Verantwortlichkeit und Aufbewahrung]`
-- `[offen: Shell-Bootstrap oder Ansible nach Pilot]`
-- `[offen: spätere Migration der bestehenden Urinet-VPS; in dieser Spec nicht beauftragt]`
+Entschieden 03.12.2026 (siehe Requirements, «Entscheide und offene Punkte»): Keycloak gemeinsamer Realm, Sicherung je VPS,
+Zweitkopie-Ziele, keine harte Quote, Kündigung nur Export/Übergabe/Deaktivierung, Firewall von Hand, SFTP-Allowlist im
+Dienst, Alarme, Shell-Bootstrap, keine Migration der Urinet-VPS vorerst.
+
+Offen:
+
+- `[offen: Ergebnis Spike 10.13; bei negativem Ergebnis Rückfall «Projekt je Kunde»]`
+- `[offen: rechtliche Prüfung von gemeinsamer VPS, Zweitkopie fremder Kunden und Löschung bis Spec 08]`
