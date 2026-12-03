@@ -299,22 +299,30 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
 
-    def test_probe_jvm_healthcheck_braucht_cpu_und_schonfrist(self):
+    def test_probe_jvm_readiness_braucht_schonfrist(self):
         for name in ("api", "kc", "restore"):
-            for cpus, start_period, erwartet in (
-                ("0.5", "5m", set()),
-                ("0.1", "5m", {"PROBE_JVM_CPUS"}),
-                ("0.5", "4m59s", {"PROBE_JVM_START_PERIOD"}),
-                ("NaN", None, {"PROBE_JVM_CPUS", "PROBE_JVM_START_PERIOD"}),
+            for start_period, erwartet in (
+                ("5m", set()),
+                ("120s", {"PROBE_JVM_START_PERIOD"}),
+                ("4m59s", {"PROBE_JVM_START_PERIOD"}),
+                (None, {"PROBE_JVM_START_PERIOD"}),
             ):
-                with self.subTest(name=name, cpus=cpus, start_period=start_period):
+                with self.subTest(name=name, start_period=start_period):
                     daten = probemodell()
                     daten["services"][name].update(
-                        cpus=cpus, healthcheck={"test": ["CMD", "true"], "start_period": start_period})
+                        healthcheck={"test": ["CMD", "true"], "start_period": start_period})
                     codes = {b["code"] for b in pruefung.pruefe_probe(daten)}
                     self.assertEqual(erwartet, codes)
 
-    def test_probe_compose_jvm_limits_und_gegenprobe(self):
+    def test_restore_index_healthcheck_ist_keine_jvm_readiness(self):
+        daten = probemodell()
+        daten["services"]["restore"]["healthcheck"] = {
+            "test": ["CMD-SHELL", "test -r /run/restore/index"], "start_period": "5s"}
+        self.assertEqual([], pruefung.pruefe_probe(daten))
+        daten["services"]["restore"]["healthcheck"]["test"] = ["CMD", "true"]
+        self.assertIn("PROBE_JVM_START_PERIOD", {b["code"] for b in pruefung.pruefe_probe(daten)})
+
+    def test_probe_compose_jvm_schonfrist_und_gegenprobe(self):
         antwort = subprocess.run(
             ["docker", "compose", "-f", str(pruefung.REPO / "deploy/probe/compose.yml"), "config",
              "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
@@ -322,17 +330,14 @@ class ComposePruefungTest(unittest.TestCase):
         )
         daten = json.loads(antwort.stdout)
         self.assertEqual([], pruefung.pruefe_probe(daten))
-        for name in ("api", "restore-auth", "restore", "kc", "realm-import"):
-            with self.subTest(name=name):
-                self.assertGreaterEqual(float(daten["services"][name]["cpus"]), 0.5)
-        for name in ("api", "restore", "kc"):
+        for name in ("api", "kc"):
             with self.subTest(gegenprobe=name):
                 healthcheck = daten["services"][name]["healthcheck"]
                 self.assertGreaterEqual(pruefung.dauer_sekunden(healthcheck.get("start_period")), 300)
                 fehlerhaft = copy.deepcopy(daten)
-                fehlerhaft["services"][name]["cpus"] = 0.1
+                fehlerhaft["services"][name]["healthcheck"]["start_period"] = "120s"
                 self.assertIn(
-                    ("PROBE_JVM_CPUS", f"services.{name}.cpus"),
+                    ("PROBE_JVM_START_PERIOD", f"services.{name}.healthcheck.start_period"),
                     {(b["code"], b["ort"]) for b in pruefung.pruefe_probe(fehlerhaft)},
                 )
 

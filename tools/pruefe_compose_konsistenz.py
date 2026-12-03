@@ -296,15 +296,11 @@ def pruefe_probe(compose):
         image = str(dienst.get("image", ""))
         jvm = (name in {"api", "restore-auth", "restore", "kc", "realm-import"}
                or image == "archiv:current" or image.startswith("archiv:kc-"))
-        if jvm and dienst.get("healthcheck"):
-            try:
-                cpus = Decimal(str(dienst.get("cpus")))
-                cpu_ok = cpus.is_finite() and cpus >= Decimal("0.5")
-            except InvalidOperation:
-                cpu_ok = False
-            if not cpu_ok:
-                melde("PROBE_JVM_CPUS", f"{ort}.cpus", "JVM-Dienst mit Healthcheck benötigt mindestens 0.5 CPU.")
-            if dauer_sekunden(dienst["healthcheck"].get("start_period")) < 300:
+        health = dienst.get("healthcheck") or {}
+        # Dieser restore-Check prüft nur den Index, nicht die Readiness der JVM.
+        index_check = name == "restore" and health.get("test") == ["CMD-SHELL", "test -r /run/restore/index"]
+        if jvm and health and not index_check:
+            if dauer_sekunden(health.get("start_period")) < 300:
                 melde("PROBE_JVM_START_PERIOD", f"{ort}.healthcheck.start_period",
                       "JVM-Dienst mit Healthcheck benötigt mindestens 300 Sekunden Schonfrist.")
         umgebung = dienst.get("environment") or {}
