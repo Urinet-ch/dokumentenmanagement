@@ -12,7 +12,9 @@ haben keinen KI-Vorschlag. Das ist keine KI-Freigabe und erfordert keinen
 KI-Aufruf. Bei nicht freigegebener KI speichert `VERARBEITEN` PDF/A, OCR-Text
 und Vorschau und setzt das Dokument direkt auf `EINGANGSKORB`, ohne einen
 `KI_VORSCHLAG`-Auftrag einzureihen (`VerarbeitungSpeichern`, Req 5.5).
-Produktivcode bleibt unverändert.
+Die Produktivcodeänderung korrigiert den URI-Filter des Mess-Histogramms: Der
+Micrometer-URI-Tag ist relativ zu `quarkus.rest.path=/api/v1` und lautet
+`/dokumente`; das fachliche Produktivverhalten bleibt unverändert.
 
 Die Fotoauswertung misst ausschliesslich den serverseitigen Auftrag
 `VERARBEITEN` vom Start bis zum Abschluss. Ein Export ist nur gültig, wenn
@@ -24,6 +26,10 @@ lesbare Vorschau der ersten Seite. KI-Schritte sind ausdrücklich
 **«nicht gemessen»**; sie werden weder durch einen Dev-Stub ersetzt noch
 abgezogen. Ein KI-Lauf oder Bildweg mit freigegebener KI ist ein separater,
 hier nicht enthaltener Nachweis.
+Für eine spätere separate KI-Messung müssen in
+`seed/last/konfiguration.json` die passenden `kiVorschlag`-Werte aktiviert und
+im Mandanten `last` die KI-Freigabe eingeschaltet werden; beides gehört nicht zu
+diesem Foto-Messweg.
 
 ## Befehlsfolge für Fabian
 
