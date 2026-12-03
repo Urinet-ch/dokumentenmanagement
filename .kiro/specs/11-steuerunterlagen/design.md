@@ -143,9 +143,9 @@ Der Prompt erweitert den vorhandenen Erfassungs-Prompt um die konfigurierten Kat
 Jahresinterpretation. Dokumenttexte bleiben nicht vertrauenswürdig; Anweisungen darin werden
 nicht ausgeführt. Der Extraktor erhält keine Auswahl des Mandanten, keine Schreibwerkzeuge und
 keinen Weg, Markierungen zu bestätigen. Alle Werte werden gegen ein festes Antwortschema und die
-Konfiguration validiert. Vorschläge verwenden die bestehende Sicherheitsschwelle, bis OD-3 über
-eine separate Schwelle entscheidet. Eine neue Modellwahl oder ein freier Text-zu-SQL-Weg ist nicht
-vorgesehen.
+Konfiguration validiert. Vorschläge verwenden die bestehende Schwelle `archiv.ki.schwelle` aus
+Spec 01; eine separate Steuer-Schwelle wird nicht eingeführt. Eine neue Modellwahl oder ein freier
+Text-zu-SQL-Weg ist nicht vorgesehen.
 
 ## Übersicht und Exporte
 

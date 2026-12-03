@@ -30,7 +30,6 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - OD-8 mit einer Fachperson prüfen; Umgang mit Markierungshistorie, Mappe und Sicherungen in
     Spec 08 nachführen, falls dafür ein Entscheid vorliegt.
   - _Anforderungen: 11.1–11.3_
-  - _Abhängig von: 32.1_
 
 - [ ] 32.3 Spec- und ADR-Freigabe [Fabian]
   - Requirements, Design, Aufgaben und ADR-022 als Zielbild freigeben; die Spezifikation bleibt
@@ -40,10 +39,10 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 33 — Konfiguration, Datenmodell und Erfassung
 
-- [ ] 33.1 Steuerkategorien in die Konfigurationsmechanik integrieren [Backend]
-  - Spec 05 versioniertes Abbild, JSON-Schema, Validierung, Mandantenkonfiguration und
-    Konfigurationshistorie erweitern; Kategorienamen und optionale Formularabbildung nur aus dem
-    jeweiligen Mandantenstand lesen.
+- [ ] 33.1 Steuerkategorien in die Konfigurationsmechanik integrieren [Backend] [Frontend]
+  - Spec 05 versioniertes Abbild, JSON-Schema, Validierung, Mandantenkonfiguration,
+    Konfigurationshistorie und Pflege in der App erweitern; Kategorienamen und optionale
+    Formularabbildung nur aus dem jeweiligen Mandantenstand lesen.
   - _Anforderungen: 1.1–1.4, 9.1_
   - _Abhängig von: 32.3_
 
@@ -97,7 +96,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
-    Dokument, widerrufene Jahresfreigabe und unzulässige Summen/Downloads prüfen.
+    Dokument, eine widerrufene Jahresfreigabe (sofern beschlossen) und unzulässige
+    Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.5, 9.1–9.3, 10.1–10.3_
   - _Abhängig von: 34.2, 34.3, 34.4_
 

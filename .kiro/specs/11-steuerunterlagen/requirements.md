@@ -79,8 +79,9 @@ ich Belege im Eingangskorb effizient einordnen kann.
    Cucumber (`@req-2.2`).
 3. WENN ein Steuerjahr oder eine Kategorie die geltende Sicherheitsschwelle unterschreitet oder
    nicht eindeutig ist, DANN SOLL das Archiv den Wert zur Prüfung markieren und SOLL keinen
-   bestätigten Steuereintrag erzeugen. `[offen: Soll die vorhandene Schwelle aus Spec 01 gelten,
-   oder braucht es eine eigene Steuer-Schwelle?]` Nachweis: JUnit (Schwellenrandfälle).
+   bestätigten Steuereintrag erzeugen. Es SOLL dafür die bestehende Schwelle
+   `archiv.ki.schwelle` aus Spec 01 gelten; eine eigene Steuer-Schwelle wird nicht eingeführt.
+   Nachweis: JUnit (Schwellenrandfälle).
 4. Das Archiv SOLL einen KI-Vorschlag nie automatisch bestätigen oder in eine Steuerübersicht,
    einen Export oder ein Chat-Ergebnis als bestätigte Markierung aufnehmen. Nachweis: Cucumber
    (`@req-2.4`).
@@ -107,7 +108,7 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
 3. WENN ein Beleg mehrere eigenständige steuerliche Werte enthält, DANN SOLL das Archiv mehrere
    Markierungen mit je eigenem Betrag zulassen; ein Bankauszug kann beispielsweise eine Markierung
    für den Saldo und eine für den Zinsertrag tragen. Das Archiv SOLL den Gesamtbetrag des Dokuments
-   nicht    automatisch für jede Markierung übernehmen. Nachweis: Cucumber (`@req-3.3`) und JUnit
+   nicht automatisch für jede Markierung übernehmen. Nachweis: Cucumber (`@req-3.3`) und JUnit
    (Summenbildung).
 4. Der angesetzte Betrag SOLL als `NUMERIC(12,2)` beziehungsweise `BigDecimal` mit Währung
    gespeichert werden. Eine Markierung SOLL festhalten, ob der Betrag aus dem Dokument übernommen
@@ -194,7 +195,7 @@ zugehörigen Belege geordnet vorliegen.
    Eingabedateigrösse, Gesamtgrösse und Verhalten bei Überschreitung festlegen.]` Nachweis: JUnit
    (Grenzen und Fehlerpfad).
 5. Das Archiv SOLL die fertige Mappe nur für berechtigte Benutzer bereitstellen, deren Berechtigung
-   bei jeder Statusabfrage und beim Download erneut    geprüft wird. Nachweis: Cucumber (`@req-6.5`,
+   bei jeder Statusabfrage und beim Download erneut geprüft wird. Nachweis: Cucumber (`@req-6.5`,
    Mandanten- und Rollenwechsel).
 
 ### Requirement 7: Steuerfragen im Chat
@@ -231,7 +232,7 @@ werden.
 1. Das Archiv SOLL beim Lesen, Suchen, Summieren, Exportieren und Erstellen einer PDF-Mappe die
    bestehende Rollenmatrix und die Vertraulichkeitsregeln `NORMAL`, `INTERN` und `PERSONAL`
    anwenden; die Markierung SOLL keine Sichtbarkeit des Quelldokuments erweitern. Nachweis:
-   Cucumber    (`@req-8.1`, alle Rollen und zwei Mandanten).
+   Cucumber (`@req-8.1`, alle Rollen und zwei Mandanten).
 2. SOLANGE die Dokumentart nicht bestätigt ist, SOLL das Dokument gemäss Spec 01 als `PERSONAL`
    gelten; seine Steuermarkierung SOLL diesen Schutz nicht aufheben. Nachweis: Cucumber
    (`@req-8.2`).
