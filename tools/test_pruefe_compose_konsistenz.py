@@ -299,6 +299,37 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
 
+    def test_keycloak_braucht_heap_und_metaspace_grenzen(self):
+        opts = "-Xmx128m -XX:MaxMetaspaceSize=128m"
+        for dienst in (
+            {"image": "archiv:kc-current", "environment": {}},
+            {"image": "archiv:app", "command": ["/opt/keycloak/bin/kc.sh", "import"],
+             "environment": {"JAVA_OPTS": "-Xmx128m"}},
+            {"image": "archiv:kc-current",
+             "environment": {"JAVA_OPTS": "-Xmx128m -XX:MaxMetaspaceSize=unbegrenzt"}},
+            {"image": "archiv:app", "command": ["/opt/keycloak/bin/kc.sh", "import"],
+             "environment": {"JAVA_OPTS": "-Xmx128m -XX:MaxMetaspaceSize=112m"}},
+        ):
+            with self.subTest(dienst=dienst):
+                befunde = pruefung.pruefe_keycloak_java_opts({"services": {"keycloak": dienst}})
+                self.assertEqual(["KEYCLOAK_JAVA_OPTS"], [b["code"] for b in befunde])
+                self.assertIn("128 MiB", befunde[0]["meldung"])
+        self.assertEqual([], pruefung.pruefe_keycloak_java_opts({
+            "services": {"keycloak": {"image": "archiv:kc-current",
+                                      "environment": {"JAVA_OPTS": opts}}}
+        }))
+
+    def test_keycloak_speicheroptionen_in_beiden_compose_dateien(self):
+        for datei in ("deploy/probe/compose.yml", "deploy/infomaniak/compose.yml"):
+            with self.subTest(datei=datei):
+                antwort = subprocess.run(
+                    ["docker", "compose", "-f", str(pruefung.REPO / datei), "config",
+                     "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+                    check=True, capture_output=True, text=True,
+                )
+                compose = json.loads(antwort.stdout)
+                self.assertEqual([], pruefung.pruefe_keycloak_java_opts(compose))
+
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))
         with patch.object(pruefung.subprocess, "run", return_value=antwort) as aufruf, \
