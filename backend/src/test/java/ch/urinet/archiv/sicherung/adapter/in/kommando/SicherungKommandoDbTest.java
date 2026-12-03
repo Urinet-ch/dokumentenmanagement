@@ -4,12 +4,14 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsReferenz;
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -50,7 +52,57 @@ class SicherungKommandoDbTest {
     WiederherstellungsReferenz wiederherstellungsReferenz;
 
     @Inject
+    Wissenszaehlvergleich wissenszaehlvergleich;
+
+    @Inject
     Instance<AgroalDataSource> datenbank;
+
+    @Test
+    @Tag("req-4.7")
+    void vergleichtWissenszaehlerGetrenntJeMandant() throws Exception {
+        vorhanden(AKTIV);
+        vorhanden(INAKTIV);
+        UUID id = UUID.randomUUID();
+        try {
+            try (Connection v = datenbank.get().getConnection();
+                 PreparedStatement p = v.prepareStatement("""
+                         insert into m_urinet.wissensseite
+                         (id, pfad, typ, titel, beschreibung, vertraulichkeit, inhalt, version,
+                          erzeugt_von, erzeugt_am, freigegeben_von, freigegeben_am)
+                         values (?, ?, 'Konzept', 'Probe', 'Probe', 'NORMAL', 'Probe', 1,
+                                 'human:probe', now(), 'human:probe', now())""")) {
+                p.setObject(1, id);
+                p.setString(2, "restore/" + id);
+                p.executeUpdate();
+            }
+            for (String code : List.of(AKTIV, INAKTIV)) {
+                MandantCode mandant = new MandantCode(code);
+                Wissenszaehler.Anzahl zaehler;
+                try (Connection v = datenbank.get().getConnection();
+                     PreparedStatement p = v.prepareStatement("select (select count(*) from " + mandant.schema()
+                             + ".wissensseite), (select count(*) from " + mandant.schema() + ".wissensseite_version)");
+                     ResultSet r = p.executeQuery()) {
+                    assertThat(r.next()).isTrue();
+                    zaehler = new Wissenszaehler.Anzahl(r.getLong(1), r.getLong(2));
+                }
+                try (var thread = Executors.newSingleThreadExecutor()) {
+                    assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant, zaehler)).get()).isTrue();
+                    assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
+                            new Wissenszaehler.Anzahl(zaehler.seiten() + 1, zaehler.versionen())))
+                            .get()).isFalse();
+                    assertThat(thread.submit(() -> wissenszaehlvergleich.stimmt(mandant,
+                            new Wissenszaehler.Anzahl(zaehler.seiten(), zaehler.versionen() + 1)))
+                            .get()).isFalse();
+                }
+            }
+        } finally {
+            try (Connection v = datenbank.get().getConnection();
+                 PreparedStatement p = v.prepareStatement("delete from m_urinet.wissensseite where id = ?")) {
+                p.setObject(1, id);
+                p.executeUpdate();
+            }
+        }
+    }
 
     @Test
     void festhaltenSchreibtZeilenMitMandantUndGlobal() throws SQLException {

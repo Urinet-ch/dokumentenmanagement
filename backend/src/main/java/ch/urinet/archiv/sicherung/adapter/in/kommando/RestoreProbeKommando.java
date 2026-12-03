@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
@@ -46,13 +47,14 @@ public class RestoreProbeKommando {
     private final MandantRegister mandanten;
     private final ObjectMapper json;
     private final ManifestSchluessel manifestSchluessel;
+    private final Wissenszaehlvergleich wissenszaehlvergleich;
     private final Path verzeichnis;
     private final boolean stufeP;
 
     @Inject
     public RestoreProbeKommando(SicherungKommando sicherung, SperrpruefungKommando sperrpruefung,
                                 PrueflaufProbe prueflauf, MandantRegister mandanten, ObjectMapper json,
-                                ManifestSchluessel manifestSchluessel,
+                                ManifestSchluessel manifestSchluessel, Wissenszaehlvergleich wissenszaehlvergleich,
                                 @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
                                 Path verzeichnis,
                                 @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
@@ -62,6 +64,7 @@ public class RestoreProbeKommando {
         this.mandanten = mandanten;
         this.json = json;
         this.manifestSchluessel = manifestSchluessel;
+        this.wissenszaehlvergleich = wissenszaehlvergleich;
         this.verzeichnis = verzeichnis;
         this.stufeP = stufe.filter("P"::equals).isPresent();
     }
@@ -96,6 +99,15 @@ public class RestoreProbeKommando {
                     index.mandanten().entrySet().stream()
                             .sorted(Map.Entry.comparingByKey(Comparator.comparing(MandantCode::wert)))
                             .toList();
+            phase = "Wissenszähler lesen";
+            Map<MandantCode, Wissenszaehler.Anzahl> soll;
+            try {
+                soll = wissenszaehlvergleich.soll(pfad(wurzel, index.allgemein().get(SicherungsArt.REALM)),
+                        index.mandanten().keySet());
+            } catch (IOException e) {
+                fehler.println("Restore-Probe fehlgeschlagen: Wissenszähler fehlen, sind ungültig oder nicht lesbar.");
+                return 3;
+            }
             phase = "Probe-Bucket prüfen";
             sicherung.probeZieleLeer(mandanten.stream().map(Map.Entry::getKey).toList());
 
@@ -119,6 +131,10 @@ public class RestoreProbeKommando {
                 int exit = prueflauf(eintrag.getKey(), aus, fehler);
                 if (exit != 0) {
                     return exit;
+                }
+                if (!wissenszaehlvergleich.stimmt(eintrag.getKey(), soll.get(eintrag.getKey()))) {
+                    fehler.println("Restore-Probe fehlgeschlagen: Wissenszählvergleich abweichend.");
+                    return 1;
                 }
             }
             return aus.checkError() ? 3 : 0;

@@ -1,0 +1,74 @@
+package ch.urinet.archiv.sicherung.adapter.in.kommando;
+
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+
+@ApplicationScoped
+public class Wissenszaehlvergleich {
+
+    private static final int MAX_BYTES = 65536;
+    private final Wissenszaehler wissenszaehler;
+
+    public Wissenszaehlvergleich(Wissenszaehler wissenszaehler) {
+        this.wissenszaehler = wissenszaehler;
+    }
+
+    Map<MandantCode, Wissenszaehler.Anzahl> soll(Path realm, Set<MandantCode> mandanten) throws IOException {
+        Process prozess = new ProcessBuilder("tar", "-xOf", realm.toString(), "wissenszaehler.tsv")
+                .redirectError(ProcessBuilder.Redirect.DISCARD).start();
+        try {
+            byte[] daten = prozess.getInputStream().readNBytes(MAX_BYTES + 1);
+            if (daten.length > MAX_BYTES || prozess.waitFor() != 0) {
+                throw new IOException("Wissenszähler fehlen oder sind ungültig");
+            }
+            return lesen(new String(daten, StandardCharsets.UTF_8), mandanten);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Wissenszähler nicht lesbar", e);
+        } finally {
+            prozess.destroyForcibly();
+        }
+    }
+
+    static Map<MandantCode, Wissenszaehler.Anzahl> lesen(String inhalt, Set<MandantCode> mandanten) throws IOException {
+        String[] zeilen = inhalt.split("\n", -1);
+        if (zeilen.length < 3 || !zeilen[0].equals("urinet-wissenszaehler-v1")
+                || !zeilen[zeilen.length - 1].isEmpty()) {
+            throw new IOException("Wissenszähler fehlen oder sind ungültig");
+        }
+        Map<MandantCode, Wissenszaehler.Anzahl> result = new HashMap<>();
+        try {
+            for (int i = 1; i < zeilen.length - 1; i++) {
+                String[] felder = zeilen[i].split("\t", -1);
+                if (felder.length != 3 || !felder[1].matches("0|[1-9][0-9]*")
+                        || !felder[2].matches("0|[1-9][0-9]*")) {
+                    throw new IllegalArgumentException();
+                }
+                MandantCode code = new MandantCode(felder[0]);
+                Wissenszaehler.Anzahl zaehler =
+                        new Wissenszaehler.Anzahl(Long.parseLong(felder[1]), Long.parseLong(felder[2]));
+                if (result.putIfAbsent(code, zaehler) != null) {
+                    throw new IllegalArgumentException();
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            throw new IOException("Wissenszähler fehlen oder sind ungültig", e);
+        }
+        if (!result.keySet().equals(mandanten)) {
+            throw new IOException("Wissenszähler sind unvollständig");
+        }
+        return Map.copyOf(result);
+    }
+
+    boolean stimmt(MandantCode mandant, Wissenszaehler.Anzahl soll) {
+        return soll.equals(wissenszaehler.zaehlen(mandant));
+    }
+}

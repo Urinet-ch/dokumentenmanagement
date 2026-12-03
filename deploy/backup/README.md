@@ -67,7 +67,8 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
 
 ## Ablauf
 
-1. `pg_dump` sichert die Archiv-Datenbank.
+1. `pg_dump` sichert die Archiv-Datenbank. Ein exportierter PostgreSQL-Snapshot hält gleichzeitig die Anzahl
+   Wissensseiten und Versionen je Mandant fest, damit die Zähler exakt zum Dump passen.
 2. Der Keycloak-Dienst wird für den konsistenten Realm-Export kurz angehalten. Das Skript
    exportiert Realm und Keycloak-Datenbank in einem Wegwerf-Container und startet den Dienst
    auch nach einem Fehler erneut. Währenddessen ist die Anmeldung vorübergehend nicht verfügbar.
@@ -82,6 +83,14 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    Nach erfolgreichem Registereintrag und vor `FERTIG` entsteht das Lauf-Manifest (unten). Erst dann
    entsteht `FERTIG` und wird das Vorinventar für den nächsten Lauf aktualisiert. Alte Läufe werden erst danach innerhalb des konfigurierten
    Sicherungsverzeichnisses aufgeräumt.
+
+Das Realm-TAR enthält neben dem Realm die Datei `wissenszaehler.tsv` (Formatkennung
+`urinet-wissenszaehler-v1`, danach je Mandant Code, Seitenzahl und Versionszahl, tabulatorgetrennt).
+Der Chiffrat-Hash bindet sie an den Sicherungslauf; das äussere Lauf-Manifest bleibt unverändert.
+Die Restore-Probe bricht bei fehlenden oder ungültigen Soll-Zahlen mit Hinweis und Exit 3 ab, auch bei alten
+Sicherungen; abweichende Zahlen ergeben Exit 1. Für die Einführung muss zuerst die Probe-Anwendung mit
+Zählvergleich bereitstehen und danach die Sicherung aktualisiert und ein neuer Sicherungslauf erstellt werden.
+Bis zum ersten neuen Lauf bleibt die Probe alter Sicherungen rot; das verhindert stilles Grün.
 
 Die Quarkus-Adminbefehle (`inventar`, `zuwachs`, `festhalten`) laufen wie in der README des Repositories unter
 «Admin-Kommandos auf der VPS» in einem Wegwerf-Container (`docker compose run --rm --no-deps -T -l
