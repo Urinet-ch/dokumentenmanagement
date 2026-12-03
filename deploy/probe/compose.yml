@@ -298,6 +298,17 @@ services:
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: keycloak
+      MALLOC_ARENA_MAX: "2"
+      # Budget bei 384 MiB: Heap 112 + Metaspace 112 + Code 16 + Direct 16 + 64 Stacks à 512 KiB = 288 MiB;
+      # zwei tmpfs à höchstens 32 MiB lassen 32 MiB für JVM-Native, Bash und übrige cgroup-Nutzung.
+      # ersetzt die Vorgaben von kc.sh (G1, Metaspace 256m), damit Keycloak in mem_limit passt
+      JAVA_OPTS: >-
+        -XX:+UseSerialGC -Xms32m -Xmx112m -XX:MaxMetaspaceSize=112m
+        -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=16m
+        -XX:MaxDirectMemorySize=16m -Xss512k
+        -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/urandom
+        -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.err.encoding=UTF-8
+        -Djdk.tls.rejectClientInitiatedRenegotiation=true
     secrets:
       - keycloak_db
     volumes:

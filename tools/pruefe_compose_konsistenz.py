@@ -40,6 +40,27 @@ def limit(wert):
     return bool(treffer and positiv(treffer.group(1)))
 
 
+def pruefe_keycloak_java_opts(compose):
+    befunde = []
+    for name, dienst in sorted((compose.get("services") or {}).items()):
+        umgebung = dienst.get("environment") or {}
+        if isinstance(umgebung, list):
+            umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
+        aufruf = json.dumps([dienst.get("entrypoint"), dienst.get("command")], ensure_ascii=False)
+        image = str(dienst.get("image", ""))
+        if not (image.startswith("archiv:kc-") or re.search(r"\bkc\.sh\b", aufruf)):
+            continue
+        opts = str(umgebung.get("JAVA_OPTS", ""))
+        if not (re.search(r"(?:^|\s)-Xmx\d+[kKmMgG]?(?=\s|$)", opts)
+                and re.search(r"(?:^|\s)-XX:MaxMetaspaceSize=\d+[kKmMgG]?(?=\s|$)", opts)):
+            befunde.append({
+                "code": "KEYCLOAK_JAVA_OPTS",
+                "ort": f"services.{name}.environment.JAVA_OPTS",
+                "meldung": "Keycloak benötigt begrenzten Heap und Metaspace.",
+            })
+    return befunde
+
+
 def dauer(wert):
     text = str(wert)
     if not re.fullmatch(r"(?:\d+(?:\.\d+)?(?:ns|us|µs|ms|s|m|h))+", text):
@@ -63,7 +84,7 @@ def wert_ist_referenz(wert):
 
 
 def pruefe_compose(compose):
-    befunde = []
+    befunde = pruefe_keycloak_java_opts(compose)
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})
@@ -210,7 +231,7 @@ def pruefe_compose(compose):
 
 
 def pruefe_probe(compose):
-    befunde = []
+    befunde = pruefe_keycloak_java_opts(compose)
     restore_secrets = {"archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
     s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
                   "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
