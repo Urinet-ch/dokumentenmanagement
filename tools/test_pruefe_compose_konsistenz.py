@@ -307,10 +307,13 @@ class ComposePruefungTest(unittest.TestCase):
              "environment": {"JAVA_OPTS": "-Xmx128m"}},
             {"image": "archiv:kc-current",
              "environment": {"JAVA_OPTS": "-Xmx128m -XX:MaxMetaspaceSize=unbegrenzt"}},
+            {"image": "archiv:app", "command": ["/opt/keycloak/bin/kc.sh", "import"],
+             "environment": {"JAVA_OPTS": "-Xmx128m -XX:MaxMetaspaceSize=112m"}},
         ):
             with self.subTest(dienst=dienst):
                 befunde = pruefung.pruefe_keycloak_java_opts({"services": {"keycloak": dienst}})
                 self.assertEqual(["KEYCLOAK_JAVA_OPTS"], [b["code"] for b in befunde])
+                self.assertIn("128 MiB", befunde[0]["meldung"])
         self.assertEqual([], pruefung.pruefe_keycloak_java_opts({
             "services": {"keycloak": {"image": "archiv:kc-current",
                                       "environment": {"JAVA_OPTS": opts}}}

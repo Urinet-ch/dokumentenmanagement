@@ -51,14 +51,21 @@ def pruefe_keycloak_java_opts(compose):
         if not (image.startswith("archiv:kc-") or re.search(r"\bkc\.sh\b", aufruf)):
             continue
         opts = str(umgebung.get("JAVA_OPTS", ""))
-        if not (re.search(r"(?:^|\s)-Xmx\d+[kKmMgG]?(?=\s|$)", opts)
-                and re.search(r"(?:^|\s)-XX:MaxMetaspaceSize=\d+[kKmMgG]?(?=\s|$)", opts)):
+        heap = re.search(r"(?:^|\s)-Xmx(\d+)([kKmMgG]?)(?=\s|$)", opts)
+        metaspace = re.search(r"(?:^|\s)-XX:MaxMetaspaceSize=(\d+)([kKmMgG]?)(?=\s|$)", opts)
+        if heap is None or metaspace is None or java_speicher_bytes(metaspace) < 128 * 1024**2:
             befunde.append({
                 "code": "KEYCLOAK_JAVA_OPTS",
                 "ort": f"services.{name}.environment.JAVA_OPTS",
-                "meldung": "Keycloak benötigt begrenzten Heap und Metaspace.",
+                "meldung": "Keycloak benötigt begrenzten Heap und mindestens 128 MiB Metaspace.",
             })
     return befunde
+
+
+def java_speicher_bytes(treffer):
+    einheit = (treffer.group(2) or "").lower()
+    potenz = {"": 0, "k": 1, "m": 2, "g": 3}[einheit]
+    return int(treffer.group(1)) * 1024**potenz
 
 
 def dauer(wert):
