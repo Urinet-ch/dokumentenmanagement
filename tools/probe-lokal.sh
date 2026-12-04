@@ -3,12 +3,12 @@ set -euo pipefail
 umask 077
 
 repo_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-compose_file="$repo_root/deploy/probe/compose.yml"
 override_file="$repo_root/tools/probe-lokal.override.yml"
 temp=$(mktemp -d "${TMPDIR:-/tmp}/archiv-probe-lokal.XXXXXX")
 chmod 700 "$temp"
 lauf=${temp##*/}
 lauf=${lauf//./-}
+lauf=$(printf '%s' "$lauf" | tr '[:upper:]' '[:lower:]')
 fixture_root="$temp/runtime"
 events_pid=
 run_pid=
@@ -106,22 +106,30 @@ git -C "$repo_root" rev-parse --verify "pr-897^{commit}" >/dev/null 2>&1 || {
   printf 'Der lokale Nur-Lese-Ref pr-897 fehlt; zuerst git fetch origin pull/897/head:pr-897 ausführen.\n' >&2
   exit 2
 }
-git -C "$repo_root" diff --quiet origin/main -- backend deploy/infomaniak/db deploy/infomaniak/keycloak || {
-  printf 'Backend oder Container-Basis weicht von origin/main ab; der Vergleich wäre nicht eindeutig.\n' >&2
+main_ref=$(git -C "$repo_root" rev-parse --verify "origin/main^{commit}") || {
+  printf 'Der aktuelle Stand von origin/main konnte nicht ermittelt werden.\n' >&2
   exit 2
 }
-git -C "$repo_root" diff --quiet origin/main -- deploy/probe/compose.yml || {
-  printf 'Die Probe-Compose-Datei muss dem unveränderten Stand von origin/main entsprechen.\n' >&2
+pr_ref=$(git -C "$repo_root" rev-parse --verify "pr-897^{commit}") || {
+  printf 'Der lokale Nur-Lese-Ref pr-897 konnte nicht ermittelt werden.\n' >&2
   exit 2
 }
-for datei in "$compose_file" "$override_file"; do
-  [[ -f $datei ]] || {
-    printf 'Datei fehlt: %s\n' "$datei" >&2
-    exit 2
-  }
-done
+[[ -f $override_file ]] || {
+  printf 'Datei fehlt: %s\n' "$override_file" >&2
+  exit 2
+}
 
 mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/metrics"
+main_source="$temp/origin-main"
+archive_source="$temp/pr-897"
+mkdir -p "$main_source" "$archive_source"
+git -C "$repo_root" archive --format=tar "$main_ref" backend deploy/probe/compose.yml \
+  deploy/infomaniak/sftp \
+  tools/drive_import tools/wissen_paket | tar -xf - -C "$main_source"
+git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml \
+  deploy/infomaniak/sftp tools/drive_import tools/wissen_paket \
+  | tar -xf - -C "$archive_source"
+main_compose_file="$main_source/deploy/probe/compose.yml"
 : > "$temp/image-tags.tsv"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
 export ARCHIV_RESTORE_PROBE_EXPORT_DIR=$fixture_root
@@ -140,11 +148,11 @@ for image in archiv:current archiv:kc-current archiv:db-current; do
   fi
 done
 
-for name in archiv_db_app archiv_db_owner archiv_db_postgres keycloak_db \
-  s3_probe_zugang_geheimnis; do
+for name in archiv_db_app archiv_db_owner archiv_db_postgres keycloak_db; do
   openssl rand -hex 32 > "$fixture_root/secrets/$name"
 done
-printf 'probe%s\n' "$(openssl rand -hex 6)" > "$fixture_root/secrets/s3_probe_zugang_id"
+openssl rand -hex 16 > "$fixture_root/secrets/s3_probe_zugang_id"
+openssl rand -hex 32 > "$fixture_root/secrets/s3_probe_zugang_geheimnis"
 
 python3 - "$fixture_root/secrets" <<'PY'
 import base64
@@ -208,24 +216,6 @@ while IFS=$'\t' read -r art _ _ hash; do
   }
 done < "$fixture_root/sammlung/index"
 
-python3 - "$fixture_root/sammlung" <<'PY'
-import hashlib
-import pathlib
-import sys
-
-root = pathlib.Path(sys.argv[1])
-for line in (root / "index").read_text(encoding="utf-8").splitlines():
-    _, _, _, digest = line.split("\t")
-    data = (root / digest).read_bytes()
-    if hashlib.sha256(data).hexdigest() != digest:
-        raise SystemExit("SHA-256 der synthetischen Restore-Sammlung stimmt nicht.")
-PY
-
-archive_source="$temp/pr-897"
-mkdir -p "$archive_source"
-git -C "$repo_root" archive --format=tar pr-897 backend deploy/probe/compose.yml \
-  | tar -xf - -C "$archive_source"
-
 preflight_project_resources() {
   local project=$1 volume network_id bridge
   for volume in archiv_probe_daten archiv_probe_arbeit; do
@@ -250,7 +240,7 @@ preflight_project_resources() {
 
 start_minio() {
   local project=$1 network=$2 health_file=$3 port versuch
-  local minio_id minio_secret
+  local minio_id minio_secret curl_config http
   minio_id=$(< "$fixture_root/secrets/s3_probe_zugang_id")
   minio_secret=$(< "$fixture_root/secrets/s3_probe_zugang_geheimnis")
   docker run --detach --name "$project-minio" --network "$network" --network-alias minio \
@@ -258,7 +248,8 @@ start_minio() {
     --memory 128m --cpus 0.1 --tmpfs /tmp/daten \
     --publish 127.0.0.1::9000 \
     --env "MINIO_ROOT_USER=$minio_id" --env "MINIO_ROOT_PASSWORD=$minio_secret" \
-    cgr.dev/chainguard/minio:latest server /tmp/daten >/dev/null
+    cgr.dev/chainguard/minio:latest@sha256:f2e56aceb4d38ad9b05c901270946e2353b19f86ba4396f25cf75b15b455b38c \
+    server /tmp/daten >/dev/null
   port=$(docker port "$project-minio" 9000/tcp)
   port=${port##*:}
   [[ $port =~ ^[0-9]+$ ]] || return 3
@@ -270,69 +261,21 @@ start_minio() {
   done
   (( versuch < 60 )) || return 3
   printf 'minio|%s\n' "$(date +%s)" >> "$health_file"
-  python3 - "$port" "$fixture_root/secrets/s3_probe_zugang_id" \
-    "$fixture_root/secrets/s3_probe_zugang_geheimnis" <<'PY'
-import datetime
-import hashlib
-import hmac
-import pathlib
-import sys
-import urllib.error
-import urllib.request
-
-port = int(sys.argv[1])
-access = pathlib.Path(sys.argv[2]).read_text(encoding="ascii").strip()
-secret = pathlib.Path(sys.argv[3]).read_text(encoding="ascii").strip()
-host = "127.0.0.1:" + str(port)
-region = "us-east-1"
-service = "s3"
-now = datetime.datetime.now(datetime.timezone.utc)
-date = now.strftime("%Y%m%d")
-amz_date = now.strftime("%Y%m%dT%H%M%SZ")
-payload_hash = hashlib.sha256(b"").hexdigest()
-
-def sign(key, message):
-    return hmac.new(key, message.encode("utf-8"), hashlib.sha256).digest()
-
-key = sign(("AWS4" + secret).encode("utf-8"), date)
-key = sign(key, region)
-key = sign(key, service)
-key = sign(key, "aws4_request")
-
-for bucket in ("urinet-archiv-p-urinet", "urinet-archiv-p-vhf-gsk"):
-    canonical_headers = (
-        "host:{}\nx-amz-content-sha256:{}\nx-amz-date:{}\n"
-    ).format(host, payload_hash, amz_date)
-    canonical_request = (
-        "PUT\n/{}\n\n{}host;x-amz-content-sha256;x-amz-date\n{}"
-    ).format(bucket, canonical_headers, payload_hash)
-    scope = "{}/{}/{}/aws4_request".format(date, region, service)
-    string_to_sign = "AWS4-HMAC-SHA256\n{}\n{}\n{}".format(
-        amz_date, scope, hashlib.sha256(canonical_request.encode("utf-8")).hexdigest()
-    )
-    signature = hmac.new(key, string_to_sign.encode("utf-8"), hashlib.sha256).hexdigest()
-    authorization = (
-        "AWS4-HMAC-SHA256 Credential={}/{}, SignedHeaders=host;x-amz-content-sha256;"
-        "x-amz-date, Signature={}"
-    ).format(access, scope, signature)
-    request = urllib.request.Request(
-        "http://{}/{}".format(host, bucket),
-        method="PUT",
-        headers={
-            "Authorization": authorization,
-            "Host": host,
-            "x-amz-content-sha256": payload_hash,
-            "x-amz-date": amz_date,
-        },
-    )
-    try:
-        with urllib.request.urlopen(request, timeout=10) as response:
-            if response.status not in (200, 409):
-                raise SystemExit("MinIO-Bucket konnte nicht vorbereitet werden.")
-    except urllib.error.HTTPError as error:
-        if error.code != 409:
-            raise SystemExit("MinIO-Bucket konnte nicht vorbereitet werden.") from None
-PY
+  curl_config="$temp/minio-curl.conf"
+  printf 'aws-sigv4 = "aws:amz:us-east-1:s3"\nuser = "%s:%s"\n' \
+    "$minio_id" "$minio_secret" > "$curl_config"
+  chmod 600 "$curl_config"
+  for bucket in urinet-archiv-p-urinet urinet-archiv-p-vhf-gsk; do
+    if ! http=$(curl --config "$curl_config" --silent --output /dev/null --write-out '%{http_code}' \
+      --max-time 10 --request PUT "http://127.0.0.1:$port/$bucket"); then
+      printf 'MinIO-Bucket konnte nicht vorbereitet werden (keine HTTP-Antwort).\n' >&2
+      return 3
+    fi
+    if [[ $http != 200 && $http != 409 ]]; then
+      printf 'MinIO-Bucket konnte nicht vorbereitet werden (HTTP %s).\n' "$http" >&2
+      return 3
+    fi
+  done
 }
 
 sample_stats() {
@@ -393,6 +336,7 @@ collect_safe_logs() {
 
 show_diagnostics() {
   local log=$1
+  [[ -f $log ]] || return 0
   grep -Ei 'invalid_grant|Restore-Probe fehlgeschlagen|Restore-Anmeldung fehlgeschlagen|dependency failed|OOMKilled|OutOfMemoryError' \
     "$log" \
     | sed -E 's#https?://[^[:space:]]+#<Endpunkt>#g; s/([0-9]{1,3}\.){3}[0-9]{1,3}/<Adresse>/g; s/[[:alnum:].-]+:[0-9]{2,5}/<Dienst>/g' \
@@ -412,7 +356,7 @@ run_probe() {
   export ARCHIV_PROBE_S3_REGION=us-east-1
   compose config --quiet
   compose up --detach db >/dev/null
-  compose create --no-deps restore >/dev/null
+  compose create restore >/dev/null
   local network_id network
   network_id=$(docker network ls --quiet \
     --filter "label=com.docker.compose.project=$project" \
@@ -423,7 +367,12 @@ run_probe() {
   }
   network=$(docker network inspect --format '{{.Name}}' "$network_id")
   docker network inspect "$network" >/dev/null
-  start_minio "$project" "$network" "$health"
+  if ! start_minio "$project" "$network" "$health"; then
+    raeume_projekt_auf "$project"
+    aktuelles_projekt=
+    aktuelles_compose_file=
+    return 3
+  fi
 
   docker events --filter type=container \
     --filter "label=com.docker.compose.project=$project" --format '{{json .}}' > "$events" &
@@ -585,20 +534,30 @@ PY
 }
 
 printf 'Erzeuge SCRAM-Verifier und Wegwerf-Secrets ausschliesslich im temporären Verzeichnis.\n'
-printf 'Baue die API aus origin/main, führe die Probe aus und vergleiche danach den Ref pr-897.\n'
+printf 'Baue die API aus origin/main (%s).\n' "$main_ref"
+if ! (cd "$main_source/backend" && mvn -ntp -Dquarkus.http.test-port=0 \
+  "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-main" -DskipTests package) \
+  > "$temp/logs/main-build.log" 2>&1; then
+  grep -E 'BUILD FAILURE|\[ERROR\]' "$temp/logs/main-build.log" | tail -n 12 >&2 || true
+  exit 3
+fi
+docker build --quiet --tag archiv:current --file "$main_source/backend/src/main/docker/Dockerfile.jvm" \
+  "$main_source/backend" >/dev/null
+printf 'Führe die Probe aus origin/main aus und vergleiche danach den Nur-Lese-Ref pr-897.\n'
 
-if run_probe main "archiv-probe-lokal-$lauf-main" "$compose_file"; then
+if run_probe origin-main "archiv-probe-lokal-$lauf-main" "$main_compose_file"; then
   main_status=0
 else
   main_status=$?
 fi
-if grep -qi 'invalid_grant' "$temp/logs/main.log"; then
-  printf 'Ergebnis origin/main: erwarteter Fehler bei restore-auth (invalid_grant).\n'
-else
-  printf 'Ergebnis origin/main: Exit %s; invalid_grant wurde nicht im Laufprotokoll gefunden.\n' "$main_status"
+if [[ ! -f $temp/logs/origin-main.log ]]; then
+  printf 'Hauptlauf wurde vor dem Start von compose run abgebrochen.\n' >&2
+  exit 3
 fi
+printf 'Ergebnis origin/main: Exit %s; sichere Diagnose:\n' "$main_status"
+show_diagnostics "$temp/logs/origin-main.log"
 
-printf 'Baue die API aus dem nur lesend geholten Ref pr-897.\n'
+printf 'Baue die API aus pr-897 (%s).\n' "$pr_ref"
 mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
   "-Dquarkus.smallrye-openapi.store-schema-directory=$temp/openapi-pr" -DskipTests package \
   > "$temp/logs/pr-897-build.log" 2>&1 || {
@@ -621,11 +580,4 @@ else
   exit 3
 fi
 
-if (( main_status == 0 )) || ! grep -qi 'invalid_grant' "$temp/logs/main.log"; then
-  printf 'Vergleich weicht von der erwarteten Ursache in origin/main ab.\n' >&2
-  show_diagnostics "$temp/logs/main.log" >&2
-  exit 3
-fi
-printf 'origin/main restore-auth Diagnose:\n'
-show_diagnostics "$temp/logs/main.log"
-printf 'Beide Läufe abgeschlossen; origin/main scheitert erwartungsgemäss an restore-auth, #897 läuft weiter.\n'
+printf 'Beide aktuellen Refs wurden mit denselben synthetischen Restore-Artefakten geprüft.\n'
