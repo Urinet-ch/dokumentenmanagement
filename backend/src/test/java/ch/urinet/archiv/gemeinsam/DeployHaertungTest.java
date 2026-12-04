@@ -206,6 +206,53 @@ class DeployHaertungTest {
         assertThat(summeCpus).isLessThanOrEqualTo(budgetCpus);
     }
 
+    @Test
+    void probeBleibtInJederGleichzeitigenPhaseImAnteilDerProduktionsApi() throws IOException {
+        Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
+        Map<String, Object> produktionsApi = dienste().get("api");
+        assertThat(probe.keySet()).containsExactlyInAnyOrder(
+                "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore");
+
+        for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore")) {
+            assertThat(probe.get(dienst).get("restart")).as(dienst).isEqualTo("no");
+        }
+        for (List<String> abhaengigkeit : List.of(
+                List.of("realm-import", "restore-db"),
+                List.of("kc", "realm-import"),
+                List.of("api", "restore-db"),
+                List.of("restore", "restore-auth"))) {
+            Map<String, Object> dependsOn = karte(probe.get(abhaengigkeit.get(0)).get("depends_on"));
+            assertThat(karte(dependsOn.get(abhaengigkeit.get(1))))
+                    .as("%s nach %s", abhaengigkeit.get(0), abhaengigkeit.get(1))
+                    .containsEntry("condition", "service_completed_successfully");
+        }
+        for (List<String> abhaengigkeit : List.of(
+                List.of("api", "kc"), List.of("restore-auth", "api"))) {
+            Map<String, Object> dependsOn = karte(probe.get(abhaengigkeit.get(0)).get("depends_on"));
+            assertThat(karte(dependsOn.get(abhaengigkeit.get(1))))
+                    .as("%s nach %s", abhaengigkeit.get(0), abhaengigkeit.get(1))
+                    .containsEntry("condition", "service_healthy");
+        }
+
+        long speicherBudget = bytes(String.valueOf(produktionsApi.get("mem_limit")));
+        BigDecimal cpuBudget = new BigDecimal(String.valueOf(produktionsApi.get("cpus")));
+        for (List<String> phase : List.of(
+                List.of("db", "restore-db"),
+                List.of("db", "realm-import"),
+                List.of("db", "kc", "api", "restore-auth"),
+                List.of("db", "kc", "api", "restore"))) {
+            long speicher = 0;
+            BigDecimal cpus = BigDecimal.ZERO;
+            for (String name : phase) {
+                Map<String, Object> dienst = probe.get(name);
+                speicher += bytes(String.valueOf(dienst.get("mem_limit")));
+                cpus = cpus.add(new BigDecimal(String.valueOf(dienst.get("cpus"))));
+            }
+            assertThat(speicher).as("Speicher %s", phase).isLessThanOrEqualTo(speicherBudget);
+            assertThat(cpus).as("CPU %s", phase).isLessThanOrEqualTo(cpuBudget);
+        }
+    }
+
     /** Die Compose-Policy der VPS lehnt {@code priority} überall ab (Deploy vom 18.11.2026, PR #299). */
     @Test
     void keineTraefikPrioritaet() throws IOException {
