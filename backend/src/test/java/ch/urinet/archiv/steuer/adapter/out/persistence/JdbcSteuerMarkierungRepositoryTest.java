@@ -1,6 +1,8 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -262,8 +264,8 @@ class JdbcSteuerMarkierungRepositoryTest {
                     new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2))) {
                 SteuerMarkierung markierung = SteuerMarkierung.neu(eintrag.markierungId(), eintrag.dokumentId(),
                         2026, eintrag.dokumentId().equals(erstesDokument) ? privat : entfernt,
-                        new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.DOKUMENT, false,
-                        null, "inhaber", ZEIT);
+                        new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                        "Synthetische Erfassung", "inhaber", ZEIT);
                 repository.anlegen(markierung);
                 repository.versionAnhaengen(markierung.statusSetzen(
                         SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1)), 1);
@@ -275,7 +277,8 @@ class JdbcSteuerMarkierungRepositoryTest {
         assertThatThrownBy(() -> im(URINET, () -> {
             gemeinsam.gemeinsamAendern(2026, auswahl, 2025, null, "Korrektur", "inhaber");
             return null;
-        })).isInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+        })).isInstanceOfSatisfying(FachFehler.class,
+                fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
         assertThat(im(URINET, () -> repository.historie(ersteId))).hasSize(2);
         assertThat(im(URINET, () -> repository.historie(zweiteId))).hasSize(2);
 
