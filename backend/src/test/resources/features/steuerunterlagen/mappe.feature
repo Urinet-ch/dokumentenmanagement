@@ -3,6 +3,7 @@
 Funktionalität: Asynchrone PDF-Mappe
   Die Mappe enthält nur archivierte PDF/A-Dateien, wird im Hintergrund erstellt und bleibt
   mandantengebunden sowie zeitlich begrenzt abrufbar.
+  Ein fremder Mandanten-Header beim Anfordern beeinflusst den Mandanten aus dem Token nicht.
   Der Teilnachweis zu 5.5 belegt die Mappe; die Behandlung aller Steuer-Artefakte nach OD-8 bleibt offen.
 
   @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3
@@ -17,6 +18,7 @@ Funktionalität: Asynchrone PDF-Mappe
       | belegg-d      | 2026-03-05 | D    | Nicht archivierte Kategorie | 5.00  | BESTAETIGT        | VERARBEITUNG   |
     Wenn der Inhaber die PDF-Mappe für 2026 anfordert und der Worker sie verarbeitet
     Dann enthält die fertige Mappe 3 Dokumente und 4 Seiten
+    Und die Mappe gehört trotz fremdem Header zum Mandanten des Tokens
     Und das Inhaltsverzeichnis ist nach Kategorie sortiert und zeigt beide Markierungen
     Und nicht bestätigte und nicht archivierte Belege fehlen
     Und die Benachrichtigung enthält nur Export-ID und Link

@@ -204,6 +204,22 @@ public class SteuerMappeSchritte {
         mappeAnfordernUndVerarbeiten(jahr);
     }
 
+    @Und("die Mappe gehört trotz fremdem Header zum Mandanten des Tokens")
+    public void mappeMandantAusToken() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select exists(select 1 from m_urinet.steuer_mappe where id = ?), "
+                             + "exists(select 1 from m_vhf_gsk.steuer_mappe where id = ?)")) {
+            abfrage.setObject(1, mappeId);
+            abfrage.setObject(2, mappeId);
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getBoolean(1)).isTrue();
+                assertThat(ergebnis.getBoolean(2)).isFalse();
+            }
+        }
+    }
+
     @Dann("enthält die fertige Mappe {int} Dokumente und {int} Seiten")
     public void fertigeMappeInhalt(int dokumenteErwartet, int seitenErwartet) throws Exception {
         assertThat(antwort.statusCode()).isEqualTo(200);
@@ -322,6 +338,7 @@ public class SteuerMappeSchritte {
 
     private void mappeAnfordernUndVerarbeiten(int jahr) throws Exception {
         Response anforderung = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .header("X-Mandant", "vhf-gsk")
                 .when().post("/api/v1/steuerjahre/" + jahr + "/mappen");
         assertThat(anforderung.statusCode()).isEqualTo(202);
         mappeId = UUID.fromString(anforderung.jsonPath().getString("id"));
