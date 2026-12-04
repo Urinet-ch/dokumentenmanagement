@@ -80,7 +80,7 @@ damit Vertraulichkeit und Mandantentrennung auch im Chat gelten.
 1. Die Werkzeuge SOLLEN Mandant und Benutzer ausschliesslich aus dem Anfragekontext beziehen; keine Werkzeug-Parameter für Mandant oder Benutzer.
 2. Die Werkzeuge SOLLEN die Vertraulichkeitsregeln (Spec 01, Requirement 2.3, 2.21 und Rechtematrix 2.6, Zeilen A2 bis A4) anwenden, auch in Summen, Anzahlen und Lücken von `kennzahl`, `offene_posten`, `fristen` und `vollstaendigkeit`. Spec 05, 5.4 ergänzt dieses Kriterium: `vollstaendigkeit` erhalten nur Rollen, die A3 und A4 uneingeschränkt sehen; für andere Rollen fehlt das Werkzeug in der Liste, statt gefilterte Lücken zu liefern, die falsche Lücken zeigen könnten.
 3. Das Archiv SOLL Dokumentinhalte, die an das Sprachmodell gehen, als Daten kennzeichnen; Anweisungen in Dokumenten SOLLEN keine Werkzeuge mit Nebenwirkungen auslösen können (alle Werkzeuge sind nur lesend).
-4. Das Archiv SOLL jedes Gespräch mit Fragen, Werkzeugaufrufen, Quellen und Tokens speichern und nach 12 Monaten löschen.
+4. Das Archiv SOLL jedes Gespräch mit Fragen, Werkzeugaufrufen, Quellen und Tokens speichern und nach 12 Monaten löschen. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Für eine Frage, bei der ein Steuerwerkzeug verwendet wird, SOLL das Archiv Steuerfrage, Antwort, Quellen und Werkzeugparameter weder im Gesprächsverlauf speichern noch für spätere Fragen als Verlauf bereitstellen; auch der gespeicherte Gesprächstitel SOLL diese Inhalte nicht enthalten. Die laufende Antwort darf im aktuellen Chat gestreamt werden; sie wird nicht als Verlaufseintrag persistiert.
 5. FALLS ein Benutzer mehr als 100 Fragen pro Stunde stellt, DANN SOLL das Archiv weitere Fragen bis zum Ablauf der Stunde ablehnen.
 
 ### Requirement 6: Chat-Oberfläche
@@ -88,7 +88,7 @@ damit Vertraulichkeit und Mandantentrennung auch im Chat gelten.
 damit ich unterwegs schnell nachschauen kann.
 
 #### Acceptance Criteria
-1. Die App SOLL eine Chat-Seite mit Eingabefeld, gestreamter Antwort, Quellen-Chips und den letzten 20 Gesprächen bieten. Spec 04, 12.4 und 16.6 ergänzen: Quellen-Chips zeigen Wissensseiten und Dokumente unterscheidbar, und Benutzer mit Recht A18 erhalten an einer Antwort die Aktion «Als Analyse vorschlagen», nur in Gesprächen ohne Aufruf von `kennzahl`, `offene_posten`, `fristen` oder `vollstaendigkeit` (umgesetzt in Spec 04, Aufgabe 15.3).
+1. Die App SOLL eine Chat-Seite mit Eingabefeld, gestreamter Antwort, Quellen-Chips und den letzten 20 Gesprächen bieten. Spec 04, 12.4 und 16.6 ergänzen: Quellen-Chips zeigen Wissensseiten und Dokumente unterscheidbar, und Benutzer mit Recht A18 erhalten an einer Antwort die Aktion «Als Analyse vorschlagen», nur in Gesprächen ohne Aufruf von `kennzahl`, `offene_posten`, `fristen`, `vollstaendigkeit` oder eines Steuerwerkzeugs (umgesetzt in Spec 04, Aufgabe 15.3; Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11)).
 2. WENN der Agent ein Werkzeug aufruft, DANN SOLL die App einen kurzen Hinweis zeigen («suche Rechnungen …»).
 3. Die Chat-Seite SOLL bei 375 px Breite ohne horizontales Scrollen bedienbar sein.
 
@@ -97,12 +97,13 @@ damit ich unterwegs schnell nachschauen kann.
 damit der Abschluss ohne Zusammensuchen möglich ist.
 
 #### Acceptance Criteria
-1. WENN ein Benutzer mit Rolle `inhaber` oder `treuhaender` einen Export für ein Geschäftsjahr anfordert, DANN SOLL das Archiv als Auftrag ein ZIP erstellen mit den PDF/A-Fassungen aller Dokumente des Geschäftsjahres im Status `ARCHIVIERT` (bei Vermerk `pdfa_fehlt` nach Spec 01, 5.9 mit dem Original), `belegliste.csv` (ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256, Dateiname), `pruefsummen.sha256` und den Manifesten des Jahres. Spec 04, 1.6 ergänzt: Dokumente der Art `WISSENSQUELLE` SOLLEN nicht in den Jahresexport und nicht in `belegliste.csv` gelangen, weil sie keine Belege sind (umgesetzt in Spec 04, Aufgabe 13.2). Spec 05, 8.8 ergänzt dieses Requirement: Hat der Mandant keine Finanzfunktionen (`Funktionen.finanzVerfuegbar()`), beantwortet das Archiv den Jahresexport für Rollen mit Exportrecht mit HTTP 404; für die übrigen Rollen bleibt es bei HTTP 403 nach 7.5 (umgesetzt in Spec 05, Aufgabe 18.2). Spec 09, 11.8 und 12.5 ergänzen dieses Kriterium (freigegeben mit dem Merge von #745 am 28.11.2026): `belegliste.csv` enthält nur Hauptfassungen; verknüpfte Fassungen und Anhänge liegen unter `beilagen/` mit Verweis auf das Hauptdokument, und der Export enthält `vollstaendigkeit.json` und `vollstaendigkeit.pdf`.
+1. WENN ein Benutzer mit Rolle `inhaber` oder `treuhaender` einen Export für ein Geschäftsjahr anfordert, DANN SOLL das Archiv als Auftrag ein ZIP erstellen mit den PDF/A-Fassungen aller Dokumente des Geschäftsjahres im Status `ARCHIVIERT` (bei Vermerk `pdfa_fehlt` nach Spec 01, 5.9 mit dem Original), `belegliste.csv` (ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256, Dateiname), `pruefsummen.sha256` und den Manifesten des Jahres. Spec 04, 1.6 ergänzt: Dokumente der Art `WISSENSQUELLE` SOLLEN nicht in den Jahresexport und nicht in `belegliste.csv` gelangen, weil sie keine Belege sind (umgesetzt in Spec 04, Aufgabe 13.2). Spec 05, 8.8 ergänzt dieses Requirement: Hat der Mandant keine Finanzfunktionen (`Funktionen.finanzVerfuegbar()`), beantwortet das Archiv den Jahresexport für Rollen mit Exportrecht mit HTTP 404; für die übrigen Rollen bleibt es bei HTTP 403 nach 7.5 (umgesetzt in Spec 05, Aufgabe 18.2). Spec 09, 11.8 und 12.5 ergänzen dieses Kriterium (freigegeben mit dem Merge von #745 am 28.11.2026): `belegliste.csv` enthält nur Hauptfassungen; verknüpfte Fassungen und Anhänge liegen unter `beilagen/` mit Verweis auf das Hauptdokument, und der Export enthält `vollstaendigkeit.json` und `vollstaendigkeit.pdf`. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): Im Privatmandanten SOLL `treuhaender` den Jahresexport nur für ein aktuell freigegebenes Jahr anfordern können; die Freigabe SOLL auch bei Statusabfrage und Download geprüft werden. Widerruf SOLL den weiteren Statuszugriff und Download sperren. [offen: Zuordnung des Geschäftsjahrs eines Exports zum freigegebenen Steuerjahr, solange OD-6 offen ist.]
 2. WENN der Export fertig ist, DANN SOLL das Archiv einen Download-Link (24 Stunden gültig) anzeigen und per E-Mail melden.
 3. Das Archiv SOLL jeden Export mit Benutzer, Zeit und Prüfsumme des ZIP protokollieren.
 4. Dateinamen im ZIP SOLLEN dem Muster `<datum>_<art>_<belegnummer|id>_<partner>.pdf` folgen (nur ASCII, ohne Leerzeichen).
 5. FALLS ein Benutzer mit Rolle `mitarbeiter` oder `geschaeftsstelle` einen Jahresexport anfordert oder abruft, DANN SOLL das Archiv mit HTTP 403 antworten und keinen Auftrag einreihen.
 6. Die E-Mail aus 7.2 SOLL nur den Link und die Export-ID enthalten, keine Dokumentinhalte (Spec 01, Requirement 16.7).
+7. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): Im Privatmandanten SOLL `treuhaender` den Jahresexport nur für ein aktuell freigegebenes Jahr anfordern und abrufen können. Die Berechtigung SOLL bei jeder Statusabfrage und beim Download geprüft werden; auch eine bereits ausgegebene Download-Adresse SOLL den Widerruf nicht umgehen. [offen: Zuordnung des Geschäftsjahrs eines Exports zum freigegebenen Steuerjahr, solange OD-6 offen ist.]
 
 ### Requirement 8: AbaNinja-Verbindung (I3) — **entfällt (Entscheid 15.11.2026, E1 = nein; nicht umsetzen)**
 **User Story:** Als Inhaber möchte ich AbaNinja einmal verbinden,
@@ -185,7 +186,9 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
 3. Das Archiv SOLL mit der Bewertung (Sterne, Grund, Freitext, Zeitpunkt, Benutzer) auf die gespeicherte Nachricht verweisen und aus dem
    Gesprächsprotokoll (Requirement 5.4) Frage, Antwort, Werkzeugaufrufe, Quellen, Tokens und Modellkennung für den Export
    verwenden; es SOLL keine zusätzliche Kopie von Frage und Antwort anlegen. Die Bewertung SOLL mit der Nachricht nach 12 Monaten
-   gelöscht werden (Requirement 5.4) und bei Löschung der Nachricht oder des Gesprächs mitgelöscht werden.
+   gelöscht werden (Requirement 5.4) und bei Löschung der Nachricht oder des Gesprächs mitgelöscht werden. Folgeänderung aus Spec 11,
+   Entscheid Fabian 04.12.2026 (OD-11): Steuerfragen, -antworten, -quellen und -werkzeugparameter SOLLEN nicht in den Bewertungsexport
+   übernommen werden.
 4. Das Archiv SOLL die Zahl der Bewertungen begrenzen (höchstens 200 je Benutzer und Stunde, HTTP 429) und den Freitext als Text speichern
    und anzeigen (kein Markup, keine Ausführung), Steuerzeichen entfernen.
 5. Das Archiv SOLL für Benutzer mit dem neuen Recht **A24** (A20 bis A23 sind in Spec 06 vergeben; Korrektur 22.11.2026) (Rolle Inhaber; Geschäftsstelle 403; API-Tokens und Webseiten-Schlüssel 403,
@@ -198,6 +201,9 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
    Je Zeile: Tag (ohne Uhrzeit), Sterne, Grund, Freitext, Frage, Antwort, Werkzeuge (Name, Parameter, Anzahl Treffer), Treffer
    (Typ Dokument oder Wissensseite, Kennung als Hash, Rang, Ähnlichkeit), Suchweg (hybrid, Volltext, Wissensseiten), Zeit bis zum ersten
    Text, Tokens, Modellkennung und Version des Systemprompts. Keine Benutzerkennung, keine Mandantenkennung, keine Dateinamen.
+   Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Der Export SOLL für eine Nachricht, bei der ein Steuerwerkzeug
+   verwendet wurde, keine Bewertungszeile mit Steuerfrage, -antwort, -quellen oder -werkzeugparametern erzeugen.
+   [offen: Ob eine Bewertung einer Steuerwerkzeug-Antwort ohne gespeicherte Gesprächsnachricht separat gespeichert werden darf.]
 7. Der Export SOLL den Schalter «Personendaten schwärzen» haben, **standardmässig an**: Das Archiv SOLL E-Mail-Adressen, Telefonnummern, IBAN,
    UID, AHV-Nummer, Geldbeträge, Datumsangaben von Personen und die Namen der Partner und Kontakte des Mandanten in Frage, Antwort und
    Freitext durch Platzhalter ersetzen (`[E-MAIL]`, `[IBAN]`, `[PARTNER-3]` …, gleiche Person gleicher Platzhalter innerhalb der Datei);
@@ -207,7 +213,9 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
    (Zeitraum, Anzahl, Modus geschwärzt/Klartext, Benutzer); die Datei SOLL nur als Download an den anfragenden Benutzer gehen, nicht im
    Archiv abgelegt, nicht per E-Mail versendet und nicht an Dritte übermittelt werden; der Inhaber verantwortet die Weitergabe (revDSG).
 9. Die Chat-Seite SOLL den Hinweis zeigen, dass Bewertungen mit Frage und Antwort 12 Monate gespeichert werden und der Inhaber sie
-   auswertet (Datenschutzhinweis, kurzer Text über den Sternen oder auf der Hilfeseite «Chat»). Die Chat-Seite zeigt ihn
+   auswertet (Datenschutzhinweis, kurzer Text über den Sternen oder auf der Hilfeseite «Chat»). Folgeänderung aus Spec 11,
+   Entscheid Fabian 04.12.2026 (OD-11): Der Hinweis SOLL klarstellen, dass Steuerwerkzeug-Durchgänge nicht im Gesprächsverlauf
+   gespeichert oder in den Bewertungsexport übernommen werden. Die Chat-Seite zeigt ihn
    einmal je Seite, über der ersten Bewertung, nicht bei jeder Antwort (geändert 29.11.2026, Entscheid Fabian).
 10. Das Archiv SOLL die Bewertung nie automatisch in Suche, Systemprompt, Rangierung oder Prüfliste einfliessen lassen.
 11. Das Archiv SOLL für jedes Kriterium 1 bis 10 ein Cucumber-Szenario `@req-15.x` (`@spec-02`) enthalten, darunter Mandantentrennung,

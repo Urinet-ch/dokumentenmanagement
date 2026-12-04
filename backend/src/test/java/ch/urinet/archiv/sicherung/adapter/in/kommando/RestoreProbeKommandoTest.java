@@ -1,19 +1,33 @@
 package ch.urinet.archiv.sicherung.adapter.in.kommando;
 
+import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
+import ch.urinet.archiv.ablage.adapter.out.s3.BypassVerbot;
+import ch.urinet.archiv.ablage.adapter.out.s3.S3Wiederherstellung;
+import ch.urinet.archiv.ablage.domain.Sperrmodus;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -22,7 +36,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.time.Clock;
 import java.lang.reflect.Proxy;
+import java.net.URI;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -31,6 +48,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.head;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
 class RestoreProbeKommandoTest {
 
@@ -85,6 +106,7 @@ class RestoreProbeKommandoTest {
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
+        Files.writeString(artefakte.resolve(".beginn"), "Sammelbeginn");
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
                 new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
@@ -138,12 +160,47 @@ class RestoreProbeKommandoTest {
     }
 
     @Test
+    void verweigertSammelbeginnMarkerAlsSymlink(@TempDir Path temp) throws Exception {
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        Files.createSymbolicLink(artefakte.resolve(".beginn"), artefakte.resolve(hash(1)));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = pruefKommando(artefakte).ausfuehren(
+                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Artefaktliste prüfen»", "IllegalArgumentException")
+                .doesNotContain("Artefaktliste abweichend");
+    }
+
+    @Test
+    void unbekannteDotdateiBleibtUeberzaehlig(@TempDir Path temp) throws Exception {
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        Files.writeString(artefakte.resolve(".x"), "fremd");
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = pruefKommando(artefakte).ausfuehren(
+                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Artefaktliste abweichend (fehlend 0, überzählig 1).");
+    }
+
+    @Test
     void fehlerausgabeNenntPhaseOhneExceptionstext(@TempDir Path temp) throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
-                throw new IllegalStateException("synthetische Geheiminformation");
+                var fehler = new IllegalStateException("synthetische Geheiminformation");
+                fehler.setStackTrace(new StackTraceElement[]{
+                        new StackTraceElement("software.amazon.Client", "aufruf", "/sensitiver/pfad", 1),
+                        new StackTraceElement("ch.urinet.archiv.TestOrt", "pruefen", "/sensitiver/pfad", 42),
+                        new StackTraceElement("ch.urinet.archiv.Weiter", "aufruf", "/sensitiver/pfad", 43)
+                });
+                throw fehler;
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
@@ -155,8 +212,85 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
-                .contains("Phase «Probe-Bucket prüfen»", "IllegalStateException")
-                .doesNotContain("synthetische Geheiminformation");
+                .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Probe-Bucket prüfen», "
+                        + "Fehlerklasse «IllegalStateException».\nRestore-Probe Ort: TestOrt.pruefen:42\n");
+    }
+
+    @Test
+    void fehlenderZugriffWirdMitS3StatusDurchSicherungUndProbeGereicht(@TempDir Path temp) throws Exception {
+        var builder = S3Exception.builder();
+        builder.statusCode(403).message("vertrauliche Nachricht");
+        var ursache = builder.build();
+        WiederherstellungsZiel ziel = (WiederherstellungsZiel) Proxy.newProxyInstance(
+                WiederherstellungsZiel.class.getClassLoader(), new Class<?>[]{WiederherstellungsZiel.class},
+                (proxy, methode, args) -> {
+                    if (methode.getName().equals("leer")) {
+                        throw new WiederherstellungsZielKeinZugriff(ursache);
+                    }
+                    throw new AssertionError("Unerwarteter Zielzugriff");
+                });
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper(), ziel, Clock.systemUTC());
+
+        String ausgabe = bucketFehler(temp, sicherung);
+
+        assertThat(ausgabe).contains("Fehlerklasse «WiederherstellungsZielKeinZugriff»",
+                        "Restore-Probe S3: HTTP 403, Code «ohne»")
+                .doesNotContain("vertrauliche Nachricht");
+    }
+
+    @Test
+    void head403OhneBodyZeigtFehlerklasseUndStatusInDerProbe(@TempDir Path temp) throws Exception {
+        WireMockServer server = new WireMockServer(options().dynamicPort().bindAddress("127.0.0.1"));
+        server.start();
+        try (S3Client s3 = S3Client.builder().endpointOverride(URI.create(server.baseUrl()))
+                .region(Region.US_EAST_1).forcePathStyle(true)
+                .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("id", "test")))
+                .httpClientBuilder(UrlConnectionHttpClient.builder())
+                .overrideConfiguration(o -> o.addExecutionInterceptor(new BypassVerbot())
+                        .retryStrategy(r -> r.maxAttempts(1))).build()) {
+            server.stubFor(head(urlPathEqualTo("/archiv-test-probe")).willReturn(aResponse().withStatus(403)));
+            var einstellungen = new AblageEinstellungen("archiv-test-", Optional.empty(), Sperrmodus.GOVERNANCE,
+                    Optional.empty(), Duration.ofMinutes(5), temp);
+            var ziel = new S3Wiederherstellung(s3, einstellungen);
+            var sicherung = new SicherungKommando(null, null, new ObjectMapper(), ziel, Clock.systemUTC());
+
+            assertThat(bucketFehler(temp, sicherung))
+                    .contains("Fehlerklasse «WiederherstellungsZielKeinZugriff»")
+                    .containsPattern("Restore-Probe S3: HTTP 403, Code «(ohne|unbekannt)»")
+                    .doesNotContain("archiv-test-probe", server.baseUrl());
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    void s3FehlercodeWirdNurNachStrengerPruefungAusgegeben(@TempDir Path temp) throws Exception {
+        for (String code : List.of("PermanentRedirect", "sensitive-info", "A".repeat(65), "")) {
+            var builder = S3Exception.builder();
+            builder.statusCode(301).awsErrorDetails(AwsErrorDetails.builder().errorCode(code)
+                    .errorMessage("vertrauliche Nachricht").build());
+            var ursache = builder.build();
+            SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+                @Override
+                public void probeZieleLeer(List<MandantCode> mandanten) {
+                    throw ursache;
+                }
+            };
+            String ausgabe = bucketFehler(Files.createDirectory(temp.resolve("fall" + code.length())), sicherung);
+            assertThat(ausgabe).contains("Restore-Probe S3: HTTP 301, Code «"
+                            + ("PermanentRedirect".equals(code) ? code : "unbekannt") + "»")
+                    .doesNotContain("vertrauliche Nachricht", "sensitive-info", "A".repeat(65));
+        }
+    }
+
+    private static String bucketFehler(Path temp, SicherungKommando sicherung) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, mandanten(),
+                new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true),
+                artefakteAnlegen(temp, schluessel), Optional.of("P"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
+        return fehler.toString(StandardCharsets.UTF_8);
     }
 
     @Test
@@ -218,6 +352,10 @@ class RestoreProbeKommandoTest {
 
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Wissenszähler fehlen, sind ungültig");
+    }
+
+    private static RestoreProbeKommando pruefKommando(Path artefakte) {
+        return new RestoreProbeKommando(null, null, null, null, null, null, null, artefakte, Optional.of("P"));
     }
 
     private static Wissenszaehlvergleich zaehlvergleich(boolean stimmt) {
