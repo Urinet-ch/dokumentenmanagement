@@ -27,7 +27,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Steuer-Funktionsschalter festhalten.
   - Requirements, Datenmodell und Rollenentscheid in Spec 11 nachführen, ohne Kriterien
     stillschweigend umzudeuten.
-  - _Anforderungen: 1.4–1.6, 2.6, 3.4, 3.10–3.11, 5.5, 6.4, 7.5, 8.3, 8.5–8.6, 9.3, 12.3_
+  - _Anforderungen: 1.2, 1.4–1.6, 2.6, 3.4, 3.10–3.11, 5.5, 6.4, 7.5, 8.3, 8.5–8.6, 9.3, 12.3_
 
 - [ ] 32.2 Aufbewahrung und Löschung fachlich prüfen [Fabian]
   - OD-8 mit einer Fachperson prüfen; Umgang mit Markierungshistorie, CSV/XLSX, Mappe und Sicherungen in
@@ -55,7 +55,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Optimistic Locking, Fehlerantworten und Audit implementieren; keine Änderungen an bestehenden
     Changesets.
   - Nachträgliches manuelles Markieren archivierter Dokumente und gemeinsame Statusmenge
-    umsetzen.
+    umsetzen; Status bei manuellem Anlegen und eine allfällige Rücksetzung bei Änderung einer
+    bestätigten Markierung nach 3.8 festlegen.
   - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 

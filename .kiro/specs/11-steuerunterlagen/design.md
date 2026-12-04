@@ -71,6 +71,7 @@ Vorgeschlagene Einträge unter einem eigenen Konfigurationsabschnitt `steuer_kat
 - stabilen, mandantenlokalen Code, Anzeigename und Beschreibung;
 - Geltungsbereich `PRIVAT` oder `FIRMA`, Status aktiv/inaktiv und Reihenfolge;
 - optionale Einschränkung auf konfigurierte Dokumentarten;
+- ein mögliches Schutzbedarfsattribut je Kategorie nur nach Entscheid OD-10;
 - einen möglichen Formularverweis nur nach OD-2; kein vorausgesetzter globaler Kanton,
   eTax-Anbieter oder Formularziffern-Katalog;
 - optionale Eigenschaft für KI-Vorschlag und eine konfigurierbare Position im Prompt.
@@ -145,7 +146,8 @@ Speichern geprüft. Ein ungültiger oder nicht eindeutiger Wert wird leer bezieh
 prüfen dargestellt und nicht stillschweigend übernommen.
 
 Die KI darf keine Steuermarkierung bestätigen. Die bisherige Bestätigung im Eingangskorb bleibt
-massgeblich: eine berechtigte Person prüft Jahr, Kategorie und Steuerbetrag ausdrücklich. Mehrere
+massgeblich; bei archivierten Dokumenten erfolgt die Prüfung ausserhalb des Eingangskorbs.
+Eine berechtigte Person prüft Jahr, Kategorie und Steuerbetrag ausdrücklich. Mehrere
 Markierungen werden als getrennte Positionen geprüft. Ein noch unbestätigtes Dokument bleibt nach
 Spec 01 `PERSONAL`, unabhängig von einem Steuer-Vorschlag.
 
