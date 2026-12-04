@@ -25,6 +25,15 @@ EIGENE_IMAGES = {
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
 }
+PROBE_BUDGET_MIB = 1088
+PROBE_BUDGET_CPUS = Decimal("0.6")
+PROBE_PHASEN = (
+    ("db", "restore-db"),
+    ("db", "realm-import"),
+    ("db", "kc", "api", "restore-auth"),
+    ("db", "kc", "api", "restore"),
+)
+PROBE_DIENSTE = set().union(*map(set, PROBE_PHASEN))
 
 
 def positiv(wert):
@@ -38,6 +47,14 @@ def positiv(wert):
 def limit(wert):
     treffer = re.fullmatch(r"(\d+(?:\.\d+)?)(?:[kmg](?:b)?)?", str(wert), re.IGNORECASE)
     return bool(treffer and positiv(treffer.group(1)))
+
+
+def speicher_bytes(wert):
+    treffer = re.fullmatch(r"(\d+(?:\.\d+)?)([kmg]?)b?", str(wert), re.IGNORECASE)
+    if not treffer:
+        return None
+    potenz = {"": 0, "k": 1, "m": 2, "g": 3}[treffer.group(2).lower()]
+    return Decimal(treffer.group(1)) * 1024**potenz
 
 
 def pruefe_keycloak_java_opts(compose):
@@ -334,6 +351,30 @@ def pruefe_probe(compose):
             melde("PROBE_RESTORE_SECRETS", ort, "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
         if name != "restore" and (quellen | ziele) & s3_secrets:
             melde("PROBE_S3_SECRETS", ort, "Nur restore darf S3-Secrets erhalten.")
+    if compose.get("name") == "archiv-probe":
+        if set(dienste) != PROBE_DIENSTE:
+            melde("PROBE_BUDGET_DIENSTE", "services",
+                  "Probe-Dienste entsprechen nicht den geprüften Budgetphasen.")
+        for phase in PROBE_PHASEN:
+            if any(name not in dienste for name in phase):
+                melde("PROBE_BUDGET_PHASE", "services",
+                      f"Probe-Budgetphase unvollständig: {', '.join(phase)}")
+                continue
+            if any(not limit(dienste[name].get("mem_limit")) or not positiv(dienste[name].get("cpus"))
+                   for name in phase):
+                continue
+            speicher = sum(
+                (speicher_bytes(dienste[name].get("mem_limit")) or Decimal(0) for name in phase),
+                Decimal(0),
+            )
+            cpus = sum(
+                (Decimal(str(dienste[name].get("cpus", 0))) for name in phase),
+                Decimal(0),
+            )
+            if speicher > PROBE_BUDGET_MIB * 1024**2 or cpus > PROBE_BUDGET_CPUS:
+                melde("PROBE_BUDGET", f"services.{','.join(phase)}",
+                      f"Gleichzeitige Phase überschreitet 1088 MiB / 0.6 CPU: "
+                      f"{speicher / 1024**2:.0f} MiB / {cpus} CPU.")
     return befunde
 
 

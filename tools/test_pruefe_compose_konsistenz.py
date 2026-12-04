@@ -360,6 +360,31 @@ class ComposePruefungTest(unittest.TestCase):
                     {(b["code"], b["ort"]) for b in pruefung.pruefe_probe(fehlerhaft)},
                 )
 
+    def test_probe_compose_budget_je_gleichzeitiger_phase(self):
+        antwort = subprocess.run(
+            ["docker", "compose", "-f", str(pruefung.REPO / "deploy/probe/compose.yml"), "config",
+             "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+            check=True, capture_output=True, text=True,
+        )
+        daten = json.loads(antwort.stdout)
+        self.assertEqual("archiv-probe", daten["name"])
+        self.assertNotIn("PROBE_BUDGET", {b["code"] for b in pruefung.pruefe_probe(daten)})
+
+        for name, feld, wert in (("api", "mem_limit", "384m"), ("restore", "cpus", "0.3")):
+            with self.subTest(dienst=name, feld=feld):
+                fehlerhaft = copy.deepcopy(daten)
+                fehlerhaft["services"][name][feld] = wert
+                self.assertIn(
+                    "PROBE_BUDGET",
+                    {b["code"] for b in pruefung.pruefe_probe(fehlerhaft)},
+                )
+        erweitert = copy.deepcopy(daten)
+        erweitert["services"]["weiterer-dienst"] = copy.deepcopy(daten["services"]["api"])
+        self.assertIn(
+            "PROBE_BUDGET_DIENSTE",
+            {b["code"] for b in pruefung.pruefe_probe(erweitert)},
+        )
+
     def test_probe_archiv_image_braucht_anonym_oder_beide_s3_secret_ziele(self):
         faelle = (
             ("archiv:current", {}, [], True),
