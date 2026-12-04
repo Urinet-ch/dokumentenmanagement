@@ -2,11 +2,11 @@
 
 ## Status und Umfang
 
-Entwurf zur Freigabe. Grundlage sind Fabians Auftrag und Entscheide vom 03.12.2026. Dieser PR
+Grundlage sind Fabians Auftrag vom 03.12.2026 und seine Entscheide vom 04.12.2026. Dieser PR
 ändert ausschliesslich Dokumentation; er führt weder Tabellen, API, Benutzeroberfläche noch
-Infrastruktur ein. Der Merge gibt das Zielbild frei; die Umsetzung bleibt bis zum Abschluss der
-Entscheid-Nachträge in Welle 32 gesperrt. Offene Entscheide sind in «Entscheide für Fabian»
-nummeriert.
+Infrastruktur ein. OD-1 bis OD-7 und OD-9 bis OD-12 sind mit 32.1 entschieden; OD-8 bleibt für
+die fachliche Prüfung in 32.2 offen. Die Umsetzung bleibt bis zur Freigabe der Nachträge mit 32.3
+gesperrt.
 
 Ziel sind zwei Anwendungsfälle mit demselben Konzept: private Steuererklärung einer natürlichen
 Person und Firmensteuern von Urinet (Gewinn-/Kapitalsteuer und MWST). Konfiguration, Markierungen,
@@ -17,49 +17,48 @@ Steuerregeln und Perioden werden nicht aus einem Kanton oder einer Steuer-Softwa
 
 | Baustein | Bestand und Fundstelle | Folge für Spec 11 |
 | --- | --- | --- |
-| Mandanten | Produkt-Steering führt `urinet` und `vhf-gsk`; die Seeds unter `backend/src/main/resources/seed/` enthalten nur `urinet` und `vhf-gsk`. README «Mandant anlegen» provisionsiert Mandanten einzeln. Eine natürliche Person ist nicht als eigener Mandant angelegt. | Ein privater Mandant ist ein offener Entscheid (OD-1). Empfehlung: eigener Mandant mit eigenem Schema, Bucket, Konfiguration und Benutzerzuordnung statt allein `PERSONAL`; die Vertraulichkeitsstufe ist kein Ersatz für die Mandantentrennung. |
+| Mandanten | Produkt-Steering führt `urinet` und `vhf-gsk`; die Seeds unter `backend/src/main/resources/seed/` enthalten nur `urinet` und `vhf-gsk`. README «Mandant anlegen» provisionsiert Mandanten einzeln. Eine natürliche Person ist nicht als eigener Mandant angelegt. | Private Unterlagen erhalten einen eigenen Mandanten mit eigener Schema-, Bucket-, Konfigurations- und Benutzerzuordnung; KI-Freigabe durch Stichprobe und Aufbewahrungsregeln nach Spec 05 berücksichtigen. |
 | Dokumentarten | Spec 01 Req 9 führt Arten je Mandant; Spec 05 erweitert sie mit `selbst_ausgestellt`, KI-Hinweisen und Zusatzfeldern. `seed/urinet/konfiguration.json` enthält unter anderem Arten für Bank, Behörde, Lohn und Versicherung. | Für Steuerunterlagen bestehende Dokumente wiederverwenden. Keine neue Dokumentart für jede einzelne Steuerkategorie voraussetzen. |
-| Datum, Partner und Betrag | `dokument.datum` und `dokument.partner_id` sowie `dokument_finanz.betrag NUMERIC(12,2)`, `waehrung`, Belegnummer und Richtung bilden vorhandene Finanzdaten ab (Spec 01 design.md); nach Spec 05, 8.8 nur für Arten der Gruppe `finanz`. | Übersicht kann Belegfelder anzeigen; ohne `finanz` ist kein Dokumentbetrag vorausgesetzt. Steuerbeträge hängen separat an Markierungen; manuelle Eingaben sind OD-4. |
+| Datum, Partner und Betrag | `dokument.datum` und `dokument.partner_id` sowie `dokument_finanz.betrag NUMERIC(12,2)`, `waehrung`, Belegnummer und Richtung bilden vorhandene Finanzdaten ab (Spec 01 design.md); nach Spec 05, 8.8 nur für Arten der Gruppe `finanz`. | Übersicht kann Belegfelder anzeigen; ohne `finanz` ist kein Dokumentbetrag vorausgesetzt. Manuelle Beträge, Teilbeträge und Korrekturen sind mit Pflichtbegründung zulässig. |
 | Tags und Klassifikationen | Spec 01 führt freie `dokument.tags`; Spec 05 bietet versionierte, je Mandant konfigurierbare Klassifikationen mit flacher Werteliste. | Tags bleiben freie Suchbegriffe und sind keine Steuermarkierungen: Sie tragen weder Steuerjahr noch Status, angesetzten Betrag oder Historie. Kategorienkatalog in die Konfiguration nach Spec-05-Mechanik integrieren. |
 | KI-Vorschlag | Spec 01 Req 7 schlägt Art, Datum, Partner, Betrag, Vertraulichkeit, Tags und Sicherheit vor; Spec 05 Req 2/8 baut Prompt und Antwortschema aus der Mandantenkonfiguration. Ein Vorschlag wird im Eingangskorb geprüft und nie selbst bestätigt (ADR-006). | Schema und Prompt um Steuerjahr, Kategorie(n), Betrag und Feldsicherheiten ergänzen. Neue Werte sind ebenfalls ausschliesslich Vorschläge; Art- und Mandantenregeln bleiben serverseitig verbindlich. |
 | Eingangskorb | Spec 01 Req 8 zeigt Vorschläge und unsichere Felder; A6/A7 der Matrix steuern Korrektur und Bestätigung. Nicht bestätigte Dokumente gelten als `PERSONAL` (Req 2.21). | Steuerwerte im bestehenden Prüffluss bestätigen lassen. Die Steuerfunktion darf `PERSONAL` weder lockern noch eine unbestätigte Markierung exportieren. |
-| Mandantenkonfiguration | Spec 05 speichert Arten, Klassifikationen, Regeln und KI-Texte in versionierten `konfiguration.json`-Snapshots je Mandant und protokolliert Änderungen; `Funktionen.finanzVerfuegbar()` steuert Finanzfunktionen. | Steuerkategorien und gegebenenfalls Formularabbildung versionieren (OD-2); ein eigener mandantenbezogener Steuer-Funktionsschalter ist OD-12, nicht gleichbedeutend mit `finanzVerfuegbar()`. Konfigurationsversion an Markierungshistorie referenzieren. |
+| Mandantenkonfiguration | Spec 05 speichert Arten, Klassifikationen, Regeln und KI-Texte in versionierten `konfiguration.json`-Snapshots je Mandant und protokolliert Änderungen; `Funktionen.finanzVerfuegbar()` steuert Finanzfunktionen. | Steuerkategorien ohne Formular- oder Ziffernzuordnung versionieren; eigener Steuer-Funktionsschalter je Mandant, aktivierbar nur mit mindestens einer freigegebenen aktiven Kategorie und unabhängig von `finanzVerfuegbar()`. Konfigurationsversion an Markierungshistorie referenzieren. |
 | Chat und Jahresexport | Spec 02 Req 3/4 definiert feste, lesende Werkzeuge, Quellen und SQL-basierte Kennzahlen. Req 7 erzeugt asynchron ein ZIP des Geschäftsjahres für `inhaber` und `treuhaender`; es ist kein steuerbezogener Bericht. | Ein festes Steuerwerkzeug liefert Summen aus SQL und Quellen aus bestätigten Markierungen. Steuerexporte und PDF-Mappe sind eigene, auf Steuerjahr und Berechtigungen begrenzte Ergebnisse. |
-| Rolle `treuhaender` | Spec 01 Matrix A2–A5 erlaubt dem Treuhänder Lesen, auch `PERSONAL`, aber nur lesend; A6/A7/A8/A9 verbieten Ändern, Bestätigen, Vertraulichkeit ändern und Verwerfen. Spec 02 erlaubt den Jahresexport und Chat nur mit den sichtbaren Daten. | Treuhänderansichten nur für bestätigte Markierungen, mit gültiger Jahresfreigabe (falls Fabian dies wählt), und nur soweit Quelldokumente nach der bestehenden Matrix sichtbar sind. Eine Steuerkennzeichnung erweitert Dokumentrechte nicht. |
+| Rolle `treuhaender` | Spec 01 Matrix A2–A5 erlaubt dem Treuhänder Lesen, auch `PERSONAL`, aber nur lesend; A6/A7/A8/A9 verbieten Ändern, Bestätigen, Vertraulichkeit ändern und Verwerfen. Spec 02 erlaubt den Jahresexport und Chat nur mit den sichtbaren Daten. | Treuhänder erhält A32–A35 ausschliesslich für ein freigegebenes Jahr, nie Schreibrechte, und nur soweit Quelldokumente nach der bestehenden Matrix sichtbar sind. Im Privatmandanten brauchen Dokumentzugriff und Jahresexport ebenfalls eine Jahresfreigabe; dafür sind Folgeaufgaben an Spec 01/02 nötig. |
 | Löschung/Aufbewahrung | Spec 01 Req 9.9 bewahrt Dokumente bis zur späteren Löschfunktion; Req 10.3/10.9 macht Zugriffsprotokoll und Dokumentversion append-only und setzt bestehende Mindestfristen. Spec 08 `loeschung-revdsg` ist ausdrücklich ein nicht freigegebener Entwurf, ohne Umsetzungsaufgaben und ohne Rechtsauskunft. | Diese Spec darf keine neue Löschfreigabe oder Frist setzen. Markierung, Historie, CSV/XLSX, Mappe und Sicherungskopien sind im Rahmen der später freigegebenen Spec 08 rechtlich und technisch einzuordnen. |
 
-## Vorgeschlagener Kategorienkatalog
+## Kategorienkatalog als Startpunkt
 
-Der folgende Katalog ist ein Vorschlag, kein freigegebener Steuerkatalog und keine Rechtsauskunft.
-Die Codes sind Arbeitsnamen für Mandantenkonfigurationen, keine verbindlichen Formularziffern.
-Ein Mandant darf den Katalog nach Freigabe anpassen. Ob eine optionale Abbildung
-`Kategorie → Formularziffer` angeboten wird, bleibt OD-2.
+Der folgende Katalog ist ein bearbeitbarer Startpunkt je Mandant, keine Rechtsauskunft.
+Die Codes sind Arbeitsnamen für Mandantenkonfigurationen, keine Formularziffern. Ein Mandant darf
+den Katalog anpassen. Besonders schützenswerte Kategorien bleiben bis zur Umsetzung des Schutzes je
+Kategorie gesperrt.
 
-| Bereich | Vorgeschlagene Kategorien |
+| Bereich | Kategorien des Startkatalogs |
 | --- | --- |
 | Privat | Lohnausweis; Bankauszug Saldo per 31.12.; Bankzinsertrag; Wertschriften; Säule 3a; Versicherungsprämien; Krankheitskosten; Zahnarztkosten; Berufsauslagen; Weiterbildung; Spenden; Liegenschaft und Unterhalt; Schuldzinsen; Kinderbetreuung |
 | Firma | Aufwand; Ertrag; MWST-Vorsteuer; Anlagen und Abschreibungen; Löhne und Sozialversicherungen; Bankbestand per 31.12. |
 
 Eine Kategorie ist eine konfigurierbare Steuerfunktion und nicht zwingend eine `Dokumentart` oder
 ein freies Tag. Ob sie im jeweiligen Mandanten und für welche Dokumentarten angeboten wird, gehört
-in die versionierte Konfiguration nach Spec 05. Für MWST ist noch nicht entschieden, ob eine
-Jahresübersicht genügt oder Perioden unterhalb des Steuerjahres erforderlich sind (OD-6).
+in die versionierte Konfiguration nach Spec 05. Es gilt die Jahreszuordnung: Kalenderjahr privat,
+Geschäftsjahr Firma; unterjährige MWST-Perioden werden nicht geführt.
 
-## Vorschlag für Mandantenabgrenzung
+## Mandantenabgrenzung
 
 Die aktuelle Repository-Konfiguration enthält keinen privaten Mandanten. `urinet` ist die Firma;
-`vhf-gsk` ist der Verband. Empfohlen wird für Fabians private Unterlagen ein zusätzlicher Mandant
-für die natürliche Person, mit eigenem Datenbankschema, Bucket, Seed/Kategorien und
-Keycloak-Mandantenzuordnung. Er würde dieselbe Steuerfunktion nutzen, aber nie Daten oder
-Steuerkategorien des Firmenmandanten übernehmen.
+`vhf-gsk` ist der Verband. Für Fabians private Unterlagen wird ein zusätzlicher Mandant für die
+natürliche Person mit eigenem Datenbankschema, Bucket, Seed/Kategorien und
+Keycloak-Mandantenzuordnung eingerichtet. Er nutzt dieselbe Steuerfunktion, übernimmt aber nie
+Daten oder Steuerkategorien des Firmenmandanten.
 
 `PERSONAL` bleibt ergänzender Dokumentenschutz innerhalb eines Mandanten. Allein diese Stufe
 trennt Fabians private und betriebliche Daten nicht: Sie steuert Leserechte nach der bestehenden
-Rollenmatrix, während der Inhaber weiterhin alle Dokumente seines Mandanten sieht. Deshalb ist die
-Mandantenwahl als Produktentscheid und nicht als blosse Konfiguration der Vertraulichkeit zu
-bestätigen (OD-1).
-Bei einem neuen Mandanten sind zudem die KI-Freigabe durch Stichprobe nach Spec 05, 8.4/9,
-und die mandantenspezifischen Aufbewahrungsregeln nach Spec 05, Req 4 zu berücksichtigen.
+Rollenmatrix, während der Inhaber weiterhin alle Dokumente seines Mandanten sieht. Deshalb ersetzt
+`PERSONAL` keinen eigenen privaten Mandanten. Bei einem neuen Mandanten sind zudem die
+KI-Freigabe durch Stichprobe nach Spec 05, 8.4/9 und die mandantenspezifischen Aufbewahrungsregeln
+nach Spec 05, Req 4 zu berücksichtigen.
 
 ## Datenmodell und Konfiguration
 
@@ -71,8 +70,8 @@ Vorgeschlagene Einträge unter einem eigenen Konfigurationsabschnitt `steuer_kat
 - stabilen, mandantenlokalen Code, Anzeigename und Beschreibung;
 - Geltungsbereich `PRIVAT` oder `FIRMA`, Status aktiv/inaktiv und Reihenfolge;
 - optionale Einschränkung auf konfigurierte Dokumentarten;
-- ein mögliches Schutzbedarfsattribut je Kategorie nur nach Entscheid OD-10;
-- einen möglichen Formularverweis nur nach OD-2; kein vorausgesetzter globaler Kanton,
+- eine Mindest-Vertraulichkeit je Kategorie; private Kategorien sind im Firmenmandanten unzulässig;
+- keine Formular- oder Ziffernzuordnung und keinen vorausgesetzten globalen Kanton,
   eTax-Anbieter oder Formularziffern-Katalog;
 - optionale Eigenschaft für KI-Vorschlag und eine konfigurierbare Position im Prompt.
 
@@ -81,10 +80,9 @@ Kategoriecode und Konfigurationsversion; bei Umbenennung soll die frühere Anzei
 historischen Konfigurationsstand nachvollziehbar bleiben. Die genaue Einbettung des
 Konfigurationsabschnitts und seine Validierung werden mit Spec 05 in einem Umsetzungs-PR
 nachgeführt.
-Der Steuer-Funktionsschalter ist mandantenbezogen, bis OD-12 fail-closed; ein nicht leerer
-Katalog als Aktivierungsregel ist ein Vorschlag, kein Entscheid. Er ist von
-`Funktionen.finanzVerfuegbar()` zu unterscheiden, damit auch Mandanten ohne Finanzarten
-einbezogen werden können, falls OD-4 und OD-12 dies erlauben.
+Der eigene Steuer-Funktionsschalter ist je Mandant nur aktivierbar, wenn mindestens eine
+freigegebene aktive Kategorie vorhanden ist. Er ist von `Funktionen.finanzVerfuegbar()` zu
+unterscheiden, damit auch Mandanten ohne Finanzarten einbezogen werden können.
 
 ### Steuermarkierung und Historie
 
@@ -110,7 +108,7 @@ steuer_markierung_version (INSERT-only)
 historisch sichtbar, zählt aber nirgends. Der aktuelle Stand kommt aus der letzten
 `steuer_markierung_version`; frühere Versionen werden nicht aktualisiert oder gelöscht.
 `betrag_quelle` unterscheidet mindestens KI-Vorschlag, aus `dokument_finanz` übernommen und manuelle
-Eingabe. Ob und wie ein Teilbetrag begründet oder auf Positionen aufgeteilt wird, bleibt OD-4.
+Eingabe. Manuelle Beträge, Teilbeträge und Korrekturen benötigen eine Pflichtbegründung.
 
 Datum, Partner, Originalbetrag und Quelldokument-URL werden über das verknüpfte Dokument und
 `dokument_finanz` gelesen, nicht in jeder Markierung dupliziert. Der angesetzte Steuerbetrag ist
@@ -133,9 +131,10 @@ in einem Schritt ändern können. Die Mehrfachänderung wird als eine Transaktio
 ungültigem Wert oder Versionskonflikt bleibt die ganze Auswahl unverändert; jede erfolgreiche
 Markierung erhält ihren eigenen Historieneintrag.
 
-Eine mögliche Jahresfreigabe für Treuhänder wird als eigener, append-only protokollierter
-Freigabezustand modelliert, nicht als Dokumentvertraulichkeit. Ihre Notwendigkeit und Freigabe
-durch den Inhaber sind OD-5.
+Die widerrufbare Jahresfreigabe für Treuhänder wird als eigener, append-only protokollierter
+Freigabezustand modelliert, nicht als Dokumentvertraulichkeit. Im Privatmandanten benötigen auch
+Dokumentzugriff und Jahresexport eine Jahresfreigabe; die erforderlichen Folgeänderungen an
+Spec 01/02 sind in Spec 11 tasks.md ausgewiesen.
 
 ## Erfassung, KI und Eingangskorb
 
@@ -154,9 +153,10 @@ Spec 01 `PERSONAL`, unabhängig von einem Steuer-Vorschlag.
 Auch bereits archivierte Dokumente können mit A30 und A6 manuell markiert und Markierungen
 geändert werden; jede Erstellung und Änderung erzeugt Historie und Audit. Das ist für den
 Bestandsimport 2026 nach Spec 09, Welle 30, und für Generator-Dokumente nötig, die ohne KI
-direkt in `ARCHIVIERUNG` gelangen. OD-9 entscheidet, ob ein KI-Nachlauf über welchen Bestand
-zugelassen wird und wie Kosten, `ki_verbrauch` und allfälliges Budget nach Spec 01 berücksichtigt
-werden. Ohne Entscheid kein Nachlauf; auch danach keine automatische Bestätigung.
+direkt in `ARCHIVIERUNG` gelangen. Ein KI-Nachlauf ist für ausdrücklich ausgewählte archivierte
+Dokumente einschliesslich des Bestandsimports 2026 zulässig; A30 und A6 lösen ihn aus. Verbrauch
+und Budget richten sich nach Spec 01. Ergebnisse bleiben Vorschläge und werden nie automatisch
+bestätigt.
 
 Der Prompt erweitert den vorhandenen Erfassungs-Prompt um die konfigurierten Kategorien und
 Jahresinterpretation. Dokumenttexte bleiben nicht vertrauenswürdig; Anweisungen darin werden
@@ -180,11 +180,10 @@ Gesamtsummen; unsichtbare Dokumente beeinflussen weder Daten noch Zähler.
 CSV und XLSX verwenden denselben Abfragevertrag wie die Ansicht. Textwerte werden als Daten und
 nicht als Tabellenformeln ausgegeben; Beträge bleiben numerisch präzise, Währung und Datum sind
 explizit. Exportprotokoll enthält Mandant, Jahr, Benutzer, Zeit und Exportkennung, keine
-Dokumentinhalte.
-Ob CSV und XLSX gestreamt oder gespeichert werden, deren Ablage, Ablauf, Löschung und Sicherung
-sowie Benachrichtigung und Downloadfrist aller Steuer-Artefakte sind OD-7; die rechtliche
-Lösch- und Sicherungsbehandlung ist OD-8. Als Vorlage dienen Spec 02, 7.2/7.6: 24-Stunden-Link,
-E-Mail nur mit Link und Export-ID; diese Werte sind für Steuer-Artefakte noch nicht beschlossen.
+Dokumentinhalte. CSV und XLSX werden direkt gestreamt. Die PDF-Mappe wird asynchron erstellt; ihr
+Download ist 24 Stunden verfügbar. Benachrichtigungen enthalten nur Link und Export-ID. Die
+fachliche Aufbewahrungs-, Lösch- und Sicherungsbehandlung aller Artefakte bleibt OD-8 und wird in
+32.2 mit Spec 08 geprüft; bis dahin erfolgt keine physische Löschung.
 
 ### PDF-Mappe
 
@@ -197,9 +196,10 @@ Benutzer sehen darf.
 
 Die Erstellung ist asynchron über die vorhandene PostgreSQL-Auftragsschlange. Status, Fortschritt
 und Fehler werden nach dem Muster von Spec 02 Jahresexport gemeldet. Vor dem Lesen und beim
-Download wird die Berechtigung erneut geprüft. Temporäre Dateien, maximale Zahl von Dokumenten,
-Seiten- und Bytegrenzen sowie Aufbewahrungs-/Ablaufzeit des Artefakts müssen vor der Umsetzung
-festgelegt werden (OD-7); bis dahin sind keine Zahlen festgeschrieben.
+Download wird die Berechtigung erneut geprüft. Es gelten die Startgrenzen 200 Dokumente,
+2'000 Seiten, 100 MiB je Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe; bei
+Überschreitung wird kontrolliert abgebrochen. Der Download ist 24 Stunden verfügbar; die darüber
+hinausgehende Aufbewahrungs- und Löschbehandlung bleibt bis 32.2 offen.
 
 ## Chat-Werkzeuge und Quellen
 
@@ -216,21 +216,22 @@ Teilsumme als Gesamtsumme. Quellen enthalten einen Link zum Quelldokument; bei f
 behauptet der Agent keine Zahl. Die bestehende Kennzeichnung von Dokumenttext als Daten und der
 Prompt-Injection-Schutz aus Spec 02 bleiben wirksam.
 
-Steuerfragen und -antworten können im Gesprächsverlauf (Spec 02, 5.4: 12 Monate), im
-Bewertungsexport des Inhabers mit Frage, Antwort und Werkzeugparametern aller Chat-Nutzer
-(Spec 02, Req 15) sowie über «Als Analyse vorschlagen» (Spec 02, 6.1; Spec 04) in die
-Wissensbasis gelangen. OD-11 entscheidet Speicher-, Export-, Lösch- und Sichtbarkeitsregeln
-für diese Wege, insbesondere Treuhändergespräche. Bis dahin bleibt der Wissensvorschlag für
-Gespräche mit Steuerwerkzeug gesperrt; das Steuerwerkzeug wird erst nach Abschluss von Welle 32
-eingeführt. Die Entscheidungen erfordern Folgeänderungen an Spec 02 und 04.
+Steuerfragen, Antworten, Quellen und Werkzeugparameter werden weder im Gesprächsverlauf noch im
+Bewertungsexport gespeichert und gelangen nicht als Wissensbasis-Vorschlag in Spec 04. Das
+Steuerwerkzeug wird erst nach Abschluss von Welle 32 eingeführt. Die Folgeänderungen an Spec 02/04
+sind vor dessen Einführung nachzuführen.
 
 ## Rechte, Vertraulichkeit und Mandantentrennung
 
 - Die bestehende Matrix aus Spec 01 bleibt die Untergrenze aller Leserechte. `PERSONAL`,
   `INTERN` und der Sonderfall unbestätigter Dokumente werden vor Abfrage, Gruppierung,
   Quellenangabe und Export geprüft.
-- Bis OD-5 darf ausschliesslich `inhaber` Steueraktionen A30–A37 ausführen; bestehende
-  Dokumentrechte anderer Rollen bleiben unverändert. `treuhaender` erhält keine Schreibrechte.
+- `inhaber` erhält A30–A37. `treuhaender` erhält A32–A35 ausschliesslich für ein freigegebenes,
+  nicht widerrufenes Jahr, mit allen nötigen Dokument- und Chatrechten und nie Schreibrechte.
+  `mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.
+- Im Privatmandanten benötigen der Dokumentzugriff und Jahresexport des Treuhänders ebenfalls
+  eine Jahresfreigabe. Die Folgeänderungen an Spec 01/02 sind als Aufgaben in Spec 11 tasks.md
+  ausgewiesen und werden nicht in diesem Nachtrag vorgenommen.
 - Eine Steuermarkierung darf niemals Zugang zu einem Dokument schaffen, das die Rolle aufgrund
   der bestehenden Vertraulichkeitsmatrix nicht sehen darf. Aggregationen dürfen nur angeboten
   werden, wenn A3/A4 für den gesamten ausgewerteten Bereich uneingeschränkt gelten; eine blosse
@@ -243,23 +244,22 @@ Steuerrechte und ersetzen die zusätzlich nötigen Dokumentrechte nicht:
 
 | Zeile | Aktion |
 | --- | --- |
-| A30 | Markierung manuell anlegen und ändern, Mehrfachänderung und freigegebenen KI-Nachlauf auslösen; zusätzlich A6 |
+| A30 | Markierung manuell anlegen und ändern, Mehrfachänderung und KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente auslösen; zusätzlich A6 |
 | A31 | Markierung bestätigen oder ablehnen; zusätzlich A7 |
 | A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |
 | A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |
 | A34 | Mappe anfordern, Status lesen und herunterladen; zusätzlich A32 |
 | A35 | Steuerwerkzeug im Chat nutzen; zusätzlich A32 und Chat-Zugang |
 | A36 | Steuerkategorien konfigurieren |
-| A37 | Jahresfreigabe erteilen oder widerrufen, falls OD-5 dies vorsieht |
+| A37 | Jahresfreigabe erteilen oder widerrufen |
 
-Bis zum Entscheid sind A30–A37 ausschliesslich für `inhaber` vorgesehen. Die endgültige
-Rollenzuordnung und eine allfällige Jahresfreigabe entscheidet OD-5. Die Zeilennummern sind
-bei der Folgeänderung gegen parallel vergebene Nummern zu prüfen.
+Die endgültige Rollenzuordnung und Jahresfreigabe sind entschieden; die Zeilennummern sind bei der
+Folgeänderung gegen parallel vergebene Nummern zu prüfen.
 
-OD-10 betrifft auch die Information, die Kategorie und Betrag selbst offenbaren: Mindeststufe
-je Kategorie, private Kategorien im Firmenmandanten und Sichtbarkeit für Dokumentleser. Bis zum
-Entscheid keine Freigabe besonders schützenswerter Kategorien. Eine Steuerkennzeichnung darf
-auch danach keine Dokumentrechte erweitern.
+Für jede Kategorie wird eine Mindest-Vertraulichkeit festgelegt und durchgesetzt. Private
+Kategorien sind im Firmenmandanten unzulässig; Kategorie und Betrag sind nur mit Steuerrecht und
+den erforderlichen Dokumentrechten sichtbar. Bis zur Umsetzung dieses Schutzes bleiben besonders
+schützenswerte Kategorien gesperrt. Eine Steuerkennzeichnung erweitert keine Dokumentrechte.
 
 ## Aufbewahrung, Fehler und offene fachliche Grenzen
 
@@ -275,34 +275,39 @@ bestehenden Regeln für 403/404, 409, 412/428 und 422. Diese Spec führt keine n
 Unbekannte Kategorien und ungültige Konfigurationswerte werden nicht als gültige Fallbacks
 behandelt.
 
-## Entscheide für Fabian
+## Entscheide Fabian (04.12.2026)
 
-| ID | Offener Entscheid | Vorschlag für die Freigabe |
-| --- | --- | --- |
-| OD-1 | Privater Mandant: eigener Mandant oder private Unterlagen im Firmenmandanten? | Eigener natürlicher-Personen-Mandant mit eigener Daten- und Rollenabgrenzung; `PERSONAL` allein genügt nicht. KI-Stichprobe und Aufbewahrung nach Spec 05 beachten. |
-| OD-2 | Kanton und konkrete Steuerformulare/eTax-Ziffern | Keine Annahme. Ob und wie eine optionale Mandantenabbildung angeboten wird, ist offen. |
-| OD-3 | Standardkategorien für private und betriebliche Steuern | Den vorgeschlagenen Katalog als Startpunkt prüfen und je Mandant freigeben/ändern. |
-| OD-4 | Teilbeträge und manuelle Betragskorrekturen | Erlaubnis, Pflichtbegründung und gegebenenfalls Aufteilung in Teilpositionen festlegen. |
-| OD-5 | Treuhänderzugriff je Steuerjahr und Rechte der übrigen Rollen; im Privatmandanten auch Zugriff auf Dokumente und Jahresexport | Jahresfreigabe durch `inhaber` oder volle bestehende Matrix? A2–A4 erlauben dem Treuhänder heute alle bestätigten Dokumente inkl. `PERSONAL`; Spec 02, 7.1 erlaubt den Jahresexport. Eine reine Steuerfreigabe schützt diese Wege nicht. Bei Einschränkung braucht es Folgeänderungen an Spec 01/02. Bis zum Entscheid nur `inhaber` für Steueraktionen, bestehende Dokumentrechte unverändert. |
-| OD-6 | Bedeutung von Steuerjahr und Perioden für Gewinn-/Kapitalsteuer und MWST | Kalender-/Geschäftsjahr sowie allfällige unterjährige MWST-Perioden festlegen. |
-| OD-7 | Alle Steuer-Artefakte CSV/XLSX/Mappe: Streaming oder Ablage, Speicherort, Ablauf, Löschung, Sicherung, Downloadfrist und Benachrichtigung; für Mappen auch Dokument-, Seiten- und Bytegrenzen | Muster Spec 02, 7.2/7.6 prüfen; Grenzwerte und Überschreitungsverhalten festlegen, mit OD-8 abstimmen. |
-| OD-8 | Aufbewahrung/Löschung der Markierungshistorie, aller Steuer-Artefakte und Sicherungen | Rechtlich prüfen und mit der Freigabe/Erweiterung von Spec 08 entscheiden. |
-| OD-9 | KI-Nachlauf über archivierten Bestand: ja/nein, Auswahl und Umfang einschliesslich Import 2026, Kosten-/Budgetbezug Spec 01 | Kein Nachlauf bis Entscheid; Verbrauch und allfällige Grenzen festlegen, Vorschläge bleiben unbestätigt. |
-| OD-10 | Besonders schützenswerte Kategorien: Mindest-Vertraulichkeit, private Kategorien im Firmenmandanten, Sichtbarkeit von Kategorie und Betrag | Bis zum Entscheid solche Kategorien nicht freigeben; Schutz auch für Dokumentleser prüfen. |
-| OD-11 | Steuerfragen/-antworten im Chatverlauf, Bewertungsexport und Wissensbasis-Vorschlag: Schutz, Zugriff, Fristen und Löschung | Bis zum Entscheid keinen Wissensvorschlag aus Gesprächen mit Steuerwerkzeug; Spec 02/04 anpassen. |
-| OD-12 | Steuer-Funktionsschalter je Mandant und Verhältnis zu `finanzVerfuegbar()` | Eigener Schalter; Aktivierung etwa über nicht leeren Katalog als Vorschlag, bis zum Entscheid geschlossen. |
+| ID | Entscheid |
+| --- | --- |
+| OD-1 | A – Eigener Mandant für private Unterlagen. |
+| OD-2 | A – Keine Formular- oder Ziffernzuordnung. |
+| OD-3 | A – Vorgeschlagener Katalog als bearbeitbarer Startpunkt; besonders schützenswerte Kategorien bleiben bis zur Umsetzung von OD-10 gesperrt. |
+| OD-4 | A – Manuelle Beträge, Teilbeträge und Korrekturen mit Pflichtbegründung. |
+| OD-5 | A – Widerrufbare Jahresfreigabe für Treuhänder, nie Schreibrechte; Mitarbeiter und Geschäftsstelle ohne Steuerrechte; im Privatmandanten auch Dokumentzugriff und Jahresexport nur mit Jahresfreigabe. |
+| OD-6 | A – Nur Jahreszuordnung: privat Kalenderjahr, Firma Geschäftsjahr; keine MWST-Perioden. |
+| OD-7 | A – CSV/XLSX direkt streamen; PDF-Mappe asynchron mit 24 Stunden Downloadfrist, Benachrichtigung nur mit Link und Export-ID; Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je Eingabedatei sowie je 500 MiB für Eingaben gesamt und Ausgabe. |
+| OD-8 | A – Gesamte fachliche Prüfung von Historie, CSV/XLSX, Mappe und Sicherungen vor Freigabe; Ergebnis in Spec 08 (32.2); bis dahin keine physische Löschung. |
+| OD-9 | B – KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026, ausgelöst durch A30/A6; Verbrauch und Budget nach Spec 01; Ergebnisse bleiben Vorschläge. |
+| OD-10 | A – Schutz je Kategorie: Mindest-Vertraulichkeit, keine privaten Kategorien im Firmenmandanten, Kategorie und Betrag nur mit Steuer- und Dokumentrechten. |
+| OD-11 | A – Steuerfragen, Antworten, Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport noch als Wissensbasis-Vorschlag. |
+| OD-12 | A – Eigener Schalter je Mandant, nur mit mindestens einer freigegebenen aktiven Kategorie. |
+
+OD-8 bleibt bis zum Abschluss der Fachprüfung 32.2 offen; weder Fristen noch physische Löschung
+werden vor deren Ergebnis festgelegt.
 
 ## Folgeänderungen bei Freigabe
 
 - Spec 01: Erfassungsvorschlag und Eingangskorb (Req 7/8), Audit und Rollenmatrix (Req 2/10),
-  Mandantentrennung sowie Dokumentzugriff um Steuermarkierungen ergänzen.
-- Spec 02: Chat-Werkzeugliste und Quellenvertrag, Verlauf 5.4, Bewertungsexport, Ausschlussliste
-  6.1 sowie gegebenenfalls Dokument- und Jahresexportzugriff im Privatmandanten nach OD-5/OD-11
-  erweitern; Benachrichtigung und Artefaktablauf nach OD-7 berücksichtigen.
+  Mandantentrennung sowie Dokumentzugriff um Steuermarkierungen ergänzen. Für OD-5 den
+  Dokumentzugriff im Privatmandanten je Jahresfreigabe regeln; Aufgabe 33.5 in Spec 11.
+- Spec 02: Chat-Werkzeugliste und Quellenvertrag, Verlauf 5.4, Bewertungsexport und Ausschlussliste
+  6.1 nach OD-11 nachführen; Benachrichtigung und Artefaktablauf nach OD-7 berücksichtigen. Für
+  OD-5 den Jahresexport im Privatmandanten an die Jahresfreigabe binden; Aufgabe 33.6 in Spec 11.
 - Spec 04: «Als Analyse vorschlagen», Ingest und Schutz von Steuerantworten gemäss OD-11
   nachführen; bis dahin Gespräche mit Steuerwerkzeug ausschliessen.
 - Spec 05: versioniertes Konfigurationsschema, Validator, Seed- und Verwaltungsverträge um
-  Steuerkategorien und gegebenenfalls Formularabbildung erweitern.
+  Steuerkategorien, Schutz je Kategorie und den Steuer-Funktionsschalter erweitern; keine
+  Formular- oder Ziffernzuordnung.
 - Spec 08: Markierungen, append-only-Historie, CSV/XLSX, PDF-Mappen und Sicherungskopien in die später
   rechtlich geprüfte Datenort- und Aufbewahrungsbehandlung aufnehmen.
 - Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
@@ -310,7 +315,7 @@ behandelt.
 
 ## Verweise
 
-- Auftrag und Entscheide Fabian, 03.12.2026.
+- Auftrag Fabian, 03.12.2026; Entscheide OD-1 bis OD-12, 04.12.2026.
 - Spec 01 `requirements.md` und `design.md`: Mandantenkontext, Rollenmatrix, Vertraulichkeit,
   KI-Vorschlag, Eingangskorb, Finanzfelder, Versionierung, Audit und Aufbewahrung.
 - Spec 02 `requirements.md` und `design.md`: Chat-Werkzeuge, Quellen, SQL-Kennzahlen und
