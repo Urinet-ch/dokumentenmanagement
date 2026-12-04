@@ -52,6 +52,9 @@ class JdbcSteuerMarkierungRepositoryTest {
     JdbcSteuerMarkierungRepository repository;
 
     @Inject
+    JdbcSteuerDokumente dokumente;
+
+    @Inject
     MandantKontext kontext;
 
     @Inject
@@ -118,6 +121,24 @@ class JdbcSteuerMarkierungRepositoryTest {
         assertThat(im(ZWEITER, () -> repository.fuerDokument(dokumentId)))
                 .singleElement().extracting(SteuerMarkierung::kategorie).extracting(SteuerKategorie::name)
                 .isEqualTo("Privat B");
+    }
+
+    @Test
+    void dokumentbestaetigungWirdImRichtigenMandantenUndInDerLaufendenTransaktionGelesen() {
+        im(URINET, () -> {
+            assertThat(dokumente.laden(dokumentId, true)).get()
+                    .extracting(ch.urinet.archiv.steuer.application.SteuerDokumente.Stand::bestaetigt)
+                    .isEqualTo(false);
+            entityManager.createNativeQuery("update dokument set bestaetigt = now() where id = :id")
+                    .setParameter("id", dokumentId).executeUpdate();
+            assertThat(dokumente.laden(dokumentId, true)).get()
+                    .extracting(ch.urinet.archiv.steuer.application.SteuerDokumente.Stand::bestaetigt)
+                    .isEqualTo(true);
+            return null;
+        });
+        assertThat(im(ZWEITER, () -> dokumente.laden(dokumentId, true))).get()
+                .extracting(ch.urinet.archiv.steuer.application.SteuerDokumente.Stand::bestaetigt)
+                .isEqualTo(false);
     }
 
     @Test

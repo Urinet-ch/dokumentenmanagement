@@ -22,3 +22,21 @@ Funktionalität: Manuelle Steuermarkierungen
     Angenommen ein archiviertes Privatdokument mit zwei Markierungen
     Wenn ich beide gemeinsam ändere und die zweite Version veraltet ist
     Dann bleiben beide Markierungshistorien unverändert
+
+  @teilnachweis-3.2
+  Szenario: Ein KI-Vorschlag im Eingangskorb wird ausdrücklich abgelehnt
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Wenn ich den Steuervorschlag ausdrücklich ablehne
+    Dann ist die Ablehnung historisiert und das Dokument bleibt unbestätigt
+
+  @teilnachweis-3.9
+  Szenario: Ein bestätigter Vorschlag zählt erst nach abgeschlossener Archivierung
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Wenn das Dokument bestätigt ist und ich den Steuervorschlag bestätige
+    Dann zählt die Markierung erst nach erfolgreicher Archivierung
+
+  @teilnachweis-2.6 @steuer-nachlauf-isolation
+  Szenario: Ein Nachlauf darf kein Dokument eines anderen Mandanten auswählen
+    Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
+    Wenn beide Inhaber das fremde Dokument für einen Steuer-Nachlauf auswählen
+    Dann wird jede fremde Auswahl als nicht gefunden abgewiesen

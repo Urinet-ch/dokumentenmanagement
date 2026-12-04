@@ -26,15 +26,16 @@ public class JdbcSteuerDokumente implements SteuerDokumente {
     public Optional<Stand> laden(UUID dokumentId, boolean sperren) {
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = entityManager.get().createNativeQuery(
-                        "select id, status, datum, geschaeftsjahr from dokument where id = :id"
+                        "select id, status, datum, geschaeftsjahr, bestaetigt is not null from dokument where id = :id"
                                 + (sperren ? " for update" : ""))
                 .setParameter("id", dokumentId).getResultList();
         if (zeilen.isEmpty()) {
             return Optional.empty();
         }
         Object[] zeile = zeilen.getFirst();
-        LocalDate datum = zeile[2] == null ? null : ((Date) zeile[2]).toLocalDate();
+        LocalDate datum = zeile[2] instanceof Date sqlDatum ? sqlDatum.toLocalDate() : (LocalDate) zeile[2];
         Integer geschaeftsjahr = zeile[3] == null ? null : ((Number) zeile[3]).intValue();
-        return Optional.of(new Stand((UUID) zeile[0], (String) zeile[1], datum, geschaeftsjahr));
+        return Optional.of(new Stand((UUID) zeile[0], (String) zeile[1], datum, geschaeftsjahr,
+                (Boolean) zeile[4]));
     }
 }

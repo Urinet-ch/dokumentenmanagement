@@ -51,10 +51,10 @@ class SteuerMarkierungenTest {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
         SteuerMarkierungen.Angaben kiVorschlag = new SteuerMarkierungen.Angaben(2026, "P_A",
                 new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 6, 4), null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 6, 4), null, false);
 
         SteuerMarkierung eingangskorb = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "ki-erfassung");
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null, true);
         SteuerMarkierung nachlauf = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "ki-nachlauf");
 
         assertThat(eingangskorb.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
@@ -66,20 +66,44 @@ class SteuerMarkierungenTest {
     @Test
     void vorschlagOhneBelegjahrBleibtUnbestaetigtBisDasArchivierteJahrPasst() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", null, null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", null, null, false);
         SteuerMarkierungen.Angaben angaben = new SteuerMarkierungen.Angaben(2026, "P_A",
                 new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
 
         SteuerMarkierung vorschlag = daten.service.vorschlagen(DOKUMENT, angaben, "KI");
         assertThat(vorschlag.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 6, 4), null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 6, 4), null, true);
         assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
         assertThat(daten.repository.history).containsExactly(vorschlag);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null, true);
         assertThat(daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber").status())
                 .isEqualTo(SteuerMarkierungStatus.BESTAETIGT);
+    }
+
+    @Test
+    void bestaetigungErfordertDokumentbestaetigungAuchBeiLaufenderOderGescheiterterArchivierung() {
+        for (String status : List.of("ARCHIVIERUNG", "ARCHIVIERUNG_FEHLER", "ARCHIVIERT")) {
+            SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+            daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB",
+                    LocalDate.of(2026, 6, 4), null, false);
+            SteuerMarkierungen.Angaben angaben = new SteuerMarkierungen.Angaben(2026, "P_A",
+                    new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+            SteuerMarkierung vorschlag = daten.service.vorschlagen(DOKUMENT, angaben, "KI");
+            daten.dokument = new SteuerDokumente.Stand(DOKUMENT, status, LocalDate.of(2026, 6, 4), null, false);
+
+            assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber"))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STATUS_KONFLIKT));
+            assertThat(daten.repository.history).containsExactly(vorschlag);
+
+            daten.dokument = new SteuerDokumente.Stand(DOKUMENT, status, LocalDate.of(2026, 6, 4), null, true);
+            SteuerMarkierung bestaetigt = daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber");
+            assertThat(bestaetigt.status()).isEqualTo(SteuerMarkierungStatus.BESTAETIGT);
+            assertThat(bestaetigt.zaehltAlsBestaetigt("ARCHIVIERT".equals(status)))
+                    .isEqualTo("ARCHIVIERT".equals(status));
+        }
     }
 
     @Test
@@ -136,11 +160,35 @@ class SteuerMarkierungenTest {
         assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, markierung.id(), 7, "inhaber"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 1, 1), null);
-        assertThatThrownBy(() -> daten.service.ablehnen(DOKUMENT, markierung.id(), 1, "inhaber"))
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 1, 1), null, false);
+        assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, markierung.id(), 1, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STATUS_KONFLIKT));
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 1, 1), null, true);
+        assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, markierung.id(), 1, "inhaber"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STATUS_KONFLIKT));
         assertThat(daten.repository.history).hasSize(1);
+    }
+
+    @Test
+    void vorschlagImEingangskorbAuchBeiInaktiverKategorieAusdruecklichAblehnen() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 1, 1), null, false);
+        SteuerMarkierungen.Angaben angaben = new SteuerMarkierungen.Angaben(2026, "P_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+        SteuerMarkierung vorschlag = daten.service.vorschlagen(DOKUMENT, angaben, "KI");
+        daten.kategorien.remove("P_A");
+
+        assertThatThrownBy(() -> daten.service.ablehnen(DOKUMENT, vorschlag.id(), 2, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+        SteuerMarkierung abgelehnt = daten.service.ablehnen(DOKUMENT, vorschlag.id(), 1, "inhaber");
+
+        assertThat(abgelehnt.status()).isEqualTo(SteuerMarkierungStatus.ABGELEHNT);
+        assertThat(abgelehnt.statusVorher()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        assertThat(abgelehnt.zaehltAlsBestaetigt(false)).isFalse();
+        assertThat(daten.repository.history).containsExactly(vorschlag, abgelehnt);
     }
 
     @Test
@@ -153,7 +201,7 @@ class SteuerMarkierungenTest {
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
 
         daten.kategorien.put("F_A", FIRMA);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 12, 31), 2026);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 12, 31), 2026, true);
         SteuerMarkierung firma = daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2026), "inhaber");
 
         assertThat(firma.steuerjahr()).isEqualTo(2026);
@@ -226,7 +274,7 @@ class SteuerMarkierungenTest {
         private final Map<String, SteuerKategorie> kategorien = new HashMap<>(Map.of("P_A", PRIVAT));
         private boolean aktiv = true;
         private SteuerDokumente.Stand dokument =
-                new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null);
+                new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null, true);
         private final SteuerMarkierungen service = new SteuerMarkierungen(
                 (id, sperren) -> id.equals(DOKUMENT) ? Optional.of(dokument) : Optional.empty(),
                 repository,

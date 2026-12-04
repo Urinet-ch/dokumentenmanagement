@@ -173,10 +173,15 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         SteuerMarkierung bisher = markierungDesDokuments(dokumentId, id, true);
         versionPruefen(bisher, erwarteteVersion);
         SteuerDokumente.Stand dokument = dokumentLaden(bisher.dokumentId(), true);
-        archiviertPruefen(dokument);
-        SteuerKategorie kategorie = kategorieLaden(bisher.kategorie().code());
         if (status == SteuerMarkierungStatus.BESTAETIGT) {
+            if (!dokument.bestaetigt() || !List.of("ARCHIVIERUNG", "ARCHIVIERUNG_FEHLER", "ARCHIVIERT")
+                    .contains(dokument.status())) {
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            }
+            SteuerKategorie kategorie = kategorieLaden(bisher.kategorie().code());
             jahrPruefen(bisher.steuerjahr(), kategorie, dokument);
+        } else if (!"EINGANGSKORB".equals(dokument.status())) {
+            archiviertPruefen(dokument);
         }
         SteuerMarkierung neu;
         try {

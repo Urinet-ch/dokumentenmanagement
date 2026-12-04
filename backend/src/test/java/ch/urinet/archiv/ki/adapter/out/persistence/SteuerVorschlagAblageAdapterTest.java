@@ -95,7 +95,7 @@ class SteuerVorschlagAblageAdapterTest {
                     }
                 };
         SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "EINGANGSKORB",
-                LocalDate.of(2026, 6, 4), null));
+                LocalDate.of(2026, 6, 4), null, false));
         SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(abfrage, dokumente,
                 new SteuerMarkierungen(dokumente, repository(gespeichert), abfrage), null);
 
@@ -139,7 +139,7 @@ class SteuerVorschlagAblageAdapterTest {
             }
         };
         SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "VERARBEITUNG",
-                LocalDate.of(2026, 6, 4), null));
+                LocalDate.of(2026, 6, 4), null, false));
         SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(aus, dokumente,
                 new SteuerMarkierungen(dokumente, repository(gespeichert), aus), null);
 
@@ -165,7 +165,7 @@ class SteuerVorschlagAblageAdapterTest {
             }
         };
         SteuerDokumente dokumente = (dokumentId, sperren) -> Optional.of(
-                new SteuerDokumente.Stand(dokumentId, "EINGANGSKORB", null, null));
+                new SteuerDokumente.Stand(dokumentId, "EINGANGSKORB", null, null, false));
         SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(kategorien, dokumente,
                 new SteuerMarkierungen(dokumente, repository(gespeichert), kategorien), null);
 

@@ -8,6 +8,6 @@ public interface SteuerDokumente {
 
     Optional<Stand> laden(UUID dokumentId, boolean sperren);
 
-    record Stand(UUID id, String status, LocalDate datum, Integer geschaeftsjahr) {
+    record Stand(UUID id, String status, LocalDate datum, Integer geschaeftsjahr, boolean bestaetigt) {
     }
 }

@@ -39,6 +39,7 @@ public class SteuerMarkierungenSchritte {
 
     private UUID dokumentId;
     private LocalDate datum;
+    private String dokumentStatus;
     private SteuerMarkierungen service;
     private Repository repository;
     private final List<SteuerMarkierung> angelegt = new ArrayList<>();
@@ -49,13 +50,15 @@ public class SteuerMarkierungenSchritte {
     public void vorbereiten() {
         dokumentId = UUID.randomUUID();
         datum = LocalDate.of(2026, 6, 15);
+        dokumentStatus = "ARCHIVIERT";
         repository = new Repository();
         angelegt.clear();
         fehler = null;
         geaenderte = List.of();
         service = new SteuerMarkierungen(
                 (id, sperren) -> id.equals(dokumentId)
-                        ? Optional.of(new SteuerDokumente.Stand(id, "ARCHIVIERT", datum, null))
+                        ? Optional.of(new SteuerDokumente.Stand(id, dokumentStatus, datum, null,
+                                !"EINGANGSKORB".equals(dokumentStatus)))
                         : Optional.empty(),
                 repository,
                 new Kategorien());
@@ -158,6 +161,46 @@ public class SteuerMarkierungenSchritte {
             assertThat(repository.aktuelle(m.id(), false)).get().extracting(SteuerMarkierung::version).isEqualTo(1);
             assertThat(repository.historie(m.id())).hasSize(1);
         });
+    }
+
+    @Angenommen("ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag")
+    public void eingangskorbMitKiVorschlag() {
+        dokumentStatus = "EINGANGSKORB";
+        angelegt.add(service.vorschlagen(dokumentId,
+                new Angaben(2026, CODE, new BigDecimal("12.34"), "CHF",
+                        SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI"));
+    }
+
+    @Wenn("ich den Steuervorschlag ausdrücklich ablehne")
+    public void steuerVorschlagAblehnen() {
+        SteuerMarkierung vorschlag = angelegt.getFirst();
+        geaenderte = List.of(service.ablehnen(dokumentId, vorschlag.id(), vorschlag.version(), BENUTZER));
+    }
+
+    @Dann("ist die Ablehnung historisiert und das Dokument bleibt unbestätigt")
+    public void ablehnungHistorisiert() {
+        SteuerMarkierung abgelehnt = geaenderte.getFirst();
+        assertThat(abgelehnt.status().name()).isEqualTo("ABGELEHNT");
+        assertThat(abgelehnt.statusVorher().name()).isEqualTo("VORGESCHLAGEN");
+        assertThat(abgelehnt.zaehltAlsBestaetigt(false)).isFalse();
+        assertThat(repository.historie(abgelehnt.id())).containsExactly(angelegt.getFirst(), abgelehnt);
+        assertThat(dokumentStatus).isEqualTo("EINGANGSKORB");
+    }
+
+    @Wenn("das Dokument bestätigt ist und ich den Steuervorschlag bestätige")
+    public void steuerVorschlagBestaetigen() {
+        dokumentStatus = "ARCHIVIERUNG";
+        SteuerMarkierung vorschlag = angelegt.getFirst();
+        geaenderte = List.of(service.bestaetigen(dokumentId, vorschlag.id(), vorschlag.version(), BENUTZER));
+    }
+
+    @Dann("zählt die Markierung erst nach erfolgreicher Archivierung")
+    public void erstArchiviertBeruecksichtigen() {
+        SteuerMarkierung bestaetigt = geaenderte.getFirst();
+        assertThat(bestaetigt.status().name()).isEqualTo("BESTAETIGT");
+        assertThat(bestaetigt.zaehltAlsBestaetigt(false)).isFalse();
+        dokumentStatus = "ARCHIVIERT";
+        assertThat(bestaetigt.zaehltAlsBestaetigt(true)).isTrue();
     }
 
     private Angaben manuell(String betrag, int jahr, String begruendung) {
