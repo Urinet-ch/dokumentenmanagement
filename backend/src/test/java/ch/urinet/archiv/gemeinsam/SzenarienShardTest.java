@@ -93,7 +93,8 @@ class SzenarienShardTest {
                 List.of("@spec-04", "@wissen-sichtbarkeit"), // eigene Klasse
                 List.of("@spec-03", "@wordpress"),           // eigener Runner
                 List.of("@spec-03", "@webseiten-datei-messfall"), // eigener Runner
-                List.of("@spec-01", "@google-oidc")); // eigener Runner
+                List.of("@spec-01", "@google-oidc"),          // eigener Runner
+                List.of("@spec-11", "@offen-33.3"));          // bis zur Abhängigkeit ausgeschlossen
 
         assertThat(fehler(szenarien)).isEmpty();
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(3);

@@ -105,7 +105,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 35 — Integration, Dokumentation und Gate
 
-- [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
+- [x] 35.1 Mandanten-, Rollen- und Exporttests [QA]
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, eine widerrufene Jahresfreigabe (sofern beschlossen) und unzulässige
     Summen/Downloads prüfen.
