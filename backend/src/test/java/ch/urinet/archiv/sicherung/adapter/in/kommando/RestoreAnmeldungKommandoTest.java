@@ -64,6 +64,7 @@ class RestoreAnmeldungKommandoTest {
             throws Exception {
         server.stubFor(post(urlPathEqualTo("/realms/master/protocol/openid-connect/token"))
                 .withRequestBody(containing("password=" + ADMIN_PASSWORT_MARKER))
+                .withRequestBody(containing("username=probe-admin"))
                 .willReturn(json(200, "{\"access_token\":\"" + ADMIN_TOKEN_MARKER + "\"}")));
         server.stubFor(get(urlEqualTo("/admin/realms/urinet-archiv/roles/inhaber"))
                 .withHeader("Authorization", equalTo("Bearer " + ADMIN_TOKEN_MARKER))
@@ -103,7 +104,8 @@ class RestoreAnmeldungKommandoTest {
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         AtomicInteger zufallsaufrufe = new AtomicInteger();
         RestoreAnmeldungKommando kommando = new RestoreAnmeldungKommando(new ObjectMapper(),
-                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build(), restore, password,
+                HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build(), restore,
+                "probe-admin", password,
                 URI.create(server.baseUrl()), URI.create(server.baseUrl()), true, () -> switch (zufallsaufrufe.getAndIncrement()) {
                     case 0 -> "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
                     case 1 -> OTP_GEHEIMNIS_MARKER;
@@ -171,7 +173,7 @@ class RestoreAnmeldungKommandoTest {
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         AtomicInteger zufallsaufrufe = new AtomicInteger();
         RestoreAnmeldungKommando kommando = new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(),
-                restore, password, URI.create(server.baseUrl()), URI.create(server.baseUrl()), true,
+                restore, "archiv-admin", password, URI.create(server.baseUrl()), URI.create(server.baseUrl()), true,
                 () -> switch (zufallsaufrufe.getAndIncrement()) {
                     case 0 -> "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
                     case 1 -> OTP_GEHEIMNIS_MARKER;
@@ -202,7 +204,7 @@ class RestoreAnmeldungKommandoTest {
         Path password = temp.resolve("admin-password");
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
         RestoreAnmeldungKommando kommando = new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(),
-                restore, password, URI.create(server.baseUrl()), URI.create(server.baseUrl()), true,
+                restore, "archiv-admin", password, URI.create(server.baseUrl()), URI.create(server.baseUrl()), true,
                 () -> "cccccccc-cccc-cccc-cccc-cccccccccccc", FESTE_UHR);
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();
         ByteArrayOutputStream stderr = new ByteArrayOutputStream();
@@ -318,8 +320,8 @@ class RestoreAnmeldungKommandoTest {
         Files.writeString(restore.resolve(RestoreProbeKommando.INDEX_DATEI), index(), StandardCharsets.UTF_8);
         Path password = temp.resolve("admin-password");
         Files.writeString(password, ADMIN_PASSWORT_MARKER, StandardCharsets.UTF_8);
-        return new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(), restore, password,
-                keycloakUrl, keycloakUrl, true,
+        return new RestoreAnmeldungKommando(new ObjectMapper(), HttpClient.newHttpClient(), restore,
+                "archiv-admin", password, keycloakUrl, keycloakUrl, true,
                 () -> "dddddddd-dddd-dddd-dddd-dddddddddddd", FESTE_UHR);
     }
 

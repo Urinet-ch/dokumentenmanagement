@@ -30,6 +30,8 @@ final class Protokoll implements SessionListener, SftpEventListener {
     static final AttributeRepository.AttributeKey<String> SCHLUESSELTYP = new AttributeRepository.AttributeKey<>();
     /** Benutzername eines Schlüssel-Versuchs; MINA setzt {@code getUsername()} erst nach erfolgreicher Anmeldung. */
     static final AttributeRepository.AttributeKey<String> BENUTZER = new AttributeRepository.AttributeKey<>();
+    static final AttributeRepository.AttributeKey<Boolean> ANMELDE_GESPERRT =
+            new AttributeRepository.AttributeKey<>();
 
     private final JsonLog log;
 
@@ -54,16 +56,18 @@ final class Protokoll implements SessionListener, SftpEventListener {
     @Override
     public void sessionEvent(Session session, Event event) {
         if (event == Event.Authenticated) {
-            log.ereignis("anmeldung", "benutzer", session.getUsername(), "adresse", adresse(session),
+            log.ereignis("anmeldung", "benutzer", kuerzen(session.getUsername()), "adresse", adresse(session),
                     "ergebnis", "angenommen", "schluesseltyp", session.getAttribute(SCHLUESSELTYP));
         }
     }
 
     @Override
     public void sessionClosed(Session session) {
-        if (!session.isAuthenticated()) {
+        if (!session.isAuthenticated() && session.getAttribute(BENUTZER) != null) {
+            boolean gesperrt = Boolean.TRUE.equals(session.getAttribute(ANMELDE_GESPERRT));
             log.ereignis("anmeldung", "benutzer", session.getAttribute(BENUTZER), "adresse", adresse(session),
-                    "ergebnis", "abgelehnt");
+                    "ergebnis", gesperrt ? "gesperrt" : "abgelehnt",
+                    "grund", gesperrt ? "anmeldesperre" : null);
         }
     }
 
@@ -112,7 +116,7 @@ final class Protokoll implements SessionListener, SftpEventListener {
     }
 
     private void operation(ServerSession session, String operation, Path pfad, Path ziel, Throwable fehler) {
-        log.ereignis("sftp", "benutzer", session.getUsername(), "operation", operation,
+        log.ereignis("sftp", "benutzer", kuerzen(session.getUsername()), "operation", operation,
                 "pfad", pfad == null ? null : pfad.toString(), "ziel", ziel == null ? null : ziel.toString(),
                 "ergebnis", fehler == null ? "ok" : "fehler");
     }
@@ -132,6 +136,14 @@ final class Protokoll implements SessionListener, SftpEventListener {
             return i.getAddress().getHostAddress();
         }
         return a == null ? null : a.toString();
+    }
+
+    static String kuerzen(String benutzer) {
+        if (benutzer == null || SchluesselDatei.BENUTZER.matcher(benutzer).matches()
+                || benutzer.codePointCount(0, benutzer.length()) <= 64) {
+            return benutzer;
+        }
+        return benutzer.substring(0, benutzer.offsetByCodePoints(0, 64));
     }
 
     private static Map<String, String> namen(Map<KexProposalOption, String> vorschlag) {

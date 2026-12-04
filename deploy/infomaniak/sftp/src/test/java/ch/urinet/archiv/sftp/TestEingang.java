@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
+import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,7 +25,7 @@ import java.util.List;
 
 /**
  * Startet den Scan-Eingang in-process an einem freien Port, mit Schlüsseln, die nur für den Test erzeugt werden
- * (nie im Repo). Zwei Benutzer, damit die Trennung der Wurzeln prüfbar ist.
+ * (nie im Repo). Mehrere Benutzer machen die Trennung der Wurzeln prüfbar.
  */
 final class TestEingang implements AutoCloseable {
 
@@ -59,6 +60,20 @@ final class TestEingang implements AutoCloseable {
             boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
             SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung)
             throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa, kanalOeffner,
+                nachVeroeffentlichung, Clock.systemUTC());
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, Clock uhr) throws IOException, GeneralSecurityException {
+        this(verzeichnis, konfiguration, scannerSchluessel, rsaHost, nurSshRsa,
+                SftpDateisystemAccessor.KanalOeffner.dateisystem(), _ -> { }, uhr);
+    }
+
+    TestEingang(Path verzeichnis, Konfiguration konfiguration, KeyPair scannerSchluessel, boolean rsaHost,
+            boolean nurSshRsa, SftpDateisystemAccessor.KanalOeffner kanalOeffner,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr)
+            throws IOException, GeneralSecurityException {
         wurzel = verzeichnis.resolve("eingang");
         scanner = scannerSchluessel;
         andere = KeyUtils.generateKeyPair(KeyPairProvider.ECDSA_SHA2_NISTP256, 256);
@@ -73,6 +88,7 @@ final class TestEingang implements AutoCloseable {
         }
         Path schluessel = verzeichnis.resolve("schluessel");
         Files.writeString(schluessel, "# Testschlüssel\n"
+                + "scan-urinet " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
                 + "scan-test " + PublicKeyEntry.toString(scanner.getPublic()) + " geraet\n"
                 + "scan-andere " + PublicKeyEntry.toString(andere.getPublic()) + "\n", StandardCharsets.UTF_8);
         Konfiguration effektiveKonfiguration = new Konfiguration(konfiguration.port(), wurzel, host, schluessel,
@@ -82,7 +98,7 @@ final class TestEingang implements AutoCloseable {
                 konfiguration.maxDateigroesseBytes(), konfiguration.maxDateienProSitzung(),
                 konfiguration.maxGesamtgroesseProSitzungBytes());
         server = ScanServer.bauen(effektiveKonfiguration, new JsonLog(log::add), kanalOeffner,
-                nachVeroeffentlichung).server();
+                nachVeroeffentlichung, uhr).server();
         server.setPort(0);
         server.start();
         client = SshClient.setUpDefaultClient();
@@ -108,16 +124,20 @@ final class TestEingang implements AutoCloseable {
     String logZeile(String enthaelt) throws InterruptedException {
         long ende = System.nanoTime() + WARTEN.toNanos();
         while (System.nanoTime() < ende) {
-            synchronized (log) {
-                for (String zeile : log) {
-                    if (zeile.contains(enthaelt)) {
-                        return zeile;
-                    }
+            for (String zeile : logSnapshot()) {
+                if (zeile.contains(enthaelt)) {
+                    return zeile;
                 }
             }
             Thread.sleep(20);
         }
-        throw new AssertionError("Keine Log-Zeile mit " + enthaelt + " in " + log);
+        throw new AssertionError("Keine Log-Zeile mit " + enthaelt + " in " + logSnapshot());
+    }
+
+    List<String> logSnapshot() {
+        synchronized (log) {
+            return List.copyOf(log);
+        }
     }
 
     @Override
