@@ -141,6 +141,14 @@ damit Lohn- und Vertragsdaten geschützt sind.
 | A13 | Zugriffsprotokoll einsehen | erlaubt | 403 | 403 | 403 |
 | A14 | API-Tokens verwalten | erlaubt | 403 | 403 | 403 |
 | A24 | Chat-Auswertung ansehen und exportieren | erlaubt | 403 | 403 | 403 |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
+| A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
+| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | 403 | 403 |
+| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | 403 | 403 |
+| A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
+| A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
 
 A11 umfasst das Anlegen, Ändern, Deaktivieren und Löschen von Dokumentarten. Das Lesen der Dokumentarten ist kein
 A11-Verwaltungsrecht (alle Rollen). Das Lesen früherer Konfigurationsversionen gehört dagegen zu A11 (Spec 05,
@@ -160,6 +168,11 @@ Chat-Auswertung ansehen und exportieren. Die Aktion gilt nicht für API-Tokens o
 und die übrigen Rollen gilt 403.
 
 Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen von Lücken) ergänzt Spec 09, Requirement 15.1 (freigegeben mit dem Merge von #745 am 28.11.2026), mit derselben Bedeutung von «erlaubt», «403» und «404» und demselben Vorrang 404 vor 403. Sie stehen nicht in dieser Tabelle; `Aktion` und `RechtematrixSpecTest` übernehmen sie mit Spec 09, Aufgabe 27.2.
+
+Die Zeilen A30 bis A37 (Steuerunterlagen) ergänzt Spec 11. Bis OD-5 entschieden ist, stehen
+alle Steuerrechte ausschliesslich dem `inhaber` zu. A30 setzt zusätzlich A6, A31 zusätzlich A7
+voraus; die bestehende Rechtevergabe für A6 und A7 bleibt unverändert. Die Zeilen A30–A37
+werden mit Spec 11, Aufgabe 33.2 in `Aktion` und `Rechtematrix` umgesetzt.
 
 Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 17): Zu A6 gehört auch das Ansehen der Kontakte (Partnerauswahl, Liste und Detailansicht, 17.1–17.5), zu A12 «Kontakte ändern» auch Zusammenführen, als inaktiv markieren und wieder aktivieren (17.6–17.16; Wiederaktivieren vorgeschlagen 14.11.2026, entschieden mit dem Merge des Spec-PR). Der Wortlaut der Zeilen A6 und A12 bleibt, weil `RechtematrixSpecTest` ihn gegen `Aktion.bezeichnung()` prüft.
 

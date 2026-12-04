@@ -29,8 +29,11 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.enums.ParameterIn;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -134,7 +137,7 @@ public class SteuerMarkierungResource {
 
     @GET
     @Path("/{id}/steuer-markierungen")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A32)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Steuermarkierungen eines archivierten Dokuments lesen")
@@ -148,14 +151,15 @@ public class SteuerMarkierungResource {
     @POST
     @Path("/{id}/steuer-markierungen")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A30)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.ERFASSEN)
     @Operation(summary = "Steuermarkierung als Vorschlag anlegen",
             description = "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte "
                     + "Dokumente; manuelle Beträge benötigen eine Begründung.")
     @APIResponse(responseCode = "201", description = "Vorschlag angelegt",
-            headers = @Header(name = "ETag", description = "Version für If-Match"))
+            headers = @Header(name = "ETag", description = "Version für If-Match"),
+            content = @Content(schema = @Schema(implementation = MarkierungDto.class)))
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet")
     @APIResponse(responseCode = "404", description = "Dokument nicht gefunden")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT: Dokument nicht archiviert")
@@ -171,12 +175,13 @@ public class SteuerMarkierungResource {
 
     @GET
     @Path("/{id}/steuer-markierungen/{markierungId}")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A32)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Aktuelle Steuermarkierung lesen")
     @APIResponse(responseCode = "200", description = "Aktueller Stand",
-            headers = @Header(name = "ETag", description = "Version für If-Match"))
+            headers = @Header(name = "ETag", description = "Version für If-Match"),
+            content = @Content(schema = @Schema(implementation = MarkierungDto.class)))
     @APIResponse(responseCode = "404", description = "Markierung nicht gefunden")
     public Response aktuell(@PathParam("id") UUID dokumentId, @PathParam("markierungId") UUID markierungId) {
         mandant.pruefen();
@@ -185,7 +190,7 @@ public class SteuerMarkierungResource {
 
     @GET
     @Path("/{id}/steuer-markierungen/{markierungId}/historie")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A32)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Append-only-Historie einer Steuermarkierung lesen")
@@ -200,7 +205,7 @@ public class SteuerMarkierungResource {
     @PATCH
     @Path("/{id}/steuer-markierungen/{markierungId}")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A30)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Steuermarkierung ändern",
@@ -208,7 +213,8 @@ public class SteuerMarkierungResource {
             + "Markierungen erzeugen einen neuen VORGESCHLAGEN-Stand. Jede Korrektur benötigt eine "
             + "Begründung.")
     @APIResponse(responseCode = "200", description = "Neuer Vorschlag",
-            headers = @Header(name = "ETag", description = "Neue Version"))
+            headers = @Header(name = "ETag", description = "Neue Version"),
+            content = @Content(schema = @Schema(implementation = MarkierungDto.class)))
     @APIResponse(responseCode = "400", description = "Anfrage ungültig")
     @APIResponse(responseCode = "404", description = "Markierung nicht gefunden")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
@@ -216,6 +222,8 @@ public class SteuerMarkierungResource {
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     @APIResponse(responseCode = "422", description = "Kategorie oder Korrekturbegründung ungültig")
     public Response aendern(@PathParam("id") UUID dokumentId, @PathParam("markierungId") UUID markierungId,
+                            @Parameter(in = ParameterIn.HEADER, required = true, description = "Starkes ETag des "
+                                    + "aktuellen Stands")
                             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, AngabenDto dto) {
         mandant.pruefen();
         if (dto == null) {
@@ -229,7 +237,7 @@ public class SteuerMarkierungResource {
     @PATCH
     @Path("/{id}/steuer-markierungen/mehrfach")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A30)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Gemeinsame Steuerfelder mehrerer Markierungen atomar ändern",
@@ -253,17 +261,20 @@ public class SteuerMarkierungResource {
 
     @POST
     @Path("/{id}/steuer-markierungen/{markierungId}/bestaetigen")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A31)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.BESTAETIGEN)
     @Operation(summary = "Steuermarkierung ausdrücklich bestätigen")
     @APIResponse(responseCode = "200", description = "Bestätigt",
-            headers = @Header(name = "ETag", description = "Neue Version"))
+            headers = @Header(name = "ETag", description = "Neue Version"),
+            content = @Content(schema = @Schema(implementation = MarkierungDto.class)))
     @APIResponse(responseCode = "404", description = "Markierung nicht gefunden")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     public Response bestaetigen(@PathParam("id") UUID dokumentId, @PathParam("markierungId") UUID markierungId,
+                                @Parameter(in = ParameterIn.HEADER, required = true, description = "Starkes ETag des "
+                                        + "aktuellen Stands")
                                 @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch) {
         mandant.pruefen();
         return antwort(Response.ok(), steuerMarkierungen.bestaetigen(dokumentId, markierungId,
@@ -273,17 +284,20 @@ public class SteuerMarkierungResource {
 
     @POST
     @Path("/{id}/steuer-markierungen/{markierungId}/ablehnen")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A31)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.VERWERFEN)
     @Operation(summary = "Steuermarkierung ablehnen")
     @APIResponse(responseCode = "200", description = "Abgelehnt",
-            headers = @Header(name = "ETag", description = "Neue Version"))
+            headers = @Header(name = "ETag", description = "Neue Version"),
+            content = @Content(schema = @Schema(implementation = MarkierungDto.class)))
     @APIResponse(responseCode = "404", description = "Markierung nicht gefunden")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
     public Response ablehnen(@PathParam("id") UUID dokumentId, @PathParam("markierungId") UUID markierungId,
+                             @Parameter(in = ParameterIn.HEADER, required = true, description = "Starkes ETag des "
+                                     + "aktuellen Stands")
                              @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch) {
         mandant.pruefen();
         return antwort(Response.ok(), steuerMarkierungen.ablehnen(dokumentId, markierungId,

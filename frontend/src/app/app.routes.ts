@@ -178,7 +178,7 @@ export const routes: Routes = [
   {
     path: 'steuer',
     loadComponent: () => import('./steuer/steuer-uebersicht').then((m) => m.SteuerUebersicht),
-    canActivate: [rechtGuard('A11', '/nicht-gefunden')],
+    canActivate: [rechtGuard('A32', '/nicht-gefunden')],
     title: titel(TEXTE.steuer.titel),
   },
   {
