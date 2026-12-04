@@ -16,10 +16,14 @@ SCRIPT = Path(__file__).resolve().parents[1] / ".github" / "scripts" / "pruefe-s
 
 class SpeicherbudgetTest(unittest.TestCase):
 
-    def pruefen(self, dienste: dict) -> subprocess.CompletedProcess:
+    def pruefen(self, dienste: dict, name: str | None = None,
+                budget_mib: int = 1024, budget_cpus: float = 2.0) -> subprocess.CompletedProcess:
+        compose = {"services": dienste}
+        if name is not None:
+            compose["name"] = name
         return subprocess.run(
-            [sys.executable, str(SCRIPT), "1024", "2.0"],
-            input=json.dumps({"services": dienste}),
+            [sys.executable, str(SCRIPT), str(budget_mib), str(budget_cpus)],
+            input=json.dumps(compose),
             text=True,
             capture_output=True,
             check=False,
@@ -87,6 +91,56 @@ class SpeicherbudgetTest(unittest.TestCase):
 
         self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
         self.assertIn("1024 MiB (Budget 1024), 2.0 CPU (Budget 2.0)", ergebnis.stdout)
+
+    def test_restore_probe_prueft_maximale_gleichzeitige_phase_statt_deklarierte_summe(self):
+        dienste = {
+            "api": {"mem_limit": 320 * 1024 * 1024, "cpus": 0.1},
+            "db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
+            "kc": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.2},
+            "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
+        }
+
+        ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
+
+        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
+        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 1856 MiB, 1.0 CPU", ergebnis.stdout)
+        self.assertIn("Probe-Maximum gleichzeitig: 1088 MiB, 0.6 CPU", ergebnis.stdout)
+
+    def test_restore_probe_ueberschreitung_der_phasenlimits_ist_rot(self):
+        dienste = {
+            "api": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
+            "kc": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
+            "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
+        }
+
+        ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
+
+        self.assertEqual(1, ergebnis.returncode)
+        self.assertIn("überschreiten den Anteil der Produktions-api", ergebnis.stdout)
+
+    def test_restore_probe_ungepruefter_zusatzdienst_ist_rot(self):
+        dienste = {
+            "api": {"mem_limit": 320 * 1024 * 1024, "cpus": 0.1},
+            "db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
+            "kc": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "realm-import": {"mem_limit": 384 * 1024 * 1024, "cpus": 0.2},
+            "restore": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.2},
+            "restore-auth": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.1},
+            "restore-db": {"mem_limit": 128 * 1024 * 1024, "cpus": 0.1},
+            "weiterer-dienst": {"mem_limit": 1, "cpus": 0.01},
+        }
+
+        ergebnis = self.pruefen(dienste, "archiv-probe", 1792, 2.0)
+
+        self.assertEqual(1, ergebnis.returncode)
+        self.assertIn("entsprechen nicht den geprüften Budgetphasen", ergebnis.stdout)
 
 
 if __name__ == "__main__":

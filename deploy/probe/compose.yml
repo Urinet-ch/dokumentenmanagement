@@ -14,10 +14,10 @@ services:
       - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    mem_limit: 256m
-    # Lokal meldete die API bei 0.1 CPU «started in» nach rund 208 s;
-    # bei der Restore-Probe dauerte der Start über 180 s. 600 s Schonfrist
-    # lassen mehr Zeit; das CPU-Budget nach 31.13 bleibt unverändert.
+    # Entscheid Fabian 04.12.2026, Variante 1: Probe-Anteil 1088 MiB (+64 MiB), CPU unverändert.
+    # Bei Xmx64m und 0.1 CPU: höchste docker-stats-Stichprobe 241.2 MiB bis 2 min nach «started in»;
+    # 78.8 MiB (24.6 %) Stichproben-Spielraum. Kein cgroup memory.peak verfügbar.
+    mem_limit: 320m
     cpus: 0.1
     init: true
     environment:
@@ -37,10 +37,12 @@ services:
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       QUARKUS_OIDC_AUTH_SERVER_URL: http://kc:8080/realms/urinet-archiv
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
+      MALLOC_ARENA_MAX: "2"
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
         -Xmx64m -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=16m
-        -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
+        -XX:MaxDirectMemorySize=16m -Xss512k -XX:+UseSerialGC
+        -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
       - archiv_db_owner

@@ -9,10 +9,48 @@ import json
 import sys
 from decimal import Decimal
 
+PROBE_BUDGET_MIB = Decimal(1088)
+PROBE_BUDGET_CPUS = Decimal("0.6")
+PROBE_PHASEN = (
+    ("db", "restore-db"),
+    ("db", "realm-import"),
+    ("db", "kc", "api", "restore-auth"),
+    ("db", "kc", "api", "restore"),
+)
+PROBE_DIENSTE = set().union(*map(set, PROBE_PHASEN))
+
+
+def pruefe_probe(dienste: dict) -> int:
+    fehler = []
+    if set(dienste) != PROBE_DIENSTE:
+        fehler.append("Probe-Dienste entsprechen nicht den geprüften Budgetphasen.")
+    phasen = []
+    for phase in PROBE_PHASEN:
+        if any(name not in dienste or "mem_limit" not in dienste[name] or "cpus" not in dienste[name]
+               for name in phase):
+            fehler.append(f"Probe-Budgetphase unvollständig: {', '.join(phase)}")
+            continue
+        speicher = sum(
+            Decimal(int(dienste[name]["mem_limit"])) / (1024 * 1024) for name in phase
+        )
+        cpus = sum((Decimal(str(dienste[name]["cpus"])) for name in phase), Decimal(0))
+        phasen.append((phase, speicher, cpus))
+    if phasen:
+        phase, speicher, cpus = max(phasen, key=lambda werte: (werte[1], werte[2]))
+        print(f"Probe-Maximum gleichzeitig: {speicher:.0f} MiB, {cpus} CPU ({', '.join(phase)})")
+        print(f"Probe-Budget: {PROBE_BUDGET_MIB:.0f} MiB, {PROBE_BUDGET_CPUS} CPU")
+        if any(speicherwert > PROBE_BUDGET_MIB or cpuwert > PROBE_BUDGET_CPUS
+               for _, speicherwert, cpuwert in phasen):
+            fehler.append("Gleichzeitig laufende Probe-Dienste überschreiten den Anteil der Produktions-api.")
+    for fehlertext in fehler:
+        print(f"::error::{fehlertext}")
+    return 1 if fehler else 0
+
 
 def main() -> int:
     budget_mib, budget_cpus = Decimal(sys.argv[1]), Decimal(sys.argv[2])
-    dienste = json.load(sys.stdin)["services"]
+    compose = json.load(sys.stdin)
+    dienste = compose["services"]
     summe_mib, summe_cpus, fehler = Decimal(0), Decimal(0), []
     for name, dienst in sorted(dienste.items()):
         if "mem_limit" not in dienst or "cpus" not in dienst:
@@ -25,6 +63,9 @@ def main() -> int:
         print(f"{name}: {mib:.0f} MiB, {cpus} CPU")
         if name == "sftp" and (mib != Decimal(96) or cpus != Decimal("0.1")):
             fehler.append("Dienst sftp muss nach E11 genau 96 MiB und 0.1 CPU erhalten.")
+    if compose.get("name") == "archiv-probe":
+        print(f"Deklarierte Summe (nicht gleichzeitig): {summe_mib:.0f} MiB, {summe_cpus} CPU")
+        return pruefe_probe(dienste)
     print(f"Summe: {summe_mib:.0f} MiB (Budget {budget_mib}), {summe_cpus} CPU (Budget {budget_cpus})")
     if summe_mib > budget_mib or summe_cpus > budget_cpus:
         fehler.append("Summe über dem Speicherbudget des Zielhosts: Req 16.18 tritt ein. Deploy abbrechen und Budget "
