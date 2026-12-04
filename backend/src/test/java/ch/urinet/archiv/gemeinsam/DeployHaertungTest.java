@@ -207,7 +207,7 @@ class DeployHaertungTest {
     }
 
     @Test
-    void probeBleibtInJederGleichzeitigenPhaseImAnteilDerProduktionsApi() throws IOException {
+    void probeHaeltBudgetInPhasenDesGeordnetenStartsEin() throws IOException {
         Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
         Map<String, Object> produktionsApi = dienste().get("api");
         assertThat(probe.keySet()).containsExactlyInAnyOrder(
