@@ -5,6 +5,7 @@ import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -137,7 +138,14 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
         zustand.remove();
         String bucket = mandant.bucket(einstellungen.bucketPraefix());
         try {
-            s3.headBucket(b -> b.bucket(bucket));
+            try {
+                s3.headBucket(b -> b.bucket(bucket));
+            } catch (S3Exception e) {
+                if (e.statusCode() == 403 || "AccessDenied".equals(fehlercode(e))) {
+                    throw new WiederherstellungsZielKeinZugriff(e);
+                }
+                throw e;
+            }
             if (s3.getBucketVersioning(b -> b.bucket(bucket)).status() != BucketVersioningStatus.ENABLED) {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
