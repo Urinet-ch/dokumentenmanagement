@@ -42,7 +42,8 @@ public class SteuerUebersicht {
     }
 
     @Transactional
-    public void gemeinsamAendern(int jahr, List<Auswahl> auswahl, Integer neuesJahr, String kategorie, String benutzer) {
+    public void gemeinsamAendern(int jahr, List<Auswahl> auswahl, Integer neuesJahr, String kategorie,
+                                String begruendung, String benutzer) {
         if (auswahl == null || auswahl.isEmpty() || auswahl.size() > 100
                 || auswahl.stream().anyMatch(a -> a == null || a.markierungId() == null || a.dokumentId() == null)
                 || auswahl.stream().map(Auswahl::markierungId).distinct().count() != auswahl.size()
@@ -66,7 +67,7 @@ public class SteuerUebersicht {
                     .sorted((a, b) -> a.markierungId().compareTo(b.markierungId()))
                     .map(a -> new SteuerMarkierungen.VersionierteMarkierung(a.markierungId(), a.version()))
                     .toList();
-            markierungen.gemeinsamAendern(dokumentId, staende, neuesJahr, kategorie, benutzer);
+            markierungen.gemeinsamAendern(dokumentId, staende, neuesJahr, kategorie, begruendung, benutzer);
         }
     }
 

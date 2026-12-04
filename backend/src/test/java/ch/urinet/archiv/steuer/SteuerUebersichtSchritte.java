@@ -161,7 +161,9 @@ public class SteuerUebersichtSchritte {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
-                return Optional.empty();
+                return "FIRMA_A".equals(code)
+                        ? Optional.of(new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"))
+                        : Optional.empty();
             }
         };
     }
@@ -245,10 +247,26 @@ public class SteuerUebersichtSchritte {
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(mehrfach)
                 .patch(basis + "/mehrfach").then().statusCode(404);
         Map<String, Object> auswahl = Map.of("markierungen", List.of(Map.of(
-                "dokumentId", dokument, "markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr);
+                "dokumentId", dokument, "markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr,
+                "begruendung", "Korrektur");
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                 .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
+        String inhaber = Testanmeldung.token("inhaber-urinet");
+        Map<String, Object> ohneGrund = Map.of("markierungen", auswahl.get("markierungen"), "steuerjahr", jahr);
+        given().auth().oauth2(inhaber).contentType(ContentType.JSON).body(ohneGrund)
+                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(422);
+        assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
+        given().auth().oauth2(inhaber).contentType(ContentType.JSON).body(auswahl)
+                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(204);
+        assertThat(im(() -> markierungen.historie(markierung))).hasSize(3);
+        Number protokolle = im(() -> (Number) em.get().createNativeQuery("""
+                select count(*) from zugriff_protokoll
+                where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_AENDERN'
+                  and details ->> 'steuerMarkierungId' = :markierung
+                """).setParameter("dokument", dokument).setParameter("markierung", markierung.toString())
+                .getSingleResult());
+        assertThat(protokolle.intValue()).isEqualTo(1);
     }
 
     private <T> T im(Supplier<T> arbeit) {

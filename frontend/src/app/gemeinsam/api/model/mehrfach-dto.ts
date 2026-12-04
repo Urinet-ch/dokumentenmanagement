@@ -14,5 +14,6 @@ export interface MehrfachDto {
     markierungen?: Array<AuswahlDto>;
     steuerjahr?: number;
     kategorieCode?: string;
+    begruendung?: string;
 }
 
