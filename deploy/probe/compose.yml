@@ -431,9 +431,13 @@ services:
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      # Restore-Probe 10 (04.12.2026): OOM bei 256m (anon-rss 254 MiB). Lokal gemessen (cgroup memory.peak):
+      # vorher 240–251 MiB, mit diesen Optionen 209–223 MiB; Entscheid Fabian: 256m und Budget unverändert.
+      MALLOC_ARENA_MAX: "2"
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
         -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
+        -XX:MaxDirectMemorySize=16m -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
