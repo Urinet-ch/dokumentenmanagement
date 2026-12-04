@@ -1,11 +1,11 @@
 package ch.urinet.archiv.steuer.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
@@ -44,7 +44,7 @@ class SteuerExportResourceTest {
         JdbcSteuerUebersicht originalAbfrage = ClientProxy.unwrap(abfrage);
         int jahr = java.util.concurrent.ThreadLocalRandom.current().nextInt(9000, 9999);
         UUID dokument = UUID.randomUUID();
-        QuarkusMock.installMockForType(new SteuerkategorienAbfragePlatzhalter() {
+        QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
             @Override
             public boolean steuerfunktionAktiv() {
                 return true;
