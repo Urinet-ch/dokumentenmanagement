@@ -8,6 +8,7 @@ import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.sql.Connection;
@@ -24,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class SteuerNachlaufIsolationsSchritte {
 
     @Inject
-    AgroalDataSource datenbank;
+    Instance<AgroalDataSource> datenbank;
 
     @Inject
     MandantProvisionierung provisionierung;
@@ -36,7 +37,7 @@ public class SteuerNachlaufIsolationsSchritte {
     @Angenommen("beide Mandanten besitzen je ein archiviertes Testdokument")
     public void archivierteDokumente() throws Exception {
         for (String code : List.of("urinet", "vhf-gsk")) {
-            try (Connection verbindung = datenbank.getConnection();
+            try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
                          "select 1 from public.mandant where code = ? and aktiv")) {
                 abfrage.setString(1, code);
@@ -47,9 +48,9 @@ public class SteuerNachlaufIsolationsSchritte {
                 }
             }
         }
-        urinet = Testdokumente.anlegen(datenbank,
+        urinet = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben("urinet", null, "NORMAL", true, "test", null, "ARCHIVIERT"));
-        vhf = Testdokumente.anlegen(datenbank,
+        vhf = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben("vhf-gsk", null, "NORMAL", true, "test", null, "ARCHIVIERT"));
     }
 
@@ -77,10 +78,10 @@ public class SteuerNachlaufIsolationsSchritte {
     @After("@steuer-nachlauf-isolation")
     public void aufraeumen() throws Exception {
         if (urinet != null) {
-            Testdokumente.loeschen(datenbank, "urinet", List.of(urinet));
+            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinet));
         }
         if (vhf != null) {
-            Testdokumente.loeschen(datenbank, "vhf-gsk", List.of(vhf));
+            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhf));
         }
         status.clear();
     }
