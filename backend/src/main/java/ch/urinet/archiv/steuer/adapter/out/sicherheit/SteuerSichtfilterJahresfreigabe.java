@@ -1,0 +1,66 @@
+package ch.urinet.archiv.steuer.adapter.out.sicherheit;
+
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
+import ch.urinet.archiv.steuerunterlagen.application.SteuerSichtpruefung;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+import jakarta.enterprise.inject.Instance;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Ersetzt den fail-closed Platzhalter von 34.2 durch die Prüfung mit Jahresfreigabe. */
+@Alternative
+@Priority(1)
+@ApplicationScoped
+public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
+    private final SecurityIdentity identitaet;
+    private final SteuerSichtpruefung sichtpruefung;
+    private final Instance<EntityManager> entityManager;
+
+    public SteuerSichtfilterJahresfreigabe(SecurityIdentity identitaet, SteuerSichtpruefung sichtpruefung,
+                                          Instance<EntityManager> entityManager) {
+        this.identitaet = identitaet;
+        this.sichtpruefung = sichtpruefung;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void pruefen(int steuerjahr) {
+        Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
+                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
+        Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
+        sichtpruefung.berechtigungPruefen(benutzer, SteuerAktion.A32, steuerjahr);
+
+        // Die anschliessende Aggregation muss denselben geprüften Stand sehen (READ COMMITTED).
+        entityManager.get().createNativeQuery("""
+                lock table dokument, konfiguration_version, steuer_jahresfreigabe,
+                    steuer_markierung, steuer_markierung_version in share mode
+                """).executeUpdate();
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = entityManager.get().createNativeQuery("""
+                select d.id, v.kategorie_code
+                from steuer_markierung m
+                join dokument d on d.id = m.dokument_id
+                join lateral (
+                    select * from steuer_markierung_version
+                    where markierung_id = m.id order by version desc limit 1
+                ) v on true
+                where v.steuerjahr = :jahr and v.status = 'BESTAETIGT' and d.status = 'ARCHIVIERT'
+                """).setParameter("jahr", steuerjahr).getResultList();
+        var kandidaten = zeilen.stream()
+                .map(z -> new SteuerSichtpruefung.Kandidat(steuerjahr, (String) z[1], (UUID) z[0]))
+                .toList();
+        sichtpruefung.vollstaendigSichtbar(benutzer, SteuerAktion.A32, steuerjahr, kandidaten);
+    }
+}

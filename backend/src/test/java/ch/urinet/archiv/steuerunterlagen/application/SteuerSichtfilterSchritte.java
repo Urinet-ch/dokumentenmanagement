@@ -67,7 +67,7 @@ public class SteuerSichtfilterSchritte {
                 return dokument != null && dokument.id().equals(argumente[0])
                         ? Optional.of(dokument) : Optional.empty();
             });
-    private SteuerSichtfilter filter;
+    private SteuerSichtpruefung filter;
     private JahresfreigabeVerwaltung verwaltung;
     private Benutzer benutzer;
     private int status = 200;
@@ -199,7 +199,7 @@ public class SteuerSichtfilterSchritte {
     public void inhaberPrueftVollstaendigkeit() {
         try {
             filter.vollstaendigSichtbar(benutzer, SteuerAktion.A32, 2025,
-                    List.of(new SteuerSichtfilter.Kandidat(2025, "SYNTHETISCH", dokumentId)));
+                    List.of(new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", dokumentId)));
             status = 200;
         } catch (FachFehler fehler) {
             status = fehler.code().status();
@@ -260,7 +260,7 @@ public class SteuerSichtfilterSchritte {
     private void vorbereiten(Rolle rolle, Vertraulichkeit mindestVertraulichkeit) {
         freigaben.clear();
         benutzer = new Benutzer(rolle == Rolle.TREUHAENDER ? TREUHAENDER : "synthetischer-benutzer", rolle);
-        filter = new SteuerSichtfilter(repository, dokumente,
+        filter = new SteuerSichtpruefung(repository, dokumente,
                 code -> Optional.of(new SteuerkategorienAbfrage.Kategorie(code, mindestVertraulichkeit)));
         verwaltung = new JahresfreigabeVerwaltung(repository,
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));

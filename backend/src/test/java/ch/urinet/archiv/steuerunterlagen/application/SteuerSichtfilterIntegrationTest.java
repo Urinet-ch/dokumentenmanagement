@@ -1,0 +1,136 @@
+package ch.urinet.archiv.steuerunterlagen.application;
+
+import ch.urinet.archiv.dokument.application.DokumentRepository;
+import ch.urinet.archiv.dokument.domain.Dokument;
+import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
+import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.enterprise.inject.Instance;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Proxy;
+import java.security.Principal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class SteuerSichtfilterIntegrationTest {
+    private static final UUID DOKUMENT_ID = UUID.randomUUID();
+    private final List<String> sql = new ArrayList<>();
+    private boolean freigabe = true;
+    private boolean dokumentSichtbar = true;
+    private boolean dokumentBestaetigt = true;
+    private Vertraulichkeit mindeststufe = Vertraulichkeit.NORMAL;
+    private String dokumentstufe = "NORMAL";
+
+    @Test
+    void jahresvertragPrueftFreigabeUndAlleQuelldokumente() {
+        var filter = filter(Set.of("treuhaender"));
+        assertThatCode(() -> filter.pruefen(2025)).doesNotThrowAnyException();
+        assertThat(sql).hasSize(2);
+        assertThat(sql.getFirst()).containsIgnoringCase("lock table");
+        assertThat(sql.getLast()).contains("steuer_markierung_version", "BESTAETIGT", "ARCHIVIERT");
+
+        dokumentSichtbar = false;
+        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        dokumentSichtbar = true;
+        dokumentBestaetigt = false;
+        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        dokumentBestaetigt = true;
+        mindeststufe = Vertraulichkeit.PERSONAL;
+        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        dokumentstufe = "PERSONAL";
+        assertThatCode(() -> filter.pruefen(2025)).doesNotThrowAnyException();
+        freigabe = false;
+        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+    }
+
+    @Test
+    void staerksteRolleUndFreigegebenesJahrSindMassgeblich() {
+        assertThatThrownBy(() -> filter(Set.of("treuhaender")).pruefen(2026)).isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter(Set.of("treuhaender", "mitarbeiter")).pruefen(2025))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter(Set.of()).pruefen(2025)).isInstanceOf(FachFehler.class);
+        assertThatCode(() -> filter(Set.of("inhaber")).pruefen(2025)).doesNotThrowAnyException();
+    }
+
+    private SteuerSichtfilterJahresfreigabe filter(Set<String> rollen) {
+        JahresfreigabeRepository freigaben = new JahresfreigabeRepository() {
+            @Override
+            public Optional<Jahresfreigabe> letzterStand(int jahr, String treuhaenderId) {
+                return freigabe && jahr == 2025
+                        ? Optional.of(new Jahresfreigabe("urinet", jahr, treuhaenderId, "inhaber",
+                                Instant.EPOCH, null, null))
+                        : Optional.empty();
+            }
+
+            @Override
+            public void freigeben(MandantCode mandant, int jahr, String treuhaenderId, String akteur, Instant zeit) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void widerrufen(MandantCode mandant, int jahr, String treuhaenderId, String akteur, Instant zeit) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        DokumentRepository dokumente = proxy(DokumentRepository.class, (methode, args) -> {
+            if (!methode.equals("finden")) throw new UnsupportedOperationException(methode);
+            return dokumentSichtbar ? Optional.of(dokument()) : Optional.empty();
+        });
+        SteuerSichtpruefung sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
+                code -> Optional.of(new SteuerkategorienAbfrage.Kategorie(code, mindeststufe)));
+        SecurityIdentity identitaet = proxy(SecurityIdentity.class, (methode, args) -> switch (methode) {
+            case "getRoles" -> rollen;
+            case "getPrincipal" -> (Principal) () -> "synthetisch";
+            default -> throw new UnsupportedOperationException(methode);
+        });
+        Query query = proxy(Query.class, (methode, args) -> switch (methode) {
+            case "executeUpdate" -> 0;
+            case "setParameter" -> args[2];
+            case "getResultList" -> List.<Object[]>of(new Object[]{DOKUMENT_ID, "SYNTHETISCH"});
+            default -> throw new UnsupportedOperationException(methode);
+        });
+        EntityManager em = proxy(EntityManager.class, (methode, args) -> {
+            if (!methode.equals("createNativeQuery")) throw new UnsupportedOperationException(methode);
+            sql.add((String) args[0]);
+            return query;
+        });
+        Instance<EntityManager> entityManager = proxy(Instance.class, (methode, args) -> {
+            if (!methode.equals("get")) throw new UnsupportedOperationException(methode);
+            return em;
+        });
+        return new SteuerSichtfilterJahresfreigabe(identitaet, sichtpruefung, entityManager);
+    }
+
+    private Dokument dokument() {
+        return new Dokument(DOKUMENT_ID, "SYNTHETISCH", null, null, null, null, List.of(),
+                dokumentstufe, null, "synthetisch", DokumentStatus.ARCHIVIERT,
+                dokumentBestaetigt ? Instant.EPOCH : null, null, null, null, false, null, 1, null,
+                false, null, null, null, null, null, null, null, null, null, null, null, null);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T proxy(Class<T> typ, Aufruf aufruf) {
+        return (T) Proxy.newProxyInstance(typ.getClassLoader(), new Class<?>[]{typ},
+                (proxy, methode, args) -> aufruf.ausfuehren(methode.getName(),
+                        methode.getName().equals("setParameter") ? new Object[]{args[0], args[1], proxy} : args));
+    }
+
+    private interface Aufruf {
+        Object ausfuehren(String methode, Object[] args);
+    }
+}

@@ -31,12 +31,20 @@ public class SteuerJahresfreigabeSchritte {
     private String treuhaenderId;
     private Response antwort;
     private boolean freigabeAngelegt;
+    private long protokollStand;
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
-    public void synthetischeFreigabe(int jahr) {
+    public void synthetischeFreigabe(int jahr) throws SQLException {
         assertThat(jahr).isBetween(1, 9999);
         treuhaenderId = "synthetisch-" + UUID.randomUUID();
         freigabeAngelegt = false;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select coalesce(max(id), 0) from m_urinet.zugriff_protokoll");
+             ResultSet zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            protokollStand = zeile.getLong(1);
+        }
     }
 
     @Wenn("«{word}» das Jahr {int} für den synthetischen Treuhänder freigibt")
@@ -71,6 +79,22 @@ public class SteuerJahresfreigabeSchritte {
         assertThat(anzahl(code, 2025)).isPositive();
         String andererMandant = code.wert().equals("urinet") ? "vhf-gsk" : "urinet";
         assertThat(anzahl(new MandantCode(andererMandant), 2025)).isZero();
+    }
+
+    @Dann("Freigabe und Widerruf stehen im Zugriffsprotokoll")
+    public void freigabeUndWiderrufProtokolliert() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("""
+                     select count(*) from m_urinet.zugriff_protokoll
+                     where id > ? and aktion = 'AENDERN' and benutzer = ?
+                     """)) {
+            abfrage.setLong(1, protokollStand);
+            abfrage.setString(2, Testanmeldung.sub("inhaber-urinet"));
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getLong(1)).isEqualTo(2);
+            }
+        }
     }
 
     @After("@spec-11")

@@ -25,24 +25,24 @@ import java.util.function.Supplier;
  * Prüft Dokumente über den bestehenden Sichtregel-Port; eine Steuermarkierung erweitert deren Rechte nie.
  */
 @ApplicationScoped
-public class SteuerSichtfilter {
+public class SteuerSichtpruefung {
 
     private final JahresfreigabeRepository freigaben;
     private final DokumentRepository dokumente;
     private final Supplier<SteuerkategorienAbfrage> kategorien;
 
     @Inject
-    public SteuerSichtfilter(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
+    public SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
                              Instance<SteuerkategorienAbfrage> kategorien) {
         this(freigaben, dokumente, kategorien::get);
     }
 
-    SteuerSichtfilter(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
+    SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
                       SteuerkategorienAbfrage kategorien) {
         this(freigaben, dokumente, () -> kategorien);
     }
 
-    private SteuerSichtfilter(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
+    private SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
                               Supplier<SteuerkategorienAbfrage> kategorien) {
         this.freigaben = Objects.requireNonNull(freigaben, "freigaben");
         this.dokumente = Objects.requireNonNull(dokumente, "dokumente");
