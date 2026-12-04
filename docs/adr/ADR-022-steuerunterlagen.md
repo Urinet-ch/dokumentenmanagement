@@ -1,8 +1,10 @@
 # ADR-022: Steuerunterlagen je Mandant und Steuerjahr
 
 **Status:** Entscheid-Nachtrag 32.1 vom 04.12.2026 eingearbeitet. Der Merge gibt die Nachträge aus
-32.1 frei; 32.3 schliesst nach 32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt;
-OD-8 bleibt bis zur fachlichen Prüfung 32.2 offen.
+32.1 frei. Gemäss Entscheid Fabian vom 04.12.2026 dürfen die Umsetzungsaufgaben der Wellen 33 bis
+35 vor Abschluss von 32.2 gemergt werden; bis 32.2 abgeschlossen ist, erfolgt keine physische
+Löschung (OD-8). 32.2 und 32.3 bleiben offen; 32.3 schliesst nach 32.2 ab und betrifft nur noch
+die Regeln zu Aufbewahrung und Löschung.
 
 **Datum:** 03.12.2026
 
@@ -60,6 +62,11 @@ Steuermarkierungshistorie. Die Bestandsaufnahme ist in Spec 11, `design.md`, dok
     Freigabe; Ergebnis in Spec 08 (32.2). Bis dahin keine physische Löschung.
 12. **OD-11 A:** Steuerfragen, Antworten, Quellen und Werkzeugparameter weder im Gesprächsverlauf
     noch im Bewertungsexport noch als Wissensbasis-Vorschlag.
+
+**Merge-Sperre (04.12.2026):** Die Umsetzungsaufgaben der Wellen 33 bis 35 dürfen vor Abschluss
+von 32.2 gemergt werden. Bis zum Abschluss von 32.2 erfolgt keine physische Löschung (OD-8).
+32.2 und 32.3 bleiben offen; 32.3 schliesst nach 32.2 ab und betrifft nur noch die Regeln zu
+Aufbewahrung und Löschung.
 
 ## Leitlinien
 
@@ -120,8 +127,8 @@ offen.
 - Spec 01, 02, 04, 05 und 08 benötigen bei Umsetzung die in Spec 11, `design.md`,
   «Folgeänderungen bei Freigabe» beschriebenen Ergänzungen.
 - Proben, Akzeptanztests und CI bleiben synthetisch; echte Steuerdaten sind nicht im Repository.
-- Vor der Umsetzung bleiben 32.2 (fachliche Prüfung der Aufbewahrung/Löschung) und 32.3
-  (Freigabe der Nachträge) offen.
+- 32.2 (fachliche Prüfung der Aufbewahrung/Löschung) und 32.3 (Freigabe der Regeln zu
+  Aufbewahrung und Löschung) bleiben offen und sperren den Merge der Umsetzung nicht.
 
 ## Verweise
 
