@@ -277,6 +277,11 @@ Summe. Dokumenttitel, Partner und Kategorien sind nicht vertrauenswürdige Model
 Bis 33.3 verwendet der Sichtfilter dieselbe Portsignatur und lässt nur `inhaber` zu; der Treuhänder
 bleibt bis zur Jahresfreigabe gesperrt. Die Konfigurationsnaht aus 33.1 bleibt ebenfalls geschlossen,
 bis die Funktion und mindestens eine aktive Kategorie tatsächlich freigegeben sind.
+Der Chat ruft denselben `SteuerSichtfilter.pruefen(int)` wie Übersicht und Export auf. Sein
+Werkzeug-Thread hat keinen Anfragekontext; der Adapter stellt deshalb für die Prüfung eine auf
+Benutzer-ID und Rolle des verifizierten Chat-Kontexts begrenzte Identität bereit und stellt den
+vorherigen Kontext danach wieder her. Beim Anschluss von 33.3 ist diese Naht zusammen mit der
+Jahresfreigabe zu prüfen; zusätzliche Identitätsattribute stehen dort nicht zur Verfügung.
 
 Der Chat speichert erst nach einem gewöhnlichen Durchgang Frage und Antwort atomar. Vor jedem
 Steuerwerkzeug-Aufruf wird das Gespräch dauerhaft für Analysevorschläge gesperrt; schlägt dies fehl,

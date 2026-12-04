@@ -1,7 +1,9 @@
 package ch.urinet.archiv.steuer.application;
 
-import java.util.Set;
-
+/**
+ * Prüft die vollständige Sicht auf das Steuerjahr (A32) vor Abfrage und Aggregation. Übersicht und Export verwenden
+ * denselben Jahresvertrag; der Export verlangt zusätzlich A33.
+ */
 public interface SteuerSichtfilter {
-    void pruefen(int steuerjahr, Set<String> rollen);
+    void pruefen(int steuerjahr);
 }

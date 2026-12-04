@@ -3,7 +3,7 @@
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
-    <changeSet id="178-chat-frage-limit" author="copilot">
+    <changeSet id="181-chat-frage-limit" author="copilot">
         <sql>
             create table chat_frage_limit (
                 lauf_id uuid primary key,

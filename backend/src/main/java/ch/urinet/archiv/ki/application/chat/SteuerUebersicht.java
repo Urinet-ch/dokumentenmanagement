@@ -3,7 +3,6 @@ package ch.urinet.archiv.ki.application.chat;
 import ch.urinet.archiv.ki.domain.Werteformat;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.steuer.application.SteuerChatAbfrage;
-import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -11,7 +10,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 
 @ApplicationScoped
 public class SteuerUebersicht {
@@ -21,13 +19,13 @@ public class SteuerUebersicht {
     public record Antwort(List<Treffer> treffer, List<Summe> summen, FristenAbfrage.Datenstand datenstand,
                           String hinweis) { }
 
-    private final SteuerSichtfilter sichtfilter;
+    private final SteuerSichtImChat sichtfilter;
     private final SteuerkategorienAbfrage kategorien;
     private final SteuerChatAbfrage abfrage;
     private final WerkzeugTransaktion transaktion;
     private final WerkzeugDaten daten;
 
-    public SteuerUebersicht(SteuerSichtfilter sichtfilter, SteuerkategorienAbfrage kategorien,
+    public SteuerUebersicht(SteuerSichtImChat sichtfilter, SteuerkategorienAbfrage kategorien,
                            SteuerChatAbfrage abfrage, WerkzeugTransaktion transaktion, WerkzeugDaten daten) {
         this.sichtfilter = sichtfilter;
         this.kategorien = kategorien;
@@ -49,7 +47,7 @@ public class SteuerUebersicht {
         }
         return transaktion.neu(() -> {
             daten.nurLesend();
-            sichtfilter.pruefen(jahr, Set.of(kontext.rolle().code()));
+            sichtfilter.pruefen(jahr, kontext.benutzer());
             if (!kategorien.steuerfunktionAktiv()) {
                 throw new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
             }

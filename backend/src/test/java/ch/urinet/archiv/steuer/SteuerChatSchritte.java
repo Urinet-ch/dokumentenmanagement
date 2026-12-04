@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.ki.application.chat.SteuerUebersicht;
+import ch.urinet.archiv.ki.application.chat.SteuerSichtImChat;
 import ch.urinet.archiv.ki.application.chat.WerkzeugDaten;
 import ch.urinet.archiv.ki.application.chat.WerkzeugFehler;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
@@ -12,7 +13,6 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.application.SteuerChatAbfrage;
-import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
@@ -50,7 +50,7 @@ public class SteuerChatSchritte {
     @Inject EntityManager em;
     @Inject JdbcSteuerMarkierungRepository markierungen;
     @Inject SteuerChatAbfrage abfrage;
-    @Inject SteuerSichtfilter sichtfilter;
+    @Inject SteuerSichtImChat sichtfilter;
     @Inject WerkzeugTransaktion transaktion;
     @Inject WerkzeugDaten daten;
 
