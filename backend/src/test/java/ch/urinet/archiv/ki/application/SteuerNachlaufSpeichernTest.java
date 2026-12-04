@@ -1,8 +1,8 @@
 package ch.urinet.archiv.ki.application;
 
-import ch.urinet.archiv.ki.domain.SteuerKategorie;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler;
@@ -34,6 +34,16 @@ class SteuerNachlaufSpeichernTest {
             }
         };
         SteuerVorschlagAblage ablage = new SteuerVorschlagAblage() {
+            @Override
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+
+            @Override
+            public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return java.util.Optional.empty();
+            }
+
             @Override
             public List<SteuerKategorie> kategorien(MandantCode mandant) {
                 return List.of();

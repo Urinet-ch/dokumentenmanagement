@@ -17,6 +17,7 @@ api/protokoll.service.ts
 api/quellen.service.ts
 api/stapel.service.ts
 api/steuer-nachlauf-resource.service.ts
+api/steuerunterlagen.service.ts
 api/trennblaetter.service.ts
 api/vollstndigkeit.service.ts
 api/wissen-ingest-resource.service.ts
@@ -32,6 +33,7 @@ model/anfrage.ts
 model/ansicht.ts
 model/antwort.ts
 model/antwort1.ts
+model/antwort2.ts
 model/anzahl.ts
 model/api-token-ablauf.ts
 model/api-token-erstellt.ts
@@ -189,6 +191,10 @@ model/stapel-seite.ts
 model/stapel-zusammenfassung.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
+model/steuer-markierung-angaben.ts
+model/steuer-markierung-mehrfach-aendern.ts
+model/steuer-markierung-version.ts
+model/steuer-markierung.ts
 model/suchergebnis.ts
 model/suchtreffer.ts
 model/trennblatt-anfrage.ts

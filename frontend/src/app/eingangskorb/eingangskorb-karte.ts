@@ -86,6 +86,7 @@ type SteuerVorschlagAnzeige = {
   kategorieCode: string;
   betrag: number;
   bittePruefen: boolean;
+  waehrung?: string;
 };
 
 function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
@@ -99,7 +100,9 @@ function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorsc
       typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string' &&
       typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string' &&
       typeof (wert as SteuerVorschlagAnzeige).betrag === 'number' &&
-      typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean',
+      typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean' &&
+      ((wert as SteuerVorschlagAnzeige).waehrung === undefined ||
+        typeof (wert as SteuerVorschlagAnzeige).waehrung === 'string'),
   );
 }
 

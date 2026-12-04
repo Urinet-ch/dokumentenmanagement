@@ -1,5 +1,7 @@
 package ch.urinet.archiv.ki.domain;
 
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
+
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -176,8 +178,6 @@ public final class ErfassungPrompt {
 
     private static String steuerKategorien(List<SteuerKategorie> kategorien) {
         List<String> zeilen = kategorien.stream()
-                .filter(SteuerKategorie::aktiv)
-                .filter(kategorie -> !kategorie.gesperrt())
                 .map(kategorie -> "- " + kategorie.code() + ": " + kategorie.name())
                 .toList();
         if (zeilen.isEmpty()) {

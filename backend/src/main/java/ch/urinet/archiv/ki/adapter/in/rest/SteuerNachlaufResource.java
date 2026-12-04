@@ -19,6 +19,9 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -55,9 +58,16 @@ public class SteuerNachlaufResource {
     @POST
     @Transactional
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A30)
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @NichtDokumentbezogen
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
+    @APIResponse(responseCode = "202", description = "Nachlaufauftrag angenommen",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = Antwort.class)))
+    @APIResponse(responseCode = "400", description = "Anfrage ungültig")
+    @APIResponse(responseCode = "404", description = "Dokument nicht gefunden")
+    @APIResponse(responseCode = "409", description = "Steuer-Nachlauf bereits aktiv")
+    @APIResponse(responseCode = "429", description = "Steuer-Nachlaufbudget erschöpft")
     public Response starten(Anfrage anfrage) {
         if (anfrage == null || anfrage.dokumente() == null || anfrage.dokumente().isEmpty()
                 || anfrage.dokumente().size() > MAX_DOKUMENTE

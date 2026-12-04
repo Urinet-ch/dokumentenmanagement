@@ -11,10 +11,11 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
-import ch.urinet.archiv.ki.domain.SteuerKategorie;
 import ch.urinet.archiv.mandant.adapter.out.seed.KlassenpfadKonfigurationSeed;
 import ch.urinet.archiv.mandant.application.KonfigurationSeed;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuer.domain.SteuerBereich;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import dev.langchain4j.internal.JsonSchemaElementUtils;
 import dev.langchain4j.model.output.structured.Description;
@@ -207,9 +208,7 @@ class ErfassungPromptTest {
                 "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
                 Map.of(), List.of(), Map.of());
         List<SteuerKategorie> kategorien = List.of(
-                new SteuerKategorie("AKTIV", "Aktiv", true, false),
-                new SteuerKategorie("GESPERRT", "Gesperrt", true, true),
-                new SteuerKategorie("INAKTIV", "Inaktiv", false, false));
+                new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1"));
 
         JsonNode schema = new ObjectMapper().readTree(ErfassungAntwortSchema.json(List.of(art), List.of(), kategorien));
         JsonNode steuerposition = schema.path("properties").path("steuerVorschlaege").path("items");

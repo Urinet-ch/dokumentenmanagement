@@ -18,6 +18,8 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
 import { Anfrage } from '../model/anfrage';
+// @ts-ignore
+import { Antwort1 } from '../model/antwort1';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -43,9 +45,9 @@ export class SteuerNachlaufResourceService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Antwort1>;
+    public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Antwort1>>;
+    public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Antwort1>>;
     public apiV1SteuerNachlaeufePost(anfrage: Anfrage, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (anfrage === null || anfrage === undefined) {
             throw new Error('Required parameter anfrage was null or undefined when calling apiV1SteuerNachlaeufePost.');
@@ -90,7 +92,7 @@ export class SteuerNachlaufResourceService extends BaseService {
 
         let localVarPath = `/api/v1/steuer-nachlaeufe`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<any>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Antwort1>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 body: anfrage,

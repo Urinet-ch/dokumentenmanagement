@@ -3,7 +3,7 @@ package ch.urinet.archiv.ki.application;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
-import ch.urinet.archiv.ki.domain.SteuerKategorie;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 
 import java.util.List;
 import java.util.Objects;

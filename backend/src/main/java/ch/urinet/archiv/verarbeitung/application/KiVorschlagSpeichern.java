@@ -133,14 +133,20 @@ public class KiVorschlagSpeichern {
             werte.put("herkunft", v.herkunft());
         }
         if (!v.steuerVorschlaege().isEmpty()) {
-            werte.put("steuerVorschlaege", v.steuerVorschlaege().stream().map(position -> Map.of(
-                    "steuerjahr", position.steuerjahr(),
-                    "kategorieCode", position.kategorieCode(),
-                    "betrag", position.betrag(),
-                    "sicherheitSteuerjahr", position.sicherheitSteuerjahr(),
-                    "sicherheitKategorie", position.sicherheitKategorie(),
-                    "sicherheitBetrag", position.sicherheitBetrag(),
-                    "bittePruefen", position.bittePruefen())).toList());
+            werte.put("steuerVorschlaege", v.steuerVorschlaege().stream().map(position -> {
+                Map<String, Object> eintrag = new LinkedHashMap<>();
+                eintrag.put("steuerjahr", position.steuerjahr());
+                eintrag.put("kategorieCode", position.kategorieCode());
+                eintrag.put("betrag", position.betrag());
+                eintrag.put("sicherheitSteuerjahr", position.sicherheitSteuerjahr());
+                eintrag.put("sicherheitKategorie", position.sicherheitKategorie());
+                eintrag.put("sicherheitBetrag", position.sicherheitBetrag());
+                eintrag.put("bittePruefen", position.bittePruefen());
+                if (position.waehrung() != null) {
+                    eintrag.put("waehrung", position.waehrung());
+                }
+                return eintrag;
+            }).toList());
         }
         if (!v.bittePruefen().isEmpty()) {
             werte.put("bittePruefen", v.bittePruefen());

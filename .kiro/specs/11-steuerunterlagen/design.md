@@ -247,7 +247,6 @@ Steuerrechte und ersetzen die zusätzlich nötigen Dokumentrechte nicht:
 
 | Zeile | Aktion |
 | --- | --- |
-| A30 | Markierung manuell anlegen und ändern, Mehrfachänderung und freigegebenen KI-Nachlauf auslösen; zusätzlich A6 |
 | A31 | Markierung bestätigen oder ablehnen; zusätzlich A7 |
 | A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |
 | A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |

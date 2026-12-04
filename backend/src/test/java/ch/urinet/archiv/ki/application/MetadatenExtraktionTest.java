@@ -8,12 +8,13 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
-import ch.urinet.archiv.ki.domain.SteuerKategorie;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuer.domain.SteuerBereich;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
 
@@ -120,9 +121,9 @@ class MetadatenExtraktionTest {
                         BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE)));
         List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
         List<SteuerKategorie> katalog = List.of(
-                new SteuerKategorie("AKTIV", "Aktiv", true, false),
-                new SteuerKategorie("GESPERRT", "Gesperrt", true, true),
-                new SteuerKategorie("INAKTIV", "Inaktiv", false, false));
+                new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1"),
+                new SteuerKategorie("GESPERRT", "Gesperrt", SteuerBereich.PRIVAT, "test-v1"),
+                new SteuerKategorie("INAKTIV", "Inaktiv", SteuerBereich.PRIVAT, "test-v1"));
         MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet, roh, katalog);
         MetadatenExtraktion.Eingabe eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(),
                 new MandantCode("test"),
@@ -149,7 +150,7 @@ class MetadatenExtraktionTest {
                         new SteuerVorschlag("2026", "AKTIV", new BigDecimal("2.00"),
                                 new BigDecimal("0.5"), BigDecimal.ONE, BigDecimal.ONE)));
         MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), new java.util.ArrayList<>(), roh,
-                List.of(new SteuerKategorie("AKTIV", "Aktiv", true, false)));
+                List.of(new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1")));
 
         Vorschlag vorschlag = extraktion.vorschlagen(eingabe()).orElseThrow();
 
@@ -207,6 +208,18 @@ class MetadatenExtraktionTest {
                 (proxy, methode, argumente) -> methode.getName().equals("feldBeschreibungen")
                         ? Map.of("sitzung", "Datum der Sitzung") : Map.of());
         SteuerVorschlagAblage steuerVorschlagAblage = new SteuerVorschlagAblage() {
+            @Override
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+
+            @Override
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return kategorien.stream().filter(kategorie -> kategorie.code().equals(code))
+                        .filter(kategorie -> kategorie.code().equals("AKTIV"))
+                        .findFirst();
+            }
+
             @Override
             public List<SteuerKategorie> kategorien(MandantCode mandant) {
                 return kategorien;

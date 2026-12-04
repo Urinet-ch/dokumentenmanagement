@@ -127,6 +127,16 @@ class EndpunktWaechterTest {
     }
 
     @Test
+    void steuerNachlaufErfordertA30UndA6() throws NoSuchMethodException {
+        ErfordertAktion aktionen = ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.class
+                .getMethod("starten", ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.Anfrage.class)
+                .getAnnotation(ErfordertAktion.class);
+
+        assertThat(aktionen.value()).isEqualTo(Aktion.A30);
+        assertThat(aktionen.zusaetzlich()).containsExactly(Aktion.A6);
+    }
+
+    @Test
     void openApiOperationenSindDurchDieRechtematrixAbgedeckt() throws IOException {
         ObjectMapper json = new ObjectMapper();
         JsonNode openApi = json.readTree(OPENAPI.toFile());

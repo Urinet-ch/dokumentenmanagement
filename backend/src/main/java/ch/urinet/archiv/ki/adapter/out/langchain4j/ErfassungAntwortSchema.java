@@ -2,7 +2,7 @@ package ch.urinet.archiv.ki.adapter.out.langchain4j;
 
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
-import ch.urinet.archiv.ki.domain.SteuerKategorie;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -55,11 +55,7 @@ final class ErfassungAntwortSchema {
         ArrayNode codes = JSON.createArrayNode();
         arten.forEach(art -> codes.add(art.code()));
         eigenschaften.with("art").set("enum", codes);
-        List<String> aktiveSteuerCodes = steuerKategorien.stream()
-                .filter(SteuerKategorie::aktiv)
-                .filter(kategorie -> !kategorie.gesperrt())
-                .map(SteuerKategorie::code)
-                .toList();
+        List<String> aktiveSteuerCodes = steuerKategorien.stream().map(SteuerKategorie::code).toList();
         if (aktiveSteuerCodes.isEmpty()) {
             eigenschaften.remove("steuerVorschlaege");
             requiredEntfernen(schema.path("required"), Set.of("steuerVorschlaege"));

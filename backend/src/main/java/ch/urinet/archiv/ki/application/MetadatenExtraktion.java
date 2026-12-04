@@ -12,12 +12,12 @@ import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Merkmale;
 import ch.urinet.archiv.ki.domain.QrDaten;
-import ch.urinet.archiv.ki.domain.SteuerKategorie;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.domain.VorschlagNachbearbeitung;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
@@ -190,10 +190,12 @@ public class MetadatenExtraktion {
                 konfig.einstellungen().kennungen().ibans(), eigeneArten,
                 alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
         List<KiKlassifikation> klassifikationen = klassifikationen(konfig, arten);
-        List<SteuerKategorie> steuerKategorien = steuerVorschlagAblage.kategorien(eingabe.mandant()).stream()
-                .filter(SteuerKategorie::aktiv)
-                .filter(kategorie -> !kategorie.gesperrt())
-                .toList();
+        List<SteuerKategorie> steuerKategorien = steuerVorschlagAblage.steuerfunktionAktiv()
+                ? steuerVorschlagAblage.kategorien(eingabe.mandant()).stream()
+                .filter(kategorie -> steuerVorschlagAblage.aktiveKategorie(kategorie.code())
+                        .filter(kategorie::equals).isPresent())
+                .toList()
+                : List.of();
         String grundPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
                 konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen, steuerKategorien);
@@ -251,6 +253,7 @@ public class MetadatenExtraktion {
                                         List<SteuerKategorie> kategorien) {
         List<SteuerVorschlag> geprueft = roh.stream()
                 .filter(kandidat -> kategorien.stream().anyMatch(k -> k.code().equals(kandidat.kategorieCode())))
+                .filter(kandidat -> steuerVorschlagAblage.aktiveKategorie(kandidat.kategorieCode()).isPresent())
                 .filter(kandidat -> kandidat.steuerjahr() != null
                         && kandidat.steuerjahr().matches("[0-9]{4}")
                         && !kandidat.steuerjahr().equals("0000"))
@@ -272,7 +275,7 @@ public class MetadatenExtraktion {
                             jahrSicherheit, kategorieSicherheit, betragSicherheit,
                             jahrSicherheit.compareTo(schwelle) < 0
                                     || kategorieSicherheit.compareTo(schwelle) < 0
-                                    || betragSicherheit.compareTo(schwelle) < 0);
+                                    || betragSicherheit.compareTo(schwelle) < 0, v.waehrung());
                 })
                 .filter(Objects::nonNull)
                 .toList();

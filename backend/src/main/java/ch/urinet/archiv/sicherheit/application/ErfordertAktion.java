@@ -15,4 +15,6 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface ErfordertAktion {
     Aktion value();
+
+    Aktion[] zusaetzlich() default {};
 }

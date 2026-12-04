@@ -128,6 +128,9 @@ public class ZugangFilter {
             aktion(new Benutzer(benutzerId.get(), rolle.get()), aktion.get(),
                     methode.isAnnotationPresent(NichtDokumentbezogen.class) ? null
                             : anfrage.getUriInfo().getPathParameters().getFirst(DOKUMENT_ID));
+            for (Aktion zusaetzlicheAktion : erklaerung.zusaetzlich()) {
+                berechtigung.aktion(new Benutzer(benutzerId.get(), rolle.get()), zusaetzlicheAktion);
+            }
         } else if (!methode.isAnnotationPresent(AlleArchivRollen.class)) {
             berechtigung.ohneZugang(benutzerId, rolle, aktion);
         }

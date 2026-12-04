@@ -39,6 +39,7 @@ export const Aktion = {
     A27: 'A27',
     A28: 'A28',
     A29: 'A29',
+    A30: 'A30',
 } as const;
 export type Aktion = typeof Aktion[keyof typeof Aktion];
 
