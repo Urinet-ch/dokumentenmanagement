@@ -214,6 +214,11 @@ class MetadatenExtraktionTest {
             }
 
             @Override
+            public List<SteuerKategorie> aktiveKategorien() {
+                return kategorien;
+            }
+
+            @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return kategorien.stream().filter(kategorie -> kategorie.code().equals(code))
                         .filter(kategorie -> kategorie.code().equals("AKTIV"))

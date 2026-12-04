@@ -44,13 +44,18 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
     }
 
     @Override
+    public List<SteuerKategorie> aktiveKategorien() {
+        return kategorienAbfrage.aktiveKategorien();
+    }
+
+    @Override
     public Optional<SteuerKategorie> aktiveKategorie(String code) {
         return kategorienAbfrage.aktiveKategorie(code);
     }
 
     @Override
     public List<SteuerKategorie> kategorien(MandantCode mandant) {
-        return List.of();
+        return aktiveKategorien();
     }
 
     @Override

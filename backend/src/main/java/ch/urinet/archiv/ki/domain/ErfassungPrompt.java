@@ -1,7 +1,5 @@
 package ch.urinet.archiv.ki.domain;
 
-import ch.urinet.archiv.steuer.domain.SteuerKategorie;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -145,7 +143,7 @@ public final class ErfassungPrompt {
     }
 
     public static String system(String mandant, String dokumentarten, String rolle, String feldregeln,
-                                List<KiKlassifikation> klassifikationen, List<SteuerKategorie> steuerKategorien) {
+                                List<KiKlassifikation> klassifikationen, List<SteuerKategoriePrompt> steuerKategorien) {
         String verwendeteRolle = rolle == null || rolle.isBlank() ? STANDARD_ROLLE : rolle;
         return SYSTEM.formatted(verwendeteRolle, mandant, dokumentarten,
                 feldregeln + klassifikationen(klassifikationen) + steuerKategorien(steuerKategorien));
@@ -176,7 +174,10 @@ public final class ErfassungPrompt {
         return zeilen.isEmpty() ? "" : "\n\nKlassifikationen:\n" + String.join("\n", zeilen);
     }
 
-    private static String steuerKategorien(List<SteuerKategorie> kategorien) {
+    public record SteuerKategoriePrompt(String code, String name) {
+    }
+
+    private static String steuerKategorien(List<SteuerKategoriePrompt> kategorien) {
         List<String> zeilen = kategorien.stream()
                 .map(kategorie -> "- " + kategorie.code() + ": " + kategorie.name())
                 .toList();

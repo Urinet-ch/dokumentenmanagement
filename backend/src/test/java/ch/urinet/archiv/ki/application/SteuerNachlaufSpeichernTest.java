@@ -40,6 +40,11 @@ class SteuerNachlaufSpeichernTest {
             }
 
             @Override
+            public List<SteuerKategorie> aktiveKategorien() {
+                return List.of();
+            }
+
+            @Override
             public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return java.util.Optional.empty();
             }

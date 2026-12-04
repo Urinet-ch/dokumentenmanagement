@@ -176,6 +176,11 @@ public class SteuerMarkierungenSchritte {
         }
 
         @Override
+        public List<SteuerKategorie> aktiveKategorien() {
+            return List.of(PRIVAT);
+        }
+
+        @Override
         public Optional<SteuerKategorie> aktiveKategorie(String code) {
             return CODE.equals(code) ? Optional.of(PRIVAT) : Optional.empty();
         }

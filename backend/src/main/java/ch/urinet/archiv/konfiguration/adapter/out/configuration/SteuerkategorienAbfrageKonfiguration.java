@@ -1,0 +1,50 @@
+package ch.urinet.archiv.konfiguration.adapter.out.configuration;
+
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerAnwendungsbereich;
+import ch.urinet.archiv.konfiguration.domain.SteuerKategorieStatus;
+import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
+import ch.urinet.archiv.steuer.domain.SteuerBereich;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
+import jakarta.enterprise.context.ApplicationScoped;
+
+import java.util.List;
+import java.util.Optional;
+
+@ApplicationScoped
+public class SteuerkategorienAbfrageKonfiguration implements SteuerkategorienAbfrage {
+
+    private final KonfigurationLesen konfiguration;
+
+    public SteuerkategorienAbfrageKonfiguration(KonfigurationLesen konfiguration) {
+        this.konfiguration = konfiguration;
+    }
+
+    @Override
+    public boolean steuerfunktionAktiv() {
+        return konfiguration.aktuell().steuer().funktionVerfuegbar();
+    }
+
+    @Override
+    public List<SteuerKategorie> aktiveKategorien() {
+        var aktuell = konfiguration.aktuell();
+        return aktuell.steuer().kategorien().stream()
+                .filter(kategorie -> kategorie.status() == SteuerKategorieStatus.AKTIV
+                        && !kategorie.besondersSchuetzenswert())
+                .map(kategorie -> new SteuerKategorie(kategorie.code(), kategorie.name(),
+                        bereich(kategorie.bereich()), Integer.toString(aktuell.version())))
+                .toList();
+    }
+
+    @Override
+    public Optional<SteuerKategorie> aktiveKategorie(String code) {
+        if (code == null) {
+            return Optional.empty();
+        }
+        return aktiveKategorien().stream().filter(kategorie -> kategorie.code().equals(code)).findFirst();
+    }
+
+    private static SteuerBereich bereich(SteuerAnwendungsbereich bereich) {
+        return SteuerBereich.valueOf(bereich.name());
+    }
+}

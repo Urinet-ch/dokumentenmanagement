@@ -21,6 +21,10 @@
   <div class="segment" role="group" [attr.aria-label]="texte.titel">
     <button type="button" [attr.aria-pressed]="ansicht() === 'einstellungen'" (click)="ansicht.set('einstellungen')">{{ texte.titel }}</button>
     <button type="button" [attr.aria-pressed]="ansicht() === 'verlauf'" (click)="ansicht.set('verlauf')">{{ texte.verlauf }}</button>
+    @if (darfSteuerkonfiguration()) {
+      <button type="button" [attr.aria-pressed]="ansicht() === 'steuerkategorien'"
+            (click)="ansicht.set('steuerkategorien')">{{ steuerTexte.titel }}</button>
+    }
   </div>
   <div class="einstellungsinhalt" [hidden]="ansicht() !== 'einstellungen'">
   @if (liste.length === 0) {
@@ -122,6 +126,9 @@
   <div [hidden]="ansicht() !== 'verlauf'">
     <app-einstellungen-verlauf (wiederherstellen)="versionVormerken($event)" />
   </div>
+  @if (darfSteuerkonfiguration() && ansicht() === 'steuerkategorien') {
+    <app-steuerkategorien-editor />
+  }
 } @else {
   <p role="status">{{ texte.laden }}</p>
 }

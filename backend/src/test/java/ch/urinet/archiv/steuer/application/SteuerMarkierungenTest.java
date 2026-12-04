@@ -188,6 +188,11 @@ class SteuerMarkierungenTest {
                     }
 
                     @Override
+                    public List<SteuerKategorie> aktiveKategorien() {
+                        return List.copyOf(kategorien.values());
+                    }
+
+                    @Override
                     public Optional<SteuerKategorie> aktiveKategorie(String code) {
                         return Optional.ofNullable(kategorien.get(code));
                     }

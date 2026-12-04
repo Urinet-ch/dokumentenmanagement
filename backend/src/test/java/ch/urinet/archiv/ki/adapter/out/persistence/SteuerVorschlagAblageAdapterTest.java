@@ -1,6 +1,15 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerAnwendungsbereich;
+import ch.urinet.archiv.konfiguration.domain.SteuerKategorieStatus;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
+import ch.urinet.archiv.konfiguration.domain.SteuerVertraulichkeit;
+import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.application.SteuerDokumente;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungRepository;
@@ -17,10 +26,35 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class SteuerVorschlagAblageAdapterTest {
+
+    @Test
+    @Tag("req-2.1")
+    void liefertAktiveFreigegebeneKategorienDesAktuellenMandanten() {
+        var aktuelleKonfiguration = new AtomicReference<>(konfiguration(7, List.of(
+                kategorie("AKTIV", SteuerKategorieStatus.AKTIV, false),
+                kategorie("INAKTIV", SteuerKategorieStatus.INAKTIV, false),
+                kategorie("GESPERRT", SteuerKategorieStatus.GESPERRT_SCHUTZ_33_3, true),
+                kategorie("SCHUTZ", SteuerKategorieStatus.AKTIV, true))));
+        var abfrage = new SteuerkategorienAbfrageKonfiguration(aktuelleKonfiguration::get);
+        var adapter = new SteuerVorschlagAblageAdapter(abfrage, null, repository(new ArrayList<>()));
+
+        assertThat(adapter.kategorien(new MandantCode("test")))
+                .containsExactly(new SteuerKategorie("AKTIV", "AKTIV", SteuerBereich.FIRMA, "7"));
+        assertThat(adapter.aktiveKategorie("AKTIV")).contains(
+                new SteuerKategorie("AKTIV", "AKTIV", SteuerBereich.FIRMA, "7"));
+        assertThat(adapter.aktiveKategorie("INAKTIV")).isEmpty();
+        assertThat(adapter.aktiveKategorie("SCHUTZ")).isEmpty();
+
+        aktuelleKonfiguration.set(konfiguration(2, List.of(
+                kategorie("ANDERER_MANDANT", SteuerKategorieStatus.AKTIV, false))));
+        assertThat(adapter.kategorien(new MandantCode("test-zwei")))
+                .containsExactly(new SteuerKategorie("ANDERER_MANDANT", "ANDERER_MANDANT", SteuerBereich.FIRMA, "2"));
+    }
 
     @Test
     @Tag("req-2.4")
@@ -33,6 +67,11 @@ class SteuerVorschlagAblageAdapterTest {
                     @Override
                     public boolean steuerfunktionAktiv() {
                         return true;
+                    }
+
+                    @Override
+                    public List<SteuerKategorie> aktiveKategorien() {
+                        return List.of(kategorie);
                     }
 
                     @Override
@@ -74,6 +113,11 @@ class SteuerVorschlagAblageAdapterTest {
             }
 
             @Override
+            public List<SteuerKategorie> aktiveKategorien() {
+                return List.of();
+            }
+
+            @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.empty();
             }
@@ -91,6 +135,18 @@ class SteuerVorschlagAblageAdapterTest {
     private static SteuerVorschlag vorschlag(String jahr, String code, String betrag, String waehrung) {
         return new SteuerVorschlag(jahr, code, new BigDecimal(betrag), BigDecimal.ONE, BigDecimal.ONE,
                 BigDecimal.ONE, false, waehrung);
+    }
+
+    private static Konfiguration konfiguration(int version, List<SteuerkategorieEinstellung> kategorien) {
+        return new Konfiguration(version, new Konfiguration.Einstellungen("12-31", null), List.of(),
+                List.of(), List.of(), Konfiguration.KiTexte.LEER, List.of(),
+                new SteuerKonfiguration(SteuerMandantenart.FIRMA, true, kategorien));
+    }
+
+    private static SteuerkategorieEinstellung kategorie(String code, SteuerKategorieStatus status,
+                                                        boolean schuetzenswert) {
+        return new SteuerkategorieEinstellung(code, code, "", SteuerAnwendungsbereich.FIRMA, status,
+                SteuerVertraulichkeit.NORMAL, schuetzenswert, 10, List.of());
     }
 
     private static SteuerVorschlag vorschlagOhneWaehrung(String jahr, String code, String betrag) {

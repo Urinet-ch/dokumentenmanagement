@@ -3190,6 +3190,7 @@ components:
       required:
       - finanzVerfuegbar
       - wissenVerfuegbar
+      - steuerVerfuegbar
       properties:
         finanzVerfuegbar:
           type: boolean
@@ -3199,6 +3200,10 @@ components:
           type: boolean
           description: "Wissen ist für den Mandanten freigeschaltet (Spec 04, Req\
             \ 22.4)"
+        steuerVerfuegbar:
+          type: boolean
+          description: Die Steuerfunktion ist für den Mandanten freigeschaltet und
+            hat aktive Kategorien (Spec 11)
     OeffentlichesChatBudget:
       type: object
       properties:

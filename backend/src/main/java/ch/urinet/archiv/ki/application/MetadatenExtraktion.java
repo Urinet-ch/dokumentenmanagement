@@ -198,7 +198,9 @@ public class MetadatenExtraktion {
                 : List.of();
         String grundPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
-                konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen, steuerKategorien);
+                konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen,
+                steuerKategorien.stream().map(k -> new ErfassungPrompt.SteuerKategoriePrompt(k.code(), k.name()))
+                        .toList());
         String system = grundPrompt;
         Optional<QrDaten> qr = eingabe.qr();
         Optional<byte[]> bild = eingabe.bild();

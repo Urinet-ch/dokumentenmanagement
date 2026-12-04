@@ -11,6 +11,14 @@ und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstel
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
 
+Im Reiter «Steuerkategorien» pflegen Sie als Inhaberin oder Inhaber den Kategorienkatalog und den separaten
+Steuerschalter dieses Mandanten. Jede Änderung wird als neue Konfigurationsversion gespeichert. Vergeben Sie je
+Kategorie einen stabilen Code, Namen, Geltungsbereich, Status, Reihenfolge und die Mindest-Vertraulichkeit.
+Private Kategorien sind im Firmenmandanten nicht zulässig. Kategorien, die als besonders schützenswert markiert
+sind, bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt. Sie lassen sich nicht aktivieren oder
+entsperren. Der Steuerschalter kann nur mit mindestens einer freigegebenen aktiven Kategorie eingeschaltet werden.
+Deaktivieren Sie nicht mehr benötigte Kategorien, statt sie zu entfernen.
+
 Unter «Stapelverarbeitung» legen Sie die Leerseiten-Schwelle zwischen 0.1 und 3 Prozent fest; der Standard ist
 0.5 Prozent. Die Einstellung wirkt, sobald die Stapelverarbeitung verfügbar ist.
 
