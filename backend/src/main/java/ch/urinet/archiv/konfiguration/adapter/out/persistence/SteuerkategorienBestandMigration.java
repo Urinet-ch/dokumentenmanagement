@@ -54,6 +54,9 @@ public class SteuerkategorienBestandMigration implements CustomTaskChange {
                 LOG.warnf("Mandant %s: Steuer-Startkatalog bleibt ohne Seed leer", mandant.wert());
                 return;
             }
+            if (SteuerKonfiguration.LEER.equals(steuerKonfiguration)) {
+                return;
+            }
             ObjectMapper json = Arc.container().instance(ObjectMapper.class).get();
             String steuerJson = json.writeValueAsString(steuerKonfiguration);
             abbildErgaenzen(verbindung, steuerJson);

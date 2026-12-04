@@ -84,4 +84,36 @@ describe('SteuerkategorienEditor', () => {
     fixture.detectChanges();
     expect(element.querySelector('[role=status]')?.textContent).toContain('wurde gespeichert');
   });
+
+  it('nimmt neu gesetzten Schutz vor dem Speichern zurück, aber nicht gespeicherten Schutz', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const artikel = element.querySelectorAll('article.kategorie');
+    const schutz = artikel[0].querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    const gespeichert = artikel[1].querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(gespeichert.checked).toBe(true);
+    expect(gespeichert.disabled).toBe(true);
+
+    schutz.click();
+    fixture.detectChanges();
+    expect(schutz.checked).toBe(true);
+    expect(schutz.disabled).toBe(false);
+    expect(artikel[0].textContent).toContain('bis zur Umsetzung des Schutzes');
+    schutz.click();
+    fixture.detectChanges();
+    const status = [...artikel[0].querySelectorAll('select')]
+      .find((auswahl) => [...auswahl.options].some((option) => option.value === 'AKTIV'))!;
+    expect(status.value).toBe('AKTIV');
+
+    element.querySelector<HTMLInputElement>('section.karte input[type=checkbox]')!.click();
+    schutz.click();
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Steuerkonfiguration speichern'))!.click();
+    const anfrage = http.expectOne('/api/v1/konfiguration');
+    expect(anfrage.request.body.steuer.kategorien[0].besondersSchuetzenswert).toBe(true);
+    anfrage.flush({ version: 4, geaendert: true, aenderungen: [] });
+    fixture.detectChanges();
+    expect(schutz.disabled).toBe(true);
+  });
 });
