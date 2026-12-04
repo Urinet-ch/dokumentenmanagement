@@ -69,6 +69,8 @@ class S3WiederherstellungTest {
     void akzeptiertNurLeeresBucketOhneVersionenOderLoeschmarken() {
         S3Wiederherstellung ziel = ziel();
 
+        assertThat(verwaltung.getObjectLockConfiguration(r -> r.bucket(TestBucket.bucket(mandant)))
+                .objectLockConfiguration().rule()).isNull();
         assertThat(ziel.leer(mandant)).isTrue();
 
         verwaltung.putObject(r -> r.bucket(TestBucket.bucket(mandant)).key("archiv/test.pdf"),

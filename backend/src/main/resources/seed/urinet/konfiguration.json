@@ -1,5 +1,77 @@
 {
   "format": 1,
+  "steuer": {
+    "mandantenart": "FIRMA",
+    "funktionAktiv": false,
+    "kategorien": [
+      {
+        "code": "AUFWAND",
+        "name": "Aufwand",
+        "beschreibung": "",
+        "bereich": "FIRMA",
+        "status": "AKTIV",
+        "mindestVertraulichkeit": "NORMAL",
+        "besondersSchuetzenswert": false,
+        "reihenfolge": 10,
+        "dokumentarten": []
+      },
+      {
+        "code": "ERTRAG",
+        "name": "Ertrag",
+        "beschreibung": "",
+        "bereich": "FIRMA",
+        "status": "AKTIV",
+        "mindestVertraulichkeit": "NORMAL",
+        "besondersSchuetzenswert": false,
+        "reihenfolge": 20,
+        "dokumentarten": []
+      },
+      {
+        "code": "MWST_VORSTEUER",
+        "name": "MWST-Vorsteuer",
+        "beschreibung": "",
+        "bereich": "FIRMA",
+        "status": "AKTIV",
+        "mindestVertraulichkeit": "NORMAL",
+        "besondersSchuetzenswert": false,
+        "reihenfolge": 30,
+        "dokumentarten": []
+      },
+      {
+        "code": "ANLAGEN_ABSCHREIBUNGEN",
+        "name": "Anlagen und Abschreibungen",
+        "beschreibung": "",
+        "bereich": "FIRMA",
+        "status": "AKTIV",
+        "mindestVertraulichkeit": "NORMAL",
+        "besondersSchuetzenswert": false,
+        "reihenfolge": 40,
+        "dokumentarten": []
+      },
+      {
+        "code": "LOEHNE_SOZIALVERSICHERUNGEN",
+        "name": "Löhne und Sozialversicherungen",
+        "beschreibung": "",
+        "bereich": "FIRMA",
+        "status": "GESPERRT_SCHUTZ_33_3",
+        "mindestVertraulichkeit": "PERSONAL",
+        "besondersSchuetzenswert": true,
+        "reihenfolge": 50,
+        "dokumentarten": []
+      },
+      {
+        "code": "BANKBESTAND",
+        "name": "Bankbestand per 31.12.",
+        "beschreibung": "",
+        "bereich": "FIRMA",
+        "status": "AKTIV",
+        "mindestVertraulichkeit": "INTERN",
+        "besondersSchuetzenswert": false,
+        "reihenfolge": 60,
+        "dokumentarten": []
+      }
+    ]
+  },
   "einstellungen": {
     "geschaeftsjahrEnde": "12-31",
     "kennungen": {
