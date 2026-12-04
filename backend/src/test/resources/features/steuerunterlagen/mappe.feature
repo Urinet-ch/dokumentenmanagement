@@ -6,7 +6,7 @@ Funktionalität: Asynchrone PDF-Mappe
   Ein fremder Mandanten-Header beim Anfordern beeinflusst den Mandanten aus dem Token nicht.
   Der Teilnachweis zu 5.5 belegt die Mappe; die Behandlung aller Steuer-Artefakte nach OD-8 bleibt offen.
 
-  @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3
+  @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3 @req-6.5
   Szenario: Sortierte Mappe mit Inhaltsverzeichnis und Mail ohne Dokumentinhalte
     Angenommen folgende synthetische Belege sind vorhanden:
       | dokument      | datum      | code | kategorie                  | betrag | markierungsstatus | dokumentstatus |
