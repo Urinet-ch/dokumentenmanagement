@@ -28,6 +28,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -111,7 +112,7 @@ public class SteuerUebersichtResource {
         }
         var auswahl = dto.markierungen().stream().map(a -> new SteuerUebersicht.Auswahl(
                 a.dokumentId(), a.markierungId(), Versionskopf.version(a.etag()))).toList();
-        uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(),
+        uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(), dto.begruendung(),
                 identitaet.getPrincipal().getName());
         protokollieren(ProtokollAktion.AENDERN, jahr, auswahl.stream()
                 .map(SteuerUebersicht.Auswahl::dokumentId).distinct().toList(), ip);
@@ -121,7 +122,8 @@ public class SteuerUebersichtResource {
     public record AuswahlDto(UUID dokumentId, UUID markierungId, String etag) {
     }
 
-    public record MehrfachDto(List<AuswahlDto> markierungen, Integer steuerjahr, String kategorieCode) {
+    public record MehrfachDto(List<AuswahlDto> markierungen, Integer steuerjahr, String kategorieCode,
+                              @Schema(required = true, minLength = 1, maxLength = 1000) String begruendung) {
     }
 
     private void protokollieren(ProtokollAktion aktion, int jahr, List<UUID> dokumente, String ip) {

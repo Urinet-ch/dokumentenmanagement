@@ -122,7 +122,7 @@
       },
       "Aktion" : {
         "type" : "string",
-        "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29", "A32", "A33" ]
+        "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29", "A30", "A31", "A32", "A33", "A34", "A35", "A36", "A37" ]
       },
       "Ansicht" : {
         "type" : "object",
@@ -3584,7 +3584,7 @@
       },
       "Mandantenfunktionen" : {
         "type" : "object",
-        "required" : [ "finanzVerfuegbar", "wissenVerfuegbar" ],
+        "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar" ],
         "properties" : {
           "finanzVerfuegbar" : {
             "type" : "boolean",
@@ -3593,6 +3593,10 @@
           "wissenVerfuegbar" : {
             "type" : "boolean",
             "description" : "Wissen ist für den Mandanten freigeschaltet (Spec 04, Req 22.4)"
+          },
+          "steuerVerfuegbar" : {
+            "type" : "boolean",
+            "description" : "Die Steuerfunktion ist für den Mandanten freigeschaltet und hat aktive Kategorien (Spec 11)"
           }
         }
       },
@@ -3611,8 +3615,14 @@
           },
           "kategorieCode" : {
             "type" : "string"
+          },
+          "begruendung" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 1
           }
-        }
+        },
+        "required" : [ "begruendung" ]
       },
       "OeffentlichesChatBudget" : {
         "type" : "object",
@@ -3659,7 +3669,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -4452,7 +4462,7 @@
       },
       "SteuerMarkierungMehrfachAendern" : {
         "type" : "object",
-        "required" : [ "markierungen" ],
+        "required" : [ "markierungen", "begruendung" ],
         "properties" : {
           "markierungen" : {
             "type" : "array",
@@ -4471,6 +4481,11 @@
           "kategorieCode" : {
             "type" : [ "string", "null" ],
             "maxLength" : 100,
+            "minLength" : 1
+          },
+          "begruendung" : {
+            "type" : "string",
+            "maxLength" : 1000,
             "minLength" : 1
           }
         }
@@ -8261,6 +8276,13 @@
               "ETag" : {
                 "description" : "Version für If-Match"
               }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
+              }
             }
           },
           "403" : {
@@ -8376,14 +8398,16 @@
         "responses" : {
           "200" : {
             "description" : "Aktueller Stand",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
-              }
-            },
             "headers" : {
               "ETag" : {
                 "description" : "Version für If-Match"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
               }
             }
           },
@@ -8420,8 +8444,10 @@
             "$ref" : "#/components/schemas/UUID"
           }
         }, {
-          "name" : "If-Match",
+          "description" : "Starkes ETag des aktuellen Stands",
           "in" : "header",
+          "required" : true,
+          "name" : "If-Match",
           "schema" : {
             "type" : "string"
           }
@@ -8439,14 +8465,16 @@
         "responses" : {
           "200" : {
             "description" : "Neuer Vorschlag",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
-              }
-            },
             "headers" : {
               "ETag" : {
                 "description" : "Neue Version"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
               }
             }
           },
@@ -8499,8 +8527,10 @@
             "$ref" : "#/components/schemas/UUID"
           }
         }, {
-          "name" : "If-Match",
+          "description" : "Starkes ETag des aktuellen Stands",
           "in" : "header",
+          "required" : true,
+          "name" : "If-Match",
           "schema" : {
             "type" : "string"
           }
@@ -8508,14 +8538,16 @@
         "responses" : {
           "200" : {
             "description" : "Abgelehnt",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
-              }
-            },
             "headers" : {
               "ETag" : {
                 "description" : "Neue Version"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
               }
             }
           },
@@ -8562,8 +8594,10 @@
             "$ref" : "#/components/schemas/UUID"
           }
         }, {
-          "name" : "If-Match",
+          "description" : "Starkes ETag des aktuellen Stands",
           "in" : "header",
+          "required" : true,
+          "name" : "If-Match",
           "schema" : {
             "type" : "string"
           }
@@ -8571,14 +8605,16 @@
         "responses" : {
           "200" : {
             "description" : "Bestätigt",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
-              }
-            },
             "headers" : {
               "ETag" : {
                 "description" : "Neue Version"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
               }
             }
           },

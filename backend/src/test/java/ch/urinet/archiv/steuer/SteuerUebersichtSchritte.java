@@ -2,12 +2,12 @@ package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
@@ -68,7 +68,7 @@ public class SteuerUebersichtSchritte {
     private ExecutorService worker;
     private List<Zeile> ergebnis;
     private Response restAntwort;
-    private SteuerkategorienAbfragePlatzhalter original;
+    private SteuerkategorienAbfrageKonfiguration original;
     private UUID unbestaetigtesDokument;
     private UUID nichtArchiviertesDokument;
     private Response dokumentInhaber;
@@ -82,7 +82,7 @@ public class SteuerUebersichtSchritte {
     @Inject Instance<EntityManager> em;
     @Inject JdbcSteuerMarkierungRepository markierungen;
     @Inject JdbcSteuerUebersicht uebersicht;
-    @Inject SteuerkategorienAbfragePlatzhalter kategorien;
+    @Inject SteuerkategorienAbfrageKonfiguration kategorien;
 
     @Before("@steuer-uebersicht")
     public void vorbereiten() throws SQLException {
@@ -105,7 +105,7 @@ public class SteuerUebersichtSchritte {
                 order by g limit 1
                 """).getSingleResult()).intValue());
         original = ClientProxy.unwrap(kategorien);
-        QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfragePlatzhalter.class);
+        QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfrageKonfiguration.class);
     }
 
     @After("@steuer-uebersicht")
@@ -117,7 +117,7 @@ public class SteuerUebersichtSchritte {
                 throw new IllegalStateException("Nicht archiviertes Testdokument konnte nicht entfernt werden", e);
             }
         }
-        if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfragePlatzhalter.class);
+        if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
         if (worker != null) worker.shutdown();
     }
 
@@ -175,8 +175,8 @@ public class SteuerUebersichtSchritte {
                 .get("/api/v1/steuer/uebersicht/" + jahr);
     }
 
-    private SteuerkategorienAbfragePlatzhalter freigeschaltet() {
-        return new SteuerkategorienAbfragePlatzhalter() {
+    private SteuerkategorienAbfrageKonfiguration freigeschaltet() {
+        return new SteuerkategorienAbfrageKonfiguration(null) {
             @Override
             public boolean steuerfunktionAktiv() {
                 return true;
@@ -379,9 +379,14 @@ public class SteuerUebersichtSchritte {
                 "betrag", "12.34", "waehrung", "CHF", "betragQuelle", "MANUELL",
                 "teilbetrag", true, "begruendung", "Synthetisch");
         Map<String, Object> mehrfach = Map.of("markierungen", List.of(
-                Map.of("markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr);
+                Map.of("markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr,
+                "begruendung", "Korrektur");
         String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
         String einzel = basis + "/" + markierung;
+        String unbekannt = "/api/v1/dokumente/" + UUID.randomUUID() + "/steuer-markierungen";
+        given().auth().oauth2(fremder).get(unbekannt).then().statusCode(404);
+        given().auth().oauth2(fremder).contentType(ContentType.JSON).body(angaben)
+                .post(unbekannt).then().statusCode(404);
         List<String> fremdeDokumentMarkierungen = given().auth().oauth2(fremder).get(basis)
                 .then().statusCode(200).extract().jsonPath().getList("id");
         List<String> privateDokumentMarkierungen = given().auth().oauth2(privat).get(basis)
@@ -401,7 +406,8 @@ public class SteuerUebersichtSchritte {
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(mehrfach)
                 .patch(basis + "/mehrfach").then().statusCode(404);
         Map<String, Object> auswahl = Map.of("markierungen", List.of(Map.of(
-                "dokumentId", dokument, "markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr);
+                "dokumentId", dokument, "markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr,
+                "begruendung", "Fremder Mandant");
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                 .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);

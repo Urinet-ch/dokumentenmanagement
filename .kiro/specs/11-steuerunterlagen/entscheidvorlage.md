@@ -5,9 +5,12 @@ Die Reihenfolge priorisiert die Grundlagen für Welle 33; danach folgen Bestand,
 Die Empfehlungen sind Vorschläge, keine Entscheide. Aufwand und Datenschutzfolgen sind qualitativ
 geschätzt. Die Anforderungen beziehen sich auf Spec 11, sofern keine andere Spec genannt ist.
 
-Die Vorlage ist weder Steuerberatung noch Rechtsauskunft. Die Antworten ändern noch keine
-Anforderung: Nach 32.1 und der fachlichen Prüfung von OD-8 in 32.2 müssen die Entscheid-Nachträge
-und nötigen Folgeänderungen mit 32.3 freigegeben werden; erst danach darf Welle 33 beginnen.
+Die Vorlage ist weder Steuerberatung noch Rechtsauskunft. Die Entscheide OD-1 bis OD-7 und
+OD-9 bis OD-12 sind in requirements.md, design.md und ADR-022 nachgeführt. OD-8 bleibt bis zur
+fachlichen Prüfung in 32.2 offen. Gemäss Entscheid Fabian vom 04.12.2026 dürfen die
+Umsetzungsaufgaben der Wellen 33 bis 35 vor Abschluss von 32.2 gemergt werden; bis dahin erfolgt
+keine physische Löschung. 32.3 schliesst nach 32.2 ab und betrifft nur noch die Regeln zu
+Aufbewahrung und Löschung.
 
 ## 1. OD-1 – Privater Mandant
 
@@ -25,7 +28,7 @@ und nötigen Folgeänderungen mit 32.3 freigegeben werden; erst danach darf Well
 
 **Empfehlung:** A, weil `PERSONAL` die privaten Daten nicht vom übrigen Mandantenbestand trennt.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Eigener Mandant für private Unterlagen.
 
 ## 2. OD-12 – Steuerfunktion einschalten
 
@@ -46,7 +49,7 @@ keine einsatzbereite Steuerfunktion vorgibt.
 **Abhängigkeit:** OD-3 bestimmt den Katalog, OD-4 den Umgang mit Dokumenten ohne Finanzbetrag;
 keine der Optionen setzt `finanzVerfuegbar()` mit dem Steuerschalter gleich.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Eigener Schalter je Mandant, nur mit mindestens einer freigegebenen aktiven Kategorie.
 
 ## 3. OD-2 – Kanton und Formular
 
@@ -66,7 +69,7 @@ unabhängig bleibt.
 **Abhängigkeit:** OD-10 anschliessend auch für eine allfällige Formularzuordnung prüfen; OD-3
 kann den Katalog danach passend festlegen.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Keine Formular- oder Ziffernzuordnung.
 
 ## 4. OD-3 – Startkategorien
 
@@ -88,7 +91,7 @@ abdeckt und je Mandant angepasst werden kann.
 **Abhängigkeit:** OD-1, OD-2 und OD-10 bestimmen Zuordnung und Schutz; besonders schützenswerte
 Kategorien bleiben bis zum Schutzentscheid gesperrt, auch wenn A gewählt wird.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Vorgeschlagener Katalog als bearbeitbarer Startpunkt; besonders schützenswerte Kategorien bleiben bis zur Umsetzung von OD-10 gesperrt.
 
 ## 5. OD-10 – Schutz sensibler Kategorien
 
@@ -111,7 +114,7 @@ Dokumentleserecht durchgesetzt werden kann.
 **Abhängigkeit:** Nach OD-2 und zusammen mit OD-1, OD-3 und OD-5 festlegen; bis dahin keine
 besonders schützenswerte Kategorie freigeben und nie Dokumentrechte erweitern.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Schutz je Kategorie: Mindest-Vertraulichkeit, keine privaten Kategorien im Firmenmandanten, Kategorie und Betrag nur mit Steuer- und Dokumentrechten.
 
 ## 6. OD-4 – Manuelle Beträge und Teilbeträge
 
@@ -134,7 +137,7 @@ markiert werden können.
 **Abhängigkeit:** OD-12 berücksichtigt die Nutzung ohne Finanzarten; die vorhandene Historie und
 Bestätigungspflicht gelten bei beiden Optionen.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Manuelle Beträge, Teilbeträge und Korrekturen mit Pflichtbegründung.
 
 ## 7. OD-6 – Steuerjahr und Perioden
 
@@ -155,7 +158,7 @@ Periodenlogik nutzbar bleibt.
 **Abhängigkeit:** Die gewählte Periodenregel muss vor Datenmodell und KI-Vorschlag in 33.2/33.4
 freigegeben sein; sie trifft keine Aussage über rechtliche Fristen.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Nur Jahreszuordnung: privat Kalenderjahr, Firma Geschäftsjahr; keine MWST-Perioden.
 
 ## 8. OD-5 – Treuhänder und übrige Rollen
 
@@ -180,7 +183,7 @@ Entscheid Fabian: ___
 den bestehenden Dokumentzugriff und Jahresexport **nicht**, dafür braucht A ausdrückliche
 Folgeänderungen an Spec 01/02. Bis zum Entscheid bleiben bestehende Dokumentrechte unverändert.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Treuhänder nur mit widerrufbarer Jahresfreigabe, nie Schreibrechte; Mitarbeiter und Geschäftsstelle ohne Steuerrechte; Dokumentzugriff und Jahresexport im Privatmandanten ebenfalls nur mit Jahresfreigabe.
 
 ## 9. OD-9 – KI-Nachlauf für den Bestand
 
@@ -200,7 +203,7 @@ werden kann.
 
 **Abhängigkeit:** OD-3, OD-4 und OD-6 bestimmen gültige Vorschläge; ohne Freigabe kein Nachlauf.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): B – KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026, gestartet durch A30/A6; Verbrauch und Budget nach Spec 01, Ergebnisse bleiben Vorschläge.
 
 ## 10. OD-7 – Steuer-Artefakte und Grenzen
 
@@ -228,7 +231,7 @@ asynchron bereitgestellt werden kann.
 abstimmen; die Zahlen sind Vorschläge, keine gemessenen Kapazitäten. Abweichende Grenzen oder
 Fristen bitte auf der Antwortzeile festhalten.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – CSV/XLSX direkt streamen; PDF-Mappe asynchron mit 24 Stunden Downloadfrist, Benachrichtigung nur mit Link und Export-ID; Startgrenzen: 200 Dokumente, 2'000 Seiten, 100 MiB je Eingabedatei sowie je 500 MiB für Eingaben gesamt und Ausgabe.
 
 ## 11. OD-8 – Aufbewahrung und Löschung
 
@@ -243,8 +246,8 @@ Spec 08 ist noch nicht freigegeben.
   Kopien und Fristen.
 - **B – Gestufte Prüfung:** Fachperson prüft zuerst Historie und Artefakte, anschliessend
   Sicherungskopien; mehr einzelne Abstimmungen, frühere Teilresultate, aber Gefahr einer
-  längeren Unklarheit über verbleibende Kopien. Auch hier bleiben 32.3 und Welle 33 bis zum
-  vollständigen Entscheid-Nachtrag gesperrt.
+  längeren Unklarheit über verbleibende Kopien. Auch hier bleibt 32.3 bis zum vollständigen
+  Entscheid-Nachtrag offen.
 
 **Empfehlung:** A, weil die Behandlung aller Datenorte zusammen geprüft werden muss und keine
 Frist oder Löschfreigabe erfunden werden soll.
@@ -253,7 +256,7 @@ Frist oder Löschfreigabe erfunden werden soll.
 weiter, und vor Freigabe von Spec 08 werden Steuermarkierungen nicht aufgrund einer Frist oder
 eines Löschbegehrens physisch gelöscht.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Gesamte fachliche Prüfung von Historie, CSV/XLSX, Mappe und Sicherungen vor Freigabe; Ergebnis in Spec 08 (32.2); bis dahin keine physische Löschung.
 
 ## 12. OD-11 – Steuerfragen im Chat
 
@@ -279,4 +282,4 @@ zusätzlich verbreitet werden.
 berücksichtigen; Folgeänderungen an Spec 02/04 und deren Freigabe sind nötig, bevor
 Steuerinhalte gespeichert oder exportiert werden.
 
-Entscheid Fabian: ___
+Entscheid Fabian (04.12.2026): A – Steuerfragen, Antworten, Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport noch als Wissensbasis-Vorschlag.

@@ -8,7 +8,11 @@ import ch.urinet.archiv.konfiguration.application.DateinamenErkennung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiCodec;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationsVersion;
+import ch.urinet.archiv.konfiguration.domain.SteuerAnwendungsbereich;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
+import ch.urinet.archiv.konfiguration.domain.SteuerVertraulichkeit;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -150,6 +154,39 @@ class JsonKonfigurationsdateiCodecTest {
             assertThat(lohn.felder()).containsEntry("periode", "2026-03")
                     .containsEntry("person", "Probe Person");
             assertThat(erkennung.erkennen("<generator-praefix>2026-123_Probe.pdf")).isEmpty();
+        }
+    }
+
+    @Test
+    void privaterStartkatalogIstEinGueltigesSeedFragment() throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        try (var seed = getClass().getClassLoader().getResourceAsStream("seed/vhf-gsk/konfiguration.json");
+             var vorlage = getClass().getClassLoader().getResourceAsStream("seed/vorlagen/steuer-privat.json")) {
+            assertThat(seed).isNotNull();
+            assertThat(vorlage).isNotNull();
+            ObjectNode datei = (ObjectNode) json.readTree(seed);
+            datei.set("steuer", json.readTree(vorlage).path("steuer"));
+            var konfiguration = codec().seedLesen(datei.toString()).inhalt();
+            assertThat(konfiguration.pruefen()).isEmpty();
+            var steuer = konfiguration.steuer();
+            assertThat(steuer.mandantenart()).isEqualTo(SteuerMandantenart.PRIVAT);
+            assertThat(steuer.funktionAktiv()).isFalse();
+            assertThat(steuer.kategorien()).extracting(k -> k.name()).containsExactly(
+                    "Lohnausweis", "Bankauszug Saldo per 31.12.", "Bankzinsertrag", "Wertschriften",
+                    "Säule 3a", "Versicherungsprämien", "Krankheitskosten", "Zahnarztkosten",
+                    "Berufsauslagen", "Weiterbildung", "Spenden", "Liegenschaft und Unterhalt",
+                    "Schuldzinsen", "Kinderbetreuung");
+            assertThat(steuer.kategorien()).allSatisfy(k -> {
+                assertThat(k.bereich()).isEqualTo(SteuerAnwendungsbereich.PRIVAT);
+                assertThat(k.mindestVertraulichkeit()).isNotNull();
+            });
+            assertThat(steuer.kategorien()).filteredOn(k -> k.code().equals("KRANKHEITSKOSTEN")
+                    || k.code().equals("ZAHNARZTKOSTEN")).hasSize(2).allSatisfy(k -> {
+                        assertThat(k.besondersSchuetzenswert()).isTrue();
+                        assertThat(k.gesperrt()).isTrue();
+                        assertThat(k.mindestVertraulichkeit()).isEqualTo(SteuerVertraulichkeit.PERSONAL);
+                    });
+            assertThat(codec().lesen(codec().schreiben(konfiguration)).inhalt().steuer()).isEqualTo(steuer);
         }
     }
 

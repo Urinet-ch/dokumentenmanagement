@@ -8,7 +8,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn ich zwei begründete manuelle Markierungen mit den Beträgen "12.34" und "45.67" im Jahr 2026 anlege
     Dann sind beide Werte getrennte Vorschläge für dasselbe Dokument
     Und eine manuelle Markierung ohne Begründung wird abgelehnt
-    Und eine Markierung für ein anderes Privatjahr wird abgelehnt
+    Und eine Markierung für ein anderes Privatjahr ist möglich
 
   @req-3.2 @req-3.5 @req-3.6 @req-3.8 @req-3.9 @req-10.1
   Szenario: Bestätigen und Ändern eines archivierten Dokuments wird historisiert
@@ -48,3 +48,10 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn der Inhaber und ein Mitarbeiter das Dokument lesen und den Tabellenexport abrufen
     Dann bleibt das Dokument für den Mitarbeiter unsichtbar und für den Inhaber PERSONAL
     Und der Export enthält keine unbestätigte Markierung
+
+  @req-3.4 @req-3.11
+  Szenario: Ein Dokumentbetrag darf nur aus vorhandenen passenden Finanzdaten übernommen werden
+    Angenommen ein archiviertes Dokument mit Finanzbetrag "12.34" in "CHF"
+    Dann ist die Übernahme von "12.34" in "CHF" erlaubt
+    Und eine Übernahme von "12.35" in "CHF" oder "12.34" in "EUR" wird abgelehnt
+    Und ohne Finanzdaten wird eine Übernahme abgelehnt, aber eine begründete manuelle Erfassung erlaubt

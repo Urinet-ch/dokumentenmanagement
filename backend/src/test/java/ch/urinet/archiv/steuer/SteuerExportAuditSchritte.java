@@ -2,9 +2,9 @@ package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
@@ -60,7 +60,7 @@ public class SteuerExportAuditSchritte {
         kategorienOriginal = ClientProxy.unwrap(kategorien);
         abfrageOriginal = ClientProxy.unwrap(abfrage);
         jahr = java.util.concurrent.ThreadLocalRandom.current().nextInt(9000, 9999);
-        QuarkusMock.installMockForType(new SteuerkategorienAbfragePlatzhalter() {
+        QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
             @Override
             public boolean steuerfunktionAktiv() {
                 return true;

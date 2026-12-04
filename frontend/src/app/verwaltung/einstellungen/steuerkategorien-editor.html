@@ -1,0 +1,140 @@
+<section class="steuerkategorien">
+  <div>
+    <h2>{{ texte.titel }}</h2>
+    <p>{{ texte.einleitung }}</p>
+  </div>
+
+  @if (fehler(); as meldung) {
+    <div class="hinweis gefahr" role="alert">
+      <p>{{ meldung }}</p>
+      <button mat-button type="button" (click)="laden()" [disabled]="laedt() || speichert()">{{ texte.erneutLaden }}</button>
+    </div>
+  }
+  @if (gespeichert()) {
+    <p class="hinweis ok" role="status">{{ texte.gespeichert }}</p>
+  }
+  @if (laedt()) {
+    <p role="status">{{ texte.laden }}</p>
+  } @else if (steuer(); as konfiguration) {
+    <section class="karte">
+      <label class="schalter">
+        <input type="checkbox" [checked]="konfiguration.funktionAktiv"
+               [disabled]="speichert() || !hatAktiveKategorie()" (change)="funktionAendern($event)" />
+        {{ texte.funktionAktiv }}
+      </label>
+      @if (!hatAktiveKategorie()) {
+        <p class="hinweis">{{ texte.schalterVoraussetzung }}</p>
+      }
+      <p>{{ texte.mandantenart }}: {{ texte.mandantenarten[konfiguration.mandantenart] }}</p>
+    </section>
+
+    @if (validierungsfehler(); as meldung) {
+      <p class="hinweis gefahr" role="alert">{{ meldung }}</p>
+    }
+
+    <section class="kategorien">
+      @for (kategorie of konfiguration.kategorien; track kategorie.code; let index = $index) {
+        <article class="karte kategorie">
+          <h3>{{ kategorie.code }}</h3>
+          <label>
+            {{ texte.name }}
+            <input [value]="kategorie.name" [disabled]="speichert()"
+                   (input)="textAendern(index, 'name', $any($event.target).value)" />
+          </label>
+          <label>
+            {{ texte.beschreibung }}
+            <textarea [value]="kategorie.beschreibung ?? ''" [disabled]="speichert()"
+                      (input)="textAendern(index, 'beschreibung', $any($event.target).value)"></textarea>
+          </label>
+          <label>
+            {{ texte.bereich }}
+            <select [value]="kategorie.bereich" [disabled]="speichert()"
+                    (change)="bereichAendern(index, $any($event.target).value)">
+              @if (konfiguration.mandantenart === 'PRIVAT') {
+                <option value="PRIVAT">{{ texte.bereiche.PRIVAT }}</option>
+              }
+              <option value="FIRMA">{{ texte.bereiche.FIRMA }}</option>
+            </select>
+          </label>
+          <label>
+            {{ texte.mindestVertraulichkeit }}
+            <select [value]="kategorie.mindestVertraulichkeit" [disabled]="speichert()"
+                    (change)="vertraulichkeitAendern(index, $any($event.target).value)">
+              <option value="NORMAL">{{ texte.vertraulichkeiten['NORMAL'] }}</option>
+              <option value="INTERN">{{ texte.vertraulichkeiten['INTERN'] }}</option>
+              <option value="PERSONAL">{{ texte.vertraulichkeiten['PERSONAL'] }}</option>
+            </select>
+          </label>
+          @if (kategorie.besondersSchuetzenswert) {
+            <p class="hinweis">{{ texte.gesperrtHinweis }}</p>
+          } @else {
+            <label>
+              {{ texte.status }}
+              <select [value]="kategorie.status" [disabled]="speichert()"
+                      (change)="statusAendern(index, $any($event.target).value)">
+                <option value="AKTIV">{{ texte.aktiv }}</option>
+                <option value="INAKTIV">{{ texte.inaktiv }}</option>
+              </select>
+            </label>
+          }
+          <label class="schalter">
+            <input type="checkbox" [checked]="kategorie.besondersSchuetzenswert"
+                   [disabled]="speichert() || schutzbedarfGespeichert(kategorie.code)"
+                   (change)="schutzbedarfAendern(index, $event)" />
+            {{ texte.besondersSchuetzenswert }}
+          </label>
+          <label>
+            {{ texte.reihenfolge }}
+            <input type="number" step="1" [value]="kategorie.reihenfolge" [disabled]="speichert()"
+                   (input)="reihenfolgeAendern(index, $any($event.target).value)" />
+          </label>
+        </article>
+      } @empty {
+        <p class="leer">{{ texte.keineKategorien }}</p>
+      }
+    </section>
+
+    <section class="karte">
+      <h3>{{ texte.neueKategorie }}</h3>
+      <label>
+        {{ texte.code }}
+        <input [value]="neuerCode()" [disabled]="speichert()" maxlength="40"
+               (input)="neuerCode.set($any($event.target).value)" />
+      </label>
+      <label>
+        {{ texte.name }}
+        <input [value]="neuerName()" [disabled]="speichert()" maxlength="100"
+               (input)="neuerName.set($any($event.target).value)" />
+      </label>
+      <label>
+        {{ texte.bereich }}
+        <select [value]="neuerBereich()" [disabled]="speichert()"
+                (change)="neuerBereich.set($any($event.target).value)">
+          @if (konfiguration.mandantenart === 'PRIVAT') {
+            <option value="PRIVAT">{{ texte.bereiche.PRIVAT }}</option>
+          }
+          <option value="FIRMA">{{ texte.bereiche.FIRMA }}</option>
+        </select>
+      </label>
+      <label>
+        {{ texte.mindestVertraulichkeit }}
+        <select [value]="neueVertraulichkeit()" [disabled]="speichert()"
+                (change)="neueVertraulichkeit.set($any($event.target).value)">
+          <option value="NORMAL">{{ texte.vertraulichkeiten['NORMAL'] }}</option>
+          <option value="INTERN">{{ texte.vertraulichkeiten['INTERN'] }}</option>
+          <option value="PERSONAL">{{ texte.vertraulichkeiten['PERSONAL'] }}</option>
+        </select>
+      </label>
+      <label class="schalter">
+        <input type="checkbox" [checked]="neuerSchutzbedarf()" [disabled]="speichert()"
+               (change)="neuerSchutzbedarf.set($any($event.target).checked)" />
+        {{ texte.besondersSchuetzenswert }}
+      </label>
+      <button mat-button type="button" [disabled]="speichert()" (click)="kategorieHinzufuegen()">{{ texte.hinzufuegen }}</button>
+    </section>
+
+    <button mat-flat-button type="button" [disabled]="!speicherbar()" (click)="speichern()">
+      {{ speichert() ? texte.speichernLaeuft : texte.speichern }}
+    </button>
+  }
+</section>
