@@ -106,6 +106,7 @@ export class SteuerkategorienEditor implements OnInit {
   private readonly router = inject(Router);
   private readonly zerstoert = inject(DestroyRef);
   private readonly datei = signal<Konfigurationsdatei | null>(null);
+  private readonly statusVorSchutz = new Map<string, Status>();
 
   protected readonly texte = TEXTE.steuerkategorien;
   protected readonly steuer = signal<SteuerKonfiguration | null>(null);
@@ -146,6 +147,7 @@ export class SteuerkategorienEditor implements OnInit {
         }
         this.datei.set(datei);
         this.steuer.set(datei.steuer);
+        this.statusVorSchutz.clear();
         this.geaendert.set(false);
       },
       error: (fehler: unknown) => {
@@ -202,10 +204,25 @@ export class SteuerkategorienEditor implements OnInit {
 
   protected schutzbedarfAendern(index: number, event: Event): void {
     const schutzbedarf = (event.target as HTMLInputElement).checked;
+    const kategorie = this.steuer()?.kategorien[index];
+    if (!kategorie || this.schutzbedarfGespeichert(kategorie.code)) {
+      return;
+    }
+    if (schutzbedarf) {
+      this.statusVorSchutz.set(kategorie.code, kategorie.status);
+    }
     this.kategorieAendern(index, {
       besondersSchuetzenswert: schutzbedarf,
-      ...(schutzbedarf ? { status: 'GESPERRT_SCHUTZ_33_3' as const } : {}),
+      status: schutzbedarf ? 'GESPERRT_SCHUTZ_33_3' : this.statusVorSchutz.get(kategorie.code) ?? 'INAKTIV',
     });
+    if (!schutzbedarf) {
+      this.statusVorSchutz.delete(kategorie.code);
+    }
+  }
+
+  protected schutzbedarfGespeichert(code: string): boolean {
+    return this.datei()?.steuer.kategorien.some((kategorie) =>
+      kategorie.code === code && kategorie.besondersSchuetzenswert) ?? false;
   }
 
   protected kategorieHinzufuegen(): void {
@@ -258,6 +275,7 @@ export class SteuerkategorienEditor implements OnInit {
           return;
         }
         this.datei.set({ ...body, basisVersion: ergebnis['version'] as number });
+        this.statusVorSchutz.clear();
         this.geaendert.set(false);
         this.gespeichert.set(true);
       },

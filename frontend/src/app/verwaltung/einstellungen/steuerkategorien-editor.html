@@ -76,12 +76,13 @@
                 <option value="INAKTIV">{{ texte.inaktiv }}</option>
               </select>
             </label>
-            <label class="schalter">
-              <input type="checkbox" [checked]="kategorie.besondersSchuetzenswert" [disabled]="speichert()"
-                     (change)="schutzbedarfAendern(index, $event)" />
-              {{ texte.besondersSchuetzenswert }}
-            </label>
           }
+          <label class="schalter">
+            <input type="checkbox" [checked]="kategorie.besondersSchuetzenswert"
+                   [disabled]="speichert() || schutzbedarfGespeichert(kategorie.code)"
+                   (change)="schutzbedarfAendern(index, $event)" />
+            {{ texte.besondersSchuetzenswert }}
+          </label>
           <label>
             {{ texte.reihenfolge }}
             <input type="number" step="1" [value]="kategorie.reihenfolge" [disabled]="speichert()"

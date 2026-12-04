@@ -56,6 +56,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     mit mindestens einer freigegebenen aktiven Kategorie aktivieren.
   - _Anforderungen: 1.1–1.6, 9.1_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
+  - Folge zu #912: Privater Startkatalog als Seed-Fragment für einen künftig separat
+    provisionierten Privatmandanten; Gesundheitskategorien bleiben gesperrt und schützenswert.
 
 - [x] 33.2 Markierungen, Append-only-Historie und REST-Vertrag [Backend]
   - Mandantenschema, aktuelle Markierungsversion, Statuswechsel, Betragspräzision,
@@ -66,6 +68,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
     umsetzen; nach 3.8 startet die manuelle Markierung als Vorschlag, Änderungen erzeugen
     einen neuen Vorschlag. Privat gilt das Kalenderjahr, für Firmen das
     Geschäftsjahr; keine unterjährigen MWST-Perioden.
+  - Offen aus Review #912: Entfernen einer Kategorie per Konfigurationsdatei nur ohne bestehende
+    Markierungen erlauben (Req 1.3); insbesondere das Entfernen und Neuanlegen einer besonders
+    schützenswerten Kategorie darf deren Schutz nicht umgehen. Mit dem Schutz aus 33.3 abstimmen.
   - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
@@ -74,6 +79,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Exporten und Downloads anwenden; widerrufbare Jahresfreigabe für A32–A35 des Treuhänders,
     ohne Schreibrechte, nur mit nötigen Dokument- und Chatrechten. `mitarbeiter` und
     `geschaeftsstelle` erhalten keine Steuerrechte.
+  - Schutz besonders schützenswerter Kategorien mit der Löschprüfung aus 33.2 abstimmen; ein
+    Entfernen und Neuanlegen per Konfigurationsdatei darf den Schutz nicht umgehen (Review #912).
   - _Anforderungen: 8.1–8.6, 9.1–9.3_
   - _Abhängig von: 33.2, 33.5, 33.6_
 
