@@ -117,6 +117,14 @@ components:
       - A27
       - A28
       - A29
+      - A30
+      - A31
+      - A32
+      - A33
+      - A34
+      - A35
+      - A36
+      - A37
     Ansicht:
       type: object
       properties:
@@ -6875,6 +6883,10 @@ paths:
           headers:
             ETag:
               description: Version für If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
         "403":
           description: "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet"
         "404":
@@ -6957,12 +6969,13 @@ paths:
       responses:
         "200":
           description: Aktueller Stand
-          content:
-            application/json:
-              schema: {}
           headers:
             ETag:
               description: Version für If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
         "404":
           description: Markierung nicht gefunden
         "401":
@@ -6990,8 +7003,10 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
-      - name: If-Match
+      - description: Starkes ETag des aktuellen Stands
         in: header
+        required: true
+        name: If-Match
         schema:
           type: string
       requestBody:
@@ -7003,12 +7018,13 @@ paths:
       responses:
         "200":
           description: Neuer Vorschlag
-          content:
-            application/json:
-              schema: {}
           headers:
             ETag:
               description: Neue Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
         "400":
           description: Anfrage ungültig
         "404":
@@ -7044,19 +7060,22 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
-      - name: If-Match
+      - description: Starkes ETag des aktuellen Stands
         in: header
+        required: true
+        name: If-Match
         schema:
           type: string
       responses:
         "200":
           description: Abgelehnt
-          content:
-            application/json:
-              schema: {}
           headers:
             ETag:
               description: Neue Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
         "404":
           description: Markierung nicht gefunden
         "409":
@@ -7088,19 +7107,22 @@ paths:
         required: true
         schema:
           $ref: "#/components/schemas/UUID"
-      - name: If-Match
+      - description: Starkes ETag des aktuellen Stands
         in: header
+        required: true
+        name: If-Match
         schema:
           type: string
       responses:
         "200":
           description: Bestätigt
-          content:
-            application/json:
-              schema: {}
           headers:
             ETag:
               description: Neue Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
         "404":
           description: Markierung nicht gefunden
         "409":

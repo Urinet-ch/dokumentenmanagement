@@ -141,6 +141,14 @@ damit Lohn- und Vertragsdaten geschützt sind.
 | A13 | Zugriffsprotokoll einsehen | erlaubt | 403 | 403 | 403 |
 | A14 | API-Tokens verwalten | erlaubt | 403 | 403 | 403 |
 | A24 | Chat-Auswertung ansehen und exportieren | erlaubt | 403 | 403 | 403 |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
+| A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
+| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | 403 | 403 |
+| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | 403 | 403 |
+| A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
+| A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
 
 A11 umfasst das Anlegen, Ändern, Deaktivieren und Löschen von Dokumentarten. Das Lesen der Dokumentarten ist kein
 A11-Verwaltungsrecht (alle Rollen). Das Lesen früherer Konfigurationsversionen gehört dagegen zu A11 (Spec 05,
@@ -165,7 +173,9 @@ Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen v
 
 Die Zeilen A30 bis A37 (Steuermarkierungen, Übersicht, Exporte, Chat, Kategorien und Jahresfreigabe) ergänzen Spec 11. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): `inhaber` erhält alle acht Rechte; `treuhaender` erhält A32 bis A35 ausschliesslich für ein aktuell freigegebenes Jahr. Diese Rechte ändern keine Steuermarkierungen oder Kategorien und erweitern A2 bis A4 nicht. `mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.
 
-Die Umsetzung und Aufnahme der Zeilen in die maschinenlesbare Matrix folgen mit Spec 11, Aufgaben 33.3, 33.5 und 33.6.
+Die Zeilen A30–A37 sind mit Spec 11, Aufgabe 33.2 in `Aktion` und `Rechtematrix` aufgenommen.
+A30 setzt zusätzlich A6, A31 zusätzlich A7 voraus; die bestehende Rechtevergabe für A6 und A7
+bleibt unverändert. Die Jahresfreigabe für den Treuhänder folgt mit Aufgaben 33.3, 33.5 und 33.6.
 
 Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 17): Zu A6 gehört auch das Ansehen der Kontakte (Partnerauswahl, Liste und Detailansicht, 17.1–17.5), zu A12 «Kontakte ändern» auch Zusammenführen, als inaktiv markieren und wieder aktivieren (17.6–17.16; Wiederaktivieren vorgeschlagen 14.11.2026, entschieden mit dem Merge des Spec-PR). Der Wortlaut der Zeilen A6 und A12 bleibt, weil `RechtematrixSpecTest` ihn gegen `Aktion.bezeichnung()` prüft.
 

@@ -16,6 +16,7 @@ api/kontakte.service.ts
 api/protokoll.service.ts
 api/quellen.service.ts
 api/stapel.service.ts
+api/steuerunterlagen.service.ts
 api/trennblaetter.service.ts
 api/vollstndigkeit.service.ts
 api/wissen-ingest-resource.service.ts
@@ -187,6 +188,10 @@ model/stapel-seite.ts
 model/stapel-zusammenfassung.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
+model/steuer-markierung-angaben.ts
+model/steuer-markierung-mehrfach-aendern.ts
+model/steuer-markierung-version.ts
+model/steuer-markierung.ts
 model/suchergebnis.ts
 model/suchtreffer.ts
 model/trennblatt-anfrage.ts
