@@ -85,6 +85,7 @@ class RestoreProbeKommandoTest {
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
+        Files.writeString(artefakte.resolve(".beginn"), "Sammelbeginn");
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
                 new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
@@ -135,6 +136,35 @@ class RestoreProbeKommandoTest {
         assertThat(fehler.toString(StandardCharsets.UTF_8))
                 .contains("Restore-Probe fehlgeschlagen: Phase «Artefaktliste prüfen», "
                         + "Artefaktliste abweichend (fehlend 1, überzählig 0).");
+    }
+
+    @Test
+    void verweigertSammelbeginnMarkerAlsSymlink(@TempDir Path temp) throws Exception {
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        Files.createSymbolicLink(artefakte.resolve(".beginn"), artefakte.resolve(hash(1)));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = pruefKommando(artefakte).ausfuehren(
+                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Artefaktliste prüfen»", "IllegalArgumentException")
+                .doesNotContain("Artefaktliste abweichend");
+    }
+
+    @Test
+    void unbekannteDotdateiBleibtUeberzaehlig(@TempDir Path temp) throws Exception {
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        Files.writeString(artefakte.resolve(".x"), "fremd");
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = pruefKommando(artefakte).ausfuehren(
+                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Artefaktliste abweichend (fehlend 0, überzählig 1).");
     }
 
     @Test
@@ -218,6 +248,10 @@ class RestoreProbeKommandoTest {
 
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Wissenszähler fehlen, sind ungültig");
+    }
+
+    private static RestoreProbeKommando pruefKommando(Path artefakte) {
+        return new RestoreProbeKommando(null, null, null, null, null, null, null, artefakte, Optional.of("P"));
     }
 
     private static Wissenszaehlvergleich zaehlvergleich(boolean stimmt) {

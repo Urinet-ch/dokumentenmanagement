@@ -139,7 +139,8 @@ final class Protokoll implements SessionListener, SftpEventListener {
     }
 
     static String kuerzen(String benutzer) {
-        if (benutzer == null || benutzer.codePointCount(0, benutzer.length()) <= 64) {
+        if (benutzer == null || SchluesselDatei.BENUTZER.matcher(benutzer).matches()
+                || benutzer.codePointCount(0, benutzer.length()) <= 64) {
             return benutzer;
         }
         return benutzer.substring(0, benutzer.offsetByCodePoints(0, 64));

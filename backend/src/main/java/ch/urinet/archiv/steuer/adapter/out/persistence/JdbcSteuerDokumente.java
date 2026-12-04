@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer.adapter.out.persistence;
 
 import ch.urinet.archiv.steuer.application.SteuerDokumente;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
@@ -15,16 +16,16 @@ import java.util.UUID;
 @Transactional(Transactional.TxType.MANDATORY)
 public class JdbcSteuerDokumente implements SteuerDokumente {
 
-    private final EntityManager entityManager;
+    private final Instance<EntityManager> entityManager;
 
-    public JdbcSteuerDokumente(EntityManager entityManager) {
+    public JdbcSteuerDokumente(Instance<EntityManager> entityManager) {
         this.entityManager = entityManager;
     }
 
     @Override
     public Optional<Stand> laden(UUID dokumentId, boolean sperren) {
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = entityManager.createNativeQuery(
+        List<Object[]> zeilen = entityManager.get().createNativeQuery(
                         "select id, status, datum, geschaeftsjahr from dokument where id = :id"
                                 + (sperren ? " for update" : ""))
                 .setParameter("id", dokumentId).getResultList();

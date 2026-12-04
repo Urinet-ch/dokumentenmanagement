@@ -7,6 +7,7 @@ import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
@@ -33,15 +34,15 @@ public class JdbcSteuerMarkierungRepository implements SteuerMarkierungRepositor
             ) v on true
             """;
 
-    private final EntityManager entityManager;
+    private final Instance<EntityManager> entityManager;
 
-    public JdbcSteuerMarkierungRepository(EntityManager entityManager) {
+    public JdbcSteuerMarkierungRepository(Instance<EntityManager> entityManager) {
         this.entityManager = entityManager;
     }
 
     @Override
     public void anlegen(SteuerMarkierung markierung) {
-        entityManager.createNativeQuery("""
+        entityManager.get().createNativeQuery("""
                         insert into steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
                         values (:id, :dokumentId, :benutzer, :zeit)
                         """)
@@ -56,7 +57,7 @@ public class JdbcSteuerMarkierungRepository implements SteuerMarkierungRepositor
     @Override
     public List<SteuerMarkierung> fuerDokument(UUID dokumentId) {
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = entityManager.createNativeQuery(AKTUELLE_VERSION
+        List<Object[]> zeilen = entityManager.get().createNativeQuery(AKTUELLE_VERSION
                         + " where m.dokument_id = :dokumentId order by m.erstellt_am, m.id")
                 .setParameter("dokumentId", dokumentId).getResultList();
         return zeilen.stream().map(JdbcSteuerMarkierungRepository::markierung).toList();
@@ -65,14 +66,14 @@ public class JdbcSteuerMarkierungRepository implements SteuerMarkierungRepositor
     @Override
     public Optional<SteuerMarkierung> aktuelle(UUID id, boolean sperren) {
         if (sperren) {
-            int gesperrt = entityManager.createNativeQuery("select id from steuer_markierung where id = :id for update")
+            int gesperrt = entityManager.get().createNativeQuery("select id from steuer_markierung where id = :id for update")
                     .setParameter("id", id).getResultList().size();
             if (gesperrt == 0) {
                 return Optional.empty();
             }
         }
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = entityManager.createNativeQuery(AKTUELLE_VERSION + " where m.id = :id")
+        List<Object[]> zeilen = entityManager.get().createNativeQuery(AKTUELLE_VERSION + " where m.id = :id")
                 .setParameter("id", id).getResultList();
         return zeilen.stream().findFirst().map(JdbcSteuerMarkierungRepository::markierung);
     }
@@ -80,7 +81,7 @@ public class JdbcSteuerMarkierungRepository implements SteuerMarkierungRepositor
     @Override
     public List<SteuerMarkierung> historie(UUID id) {
         @SuppressWarnings("unchecked")
-        List<Object[]> zeilen = entityManager.createNativeQuery("""
+        List<Object[]> zeilen = entityManager.get().createNativeQuery("""
                         select m.id, m.dokument_id, v.version, v.steuerjahr, v.kategorie_code, v.kategorie_name,
                                v.kategorie_bereich, v.konfigurationsversion, v.status, v.status_vorher,
                                v.betrag_uebernommen, v.waehrung, v.betrag_quelle, v.teilbetrag, v.begruendung,
@@ -104,7 +105,7 @@ public class JdbcSteuerMarkierungRepository implements SteuerMarkierungRepositor
     }
 
     private void versionEinfuegen(SteuerMarkierung markierung) {
-        entityManager.createNativeQuery("""
+        entityManager.get().createNativeQuery("""
                         insert into steuer_markierung_version
                             (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
                              status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
