@@ -116,4 +116,27 @@ describe('SteuerkategorienEditor', () => {
     fixture.detectChanges();
     expect(schutz.disabled).toBe(true);
   });
+
+  it('setzt eine neu hinzugefügte geschützte Kategorie beim Zurücknehmen auf inaktiv', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const formular = [...element.querySelectorAll('section.karte')]
+      .find((abschnitt) => abschnitt.querySelector('h3')?.textContent?.includes('Kategorie hinzufügen'))!;
+    const eingaben = formular.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])');
+    eingaben[0].value = 'NEU_TEST';
+    eingaben[0].dispatchEvent(new Event('input'));
+    eingaben[1].value = 'Neue Kategorie';
+    eingaben[1].dispatchEvent(new Event('input'));
+    formular.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    formular.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+
+    const kategorie = [...element.querySelectorAll('article.kategorie')]
+      .find((artikel) => artikel.querySelector('h3')?.textContent?.includes('NEU_TEST'))!;
+    kategorie.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    const status = [...kategorie.querySelectorAll('select')]
+      .find((auswahl) => [...auswahl.options].some((option) => option.value === 'INAKTIV'))!;
+    expect(status.value).toBe('INAKTIV');
+  });
 });
