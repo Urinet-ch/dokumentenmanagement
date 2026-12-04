@@ -42,10 +42,10 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
         sichtpruefung.berechtigungPruefen(benutzer, SteuerAktion.A32, steuerjahr);
 
-        // Die anschliessende Aggregation muss denselben geprüften Stand sehen (READ COMMITTED).
+        // Auch Mehrfachänderungen nach der Prüfung dürfen nicht gleichzeitig eine Sperre hochstufen.
         entityManager.get().createNativeQuery("""
                 lock table dokument, konfiguration_version, steuer_jahresfreigabe,
-                    steuer_markierung, steuer_markierung_version in share mode
+                    steuer_markierung, steuer_markierung_version in share row exclusive mode
                 """).executeUpdate();
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = entityManager.get().createNativeQuery("""

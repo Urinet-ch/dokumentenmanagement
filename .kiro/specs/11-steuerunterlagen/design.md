@@ -153,7 +153,9 @@ Für Übersicht und Tabellenexport implementiert der Adapter zur Jahresfreigabe 
 fail-closed Platzhalter von 34.2. Vor der Aggregation prüft er sämtliche passenden bestätigten
 Markierungen gegen Jahresfreigabe, Dokumentrechte und Mindest-Vertraulichkeit. Tabellensperren
 halten diesen Stand bis zum Ende der Transaktion stabil; Änderungen an Dokumenten, Markierungen,
-Konfiguration und Jahresfreigaben warten während der Auswertung.
+Konfiguration und Jahresfreigaben warten während der Auswertung. Jahresabfragen desselben
+Mandanten laufen nacheinander, damit gleichzeitige Mehrfachänderungen keine Sperren hochstufen
+und sich dabei gegenseitig blockieren.
 
 ## Erfassung, KI und Eingangskorb
 
