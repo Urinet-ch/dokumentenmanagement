@@ -4,10 +4,15 @@ import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.domain.SteuerMappeGrenzen;
-import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
+import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
+import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
+import ch.urinet.archiv.verarbeitung.application.AuftragHandlerVerzeichnis;
+import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
+import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.After;
@@ -23,6 +28,7 @@ import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.io.ByteArrayOutputStream;
@@ -40,7 +46,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -54,7 +62,16 @@ public class SteuerMappeSchritte {
     Instance<AgroalDataSource> datenbank;
 
     @Inject
-    AuftragTestHilfe auftraege;
+    AuftragSchlange auftraege;
+
+    @Inject
+    Instance<AuftragHandler> handler;
+
+    @Inject
+    Config config;
+
+    @Inject
+    MandantKontext mandanten;
 
     @Inject
     MandantProvisionierung provisionierung;
@@ -65,6 +82,7 @@ public class SteuerMappeSchritte {
     private final Map<String, UUID> dokumente = new HashMap<>();
     private final List<UUID> markierungen = new ArrayList<>();
     private UUID mappeId;
+    private Long andererAuftrag;
     private Response antwort;
     private SteuerMappeGrenzen.Ueberschritten grenzfehler;
 
@@ -73,6 +91,7 @@ public class SteuerMappeSchritte {
         dokumente.clear();
         markierungen.clear();
         mappeId = null;
+        andererAuftrag = null;
         antwort = null;
         grenzfehler = null;
         try (Connection verbindung = datenbank.get().getConnection();
@@ -97,6 +116,9 @@ public class SteuerMappeSchritte {
                     mappeId.toString());
             ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", mappeId);
             TestAblage.loeschen(MANDANT, "steuer-mappen/" + mappeId + ".pdf", k -> true);
+        }
+        if (andererAuftrag != null) {
+            ausfuehren("delete from public.auftrag where id = ?", andererAuftrag);
         }
         if (!dokumente.isEmpty()) {
             try (Connection verbindung = datenbank.get().getConnection()) {
@@ -147,6 +169,34 @@ public class SteuerMappeSchritte {
         markierungAnlegen(dokumentId, "A", "Synthetische Kategorie", new java.math.BigDecimal("1.00"),
                 "BESTAETIGT");
         mappeAnfordernUndVerarbeiten(jahr);
+    }
+
+    @Angenommen("ein anderer Testauftrag wartet in der Auftragsschlange")
+    public void andererAuftragWartet() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "insert into public.auftrag (mandant, typ, nutzlast) "
+                             + "values (?, 'TEST_HAENGT', '{}'::jsonb) returning id")) {
+            befehl.setString(1, MANDANT);
+            try (var ergebnis = befehl.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                andererAuftrag = ergebnis.getLong(1);
+            }
+        }
+    }
+
+    @Dann("ist der andere Testauftrag unverändert offen")
+    public void andererAuftragUnveraendert() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "select status, versuche from public.auftrag where id = ?")) {
+            befehl.setLong(1, andererAuftrag);
+            try (var ergebnis = befehl.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                assertThat(ergebnis.getString("status")).isEqualTo("OFFEN");
+                assertThat(ergebnis.getInt("versuche")).isZero();
+            }
+        }
     }
 
     @Wenn("der Inhaber die PDF-Mappe für {int} anfordert und der Worker sie verarbeitet")
@@ -275,7 +325,21 @@ public class SteuerMappeSchritte {
                 .when().post("/api/v1/steuerjahre/" + jahr + "/mappen");
         assertThat(anforderung.statusCode()).isEqualTo(202);
         mappeId = UUID.fromString(anforderung.jsonPath().getString("id"));
-        auftraege.abarbeiten();
+        AuftragHandlerVerzeichnis verzeichnis = new AuftragHandlerVerzeichnis(handler, config) {
+            @Override
+            public Set<AuftragTyp> typen() {
+                return Set.of(SteuerMappeHandler.TYP);
+            }
+        };
+        AuftragArbeiter arbeiter = new AuftragArbeiter(auftraege, verzeichnis, mandanten, 1,
+                Duration.ofMillis(200), Duration.ofSeconds(2), "B");
+        try {
+            var laeufe = arbeiter.abholen();
+            assertThat(laeufe).hasSize(1);
+            laeufe.getFirst().get(30, TimeUnit.SECONDS);
+        } finally {
+            arbeiter.herunterfahren();
+        }
         Response status = status("inhaber-urinet", mappeId, jahr);
         assertThat(status.statusCode()).isEqualTo(200);
         assertThat(status.jsonPath().getString("status")).isEqualTo("FERTIG");

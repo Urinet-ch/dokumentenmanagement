@@ -27,6 +27,12 @@ Funktionalität: Asynchrone PDF-Mappe
     Wenn der Inhaber des Mandanten «vhf-gsk» die Mappe abfragt
     Dann wird die Mappe mit 404 verborgen
 
+  @req-6.1 @req-6.5
+  Szenario: Ein fremder Testauftrag blockiert die Mappe nicht
+    Angenommen ein anderer Testauftrag wartet in der Auftragsschlange
+    Und eine fertige PDF-Mappe für 2026 existiert
+    Dann ist der andere Testauftrag unverändert offen
+
   @teilnachweis-5.5 @req-6.5
   Szenario: Download nach 24 Stunden ist gesperrt
     Angenommen eine fertige PDF-Mappe für 2026 existiert
