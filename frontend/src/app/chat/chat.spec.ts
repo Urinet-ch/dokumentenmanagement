@@ -511,6 +511,20 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
   });
 
+  it('blendet die Analyse nach einem Steuerwerkzeugaufruf im laufenden Gespräch aus', async () => {
+    port.verlauf.set('g1', [
+      { id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true },
+    ]);
+    (element.querySelector('[data-test=gespraech]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    expect(knopf(t.analyseVorschlagen)).not.toBeUndefined();
+
+    await senden('Steuerfrage');
+    await ereignis({ typ: 'werkzeug', name: 'steuer_uebersicht' });
+
+    expect(knopf(t.analyseVorschlagen)).toBeUndefined();
+  });
+
   it('meldet ein Gespräch, das es nicht mehr gibt', async () => {
     (element.querySelectorAll('[data-test=gespraech]')[1] as HTMLButtonElement).click();
     await fixture.whenStable();

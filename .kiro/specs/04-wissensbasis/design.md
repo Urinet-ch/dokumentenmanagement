@@ -942,6 +942,15 @@ unvollständig; ein Datenbanktrigger bewahrt diese Regel auch beim Aufräumen du
 Die Oberfläche unterscheidet Quellen-Chips, bietet die Aktion nur bei nachweislich geeigneten Antworten an und zeigt
 den Status eigener Vorschläge. Der Vorschlag selbst löst keinen KI-Aufruf aus.
 
+#### Umsetzung 38.1 (OD-11, 04.12.2026)
+
+Beim ersten Start oder Ergebnis von `steuer_uebersicht` wird das Gespräch dauerhaft als unvollständig markiert, bevor
+der Steuerdurchgang fortgesetzt wird. Weil die Steuerantwort nicht gespeichert wird, gilt diese Markierung auch für
+frühere Nachrichten: Die Analyseprüfung lehnt sie mit `422 ANALYSE_NICHT_MOEGLICH` ab, und der laufende Chat blendet
+die Vorschlagsaktion unmittelbar aus. Beim Wiederöffnen liefern die gespeicherten Eignungsflags keine Vorschlagsaktion.
+Vorsorglich wird bei einem solchen Durchgang das ganze Gespräch ausgeschlossen; ein Steuerrücklauf ohne persistierte
+Antwort lässt sich sonst nicht verlässlich einer Nachrichten-ID zuordnen.
+
 #### Umsetzung 14.6 (PR #352)
 
 Die beiden Entwurfsrouten und der Navigationszähler verlangen A17; Mitarbeiter und Treuhänder erhalten
