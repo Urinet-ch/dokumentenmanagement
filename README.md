@@ -1,7 +1,7 @@
 # UriNet Archiv
 
 Repository `Urinet-ch/dokumentenmanagement`. Mandantenfähiges Dokumentenarchiv mit KI-Erfassung und Chat-Suche für Urinet Aschwanden
-(Mandant 1) und den Verband VHF/GSK (Mandant 2). Java/Quarkus, Angular-PWA, PostgreSQL,
+und weitere Mandanten. Java/Quarkus, Angular-PWA, PostgreSQL,
 Infomaniak (Schweiz).
 
 ## Spec-driven Development im Kiro-Stil, umgesetzt mit Claude Code
@@ -107,7 +107,7 @@ java -jar quarkus-run.jar mandant anlegen <code> [--name <name>] [--geschaeftsja
 - Das Kommando startet keinen HTTP-Server und keine Start-Migration, braucht aber die Secret-Dateien `archiv_db_app`,
   `archiv_db_owner`, `s3_app_zugang_id`, `s3_app_zugang_geheimnis` und `infomaniak_ai_token` unter `/run/secrets/`; fehlt eine oder ist sie
   leer, bricht der Start ab. Seed: `seed/<code>/konfiguration.json`. Ohne `--geschaeftsjahr-ende` gilt das
-  Geschäftsjahresende aus dem Seed (`einstellungen.geschaeftsjahrEnde`, für `urinet` und `vhf-gsk` `12-31`).
+  Geschäftsjahresende aus dem Seed (`einstellungen.geschaeftsjahrEnde`, in den mitgelieferten Seeds `12-31`).
 - `--rollen` setzt die vergebbaren Verwaltungsrollen als kommagetrennte Liste aus `inhaber`, `mitarbeiter`,
   `treuhaender` und `geschaeftsstelle`; ohne Option gelten die Rollen der Mandantenkonfiguration.
 - Der Mandant wird erst nach Seed, Schema-Prüfung und Bucket aktiv. Bricht ein Lauf ab, bleibt er inaktiv im Register;
@@ -325,7 +325,7 @@ sudo docker run --rm -i --network archiv_intern -m 256m --cpus 0.5 --cap-drop AL
   -v /srv/apps/archiv/secrets/keycloak_admin:/run/secrets/keycloak_admin:ro \
   --entrypoint bash archiv:kc-current <<'EOF'
 set -euo pipefail
-BENUTZER=<benutzer>; MANDANT=<urinet|vhf-gsk>; ROLLE=<inhaber|mitarbeiter|treuhaender|geschaeftsstelle>
+BENUTZER=<benutzer>; MANDANT=<mandant-code>; ROLLE=<inhaber|mitarbeiter|treuhaender|geschaeftsstelle>
 EMAIL=<e-mail>; VORNAME=<vorname>; NACHNAME=<nachname>
 kcadm=/opt/keycloak/bin/kcadm.sh
 $kcadm config credentials --server http://kc:8080 --realm master --user archiv-admin \
@@ -345,8 +345,8 @@ EOF
 - **Mandant:** Das Attribut `mandant` wird zum Token-Claim `mandant` (tech.md Regel 1); es ist Pflicht im
   Benutzerprofil, ohne Attribut weist Keycloak den Benutzer ab (`error-user-attribute-required`). Den Mandanten vorher
   im Archiv anlegen («Mandant anlegen»).
-- **Rolle:** genau eine Realm-Rolle nach der Rechtematrix (Spec 01, Requirement 2); `geschaeftsstelle` nur im Mandanten
-  `vhf-gsk`.
+- **Rolle:** genau eine Realm-Rolle nach der Rechtematrix (Spec 01, Requirement 2); `geschaeftsstelle` nur in Mandanten,
+  deren Seed diese Rolle vorsieht.
 - **Temporäres Passwort:** zufällig erzeugt, erscheint nur einmal im Terminal; nur über einen sicheren Kanal
   (Passwort-Manager) übergeben, nie per E-Mail, Chat oder Ticket. Bei der ersten Anmeldung setzt der Benutzer ein
   eigenes Passwort (`UPDATE_PASSWORD`).
