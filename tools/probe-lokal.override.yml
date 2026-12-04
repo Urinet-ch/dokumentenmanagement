@@ -7,7 +7,12 @@ services:
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
+      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/manifest-probe.pub.pem
     volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/manifest-probe.pub.pem
+        target: /run/manifest-probe.pub.pem
+        read_only: true
       - type: bind
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
