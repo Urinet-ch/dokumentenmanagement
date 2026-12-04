@@ -173,7 +173,9 @@ class RechtematrixSpecTest {
     }
 
     private static Map<Aktion, Map<Rolle, Ergebnis>> steueraktionen(String design) {
-        assertThat(design).contains("Bis zum Entscheid sind A30–A37 ausschliesslich für `inhaber` vorgesehen.");
+        assertThat(design).contains(
+                "`treuhaender` erhält A32–A35 ausschliesslich für ein freigegebenes,",
+                "`mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.");
         assertThat(design).contains(
                 "| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |",
                 "| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |");

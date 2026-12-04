@@ -71,6 +71,7 @@ public class SteuerUebersichtSchritte {
     private SteuerkategorienAbfrageKonfiguration original;
     private UUID unbestaetigtesDokument;
     private UUID nichtArchiviertesDokument;
+    private UUID nurImMandanten;
     private Response dokumentInhaber;
     private Response dokumentMitarbeiter;
     private Response unbestaetigterExport;
@@ -115,6 +116,13 @@ public class SteuerUebersichtSchritte {
                 Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(nichtArchiviertesDokument));
             } catch (SQLException e) {
                 throw new IllegalStateException("Nicht archiviertes Testdokument konnte nicht entfernt werden", e);
+            }
+            if (nurImMandanten != null) {
+                try {
+                    Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(nurImMandanten));
+                } catch (SQLException e) {
+                    throw new IllegalStateException("Mandanten-Testdokument konnte nicht entfernt werden", e);
+                }
             }
         }
         if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
@@ -338,7 +346,7 @@ public class SteuerUebersichtSchritte {
     }
 
     @Und("ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen")
-    public void mandantenIsolation() {
+    public void mandantenIsolation() throws SQLException {
         String fremder = Testanmeldung.token("inhaber-vhf-gsk");
         String privat = Testanmeldung.token("inhaber-steuer-privat");
         UUID markierung = ergebnis.getFirst().markierungId();
@@ -383,10 +391,13 @@ public class SteuerUebersichtSchritte {
                 "begruendung", "Korrektur");
         String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
         String einzel = basis + "/" + markierung;
-        String unbekannt = "/api/v1/dokumente/" + UUID.randomUUID() + "/steuer-markierungen";
-        given().auth().oauth2(fremder).get(unbekannt).then().statusCode(404);
+        nurImMandanten = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(MANDANT.wert(), null, "NORMAL", true, "test", null, "ARCHIVIERT"));
+        String nurHier = "/api/v1/dokumente/" + nurImMandanten + "/steuer-markierungen";
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).get(nurHier).then().statusCode(200);
+        given().auth().oauth2(fremder).get(nurHier).then().statusCode(404);
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(angaben)
-                .post(unbekannt).then().statusCode(404);
+                .post(nurHier).then().statusCode(404);
         List<String> fremdeDokumentMarkierungen = given().auth().oauth2(fremder).get(basis)
                 .then().statusCode(200).extract().jsonPath().getList("id");
         List<String> privateDokumentMarkierungen = given().auth().oauth2(privat).get(basis)
