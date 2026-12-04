@@ -28,6 +28,8 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasKey;
+import static org.hamcrest.Matchers.not;
 
 @QuarkusTest
 @Tag("start-4")
@@ -90,6 +92,15 @@ class SteuerNachlaufIsolationTest {
                 given().auth().oauth2(fall.token()).get("/api/v1/dokumente/" + UUID.randomUUID())
                         .then().statusCode(404);
             }
+            UUID mitarbeiterVorschlag = dokument(urinet, "urinet", "EINGANGSKORB",
+                    Testanmeldung.sub("mitarbeiter-urinet"));
+            vorschlagEintragen("m_urinet", mitarbeiterVorschlag, "KATEGORIE_A");
+            given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
+                    .get("/api/v1/dokumente/" + mitarbeiterVorschlag)
+                    .then().statusCode(200).body("vorschlag", not(hasKey("steuerVorschlaege")));
+            given().auth().oauth2(tokenA).get("/api/v1/dokumente/" + mitarbeiterVorschlag)
+                    .then().statusCode(200).body("vorschlag.steuerVorschlaege[0].kategorieCode",
+                            equalTo("KATEGORIE_A"));
 
             UUID archivA = dokument(urinet, "urinet", "ARCHIVIERT", "test");
             UUID archivB = dokument(vhf, "vhf-gsk", "ARCHIVIERT", "test");
