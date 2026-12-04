@@ -148,6 +148,17 @@ public class RestoreProbeKommando {
             } else {
                 fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
                         phase, e.getClass().getSimpleName());
+                if (e instanceof RuntimeException) {
+                    for (StackTraceElement ort : e.getStackTrace()) {
+                        if (ort.getClassName().startsWith("ch.urinet.")) {
+                            String klasse = ort.getClassName();
+                            fehler.printf("Restore-Probe Ort: %s.%s:%d%n",
+                                    klasse.substring(klasse.lastIndexOf('.') + 1), ort.getMethodName(),
+                                    ort.getLineNumber());
+                            break;
+                        }
+                    }
+                }
             }
             return 3;
         }
