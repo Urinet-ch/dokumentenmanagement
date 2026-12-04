@@ -78,7 +78,7 @@ public class EingangskorbResource {
         var vermerke = seitenvermerke.laden(treffer.eintraege().stream().map(Dokument::id).toList());
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationen.laden(d.id());
-            return DokumentResource.dtoImEingangskorb(d, json, lesen.warnungen(benutzer, d, werte, regeln),
+            return DokumentResource.dtoImEingangskorb(d, benutzer, json, lesen.warnungen(benutzer, d, werte, regeln),
                     lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
                             d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()));

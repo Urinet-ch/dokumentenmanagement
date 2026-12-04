@@ -22,6 +22,7 @@ import ch.urinet.archiv.dokument.domain.DokumentVertrag;
 import ch.urinet.archiv.dokument.domain.KiSicherheit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -31,6 +32,7 @@ import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.wissen.application.WissenLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -355,7 +357,7 @@ public class DokumentResource {
         Map<String, List<String>> klassifikationswerte = klassifikationen.laden(id);
         List<WissensseitenVerweisDto> wissensseiten = wissenLesen.seitenFuerDokument(benutzer, id).stream()
                 .map(s -> new WissensseitenVerweisDto(s.id(), s.pfad(), s.titel())).toList();
-        return Response.ok(dto(dokument, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
+        return Response.ok(dto(dokument, benutzer, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
                 klassifikationswerte, klassifikationVerwaltung.markierteDokumentKlassifikationen(dokument.art(),
                         klassifikationswerte, dokument.bestaetigt() != null), wissensseiten))
                 .tag(new EntityTag(Integer.toString(dokument.version()))).build();
@@ -402,7 +404,7 @@ public class DokumentResource {
         DokumentLesen.Ansicht ansicht = lesen.ansicht(benutzer, id);
         Dokument dokument = ansicht.dokument();
         Map<String, List<String>> klassifikationswerte = klassifikationen.laden(id);
-        return Response.ok(dto(dokument, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
+        return Response.ok(dto(dokument, benutzer, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
                 klassifikationswerte, klassifikationVerwaltung.markierteDokumentKlassifikationen(dokument.art(),
                         klassifikationswerte, dokument.bestaetigt() != null)))
                 .tag(new EntityTag(Integer.toString(dokument.version()))).build();
@@ -453,7 +455,7 @@ public class DokumentResource {
         DokumentLesen.Ansicht ansicht = lesen.ansicht(benutzer, id);
         Dokument dokument = ansicht.dokument();
         Map<String, List<String>> klassifikationswerte = klassifikationen.laden(id);
-        return Response.accepted(dto(dokument, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
+        return Response.accepted(dto(dokument, benutzer, json, ansicht.warnungen(), lesen.schwelle(), ansicht.fassungen(),
                 klassifikationswerte, klassifikationVerwaltung.markierteDokumentKlassifikationen(dokument.art(),
                         klassifikationswerte, dokument.bestaetigt() != null)))
                 .tag(new EntityTag(Integer.toString(dokument.version()))).build();
@@ -714,35 +716,41 @@ public class DokumentResource {
                 Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow());
     }
 
-    static DokumentDto dto(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+    static DokumentDto dto(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig) {
-        return dto(d, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig, null);
+        return dto(d, benutzer, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig, null);
     }
 
-    private static DokumentDto dto(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+    private static DokumentDto dto(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten) {
-        return dto(d, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig,
+        return dto(d, benutzer, json, warnungen, schwelle, fassungen, klassifikationen, klassifikationenUngueltig,
                 wissensseiten, List.of());
     }
 
-    static DokumentDto dtoImEingangskorb(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+    static DokumentDto dtoImEingangskorb(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                                          Map<String, List<String>> klassifikationen,
                                          List<String> klassifikationenUngueltig,
                                          List<Scanqualitaet.Vermerk> seitenvermerke) {
-        return dto(d, json, warnungen, schwelle, List.of(), klassifikationen, klassifikationenUngueltig,
+        return dto(d, benutzer, json, warnungen, schwelle, List.of(), klassifikationen, klassifikationenUngueltig,
                 null, seitenvermerke);
     }
 
-    private static DokumentDto dto(Dokument d, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
+    private static DokumentDto dto(Dokument d, Benutzer benutzer, ObjectMapper json, List<Warnung> warnungen, BigDecimal schwelle,
                            List<Fassung> fassungen, Map<String, List<String>> klassifikationen,
                            List<String> klassifikationenUngueltig, List<WissensseitenVerweisDto> wissensseiten,
                            List<Scanqualitaet.Vermerk> seitenvermerke) {
         boolean eingangskorb = DokumentStatus.EINGANGSKORB_STATUS.contains(d.status());
         JsonNode vorschlag = eingangskorb ? lesenJson(d, d.kiVorschlag(), "ki_vorschlag", json) : null;
+        JsonNode sicherheit = eingangskorb ? lesenJson(d, d.kiSicherheit(), "ki_sicherheit", json) : null;
+        if (!Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A31).zugaenglich()
+                || !Rechtematrix.ergebnis(benutzer.rolle(), Aktion.A7).zugaenglich()) {
+            vorschlag = SteuerVorschlagFilter.ohneSteuerdaten(vorschlag);
+            sicherheit = SteuerVorschlagFilter.ohneSteuerdaten(sicherheit);
+        }
         List<String> unsicher = eingangskorb
-                ? unsicher(vorschlag, lesenJson(d, d.kiSicherheit(), "ki_sicherheit", json), schwelle)
+                ? unsicher(vorschlag, sicherheit, schwelle)
                 : List.of();
         return new DokumentDto(d.id(), d.art(), d.titel(), d.datum(), d.eingang(), d.quelle(), d.tags(),
                 d.wirksameVertraulichkeit(), d.status().name(), d.bestaetigt(), d.geschaeftsjahr(), d.aufbewahrenBis(),

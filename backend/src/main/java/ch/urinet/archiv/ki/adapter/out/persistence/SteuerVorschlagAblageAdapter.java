@@ -22,7 +22,6 @@ import java.util.UUID;
 /** Bridges validated KI proposals into the append-only, unconfirmed marking repository. */
 @ApplicationScoped
 @Typed(SteuerVorschlagAblage.class)
-@Transactional(Transactional.TxType.MANDATORY)
 public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
 
     private final SteuerkategorienAbfrage kategorienAbfrage;
@@ -57,6 +56,7 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
     public void vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
         if (vorschlaege.isEmpty() || !steuerfunktionAktiv()) {
             return;
