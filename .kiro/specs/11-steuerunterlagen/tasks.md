@@ -21,6 +21,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 ## Welle 32 — Entscheide und Freigabe
 
 - [ ] 32.1 Offene Produktentscheide OD-1 bis OD-7 und OD-9 bis OD-12 klären [Fabian]
+  - Die Fragen und Empfehlungen stehen in der [Entscheidvorlage](entscheidvorlage.md).
   - Privater Mandant, Kantons-/Formularbezug, Startkategorien, Teilbeträge, Treuhänderfreigabe je
     Jahr einschliesslich Dokumenten und Jahresexport, Steuerjahr/MWST-Perioden, alle
     Artefaktgrenzen und Ablagen, KI-Nachlauf, sensible Kategorien, Chat-Ablagen und
