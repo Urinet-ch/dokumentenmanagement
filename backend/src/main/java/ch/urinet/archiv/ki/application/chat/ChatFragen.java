@@ -40,6 +40,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Eine Frage an den Chat (Spec 02, Aufgabe 7.3, Req 3.8, 5.4, 5.5; design.md «Vertrag Welle 7»). Kurze Transaktionen
@@ -77,6 +78,7 @@ public class ChatFragen {
     private final WissenschatZugang wissenschat;
     private final TransactionSynchronizationRegistry transaktionen;
     private final int fragenJeStunde;
+    private final Function<Benutzer, Sichtregel> sichtregeln;
     private final Clock uhr = Clock.systemUTC();
     // je Frage ein Thread; die Zahl begrenzt ChatGrenzen (archiv.chat.gleichzeitig-gesamt)
     private final ExecutorService ausfuehrung = Executors.newThreadPerTaskExecutor(
@@ -86,7 +88,23 @@ public class ChatFragen {
     public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
                       MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
                       TransactionSynchronizationRegistry transaktionen,
-                      @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde) {
+                      @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde,
+                      SichtregelPort sichtregeln) {
+        this(agent, speicher, grenzen, kontext, einstellungen, wissenschat, transaktionen, fragenJeStunde,
+                sichtregeln::fuer);
+    }
+
+    public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
+                      MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
+                      TransactionSynchronizationRegistry transaktionen, int fragenJeStunde) {
+        this(agent, speicher, grenzen, kontext, einstellungen, wissenschat, transaktionen, fragenJeStunde,
+                Sichtregel::fuer);
+    }
+
+    private ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
+                       MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
+                       TransactionSynchronizationRegistry transaktionen, int fragenJeStunde,
+                       Function<Benutzer, Sichtregel> sichtregeln) {
         if (fragenJeStunde < 1) {
             throw new IllegalArgumentException("archiv.chat.fragen-je-stunde muss mindestens 1 sein");
         }
@@ -98,6 +116,7 @@ public class ChatFragen {
         this.wissenschat = wissenschat;
         this.transaktionen = transaktionen;
         this.fragenJeStunde = fragenJeStunde;
+        this.sichtregeln = sichtregeln;
     }
 
     /** Angenommene Frage: Gespräch, Anfrage an den Agenten und belegter Platz (bis {@link #starten} ihn freigibt). */
@@ -178,7 +197,7 @@ public class ChatFragen {
                 .filter(w -> WerkzeugAuswahl.DOKUMENTE_SUCHEN.equals(w.werkzeug()))
                 .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
         speicher.frageSpeichern(id, text, jetzt);
-        ChatAnfrage anfrage = new ChatAnfrage(mandant, benutzer, Sichtregel.fuer(benutzer), ip,
+        ChatAnfrage anfrage = new ChatAnfrage(mandant, benutzer, sichtregeln.apply(benutzer), ip,
                 einstellungen.lesen(mandant).name(), text, verlauf, geseheneDokumente, nummerierteTreffer, modus);
         return new Annahme(id, anfrage, platz);
     }

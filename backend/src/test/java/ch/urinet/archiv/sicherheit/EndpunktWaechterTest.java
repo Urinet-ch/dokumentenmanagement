@@ -99,7 +99,7 @@ class EndpunktWaechterTest {
     // {id} mit optionalem Regex, der selbst Klammern enthalten darf, z. B. {id:[0-9a-f-]{36}}
     private static final String ID = "\\{\\s*id\\s*(:([^{}]|\\{[^{}]*})*)?}";
     private static final Pattern DOKUMENT_ID = Pattern.compile(ID);
-    private static final Pattern HERUNTERLADEN = Pattern.compile(".*" + ID + "/datei/?$");
+    private static final Pattern HERUNTERLADEN = Pattern.compile(".*" + ID + "/datei(?:/strom)?/?$");
     private static final java.nio.file.Path OPENAPI = java.nio.file.Path.of("../frontend/openapi/openapi.json");
     private static final java.nio.file.Path MATRIX = java.nio.file.Path.of("src/test/resources/rechtematrix.json");
     private static final List<String> HTTP_NAMEN = List.of("get", "post", "put", "patch", "delete", "head", "options");
@@ -484,7 +484,8 @@ class EndpunktWaechterTest {
             case A7 -> ProtokollAktion.BESTAETIGEN;
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;
-            case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26, A27, A28, A29 ->
+            case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26, A27, A28, A29,
+                    A30, A31, A32, A33, A34, A35, A36, A37 ->
                     null;
         });
     }

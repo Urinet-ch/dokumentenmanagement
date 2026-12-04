@@ -8,6 +8,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.sicherheit.application.SichtregelAnwendung;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -18,6 +19,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -30,23 +32,31 @@ public class SteuerSichtpruefung {
     private final JahresfreigabeRepository freigaben;
     private final DokumentRepository dokumente;
     private final Supplier<SteuerkategorienAbfrage> kategorien;
+    private final Function<Benutzer, Sichtregel> sichtregeln;
 
     @Inject
     public SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
-                             Instance<SteuerkategorienAbfrage> kategorien) {
-        this(freigaben, dokumente, kategorien::get);
+                             Instance<SteuerkategorienAbfrage> kategorien, SichtregelAnwendung sichtregeln) {
+        this(freigaben, dokumente, kategorien::get, sichtregeln::fuer);
+    }
+
+    public SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
+                              Instance<SteuerkategorienAbfrage> kategorien) {
+        this(freigaben, dokumente, kategorien::get, Sichtregel::fuer);
     }
 
     SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
                       SteuerkategorienAbfrage kategorien) {
-        this(freigaben, dokumente, () -> kategorien);
+        this(freigaben, dokumente, () -> kategorien, Sichtregel::fuer);
     }
 
     private SteuerSichtpruefung(JahresfreigabeRepository freigaben, DokumentRepository dokumente,
-                              Supplier<SteuerkategorienAbfrage> kategorien) {
+                              Supplier<SteuerkategorienAbfrage> kategorien,
+                              Function<Benutzer, Sichtregel> sichtregeln) {
         this.freigaben = Objects.requireNonNull(freigaben, "freigaben");
         this.dokumente = Objects.requireNonNull(dokumente, "dokumente");
         this.kategorien = Objects.requireNonNull(kategorien, "kategorien");
+        this.sichtregeln = Objects.requireNonNull(sichtregeln, "sichtregeln");
     }
 
     /** Rechteprüfung vor jedem Lesen/Aggregieren; nur A32–A35 sind für Treuhänder freigabefähig. */
@@ -72,8 +82,11 @@ public class SteuerSichtpruefung {
         if (kategorieCode == null || kategorieCode.isBlank() || dokumentId == null) {
             return false;
         }
-        Dokument dokument = dokumente.finden(dokumentId, Sichtregel.fuer(benutzer)).orElse(null);
-        if (dokument == null || !dokument.bestaetigtesDokument()) {
+        Sichtregel regel = sichtregeln.apply(benutzer);
+        Dokument dokument = dokumente.finden(dokumentId, regel).orElse(null);
+        if (dokument == null || !dokument.bestaetigtesDokument()
+                || regel.jahresfreigabeErforderlich()
+                && (dokument.datum() == null || dokument.datum().getYear() != jahr)) {
             return false;
         }
         SteuerkategorienAbfrage.Kategorie kategorie = kategorien.get().finden(kategorieCode)

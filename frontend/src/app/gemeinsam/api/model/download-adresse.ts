@@ -10,13 +10,17 @@
 
 
 /**
- * Vorsignierte URL für genau eine Versions-ID (Req 14.6)
+ * Vorsignierte oder authentifiziert abzurufende Adresse einer gespeicherten Dateiversion
  */
 export interface DownloadAdresse { 
     /**
      * nur für GET, bis gueltigBis ein Zugangsschlüssel
      */
     url: string;
-    gueltigBis: string;
+    gueltigBis: string | null;
+    /**
+     * Die Datei muss über den authentifizierten Archiv-Endpunkt geladen werden.
+     */
+    proxy: boolean;
 }
 

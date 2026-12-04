@@ -123,6 +123,7 @@ class MandantenIsolationOpenApiTest {
                 "PATCH /api/v1/dokumente/{id}",
                 "POST /api/v1/dokumente/{id}/bestaetigen",
                 "GET /api/v1/dokumente/{id}/datei",
+                "GET /api/v1/dokumente/{id}/datei/strom",
                 "POST /api/v1/dokumente/{id}/verwerfen",
                 "GET /api/v1/dokumente/{id}/vorschau",
                 "POST /api/v1/dokumente/{id}/wiederholen",

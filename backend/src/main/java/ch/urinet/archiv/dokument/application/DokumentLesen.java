@@ -11,9 +11,11 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
+import ch.urinet.archiv.sicherheit.application.SichtregelAnwendung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -24,6 +26,7 @@ import java.util.Map;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Dokument und Eingangskorb lesen (A2–A5, Req 2.3, 2.21, 2.24). Ein unsichtbares oder fremdes Dokument gilt als nicht
@@ -44,12 +47,30 @@ public class DokumentLesen {
     private final DokumentartVerwaltung arten;
     private final DokumentKlassifikationenPort klassifikationen;
     private final RegelPruefung regelPruefung;
+    private final Function<Benutzer, Sichtregel> sichtregeln;
 
+    @Inject
     public DokumentLesen(DokumentRepository repository, DokumentStatusPort status, MandantAufloesung aufloesung,
                          MandantEinstellungen einstellungen, AblagePort ablage,
                          @ConfigProperty(name = "archiv.ki.schwelle") BigDecimal schwelle,
                          DokumentartVerwaltung arten, DokumentKlassifikationenPort klassifikationen,
+                         RegelPruefung regelPruefung, SichtregelAnwendung sichtregeln) {
+        this(repository, status, aufloesung, einstellungen, ablage, schwelle, arten, klassifikationen, regelPruefung,
+                sichtregeln::fuer);
+    }
+
+    public DokumentLesen(DokumentRepository repository, DokumentStatusPort status, MandantAufloesung aufloesung,
+                         MandantEinstellungen einstellungen, AblagePort ablage, BigDecimal schwelle,
+                         DokumentartVerwaltung arten, DokumentKlassifikationenPort klassifikationen,
                          RegelPruefung regelPruefung) {
+        this(repository, status, aufloesung, einstellungen, ablage, schwelle, arten, klassifikationen, regelPruefung,
+                Sichtregel::fuer);
+    }
+
+    private DokumentLesen(DokumentRepository repository, DokumentStatusPort status, MandantAufloesung aufloesung,
+                          MandantEinstellungen einstellungen, AblagePort ablage, BigDecimal schwelle,
+                          DokumentartVerwaltung arten, DokumentKlassifikationenPort klassifikationen,
+                          RegelPruefung regelPruefung, Function<Benutzer, Sichtregel> sichtregeln) {
         this.repository = repository;
         this.status = status;
         this.aufloesung = aufloesung;
@@ -59,6 +80,7 @@ public class DokumentLesen {
         this.arten = arten;
         this.klassifikationen = klassifikationen;
         this.regelPruefung = regelPruefung;
+        this.sichtregeln = sichtregeln;
     }
 
     /** Sicherheit, unter der ein Feld des KI-Vorschlags «bitte prüfen» zeigt (Req 7.6). */
@@ -72,7 +94,7 @@ public class DokumentLesen {
     }
 
     public Optional<Dokument> sichtbar(Benutzer benutzer, UUID id) {
-        return repository.finden(id, Sichtregel.fuer(benutzer));
+        return repository.finden(id, sichtregeln.apply(benutzer));
     }
 
     /**
@@ -117,7 +139,7 @@ public class DokumentLesen {
         if (seite < 0 || groesse < 1 || groesse > GROESSE_MAX) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        return repository.eingangskorb(Sichtregel.fuer(benutzer), seite, groesse);
+        return repository.eingangskorb(sichtregeln.apply(benutzer), seite, groesse);
     }
 
     /**
@@ -165,7 +187,7 @@ public class DokumentLesen {
         if (vorhanden.isEmpty()) {
             return List.copyOf(warnungen);
         }
-        UUID sichtbar = repository.sichtbar(vorhanden.get(), Sichtregel.fuer(benutzer)) ? vorhanden.get() : null;
+        UUID sichtbar = repository.sichtbar(vorhanden.get(), sichtregeln.apply(benutzer)) ? vorhanden.get() : null;
         warnungen.add(new Warnung(Warnung.BELEGNUMMER_BEKANNT, sichtbar));
         return List.copyOf(warnungen);
     }

@@ -232,7 +232,7 @@ abstract class MandantenIsolationIT {
                         .then().statusCode(200).extract().header("ETag");
                 given().auth().oauth2(token).get("/api/v1/dokumente/" + fall.eigeneId())
                         .then().statusCode(200);
-                for (String suffix : List.of("", "/datei", "/vorschau")) {
+                for (String suffix : List.of("", "/datei", "/datei/strom", "/vorschau")) {
                     dokumentIsolationPruefen(token, fall.fremdeId(), suffix, "GET", null, null);
                 }
                 dokumentIsolationPruefen(token, fall.fremdeId(), "", "PATCH",

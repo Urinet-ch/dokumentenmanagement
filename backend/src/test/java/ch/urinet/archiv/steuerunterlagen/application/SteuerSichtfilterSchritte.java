@@ -216,6 +216,11 @@ public class SteuerSichtfilterSchritte {
         assertThat(status).isEqualTo(erwartet);
     }
 
+    @Dann("ist die Steueranfrage mit HTTP {int} beantwortet")
+    public void steuerantwort(int erwartet) {
+        assertThat(status).isEqualTo(erwartet);
+    }
+
     @Dann("ist nur das Jahr {int} erlaubt")
     public void nurJahrErlaubt(int jahr) {
         assertThat(jahr).isEqualTo(2025);

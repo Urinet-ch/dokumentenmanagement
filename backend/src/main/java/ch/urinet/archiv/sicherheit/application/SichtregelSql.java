@@ -15,9 +15,14 @@ import java.util.regex.Pattern;
 public final class SichtregelSql {
 
     /** Spaltennamen je Sprache: HQL-Attribute der Entität oder SQL-Spalten mit Alias; feste Bezeichner. */
-    public record Spalten(String bestaetigt, String erstelltVon, String vertraulichkeit, String personBenutzer) {
+    public record Spalten(String bestaetigt, String erstelltVon, String vertraulichkeit, String personBenutzer,
+                          String datum) {
+        public Spalten(String bestaetigt, String erstelltVon, String vertraulichkeit, String personBenutzer) {
+            this(bestaetigt, erstelltVon, vertraulichkeit, personBenutzer, "datum");
+        }
+
         public Spalten {
-            for (String spalte : List.of(bestaetigt, erstelltVon, vertraulichkeit, personBenutzer)) {
+            for (String spalte : List.of(bestaetigt, erstelltVon, vertraulichkeit, personBenutzer, datum)) {
                 if (!SPALTE.matcher(spalte).matches()) {
                     throw new IllegalArgumentException("Ungültige Spalte");
                 }
@@ -30,7 +35,7 @@ public final class SichtregelSql {
                 throw new IllegalArgumentException("Ungültiger Alias");
             }
             return new Spalten(alias + ".bestaetigt", alias + ".erstellt_von", alias + ".vertraulichkeit",
-                    alias + ".person_benutzer");
+                    alias + ".person_benutzer", alias + ".datum");
         }
     }
 
@@ -91,6 +96,15 @@ public final class SichtregelSql {
         }
         String bestaetigteStufen = stufen.isEmpty() ? "1 = 0"
                 : "(" + bestaetigt + " is not null and (" + String.join(" or ", stufen) + "))";
-        return new Ausdruck("(" + unbestaetigt + " or " + bestaetigteStufen + ")", parameter);
+        String sicht = "(" + unbestaetigt + " or " + bestaetigteStufen + ")";
+        if (!regel.jahresfreigabeErforderlich()) {
+            return new Ausdruck(sicht, parameter);
+        }
+        if (regel.freigegebeneJahre().isEmpty()) {
+            return new Ausdruck("(" + sicht + " and 1 = 0)", parameter);
+        }
+        parameter.put("freigegebeneJahre", regel.freigegebeneJahre());
+        return new Ausdruck("(" + sicht + " and " + spalten.datum() + " is not null and extract(year from "
+                + spalten.datum() + ") in (:freigegebeneJahre))", parameter);
     }
 }

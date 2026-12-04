@@ -30,6 +30,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDate;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -65,7 +66,9 @@ public class DownloadSchritte {
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private final Map<String, String> pdfaSchluessel = new HashMap<>();
     private final Map<String, Long> protokollStand = new HashMap<>();
+    private final Map<String, Boolean> privatmandanten = new HashMap<>();
     private Response antwort;
+    private String geschuetzteAdresse;
 
     @After
     public void aufraeumen() throws SQLException {
@@ -79,6 +82,47 @@ public class DownloadSchritte {
         }
         dokumente.clear();
         pdfaSchluessel.clear();
+        for (Map.Entry<String, Boolean> eintrag : privatmandanten.entrySet()) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement befehl = verbindung.prepareStatement(
+                         "update public.mandant set privatmandant = ? where code = ?")) {
+                befehl.setBoolean(1, eintrag.getValue());
+                befehl.setString(2, eintrag.getKey());
+                befehl.executeUpdate();
+            }
+        }
+        privatmandanten.clear();
+        geschuetzteAdresse = null;
+    }
+
+    @Angenommen("der Mandant «{word}» ist ein Privatmandant")
+    public void privatmandant(String mandant) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select privatmandant from public.mandant where code = ?");
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update public.mandant set privatmandant = true where code = ?")) {
+            abfrage.setString(1, mandant);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).as("Mandant " + mandant).isTrue();
+                privatmandanten.putIfAbsent(mandant, zeile.getBoolean(1));
+            }
+            aendern.setString(1, mandant);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("das Download-Dokument «{word}» hat das bestätigte Belegdatum «{word}»")
+    public void belegdatum(String name, String datum) throws SQLException {
+        Ort ort = dokumente.get(name);
+        assertThat(ort).as("Dokument " + name).isNotNull();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(
+                     "update " + new MandantCode(ort.mandant()).schema() + ".dokument set datum = ? where id = ?")) {
+            befehl.setObject(1, LocalDate.parse(datum));
+            befehl.setObject(2, ort.id());
+            assertThat(befehl.executeUpdate()).isEqualTo(1);
+        }
     }
 
     @Angenommen("im Mandanten «{word}» liegen diese Dokumente mit Dateien:")
@@ -146,6 +190,34 @@ public class DownloadSchritte {
     public void alsJson(String benutzer, String name) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).redirects().follow(false)
                 .accept("application/json").when().get("/api/v1/dokumente/" + dokumente.get(name).id() + "/datei");
+    }
+
+    @Dann("liefert das Archiv eine widerrufbare geschützte Adresse")
+    public void geschuetzteAdresse() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.header("Cache-Control")).contains("no-store");
+        assertThat(antwort.jsonPath().getBoolean("proxy")).isTrue();
+        geschuetzteAdresse = antwort.jsonPath().getString("url");
+        assertThat(geschuetzteAdresse).startsWith("/api/v1/dokumente/");
+    }
+
+    @Wenn("«{word}» die geschützte Datei-Adresse abruft")
+    public void geschuetzteAdresseAbrufen(String benutzer) {
+        assertThat(geschuetzteAdresse).isNotNull();
+        URI uri = URI.create(geschuetzteAdresse);
+        String pfad = uri.getRawPath() + (uri.getRawQuery() == null ? "" : "?" + uri.getRawQuery());
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(pfad);
+    }
+
+    @Dann("liefert der geschützte Abruf HTTP {int} mit Inhalt «{}»")
+    public void geschuetzterInhalt(int status, String erwartet) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(status);
+        if (status == 200) {
+            assertThat(antwort.asString()).isEqualTo(erwartet);
+        } else {
+            assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo("NICHT_GEFUNDEN");
+            assertThat(antwort.asString()).doesNotContain("PDF/A D_NORMAL");
+        }
     }
 
     @Wenn("«{word}» die Datei von «{word}» mit Accept «{}» öffnet")

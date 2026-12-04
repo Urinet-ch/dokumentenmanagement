@@ -652,7 +652,7 @@ export class DokumenteService extends BaseService {
      * Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.
      * @endpoint get /api/v1/dokumente/{id}/datei
      * @param id 
-     * @param ansicht 
+     * @param ansicht
      * @param nr Nummer der Datei (nur original und arbeitsfassung)
      * @param variante 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -731,6 +731,91 @@ export class DokumenteService extends BaseService {
                 context: localVarHttpContext,
                 params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Datei eines Dokuments geschützt laden
+     * Liefert den Dateiinhalt direkt und prüft die Sichtbarkeit bei jedem Abruf erneut.
+     * @endpoint get /api/v1/dokumente/{id}/datei/strom
+     * @param id
+     * @param variante
+     * @param nr
+     * @param ansicht
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdDateiStromGet.');
+        }
+        if (variante === null || variante === undefined) {
+            throw new Error('Required parameter variante was null or undefined when calling apiV1DokumenteIdDateiStromGet.');
+        }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'variante',
+            <any>variante,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'nr',
+            <any>nr,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'ansicht',
+            <any>ansicht,
+            QueryParamStyle.Form,
+            true,
+        );
+
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/octet-stream'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/datei/strom`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
+                responseType: "blob",
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,
                 observe: observe,

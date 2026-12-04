@@ -117,6 +117,14 @@ components:
       - A27
       - A28
       - A29
+      - A30
+      - A31
+      - A32
+      - A33
+      - A34
+      - A35
+      - A36
+      - A37
     Ansicht:
       type: object
       properties:
@@ -1675,18 +1683,25 @@ components:
           maxLength: 1000
           description: Änderungsgrund für das Zugriffsprotokoll
     DownloadAdresse:
-      description: Vorsignierte URL für genau eine Versions-ID (Req 14.6)
+      description: Vorsignierte URL oder widerrufbar geschützte Stream-Adresse
       type: object
       required:
       - url
-      - gueltigBis
+      - proxy
       properties:
         url:
           type: string
-          description: "nur für GET, bis gueltigBis ein Zugangsschlüssel"
+          description: Adresse für GET; bei proxy wird die Berechtigung erneut geprüft
         gueltigBis:
-          type: string
-          $ref: "#/components/schemas/Instant"
+          description: Ablaufzeitpunkt einer vorsignierten URL; leer bei proxy
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/Instant"
+          - type: "null"
+        proxy:
+          type: boolean
     DubletteAktion:
       type: string
       enum:
@@ -6710,6 +6725,51 @@ paths:
           headers:
             Location:
               description: "vorsignierte URL, nur für GET"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/dokumente/{id}/datei/strom:
+    get:
+      summary: Dokumentdatei widerrufbar streamen
+      description: Prüft die Dokumentensicht bei jedem Abruf und streamt genau die
+        gespeicherte Version. Für Treuhänder im Privatmandanten.
+      tags:
+      - Dokumente
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: ansicht
+        in: query
+        schema:
+          type: string
+      - name: nr
+        in: query
+        schema:
+          type: string
+      - name: variante
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Dateiinhalt
+          content:
+            application/octet-stream:
+              schema:
+                format: binary
+                type: string
+        "404":
+          description: Dokument oder Datei nicht sichtbar
         "401":
           description: Not Authorized
         "403":

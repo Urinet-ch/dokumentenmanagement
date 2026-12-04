@@ -29,7 +29,8 @@ import java.util.Set;
  *                                  Aufgabe 11.2) der feste Filter dazu ({@link Webseite}); nie beides
  */
 public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern,
-                         Personal personal, boolean eingangskorbNurErfasste, Webseite webseite) {
+                         Personal personal, boolean eingangskorbNurErfasste, Webseite webseite,
+                         boolean jahresfreigabeErforderlich, Set<Integer> freigegebeneJahre) {
 
     /** Kennung des «Benutzers» der Webseiten-Schnittstelle in dieser Regel (nie ein Wert aus der Anfrage). */
     public static final String WEBSEITE = "webseite";
@@ -57,7 +58,12 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
     /** Regel für die App (ohne festen Filter der Webseiten-Schnittstelle). */
     public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
                       boolean eingangskorbNurErfasste) {
-        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, null);
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, null, false, Set.of());
+    }
+
+    public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
+                      boolean eingangskorbNurErfasste, Webseite webseite) {
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, webseite, false, Set.of());
     }
 
     /**
@@ -92,6 +98,7 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
         Objects.requireNonNull(benutzer, "benutzer");
         Objects.requireNonNull(unbestaetigt, "unbestaetigt");
         Objects.requireNonNull(personal, "personal");
+        freigegebeneJahre = Set.copyOf(Objects.requireNonNull(freigegebeneJahre, "freigegebeneJahre"));
     }
 
     public static Sichtregel fuer(Benutzer benutzer) {
@@ -110,6 +117,13 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
 
     /** Sieht der Benutzer jedes Dokument des Mandanten? Dann braucht die Abfrage kein Prädikat. */
     public boolean uneingeschraenkt() {
-        return webseite == null && unbestaetigt == Unbestaetigt.ALLE && normal && intern && personal == Personal.ALLE;
+        return webseite == null && !jahresfreigabeErforderlich && unbestaetigt == Unbestaetigt.ALLE
+                && normal && intern && personal == Personal.ALLE;
+    }
+
+    /** Engt die Dokumentensicht zusätzlich auf ausdrücklich freigegebene Jahre ein. */
+    public Sichtregel mitJahresfreigaben(Set<Integer> jahre) {
+        return new Sichtregel(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste,
+                webseite, true, jahre);
     }
 }

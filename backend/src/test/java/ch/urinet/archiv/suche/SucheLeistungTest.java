@@ -279,7 +279,8 @@ class SucheLeistungTest {
     }
 
     private Suchergebnis suchen(ExecutorService worker, Benutzer benutzer, Suchanfrage anfrage) throws Exception {
-        return worker.submit(() -> kontext.mit(new MandantCode(MANDANT), () -> suche.suchen(benutzer, anfrage)))
+        return worker.submit(() -> kontext.mit(new MandantCode(MANDANT),
+                () -> suche.suchen(benutzer, kontext.aktuell().orElseThrow(), anfrage)))
                 .get(30, TimeUnit.SECONDS);
     }
 

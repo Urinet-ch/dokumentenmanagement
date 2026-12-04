@@ -32,6 +32,9 @@ public class MandantEintrag extends PanacheEntityBase {
     @Column(name = "geschaeftsjahr_ende", nullable = false, columnDefinition = "bpchar(5)")
     public String geschaeftsjahrEnde;
 
+    @Column(name = "privatmandant", nullable = false)
+    public boolean privatmandant;
+
     @JdbcTypeCode(SqlTypes.ARRAY)
     @Column(name = "verwaltung_rollen", nullable = false, columnDefinition = "text[]")
     public String[] verwaltungRollen;

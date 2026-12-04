@@ -57,6 +57,13 @@ public class MandantProvisionierungTestadapter extends MandantProvisionierung {
         return aufFrischemThread(() -> super.anlegen(code, name, geschaeftsjahresende, rollen));
     }
 
+    @Override
+    public Mandant anlegen(String code, String name, String geschaeftsjahresende,
+                           Optional<MandantVerwaltungsrollen> rollen, boolean privatmandant) {
+        return aufFrischemThread(() ->
+                super.anlegen(code, name, geschaeftsjahresende, rollen, privatmandant));
+    }
+
     /** Führt {@code aufgabe} auf einem frischen Plattform-Thread aus und gibt Fehler unverändert weiter. */
     public static <T> T aufFrischemThread(Callable<T> aufgabe) {
         FutureTask<T> lauf = new FutureTask<>(aufgabe);

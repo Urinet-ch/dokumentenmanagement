@@ -35,7 +35,7 @@ import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
-import { DokumentPort, Variante } from './dokument-port';
+import { Ansicht, DokumentPort, Variante } from './dokument-port';
 import { MetadatenFormular } from './metadaten-formular';
 import {
   DokumentKlassifikationenService,
@@ -57,10 +57,12 @@ const AENDERBAR = new Set(['EINGANGSKORB', 'FEHLER', 'ARCHIVIERT']);
 const BREIT = '(min-width: 960px)';
 
 /** Nur http(s) darf als vorsignierter Link verwendet werden; so werden etwa javascript:-Adressen ausgeschlossen. */
-export function sichereAdresse(url: string | null | undefined): string | null {
+export function sichereAdresse(url: string | null | undefined, proxy = false): string | null {
   try {
     const adresse = new URL(url ?? '');
-    return adresse.protocol === 'https:' || adresse.protocol === 'http:' ? adresse.href : null;
+    return adresse.protocol === 'https:' || adresse.protocol === 'http:' || (proxy && adresse.protocol === 'blob:')
+      ? adresse.href
+      : null;
   } catch {
     return null;
   }
@@ -121,7 +123,7 @@ export class DokumentAnsicht {
   protected readonly dokument = signal<Dokument | null>(null);
   protected readonly vorschau = signal<Vorschau>('laedt');
   private readonly pdfa = signal<DownloadAdresse | null>(null);
-  protected readonly pdfaUrl = computed(() => this.adresseMitSeite(this.pdfa()?.url));
+  protected readonly pdfaUrl = computed(() => this.adresseMitSeite(this.pdfa()?.url, this.pdfa()?.proxy));
   protected readonly dateiFehler = signal(false);
   /**
    * Zuletzt per Klick geholte Adresse: `window.open` läuft erst nach der Antwort und damit ausserhalb der Klick-Geste;
@@ -130,7 +132,10 @@ export class DokumentAnsicht {
   private readonly pdfaLaedt = signal(false);
   protected readonly pdfaHinweis = signal(false);
   private readonly geholt = signal<{ adresse: DownloadAdresse; variante: Variante } | null>(null);
-  protected readonly geholtUrl = computed(() => sichereAdresse(this.geholt()?.adresse.url));
+  protected readonly geholtUrl = computed(() =>
+    sichereAdresse(this.geholt()?.adresse.url, this.geholt()?.adresse.proxy),
+  );
+  private readonly dateiUrls = new Set<string>();
 
   protected readonly arten = signal<readonly Dokumentart[]>([]);
   protected readonly artName = computed(() => {
@@ -322,6 +327,7 @@ export class DokumentAnsicht {
       this.bildAbo.unsubscribe();
       medien?.removeEventListener?.('change', wechsel);
       this.bildFreigeben();
+      this.dateiUrls.forEach((url) => URL.revokeObjectURL(url));
     });
     effect(() => {
       const id = this.id();
@@ -530,13 +536,16 @@ export class DokumentAnsicht {
 
   private vorschauLaden(id: string): void {
     this.abos.add(
-      this.port.adresse(id, 'pdfa', 'vorschau').subscribe({
+      this.port
+        .adresse(id, 'pdfa', 'vorschau')
+        .pipe(switchMap((adresse) => this.adresseDatei(id, 'pdfa', 'vorschau', adresse)))
+        .subscribe({
         next: (adresse) => {
           this.pdfa.set(adresse);
-          this.vorschau.set(sichereAdresse(adresse.url) ? 'ok' : 'fehler');
+          this.vorschau.set(sichereAdresse(adresse.url, adresse.proxy) ? 'ok' : 'fehler');
         },
         error: (fehler: unknown) => this.vorschau.set(status(fehler) === 404 ? 'fehlt' : 'fehler'),
-      }),
+        }),
     );
   }
 
@@ -582,10 +591,13 @@ export class DokumentAnsicht {
     fenster.opener = null;
     this.pdfaLaedt.set(true);
     this.abos.add(
-      this.port.adresse(this.id(), 'pdfa', 'vorschau').subscribe({
+      this.port
+        .adresse(this.id(), 'pdfa', 'vorschau')
+        .pipe(switchMap((adresse) => this.adresseDatei(this.id(), 'pdfa', 'vorschau', adresse)))
+        .subscribe({
         next: (adresse) => {
           this.pdfaLaedt.set(false);
-          const url = this.adresseMitSeite(adresse.url);
+          const url = this.adresseMitSeite(adresse.url, adresse.proxy);
           if (!url) {
             fenster.close();
             this.dateiFehler.set(true);
@@ -599,7 +611,7 @@ export class DokumentAnsicht {
           fenster.close();
           this.dateiFehler.set(true);
         },
-      }),
+        }),
     );
   }
 
@@ -607,9 +619,12 @@ export class DokumentAnsicht {
     this.dateiFehler.set(false);
     this.geholt.set(null);
     this.abos.add(
-      this.port.adresse(this.id(), variante, 'download').subscribe({
+      this.port
+        .adresse(this.id(), variante, 'download')
+        .pipe(switchMap((adresse) => this.adresseDatei(this.id(), variante, 'download', adresse)))
+        .subscribe({
         next: (adresse) => {
-          const url = sichereAdresse(adresse.url);
+          const url = sichereAdresse(adresse.url, adresse.proxy);
           if (!url) {
             this.dateiFehler.set(true);
             return;
@@ -618,22 +633,39 @@ export class DokumentAnsicht {
           window.open(url, '_blank', 'noopener,noreferrer');
         },
         error: () => this.dateiFehler.set(true),
-      }),
+        }),
     );
   }
 
-  private adresseMitSeite(adresse: string | null | undefined): string | null {
-    const sicher = sichereAdresse(adresse);
+  private adresseMitSeite(adresse: string | null | undefined, proxy = false): string | null {
+    const sicher = sichereAdresse(adresse, proxy);
     const seite = this.gewuenschteSeite();
     if (!sicher || !seite) return sicher;
     const url = new URL(sicher);
     url.hash = `page=${seite}`;
     return url.href;
   }
+
+  private adresseDatei(
+    id: string,
+    variante: Variante,
+    ansicht: Ansicht,
+    adresse: DownloadAdresse,
+  ): Observable<DownloadAdresse> {
+    if (!adresse.proxy) return of(adresse);
+    return this.port.datei(id, variante, ansicht).pipe(
+      map((blob) => {
+        const url = URL.createObjectURL(blob);
+        this.dateiUrls.add(url);
+        return { ...adresse, url, gueltigBis: new Date(Date.now() + 60 * 60_000).toISOString() };
+      }),
+    );
+  }
 }
 
 function gueltig(adresse: DownloadAdresse): boolean {
-  const bis = Date.parse(adresse.gueltigBis);
+  if (adresse.proxy) return true;
+  const bis = Date.parse(adresse.gueltigBis ?? '');
   return Number.isFinite(bis) && bis - Date.now() > RESERVE_MS;
 }
 
