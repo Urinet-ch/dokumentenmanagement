@@ -169,6 +169,16 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(sichtbar(chat, 'treuhaender')).toBe(true);
   });
 
+  it('beschreibt den vorhandenen Kategorieneditor und kennzeichnet ausstehende Steuerbedienwege', () => {
+    const text = lesen('public/anleitung/verwaltung-steuer.md');
+    expect(text).toContain('«Steuerfunktion für diesen Mandanten aktivieren»');
+    expect(text).toContain('«Steuerkonfiguration speichern»');
+    expect(text).toContain('separaten Privatmandanten');
+    expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
+    expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
+    expect(text).toContain('Ein Bedienweg für den Export ist noch nicht freigegeben');
+  });
+
   it('zeigt die Markierung einer Wissensquelle nur Rollen mit diesem Recht', () => {
     const text = (rolle: Rolle) =>
       sichtbareAbschnitte(HILFE_KATALOG, rolle)

@@ -1,4 +1,4 @@
-Dieser Abschnitt ist ein Entwurf für den Steuerbereich. Die beschriebenen Bedienwege sind erst gültig, wenn die abhängigen Oberflächen freigegeben sind.
+Dieser Abschnitt ist teilweise ein Entwurf. Die Steuerkategorien können bereits in den Einstellungen gepflegt werden; die übrigen Bedienwege gelten erst, wenn die jeweiligen Oberflächen freigegeben sind.
 
 ## Textentwurf für die Einführung
 
@@ -10,13 +10,11 @@ Dieser Abschnitt ist ein Entwurf für den Steuerbereich. Die beschriebenen Bedie
 
 ## Steuerfunktion und Kategorien
 
-Der Inhaber schaltet die Steuerfunktion je Mandant ein. Das ist nur möglich, wenn ein Katalog mit mindestens einer aktiven Kategorie freigegeben ist.
+Öffnen Sie als Inhaber «Verwaltung», «Einstellungen» und den Reiter «Steuerkategorien». Dort können Sie «Steuerfunktion für diesen Mandanten aktivieren» einschalten und «Steuerkonfiguration speichern» wählen. Dafür muss mindestens eine freigegebene Kategorie aktiv sein.
 
-[Platzhalter: Bildschirmbezug für den Steuerschalter ergänzen, wenn die Einstellungsseite umgesetzt ist.]
+Der Startkatalog ist ein bearbeitbarer Ausgangspunkt. Prüfen Sie die Kategorien und passen Sie sie für den Mandanten an. Kategorien werden nicht automatisch einem Kanton, Formular oder einer Formularziffer zugeordnet. Der private Startkatalog ist für einen separaten Privatmandanten vorgesehen; private Kategorien sind im Firmenmandanten nicht zulässig.
 
-Der Startkatalog ist ein bearbeitbarer Ausgangspunkt. Prüfen Sie die Kategorien und passen Sie sie für den Mandanten an. Kategorien werden nicht automatisch einem Kanton, Formular oder einer Formularziffer zugeordnet.
-
-[Platzhalter: Bildschirmbezug für die Pflege und Freigabe der Steuerkategorien ergänzen, wenn die Verwaltungsseite umgesetzt ist.]
+Im Reiter «Steuerkategorien» ändern Sie Name, Beschreibung, Bereich, Mindest-Vertraulichkeit, Status und Reihenfolge oder fügen eine Kategorie hinzu. Besonders schützenswerte Kategorien bleiben bis zur Umsetzung der Schutzregeln gesperrt. Speichern erstellt eine neue Konfigurationsversion. Bei einem Versionskonflikt laden Sie den aktuellen Stand erneut, prüfen Ihre Eingaben und speichern nochmals. Weitere Angaben finden Sie unter «Steuerkategorien» in der Anleitung.
 
 ## Belege markieren und bestätigen
 
@@ -36,11 +34,13 @@ Ordnen Sie jede Markierung einem Jahr zu. Im Privatmandanten gilt das Kalenderja
 
 ## Übersicht und Exporte
 
-Die Übersicht zeigt bestätigte Markierungen nach Jahr und Kategorie, mit Datum, Partner, angesetztem Betrag, Währung und Quelldokument. Summen werden aus diesen Markierungen berechnet.
+Nach Freigabe der Steuerübersicht wählen Sie dort ein Steuerjahr und «Anzeigen». Die Übersicht zeigt bestätigte Markierungen archivierter Dokumente nach Kategorie und Währung, mit Datum, Partner, Betrag und Quelldokument. Jahres- und Kategoriesummen werden aus diesen Markierungen berechnet. Mit «Dokument öffnen» gelangen Sie zum Beleg.
 
-CSV und XLSX werden direkt aus der Übersicht ausgegeben. Die Exporte enthalten dieselben sichtbaren, bestätigten Markierungen wie die Übersicht.
+Sie können bis zu 100 Markierungen auswählen, ein neues Jahr oder einen Kategoriecode sowie eine Begründung eingeben und «Auswahl ändern» wählen. Die geänderten Markierungen müssen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
-[Platzhalter: Bildschirmbezüge für die Steuerübersicht sowie CSV- und XLSX-Export ergänzen, wenn diese Seiten umgesetzt sind.]
+CSV- und XLSX-Exporte enthalten dieselben sichtbaren, bestätigten Markierungen wie die Übersicht. Ein Bedienweg für den Export ist noch nicht freigegeben.
+
+[Platzhalter: Bildschirmbezug für CSV- und XLSX-Export ergänzen, wenn die Bedienfläche umgesetzt ist.]
 
 ## PDF-Mappe
 
