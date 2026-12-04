@@ -8257,6 +8257,9 @@
           "428" : {
             "description" : "VERSION_FEHLT"
           },
+          "422" : {
+            "description" : "Pflichtfeld oder Kategorie ungültig"
+          },
           "401" : {
             "description" : "Not Authorized"
           },
@@ -8365,6 +8368,9 @@
               }
             }
           },
+          "400" : {
+            "description" : "Anfrage ungültig"
+          },
           "404" : {
             "description" : "Markierung nicht gefunden"
           },
@@ -8376,6 +8382,9 @@
           },
           "428" : {
             "description" : "VERSION_FEHLT"
+          },
+          "422" : {
+            "description" : "Kategorie oder Korrekturbegründung ungültig"
           },
           "401" : {
             "description" : "Not Authorized"

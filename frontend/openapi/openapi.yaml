@@ -6928,6 +6928,8 @@ paths:
           description: VERSION_KONFLIKT
         "428":
           description: VERSION_FEHLT
+        "422":
+          description: Pflichtfeld oder Kategorie ungültig
         "401":
           description: Not Authorized
         "403":
@@ -7006,6 +7008,8 @@ paths:
           headers:
             ETag:
               description: Neue Version
+        "400":
+          description: Anfrage ungültig
         "404":
           description: Markierung nicht gefunden
         "409":
@@ -7014,6 +7018,8 @@ paths:
           description: VERSION_KONFLIKT
         "428":
           description: VERSION_FEHLT
+        "422":
+          description: Kategorie oder Korrekturbegründung ungültig
         "401":
           description: Not Authorized
         "403":

@@ -209,10 +209,12 @@ public class SteuerMarkierungResource {
             + "Begründung.")
     @APIResponse(responseCode = "200", description = "Neuer Vorschlag",
             headers = @Header(name = "ETag", description = "Neue Version"))
+    @APIResponse(responseCode = "400", description = "Anfrage ungültig")
     @APIResponse(responseCode = "404", description = "Markierung nicht gefunden")
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "422", description = "Kategorie oder Korrekturbegründung ungültig")
     public Response aendern(@PathParam("id") UUID dokumentId, @PathParam("markierungId") UUID markierungId,
                             @HeaderParam(HttpHeaders.IF_MATCH) String ifMatch, AngabenDto dto) {
         mandant.pruefen();
@@ -239,6 +241,7 @@ public class SteuerMarkierungResource {
     @APIResponse(responseCode = "409", description = "STATUS_KONFLIKT")
     @APIResponse(responseCode = "412", description = "VERSION_KONFLIKT")
     @APIResponse(responseCode = "428", description = "VERSION_FEHLT")
+    @APIResponse(responseCode = "422", description = "Pflichtfeld oder Kategorie ungültig")
     public List<MarkierungDto> gemeinsamAendern(@PathParam("id") UUID dokumentId, MehrfachAendernDto dto) {
         mandant.pruefen();
         if (dto == null) {
