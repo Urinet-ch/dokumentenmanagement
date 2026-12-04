@@ -7,6 +7,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
 import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -15,14 +16,22 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.security.Principal;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -35,6 +44,9 @@ class SteuerSichtfilterDatenbankTest {
 
     @Inject
     SteuerSichtfilter eingesteckterFilter;
+
+    @Inject
+    AgroalDataSource datenbank;
 
     @Test
     void cdiWaehltDenEchtenAdapter() {
@@ -88,7 +100,100 @@ class SteuerSichtfilterDatenbankTest {
         });
     }
 
+    @Test
+    void gleichzeitigeJahrespruefungenKoennenDanachBeideSchreiben() throws Exception {
+        String schema = "test_i916_" + UUID.randomUUID().toString().replace("-", "");
+        try (Connection verbindung = datenbank.getConnection(); Statement sql = verbindung.createStatement()) {
+            sql.execute("create schema " + schema);
+            try {
+                sql.execute("create table " + schema + ".dokument (id uuid, status text)");
+                sql.execute("create table " + schema + ".konfiguration_version (version int)");
+                sql.execute("create table " + schema + ".steuer_jahresfreigabe (id int)");
+                sql.execute("create table " + schema + ".steuer_markierung (id uuid, dokument_id uuid)");
+                sql.execute("create table " + schema + ".steuer_markierung_version "
+                        + "(markierung_id uuid, version int, steuerjahr int, status text, kategorie_code text)");
+                CountDownLatch geprueft = new CountDownLatch(2);
+                try (var threads = Executors.newFixedThreadPool(2)) {
+                    var erste = threads.submit(() -> pruefenUndSchreiben(schema, geprueft));
+                    var zweite = threads.submit(() -> pruefenUndSchreiben(schema, geprueft));
+                    erste.get(15, TimeUnit.SECONDS);
+                    zweite.get(15, TimeUnit.SECONDS);
+                }
+                try (var zeilen = sql.executeQuery("select count(*) from " + schema + ".steuer_markierung_version")) {
+                    assertThat(zeilen.next()).isTrue();
+                    assertThat(zeilen.getInt(1)).isEqualTo(2);
+                }
+            } finally {
+                sql.execute("drop schema " + schema + " cascade");
+            }
+        }
+    }
+
+    private void pruefenUndSchreiben(String schema, CountDownLatch geprueft) {
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement sql = verbindung.createStatement()) {
+                sql.execute("set local search_path to " + schema);
+                sql.execute("set local lock_timeout = '8s'");
+                filter(jdbcEntityManager(verbindung)).pruefen(2025);
+                geprueft.countDown();
+                geprueft.await(2, TimeUnit.SECONDS);
+                sql.execute("insert into steuer_markierung_version values ('" + UUID.randomUUID()
+                        + "', 1, 2025, 'BESTAETIGT', 'SYNTHETISCH')");
+                verbindung.commit();
+            } catch (Exception e) {
+                verbindung.rollback();
+                throw e;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private Instance<EntityManager> jdbcEntityManager(Connection verbindung) {
+        EntityManager em = (EntityManager) Proxy.newProxyInstance(EntityManager.class.getClassLoader(),
+                new Class<?>[]{EntityManager.class}, (proxy, methode, args) -> {
+                    if (!methode.getName().equals("createNativeQuery")) {
+                        throw new UnsupportedOperationException(methode.getName());
+                    }
+                    String text = (String) args[0];
+                    return Proxy.newProxyInstance(Query.class.getClassLoader(), new Class<?>[]{Query.class},
+                            (query, aufruf, parameter) -> switch (aufruf.getName()) {
+                                case "executeUpdate" -> {
+                                    try (Statement sql = verbindung.createStatement()) {
+                                        sql.execute(text);
+                                        yield 0;
+                                    }
+                                }
+                                case "setParameter" -> query;
+                                case "getResultList" -> {
+                                    try (var sql = verbindung.prepareStatement(text.replace(":jahr", "?"))) {
+                                        sql.setInt(1, 2025);
+                                        try (var zeilen = sql.executeQuery()) {
+                                            assertThat(zeilen.next()).isFalse();
+                                            yield List.of();
+                                        }
+                                    }
+                                }
+                                default -> throw new UnsupportedOperationException(aufruf.getName());
+                            });
+                });
+        return (Instance<EntityManager>) Proxy.newProxyInstance(Instance.class.getClassLoader(),
+                new Class<?>[]{Instance.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("get")) return em;
+                    throw new UnsupportedOperationException(methode.getName());
+                });
+    }
+
     private SteuerSichtfilterJahresfreigabe filter() {
+        return filter(entityManager);
+    }
+
+    private SteuerSichtfilterJahresfreigabe filter(Instance<EntityManager> em) {
         JahresfreigabeRepository freigaben = new JahresfreigabeRepository() {
             @Override
             public Optional<Jahresfreigabe> letzterStand(int jahr, String treuhaenderId) {
@@ -120,6 +225,6 @@ class SteuerSichtfilterDatenbankTest {
                     case "getPrincipal" -> (Principal) () -> "synthetisch";
                     default -> throw new UnsupportedOperationException(methode.getName());
                 });
-        return new SteuerSichtfilterJahresfreigabe(identitaet, sichtpruefung, entityManager);
+        return new SteuerSichtfilterJahresfreigabe(identitaet, sichtpruefung, em);
     }
 }
