@@ -82,11 +82,11 @@ import {
 type Modus = 'ansicht' | 'formular' | 'rueckfragePdfa' | 'rueckfrageFrist' | 'verwerfen';
 type Zusatz = { ohnePdfa?: boolean; fristAbgelaufenAkzeptiert?: boolean };
 type SteuerVorschlagAnzeige = {
-  steuerjahr: string;
-  kategorieCode: string;
-  betrag: number;
+  steuerjahr: string | null;
+  kategorieCode: string | null;
+  betrag: number | null;
   bittePruefen: boolean;
-  waehrung?: string;
+  waehrung?: string | null;
 };
 
 function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
@@ -97,11 +97,15 @@ function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorsc
     (wert): wert is SteuerVorschlagAnzeige =>
       typeof wert === 'object' &&
       wert !== null &&
-      typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string' &&
-      typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string' &&
-      typeof (wert as SteuerVorschlagAnzeige).betrag === 'number' &&
+      ((wert as SteuerVorschlagAnzeige).steuerjahr === null ||
+        typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string') &&
+      ((wert as SteuerVorschlagAnzeige).kategorieCode === null ||
+        typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string') &&
+      ((wert as SteuerVorschlagAnzeige).betrag === null ||
+        typeof (wert as SteuerVorschlagAnzeige).betrag === 'number') &&
       typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean' &&
-      ((wert as SteuerVorschlagAnzeige).waehrung === undefined ||
+      ((wert as SteuerVorschlagAnzeige).waehrung === null ||
+        (wert as SteuerVorschlagAnzeige).waehrung === undefined ||
         typeof (wert as SteuerVorschlagAnzeige).waehrung === 'string'),
   );
 }
@@ -427,6 +431,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     () =>
       Object.keys(this.dokument().vorschlag ?? {}).length > 0 &&
       this.unsichereFelder() === 0 &&
+      !this.steuerVorschlaege().some(
+        (v) => v.bittePruefen || !v.steuerjahr || !v.kategorieCode || v.betrag === null,
+      ) &&
       this.zusatzFehlt().length === 0,
   );
 

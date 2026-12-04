@@ -748,8 +748,11 @@ export const TEXTE = {
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
     steuerVorschlaege: 'Steuer-Vorschläge',
+    steuerjahrFehlt: 'Steuerjahr fehlt',
+    steuerkategorieFehlt: 'Kategorie fehlt',
+    steuerbetragFehlt: 'Betrag fehlt',
     steuerVorschlagNichtBestaetigt:
-      'Diese Angaben sind nur Vorschläge. Eine Steuermarkierung wird erst durch eine separate ausdrückliche Bestätigung angelegt.',
+      'Diese Angaben sind nur Vorschläge. Eine Steuermarkierung wird erst durch eine separate ausdrückliche Bestätigung bestätigt.',
     status: {
       EINGANGSKORB: 'Zu prüfen',
       FEHLER: 'Fehler bei der Verarbeitung',

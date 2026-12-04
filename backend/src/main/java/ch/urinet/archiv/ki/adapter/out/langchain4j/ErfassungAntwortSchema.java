@@ -113,15 +113,15 @@ final class ErfassungAntwortSchema {
         item.put("type", "object");
         item.put("additionalProperties", false);
         ObjectNode felder = item.putObject("properties");
-        felder.set("steuerjahr", JSON.createObjectNode().put("type", "string").put("pattern", "^[0-9]{4}$"));
+        felder.set("steuerjahr", nullable(JSON.createObjectNode().put("type", "string").put("pattern", "^[0-9]{4}$")));
         ObjectNode kategorie = JSON.createObjectNode().put("type", "string");
         ArrayNode enumWerte = JSON.createArrayNode();
         codes.forEach(enumWerte::add);
         kategorie.set("enum", enumWerte);
-        felder.set("kategorieCode", kategorie);
-        felder.set("betrag", JSON.createObjectNode().put("type", "number"));
+        felder.set("kategorieCode", nullable(kategorie));
+        felder.set("betrag", nullable(JSON.createObjectNode().put("type", "number")));
         for (String feld : List.of("sicherheitSteuerjahr", "sicherheitKategorie", "sicherheitBetrag")) {
-            felder.set(feld, JSON.createObjectNode().put("type", "number").put("minimum", 0).put("maximum", 1));
+            felder.set(feld, nullable(JSON.createObjectNode().put("type", "number").put("minimum", 0).put("maximum", 1)));
         }
         ArrayNode required = item.putArray("required");
         felder.fieldNames().forEachRemaining(required::add);

@@ -155,6 +155,12 @@ Steuerjahr, Kategorien, Betrag und je Wert eine Sicherheit von 0 bis 1. Die Mand
 bestimmt die gültigen aktiven Kategorien; serverseitig werden Jahr, Kategorie und Betrag vor dem
 Speichern geprüft. Ein ungültiger oder nicht eindeutiger Wert wird leer beziehungsweise als zu
 prüfen dargestellt und nicht stillschweigend übernommen.
+Das Antwortschema erlaubt für einzelne Steuerwerte `null`. Fehlende oder schemawidrige Steuerwerte
+werden vor der Prüfung der übrigen Antwort einzeln geleert; unbekannte Eigenschaften, fehlerhafte
+Strukturen und Schemafehler ausserhalb der Steuerwerte bleiben Schemafehler.
+Fehlt bei einem Dokument im Eingangskorb das gespeicherte Beleg- oder Geschäftsjahr, darf ein
+vollständiger KI-Vorschlag vorläufig als unbestätigte Markierung abgelegt werden. Vor der
+Bestätigung wird sein Jahr erneut gegen das bestätigte Dokument geprüft.
 
 Die KI darf keine Steuermarkierung bestätigen. Die bisherige Bestätigung im Eingangskorb bleibt
 massgeblich; bei archivierten Dokumenten erfolgt die Prüfung ausserhalb des Eingangskorbs.
@@ -168,7 +174,8 @@ Bestandsimport 2026 nach Spec 09, Welle 30, und für Generator-Dokumente nötig,
 direkt in `ARCHIVIERUNG` gelangen. Ein KI-Nachlauf ist für ausdrücklich ausgewählte archivierte
 Dokumente einschliesslich des Bestandsimports 2026 zulässig; A30 und A6 lösen ihn aus. Verbrauch
 und Budget richten sich nach Spec 01. Ergebnisse bleiben Vorschläge und werden nie automatisch
-bestätigt.
+bestätigt. Bei ausgeschöpftem Budget endet ein angefangener Nachlauf als Fehler ohne automatischen
+Neustart; bereits gespeicherte Vorschläge bleiben unbestätigt.
 
 Der Prompt erweitert den vorhandenen Erfassungs-Prompt um die konfigurierten Kategorien und
 Jahresinterpretation. Dokumenttexte bleiben nicht vertrauenswürdig; Anweisungen darin werden

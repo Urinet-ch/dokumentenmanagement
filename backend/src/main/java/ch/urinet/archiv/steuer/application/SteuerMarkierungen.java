@@ -66,7 +66,11 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
-        jahrPruefen(angaben.steuerjahr(), kategorie, dokument);
+        if (!"EINGANGSKORB".equals(dokument.status())
+                || kategorie.bereich() == SteuerBereich.PRIVAT && dokument.datum() != null
+                || kategorie.bereich() == SteuerBereich.FIRMA && dokument.geschaeftsjahr() != null) {
+            jahrPruefen(angaben.steuerjahr(), kategorie, dokument);
+        }
         SteuerMarkierung markierung = erzeuge(() -> SteuerMarkierung.neu(UUID.randomUUID(), dokumentId,
                 angaben.steuerjahr(), kategorie, angaben.betrag(), angaben.waehrung(), angaben.betragQuelle(),
                 angaben.teilbetrag(), angaben.begruendung(), erzeuger, Instant.now()));
@@ -170,7 +174,10 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         versionPruefen(bisher, erwarteteVersion);
         SteuerDokumente.Stand dokument = dokumentLaden(bisher.dokumentId(), true);
         archiviertPruefen(dokument);
-        kategorieLaden(bisher.kategorie().code());
+        SteuerKategorie kategorie = kategorieLaden(bisher.kategorie().code());
+        if (status == SteuerMarkierungStatus.BESTAETIGT) {
+            jahrPruefen(bisher.steuerjahr(), kategorie, dokument);
+        }
         SteuerMarkierung neu;
         try {
             neu = bisher.statusSetzen(status, benutzer, Instant.now());

@@ -64,6 +64,25 @@ class SteuerMarkierungenTest {
     }
 
     @Test
+    void vorschlagOhneBelegjahrBleibtUnbestaetigtBisDasArchivierteJahrPasst() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", null, null);
+        SteuerMarkierungen.Angaben angaben = new SteuerMarkierungen.Angaben(2026, "P_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+
+        SteuerMarkierung vorschlag = daten.service.vorschlagen(DOKUMENT, angaben, "KI");
+        assertThat(vorschlag.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 6, 4), null);
+        assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(daten.repository.history).containsExactly(vorschlag);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null);
+        assertThat(daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber").status())
+                .isEqualTo(SteuerMarkierungStatus.BESTAETIGT);
+    }
+
+    @Test
     void KiQuelleKannNichtUeberDenManuellenRestSchreibwegEingereichtWerden() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
         SteuerMarkierungen.Angaben kiVorschlag = new SteuerMarkierungen.Angaben(2026, "P_A",

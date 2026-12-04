@@ -58,7 +58,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
         }
         if (!budget.darfFortsetzen()) {
             LOG.warnf("Steuer-KI-Nachlauf für Auftrag %d wegen erreichtem Budget gestoppt", auftrag.id());
-            return;
+            throw new SteuerNachlaufBudgetErschoepft();
         }
         var belege = nachlauf.archivierteDokumenteLaden(Set.copyOf(ids)).stream()
                 .collect(java.util.stream.Collectors.toMap(SteuerNachlaufPort.ArchivierterBeleg::id, beleg -> beleg));
@@ -67,7 +67,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
             if (!budget.darfFortsetzen()) {
                 LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
                         ids.indexOf(id), ids.size());
-                return;
+                throw new SteuerNachlaufBudgetErschoepft();
             }
             SteuerNachlaufPort.ArchivierterBeleg beleg = belege.get(id);
             if (beleg == null) {
@@ -81,7 +81,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
             } catch (SteuerNachlaufBudgetErschoepft e) {
                 LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
                         ids.indexOf(id), ids.size());
-                return;
+                throw e;
             }
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Steuer-KI-Nachlauf unterbrochen");

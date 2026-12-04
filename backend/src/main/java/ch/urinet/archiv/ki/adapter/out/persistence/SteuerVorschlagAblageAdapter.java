@@ -2,6 +2,8 @@ package ch.urinet.archiv.ki.adapter.out.persistence;
 
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
+import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.mandant.application.MandantVerweigert;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.application.SteuerDokumente;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
@@ -27,12 +29,14 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
     private final SteuerkategorienAbfrage kategorienAbfrage;
     private final SteuerDokumente dokumente;
     private final SteuerMarkierungVorschlag markierungen;
+    private final MandantAufloesung aufloesung;
 
     public SteuerVorschlagAblageAdapter(SteuerkategorienAbfrage kategorienAbfrage, SteuerDokumente dokumente,
-                                        SteuerMarkierungVorschlag markierungen) {
+                                        SteuerMarkierungVorschlag markierungen, MandantAufloesung aufloesung) {
         this.kategorienAbfrage = kategorienAbfrage;
         this.dokumente = dokumente;
         this.markierungen = markierungen;
+        this.aufloesung = aufloesung;
     }
 
     @Override
@@ -52,6 +56,9 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
 
     @Override
     public List<SteuerKategorie> kategorien(MandantCode mandant) {
+        if (!mandant.schema().equals(aufloesung.schema())) {
+            throw new MandantVerweigert("Mandant des KI-Auftrags widerspricht dem Mandanten-Kontext");
+        }
         return aktiveKategorien();
     }
 
@@ -95,7 +102,8 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
                 case PRIVAT -> dokument.datum() == null ? null : dokument.datum().getYear();
                 case FIRMA -> dokument.geschaeftsjahr();
             };
-            if (erwartetesJahr == null || jahr != erwartetesJahr) {
+            if (erwartetesJahr == null && !"EINGANGSKORB".equals(dokument.status())
+                    || erwartetesJahr != null && jahr != erwartetesJahr) {
                 continue;
             }
             markierungen.vorschlagen(dokumentId, new SteuerMarkierungen.Angaben(jahr, kategorie.get().code(),

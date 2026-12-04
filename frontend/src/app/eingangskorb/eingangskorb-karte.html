@@ -67,8 +67,10 @@
         <ul>
           @for (steuer of steuerVorschlaege(); track $index) {
             <li>
-              {{ steuer.steuerjahr }} · {{ steuer.kategorieCode }} ·
-              {{ betragAnzeige('' + steuer.betrag, steuer.waehrung ?? d.finanz?.waehrung ?? 'CHF') }}
+              {{ steuer.steuerjahr ?? texte.steuerjahrFehlt }} ·
+              {{ steuer.kategorieCode ?? texte.steuerkategorieFehlt }} ·
+              {{ steuer.betrag === null ? texte.steuerbetragFehlt :
+                betragAnzeige('' + steuer.betrag, steuer.waehrung ?? d.finanz?.waehrung ?? 'CHF') }}
               @if (steuer.bittePruefen) {
                 <span class="pruefen">{{ texte.bittePruefen }}</span>
               }

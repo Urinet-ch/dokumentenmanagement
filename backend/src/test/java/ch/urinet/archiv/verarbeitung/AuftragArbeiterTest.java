@@ -242,6 +242,24 @@ class AuftragArbeiterTest {
     }
 
     @Test
+    void steuerNachlaufMitErschoepftemBudgetEndetAlsFehlerOhneWiederholung() throws Exception {
+        long id = hilfe.einreihen("urinet",
+                ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
+        try {
+            hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
+            AuftragArbeiter worker = arbeiter(schlange, 1);
+            starten(worker, 1);
+            warten();
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(hilfe.zeile(id).fehler()).contains("Steuer-KI-Nachlaufbudget ausgeschöpft");
+            assertThat(worker.abholen()).isEmpty();
+        } finally {
+            hilfe.ausfuehren("delete from public.auftrag where id = " + id);
+        }
+    }
+
+    @Test
     void fehlerBeimSpeichernGibtDenPlatzNichtFrei() throws Exception {
         StoerbareSchlange stoerbar = new StoerbareSchlange(schlange);
         stoerbar.fehlversuchScheitert = true;

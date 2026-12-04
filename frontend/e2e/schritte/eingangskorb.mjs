@@ -105,6 +105,51 @@ Given(/^der Eingangskorb enthält (\d+) Dokumente$/, function (anzahl) {
   );
 });
 
+Given(/^der Steuer-Vorschlag enthält fehlende Werte$/, function () {
+  this.archiv.eintraege[0].vorschlag.steuerVorschlaege = [
+    { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+  ];
+});
+
+Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata sichtbar und barrierefrei$/,
+  async function () {
+    const hinweis = this.seite.locator('[data-test=steuer-vorschlaege]');
+    await hinweis.waitFor();
+    const text = await hinweis.innerText();
+    for (const wert of ['Steuerjahr fehlt', 'Kategorie fehlt', 'Betrag fehlt', 'bitte prüfen']) {
+      assert.ok(text.includes(wert), `Fehlender Hinweis: ${wert}`);
+    }
+    assert.equal(await this.seite.locator('[data-test=vorschlag-vollstaendig]').count(), 0);
+    await this.seite.addScriptTag({ content: axe.source });
+    const bildordner = process.env.EINGANGSKORB_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        return navigation && !navigation.classList.contains('mat-drawer-animating') &&
+          (viewport < 960 || navigation.classList.contains('mat-drawer-opened'));
+      }, breite);
+      for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
+        await this.seite.emulateMedia({ colorScheme: farbschema });
+        const ergebnis = await this.seite.evaluate(async () => ({
+          ueberlauf: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          befunde: (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
+            id, targets: nodes.map((node) => node.target),
+          })),
+        }));
+        assert.equal(ergebnis.ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(ergebnis.befunde, [], `${schema}, ${breite}px: ${JSON.stringify(ergebnis.befunde)}`);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `steuer-vorschlag-${breite}-${schema}.png`), fullPage: true,
+          });
+        }
+      }
+    }
+  },
+);
+
 Given(/^das Archiv kennt den Kontakt «([^»]+)» in «([^»]+)»$/, function (name, ort) {
   this.archiv.kontakte.push({
     id: `k-${this.archiv.kontakte.length + 1}`,

@@ -81,6 +81,7 @@ public class LangChain4jKiAdapter implements KiPort {
             if (roh == null) {
                 return new Schemafehler("leere Antwort", verbrauch);
             }
+            roh = steuerwerteBereinigen(roh, schema);
             if (!AntwortSchema.gueltig(roh, schema)) {
                 return new Schemafehler("Antwort ausserhalb des Schemas", verbrauch);
             }
@@ -91,6 +92,35 @@ public class LangChain4jKiAdapter implements KiPort {
                     : new Ausfall(KiFehler.grund(e), verbrauch);
         } finally {
             zaehler.zuruecksetzen();
+        }
+    }
+
+    static String steuerwerteBereinigen(String roh, String schema) {
+        ObjectMapper mapper = new ObjectMapper();
+        try {
+            JsonNode antwort = mapper.readTree(roh);
+            if (antwort == null) {
+                return roh;
+            }
+            JsonNode positionen = antwort.path("steuerVorschlaege");
+            JsonNode felder = mapper.readTree(schema).path("properties").path("steuerVorschlaege")
+                    .path("items").path("properties");
+            if (!positionen.isArray() || !felder.isObject()) {
+                return roh;
+            }
+            for (JsonNode position : positionen) {
+                if (position instanceof com.fasterxml.jackson.databind.node.ObjectNode objekt) {
+                    felder.properties().forEach(eintrag -> {
+                        JsonNode wert = objekt.get(eintrag.getKey());
+                        if (wert == null || !AntwortSchema.gueltig(wert.toString(), eintrag.getValue().toString())) {
+                            objekt.putNull(eintrag.getKey());
+                        }
+                    });
+                }
+            }
+            return mapper.writeValueAsString(antwort);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return roh;
         }
     }
 

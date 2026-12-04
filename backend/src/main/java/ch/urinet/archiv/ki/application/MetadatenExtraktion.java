@@ -254,37 +254,40 @@ public class MetadatenExtraktion {
     private Vorschlag steuerVorschlaege(Vorschlag v, List<SteuerVorschlag> roh,
                                         List<SteuerKategorie> kategorien) {
         List<SteuerVorschlag> geprueft = roh.stream()
-                .filter(kandidat -> kategorien.stream().anyMatch(k -> k.code().equals(kandidat.kategorieCode())))
-                .filter(kandidat -> steuerVorschlagAblage.aktiveKategorie(kandidat.kategorieCode()).isPresent())
-                .filter(kandidat -> kandidat.steuerjahr() != null
-                        && kandidat.steuerjahr().matches("[0-9]{4}")
-                        && !kandidat.steuerjahr().equals("0000"))
-                .filter(kandidat -> kandidat.betrag() != null)
                 .map(kandidat -> {
-                    BigDecimal betrag;
-                    try {
-                        betrag = kandidat.betrag().setScale(2, RoundingMode.UNNECESSARY);
-                    } catch (ArithmeticException e) {
-                        return null;
-                    }
-                    if (betrag.precision() > 12) {
-                        return null;
-                    }
+                    String jahr = kandidat.steuerjahr() != null && kandidat.steuerjahr().matches("[0-9]{4}")
+                            && !kandidat.steuerjahr().equals("0000") ? kandidat.steuerjahr() : null;
+                    String code = kategorien.stream().anyMatch(k -> k.code().equals(kandidat.kategorieCode())
+                            && steuerVorschlagAblage.aktiveKategorie(k.code()).filter(k::equals).isPresent())
+                            ? kandidat.kategorieCode() : null;
+                    BigDecimal betrag = steuerbetrag(kandidat.betrag());
                     BigDecimal jahrSicherheit = sicherheit(kandidat.sicherheitSteuerjahr());
                     BigDecimal kategorieSicherheit = sicherheit(kandidat.sicherheitKategorie());
                     BigDecimal betragSicherheit = sicherheit(kandidat.sicherheitBetrag());
-                    return new SteuerVorschlag(kandidat.steuerjahr(), kandidat.kategorieCode(), betrag,
+                    return new SteuerVorschlag(jahr, code, betrag,
                             jahrSicherheit, kategorieSicherheit, betragSicherheit,
-                            jahrSicherheit.compareTo(schwelle) < 0
+                            jahr == null || code == null || betrag == null
+                                    || jahrSicherheit.compareTo(schwelle) < 0
                                     || kategorieSicherheit.compareTo(schwelle) < 0
                                     || betragSicherheit.compareTo(schwelle) < 0, v.waehrung());
                 })
-                .filter(Objects::nonNull)
                 .toList();
         return new Vorschlag(v.art(), v.titel(), v.datum(), v.partnerName(), v.partnerUid(), v.partnerIban(),
                 v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
                 v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
                 v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft);
+    }
+
+    private static BigDecimal steuerbetrag(BigDecimal wert) {
+        if (wert == null) {
+            return null;
+        }
+        try {
+            BigDecimal betrag = wert.setScale(2, RoundingMode.UNNECESSARY);
+            return betrag.precision() <= 12 ? betrag : null;
+        } catch (ArithmeticException e) {
+            return null;
+        }
     }
 
     private static BigDecimal sicherheit(BigDecimal wert) {

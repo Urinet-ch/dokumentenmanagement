@@ -10,6 +10,8 @@ import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.konfiguration.domain.SteuerVertraulichkeit;
 import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.mandant.application.MandantVerweigert;
 import ch.urinet.archiv.steuer.application.SteuerDokumente;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungRepository;
@@ -30,6 +32,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerVorschlagAblageAdapterTest {
 
@@ -42,7 +45,14 @@ class SteuerVorschlagAblageAdapterTest {
                 kategorie("GESPERRT", SteuerKategorieStatus.GESPERRT_SCHUTZ_33_3, true),
                 kategorie("SCHUTZ", SteuerKategorieStatus.AKTIV, true))));
         var abfrage = new SteuerkategorienAbfrageKonfiguration(aktuelleKonfiguration::get);
-        var adapter = new SteuerVorschlagAblageAdapter(abfrage, null, null);
+        var schema = new AtomicReference<>("m_test");
+        var aufloesung = new MandantAufloesung(null, null, null) {
+            @Override
+            public String schema() {
+                return schema.get();
+            }
+        };
+        var adapter = new SteuerVorschlagAblageAdapter(abfrage, null, null, aufloesung);
 
         assertThat(adapter.kategorien(new MandantCode("test")))
                 .containsExactly(new SteuerKategorie("AKTIV", "AKTIV", SteuerBereich.FIRMA, "7"));
@@ -53,8 +63,13 @@ class SteuerVorschlagAblageAdapterTest {
 
         aktuelleKonfiguration.set(konfiguration(2, List.of(
                 kategorie("ANDERER_MANDANT", SteuerKategorieStatus.AKTIV, false))));
+        assertThatThrownBy(() -> adapter.kategorien(new MandantCode("test-zwei")))
+                .isInstanceOf(MandantVerweigert.class);
+        schema.set("m_test_zwei");
         assertThat(adapter.kategorien(new MandantCode("test-zwei")))
                 .containsExactly(new SteuerKategorie("ANDERER_MANDANT", "ANDERER_MANDANT", SteuerBereich.FIRMA, "2"));
+        assertThatThrownBy(() -> adapter.kategorien(new MandantCode("test")))
+                .isInstanceOf(MandantVerweigert.class);
     }
 
     @Test
@@ -82,7 +97,7 @@ class SteuerVorschlagAblageAdapterTest {
         SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "EINGANGSKORB",
                 LocalDate.of(2026, 6, 4), null));
         SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(abfrage, dokumente,
-                new SteuerMarkierungen(dokumente, repository(gespeichert), abfrage));
+                new SteuerMarkierungen(dokumente, repository(gespeichert), abfrage), null);
 
         adapter.vorschlaegeSpeichern(dokumentId, List.of(
                 vorschlag("2026", "PRIVAT_A", "12.34", "CHF"),
@@ -126,11 +141,40 @@ class SteuerVorschlagAblageAdapterTest {
         SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "VERARBEITUNG",
                 LocalDate.of(2026, 6, 4), null));
         SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(aus, dokumente,
-                new SteuerMarkierungen(dokumente, repository(gespeichert), aus));
+                new SteuerMarkierungen(dokumente, repository(gespeichert), aus), null);
 
         adapter.vorschlaegeSpeichern(UUID.randomUUID(), List.of(vorschlag("2026", "PRIVAT_A", "12.34", "CHF")));
 
         assertThat(gespeichert).isEmpty();
+    }
+
+    @Test
+    void speichertVollstaendigenVorschlagAuchWennDasEingangsdokumentNochKeinJahrHat() {
+        UUID id = UUID.randomUUID();
+        SteuerKategorie kategorie = new SteuerKategorie("PRIVAT_A", "Privat A", SteuerBereich.PRIVAT, "v1");
+        List<SteuerMarkierung> gespeichert = new ArrayList<>();
+        SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+            public List<SteuerKategorie> aktiveKategorien() {
+                return List.of(kategorie);
+            }
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return kategorie.code().equals(code) ? Optional.of(kategorie) : Optional.empty();
+            }
+        };
+        SteuerDokumente dokumente = (dokumentId, sperren) -> Optional.of(
+                new SteuerDokumente.Stand(dokumentId, "EINGANGSKORB", null, null));
+        SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(kategorien, dokumente,
+                new SteuerMarkierungen(dokumente, repository(gespeichert), kategorien), null);
+
+        adapter.vorschlaegeSpeichern(id, List.of(vorschlag("2026", "PRIVAT_A", "12.34", "CHF")));
+
+        assertThat(gespeichert).singleElement().satisfies(markierung -> {
+            assertThat(markierung.steuerjahr()).isEqualTo(2026);
+            assertThat(markierung.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        });
     }
 
     private static SteuerVorschlag vorschlag(String jahr, String code, String betrag, String waehrung) {

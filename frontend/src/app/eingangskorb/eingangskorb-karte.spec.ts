@@ -367,6 +367,24 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(knoepfe()).not.toContain('Steuermarkierung bestätigen');
   });
 
+  it('zeigt fehlende Steuerwerte als prüfbedürftig', async () => {
+    await zeigen(
+      dokument({
+        vorschlag: {
+          steuerVorschlaege: [
+            { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+          ],
+        },
+      }),
+    );
+    const text = element.querySelector('[data-test=steuer-vorschlaege]')?.textContent;
+    expect(text).toContain(T.steuerjahrFehlt);
+    expect(text).toContain(T.steuerkategorieFehlt);
+    expect(text).toContain(T.steuerbetragFehlt);
+    expect(text).toContain(T.bittePruefen);
+    expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
+  });
+
   it('zählt die unsicheren Felder in einer Pille, nicht nur über die Farbe (Req 8.1)', async () => {
     await zeigen(MIT_VORSCHLAG);
     const pille = element.querySelector('[data-test=unsichere-felder]');

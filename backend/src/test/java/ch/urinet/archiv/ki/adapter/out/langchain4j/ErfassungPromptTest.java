@@ -214,7 +214,7 @@ class ErfassungPromptTest {
         JsonNode steuerposition = schema.path("properties").path("steuerVorschlaege").path("items");
 
         assertThat(steuerposition.path("properties").path("kategorieCode").path("enum").toString())
-                .isEqualTo("[\"AKTIV\"]");
+                .isEqualTo("[\"AKTIV\",null]");
         assertThat(steuerposition.path("additionalProperties").asBoolean()).isFalse();
         assertThat(steuerposition.path("properties").path("sicherheitBetrag").path("minimum").asInt()).isZero();
         assertThat(steuerposition.path("properties").path("sicherheitBetrag").path("maximum").asInt()).isEqualTo(1);
