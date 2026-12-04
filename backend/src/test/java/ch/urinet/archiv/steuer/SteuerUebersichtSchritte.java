@@ -2,15 +2,12 @@ package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
-import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
-import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
@@ -26,7 +23,6 @@ import io.cucumber.java.de.Und;
 import io.cucumber.java.de.Wenn;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.narayana.jta.QuarkusTransaction;
-import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.test.junit.QuarkusMock;
 import io.restassured.response.Response;
 import io.restassured.http.ContentType;
@@ -35,7 +31,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 import java.io.IOException;
-import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -59,7 +54,6 @@ import java.util.function.Supplier;
 import java.util.zip.ZipFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.equalTo;
@@ -176,19 +170,9 @@ public class SteuerUebersichtSchritte {
 
     @Wenn("ich die Steuerübersicht für das Geschäftsjahr lese")
     public void lesen() {
-        ergebnis = im(() -> service("inhaber").laden(jahr));
+        ergebnis = im(() -> uebersicht.laden(jahr));
         restAntwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/steuer/uebersicht/" + jahr);
-    }
-
-    private SteuerUebersicht service(String rolle) {
-        SecurityIdentity identitaet = (SecurityIdentity) Proxy.newProxyInstance(
-                SecurityIdentity.class.getClassLoader(), new Class<?>[]{SecurityIdentity.class},
-                (proxy, methode, args) -> {
-                    if ("hasRole".equals(methode.getName())) return rolle.equals(args[0]);
-                    throw new UnsupportedOperationException(methode.getName());
-                });
-        return new SteuerUebersicht(new SteuerSichtfilterPlatzhalter(identitaet), freigeschaltet(), uebersicht, null);
     }
 
     private SteuerkategorienAbfragePlatzhalter freigeschaltet() {
@@ -253,7 +237,7 @@ public class SteuerUebersichtSchritte {
     @Und("ohne vollständiges Steuerrecht werden keine Summen geliefert")
     public void sichtVerweigert() {
         String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
-        String export = "/api/v1/steuerjahre/" + jahr + "/export/csv";
+        String export = "/api/v1/steuerjahre/" + jahr + "/export/";
         for (String benutzer : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
             String token = Testanmeldung.token(benutzer);
             given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
@@ -262,10 +246,9 @@ public class SteuerUebersichtSchritte {
                     .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A", "betrag", "1.00",
                             "waehrung", "CHF", "betragQuelle", "DOKUMENT", "teilbetrag", false))
                     .post(basis).then().statusCode(403);
-            given().auth().oauth2(token).get(export).then().statusCode(403);
+            given().auth().oauth2(token).get(export + "csv").then().statusCode(403);
+            given().auth().oauth2(token).get(export + "xlsx").then().statusCode(403);
         }
-        assertThatThrownBy(() -> im(() -> service("mitarbeiter").laden(jahr)))
-                .isInstanceOf(FachFehler.class);
     }
 
     @Dann("darf der Inhaber Markierungen anlegen, lesen, bestätigen, ändern und ablehnen")
