@@ -31,13 +31,13 @@ class SteuerTabellenTest {
                 .parse(new StringReader(ausgabe.toString(StandardCharsets.UTF_8))).getRecords();
         assertThat(records).hasSize(7);
         for (int i = 0; i < 5; i++) {
-            assertThat(records.get(i + 1).get(3)).isEqualTo("'" + texte.get(i));
+            assertThat(records.get(i + 1).get(4)).isEqualTo("'" + texte.get(i));
         }
-        assertThat(records.get(6).get(3)).isEqualTo(texte.get(5));
-        assertThat(records.get(1).get(4)).isEqualTo("1234567890.12");
-        assertThat(records.get(1).get(8)).isEqualTo("Ja");
-        assertThat(records.get(1).get(9)).isEqualTo("'=Begründung");
-        assertThat(records.get(1).get(7)).isEqualTo("/dokumente/" + DOKUMENT);
+        assertThat(records.get(6).get(4)).isEqualTo(texte.get(5));
+        assertThat(records.get(1).get(5)).isEqualTo("1234567890.12");
+        assertThat(records.get(1).get(9)).isEqualTo("Ja");
+        assertThat(records.get(1).get(10)).isEqualTo("'=Begründung");
+        assertThat(records.get(1).get(8)).isEqualTo("/dokumente/" + DOKUMENT);
     }
 
     @Test
@@ -56,8 +56,28 @@ class SteuerTabellenTest {
                 "&apos;@x", "&apos;&#x9;formel", "&apos;=Begr&#xfc;ndung").doesNotContain("<f>");
     }
 
+    @Test
+    void negativeBetraegeBleibenPraeziseUndCsvWirdNeutralisiert(@TempDir Path temp) throws Exception {
+        SteuerExportZeile negativ = new SteuerExportZeile(2026, "CODE", "Kategorie",
+                LocalDate.of(2026, 1, 2), "Test", new BigDecimal("-0.01"), "CHF", "BESTAETIGT",
+                DOKUMENT, true, "Teilposition");
+        ByteArrayOutputStream csv = new ByteArrayOutputStream();
+        ByteArrayOutputStream xlsx = new ByteArrayOutputStream();
+        SteuerTabellen.csv(csv, List.of(negativ));
+        SteuerTabellen.xlsx(xlsx, List.of(negativ));
+        var records = CSVFormat.DEFAULT.builder().setDelimiter(';').get()
+                .parse(new StringReader(csv.toString(StandardCharsets.UTF_8))).getRecords();
+        assertThat(records.get(1).get(5)).isEqualTo("'-0.01");
+        Path datei = temp.resolve("negativ.xlsx");
+        Files.write(datei, xlsx.toByteArray());
+        try (ZipFile zip = new ZipFile(datei.toFile());
+             var inhalt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
+            assertThat(new String(inhalt.readAllBytes(), StandardCharsets.UTF_8)).contains("<v>-0.01</v>");
+        }
+    }
+
     private static SteuerExportZeile zeile(String partner) {
-        return new SteuerExportZeile(2026, "Kategorie", LocalDate.of(2026, 1, 2), partner,
+        return new SteuerExportZeile(2026, "CODE", "Kategorie", LocalDate.of(2026, 1, 2), partner,
                 new BigDecimal("1234567890.12"), "CHF", "BESTAETIGT", DOKUMENT, true, "=Begründung");
     }
 }

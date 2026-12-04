@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public final class SteuerTabellen {
-    private static final String[] SPALTEN = {"Steuerjahr", "Kategorie", "Belegdatum", "Partner", "Betrag",
+    private static final String[] SPALTEN = {"Steuerjahr", "Kategoriecode", "Kategorie", "Belegdatum", "Partner", "Betrag",
             "Währung", "Status", "Dokumentreferenz", "Teilbetrag", "Begründung"};
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.uuuu");
 
@@ -26,7 +26,7 @@ public final class SteuerTabellen {
                 CSVFormat.DEFAULT.builder().setDelimiter(';').get());
         drucker.printRecord((Object[]) SPALTEN);
         for (SteuerExportZeile zeile : zeilen) {
-            drucker.printRecord(zeile.steuerjahr(), sicher(zeile.kategorie()), datum(zeile),
+            drucker.printRecord(zeile.steuerjahr(), sicher(zeile.kategorieCode()), sicher(zeile.kategorieName()), datum(zeile),
                     sicher(zeile.partner()), sicher(zeile.betrag().toPlainString()), sicher(zeile.waehrung()),
                     sicher(zeile.status()), referenz(zeile), zeile.teilbetrag() ? "Ja" : "Nein",
                     sicher(zeile.begruendung()));
@@ -43,16 +43,17 @@ public final class SteuerTabellen {
             int nr = 1;
             for (SteuerExportZeile zeile : zeilen) {
                 blatt.value(nr, 0, zeile.steuerjahr());
-                blatt.inlineString(nr, 1, sicher(zeile.kategorie()));
-                blatt.inlineString(nr, 2, datum(zeile));
-                blatt.inlineString(nr, 3, sicher(zeile.partner()));
-                blatt.value(nr, 4, zeile.betrag());
-                blatt.style(nr, 4).format("0.00").set();
-                blatt.inlineString(nr, 5, sicher(zeile.waehrung()));
-                blatt.inlineString(nr, 6, sicher(zeile.status()));
-                blatt.inlineString(nr, 7, referenz(zeile));
-                blatt.inlineString(nr, 8, zeile.teilbetrag() ? "Ja" : "Nein");
-                blatt.inlineString(nr, 9, sicher(zeile.begruendung()));
+                blatt.inlineString(nr, 1, sicher(zeile.kategorieCode()));
+                blatt.inlineString(nr, 2, sicher(zeile.kategorieName()));
+                blatt.inlineString(nr, 3, datum(zeile));
+                blatt.inlineString(nr, 4, sicher(zeile.partner()));
+                blatt.value(nr, 5, zeile.betrag());
+                blatt.style(nr, 5).format("0.00").set();
+                blatt.inlineString(nr, 6, sicher(zeile.waehrung()));
+                blatt.inlineString(nr, 7, sicher(zeile.status()));
+                blatt.inlineString(nr, 8, referenz(zeile));
+                blatt.inlineString(nr, 9, zeile.teilbetrag() ? "Ja" : "Nein");
+                blatt.inlineString(nr, 10, sicher(zeile.begruendung()));
                 if (nr % 100 == 0) {
                     blatt.flush();
                 }

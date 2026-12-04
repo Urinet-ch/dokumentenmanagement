@@ -24,7 +24,7 @@ public class JdbcSteuerExportAbfrage implements SteuerExportAbfrage {
     @Override
     public List<SteuerExportZeile> laden(int steuerjahr, String kategorie) {
         String sql = """
-                select v.steuerjahr, v.kategorie_name, d.datum, d.partner_name, v.betrag_uebernommen,
+                select v.steuerjahr, v.kategorie_code, v.kategorie_name, d.datum, d.partner_name, v.betrag_uebernommen,
                        v.waehrung, v.status, d.id, v.teilbetrag, v.begruendung
                 from steuer_markierung m
                 join lateral (select * from steuer_markierung_version where markierung_id = m.id
@@ -40,8 +40,8 @@ public class JdbcSteuerExportAbfrage implements SteuerExportAbfrage {
         @SuppressWarnings("unchecked")
         List<Object[]> resultate = abfrage.getResultList();
         return resultate.stream().map(z -> new SteuerExportZeile(((Number) z[0]).intValue(), (String) z[1],
-                z[2] == null ? null : z[2] instanceof LocalDate d ? d : ((Date) z[2]).toLocalDate(),
-                (String) z[3], (BigDecimal) z[4], ((String) z[5]).strip(), (String) z[6], (UUID) z[7],
-                (Boolean) z[8], (String) z[9])).toList();
+                (String) z[2], z[3] == null ? null : z[3] instanceof LocalDate d ? d : ((Date) z[3]).toLocalDate(),
+                (String) z[4], (BigDecimal) z[5], ((String) z[6]).strip(), (String) z[7], (UUID) z[8],
+                (Boolean) z[9], (String) z[10])).toList();
     }
 }

@@ -11781,6 +11781,82 @@
         } ]
       }
     },
+    "/api/v1/steuerjahre/{jahr}/export/csv" : {
+      "get" : {
+        "summary" : "Steuerunterlagen als CSV exportieren",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "kategorie",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Direkter CSV-Download",
+            "content" : {
+              "text/csv" : { }
+            }
+          },
+          "403" : {
+            "description" : "Steuerzugriff nicht erlaubt"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/steuerjahre/{jahr}/export/xlsx" : {
+      "get" : {
+        "summary" : "Steuerunterlagen als XLSX exportieren",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "kategorie",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Direkter XLSX-Download",
+            "content" : {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : { }
+            }
+          },
+          "403" : {
+            "description" : "Steuerzugriff nicht erlaubt"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
     "/api/v1/trennblaetter" : {
       "post" : {
         "summary" : "Trennblätter und Ordner-Deckblätter als PDF",
