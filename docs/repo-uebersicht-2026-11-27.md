@@ -24,6 +24,8 @@ Zählungen und keine Aussage darüber, wie viele Testfälle ausgeführt wurden.
 
 ## Aufgabenstand
 
+Die folgende Tabelle bildet den Stichtag 27.11.2026 ab:
+
 | Spec | Erledigt | Offen |
 |---|---:|---:|
 | Archiv-Kern | 48 | 12 |
@@ -41,3 +43,19 @@ Ingest-Qualität hinzu.
 
 Die grössten offenen Blöcke sind Produktivbetrieb und Sicherung, die Einführung des zweiten
 Mandanten sowie Wissenschat und Wissensbasis-Gate. Gate 0 ist bestanden; Gates 1–4 sind offen.
+
+## Weitere Bereiche im aktuellen Repository
+
+Die folgenden Specs kamen nach dem historischen Stichtag hinzu oder hatten damals noch keinen
+Aufgabenplan. Ihre Checkbox-Zahlen beziehen sich auf die Taskdateien auf `origin/main` am
+04.12.2026 und sind nicht Teil der historischen Summe oben.
+
+| Spec | Erledigt | Offen | Stand |
+|---|---:|---:|---|
+| Löschung nach revDSG (08) | – | – | Entwurf; keine Taskdatei und keine Umsetzungsaufgaben |
+| Produktivimport (09) | 27 | 10 | Scan-Eingang, Quellen, Import und Vollständigkeit |
+| Bereitstellung (10) | 0 | 14 | Planung; Umsetzung frühestens ab Januar 2027 |
+| Steuerunterlagen (11) | 0 | 14 | Zielbild vorhanden; Umsetzung wartet auf Entscheide in Welle 32 |
+
+Die ergänzten Taskdateien umfassen zusammen 27 erledigte und 38 offene Aufgaben. Sie sind
+separat ausgewiesen, damit die Zählung nicht mit dem historischen Stand vom 27.11. vermischt wird.
