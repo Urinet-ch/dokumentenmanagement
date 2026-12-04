@@ -69,9 +69,13 @@ nach Spec 05, Req 4 zu berücksichtigen.
 
 Die Steuerkonfiguration liegt unter `steuer` im versionierten Mandantensnapshot. Sie enthält
 `mandantenart`, den mandantenbezogenen Schalter `funktionAktiv` und einen mandanteneigenen
-Kategorienkatalog; einen globalen Katalog gibt es nicht. Der vorgeschlagene Katalog ist ein
-bearbeitbarer Startstand des Firmenmandanten `urinet`, gepflegt in dessen Seed-Datei. Weitere
-Mandanten führen ihren eigenen Stand.
+Kategorienkatalog; einen global wirksamen Katalog gibt es nicht. Der Firmenkatalog steht im Seed
+des Mandanten `urinet`. Der private Katalog liegt als bearbeitbares Fragment
+`backend/src/main/resources/seed/vorlagen/steuer-privat.json` vor: Bei der Einrichtung eines
+Privatmandanten wird dessen `steuer`-Abschnitt in die eigene vollständige
+`seed/<code>/konfiguration.json` übernommen und geprüft. Die Vorlage legt keinen Mandanten an
+und wirkt nicht automatisch auf bestehende Mandanten. Krankheits- und Zahnarztkosten sind
+besonders schützenswert, `PERSONAL` und bis 33.3 gesperrt. Weitere Mandanten führen ihren eigenen Stand.
 
 Eine Kategorie hat einen stabilen mandantenlokalen Code, Name, Beschreibung, Geltungsbereich
 `PRIVAT` oder `FIRMA`, Status, Mindest-Vertraulichkeit, Schutzbedarfskennzeichen, Reihenfolge und
@@ -88,8 +92,9 @@ Markierungen referenzieren Kategoriecode und Konfigurationsversion, damit frühe
 einer Umbenennung nachvollziehbar bleiben.
 
 Steuerdaten verwenden die bestehende Snapshot-, Hash- und Historienmechanik. Changeset 176
-ergänzt bei bestehenden Mandanten einmalig den Steuerabschnitt aus dem jeweiligen Mandantenseed
-als neue Version; ältere Abbilder bleiben unverändert. Neue Mandanten erhalten den Abschnitt
+ergänzt bei bestehenden Mandanten einmalig einen nicht leeren Steuerabschnitt aus dem jeweiligen
+Mandantenseed als neue Version; ältere Abbilder bleiben unverändert. Ein leerer Steuerabschnitt
+erzeugt keine neue Version. Neue Mandanten erhalten den Abschnitt
 bei der Provisionierung. Bestehende Mandanten ohne Seed behalten ihre Konfiguration unverändert
 und damit eine leere Steuerfunktion, ohne globalen Ersatzkatalog. Dateien ohne den Abschnitt
 `steuer` bleiben mit älteren Exporten kompatibel und bewahren beim Einspielen die aktuelle
@@ -119,8 +124,16 @@ steuer_markierung_version (INSERT-only)
 `status` ist `VORGESCHLAGEN`, `BESTAETIGT` oder `ABGELEHNT`. Eine abgelehnte Markierung bleibt
 historisch sichtbar, zählt aber nirgends. Der aktuelle Stand kommt aus der letzten
 `steuer_markierung_version`; frühere Versionen werden nicht aktualisiert oder gelöscht.
+Manuell angelegte Markierungen beginnen als Vorschlag; jede Änderung erzeugt einen neuen Vorschlag,
+auch nach Bestätigung oder Ablehnung. Bestätigung erfolgt nie automatisch.
 `betrag_quelle` unterscheidet mindestens KI-Vorschlag, aus `dokument_finanz` übernommen und manuelle
-Eingabe. Manuelle Beträge, Teilbeträge und Korrekturen benötigen eine Pflichtbegründung.
+Eingabe. Die Quelle `DOKUMENT` ist nur bei gleichem Betrag und gleicher Währung in `dokument_finanz`
+zulässig. Manuelle Beträge, Teilbeträge und Korrekturen einschliesslich Mehrfachänderungen benötigen
+eine neue Pflichtbegründung.
+
+Das Steuerjahr ist eine Jahreszahl von 1 bis 9999; im Privatmandanten bezeichnet sie ein
+Kalenderjahr, im Firmenmandanten ein Geschäftsjahr. Es muss nicht dem Belegdatum oder dem
+Geschäftsjahr des Dokuments entsprechen.
 
 Datum, Partner, Originalbetrag und Quelldokument-URL werden über das verknüpfte Dokument und
 `dokument_finanz` gelesen, nicht in jeder Markierung dupliziert. Der angesetzte Steuerbetrag ist

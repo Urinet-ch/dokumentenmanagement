@@ -150,9 +150,9 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
    Dokument markieren oder eine bestehende Markierung ändern will, DANN SOLL das Archiv das
    manuelle Anlegen und Ändern ermöglichen, ohne die archivierte Datei zu verändern; jede
    Erstellung und Änderung SOLL mit Werten, Benutzer und UTC-Zeit append-only historisiert und
-   nach 10.1 protokolliert werden. `[offen: Status einer manuell angelegten Markierung und
-   ob beziehungsweise wann eine bestätigte Markierung bei Änderung zurückgesetzt wird, in
-   Aufgabe 33.2 festlegen.]` Nachweis: Cucumber (`@req-3.8`, archivierter Bestand und
+   nach 10.1 protokolliert werden. Manuell angelegte Markierungen beginnen als `VORGESCHLAGEN`;
+   Änderungen erzeugen einen neuen Vorschlag, auch wenn der bisherige Stand bestätigt oder abgelehnt war.
+   Nachweis: Cucumber (`@req-3.8`, archivierter Bestand und
    unberechtigte Rolle) und JUnit (Historie und Audit).
 9. WENN eine Markierung bestätigt wird, DANN SOLL die Dokumentbestätigung spätestens in
    derselben Transaktion erfolgen oder bereits erfolgt sein; Übersicht, Tabellenexport, Mappe
