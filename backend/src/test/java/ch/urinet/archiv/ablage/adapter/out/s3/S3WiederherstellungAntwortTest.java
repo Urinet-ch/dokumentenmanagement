@@ -3,6 +3,7 @@ package ch.urinet.archiv.ablage.adapter.out.s3;
 import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterEach;
@@ -73,9 +74,15 @@ class S3WiederherstellungAntwortTest {
     }
 
     @Test
-    void fehlenderFehlercodeBeiHeadFuehrtNichtZuNullPointerException() {
+    void headOhneBerechtigungVerwirftZustandUndErhaeltS3Ursache() {
+        assertThat(ziel.leer(MANDANT)).isTrue();
         server.stubFor(head(urlPathEqualTo(BUCKET)).willReturn(aResponse().withStatus(403)));
-        assertThatThrownBy(() -> ziel.leer(MANDANT)).isInstanceOf(S3Exception.class);
+        assertThatThrownBy(() -> ziel.leer(MANDANT))
+                .isInstanceOf(WiederherstellungsZielKeinZugriff.class)
+                .hasCauseInstanceOf(S3Exception.class)
+                .satisfies(e -> assertThat(((S3Exception) e.getCause()).statusCode()).isEqualTo(403));
+        assertThatThrownBy(() -> ziel.schreiben("a", "v", Instant.now(), new ByteArrayInputStream(new byte[0]), 0))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     @Test

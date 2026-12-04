@@ -36,6 +36,8 @@ Der Export-Modus von `deploy/backup/restore-uebung-lokal.sh` taggt seine lokalen
 
 ## Fehlerbilder
 
+Die Zeile `Restore-Probe S3` zeigt den HTTP-Status und den geprüften S3-Fehlercode; fehlt der Code, steht «ohne», bei ungültigem Code «unbekannt».
+
 | Fehlerbild | Ort | Befehl oder Filter | Bekannte Ursache und Verweis |
 | --- | --- | --- | --- |
 | «SHA-256 steht nicht im Sicherungsregister» | Workflow-Log mit `Probe-Gate:`; Journal des Hash-Schreibers und Sicherungsregister | `sudo journalctl -u archiv-probe-hash-schreiber.service` und `sudo wc -l /srv/etc/archiv-probe-spiegel/hashes` | Der Hash-Schreiber las den Inhalt von `FERTIG` als ASCII und brach am UTF-8-Marker ab. Seit Urinet-ch/infomaniak-vps#25 gilt `FERTIG` nur als Marker: Schutz und Grösse werden geprüft, der Inhalt nicht gelesen; der Marker ist jetzt ASCII. Die Zeilenzahl des Registers muss mindestens der Anzahl Artefakte entsprechen; das Sicherungsverzeichnis steht in `probe-hash-schreiber.conf`. |
