@@ -151,7 +151,7 @@ public class SteuerMarkierungResource {
     @POST
     @Path("/{id}/steuer-markierungen")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A30)
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.ERFASSEN)
     @Operation(summary = "Steuermarkierung als Vorschlag anlegen",
@@ -205,7 +205,7 @@ public class SteuerMarkierungResource {
     @PATCH
     @Path("/{id}/steuer-markierungen/{markierungId}")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A30)
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Steuermarkierung ändern",
@@ -237,7 +237,7 @@ public class SteuerMarkierungResource {
     @PATCH
     @Path("/{id}/steuer-markierungen/mehrfach")
     @Consumes(MediaType.APPLICATION_JSON)
-    @ErfordertAktion(Aktion.A30)
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
     @Operation(summary = "Gemeinsame Steuerfelder mehrerer Markierungen atomar ändern",
@@ -261,7 +261,7 @@ public class SteuerMarkierungResource {
 
     @POST
     @Path("/{id}/steuer-markierungen/{markierungId}/bestaetigen")
-    @ErfordertAktion(Aktion.A31)
+    @ErfordertAktion(value = Aktion.A31, zusaetzlich = Aktion.A7)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.BESTAETIGEN)
     @Operation(summary = "Steuermarkierung ausdrücklich bestätigen")
@@ -284,7 +284,7 @@ public class SteuerMarkierungResource {
 
     @POST
     @Path("/{id}/steuer-markierungen/{markierungId}/ablehnen")
-    @ErfordertAktion(Aktion.A31)
+    @ErfordertAktion(value = Aktion.A31, zusaetzlich = Aktion.A7)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.VERWERFEN)
     @Operation(summary = "Steuermarkierung ablehnen")
