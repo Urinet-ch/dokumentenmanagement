@@ -47,6 +47,7 @@ public class RestoreAnmeldungKommando {
     private final ObjectMapper json;
     private final HttpClient http;
     private final Path verzeichnis;
+    private final String adminBenutzername;
     private final Path adminPasswortDatei;
     private final URI keycloak;
     private final URI api;
@@ -58,6 +59,8 @@ public class RestoreAnmeldungKommando {
     public RestoreAnmeldungKommando(ObjectMapper json,
                                     @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
                                     Path verzeichnis,
+                                    @ConfigProperty(name = "archiv.restore.keycloak-admin-benutzer",
+                                            defaultValue = "archiv-admin") String adminBenutzername,
                                     @ConfigProperty(name = "archiv.restore.keycloak-admin-datei",
                                             defaultValue = "/run/secrets/keycloak_admin") Path adminPasswortDatei,
                                     @ConfigProperty(name = "archiv.restore.keycloak-url", defaultValue = "http://kc:8080")
@@ -66,14 +69,17 @@ public class RestoreAnmeldungKommando {
                                     URI api,
                                     @ConfigProperty(name = "archiv.stufe", defaultValue = "A") String stufe) {
         this(json, HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build(), verzeichnis,
+                adminBenutzername,
                 adminPasswortDatei, keycloak, api, "P".equals(stufe), zufallsquelle(), Clock.systemUTC());
     }
 
-    RestoreAnmeldungKommando(ObjectMapper json, HttpClient http, Path verzeichnis, Path adminPasswortDatei,
-                             URI keycloak, URI api, boolean stufeP, Supplier<String> zufallswert, Clock uhr) {
+    RestoreAnmeldungKommando(ObjectMapper json, HttpClient http, Path verzeichnis, String adminBenutzername,
+                             Path adminPasswortDatei, URI keycloak, URI api, boolean stufeP,
+                             Supplier<String> zufallswert, Clock uhr) {
         this.json = json;
         this.http = http;
         this.verzeichnis = verzeichnis;
+        this.adminBenutzername = adminBenutzername;
         this.adminPasswortDatei = adminPasswortDatei;
         this.keycloak = keycloak;
         this.api = api;
@@ -129,7 +135,7 @@ public class RestoreAnmeldungKommando {
             throw new RestoreFehler(Phase.VORBEREITUNG, null, null, null);
         }
 
-        String adminToken = token("master", "admin-cli", "archiv-admin", adminPasswort, null,
+        String adminToken = token("master", "admin-cli", adminBenutzername, adminPasswort, null,
                 Phase.ADMIN_TOKEN);
         String lauf = zufallswert.get();
         String benutzer = "restore-probe-" + lauf;
