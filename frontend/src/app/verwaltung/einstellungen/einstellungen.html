@@ -18,7 +18,7 @@
     <button mat-button type="button" (click)="laden()">{{ texte.erneut }}</button>
   </div>
 } @else if (sichtbareGruppen(); as liste) {
-  <div class="segment" role="group" [attr.aria-label]="texte.titel">
+  <div class="segment einstellungsansichten" role="group" [attr.aria-label]="texte.titel">
     <button type="button" [attr.aria-pressed]="ansicht() === 'einstellungen'" (click)="ansicht.set('einstellungen')">{{ texte.titel }}</button>
     <button type="button" [attr.aria-pressed]="ansicht() === 'verlauf'" (click)="ansicht.set('verlauf')">{{ texte.verlauf }}</button>
     @if (darfSteuerkonfiguration()) {
