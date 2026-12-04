@@ -5,8 +5,11 @@
 Grundlage sind Fabians Auftrag vom 03.12.2026 und seine Entscheide vom 04.12.2026. Dieser PR
 ändert ausschliesslich Dokumentation; er führt weder Tabellen, API, Benutzeroberfläche noch
 Infrastruktur ein. OD-1 bis OD-7 und OD-9 bis OD-12 sind mit 32.1 entschieden; OD-8 bleibt für
-die fachliche Prüfung in 32.2 offen. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst
-nach 32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt.
+die fachliche Prüfung in 32.2 offen. Der Merge gibt die Nachträge aus 32.1 frei. Gemäss Entscheid
+Fabian vom 04.12.2026 dürfen die Umsetzungsaufgaben der Wellen 33 bis 35 vor Abschluss von 32.2
+gemergt werden; bis 32.2 abgeschlossen ist, erfolgt keine physische Löschung (OD-8). 32.2 und
+32.3 bleiben offen; 32.3 schliesst nach 32.2 ab und betrifft nur noch die Regeln zu Aufbewahrung
+und Löschung.
 
 Ziel sind zwei Anwendungsfälle mit demselben Konzept: private Steuererklärung einer natürlichen
 Person und Firmensteuern von Urinet (Gewinn-/Kapitalsteuer und MWST). Konfiguration, Markierungen,
@@ -73,12 +76,14 @@ Mandanten führen ihren eigenen Stand.
 Eine Kategorie hat einen stabilen mandantenlokalen Code, Name, Beschreibung, Geltungsbereich
 `PRIVAT` oder `FIRMA`, Status, Mindest-Vertraulichkeit, Schutzbedarfskennzeichen, Reihenfolge und
 optional eingeschränkte Dokumentarten. Eine private Kategorie ist im Firmenmandanten unzulässig.
-Formular- und Ziffernzuordnungen sind nicht Teil des Modells (OD-2). Besonders schützenswerte
-Kategorien bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt; ihre Konfiguration
-kann den Schutz nicht entfernen (OD-10).
+Formular- und Ziffernzuordnungen sowie ein global vorausgesetzter Kanton, eTax-Anbieter oder
+Formularziffern-Katalog sind nicht Teil des Modells (OD-2). Besonders schützenswerte Kategorien
+bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt; ihre Konfiguration kann den Schutz
+nicht entfernen (OD-10). Eine spätere KI-Anbindung kann Kategorien für Vorschläge und ihre
+Prompt-Position konfigurieren.
 
-Der Schalter kann nur aktiviert werden, wenn mindestens eine aktive, nicht gesperrte Kategorie
-vorhanden ist. Er ist unabhängig von `Funktionen.finanzVerfuegbar()` (OD-12). Historische
+Der Schalter kann nur aktiviert werden, wenn mindestens eine freigegebene aktive, nicht gesperrte
+Kategorie vorhanden ist. Er ist unabhängig von `Funktionen.finanzVerfuegbar()` (OD-12). Historische
 Markierungen referenzieren Kategoriecode und Konfigurationsversion, damit frühere Anzeigen nach
 einer Umbenennung nachvollziehbar bleiben.
 

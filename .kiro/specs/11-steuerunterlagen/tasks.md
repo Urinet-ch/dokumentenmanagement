@@ -2,9 +2,11 @@
 
 ## Status und Arbeitsweise
 
-Diese Aufgaben sind ein Vorschlag. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
-32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt. Der Auftrag
-vom 03.12.2026 umfasst ausschliesslich
+Diese Aufgaben sind ein Vorschlag. Der Merge gibt die Nachträge aus 32.1 frei. Gemäss Entscheid
+Fabian vom 04.12.2026 dürfen die Umsetzungsaufgaben der Wellen 33 bis 35 vor Abschluss von 32.2
+gemergt werden; bis 32.2 abgeschlossen ist, erfolgt keine physische Löschung (OD-8). 32.2 und
+32.3 bleiben offen; 32.3 schliesst nach 32.2 ab und betrifft nur noch die Regeln zu Aufbewahrung
+und Löschung. Der Auftrag vom 03.12.2026 umfasst ausschliesslich
 Bestandsaufnahme und Spec, keine Code-, Datenbank-, Seed-, UI-, Infrastruktur- oder
 Workflow-Änderung.
 
@@ -36,7 +38,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     prüfen und das Ergebnis in Spec 08 nachführen. Bis dahin keine physische Löschung.
   - _Anforderungen: 11.1–11.3_
 
-- [ ] 32.3 Entscheid-Nachträge freigeben [Fabian]
+- [ ] 32.3 Regeln zu Aufbewahrung und Löschung freigeben [Fabian]
   - Dieser PR trägt 32.1 nach. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
     32.2 ab. Das Ergebnis von 32.2 und nötige Nachträge an Spec 08 und ADR-022 freigeben;
     die Folgeänderungen 33.5–33.7 wurden bereits durch den Merge von #902 freigegeben. Die
@@ -53,7 +55,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     keine Formular- oder Ziffernzuordnung anbieten und den eigenen Steuer-Funktionsschalter nur
     mit mindestens einer freigegebenen aktiven Kategorie aktivieren.
   - _Anforderungen: 1.1–1.6, 9.1_
-  - _Abhängig von: 32.3_
+  - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
 - [ ] 33.2 Markierungen, Append-only-Historie und REST-Vertrag [Backend]
   - Mandantenschema, aktuelle Markierungsversion, Statuswechsel, Betragspräzision,
@@ -125,7 +127,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     keine gesonderte Sicherung der Mappe; bis 32.2 keine physische Löschung.
     Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
   - _Anforderungen: 6.1–6.5_
-  - _Abhängig von: 32.3, 33.2, 33.3_
+  - _Abhängig von: 33.2, 33.3_
+  - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
 - [ ] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
   - Festes Werkzeug mit gebundenen SQL-Abfragen, Quellenlinks, Berechtigungsprüfung,

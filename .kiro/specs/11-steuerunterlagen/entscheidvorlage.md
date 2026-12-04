@@ -7,8 +7,10 @@ geschätzt. Die Anforderungen beziehen sich auf Spec 11, sofern keine andere Spe
 
 Die Vorlage ist weder Steuerberatung noch Rechtsauskunft. Die Entscheide OD-1 bis OD-7 und
 OD-9 bis OD-12 sind in requirements.md, design.md und ADR-022 nachgeführt. OD-8 bleibt bis zur
-fachlichen Prüfung in 32.2 offen; die Entscheid-Nachträge und nötigen Folgeänderungen müssen mit
-32.3 freigegeben werden, erst danach darf Welle 33 beginnen.
+fachlichen Prüfung in 32.2 offen. Gemäss Entscheid Fabian vom 04.12.2026 dürfen die
+Umsetzungsaufgaben der Wellen 33 bis 35 vor Abschluss von 32.2 gemergt werden; bis dahin erfolgt
+keine physische Löschung. 32.3 schliesst nach 32.2 ab und betrifft nur noch die Regeln zu
+Aufbewahrung und Löschung.
 
 ## 1. OD-1 – Privater Mandant
 
@@ -244,8 +246,8 @@ Spec 08 ist noch nicht freigegeben.
   Kopien und Fristen.
 - **B – Gestufte Prüfung:** Fachperson prüft zuerst Historie und Artefakte, anschliessend
   Sicherungskopien; mehr einzelne Abstimmungen, frühere Teilresultate, aber Gefahr einer
-  längeren Unklarheit über verbleibende Kopien. Auch hier bleiben 32.3 und Welle 33 bis zum
-  vollständigen Entscheid-Nachtrag gesperrt.
+  längeren Unklarheit über verbleibende Kopien. Auch hier bleibt 32.3 bis zum vollständigen
+  Entscheid-Nachtrag offen.
 
 **Empfehlung:** A, weil die Behandlung aller Datenorte zusammen geprüft werden muss und keine
 Frist oder Löschfreigabe erfunden werden soll.
