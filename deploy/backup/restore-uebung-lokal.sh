@@ -134,7 +134,9 @@ printf '%s' archiv-dev-zugang > "$temp/secrets/s3_app_zugang_geheimnis"
 printf '%s' archiv-dev > "$temp/secrets/zugang_id"
 printf '%s' archiv-dev-zugang > "$temp/secrets/zugang_geheimnis"
 printf '%s' synthetischer-test-token > "$temp/secrets/infomaniak_ai_token"
+# shellcheck disable=SC2016 # Quarkus liest diese Platzhalter aus den Secret-Dateien.
 printf '%s' '${archiv_db_app}' > "$temp/secrets/quarkus.datasource.password"
+# shellcheck disable=SC2016 # Quarkus liest diesen Platzhalter aus der Secret-Datei.
 printf '%s' '${archiv_db_owner}' > "$temp/secrets/quarkus.liquibase.password"
 openssl genpkey -algorithm Ed25519 -out "$temp/secrets/archiv_manifest_key" >/dev/null 2>&1
 openssl pkey -in "$temp/secrets/archiv_manifest_key" -pubout \
@@ -215,7 +217,9 @@ dienstport() {
   local adresse port
   adresse=$(compose port "$1" "$2") || fehler "Compose-Port von $1 konnte nicht gelesen werden."
   port=${adresse##*:}
-  [[ $port =~ ^[0-9]+$ ]] && (( port > 0 )) || fehler "Compose-Port von $1 fehlt (Antwort: ${adresse:-leer})."
+  if [[ ! $port =~ ^[0-9]+$ ]] || (( port <= 0 )); then
+    fehler "Compose-Port von $1 fehlt (Antwort: ${adresse:-leer})."
+  fi
   printf '%s\n' "$port"
 }
 
@@ -237,6 +241,7 @@ warte_url() {
 # Keycloak und die API hängen nur am internen Netz; geprüft wird über den Datenbank-Container (bash, /dev/tcp).
 http_intern() {
   local dienst=$1 port=$2 pfad=$3
+  # shellcheck disable=SC2016 # Der Container-Shellprozess wertet die Platzhalter aus.
   compose exec -T db timeout 3 bash -c \
     'exec 3<>"/dev/tcp/$1/$2" && printf "GET %s HTTP/1.0\r\nHost: %s:%s\r\n\r\n" "$3" "$1" "$2" >&3 && cat <&3' \
     _ "$dienst" "$port" "$pfad" 2>/dev/null
@@ -343,6 +348,20 @@ simuliere_probe_gate() {
   bericht OK "Lauf-Manifest prüfen, synthetische Artefakte sammeln und Restore-Index schreiben" 0
 }
 
+probe_sammlung_exportieren() {
+  local ziel=${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-}
+  [[ -n $ziel ]] || return 0
+  [[ $ziel != / && ! -L $ziel ]] || fehler "Exportverzeichnis der Restore-Probe ist ungültig."
+  mkdir -p "$ziel/sammlung" "$ziel/secrets"
+  cp -R "$temp/entschluesselt-probe/." "$ziel/sammlung/"
+  cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
+  chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
+  chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
+  docker image tag "$api_image" archiv:current
+  docker image tag "$keycloak_image" archiv:kc-current
+  bericht OK "Synthetische Sammlung und lokale Probe-Images exportiert" "$((SECONDS))"
+}
+
 probe_gate_start() {
   if ! probe_sammlung_vollstaendig; then
     return 2
@@ -444,6 +463,11 @@ fi
 mv -- "$temp/fehlendes-artefakt" "$temp/entschluesselt-probe/$fehlender_hash"
 probe_sammlung_vollstaendig || fehler "Probe-Sammlung konnte für den vollständigen Lauf nicht repariert werden."
 chmod 0555 "$temp/entschluesselt-probe"
+probe_sammlung_exportieren
+if [[ -n ${ARCHIV_RESTORE_PROBE_EXPORT_DIR:-} ]]; then
+  bericht OK "Fixture-Erzeugung für den lokalen Ende-zu-Ende-Lauf abgeschlossen" "$((SECONDS))"
+  exit 0
+fi
 bericht OK "Fehlendes Artefakt vor dem Start von restore zurückweisen" 0
 
 start=$SECONDS

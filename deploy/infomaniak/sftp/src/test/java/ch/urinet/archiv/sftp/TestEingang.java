@@ -124,16 +124,20 @@ final class TestEingang implements AutoCloseable {
     String logZeile(String enthaelt) throws InterruptedException {
         long ende = System.nanoTime() + WARTEN.toNanos();
         while (System.nanoTime() < ende) {
-            synchronized (log) {
-                for (String zeile : log) {
-                    if (zeile.contains(enthaelt)) {
-                        return zeile;
-                    }
+            for (String zeile : logSnapshot()) {
+                if (zeile.contains(enthaelt)) {
+                    return zeile;
                 }
             }
             Thread.sleep(20);
         }
-        throw new AssertionError("Keine Log-Zeile mit " + enthaelt + " in " + log);
+        throw new AssertionError("Keine Log-Zeile mit " + enthaelt + " in " + logSnapshot());
+    }
+
+    List<String> logSnapshot() {
+        synchronized (log) {
+            return List.copyOf(log);
+        }
     }
 
     @Override
