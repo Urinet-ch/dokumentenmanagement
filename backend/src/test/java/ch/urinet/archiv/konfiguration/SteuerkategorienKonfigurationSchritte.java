@@ -104,22 +104,6 @@ public class SteuerkategorienKonfigurationSchritte {
         });
     }
 
-    @Wenn("in der Steuerkonfiguration wird eine Firmenkategorie auf PRIVAT gesetzt")
-    public void firmenkategoriePrivatSetzen() {
-        if (kategorien().isEmpty()) {
-            kategorien().add(testkategorie("TEST_STEUER_PRIVAT", false));
-        }
-        ((ObjectNode) kategorien().get(0)).put("bereich", "PRIVAT");
-    }
-
-    @Wenn("in der Steuerkonfiguration wird bei einer Kategorie die Mindest-Vertraulichkeit entfernt")
-    public void mindestVertraulichkeitEntfernen() {
-        if (kategorien().isEmpty()) {
-            kategorien().add(testkategorie("TEST_STEUER_OHNE_SCHUTZ", false));
-        }
-        ((ObjectNode) kategorien().get(0)).remove("mindestVertraulichkeit");
-    }
-
     @Wenn("in der Steuerkonfiguration wird der Schutz einer besonders schützenswerten Kategorie entfernt")
     public void schutzEntfernen() {
         JsonNode sensible = null;
