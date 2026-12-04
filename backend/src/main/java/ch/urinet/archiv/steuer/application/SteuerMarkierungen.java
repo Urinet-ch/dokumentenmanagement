@@ -19,7 +19,7 @@ import java.util.HashSet;
 import java.util.UUID;
 
 @ApplicationScoped
-public class SteuerMarkierungen {
+public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
 
     private static final Logger LOG = Logger.getLogger(SteuerMarkierungen.class);
 
@@ -50,6 +50,28 @@ public class SteuerMarkierungen {
                 angaben.teilbetrag(), angaben.begruendung(), benutzer, Instant.now()));
         markierungen.anlegen(markierung);
         LOG.infof("Steuermarkierung %s für Dokument %s angelegt", markierung.id(), dokumentId);
+        return markierung;
+    }
+
+    @Override
+    @Transactional
+    public SteuerMarkierung vorschlagen(UUID dokumentId, Angaben angaben, String erzeuger) {
+        funktionPruefen();
+        angabenPruefen(angaben);
+        if (angaben.betragQuelle() != SteuerBetragQuelle.KI_VORSCHLAG) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
+        if (!"EINGANGSKORB".equals(dokument.status()) && !"ARCHIVIERT".equals(dokument.status())) {
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
+        SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
+        jahrPruefen(angaben.steuerjahr(), kategorie, dokument);
+        SteuerMarkierung markierung = erzeuge(() -> SteuerMarkierung.neu(UUID.randomUUID(), dokumentId,
+                angaben.steuerjahr(), kategorie, angaben.betrag(), angaben.waehrung(), angaben.betragQuelle(),
+                angaben.teilbetrag(), angaben.begruendung(), erzeuger, Instant.now()));
+        markierungen.anlegen(markierung);
+        LOG.infof("KI-Steuervorschlag %s für Dokument %s angelegt", markierung.id(), dokumentId);
         return markierung;
     }
 
