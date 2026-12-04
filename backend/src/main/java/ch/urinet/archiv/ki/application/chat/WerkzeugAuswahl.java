@@ -6,6 +6,8 @@ import ch.urinet.archiv.konfiguration.application.Funktionen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
@@ -34,6 +36,7 @@ public class WerkzeugAuswahl {
     public static final String VOLLSTAENDIGKEIT = "vollstaendigkeit";
     public static final String KENNZAHL = "kennzahl";
     public static final String OFFENE_POSTEN = "offene_posten";
+    public static final String STEUER_UEBERSICHT = "steuer_uebersicht";
     public static final String WISSEN_INDEX = "wissen_index";
     public static final String WISSEN_SEITE_ZEIGEN = "wissen_seite_zeigen";
 
@@ -41,6 +44,7 @@ public class WerkzeugAuswahl {
 
     private final Predicate<MandantCode> finanzVerfuegbar;
     private final Predicate<MandantCode> wissenVerfuegbar;
+    private final Predicate<MandantCode> steuerVerfuegbar;
 
     /**
      * Die Frage nach den Finanzfunktionen läuft im Mandanten des Kontexts in einer eigenen, kurzen Transaktion, weil
@@ -48,15 +52,22 @@ public class WerkzeugAuswahl {
      */
     @Inject
     public WerkzeugAuswahl(Funktionen funktionen, MandantKontext mandanten, WerkzeugTransaktion transaktion,
-                           WissenschatZugang wissenschat) {
+                           WissenschatZugang wissenschat, SteuerkategorienAbfrage steuer) {
         this(mandant -> mandanten.mit(mandant, () -> transaktion.neu(funktionen::finanzVerfuegbar)),
-                wissenschat::freigeschaltet);
+                wissenschat::freigeschaltet,
+                mandant -> mandanten.mit(mandant, () -> transaktion.neu(steuer::steuerfunktionAktiv)));
     }
 
     /** Mit eigenen Antworten auf «Finanzfunktionen im Mandanten?» und «Wissen freigeschaltet?» (Tests). */
     public WerkzeugAuswahl(Predicate<MandantCode> finanzVerfuegbar, Predicate<MandantCode> wissenVerfuegbar) {
+        this(finanzVerfuegbar, wissenVerfuegbar, mandant -> false);
+    }
+
+    public WerkzeugAuswahl(Predicate<MandantCode> finanzVerfuegbar, Predicate<MandantCode> wissenVerfuegbar,
+                           Predicate<MandantCode> steuerVerfuegbar) {
         this.finanzVerfuegbar = finanzVerfuegbar;
         this.wissenVerfuegbar = wissenVerfuegbar;
+        this.steuerVerfuegbar = steuerVerfuegbar;
     }
 
     /** Gehört das Werkzeug zur Wissensbasis ({@value #WISSEN_INDEX}, {@value #WISSEN_SEITE_ZEIGEN})? */
@@ -78,6 +89,10 @@ public class WerkzeugAuswahl {
         }
         if (vollstaendigkeitErlaubt(kontext.sicht())) {
             namen.add(VOLLSTAENDIGKEIT);
+        }
+        if ((kontext.rolle() == Rolle.INHABER || kontext.rolle() == Rolle.TREUHAENDER)
+                && vollstaendigkeitErlaubt(kontext.sicht()) && steuer(kontext.mandant())) {
+            namen.add(STEUER_UEBERSICHT);
         }
         if (wissen) {
             namen.add(WISSEN_INDEX);
@@ -115,6 +130,15 @@ public class WerkzeugAuswahl {
             return finanzVerfuegbar.test(mandant);
         } catch (RuntimeException e) {
             LOG.errorf("Finanzfunktionen nicht ermittelbar: %s", e.getClass().getName());
+            return false;
+        }
+    }
+
+    private boolean steuer(MandantCode mandant) {
+        try {
+            return steuerVerfuegbar.test(mandant);
+        } catch (RuntimeException e) {
+            LOG.errorf("Steuerfunktionen nicht ermittelbar: %s", e.getClass().getName());
             return false;
         }
     }

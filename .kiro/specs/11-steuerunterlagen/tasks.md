@@ -127,7 +127,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 32.3, 33.2, 33.3_
 
-- [ ] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
+- [x] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
   - Festes Werkzeug mit gebundenen SQL-Abfragen, Quellenlinks, Berechtigungsprüfung,
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als

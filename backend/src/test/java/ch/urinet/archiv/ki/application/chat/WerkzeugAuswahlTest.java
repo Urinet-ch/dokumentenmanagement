@@ -25,6 +25,18 @@ class WerkzeugAuswahlTest {
     private static final MandantCode URINET = new MandantCode("urinet");
 
     @Test
+    void steuerwerkzeugNurMitSteuerrechtUndAktiverFunktion() {
+        WerkzeugAuswahl aktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> true);
+        WerkzeugAuswahl inaktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> false);
+        for (Rolle rolle : Rolle.values()) {
+            WerkzeugKontext kontext = WerkzeugKontext.fuer(URINET, new Benutzer("b", rolle), null);
+            assertThat(aktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT))
+                    .as(rolle.name()).isEqualTo(rolle == Rolle.INHABER || rolle == Rolle.TREUHAENDER);
+            assertThat(inaktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isFalse();
+        }
+    }
+
+    @Test
     void vollstaendigkeitFehltFuerRollenOhneA3UndA4() {
         WerkzeugAuswahl auswahl = new WerkzeugAuswahl(m -> false, m -> true);
         for (Rolle rolle : Rolle.values()) {

@@ -19,7 +19,7 @@ import java.util.UUID;
  * {@code POST /chat/gespraeche}). Der Modus {@code WISSEN} setzt das Recht A15 voraus (sonst 403); ein unbekannter Modus
  * ist 400 {@code ANFRAGE_UNGUELTIG}. Je Benutzer und Modus gibt es höchstens ein Gespräch ohne Nachrichten: Wer erneut
  * anlegt, erhält dieses wieder, sodass wiederholtes Anlegen keine Gespräche anhäuft. Der Titel ist bis zur ersten Frage
- * {@value #TITEL_NEU}; die erste Frage ersetzt ihn ({@link ChatFragen#annehmen}). Der Modus wechselt nie.
+ * {@value #TITEL_NEU}; der erste gespeicherte Durchgang ersetzt ihn. Der Modus wechselt nie.
  */
 @ApplicationScoped
 public class ChatGespraecheAnlegen {

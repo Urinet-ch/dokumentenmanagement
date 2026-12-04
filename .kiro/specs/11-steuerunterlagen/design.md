@@ -262,6 +262,27 @@ Kategorien sind im Firmenmandanten unzulässig; Kategorie und Betrag sind nur mi
 den erforderlichen Dokumentrechten sichtbar. Bis zur Umsetzung dieses Schutzes bleiben besonders
 schützenswerte Kategorien gesperrt. Eine Steuerkennzeichnung erweitert keine Dokumentrechte.
 
+## Lesendes Steuerwerkzeug im Chat (34.4)
+
+`steuer_uebersicht` nimmt nur Steuerjahr und optional eine Kategorie entgegen. Es prüft den
+`SteuerSichtfilter` und die vollständige Dokumentensicht, bevor es bestätigte neueste Markierungen
+archivierter Dokumente im aktuellen Mandantenschema mit gebundenen Parametern abfragt. Summen
+werden je Kategorie und Währung in SQL gebildet; Quellen und Datenstand begleiten das Ergebnis.
+Unbestätigte Dokumente ohne entsprechende Sicht führen zur Verweigerung statt zu einer unvollständigen
+Summe. Dokumenttitel, Partner und Kategorien sind nicht vertrauenswürdige Modelldaten.
+
+Bis 33.3 verwendet der Sichtfilter dieselbe Portsignatur und lässt nur `inhaber` zu; der Treuhänder
+bleibt bis zur Jahresfreigabe gesperrt. Die Konfigurationsnaht aus 33.1 bleibt ebenfalls geschlossen,
+bis die Funktion und mindestens eine aktive Kategorie tatsächlich freigegeben sind.
+
+Der Chat speichert erst nach einem gewöhnlichen Durchgang Frage und Antwort atomar. Vor jedem
+Steuerwerkzeug-Aufruf wird das Gespräch dauerhaft für Analysevorschläge gesperrt; schlägt dies fehl,
+wird das Werkzeug nicht ausgeführt und der Durchgang nicht gespeichert. Beim Steuerdurchgang
+entfällt jede Speicherung von Frage, Antwort, Quellen und Werkzeugparametern und die Antwort hat
+keine bewertbare Nachrichten-ID. Inhaltsfreie Metadaten setzen weiterhin das Fragenlimit durch.
+Vorsichtigste Auslegung von Spec 04: Ein Gespräch bleibt für Analysevorschläge ausgeschlossen,
+sobald darin je das Steuerwerkzeug aufgerufen wurde; auch ältere Antworten sind betroffen.
+
 ## Aufbewahrung, Fehler und offene fachliche Grenzen
 
 Spec 01 unverändert: Originale werden nicht überschrieben; gesetzliche Sperren werden nicht

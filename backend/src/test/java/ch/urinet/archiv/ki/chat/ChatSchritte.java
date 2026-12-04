@@ -103,6 +103,8 @@ public class ChatSchritte {
     private LogMitschnitt mitschnitt;
     private JsonNode abgerufen;
     private boolean benutzt;
+    private long antwortVorSteuer;
+    private io.restassured.response.Response analyseAntwort;
 
     @Before
     public void vorbereiten() {
@@ -189,6 +191,61 @@ public class ChatSchritte {
     @Wenn("«{word}» im eigenen Gespräch die Frage «{}» stellt")
     public void imEigenen(String benutzer, String frage) throws Exception {
         antwort = fragenMit(benutzer, koerper(frage, letztesGespraech.get(benutzer)));
+    }
+
+    @Angenommen("die letzte normale Chatantwort wird für den Analysevorschlag vorgemerkt")
+    public void normaleAntwortVormerken() {
+        antwortVorSteuer = Long.parseLong(ereignis("fertig").daten().path("nachrichtId").asText());
+    }
+
+    @Angenommen("der Inhaber bewertet die normale Antwort")
+    public void normaleAntwortBewerten() {
+        io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType("application/json").body(Map.of("sterne", 4))
+                .when().put("/api/v1/chat/nachrichten/" + antwortVorSteuer + "/bewertung")
+                .then().statusCode(200);
+    }
+
+    @Dann("ist der Steuerdurchgang weder gespeichert noch bewertbar")
+    public void steuerNichtGespeichert() throws SQLException {
+        UUID id = gespraechAusDb();
+        assertThat(ereignis("fertig").daten().has("nachrichtId")).isFalse();
+        assertThat(zahl("select count(*) from m_urinet.chat_nachricht where gespraech_id = ?", id)).isEqualTo(2);
+        assertThat(texte("select inhalt from m_urinet.chat_nachricht where gespraech_id = ? order by id", id))
+                .doesNotContain("SYNTH-STEUERFRAGE-34", "SYNTH-STEUERANTWORT-34");
+        assertThat(texte("select titel from m_urinet.chat_gespraech where id = ?", id))
+                .containsExactly("Normale Frage");
+    }
+
+    @Dann("bleibt das neue Steuergespräch ohne Titelinhalt und Nachrichten")
+    public void neuesSteuergespraechLeer() throws SQLException {
+        UUID id = gespraechAusDb();
+        assertThat(ereignis("fertig").daten().has("nachrichtId")).isFalse();
+        assertThat(zahl("select count(*) from m_urinet.chat_nachricht where gespraech_id = ?", id)).isZero();
+        assertThat(texte("select titel from m_urinet.chat_gespraech where id = ?", id))
+                .containsExactly("Neues Gespräch");
+    }
+
+    @Dann("enthält der Verlauf weder Steuerfrage noch Steuerantwort")
+    public void steuerVerlaufLeer() {
+        assertThat(antwort.status()).isEqualTo(200);
+        assertThat(abgerufen.path("titel").asText()).isEqualTo("Neues Gespräch");
+        assertThat(abgerufen.path("nachrichten").isArray()).isTrue();
+        assertThat(abgerufen.path("nachrichten")).isEmpty();
+        assertThat(abgerufen.toString()).doesNotContain("SYNTH-STEUERFRAGE-34", "SYNTH-STEUERANTWORT-34");
+    }
+
+    @Wenn("der Inhaber die vorherige Antwort als Analyse vorschlägt")
+    public void vorherigeAntwortVorschlagen() {
+        analyseAntwort = io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType("application/json").body(Map.of("nachrichtId", Long.toString(antwortVorSteuer)))
+                .when().post("/api/v1/wissensentwuerfe/analyse");
+    }
+
+    @Dann("wird der frühere Analysevorschlag mit 422 ANALYSE_NICHT_MOEGLICH abgelehnt")
+    public void steuerAnalyseAbgelehnt() {
+        assertThat(analyseAntwort.statusCode()).isEqualTo(422);
+        assertThat(analyseAntwort.jsonPath().getString("fehlercode")).isEqualTo("ANALYSE_NICHT_MOEGLICH");
     }
 
     @Wenn("«{word}» im Gespräch von «{word}» die Frage «{}» stellt")

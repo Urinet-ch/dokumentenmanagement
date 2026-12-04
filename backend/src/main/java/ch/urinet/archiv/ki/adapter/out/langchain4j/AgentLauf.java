@@ -117,10 +117,12 @@ final class AgentLauf {
     }
 
     /** Meldet ein Ereignis, solange der Durchgang läuft und kein Abbruch gesetzt ist. */
-    synchronized void melden(ChatEreignis ereignis) {
+    synchronized boolean melden(ChatEreignis ereignis) {
         if (!beendet && !abbruch.gesetzt()) {
             ausgabe.accept(ereignis);
+            return true;
         }
+        return false;
     }
 
     /** Eine Modellantwort mit Werkzeugaufrufen liegt vor: zählt als Runde. */
