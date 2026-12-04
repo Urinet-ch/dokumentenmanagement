@@ -14,5 +14,6 @@ export interface SteuerMarkierungMehrfachAendern {
     markierungen: Array<SteuerMarkierungVersion>;
     steuerjahr?: number | null;
     kategorieCode?: string | null;
+    begruendung: string;
 }
 

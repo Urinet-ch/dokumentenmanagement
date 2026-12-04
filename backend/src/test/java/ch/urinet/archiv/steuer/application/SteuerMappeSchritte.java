@@ -56,7 +56,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Ende-zu-Ende-Szenarien der asynchronen Mappe mit synthetischen PDF-Dateien. */
 public class SteuerMappeSchritte {
     private static final String MANDANT = "urinet";
-    private static final int STEUERJAHR = 2026;
 
     @Inject
     Instance<AgroalDataSource> datenbank;
@@ -80,7 +79,9 @@ public class SteuerMappeSchritte {
     Optional<Integer> mailpitPort;
 
     private final Map<String, UUID> dokumente = new HashMap<>();
+    private final Map<UUID, Integer> dokumentjahre = new HashMap<>();
     private final List<UUID> markierungen = new ArrayList<>();
+    private int steuerjahr;
     private UUID mappeId;
     private Long andererAuftrag;
     private Response antwort;
@@ -89,7 +90,9 @@ public class SteuerMappeSchritte {
     @Before("@spec-11")
     public void vorbereiten() throws SQLException {
         dokumente.clear();
+        dokumentjahre.clear();
         markierungen.clear();
+        steuerjahr = 0;
         mappeId = null;
         andererAuftrag = null;
         antwort = null;
@@ -142,33 +145,41 @@ public class SteuerMappeSchritte {
                 }
             }
             for (UUID id : dokumente.values()) {
-                TestAblage.loeschen(MANDANT, "archiv/" + STEUERJAHR + "/" + id + "/", k -> true);
+                TestAblage.loeschen(MANDANT, "archiv/" + dokumentjahre.get(id) + "/" + id + "/", k -> true);
             }
             Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente.values());
         }
     }
 
+    @Angenommen("ein anderer bestätigter Beleg für {int} existiert")
+    public void fremderBeleg(int jahr) throws Exception {
+        UUID id = dokumentAnlegen("anderer-beleg", "ARCHIVIERT", LocalDate.of(jahr, 1, 1), jahr);
+        markierungAnlegen(id, "FREMD", "Andere Kategorie", new java.math.BigDecimal("9.00"), "BESTAETIGT", jahr);
+    }
+
     @Angenommen("folgende synthetische Belege sind vorhanden:")
     public void belegeAnlegen(DataTable tabelle) throws Exception {
+        steuerjahr = freiesSteuerjahr();
         for (Map<String, String> zeile : tabelle.asMaps()) {
             String name = zeile.get("dokument");
             UUID dokumentId = dokumente.get(name);
             if (dokumentId == null) {
                 dokumentId = dokumentAnlegen(name, zeile.get("dokumentstatus"),
-                        LocalDate.parse(zeile.get("datum")));
+                        LocalDate.parse(zeile.get("datum")), steuerjahr);
             }
             markierungAnlegen(dokumentId, zeile.get("code"), zeile.get("kategorie"),
-                    new java.math.BigDecimal(zeile.get("betrag")), zeile.get("markierungsstatus"));
+                    new java.math.BigDecimal(zeile.get("betrag")), zeile.get("markierungsstatus"), steuerjahr);
         }
     }
 
-    @Angenommen("eine fertige PDF-Mappe für {int} existiert")
-    public void fertigeMappe(int jahr) throws Exception {
+    @Angenommen("eine fertige PDF-Mappe für das isolierte Testjahr existiert")
+    public void fertigeMappe() throws Exception {
+        steuerjahr = freiesSteuerjahr();
         UUID dokumentId = dokumentAnlegen("synthetische-map-pe", "ARCHIVIERT",
-                LocalDate.of(STEUERJAHR, 3, 1));
+                LocalDate.of(steuerjahr, 3, 1), steuerjahr);
         markierungAnlegen(dokumentId, "A", "Synthetische Kategorie", new java.math.BigDecimal("1.00"),
-                "BESTAETIGT");
-        mappeAnfordernUndVerarbeiten(jahr);
+                "BESTAETIGT", steuerjahr);
+        mappeAnfordernUndVerarbeiten(steuerjahr);
     }
 
     @Angenommen("ein anderer Testauftrag wartet in der Auftragsschlange")
@@ -199,9 +210,9 @@ public class SteuerMappeSchritte {
         }
     }
 
-    @Wenn("der Inhaber die PDF-Mappe für {int} anfordert und der Worker sie verarbeitet")
-    public void mappeAnfordern(int jahr) throws Exception {
-        mappeAnfordernUndVerarbeiten(jahr);
+    @Wenn("der Inhaber die PDF-Mappe für das isolierte Testjahr anfordert und der Worker sie verarbeitet")
+    public void mappeAnfordern() throws Exception {
+        mappeAnfordernUndVerarbeiten(steuerjahr);
     }
 
     @Und("die Mappe gehört trotz fremdem Header zum Mandanten des Tokens")
@@ -232,8 +243,8 @@ public class SteuerMappeSchritte {
             assertThat(text.indexOf("Kategorie A2 (A2)")).isLessThan(text.indexOf("Kategorie B (B)"));
             assertThat(text).contains("Seiten: 2- 2", "Seiten: 3- 3", "Seiten: 4- 4");
         }
-        assertThat(antwort.getHeader("Content-Disposition")).contains("steuer-mappe-" + STEUERJAHR);
-        Response status = status("inhaber-urinet", mappeId, STEUERJAHR);
+        assertThat(antwort.getHeader("Content-Disposition")).contains("steuer-mappe-" + steuerjahr);
+        Response status = status("inhaber-urinet", mappeId, steuerjahr);
         assertThat(status.jsonPath().getInt("anzahlDokumente")).isEqualTo(dokumenteErwartet);
         assertThat(status.jsonPath().getInt("seiten")).isEqualTo(seitenErwartet);
     }
@@ -250,7 +261,8 @@ public class SteuerMappeSchritte {
     public void nichtSichtbareBelegeFehlen() throws Exception {
         try (var pdf = Loader.loadPDF(antwort.asByteArray())) {
             String text = new PDFTextStripper().getText(pdf);
-            assertThat(text).doesNotContain("Nicht bestätigte Kategorie", "Nicht archivierte Kategorie");
+            assertThat(text).doesNotContain("Nicht bestätigte Kategorie", "Nicht archivierte Kategorie",
+                    "Andere Kategorie");
         }
     }
 
@@ -267,21 +279,21 @@ public class SteuerMappeSchritte {
         assertThat(mail.jsonPath().getString("Subject")).isEqualTo(mappeId.toString());
         String text = mail.jsonPath().getString("Text");
         assertThat(text).isEqualToNormalizingNewlines("Export-ID: " + mappeId + "\nLink: "
-                + "http://localhost:8080/api/v1/steuerjahre/" + STEUERJAHR + "/mappen/" + mappeId + "\n");
+                + "http://localhost:8080/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId + "\n");
         assertThat(text).doesNotContain("Synthetischer Partner", "Kategorie", "Betrag", "PDF");
         assertThat(mail.jsonPath().getList("Attachments")).isEmpty();
     }
 
     @Wenn("der Inhaber des Mandanten «{word}» die Mappe abfragt")
     public void fremderMandant(String mandant) {
-        antwort = status("inhaber-" + mandant, mappeId, STEUERJAHR);
+        antwort = status("inhaber-" + mandant, mappeId, steuerjahr);
     }
 
     @Dann("wird die Mappe mit 404 verborgen")
     public void mappeVerborgen() {
         assertThat(antwort.statusCode()).isEqualTo(404);
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
-                .when().get(downloadPfad(mappeId, STEUERJAHR));
+                .when().get(downloadPfad(mappeId, steuerjahr));
         assertThat(download.statusCode()).isEqualTo(404);
     }
 
@@ -293,22 +305,22 @@ public class SteuerMappeSchritte {
 
     @Dann("ist der Status «{word}» und der Download mit 404 gesperrt")
     public void abgelaufeneMappe(String status) {
-        Response statusAntwort = status("inhaber-urinet", mappeId, STEUERJAHR);
+        Response statusAntwort = status("inhaber-urinet", mappeId, steuerjahr);
         assertThat(statusAntwort.statusCode()).isEqualTo(200);
         assertThat(statusAntwort.jsonPath().getString("status")).isEqualTo(status);
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                .when().get(downloadPfad(mappeId, STEUERJAHR));
+                .when().get(downloadPfad(mappeId, steuerjahr));
         assertThat(download.statusCode()).isEqualTo(404);
     }
 
     @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")
     public void andereRollenVerboten() {
-        String pfad = "/api/v1/steuerjahre/" + STEUERJAHR + "/mappen";
+        String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
         for (String rolle : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
             String token = Testanmeldung.token(rolle);
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
             given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
-            given().auth().oauth2(token).when().get(downloadPfad(mappeId, STEUERJAHR)).then().statusCode(403);
+            given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)).then().statusCode(403);
         }
     }
 
@@ -367,25 +379,42 @@ public class SteuerMappeSchritte {
                 .when().get(downloadPfad(mappeId, jahr));
     }
 
-    private UUID dokumentAnlegen(String name, String dokumentstatus, LocalDate datum) throws Exception {
+    private int freiesSteuerjahr() throws SQLException {
+        String schema = new MandantCode(MANDANT).schema();
+        String sql = "select jahr from generate_series(2026, 9999) jahr "
+                + "where not exists (select 1 from " + schema + ".steuer_markierung_version v "
+                + "where v.steuerjahr = jahr) and not exists (select 1 from " + schema
+                + ".steuer_mappe m where m.steuerjahr = jahr) order by jahr limit 1";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql);
+             var ergebnis = abfrage.executeQuery()) {
+            if (!ergebnis.next()) {
+                throw new IllegalStateException("Kein freies Steuerjahr für den Mappe-Test vorhanden");
+            }
+            return ergebnis.getInt(1);
+        }
+    }
+
+    private UUID dokumentAnlegen(String name, String dokumentstatus, LocalDate datum, int jahr) throws Exception {
         UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(MANDANT, "QUITTUNG", "NORMAL",
                 true, Testanmeldung.sub("inhaber-urinet"), null, dokumentstatus));
         dokumente.put(name, id);
+        dokumentjahre.put(id, jahr);
         byte[] pdf = synthetischesPdf();
-        String schluessel = "archiv/" + STEUERJAHR + "/" + id + "/pdfa.pdf";
+        String schluessel = "archiv/" + jahr + "/" + id + "/pdfa.pdf";
         String version = TestAblage.ablegen(MANDANT, schluessel, pdf);
         String sha256 = Pruefsumme.von(pdf);
         boolean archiviert = "ARCHIVIERT".equals(dokumentstatus);
         ausfuehren("update " + new MandantCode(MANDANT).schema()
                         + ".dokument set datum = ?, geschaeftsjahr = ?, partner_name = ?, pdfa_fehlt = false, "
                         + "archiviert = ?, s3_pdfa = ?, s3_version_pdfa = ?, sha256_pdfa = ?, seiten = 1 where id = ?",
-                datum, STEUERJAHR, "Synthetischer Partner " + name,
+                datum, jahr, "Synthetischer Partner " + name,
                 archiviert ? OffsetDateTime.now() : null, schluessel, version, sha256, id);
         return id;
     }
 
     private void markierungAnlegen(UUID dokumentId, String code, String kategorie, java.math.BigDecimal betrag,
-                                    String status) throws SQLException {
+                                    String status, int jahr) throws SQLException {
         UUID id = UUID.randomUUID();
         String schema = new MandantCode(MANDANT).schema();
         ausfuehren("insert into " + schema + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am) "
@@ -397,7 +426,7 @@ public class SteuerMappeSchritte {
                         + "konfigurationsversion, geaendert_von, zeit_utc) "
                         + "values (?, 1, ?, ?, ?, 'PRIVAT', ?, null, ?, 'CHF', 'DOKUMENT', false, "
                         + "'synthetic-v1', 'inhaber-urinet', clock_timestamp())",
-                id, STEUERJAHR, code, kategorie, status, betrag);
+                id, jahr, code, kategorie, status, betrag);
     }
 
     private Response status(String benutzer, UUID id, int jahr) {

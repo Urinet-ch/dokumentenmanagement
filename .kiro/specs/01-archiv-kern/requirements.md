@@ -141,6 +141,14 @@ damit Lohn- und Vertragsdaten geschützt sind.
 | A13 | Zugriffsprotokoll einsehen | erlaubt | 403 | 403 | 403 |
 | A14 | API-Tokens verwalten | erlaubt | 403 | 403 | 403 |
 | A24 | Chat-Auswertung ansehen und exportieren | erlaubt | 403 | 403 | 403 |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
+| A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
+| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | 403 | 403 |
+| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | 403 | 403 |
+| A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
+| A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
 
 A11 umfasst das Anlegen, Ändern, Deaktivieren und Löschen von Dokumentarten. Das Lesen der Dokumentarten ist kein
 A11-Verwaltungsrecht (alle Rollen). Das Lesen früherer Konfigurationsversionen gehört dagegen zu A11 (Spec 05,
@@ -159,7 +167,20 @@ A24 ergänzt Spec 02, Requirement 15.5 (Entscheid und Korrektur von Fabian am 22
 Chat-Auswertung ansehen und exportieren. Die Aktion gilt nicht für API-Tokens oder Webseiten-Schlüssel; für `geschaeftsstelle`
 und die übrigen Rollen gilt 403.
 
+Für A32–A35 gilt die 403-Zelle des `treuhaender` nur bis zur Umsetzung der Jahresfreigabe in Spec 11, Aufgabe 33.3;
+danach gelten die durch OD-5 entschiedenen Leserechte für ausdrücklich freigegebene Jahre.
+
 Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen von Lücken) ergänzt Spec 09, Requirement 15.1 (freigegeben mit dem Merge von #745 am 28.11.2026), mit derselben Bedeutung von «erlaubt», «403» und «404» und demselben Vorrang 404 vor 403. Sie stehen nicht in dieser Tabelle; `Aktion` und `RechtematrixSpecTest` übernehmen sie mit Spec 09, Aufgabe 27.2.
+
+### Geplante Erweiterung (Spec 11, OD-5)
+
+Die Zeilen A30 bis A37 (Steuermarkierungen, Übersicht, Exporte, Chat, Kategorien und Jahresfreigabe) ergänzen Spec 11. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): `inhaber` erhält alle acht Rechte; `treuhaender` erhält A32 bis A35 ausschliesslich für ein aktuell freigegebenes Jahr. Diese Rechte ändern keine Steuermarkierungen oder Kategorien und erweitern A2 bis A4 nicht. `mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.
+
+Die Umsetzung und Aufnahme der Zeilen in die maschinenlesbare Matrix folgen mit Spec 11, Aufgaben 33.3, 33.5 und 33.6.
+
+Aufgabe 33.2 setzt die Steuerrechte vorläufig ausschliesslich für `inhaber` um. Schreibaktionen A30
+verlangen zusätzlich A6; Bestätigen und Ablehnen A31 verlangen zusätzlich A7. Die spätere
+Jahresfreigabe für A32 bis A35 setzt die Sichtprüfung nach A2 bis A4 nicht ausser Kraft.
 
 Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 17): Zu A6 gehört auch das Ansehen der Kontakte (Partnerauswahl, Liste und Detailansicht, 17.1–17.5), zu A12 «Kontakte ändern» auch Zusammenführen, als inaktiv markieren und wieder aktivieren (17.6–17.16; Wiederaktivieren vorgeschlagen 14.11.2026, entschieden mit dem Merge des Spec-PR). Der Wortlaut der Zeilen A6 und A12 bleibt, weil `RechtematrixSpecTest` ihn gegen `Aktion.bezeichnung()` prüft.
 
@@ -186,6 +207,9 @@ Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 1
 27. Das Archiv SOLL das Anlegen einer Verknüpfung mit einem Google-Konto nur durch den Admin zulassen, nie durch den Benutzer selbst; eine bestehende Verknüpfung darf der Benutzer in der Kontoverwaltung selbst lösen (entschieden von Fabian am 28.11.2026: das Lösen entzieht nur einen Anmeldeweg, Passwort plus Einmalcode bleiben; Spec 06, 11.5). WENN eine Verknüpfung angelegt oder gelöst wird, DANN SOLL Keycloak das im Ereignisprotokoll festhalten, und nach dem Lösen durch den Admin SOLLEN die Sitzungen des Benutzers enden.
 28. WENN sich ein Benutzer über Google anmeldet, DANN SOLL Keycloak danach TOTP nach 2.1 verlangen (Post-Broker-Flow); Keycloak kann den zweiten Faktor von Google nicht prüfen. Ein Verzicht auf TOTP bei der Anmeldung über Google ginge nur mit einer Ausnahme in 2.1: [offen: Verzicht auf TOTP bei Google-Anmeldung – Entscheid in Aufgabe O.8]; bis dahin gilt 2.1 unverändert.
 29. Das Archiv SOLL das Client-Geheimnis von Google nur als Secret wie die übrigen führen (GitHub-Secret `GOOGLE_CLIENT_SECRET`, Secret-Datei `google_client_secret`; nie im Realm-Export, im Repository oder in Logs); der Realm-Export SOLL mit O.8 höchstens den Identity Provider `google` mit Platzhalter für das Geheimnis enthalten (geprüft von `RealmExportTest` und `RealmExportKeycloakTest`).
+30. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein Benutzer mit Rolle `inhaber` die Aktion A37 ausführt, DANN SOLL das Archiv eine Jahresfreigabe für den `treuhaender` erteilen oder widerrufen können. Die Freigabe SOLL widerrufbar sein; eine Steuerfreigabe allein SOLL keine Dokumentrechte ändern.
+31. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein `treuhaender` A32 bis A35 verwendet, DANN SOLL das Archiv die Aktion nur für ein aktuell freigegebenes Jahr erlauben; nach Widerruf SOLL es Steuerübersicht, Steuerexporte, Mappe und Steuerwerkzeug für dieses Jahr verweigern.
+32. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein `treuhaender` im Privatmandanten Dokumente liest, sucht oder herunterlädt, DANN SOLL das Archiv zusätzlich zu A2 bis A4 eine aktive Jahresfreigabe für das betroffene Jahr verlangen und die Freigabe bei jedem Download prüfen. Eine Freigabe SOLL keine nach A2 bis A4 unsichtbaren Dokumente sichtbar machen; nicht sichtbare Dokumente SOLLEN auch in Listen, Suchtreffern, Zählern und Quellen verborgen bleiben. Bereits ausgegebene Download-Adressen SOLLEN einen Widerruf nicht umgehen. [offen: Zuordnung eines Dokuments zum freigegebenen Steuerjahr, insbesondere bei fehlendem Belegdatum oder abweichendem Geschäftsjahr.]
 
 ### Requirement 3: Upload im Browser (D1)
 **User Story:** Als Inhaber möchte ich PDFs und Bilder vom Mac per Drag & Drop hochladen,

@@ -136,6 +136,8 @@ public class JdbcMandantVollexportKonfiguration implements MandantVollexportKonf
                                 order by r->>'code' collate "C" nulls first)
                             from jsonb_array_elements(coalesce(nullif(s.inhalt->'regeln', 'null'::jsonb),
                                 '[]'::jsonb)) r), '[]'::jsonb),
+                        'steuer', coalesce(nullif(s.inhalt->'steuer', 'null'::jsonb),
+                            '{"mandantenart":"FIRMA","funktionAktiv":false,"kategorien":[]}'::jsonb),
                         'dateinamenRegeln', coalesce((
                             select jsonb_agg(r order by (r->>'nr')::int)
                             from jsonb_array_elements(coalesce(nullif(s.inhalt->'dateinamenRegeln', 'null'::jsonb),

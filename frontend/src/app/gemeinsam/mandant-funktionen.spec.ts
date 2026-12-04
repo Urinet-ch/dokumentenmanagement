@@ -41,14 +41,18 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
 
   it('gilt bis zum Laden als nicht verfügbar und übernimmt dann wissenVerfuegbar', async () => {
     expect(funktionen.wissenVerfuegbar()).toBe(false);
+    expect(funktionen.steuerVerfuegbar()).toBe(false);
     funktionen.fuer('urinet|u1');
     expect(funktionen.stand()).toBe('laedt');
     expect(funktionen.wissenVerfuegbar()).toBe(false);
     const bereit = funktionen.bereit();
-    http.expectOne('/api/v1/mandant/funktionen').flush({ finanzVerfuegbar: true, wissenVerfuegbar: true });
+    http.expectOne('/api/v1/mandant/funktionen').flush({
+      finanzVerfuegbar: false, wissenVerfuegbar: true, steuerVerfuegbar: true,
+    });
     await bereit;
     expect(funktionen.stand()).toBe('geladen');
     expect(funktionen.wissenVerfuegbar()).toBe(true);
+    expect(funktionen.steuerVerfuegbar()).toBe(true);
   });
 
   it('bleibt ausgeschaltet, wenn das Archiv nein meldet', () => {

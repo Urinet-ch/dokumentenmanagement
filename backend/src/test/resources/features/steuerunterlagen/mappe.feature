@@ -8,7 +8,8 @@ Funktionalität: Asynchrone PDF-Mappe
 
   @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3 @req-6.5
   Szenario: Sortierte Mappe mit Inhaltsverzeichnis und Mail ohne Dokumentinhalte
-    Angenommen folgende synthetische Belege sind vorhanden:
+    Angenommen ein anderer bestätigter Beleg für 2026 existiert
+    Und folgende synthetische Belege sind vorhanden:
       | dokument      | datum      | code | kategorie                  | betrag | markierungsstatus | dokumentstatus |
       | belegg-a      | 2026-03-01 | A1   | Kategorie A                | 1.00   | BESTAETIGT        | ARCHIVIERT     |
       | belegg-a      | 2026-03-01 | A2   | Kategorie A2               | 2.00   | BESTAETIGT        | ARCHIVIERT     |
@@ -16,7 +17,7 @@ Funktionalität: Asynchrone PDF-Mappe
       | belegg-b      | 2026-03-03 | B    | Kategorie B                | 3.00   | BESTAETIGT        | ARCHIVIERT     |
       | belegg-c      | 2026-03-04 | C    | Nicht bestätigte Kategorie | 4.00   | VORGESCHLAGEN     | ARCHIVIERT     |
       | belegg-d      | 2026-03-05 | D    | Nicht archivierte Kategorie | 5.00  | BESTAETIGT        | VERARBEITUNG   |
-    Wenn der Inhaber die PDF-Mappe für 2026 anfordert und der Worker sie verarbeitet
+    Wenn der Inhaber die PDF-Mappe für das isolierte Testjahr anfordert und der Worker sie verarbeitet
     Dann enthält die fertige Mappe 3 Dokumente und 4 Seiten
     Und die Mappe gehört trotz fremdem Header zum Mandanten des Tokens
     Und das Inhaltsverzeichnis ist nach Kategorie sortiert und zeigt beide Markierungen
@@ -25,25 +26,25 @@ Funktionalität: Asynchrone PDF-Mappe
 
   @req-6.5
   Szenario: Fremder Mandant erhält keine Mappe
-    Angenommen eine fertige PDF-Mappe für 2026 existiert
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Wenn der Inhaber des Mandanten «vhf-gsk» die Mappe abfragt
     Dann wird die Mappe mit 404 verborgen
 
   @req-6.1 @req-6.5
   Szenario: Ein fremder Testauftrag blockiert die Mappe nicht
     Angenommen ein anderer Testauftrag wartet in der Auftragsschlange
-    Und eine fertige PDF-Mappe für 2026 existiert
+    Und eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Dann ist der andere Testauftrag unverändert offen
 
   @teilnachweis-5.5 @req-6.5
   Szenario: Download nach 24 Stunden ist gesperrt
-    Angenommen eine fertige PDF-Mappe für 2026 existiert
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Und die Abruffrist der Mappe ist abgelaufen
     Dann ist der Status «ABGELAUFEN» und der Download mit 404 gesperrt
 
   @teilnachweis-5.5 @req-6.5
   Szenario: Andere Rollen dürfen weder Mappe anfordern noch Status oder Download abrufen
-    Angenommen eine fertige PDF-Mappe für 2026 existiert
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Dann sind Anforderung, Status und Download für die anderen Rollen verboten
 
   @req-6.4

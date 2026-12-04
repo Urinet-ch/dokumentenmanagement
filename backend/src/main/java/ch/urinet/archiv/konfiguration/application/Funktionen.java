@@ -21,4 +21,9 @@ public class Funktionen {
         return konfiguration.aktuell().arten().stream()
                 .anyMatch(art -> art.aktiv() && art.gruppen().contains(GRUPPE_FINANZ));
     }
+
+    /** Der Steuer-Schalter gehört zur Steuerkonfiguration und ist unabhängig von Finanzarten. */
+    public boolean steuerVerfuegbar() {
+        return konfiguration.aktuell().steuer().funktionVerfuegbar();
+    }
 }
