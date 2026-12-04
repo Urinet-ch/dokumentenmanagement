@@ -1,6 +1,6 @@
 # Repo-Übersicht (27.11.2026, 06:35 Uhr)
 
-**Stand:** `origin/main` bei Commit `48d1eea2`  
+**Stand:** `origin/main` bei Commit `48d1eea2`
 **Vergleich:** verfügbare Übersicht vom 26.11.2026, 14:01 Uhr
 
 ## Umfang und Tests
