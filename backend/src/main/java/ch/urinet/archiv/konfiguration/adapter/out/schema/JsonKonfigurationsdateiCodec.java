@@ -136,8 +136,9 @@ public class JsonKonfigurationsdateiCodec implements KonfigurationsdateiCodec {
             Konfiguration typisiert = new Konfiguration(inhalt.version(), inhalt.einstellungen(),
                     inhalt.arten().stream().map(art -> art.mitZusatzFeldTypen(
                             schemaPruefer.feldTypen(art.zusatzSchema()))).toList(),
-                    inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln());
-            return new KonfigurationsdateiCodec.Datei(basisVersion, typisiert);
+                    inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(),
+                    inhalt.steuer());
+            return new KonfigurationsdateiCodec.Datei(basisVersion, typisiert, root.has("steuer"));
         } catch (FachFehler e) {
             if (e.code() == Fehlercode.DATEI_ZU_GROSS || e instanceof KonfigurationUngueltig) {
                 throw e;
@@ -167,6 +168,7 @@ public class JsonKonfigurationsdateiCodec implements KonfigurationsdateiCodec {
             }
             root.set("regeln", json.valueToTree(inhalt.regeln()));
             root.set("dateinamenRegeln", json.valueToTree(inhalt.dateinamenRegeln()));
+            root.set("steuer", json.valueToTree(inhalt.steuer()));
             return json.writeValueAsString(root);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Konfiguration nicht exportierbar", e);

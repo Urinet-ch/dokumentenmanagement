@@ -376,7 +376,7 @@ class MandantVollexportDbTest {
                     Konfiguration gelesen = json.treeToValue(referenzBaum, Konfiguration.class);
                     Konfiguration referenz = new Konfiguration(gelesen.version(), gelesen.einstellungen(),
                             gelesen.arten(), gelesen.klassifikationen(), gelesen.regeln(), live,
-                            gelesen.dateinamenRegeln());
+                            gelesen.dateinamenRegeln(), gelesen.steuer());
                     MandantAufloesung aufloesung = new MandantAufloesung(null, null, null) {
                         @Override
                         public String schema() {
