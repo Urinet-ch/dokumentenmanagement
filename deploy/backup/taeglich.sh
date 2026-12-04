@@ -124,6 +124,7 @@ letzte_summe=
 kette_vorher=()
 zustand_angelegt=0
 zustand_aktiv=0
+snapshot_pid=
 
 compose() {
   "$ARCHIV_DOCKER_BIN" compose --file "$compose_datei" "$@"
@@ -184,6 +185,11 @@ cleanup() {
   local status=$?
   trap - EXIT
 
+  if [[ -n $snapshot_pid ]]; then
+    kill "$snapshot_pid" 2>/dev/null || true
+    wait "$snapshot_pid" 2>/dev/null || true
+    exec 3>&-
+  fi
   if (( realm_container_angelegt )); then
     if ! "$ARCHIV_DOCKER_BIN" rm -f "$realm_container" >/dev/null; then
       printf 'Fehler: Temporärer Realm-Export-Container konnte nicht entfernt werden.\n' >&2
@@ -330,11 +336,69 @@ loesche_alte_lauefe() {
   done < "$alte_zustaende"
 }
 
-if ! compose exec -T "$ARCHIV_DB_SERVICE" pg_dump --no-password --format=custom \
+# Dump und Soll-Zahlen müssen denselben Datenbank-Snapshot verwenden.
+mkfifo "$arbeitsverzeichnis/snapshot.eingabe"
+exec 3<> "$arbeitsverzeichnis/snapshot.eingabe"
+"$ARCHIV_DOCKER_BIN" compose --file "$compose_datei" exec -T "$ARCHIV_DB_SERVICE" \
+  psql --no-psqlrc --no-password --quiet --tuples-only --no-align \
+  --field-separator=$'\t' --set=ON_ERROR_STOP=1 --username=postgres --dbname="$ARCHIV_DB_NAME" \
+  < "$arbeitsverzeichnis/snapshot.eingabe" > "$arbeitsverzeichnis/snapshot.ausgabe" &
+snapshot_pid=$!
+{
+  printf 'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY;\n'
+  printf "SELECT 'snapshot', pg_export_snapshot();\n"
+  printf "SELECT 'schema', nspname FROM pg_namespace WHERE nspname LIKE 'm\\\\_%%' ORDER BY 2;\n"
+  for mandant in "${mandanten[@]}"; do
+    schema="m_${mandant//-/_}"
+    printf "SELECT 'zaehler', '%s', (SELECT count(*) FROM \"%s\".wissensseite), " "$mandant" "$schema"
+    printf '(SELECT count(*) FROM "%s".wissensseite_version);\n' "$schema"
+  done
+  printf '\\echo BEREIT\n'
+} >&3
+bereit=0
+for ((versuch = 0; versuch < 600; versuch++)); do
+  if grep -qx BEREIT "$arbeitsverzeichnis/snapshot.ausgabe"; then
+    bereit=1
+    break
+  fi
+  kill -0 "$snapshot_pid" 2>/dev/null || break
+  sleep 0.1
+done
+(( bereit )) || fehler 3 "Datenbank-Snapshot und Wissenszähler konnten nicht erstellt werden."
+snapshot=$(awk -F '\t' '$1 == "snapshot" && NF == 2 { print $2 }' "$arbeitsverzeichnis/snapshot.ausgabe")
+[[ $snapshot =~ ^[0-9A-Fa-f-]+$ ]] || fehler 3 "Datenbank-Snapshot ist ungültig."
+{
+  printf 'urinet-wissenszaehler-v1\n'
+  awk -F '\t' '$1 == "zaehler" && NF == 4 { print $2 "\t" $3 "\t" $4 }' \
+    "$arbeitsverzeichnis/snapshot.ausgabe"
+} > "$plain/wissenszaehler.tsv"
+[[ $(wc -l < "$plain/wissenszaehler.tsv") -eq $((${#mandanten[@]} + 1)) ]] \
+  || fehler 3 "Wissenszähler sind unvollständig."
+[[ $(wc -c < "$plain/wissenszaehler.tsv") -le 65536 ]] \
+  || fehler 3 "Wissenszähler überschreiten die zulässige Grösse."
+while IFS=$'\t' read -r art schema; do
+  [[ $art == schema ]] || continue
+  code=${schema#m_}
+  code=${code//_/-}
+  [[ $schema == m_* && " ${mandanten[*]} " == *" $code "* ]] \
+    || fehler 3 "Mandantenschema im Datenbank-Snapshot ist nicht in der Sicherung enthalten."
+done < "$arbeitsverzeichnis/snapshot.ausgabe"
+for mandant in "${mandanten[@]}"; do
+  [[ $(awk -F '\t' -v code="$mandant" \
+    '$1 == code && $2 ~ /^(0|[1-9][0-9]*)$/ && $3 ~ /^(0|[1-9][0-9]*)$/ && NF == 3 { n++ } END { print n+0 }' \
+    "$plain/wissenszaehler.tsv") -eq 1 ]] || fehler 3 "Wissenszähler sind ungültig."
+done
+if ! compose exec -T "$ARCHIV_DB_SERVICE" pg_dump --no-password --format=custom --snapshot="$snapshot" \
   --username=postgres --dbname="$ARCHIV_DB_NAME" > "$plain/archiv.dump"; then
   fehler 3 "Archiv-Datenbank konnte nicht exportiert werden."
 fi
 [[ -s $plain/archiv.dump ]] || fehler 3 "Export der Archiv-Datenbank ist leer."
+printf 'ROLLBACK;\n\\q\n' >&3
+snapshot_fehler=0
+wait "$snapshot_pid" || snapshot_fehler=1
+snapshot_pid=
+exec 3>&-
+(( ! snapshot_fehler )) || fehler 3 "Datenbank-Snapshot konnte nicht abgeschlossen werden."
 verschluesseln db - "$plain/archiv.dump"
 
 keycloak_container=$(compose ps --status running --quiet "$ARCHIV_KEYCLOAK_SERVICE") \
@@ -381,11 +445,12 @@ keycloak_angehalten=0
   || fehler 3 "Temporärer Realm-Export-Container konnte nicht entfernt werden."
 realm_container_angelegt=0
 [[ -n $(find "$plain/realm" -type f -size +0c -print -quit) ]] || fehler 3 "Keycloak-Realm-Export ist leer."
-if ! tar -C "$plain" -cf "$plain/keycloak-realm.tar" realm; then
+if ! tar -C "$plain" -cf "$plain/keycloak-realm.tar" wissenszaehler.tsv realm; then
   fehler 3 "Keycloak-Realm-Export konnte nicht gebündelt werden."
 fi
 verschluesseln realm - "$plain/keycloak-realm.tar"
 rm -rf -- "$plain/realm"
+rm -f -- "$plain/wissenszaehler.tsv"
 
 compose cp \
   "$ARCHIV_API_SERVICE:/run/secrets/archiv_manifest_key" "$plain/manifest.key" \

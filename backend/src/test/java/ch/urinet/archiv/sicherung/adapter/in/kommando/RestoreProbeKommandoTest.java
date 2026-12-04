@@ -5,12 +5,14 @@ import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
@@ -33,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RestoreProbeKommandoTest {
 
     @Test
+    @Tag("req-4.7")
     void stelltAlleArtefakteWiederHerUndFuehrtSperrpruefungVorPrueflaufAus(@TempDir Path temp) throws Exception {
         List<String> schritte = new ArrayList<>();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
@@ -83,7 +86,7 @@ class RestoreProbeKommandoTest {
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
-                new ObjectMapper(), manifest, artefakte, Optional.of("P"));
+                new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
@@ -122,7 +125,7 @@ class RestoreProbeKommandoTest {
                     public java.security.PublicKey oeffentlich() {
                         throw new AssertionError();
                     }
-                }, artefakte, Optional.of("P"));
+                }, null, artefakte, Optional.of("P"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
@@ -145,7 +148,7 @@ class RestoreProbeKommandoTest {
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, mandanten(),
-                new ObjectMapper(), manifestSchluessel(schluessel), artefakte, Optional.of("P"));
+                new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true), artefakte, Optional.of("P"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
@@ -158,7 +161,7 @@ class RestoreProbeKommandoTest {
 
     @Test
     void verweigertRestoreAusserhalbStufePVorDemDateizugriff(@TempDir Path temp) {
-        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null, null, null,
+        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null, null, null, null,
                 temp.resolve("nicht-vorhanden"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
@@ -166,6 +169,69 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("nur in Stufe P");
+    }
+
+    @Test
+    @Tag("req-4.7")
+    void abweichendeWissenszahlMachtDieProbeRot(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+            }
+
+            @Override
+            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                return 0;
+            }
+        };
+        SperrpruefungKommando sperren = new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
+            @Override
+            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                return 0;
+            }
+        };
+        PrueflaufProbe prueflauf = new PrueflaufProbe(null, null) {
+            @Override
+            public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
+                return new PrueflaufHandler.ErgebnisProbe(UUID.randomUUID(), Zaehler.NULL, false);
+            }
+        };
+        RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperren, prueflauf, mandanten(),
+                new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(false),
+                artefakteAnlegen(temp, schluessel), Optional.of("P"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(1);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .isEqualTo("Restore-Probe fehlgeschlagen: Wissenszählvergleich abweichend.\n");
+    }
+
+    @Test
+    @Tag("req-4.7")
+    void alteSicherungOhneWissenszaehlerIstNichtGruen(@TempDir Path temp) throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, mandanten(), new ObjectMapper(),
+                manifestSchluessel(schluessel), new Wissenszaehlvergleich(null),
+                artefakteAnlegen(temp, schluessel), Optional.of("P"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Wissenszähler fehlen, sind ungültig");
+    }
+
+    private static Wissenszaehlvergleich zaehlvergleich(boolean stimmt) {
+        return new Wissenszaehlvergleich(null) {
+            @Override
+            Map<MandantCode, Wissenszaehler.Anzahl> soll(Path realm, java.util.Set<MandantCode> mandanten) {
+                return Map.of(new MandantCode("probe"), new Wissenszaehler.Anzahl(2, 3));
+            }
+
+            @Override
+            boolean stimmt(MandantCode mandant, Wissenszaehler.Anzahl soll) {
+                return stimmt;
+            }
+        };
     }
 
     private static ManifestSchluessel manifestSchluessel(KeyPair schluessel) {

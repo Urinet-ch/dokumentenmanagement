@@ -1,0 +1,51 @@
+package ch.urinet.archiv.sicherung.adapter.in.kommando;
+
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherung.application.Wissenszaehler;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+@Tag("req-4.7")
+class WissenszaehlvergleichTest {
+    private static final MandantCode URINET = new MandantCode("urinet");
+    private static final MandantCode VHF = new MandantCode("vhf-gsk");
+    private static final Set<MandantCode> MANDANTEN = Set.of(URINET, VHF);
+
+    @Test
+    void liestZaehlerAusDemGesichertenRealmPaket(@TempDir Path temp) throws Exception {
+        Files.writeString(temp.resolve("wissenszaehler.tsv"),
+                "urinet-wissenszaehler-v1\nurinet\t2\t3\nvhf-gsk\t0\t0\n", StandardCharsets.UTF_8);
+        Path paket = temp.resolve("realm.tar");
+        Process tar = new ProcessBuilder("tar", "-cf", paket.toString(), "-C", temp.toString(),
+                "wissenszaehler.tsv").start();
+        assertThat(tar.waitFor()).isZero();
+
+        assertThat(new Wissenszaehlvergleich(null).soll(paket, MANDANTEN))
+                .isEqualTo(Map.of(URINET, new Wissenszaehler.Anzahl(2, 3),
+                        VHF, new Wissenszaehler.Anzahl(0, 0)));
+    }
+
+    @Test
+    void unvollstaendigeOderUngueltigeZaehlerWerdenAbgelehnt() {
+        for (String inhalt : new String[] {
+                "", "urinet-wissenszaehler-v1\nurinet\t2\t3\n",
+                "urinet-wissenszaehler-v1\nurinet\t2\t3\nurinet\t2\t3\n",
+                "urinet-wissenszaehler-v1\nurinet\t-1\t3\nvhf-gsk\t0\t0\n",
+                "urinet-wissenszaehler-v1\nurinet\t2\t3\nvhf-gsk\t0\t0"
+        }) {
+            assertThatThrownBy(() -> Wissenszaehlvergleich.lesen(inhalt, MANDANTEN))
+                    .isInstanceOf(IOException.class);
+        }
+    }
+}
