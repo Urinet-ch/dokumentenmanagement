@@ -3850,6 +3850,14 @@ components:
         anzahl:
           type: integer
           format: int64
+    SteuerJahresfreigabe:
+      type: object
+      properties:
+        jahr:
+          type: integer
+          format: int32
+        treuhaenderId:
+          type: string
     Suchergebnis:
       type: object
       required:
@@ -4686,6 +4694,7 @@ tags:
 - name: Protokoll
 - name: Quellen
 - name: Stapel
+- name: Steuerunterlagen
 - name: Trennblaetter
 - name: Vollständigkeit
 - name: Wissensbasis
@@ -9118,6 +9127,64 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuer/jahresfreigaben:
+    post:
+      tags:
+      - Steuerunterlagen
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SteuerJahresfreigabe"
+        required: true
+      responses:
+        "204":
+          description: Jahresfreigabe erteilt
+        "400":
+          description: Jahr oder Treuhänder-Kennung ungültig
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben erteilen
+        "401":
+          description: Not Authorized
+      summary: Freigeben
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen:
+    post:
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: treuhaenderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Jahresfreigabe widerrufen
+        "400":
+          description: Jahr oder Treuhänder-Kennung ungültig
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben widerrufen
+        "401":
+          description: Not Authorized
+      summary: Widerrufen
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
         - treuhaender
         - geschaeftsstelle
   /api/v1/trennblaetter:
