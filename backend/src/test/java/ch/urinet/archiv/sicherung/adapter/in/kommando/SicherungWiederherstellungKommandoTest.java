@@ -14,6 +14,7 @@ import ch.urinet.archiv.sicherung.application.SicherungExportSpeicher;
 import ch.urinet.archiv.sicherung.application.SicherungExportVerwaltung;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel.Quittung;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -194,11 +195,37 @@ class SicherungWiederherstellungKommandoTest {
         assertThat(ziel.geschriebene).isEmpty();
     }
 
-    private static SicherungKommando kommando(InMemoryZiel ziel) {
+    @Test
+    void fehlenderZugriffWirdAuchBeimSicherungskommandoKlarGemeldet(
+            @org.junit.jupiter.api.io.TempDir Path temp) throws Exception {
+        WiederherstellungsZiel ziel = (WiederherstellungsZiel) Proxy.newProxyInstance(
+                WiederherstellungsZiel.class.getClassLoader(), new Class<?>[]{WiederherstellungsZiel.class},
+                (proxy, methode, args) -> {
+                    if (methode.getName().equals("leer")) {
+                        throw new WiederherstellungsZielKeinZugriff(new IllegalStateException("geheim"));
+                    }
+                    throw new AssertionError("Unerwarteter Zielzugriff");
+                });
+        Path inventar = temp.resolve("inventar.jsonl");
+        Files.writeString(inventar, "");
+        ByteArrayOutputStream stderr = new ByteArrayOutputStream();
+
+        int exit = kommando(ziel).ausfuehren(List.of("wiederherstellen", "--mandant", "probe", "--inventar",
+                        inventar.toString(), "--strom", temp.resolve("strom").toString()),
+                new PrintStream(new ByteArrayOutputStream(), true, StandardCharsets.UTF_8),
+                new PrintStream(stderr, true, StandardCharsets.UTF_8));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(stderr.toString(StandardCharsets.UTF_8))
+                .contains("Wiederherstellung fehlgeschlagen: WiederherstellungsZielKeinZugriff")
+                .doesNotContain("geheim", inventar.toString());
+    }
+
+    private static SicherungKommando kommando(WiederherstellungsZiel ziel) {
         return kommando(ziel, false);
     }
 
-    private static SicherungKommando kommando(InMemoryZiel ziel, boolean ablageStub) {
+    private static SicherungKommando kommando(WiederherstellungsZiel ziel, boolean ablageStub) {
         return new SicherungKommando(new SicherungBucketExport(ablage()),
                 new SicherungExportVerwaltung(new SicherungExportSpeicher() {
                     @Override
