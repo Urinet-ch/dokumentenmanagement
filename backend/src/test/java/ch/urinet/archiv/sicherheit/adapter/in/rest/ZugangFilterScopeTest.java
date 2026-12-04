@@ -11,6 +11,9 @@ import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.application.Verweigerung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -28,6 +31,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -151,6 +155,82 @@ class ZugangFilterScopeTest {
         assertThat(verweigert).isEmpty();
     }
 
+    @Test
+    void steuermarkierungenVerlangenSteuerUndDokumentrecht() {
+        UUID dokumentId = UUID.randomUUID();
+        for (String name : List.of("anlegen", "aendern", "gemeinsamAendern", "bestaetigen", "ablehnen")) {
+            Method methode = java.util.Arrays.stream(SteuerMarkierungResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            Aktion steuerrecht = name.equals("bestaetigen") || name.equals("ablehnen") ? Aktion.A31 : Aktion.A30;
+            Aktion dokumentrecht = steuerrecht == Aktion.A31 ? Aktion.A7 : Aktion.A6;
+            for (Aktion fehlend : List.of(steuerrecht, dokumentrecht)) {
+                List<Aktion> geprueft = new ArrayList<>();
+                ZugangFilter filter = steuerFilter(fehlend, geprueft, dokumentId);
+                assertThatThrownBy(() -> filter.pruefen(ressource(methode), anfrage(dokumentId)))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class, v -> {
+                            assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT);
+                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403);
+                        });
+                assertThat(geprueft).contains(fehlend);
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, dokumentId).pruefen(ressource(methode), anfrage(dokumentId));
+            assertThat(geprueft).as(name).containsExactly(steuerrecht, dokumentrecht);
+            assertThatThrownBy(() -> steuerFilter(null, new ArrayList<>(), dokumentId, false)
+                    .pruefen(ressource(methode), anfrage(dokumentId)))
+                    .as("%s: unsichtbares Dokument", name)
+                    .isInstanceOfSatisfying(Verweigerung.class,
+                            v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        }
+    }
+
+    private ZugangFilter steuerFilter(Aktion fehlend, List<Aktion> geprueft, UUID dokumentId) {
+        return steuerFilter(fehlend, geprueft, dokumentId, true);
+    }
+
+    private ZugangFilter steuerFilter(Aktion fehlend, List<Aktion> geprueft, UUID dokumentId, boolean sichtbar) {
+        Berechtigung rechte = new Berechtigung((benutzer, id) -> sichtbar,
+                (benutzerId, rolle, aktion, id, grund) -> verweigert.add(aktion)) {
+            @Override
+            public void aktion(Benutzer benutzer, Aktion aktion) {
+                geprueft.add(aktion);
+                if (aktion == fehlend) {
+                    ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.of(aktion));
+                }
+                super.aktion(benutzer, aktion);
+            }
+
+            @Override
+            public void dokumentAktion(Benutzer benutzer, Aktion aktion, UUID id) {
+                assertThat(id).isEqualTo(dokumentId);
+                geprueft.add(aktion);
+                if (aktion == fehlend) {
+                    ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.of(aktion));
+                }
+                super.dokumentAktion(benutzer, aktion, id);
+            }
+        };
+        TokenWiderruf keinWiderruf = new TokenWiderruf() {
+            @Override
+            public boolean widerrufen(String benutzer, Instant ausgestellt) {
+                return false;
+            }
+
+            @Override
+            public void setzen(String benutzer, Instant ab) {
+            }
+
+            @Override
+            public int aufraeumen(Instant vor) {
+                return 0;
+            }
+        };
+        return new ZugangFilter(benutzerIdentitaet(), new MandantAufloesung(null,
+                () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet")), code -> Optional.of("m_urinet")),
+                rechte, keinWiderruf, ch.urinet.archiv.wissen.FesteWissensfreischaltung.ein());
+    }
+
     private static ResourceInfo ressource(String name) {
         Method methode;
         try {
@@ -158,13 +238,25 @@ class ZugangFilterScopeTest {
         } catch (NoSuchMethodException e) {
             throw new IllegalStateException(e);
         }
+        return ressource(methode);
+    }
+
+    private static ResourceInfo ressource(Method methode) {
         return proxy(ResourceInfo.class, (m, args) -> m.equals("getResourceMethod") ? methode : null);
     }
 
     private static ContainerRequestContext anfrage() {
+        return anfrage(null);
+    }
+
+    private static ContainerRequestContext anfrage(UUID dokumentId) {
+        MultivaluedHashMap<String, String> parameter = new MultivaluedHashMap<>();
+        if (dokumentId != null) {
+            parameter.add("id", dokumentId.toString());
+        }
         return proxy(ContainerRequestContext.class, (m, args) -> m.equals("getUriInfo")
                 ? proxy(UriInfo.class, (uriMethode, uriArgs) -> uriMethode.equals("getPathParameters")
-                        ? new MultivaluedHashMap<String, String>() : null)
+                        ? parameter : null)
                 : null);
     }
 

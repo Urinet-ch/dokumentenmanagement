@@ -125,9 +125,13 @@ public class ZugangFilter {
         sitzungPruefen(identitaet, tokenWiderruf, benutzerId.get());
         wissenPruefen(ressource, mandant);
         if (aktion.isPresent()) {
-            aktion(new Benutzer(benutzerId.get(), rolle.get()), aktion.get(),
-                    methode.isAnnotationPresent(NichtDokumentbezogen.class) ? null
-                            : anfrage.getUriInfo().getPathParameters().getFirst(DOKUMENT_ID));
+            Benutzer benutzer = new Benutzer(benutzerId.get(), rolle.get());
+            String dokumentId = methode.isAnnotationPresent(NichtDokumentbezogen.class) ? null
+                    : anfrage.getUriInfo().getPathParameters().getFirst(DOKUMENT_ID);
+            aktion(benutzer, aktion.get(), dokumentId);
+            for (Aktion zusaetzlich : erklaerung.zusaetzlich()) {
+                aktion(benutzer, zusaetzlich, dokumentId);
+            }
         } else if (!methode.isAnnotationPresent(AlleArchivRollen.class)) {
             berechtigung.ohneZugang(benutzerId, rolle, aktion);
         }

@@ -39,6 +39,8 @@ public class RestoreProbeKommando {
 
     public static final String INDEX_DATEI = "index";
     public static final String AUFRUF = "Aufruf: archiv restore";
+    // Marker aus infomaniak-vps/bin/probe-gate.sh; hält den Beginn der Artefaktsammlung fest.
+    private static final String SAMMELBEGINN_MARKER = ".beginn";
     private static final byte[] SCHLUESSEL_PROBE = "manifest-schluessel".getBytes(StandardCharsets.US_ASCII);
 
     private final SicherungKommando sicherung;
@@ -146,6 +148,17 @@ public class RestoreProbeKommando {
             } else {
                 fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
                         phase, e.getClass().getSimpleName());
+                if (e instanceof RuntimeException) {
+                    for (StackTraceElement ort : e.getStackTrace()) {
+                        if (ort.getClassName().startsWith("ch.urinet.")) {
+                            String klasse = ort.getClassName();
+                            fehler.printf("Restore-Probe Ort: %s.%s:%d%n",
+                                    klasse.substring(klasse.lastIndexOf('.') + 1), ort.getMethodName(),
+                                    ort.getLineNumber());
+                            break;
+                        }
+                    }
+                }
             }
             return 3;
         }
@@ -249,7 +262,9 @@ public class RestoreProbeKommando {
                 if (Files.isSymbolicLink(eintrag) || !Files.isRegularFile(eintrag, LinkOption.NOFOLLOW_LINKS)) {
                     throw new IllegalArgumentException("Restore-Artefakte sind ungültig.");
                 }
-                vorhanden.add(name);
+                if (!SAMMELBEGINN_MARKER.equals(name)) {
+                    vorhanden.add(name);
+                }
             }
             if (!vorhanden.equals(erwartet) || !erwartet.contains(indexPfad.getFileName().toString())) {
                 int fehlend = (int) erwartet.stream().filter(name -> !vorhanden.contains(name)).count();

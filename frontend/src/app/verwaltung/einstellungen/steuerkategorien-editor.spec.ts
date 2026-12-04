@@ -1,0 +1,87 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { SteuerkategorienEditor } from './steuerkategorien-editor';
+
+describe('SteuerkategorienEditor', () => {
+  const datei = {
+    format: 1,
+    basisVersion: 3,
+    einstellungen: { branding: { name: 'Urinet' } },
+    steuer: {
+      mandantenart: 'FIRMA',
+      funktionAktiv: true,
+      kategorien: [{
+        code: 'FIRMA_AUFWAND',
+        name: 'Aufwand',
+        beschreibung: 'Betrieblicher Aufwand',
+        bereich: 'FIRMA',
+        status: 'AKTIV',
+        mindestVertraulichkeit: 'INTERN',
+        besondersSchuetzenswert: false,
+        reihenfolge: 10,
+      }, {
+        code: 'FIRMA_LOHN',
+        name: 'Löhne',
+        beschreibung: 'Lohndaten',
+        bereich: 'FIRMA',
+        status: 'GESPERRT_SCHUTZ_33_3',
+        mindestVertraulichkeit: 'PERSONAL',
+        besondersSchuetzenswert: true,
+        reihenfolge: 20,
+      }],
+    },
+  };
+
+  let http: HttpTestingController;
+
+  function starten() {
+    TestBed.configureTestingModule({
+      imports: [SteuerkategorienEditor],
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(SteuerkategorienEditor);
+    fixture.detectChanges();
+    http = TestBed.inject(HttpTestingController);
+    http.expectOne('/api/v1/konfiguration').flush(datei);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  afterEach(() => http?.verify());
+
+  it('zeigt Kategorien und lässt die besonders schützenswerte Kategorie gesperrt', () => {
+    const element = starten().nativeElement as HTMLElement;
+    expect(element.textContent).toContain('FIRMA_AUFWAND');
+    expect(element.textContent).toContain('FIRMA_LOHN');
+    expect(element.textContent).toContain('bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt');
+    const gesperrteAuswahl = element.querySelectorAll('article.kategorie')[1].querySelectorAll('select');
+    expect([...gesperrteAuswahl].some((auswahl) =>
+      [...auswahl.options].some((option) => option.value === 'AKTIV'))).toBe(false);
+  });
+
+  it('speichert Änderungen als neue versionierte Mandantenkonfiguration', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const name = element.querySelector<HTMLInputElement>('article.kategorie input')!;
+    name.value = 'Betrieblicher Aufwand';
+    name.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const speichern = [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Steuerkonfiguration speichern'))!;
+    expect(speichern.disabled).toBe(false);
+    speichern.click();
+
+    const anfrage = http.expectOne('/api/v1/konfiguration');
+    expect(anfrage.request.method).toBe('PUT');
+    expect(anfrage.request.headers.get('X-Aenderungsgrund')).toBe('Steuerkategorien in der App angepasst');
+    expect(anfrage.request.body.basisVersion).toBe(3);
+    expect(anfrage.request.body.einstellungen).toEqual(datei.einstellungen);
+    expect(anfrage.request.body.steuer.kategorien[0].name).toBe('Betrieblicher Aufwand');
+    anfrage.flush({ version: 4, geaendert: true, aenderungen: [] });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=status]')?.textContent).toContain('wurde gespeichert');
+  });
+});
