@@ -23,6 +23,7 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
@@ -47,7 +48,7 @@ public class SteuerChatSchritte {
     private final UUID dokument = UUID.randomUUID();
 
     @Inject MandantKontext kontext;
-    @Inject EntityManager em;
+    @Inject Instance<EntityManager> em;
     @Inject JdbcSteuerMarkierungRepository markierungen;
     @Inject SteuerChatAbfrage abfrage;
     @Inject SteuerSichtImChat sichtfilter;
@@ -126,7 +127,7 @@ public class SteuerChatSchritte {
     }
 
     private void dokumentAnlegen() {
-        em.createNativeQuery("""
+        em.get().createNativeQuery("""
                 insert into dokument (id, quelle, erstellt_von, status, titel, datum, partner_name, bestaetigt)
                 values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', 'Synthetischer Beleg', :datum, 'Testpartner', now())
                 """).setParameter("id", dokument).setParameter("datum", LocalDate.of(2026, 1, 1)).executeUpdate();

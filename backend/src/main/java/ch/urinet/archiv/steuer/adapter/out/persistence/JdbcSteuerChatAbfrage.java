@@ -4,6 +4,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.steuer.application.SteuerChatAbfrage;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
@@ -16,9 +17,9 @@ import java.util.UUID;
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)
 public class JdbcSteuerChatAbfrage implements SteuerChatAbfrage {
-    private final EntityManager datenbank;
+    private final Instance<EntityManager> datenbank;
 
-    public JdbcSteuerChatAbfrage(EntityManager datenbank) {
+    public JdbcSteuerChatAbfrage(Instance<EntityManager> datenbank) {
         this.datenbank = datenbank;
     }
 
@@ -50,7 +51,7 @@ public class JdbcSteuerChatAbfrage implements SteuerChatAbfrage {
                 from stand where not :alle and stand.verborgen > 0
                 order by 3, 6, 1
                 """;
-        var abfrage = datenbank.createNativeQuery(sql).setParameter("jahr", jahr)
+        var abfrage = datenbank.get().createNativeQuery(sql).setParameter("jahr", jahr)
                 .setParameter("alle", alleUnbestaetigtenSichtbar);
         if (kategorie != null) {
             abfrage.setParameter("kategorie", kategorie);
