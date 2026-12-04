@@ -7,42 +7,51 @@ import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 
-/** Begrenzung fehlgeschlagener Anmeldungen je Quelladresse. */
+/** Begrenzung fehlgeschlagener Schlüsselanmeldungen je Quelladresse und Benutzer. */
 final class AnmeldeSperre {
 
+    private static final String UNBEKANNT = "<unbekannt>";
+    private static final Duration BEREINIGUNGSINTERVALL = Duration.ofMinutes(1);
     private final int maxFehlanmeldungen;
     private final Duration fenster;
     private final Duration sperrzeit;
     private final Clock uhr;
-    private final Map<String, Zustand> zustaende = new HashMap<>();
+    private final Set<String> benutzer;
+    private final Map<Versuchsschluessel, Zustand> zustaende = new HashMap<>();
+    private Instant naechsteBereinigung;
 
-    AnmeldeSperre(Konfiguration konfiguration) {
-        this(konfiguration.maxFehlanmeldungen(), konfiguration.fehlanmeldeFenster(),
-                konfiguration.fehlanmeldeSperre(), Clock.systemUTC());
-    }
-
-    AnmeldeSperre(int maxFehlanmeldungen, Duration fenster, Duration sperrzeit, Clock uhr) {
+    AnmeldeSperre(int maxFehlanmeldungen, Duration fenster, Duration sperrzeit, Clock uhr, Set<String> benutzer) {
         this.maxFehlanmeldungen = maxFehlanmeldungen;
         this.fenster = fenster;
         this.sperrzeit = sperrzeit;
         this.uhr = uhr;
+        this.benutzer = Set.copyOf(benutzer);
+        this.naechsteBereinigung = uhr.instant().plus(BEREINIGUNGSINTERVALL);
     }
 
-    synchronized boolean gesperrt(SocketAddress adresse) {
+    synchronized boolean gesperrt(SocketAddress adresse, String benutzer) {
         Instant jetzt = uhr.instant();
-        bereinigenAlle(jetzt);
-        Zustand zustand = zustaende.get(adresse(adresse));
+        Versuchsschluessel schluessel = schluessel(adresse, benutzer);
+        Zustand zustand = zustaende.get(schluessel);
         if (zustand == null) {
             return false;
+        }
+        bereinigen(zustand, jetzt);
+        if (zustand.versuche.isEmpty() && zustand.gesperrtBis == null) {
+            zustaende.remove(schluessel);
         }
         return zustand.gesperrtBis != null && jetzt.isBefore(zustand.gesperrtBis);
     }
 
-    synchronized void fehlgeschlagen(SocketAddress adresse) {
-        String schluessel = adresse(adresse);
+    synchronized void fehlgeschlagen(SocketAddress adresse, String benutzer) {
+        Versuchsschluessel schluessel = schluessel(adresse, benutzer);
         Instant jetzt = uhr.instant();
-        bereinigenAlle(jetzt);
+        if (!jetzt.isBefore(naechsteBereinigung)) {
+            bereinigenAlle(jetzt);
+            naechsteBereinigung = jetzt.plus(BEREINIGUNGSINTERVALL);
+        }
         Zustand zustand = zustaende.computeIfAbsent(schluessel, ignored -> new Zustand());
         if (zustand.gesperrtBis != null && jetzt.isBefore(zustand.gesperrtBis)) {
             return;
@@ -55,9 +64,17 @@ final class AnmeldeSperre {
         }
     }
 
-    synchronized void erfolgreich(SocketAddress adresse) {
-        bereinigenAlle(uhr.instant());
-        zustaende.remove(adresse(adresse));
+    synchronized void erfolgreich(SocketAddress adresse, String benutzer) {
+        zustaende.remove(schluessel(adresse, benutzer));
+    }
+
+    String zaehlerBenutzer(String name) {
+        return name != null && name.length() <= 68 && SchluesselDatei.BENUTZER.matcher(name).matches()
+                && benutzer.contains(name) ? name : UNBEKANNT;
+    }
+
+    synchronized int anzahlZustaende() {
+        return zustaende.size();
     }
 
     private void bereinigenAlle(Instant jetzt) {
@@ -80,6 +97,13 @@ final class AnmeldeSperre {
             return inet.getAddress().getHostAddress();
         }
         return adresse == null ? "unbekannt" : adresse.toString();
+    }
+
+    private Versuchsschluessel schluessel(SocketAddress adresse, String benutzer) {
+        return new Versuchsschluessel(adresse(adresse), zaehlerBenutzer(benutzer));
+    }
+
+    private record Versuchsschluessel(String adresse, String benutzer) {
     }
 
     private static final class Zustand {

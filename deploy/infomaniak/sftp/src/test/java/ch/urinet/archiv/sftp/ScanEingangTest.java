@@ -28,10 +28,15 @@ import java.nio.channels.SeekableByteChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyPair;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -174,6 +179,81 @@ class ScanEingangTest {
     }
 
     @Test
+    void mehrereFalscheSchluesselUndDannDerRichtigeSperrenNicht() throws Exception {
+        TestEingang e = starten(List.of());
+        for (int i = 1; i <= 4; i++) {
+            try (ClientSession session = e.verbinden("scan-urinet")) {
+                session.addPublicKeyIdentity(e.andere);
+                assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+            }
+            int erwarteteLogs = i;
+            warteBis(() -> anzahlAbgelehnt(e) >= erwarteteLogs);
+        }
+        try (ClientSession session = e.verbinden("scan-urinet")) {
+            for (int i = 0; i < 5; i++) {
+                session.addPublicKeyIdentity(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256));
+            }
+            session.addPublicKeyIdentity(e.scanner);
+            session.auth().verify(TestEingang.WARTEN);
+            assertThat(session.isAuthenticated()).isTrue();
+        }
+    }
+
+    @Test
+    void mehrereFalscheSchluesselInEinerSitzungZaehlenEinmal() throws Exception {
+        TestEingang e = starten(List.of());
+        try (ClientSession session = e.verbinden("scan-urinet")) {
+            for (int i = 0; i < 5; i++) {
+                session.addPublicKeyIdentity(KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256));
+            }
+            assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+        }
+        e.logZeile("\"ergebnis\":\"abgelehnt\"");
+        for (int i = 2; i <= 4; i++) {
+            try (ClientSession session = e.verbinden("scan-urinet")) {
+                session.addPublicKeyIdentity(e.andere);
+                assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+            }
+            int erwarteteLogs = i;
+            warteBis(() -> anzahlAbgelehnt(e) >= erwarteteLogs);
+        }
+        try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+            assertThat(session.isAuthenticated()).isTrue();
+        }
+    }
+
+    @Test
+    void erfolgreicheAnmeldungSetztFehlversucheZurueck() throws Exception {
+        TestEingang e = starten(List.of());
+        for (int runde = 0; runde < 2; runde++) {
+            for (int i = 0; i < 4; i++) {
+                int erwarteteLogs = runde * 4 + i + 1;
+                try (ClientSession session = e.verbinden("scan-urinet")) {
+                    session.addPublicKeyIdentity(e.andere);
+                    assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+                }
+                warteBis(() -> anzahlAbgelehnt(e) >= erwarteteLogs);
+            }
+            try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+                assertThat(session.isAuthenticated()).isTrue();
+            }
+        }
+    }
+
+    @Test
+    void langerBenutzernameWirdImLogBegrenzt() throws Exception {
+        TestEingang e = starten(List.of());
+        String benutzer = "scan-test" + "x".repeat(200_000);
+        try (ClientSession session = e.verbinden(benutzer)) {
+            session.addPublicKeyIdentity(e.andere);
+            assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+        }
+        assertThat(e.logZeile("\"ergebnis\":\"abgelehnt\""))
+                .contains("\"benutzer\":\"" + benutzer.substring(0, 64) + "\"")
+                .doesNotContain(benutzer.substring(0, 65));
+    }
+
+    @Test
     void registrierterSchluesselOhnePassendenPrivatenHebtAnmeldesperreNichtAuf() throws Exception {
         Konfiguration k = konfiguration(List.of(), 3, Duration.ofMinutes(10), Duration.ofHours(1),
                 Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
@@ -232,7 +312,7 @@ class ScanEingangTest {
     }
 
     @Test
-    void quelladresseWirdNachWiederholtenFehlanmeldungenGesperrt() throws Exception {
+    void benutzerWirdNachWiederholtenFehlanmeldungenGesperrt() throws Exception {
         Konfiguration k = konfiguration(List.of(), 3, Duration.ofMinutes(10), Duration.ofHours(1),
                 Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
         TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
@@ -249,7 +329,77 @@ class ScanEingangTest {
             session.addPublicKeyIdentity(e.scanner);
             assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
         }
-        assertThat(e.logZeile("\"ergebnis\":\"abgelehnt\"")).contains("\"adresse\":\"127.0.0.1\"");
+        assertThat(e.logZeile("\"ergebnis\":\"gesperrt\"")).contains("\"adresse\":\"127.0.0.1\"",
+                "\"benutzer\":\"scan-test\"", "\"grund\":\"anmeldesperre\"");
+    }
+
+    @Test
+    void nichtAngemeldeteVerbindungenZaehlenNichtAlsFehlanmeldung() throws Exception {
+        TestEingang e = starten(List.of());
+        for (int i = 0; i < 10; i++) {
+            try (ClientSession ignored = e.verbinden("scan-urinet")) {
+                // Verbindung ohne Schlüsselanmeldeversuch.
+            }
+        }
+        assertThat(e.log).noneMatch(zeile -> zeile.contains("\"ereignis\":\"anmeldung\""));
+
+        try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+            assertThat(session.isAuthenticated()).isTrue();
+        }
+    }
+
+    @Test
+    void fehlversucheEinesBenutzersSperrenKeinenAnderenBenutzer() throws Exception {
+        Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
+                Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
+        TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
+                false, false);
+        eingang = e;
+
+        for (int i = 0; i < 5; i++) {
+            try (ClientSession session = e.verbinden("scan-test")) {
+                session.addPublicKeyIdentity(e.andere);
+                assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+            }
+        }
+        try (ClientSession session = e.verbinden("scan-test")) {
+            session.addPublicKeyIdentity(e.scanner);
+            assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+        }
+
+        try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+            assertThat(session.isAuthenticated()).isTrue();
+        }
+        assertThat(e.logZeile("\"ergebnis\":\"gesperrt\"")).contains("\"benutzer\":\"scan-test\"",
+                "\"grund\":\"anmeldesperre\"");
+    }
+
+    @Test
+    void sperreFuerScanBenutzerEndetNachSperrzeit() throws Exception {
+        Konfiguration k = konfiguration(List.of(), 5, Duration.ofMinutes(10), Duration.ofHours(1),
+                Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
+        TestUhr uhr = new TestUhr(Instant.parse("2026-12-04T07:00:00Z"));
+        TestEingang e = new TestEingang(tmp, k, KeyUtils.generateKeyPair(KeyPairProvider.SSH_ED25519, 256),
+                false, false, uhr);
+        eingang = e;
+
+        for (int i = 0; i < 5; i++) {
+            try (ClientSession session = e.verbinden("scan-urinet")) {
+                session.addPublicKeyIdentity(e.andere);
+                assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+            }
+        }
+        try (ClientSession session = e.verbinden("scan-urinet")) {
+            session.addPublicKeyIdentity(e.scanner);
+            assertThatThrownBy(() -> session.auth().verify(TestEingang.WARTEN)).isInstanceOf(IOException.class);
+        }
+        assertThat(e.logZeile("\"ergebnis\":\"gesperrt\"")).contains("\"benutzer\":\"scan-urinet\"",
+                "\"grund\":\"anmeldesperre\"");
+
+        uhr.vorruecken(Duration.ofHours(1).plusSeconds(1));
+        try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
+            assertThat(session.isAuthenticated()).isTrue();
+        }
     }
 
     @Test
@@ -605,11 +755,50 @@ class ScanEingangTest {
         assertThat(bedingung.getAsBoolean()).isTrue();
     }
 
+    private static long anzahlAbgelehnt(TestEingang eingang) {
+        synchronized (eingang.log) {
+            return eingang.log.stream().filter(zeile -> zeile.contains("\"ergebnis\":\"abgelehnt\"")).count();
+        }
+    }
+
     private static boolean verzeichnisLeer(Path verzeichnis) {
         try (Stream<Path> dateien = Files.list(verzeichnis)) {
             return dateien.findAny().isEmpty();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static final class TestUhr extends Clock {
+        private final AtomicReference<Instant> jetzt;
+        private final ZoneId zone;
+
+        private TestUhr(Instant start) {
+            this(new AtomicReference<>(start), ZoneOffset.UTC);
+        }
+
+        private TestUhr(AtomicReference<Instant> jetzt, ZoneId zone) {
+            this.jetzt = jetzt;
+            this.zone = zone;
+        }
+
+        @Override
+        public ZoneId getZone() {
+            return zone;
+        }
+
+        @Override
+        public Clock withZone(ZoneId zone) {
+            return new TestUhr(jetzt, zone);
+        }
+
+        @Override
+        public Instant instant() {
+            return jetzt.get();
+        }
+
+        private void vorruecken(Duration dauer) {
+            jetzt.updateAndGet(zeit -> zeit.plus(dauer));
         }
     }
 

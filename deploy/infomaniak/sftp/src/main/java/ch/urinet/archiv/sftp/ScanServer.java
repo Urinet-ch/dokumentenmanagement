@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.PublicKey;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,8 @@ public final class ScanServer {
     /** Unterordner je Scanprofil (Requirement 1.3); {@code fehler} schreibt nur der Worker. */
     public static final List<String> UNTERORDNER = List.of("stapel", "einzeln", "glas");
     private static final AttributeRepository.AttributeKey<Boolean> FEHLVERSUCH_VERBUCHT =
+            new AttributeRepository.AttributeKey<>();
+    private static final AttributeRepository.AttributeKey<String> ZAEHLER_BENUTZER =
             new AttributeRepository.AttributeKey<>();
     private static final AttributeRepository.AttributeKey<Boolean> SITZUNG_RESERVIERT =
             new AttributeRepository.AttributeKey<>();
@@ -59,6 +62,13 @@ public final class ScanServer {
             SftpDateisystemAccessor.KanalOeffner kanalOeffner,
             SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung)
             throws IOException, GeneralSecurityException {
+        return bauen(konfiguration, log, kanalOeffner, nachVeroeffentlichung, Clock.systemUTC());
+    }
+
+    static Eingang bauen(Konfiguration konfiguration, JsonLog log,
+            SftpDateisystemAccessor.KanalOeffner kanalOeffner,
+            SftpDateisystemAccessor.NachVeroeffentlichung nachVeroeffentlichung, Clock uhr)
+            throws IOException, GeneralSecurityException {
         Map<String, List<PublicKey>> schluessel = SchluesselDatei.lesen(konfiguration.schluesselDatei());
         List<KeyPair> hostSchluessel = hostSchluessel(konfiguration.hostSchluessel());
 
@@ -74,11 +84,15 @@ public final class ScanServer {
         server.setKeyboardInteractiveAuthenticator(null);
         server.setGSSAuthenticator(null);
         server.setHostBasedAuthenticator(null);
-        AnmeldeSperre anmeldeSperre = new AnmeldeSperre(konfiguration);
+        AnmeldeSperre anmeldeSperre = new AnmeldeSperre(konfiguration.maxFehlanmeldungen(),
+                konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(), uhr, schluessel.keySet());
         Semaphore sitzungsplaetze = new Semaphore(konfiguration.maxSitzungen());
         server.setPublickeyAuthenticator((benutzer, key, session) -> {
-            session.setAttribute(Protokoll.BENUTZER, benutzer);
-            if (anmeldeSperre.gesperrt(session.getIoSession().getRemoteAddress())) {
+            session.setAttribute(Protokoll.BENUTZER, Protokoll.kuerzen(benutzer));
+            session.setAttribute(ZAEHLER_BENUTZER, anmeldeSperre.zaehlerBenutzer(benutzer));
+            var adresse = session.getIoSession().getRemoteAddress();
+            if (anmeldeSperre.gesperrt(adresse, benutzer)) {
+                session.setAttribute(Protokoll.ANMELDE_GESPERRT, true);
                 session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
                 return false;
             }
@@ -86,19 +100,12 @@ public final class ScanServer {
             boolean bekannt = erlaubt != null && erlaubt.stream().anyMatch(k -> KeyUtils.compareKeys(k, key));
             if (bekannt) {
                 session.setAttribute(Protokoll.SCHLUESSELTYP, KeyUtils.getKeyType(key));
-            } else {
-                anmeldeSperre.fehlgeschlagen(session.getIoSession().getRemoteAddress());
-                session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
             }
             return bekannt;
         });
         server.addSessionListener(new SessionListener() {
             @Override
             public void sessionCreated(Session session) {
-                if (anmeldeSperre.gesperrt(session.getIoSession().getRemoteAddress())) {
-                    session.close(true);
-                    return;
-                }
                 if (!sitzungsplaetze.tryAcquire()) {
                     session.close(true);
                     return;
@@ -109,8 +116,7 @@ public final class ScanServer {
             @Override
             public void sessionEvent(Session session, Event event) {
                 if (event == Event.Authenticated) {
-                    anmeldeSperre.erfolgreich(session.getIoSession().getRemoteAddress());
-                    session.removeAttribute(FEHLVERSUCH_VERBUCHT);
+                    anmeldeSperre.erfolgreich(session.getIoSession().getRemoteAddress(), session.getUsername());
                 }
             }
 
@@ -119,9 +125,10 @@ public final class ScanServer {
                 if (Boolean.TRUE.equals(session.removeAttribute(SITZUNG_RESERVIERT))) {
                     sitzungsplaetze.release();
                 }
-                if (!session.isAuthenticated()
+                if (!session.isAuthenticated() && session.getAttribute(ZAEHLER_BENUTZER) != null
                         && session.getAttribute(FEHLVERSUCH_VERBUCHT) == null) {
-                    anmeldeSperre.fehlgeschlagen(session.getIoSession().getRemoteAddress());
+                    anmeldeSperre.fehlgeschlagen(session.getIoSession().getRemoteAddress(),
+                            session.getAttribute(ZAEHLER_BENUTZER));
                     session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
                 }
             }
