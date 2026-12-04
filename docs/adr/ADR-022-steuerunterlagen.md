@@ -1,8 +1,8 @@
 # ADR-022: Steuerunterlagen je Mandant und Steuerjahr
 
-**Status:** Entscheid-Nachtrag 32.1 vom 04.12.2026 eingearbeitet; Freigabe durch Merge (32.3)
-bleibt offen. Die Umsetzung bleibt bis dahin gesperrt; OD-8 bleibt bis zur fachlichen Prüfung
-32.2 offen.
+**Status:** Entscheid-Nachtrag 32.1 vom 04.12.2026 eingearbeitet. Der Merge gibt die Nachträge aus
+32.1 frei; 32.3 schliesst nach 32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt;
+OD-8 bleibt bis zur fachlichen Prüfung 32.2 offen.
 
 **Datum:** 03.12.2026
 
@@ -53,14 +53,15 @@ Steuermarkierungshistorie. Die Bestandsaufnahme ist in Spec 11, `design.md`, dok
    Bestandsimport 2026, gestartet durch A30/A6; Verbrauch und Budget nach Spec 01; Ergebnisse
    bleiben Vorschläge.
 10. **OD-7 A:** CSV/XLSX direkt streamen; PDF-Mappe asynchron mit 24 Stunden Downloadfrist,
-    Benachrichtigung nur mit Link und Export-ID; Startgrenzen 200 Dokumente, 2'000 Seiten,
+    danach Download sperren und keine gesonderte Sicherung der Mappe. Benachrichtigung nur mit
+    Link und Export-ID; Startgrenzen 200 Dokumente, 2'000 Seiten,
     100 MiB je Eingabedatei sowie je 500 MiB für Eingaben gesamt und Ausgabe.
 11. **OD-8 A:** Gesamte fachliche Prüfung von Historie, CSV/XLSX, Mappe und Sicherungen vor
     Freigabe; Ergebnis in Spec 08 (32.2). Bis dahin keine physische Löschung.
 12. **OD-11 A:** Steuerfragen, Antworten, Quellen und Werkzeugparameter weder im Gesprächsverlauf
     noch im Bewertungsexport noch als Wissensbasis-Vorschlag.
 
-## Vorgeschlagene Leitlinien
+## Leitlinien
 
 - Ein Dokument kann mehrere Steuerpositionen enthalten. Übersicht und Summen beruhen auf
   bestätigten Markierungsbeträgen, nicht auf einem pauschal wiederholten Dokumentbetrag.
@@ -80,8 +81,9 @@ Steuermarkierungshistorie. Die Bestandsaufnahme ist in Spec 11, `design.md`, dok
   bestehenden Rechtematrix und Vertraulichkeit geprüft. Zusätzlich gelten die Jahresfreigabe und
   Schutzregeln je Kategorie; private Kategorien sind im Firmenmandanten nicht zulässig.
 - CSV/XLSX werden direkt gestreamt; die PDF-Mappe wird asynchron mit den beschlossenen
-  Startgrenzen erzeugt und während 24 Stunden bereitgestellt. Benachrichtigungen enthalten nur
-  Link und Export-ID. Die fachliche Aufbewahrungs- und Löschbehandlung bleibt bis 32.2 offen.
+  Startgrenzen erzeugt und während 24 Stunden bereitgestellt, danach wird der Download gesperrt.
+  Die Mappe wird nicht gesondert gesichert. Benachrichtigungen enthalten nur Link und Export-ID.
+  Die fachliche Aufbewahrungs- und Löschbehandlung bleibt bis 32.2 offen.
 - Der KI-Nachlauf läuft nur für ausdrücklich ausgewählte archivierte Dokumente, einschliesslich
   Bestandsimport 2026, nach A30/A6 und gemäss Verbrauchs- und Budgetregel von Spec 01.
 - Steuerfragen, Antworten, Quellen und Werkzeugparameter werden weder im Chatverlauf noch im

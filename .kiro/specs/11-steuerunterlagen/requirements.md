@@ -9,9 +9,9 @@ tragen, zum Beispiel einen Bankauszug mit Saldo und Zinsertrag.
 
 Grundlage sind Fabians Auftrag vom 03.12.2026 und seine Entscheide vom 04.12.2026. Die Entscheide
 OD-1 bis OD-7 und OD-9 bis OD-12 sind in 32.1 getroffen; OD-8 bleibt bis zur fachlichen Prüfung
-in 32.2 offen. Der Merge gibt das Zielbild und die Entscheid-Nachträge frei (32.3); die Umsetzung
-bleibt bis dahin gesperrt. Die Bestandsaufnahme und die Folgeänderungen an bestehenden Specs stehen
-in `design.md`.
+in 32.2 offen. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach 32.2 ab. Die
+Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt. Die Bestandsaufnahme und die Folgeänderungen
+an bestehenden Specs stehen in `design.md`.
 
 Das Archiv liefert eine geordnete Arbeitsgrundlage mit Belegen und nachvollziehbaren Summen. Es
 erteilt keine Steuerberatung, berechnet keine Steuer und übermittelt nichts an eine Steuerverwaltung.
@@ -21,10 +21,10 @@ Die Kriterien folgen EARS auf Deutsch. Jedes Kriterium nennt seinen Nachweis. Vo
 Cucumber-Szenarien liegen unter `backend/src/test/resources/features/steuerunterlagen/`, tragen
 `@spec-11` und die Kriterien-Tags `@req-x.y`; Domain-Logik wird zusätzlich mit JUnit geprüft.
 Ausnahmen verwenden «Nachweis: manuell [Fabian]», «Nachweis: Dokument» oder «Nachweis: JUnit» wie
-in Spec 01. `[offen: 32.2]` kennzeichnet die ausstehende fachliche Prüfung der Aufbewahrung und
-Löschung. Die Kriterien erweitern bestehende Specs; die Folgeänderungen werden in einem späteren
-Umsetzungs-PR mit den zugehörigen Aufgaben nachgeführt, nicht stillschweigend mit diesem
-Spec-Entwurf.
+in Spec 01. `[offen: …]` kennzeichnet eine ausstehende Klärung, etwa die fachliche Prüfung der
+Aufbewahrung und Löschung in 32.2 oder die Festlegung in 33.2. Die Kriterien erweitern bestehende
+Specs; die Folgeänderungen werden in einem späteren Umsetzungs-PR mit den zugehörigen Aufgaben
+nachgeführt, nicht stillschweigend mit diesem Spec-Entwurf.
 
 ## Glossar
 
@@ -162,8 +162,8 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
     SOLLEN nicht geführt werden. Nachweis: Dokument und JUnit (Jahresabgrenzung).
 11. WENN eine Dokumentart nicht zur Gruppe `finanz` gehört, DANN SOLL das Archiv keinen
     Dokumentfinanzbetrag voraussetzen oder erfinden; die Erfassung eines Steuerbetrags SOLL
-    nur gemäss der Regel zu manuellen Beträgen in 3.4 erfolgen. Nachweis: Cucumber
-    (`@req-3.11`, Dokumentarten mit und ohne `finanz`) und Nachweis: Dokument.
+    nur gemäss der Regel zu manuellen Beträgen in 3.4 erfolgen. Nachweis: Dokument und Cucumber
+    (`@req-3.11`, Dokumentarten mit und ohne `finanz`).
 
 ### Requirement 4: Steuerübersicht
 
@@ -208,8 +208,9 @@ Werte in einem Tabellenprogramm weiterverwenden kann.
    festhalten, ohne Belegtexte oder Beträge in Anwendungslogs zu schreiben. Nachweis: Cucumber
    (`@req-5.4`) und JUnit (Protokollierung).
 5. Das Archiv SOLL CSV- und XLSX-Exporte direkt streamen. Eine PDF-Mappe SOLL asynchron erzeugt
-   und während 24 Stunden zum Download bereitgestellt werden. Eine Benachrichtigung SOLL nur Link
-   und Export-ID, keine Inhalte enthalten. Ablauf, Löschung und Sicherung SOLLEN bis zur fachlichen
+   und während 24 Stunden zum Download bereitgestellt werden; danach SOLL das Archiv den Download
+   sperren. Die Mappe SOLL nicht gesondert gesichert werden. Eine Benachrichtigung SOLL nur Link
+   und Export-ID, keine Inhalte enthalten. Löschung und Aufbewahrung SOLLEN bis zur fachlichen
    Prüfung in 32.2 gemäss Spec 08 offenbleiben; bis dahin SOLL keine physische Löschung erfolgen.
    Nachweis: Dokument und Cucumber (`@req-5.5`, Ablauf, Berechtigung und Benachrichtigung).
 

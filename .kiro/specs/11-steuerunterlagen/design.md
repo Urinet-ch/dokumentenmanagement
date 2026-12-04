@@ -5,8 +5,8 @@
 Grundlage sind Fabians Auftrag vom 03.12.2026 und seine Entscheide vom 04.12.2026. Dieser PR
 ändert ausschliesslich Dokumentation; er führt weder Tabellen, API, Benutzeroberfläche noch
 Infrastruktur ein. OD-1 bis OD-7 und OD-9 bis OD-12 sind mit 32.1 entschieden; OD-8 bleibt für
-die fachliche Prüfung in 32.2 offen. Die Umsetzung bleibt bis zur Freigabe der Nachträge mit 32.3
-gesperrt.
+die fachliche Prüfung in 32.2 offen. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst
+nach 32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt.
 
 Ziel sind zwei Anwendungsfälle mit demselben Konzept: private Steuererklärung einer natürlichen
 Person und Firmensteuern von Urinet (Gewinn-/Kapitalsteuer und MWST). Konfiguration, Markierungen,
@@ -181,9 +181,10 @@ CSV und XLSX verwenden denselben Abfragevertrag wie die Ansicht. Textwerte werde
 nicht als Tabellenformeln ausgegeben; Beträge bleiben numerisch präzise, Währung und Datum sind
 explizit. Exportprotokoll enthält Mandant, Jahr, Benutzer, Zeit und Exportkennung, keine
 Dokumentinhalte. CSV und XLSX werden direkt gestreamt. Die PDF-Mappe wird asynchron erstellt; ihr
-Download ist 24 Stunden verfügbar. Benachrichtigungen enthalten nur Link und Export-ID. Die
-fachliche Aufbewahrungs-, Lösch- und Sicherungsbehandlung aller Artefakte bleibt OD-8 und wird in
-32.2 mit Spec 08 geprüft; bis dahin erfolgt keine physische Löschung.
+Download ist 24 Stunden verfügbar und wird danach gesperrt. Die Mappe wird nicht gesondert
+gesichert. Benachrichtigungen enthalten nur Link und Export-ID. Die fachliche Aufbewahrungs- und
+Löschbehandlung aller Artefakte bleibt OD-8 und wird in 32.2 mit Spec 08 geprüft; bis dahin erfolgt
+keine physische Löschung.
 
 ### PDF-Mappe
 
@@ -198,8 +199,8 @@ Die Erstellung ist asynchron über die vorhandene PostgreSQL-Auftragsschlange. S
 und Fehler werden nach dem Muster von Spec 02 Jahresexport gemeldet. Vor dem Lesen und beim
 Download wird die Berechtigung erneut geprüft. Es gelten die Startgrenzen 200 Dokumente,
 2'000 Seiten, 100 MiB je Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe; bei
-Überschreitung wird kontrolliert abgebrochen. Der Download ist 24 Stunden verfügbar; die darüber
-hinausgehende Aufbewahrungs- und Löschbehandlung bleibt bis 32.2 offen.
+Überschreitung wird kontrolliert abgebrochen. Nach 24 Stunden wird der Download gesperrt; es
+erfolgt keine gesonderte Sicherung der Mappe. Aufbewahrung und Löschung bleiben bis 32.2 offen.
 
 ## Chat-Werkzeuge und Quellen
 
@@ -301,10 +302,11 @@ werden vor deren Ergebnis festgelegt.
   Mandantentrennung sowie Dokumentzugriff um Steuermarkierungen ergänzen. Für OD-5 den
   Dokumentzugriff im Privatmandanten je Jahresfreigabe regeln; Aufgabe 33.5 in Spec 11.
 - Spec 02: Chat-Werkzeugliste und Quellenvertrag, Verlauf 5.4, Bewertungsexport und Ausschlussliste
-  6.1 nach OD-11 nachführen; Benachrichtigung und Artefaktablauf nach OD-7 berücksichtigen. Für
-  OD-5 den Jahresexport im Privatmandanten an die Jahresfreigabe binden; Aufgabe 33.6 in Spec 11.
+  6.1 nach OD-11 nachführen (Aufgabe 33.7); Benachrichtigung und Artefaktablauf nach OD-7
+  berücksichtigen. Für OD-5 den Jahresexport im Privatmandanten an die Jahresfreigabe binden;
+  Aufgabe 33.6 in Spec 11.
 - Spec 04: «Als Analyse vorschlagen», Ingest und Schutz von Steuerantworten gemäss OD-11
-  nachführen; bis dahin Gespräche mit Steuerwerkzeug ausschliessen.
+  nachführen (Aufgabe 33.7); bis dahin Gespräche mit Steuerwerkzeug ausschliessen.
 - Spec 05: versioniertes Konfigurationsschema, Validator, Seed- und Verwaltungsverträge um
   Steuerkategorien, Schutz je Kategorie und den Steuer-Funktionsschalter erweitern; keine
   Formular- oder Ziffernzuordnung.

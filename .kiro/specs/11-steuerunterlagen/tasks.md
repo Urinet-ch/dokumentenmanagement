@@ -2,8 +2,8 @@
 
 ## Status und Arbeitsweise
 
-Diese Aufgaben sind ein Vorschlag; der Merge gibt das Zielbild von Spec 11 und ADR-022 frei,
-die Umsetzung bleibt bis zur Freigabe der Entscheid-Nachträge in Welle 32 gesperrt. Der Auftrag
+Diese Aufgaben sind ein Vorschlag. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
+32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt. Der Auftrag
 vom 03.12.2026 umfasst ausschliesslich
 Bestandsaufnahme und Spec, keine Code-, Datenbank-, Seed-, UI-, Infrastruktur- oder
 Workflow-Änderung.
@@ -37,9 +37,10 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 11.1–11.3_
 
 - [ ] 32.3 Entscheid-Nachträge freigeben [Fabian]
-  - Die Nachträge aus 32.1 und 32.2 sowie erforderliche Folgeänderungen an Specs und ADR-022
-    per Merge freigeben. Dieses PR trägt 32.1 nach; sein Merge allein schliesst 32.3 nicht ab.
-    Die Spezifikation bleibt ausdrücklich keine Steuerberatung oder Rechtsauskunft.
+  - Dieser PR trägt 32.1 nach. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
+    32.2 ab. Das Ergebnis von 32.2 und nötige Nachträge an Spec 08 und ADR-022 freigeben;
+    die Folgeänderungen 33.5–33.7 werden danach separat freigegeben. Die Spezifikation bleibt
+    ausdrücklich keine Steuerberatung oder Rechtsauskunft.
   - _Anforderungen: 1.1–1.4, 12.1–12.3_
   - _Abhängig von: 32.1, 32.2_
 
@@ -95,6 +96,13 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 2.1–2.6, 3.2–3.4_
   - _Abhängig von: 33.1, 33.2_
 
+- [ ] 33.7 Steuerinhalte in Chat und Wissensbasis in Spec 02/04 nachführen [Fabian]
+  - Folgeänderungen zu OD-11 an Spec 02/04 nachführen und freigeben: Steuerfragen, Antworten,
+    Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern
+    oder als Wissensbasis-Vorschlag zulassen.
+  - _Anforderungen: 7.5_
+  - _Abhängig von: 32.3_
+
 ## Welle 34 — Übersicht, Export und Chat
 
 - [ ] 34.1 Übersicht und SQL-Summen [Backend] [Frontend]
@@ -105,7 +113,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 - [ ] 34.2 CSV- und XLSX-Export [Backend] [QA]
   - Export mit identischem Sicht- und Summenvertrag zur Übersicht, direkt streamen, Schutz gegen
-    Tabellenformeln und Protokolleintrag; Lösch- und Sicherungsbehandlung bleibt bis 32.2 offen.
+    Tabellenformeln und Protokolleintrag; Löschung und Aufbewahrung bleiben bis 32.2 offen.
   - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
@@ -113,7 +121,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Auftrag, Inhaltsverzeichnis, stabile Reihenfolge, archivierte PDF/A-Dateien,
     Mandantenschutz, Statusabfrage, Downloadberechtigung, 24-Stunden-Download, Benachrichtigung
     nur mit Link und Export-ID sowie die Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je
-    Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe; bis 32.2 keine physische Löschung.
+    Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe. Nach 24 Stunden Download sperren,
+    keine gesonderte Sicherung der Mappe; bis 32.2 keine physische Löschung.
     Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 32.3, 33.2, 33.3_
@@ -124,7 +133,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
   - _Anforderungen: 7.1–7.5_
-  - _Abhängig von: 33.3, 34.1_
+  - _Abhängig von: 33.3, 33.7, 34.1_
 
 ## Welle 35 — Integration, Dokumentation und Gate
 
