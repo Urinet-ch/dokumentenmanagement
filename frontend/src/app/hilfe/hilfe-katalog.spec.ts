@@ -108,6 +108,9 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
       'verwaltung-dokumentarten': { eine: ['A11'], eltern: 'verwaltung', pfade: ['/verwaltung/dokumentarten'] },
       'verwaltung-protokoll': { eine: ['A13'], eltern: 'verwaltung', pfade: ['/verwaltung/protokoll'] },
       'verwaltung-api-tokens': { eine: ['A14'], eltern: 'verwaltung', pfade: ['/verwaltung/api-tokens'] },
+      'verwaltung-steuer': { eine: ['A11'], eltern: 'verwaltung' },
+      'jahresexport-steuer': { eine: ['EXPORT'], eltern: 'jahresexport' },
+      'chat-steuer': { eine: ['A2'], eltern: 'chat' },
     };
     for (const [anker, soll] of Object.entries(erwartet)) {
       const eintrag = HILFE_KATALOG.find((e) => e.anker === anker);
