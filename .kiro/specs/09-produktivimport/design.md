@@ -103,7 +103,7 @@ Image `archiv:sftp-…` nach dem Muster von `db` und `kc`) auf Basis Apache MINA
 - Wurzel je Benutzer über `VirtualFileSystemFactory` auf `/srv/eingang/scan-<mandant>`; die Unterordner `stapel`, `einzeln`, `glas` legt der Dienst beim Start an, `fehler` schreibt nur der Worker.
 - Ein `SftpFileSystemAccessor` bzw. `SftpEventListener` lässt nur `open` zum Schreiben neuer Dateien, `write`, `close`, `stat`/`lstat` und, falls der Spike es verlangt, `rename` innerhalb desselben Unterordners zu; `remove`, `rmdir`, `mkdir`, `symlink`, `link`, `setstat` auf fremde Dateien und Lesen fremder Dateien werden mit `SSH_FX_PERMISSION_DENIED` abgelehnt (Requirement 1.4).
 - Verfahren: Standard sind die sicheren Voreinstellungen von MINA SSHD (Ed25519/ECDSA, curve25519, AES-GCM/ChaCha20). Ausschliesslich das vom Spike benötigte `ssh-rsa` mit SHA-1 darf über die feste Positivliste im README und in der Konfiguration des Dienstes freigeschaltet werden (Requirement 1.5); andere alte oder unbekannte Namen brechen den Start ab.
-- Sperre je Quelladresse: nach 5 Fehlschlägen in 10 Minuten 1 Stunde gesperrt; höchstens 4 globale gleichzeitige SSH-Sitzungen, einschliesslich nicht angemeldeter Verbindungen, Leerlauf-Zeitgrenze 2 Minuten, höchstens eine Datei von 200 MB je Sitzung (Requirement 1.6). Die Sperre wird erst nach `Event.Authenticated` zurückgesetzt. Hinter dem TCP-Eingang sieht der Dienst Traefik als Quelle; die Sperre unterscheidet damit keine Clients, während die Sitzungsgrenze unverändert bleibt.
+- Sperre je Quelladresse und Benutzer: ausschliesslich fehlgeschlagene Schlüsselanmeldungen zählen; nach 5 Fehlschlägen in 10 Minuten wird das betroffene Paar 1 Stunde gesperrt. Verbindungen ohne Anmeldeversuch zählen nicht; dafür gelten die Grenze von höchstens 4 globalen gleichzeitigen SSH-Sitzungen (einschliesslich nicht angemeldeter Verbindungen) und die Leerlauf-Zeitgrenze von 2 Minuten. Die Sperre wird erst nach `Event.Authenticated` für das betreffende Paar zurückgesetzt. Hinter einem gemeinsamen TCP-Proxy ist die Quelladresse für alle Verbindungen gleich; die Trennung nach Benutzer verhindert, dass Fehlversuche für einen fremden Benutzernamen `scan-urinet` sperren. Fehlversuche für `scan-urinet` selbst können das Konto weiterhin sperren; der Zugang ist nur über das Tailnet freigegeben.
 - Uploads erscheinen erst nach erfolgreichem SFTP-Handle-Schliessen. Ein Kanal- oder Sitzungsabbruch sowie ein Schreibfehler verwirft die Teildatei; die Veröffentlichung erzeugt atomar einen neuen Endnamen ohne eine bestehende Datei zu ersetzen.
 - Log als JSON auf stdout: Anmeldung (Zeit, Benutzer, Quelladresse, Ergebnis) und je Datei Zeit, Benutzer, Unterordner, Grösse, Dateiname des Geräts (Requirement 1.7, Auslegung: der Name stammt vom Profil des Scanners und trägt nach 0.3 keinen Inhalt; der Worker loggt nur die Stapel-ID).
 - Compose: Dienst `sftp`, `read_only`, `tmpfs` nur klein, `cap_drop: ALL`, `no-new-privileges`, uid/gid wie `api` (gemeinsame Gruppe für das Volume), Volume `archiv_eingang` (flüchtig wie `archiv_arbeit`, ohne Eintrag für die Sicherung: was dort liegt, ist noch nicht übernommen), Netz `archiv_intern`, Healthcheck über einen Port-Test im Container. Limits: `mem_limit` 96m, Heap 48m, `cpus` 0.1 (E11, entschieden von Fabian am 28.11.2026; in Compose und Budget-Tests erst mit Aufgabe 28.3).
@@ -832,7 +832,7 @@ Einstellungen» ein.
 | auftrag.zeitgrenze.QUELLLAUF_GMAIL | 15m | Zeitgrenze eines Gmail-Quelllaufs |
 | qualitaet.aktiv | false | Option Q3 |
 
-Dienst `sftp` (eigene Konfiguration, nicht im Backend): Port im Container, Benutzerwurzel, Sperre je Quelladresse,
+Dienst `sftp` (eigene Konfiguration, nicht im Backend): Port im Container, Benutzerwurzel, Sperre je Quelladresse und Benutzer,
 Liste älterer Verfahren (leer).
 
 Abhängigkeiten (Maven): neu nur Apache MINA SSHD (`org.apache.sshd:sshd-core`, `sshd-sftp`) im Modul des Dienstes
@@ -859,7 +859,7 @@ Zu viele Prüfsummen (über 1'000) → bestehender Code `ANFRAGE_UNGUELTIG`.
 ## Bedrohungsmodell (Scan-Eingang)
 | Bedrohung | Massnahme |
 | --- | --- |
-| Anmeldeversuche aus dem Internet | Variante (c): nur Zugang aus dem Tailnet, Schlüssel-Anmeldung, Sperre je Quelladresse (sieht Traefik), `MaxSessions` 4, Leerlauf 2 min; Docker-Gateway-Allowlist unterscheidet keine Tailnet-Clients |
+| Anmeldeversuche aus dem Internet | Variante (c): nur Zugang aus dem Tailnet, Schlüssel-Anmeldung, Sperre je Quelladresse und Benutzer (hinter Traefik ist die Quelladresse gemeinsam), `MaxSessions` 4, Leerlauf 2 min; Docker-Gateway-Allowlist unterscheidet keine Tailnet-Clients |
 | Ausbruch aus dem Eingang (Shell, Weiterleitung, Pfade) | keine Shell- und Command-Factory, Forwarding abgelehnt, virtuelle Wurzel je Benutzer, Accessor lehnt `..`, Links und fremde Dateien ab |
 | Übernahme des Dienstes | Java-Prozess ohne Root, `cap_drop: ALL`, `read_only`, keine Secrets der API, nur Volume `archiv_eingang` und Netz `archiv_intern`; Ressourcengrenzen |
 | Gestohlener Schlüssel des Scanners | kann nur Dateien in `stapel/`, `einzeln/`, `glas/` des eigenen Mandanten ablegen; jedes Dokument landet im Eingangskorb, nichts wird ohne Bestätigung archiviert; Schlüssel per Secret austauschbar |

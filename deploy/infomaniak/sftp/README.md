@@ -24,9 +24,12 @@ Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Pat
   Ersetzen einer vorhandenen Datei unter dem vom Scanner angeforderten Endnamen sichtbar. Bricht der SFTP-Kanal,
   die Sitzung oder ein Schreibvorgang ab, wird die Teildatei entfernt und als unvollständig protokolliert; Reste
   nach einem Dienstneustart werden ebenfalls entfernt.
-- Fehlanmeldungen werden je Quelladresse begrenzt; höchstens vier SSH-Sitzungen sind gleichzeitig offen, auch vor
-  der Anmeldung und global über alle Benutzer. Sitzungen haben zudem Leerlauf- und Gesamtdauergrenzen. Neue Dateien
-  sind auf 200 MiB beschränkt.
+- Fehlgeschlagene Schlüsselanmeldungen werden je Quelladresse und Benutzer begrenzt; höchstens vier SSH-Sitzungen
+  sind gleichzeitig offen, auch vor der Anmeldung und global über alle Benutzer. Sitzungen haben zudem Leerlauf- und
+  Gesamtdauergrenzen. Neue Dateien sind auf 200 MiB beschränkt.
+- Hinter einem gemeinsamen TCP-Proxy sieht der Dienst für alle Verbindungen dieselbe Quelladresse; deshalb wird
+  zusätzlich nach Benutzer getrennt. Falsche Schlüssel für andere Benutzernamen sperren `scan-urinet` nicht, aber
+  falsche Schlüssel für `scan-urinet` selbst können ihn sperren; der Zugang besteht deshalb nur über das Tailnet.
 - Host-Schlüssel nur aus der Datei; fehlt sie, startet der Dienst nicht (er erzeugt nie selbst einen Schlüssel).
 - Log als eine JSON-Zeile je Ereignis auf stdout (Requirement 1.7): Start mit den angebotenen Verfahren, je
   Verbindung die ausgehandelten Verfahren (oder bei fehlender Einigung das Angebot des Geräts), jede Anmeldung, jede
@@ -60,7 +63,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_HOSTSCHLUESSEL` | `/run/secrets/archiv_sftp_hostkey` | privater Host-Schlüssel; mehrere Schlüssel (z. B. Ed25519 und RSA) hintereinander in einer Datei |
 | `ARCHIV_SFTP_SCHLUESSEL` | `/run/secrets/archiv_sftp_schluessel` | autorisierte Schlüssel, je Zeile `scan-<mandant> <typ> <schlüssel> [kommentar]` |
 | `ARCHIV_SFTP_AELTERE_VERFAHREN` | leer; im Betrieb `ssh-rsa` | einzige zugelassene ältere Signatur; jeder andere Name bricht den Start ab |
-| `ARCHIV_SFTP_MAX_FEHLANMELDUNGEN` | `5` | Fehlversuche je Quelladresse |
+| `ARCHIV_SFTP_MAX_FEHLANMELDUNGEN` | `5` | Fehlversuche je Quelladresse und Benutzer |
 | `ARCHIV_SFTP_FEHLANMELDE_FENSTER` | `PT10M` | Zeitfenster für Fehlversuche |
 | `ARCHIV_SFTP_FEHLANMELDE_SPERRZEIT` | `PT1H` | Sperrdauer nach fünf Fehlversuchen |
 | `ARCHIV_SFTP_SITZUNGS_LEERLAUF` | `PT2M` | Leerlaufgrenze |

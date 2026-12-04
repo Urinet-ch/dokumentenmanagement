@@ -8,19 +8,14 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Begrenzung fehlgeschlagener Anmeldungen je Quelladresse. */
+/** Begrenzung fehlgeschlagener Schlüsselanmeldungen je Quelladresse und Benutzer. */
 final class AnmeldeSperre {
 
     private final int maxFehlanmeldungen;
     private final Duration fenster;
     private final Duration sperrzeit;
     private final Clock uhr;
-    private final Map<String, Zustand> zustaende = new HashMap<>();
-
-    AnmeldeSperre(Konfiguration konfiguration) {
-        this(konfiguration.maxFehlanmeldungen(), konfiguration.fehlanmeldeFenster(),
-                konfiguration.fehlanmeldeSperre(), Clock.systemUTC());
-    }
+    private final Map<Versuchsschluessel, Zustand> zustaende = new HashMap<>();
 
     AnmeldeSperre(int maxFehlanmeldungen, Duration fenster, Duration sperrzeit, Clock uhr) {
         this.maxFehlanmeldungen = maxFehlanmeldungen;
@@ -29,18 +24,18 @@ final class AnmeldeSperre {
         this.uhr = uhr;
     }
 
-    synchronized boolean gesperrt(SocketAddress adresse) {
+    synchronized boolean gesperrt(SocketAddress adresse, String benutzer) {
         Instant jetzt = uhr.instant();
         bereinigenAlle(jetzt);
-        Zustand zustand = zustaende.get(adresse(adresse));
+        Zustand zustand = zustaende.get(schluessel(adresse, benutzer));
         if (zustand == null) {
             return false;
         }
         return zustand.gesperrtBis != null && jetzt.isBefore(zustand.gesperrtBis);
     }
 
-    synchronized void fehlgeschlagen(SocketAddress adresse) {
-        String schluessel = adresse(adresse);
+    synchronized void fehlgeschlagen(SocketAddress adresse, String benutzer) {
+        Versuchsschluessel schluessel = schluessel(adresse, benutzer);
         Instant jetzt = uhr.instant();
         bereinigenAlle(jetzt);
         Zustand zustand = zustaende.computeIfAbsent(schluessel, ignored -> new Zustand());
@@ -55,9 +50,9 @@ final class AnmeldeSperre {
         }
     }
 
-    synchronized void erfolgreich(SocketAddress adresse) {
+    synchronized void erfolgreich(SocketAddress adresse, String benutzer) {
         bereinigenAlle(uhr.instant());
-        zustaende.remove(adresse(adresse));
+        zustaende.remove(schluessel(adresse, benutzer));
     }
 
     private void bereinigenAlle(Instant jetzt) {
@@ -80,6 +75,13 @@ final class AnmeldeSperre {
             return inet.getAddress().getHostAddress();
         }
         return adresse == null ? "unbekannt" : adresse.toString();
+    }
+
+    private static Versuchsschluessel schluessel(SocketAddress adresse, String benutzer) {
+        return new Versuchsschluessel(adresse(adresse), benutzer);
+    }
+
+    private record Versuchsschluessel(String adresse, String benutzer) {
     }
 
     private static final class Zustand {

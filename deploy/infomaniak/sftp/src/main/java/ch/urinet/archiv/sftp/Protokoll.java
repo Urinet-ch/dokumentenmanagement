@@ -30,6 +30,8 @@ final class Protokoll implements SessionListener, SftpEventListener {
     static final AttributeRepository.AttributeKey<String> SCHLUESSELTYP = new AttributeRepository.AttributeKey<>();
     /** Benutzername eines Schlüssel-Versuchs; MINA setzt {@code getUsername()} erst nach erfolgreicher Anmeldung. */
     static final AttributeRepository.AttributeKey<String> BENUTZER = new AttributeRepository.AttributeKey<>();
+    static final AttributeRepository.AttributeKey<Boolean> ANMELDE_GESPERRT =
+            new AttributeRepository.AttributeKey<>();
 
     private final JsonLog log;
 
@@ -61,9 +63,11 @@ final class Protokoll implements SessionListener, SftpEventListener {
 
     @Override
     public void sessionClosed(Session session) {
-        if (!session.isAuthenticated()) {
+        if (!session.isAuthenticated() && session.getAttribute(BENUTZER) != null) {
+            boolean gesperrt = Boolean.TRUE.equals(session.getAttribute(ANMELDE_GESPERRT));
             log.ereignis("anmeldung", "benutzer", session.getAttribute(BENUTZER), "adresse", adresse(session),
-                    "ergebnis", "abgelehnt");
+                    "ergebnis", gesperrt ? "gesperrt" : "abgelehnt",
+                    "grund", gesperrt ? "anmeldesperre" : null);
         }
     }
 
