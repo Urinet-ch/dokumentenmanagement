@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Die Rechtematrix der Domain stimmt Zelle für Zelle mit den Tabellen der Specs überein: Spec 01, Req 2.6 (A1–A14,
- * A24), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29) und Spec 11,
- * design.md (A32–A34). Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
+ * A24, A30–A37), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23) und Spec 09, Req 15.1 (A25–A29).
+ * Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
@@ -36,7 +36,6 @@ class RechtematrixSpecTest {
     /** Spec 09, Requirement 15.1: A25 bis A29 (Stapel, Quellen, Begründungen von Lücken; Aufgabe 27.2). */
     private static final Path PRODUKTIVIMPORT_REQUIREMENTS =
             Path.of("../.kiro/specs/09-produktivimport/requirements.md");
-    private static final Path STEUER_DESIGN = Path.of("../.kiro/specs/11-steuerunterlagen/design.md");
     private static final Path MASCHINENLESBARE_MATRIX = Path.of("src/test/resources/rechtematrix.json");
     private static final Pattern ZEILE = Pattern.compile("^\\| (A\\d+) \\|.*");
     private static final Pattern TRENNZEILE = Pattern.compile("^\\|( --- \\|)+$");
@@ -50,8 +49,7 @@ class RechtematrixSpecTest {
         Map<Aktion, Map<Rolle, Ergebnis>> wissen = lesen(Files.readAllLines(WISSEN_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> verwaltung = lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> produktivimport = lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS));
-        Map<Aktion, Map<Rolle, Ergebnis>> steuer = steueraktionen(Files.readString(STEUER_DESIGN));
-        List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport, steuer);
+        List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport);
         for (int i = 0; i < quellen.size(); i++) {
             for (int j = i + 1; j < quellen.size(); j++) {
                 assertThat(quellen.get(i).keySet()).doesNotContainAnyElementsOf(quellen.get(j).keySet());
@@ -62,7 +60,6 @@ class RechtematrixSpecTest {
         spec.putAll(wissen);
         spec.putAll(verwaltung);
         spec.putAll(produktivimport);
-        spec.putAll(steuer);
 
         assertThat(spec.keySet()).containsExactlyInAnyOrder(Aktion.values());
         spec.forEach((aktion, zeile) -> zeile.forEach((rolle, ergebnis) ->
@@ -79,7 +76,6 @@ class RechtematrixSpecTest {
         spec.putAll(lesen(Files.readAllLines(WISSEN_REQUIREMENTS)));
         spec.putAll(lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS)));
         spec.putAll(lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS)));
-        spec.putAll(steueraktionen(Files.readString(STEUER_DESIGN)));
 
         Map<Aktion, JsonNode> dateizeilen = new java.util.LinkedHashMap<>();
         json.path("aktionen").forEach(zeile -> {
@@ -171,21 +167,6 @@ class RechtematrixSpecTest {
         return matrix;
     }
 
-    private static Map<Aktion, Map<Rolle, Ergebnis>> steueraktionen(String design) {
-        assertThat(design).contains("Bis zum Entscheid sind A30–A37 ausschliesslich für `inhaber` vorgesehen.");
-        Map<Rolle, Ergebnis> inhaberOnly = Map.of(
-                Rolle.INHABER, Ergebnis.ERLAUBT,
-                Rolle.MITARBEITER, Ergebnis.VERBOTEN,
-                Rolle.TREUHAENDER, Ergebnis.VERBOTEN,
-                Rolle.GESCHAEFTSSTELLE, Ergebnis.VERBOTEN);
-        Map<Aktion, Map<Rolle, Ergebnis>> steuer = new java.util.LinkedHashMap<>();
-        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33, Aktion.A34)) {
-            assertThat(design).contains("| " + aktion.name() + " | " + aktion.bezeichnung() + " |");
-            steuer.put(aktion, inhaberOnly);
-        }
-        return steuer;
-    }
-
     private static List<String> zellen(String zeile) {
         String innen = zeile.strip().substring(1, zeile.strip().length() - 1);
         return Arrays.stream(innen.split("\\|")).map(String::strip).toList();
@@ -203,9 +184,6 @@ class RechtematrixSpecTest {
         }
         if (aktion.compareTo(Aktion.A25) >= 0 && aktion.compareTo(Aktion.A29) <= 0) {
             return "Spec 09, Req 15.1";
-        }
-        if (aktion == Aktion.A32 || aktion == Aktion.A33 || aktion == Aktion.A34) {
-            return "Spec 11, design.md A30–A37";
         }
         return "Spec 01, Req 2.6";
     }
