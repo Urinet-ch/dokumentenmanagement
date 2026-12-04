@@ -123,10 +123,10 @@ mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/me
 main_source="$temp/origin-main"
 archive_source="$temp/pr-897"
 mkdir -p "$main_source" "$archive_source"
-git -C "$repo_root" archive --format=tar "$main_ref" backend deploy/probe/compose.yml \
+git -C "$repo_root" archive --format=tar "$main_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
   deploy/infomaniak/sftp \
   tools/drive_import tools/wissen_paket | tar -xf - -C "$main_source"
-git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml \
+git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
   deploy/infomaniak/sftp tools/drive_import tools/wissen_paket \
   | tar -xf - -C "$archive_source"
 main_compose_file="$main_source/deploy/probe/compose.yml"
@@ -209,12 +209,30 @@ if ! awk -F '\t' '
   printf 'Restore-Index ist unvollständig oder ungültig.\n' >&2
   exit 3
 fi
-while IFS=$'\t' read -r art _ _ hash; do
+manifest_hash=
+while IFS=$'\t' read -r art mandant position hash; do
   [[ -s $fixture_root/sammlung/$hash ]] || {
     printf 'Restore-Artefakt fehlt: %s\n' "$art" >&2
     exit 3
   }
+  if [[ $art == schluessel ]]; then
+    if [[ -n $manifest_hash || $mandant != - || $position != - ]]; then
+      printf 'Restore-Index enthält einen ungültigen oder mehrfachen Manifest-Schlüssel.\n' >&2
+      exit 3
+    fi
+    manifest_hash=$hash
+  fi
 done < "$fixture_root/sammlung/index"
+[[ -n $manifest_hash ]] || {
+  printf 'Manifest-Schlüssel fehlt im Restore-Index.\n' >&2
+  exit 3
+}
+openssl pkey -in "$fixture_root/sammlung/$manifest_hash" -pubout \
+  -out "$fixture_root/manifest-probe.pub.pem" || {
+  printf 'Öffentlicher Schlüssel der synthetischen Sammlung konnte nicht erzeugt werden.\n' >&2
+  exit 3
+}
+chmod 444 "$fixture_root/manifest-probe.pub.pem"
 
 preflight_project_resources() {
   local project=$1 volume network_id bridge
