@@ -2,8 +2,8 @@
 
 ## Status und Arbeitsweise
 
-Diese Aufgaben sind ein Vorschlag; der Merge gibt das Zielbild von Spec 11 und ADR-022 frei,
-die Umsetzung bleibt bis zur Freigabe der Entscheid-Nachträge in Welle 32 gesperrt. Der Auftrag
+Diese Aufgaben sind ein Vorschlag. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
+32.2 ab. Die Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt. Der Auftrag
 vom 03.12.2026 umfasst ausschliesslich
 Bestandsaufnahme und Spec, keine Code-, Datenbank-, Seed-, UI-, Infrastruktur- oder
 Workflow-Änderung.
@@ -20,7 +20,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 32 — Entscheide und Freigabe
 
-- [ ] 32.1 Offene Produktentscheide OD-1 bis OD-7 und OD-9 bis OD-12 klären [Fabian]
+- [x] 32.1 Produktentscheide OD-1 bis OD-7 und OD-9 bis OD-12 festhalten [Fabian]
+  - Entschieden von Fabian am 04.12.2026 (Chat).
   - Die Fragen und Empfehlungen stehen in der [Entscheidvorlage](entscheidvorlage.md).
   - Privater Mandant, Kantons-/Formularbezug, Startkategorien, Teilbeträge, Treuhänderfreigabe je
     Jahr einschliesslich Dokumenten und Jahresexport, Steuerjahr/MWST-Perioden, alle
@@ -31,14 +32,15 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 1.2, 1.4–1.6, 2.6, 3.4, 3.10–3.11, 5.5, 6.4, 7.5, 8.3, 8.5–8.6, 9.3, 12.3_
 
 - [ ] 32.2 Aufbewahrung und Löschung fachlich prüfen [Fabian]
-  - OD-8 mit einer Fachperson prüfen; Umgang mit Markierungshistorie, CSV/XLSX, Mappe und Sicherungen in
-    Spec 08 nachführen, falls dafür ein Entscheid vorliegt.
+  - OD-8 mit einer Fachperson gemeinsam für Markierungshistorie, CSV/XLSX, Mappe und Sicherungen
+    prüfen und das Ergebnis in Spec 08 nachführen. Bis dahin keine physische Löschung.
   - _Anforderungen: 11.1–11.3_
 
 - [ ] 32.3 Entscheid-Nachträge freigeben [Fabian]
-  - Die Nachträge aus 32.1 und 32.2 sowie erforderliche Folgeänderungen an Specs und ADR-022
-    per Merge freigeben; das Zielbild ist bereits durch den Merge von Spec 11 freigegeben.
-    Die Spezifikation bleibt ausdrücklich keine Steuerberatung oder Rechtsauskunft.
+  - Dieser PR trägt 32.1 nach. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
+    32.2 ab. Das Ergebnis von 32.2 und nötige Nachträge an Spec 08 und ADR-022 freigeben;
+    die Folgeänderungen 33.5–33.7 wurden bereits durch den Merge von #902 freigegeben. Die
+    Spezifikation bleibt ausdrücklich keine Steuerberatung oder Rechtsauskunft.
   - _Anforderungen: 1.1–1.4, 12.1–12.3_
   - _Abhängig von: 32.1, 32.2_
 
@@ -46,33 +48,60 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 - [ ] 33.1 Steuerkategorien in die Konfigurationsmechanik integrieren [Backend] [Frontend]
   - Spec 05 versioniertes Abbild, JSON-Schema, Validierung, Mandantenkonfiguration,
-    Konfigurationshistorie und Pflege in der App erweitern; Kategorienamen und gegebenenfalls
-    Formularabbildung nur aus dem jeweiligen Mandantenstand lesen.
+    Konfigurationshistorie und Pflege in der App erweitern; den bearbeitbaren Startkatalog und
+    Mindest-Vertraulichkeit je Kategorie umsetzen, private Kategorien im Firmenmandanten sperren,
+    keine Formular- oder Ziffernzuordnung anbieten und den eigenen Steuer-Funktionsschalter nur
+    mit mindestens einer freigegebenen aktiven Kategorie aktivieren.
   - _Anforderungen: 1.1–1.6, 9.1_
   - _Abhängig von: 32.3_
 
 - [ ] 33.2 Markierungen, Append-only-Historie und REST-Vertrag [Backend]
   - Mandantenschema, aktuelle Markierungsversion, Statuswechsel, Betragspräzision,
+    Pflichtbegründungen für manuelle Beträge, Teilbeträge und Korrekturen, Jahreszuordnung,
     Optimistic Locking, Fehlerantworten und Audit implementieren; keine Änderungen an bestehenden
     Changesets.
   - Nachträgliches manuelles Markieren archivierter Dokumente und gemeinsame Statusmenge
     umsetzen; Status bei manuellem Anlegen und eine allfällige Rücksetzung bei Änderung einer
-    bestätigten Markierung nach 3.8 festlegen.
+    bestätigten Markierung nach 3.8 festlegen. Privat gilt das Kalenderjahr, für Firmen das
+    Geschäftsjahr; keine unterjährigen MWST-Perioden.
   - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
 - [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
   - Bestehende Rechtematrix aus Spec 01 und Vertraulichkeit vor Listen, Summen, Quellen,
-    Exporten und Downloads anwenden; Jahresfreigabe nur gemäss Entscheid 32.1.
+    Exporten und Downloads anwenden; widerrufbare Jahresfreigabe für A32–A35 des Treuhänders,
+    ohne Schreibrechte, nur mit nötigen Dokument- und Chatrechten. `mitarbeiter` und
+    `geschaeftsstelle` erhalten keine Steuerrechte.
   - _Anforderungen: 8.1–8.6, 9.1–9.3_
-  - _Abhängig von: 33.2_
+  - _Abhängig von: 33.2, 33.5, 33.6_
+
+- [x] 33.5 Jahresfreigabe für Dokumentzugriff im Privatmandanten in Spec 01 nachführen [Fabian]
+  - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
+  - Die Dokumentrechte im Privatmandanten so ergänzen, dass der Treuhänder Dokumente nur für
+    ausdrücklich freigegebene, nicht widerrufene Jahre lesen kann; Rechte in Spec 01 ändern,
+    nicht in dieser Aufgabe vorwegnehmen.
+  - Bezug in Spec 11: 8.1, 8.3, 8.5, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
+
+- [x] 33.6 Jahresfreigabe für Jahresexport im Privatmandanten in Spec 02 nachführen [Fabian]
+  - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
+  - Den Jahresexport im Privatmandanten an die ausdrücklich freigegebene, nicht widerrufene
+    Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
+  - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
 
 - [ ] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
-    Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen; KI-Nachlauf
-    nur falls und soweit OD-9 dies erlaubt.
+    Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen; KI-Nachlauf nur
+    für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026,
+    gestartet durch A30/A6, mit Verbrauch und Budget nach Spec 01.
   - _Anforderungen: 2.1–2.6, 3.2–3.4_
   - _Abhängig von: 33.1, 33.2_
+
+- [x] 33.7 Steuerinhalte in Chat und Wissensbasis in Spec 02/04 nachführen [Fabian]
+  - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
+  - Folgeänderungen zu OD-11 an Spec 02/04 nachführen und freigeben: Steuerfragen, Antworten,
+    Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern
+    oder als Wissensbasis-Vorschlag zulassen.
+  - Bezug in Spec 11: 7.5; Umsetzung und Nachweise bleiben in 34.4 und 35.1 offen
 
 ## Welle 34 — Übersicht, Export und Chat
 
@@ -83,32 +112,35 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Abhängig von: 33.2, 33.3_
 
 - [ ] 34.2 CSV- und XLSX-Export [Backend] [QA]
-  - Export mit identischem Sicht- und Summenvertrag zur Übersicht, Schutz gegen
-    Tabellenformeln und Protokolleintrag; Ablage, Ablauf, Löschung und Benachrichtigung
-    nach OD-7/OD-8.
+  - Export mit identischem Sicht- und Summenvertrag zur Übersicht, direkt streamen, Schutz gegen
+    Tabellenformeln und Protokolleintrag; Löschung und Aufbewahrung bleiben bis 32.2 offen.
   - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
 - [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
   - Auftrag, Inhaltsverzeichnis, stabile Reihenfolge, archivierte PDF/A-Dateien,
-    Mandantenschutz, Statusabfrage, Downloadberechtigung und beschlossene Dokument-/Seiten-/
-    Bytegrenzen; keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
+    Mandantenschutz, Statusabfrage, Downloadberechtigung, 24-Stunden-Download, Benachrichtigung
+    nur mit Link und Export-ID sowie die Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je
+    Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe. Nach 24 Stunden Download sperren,
+    keine gesonderte Sicherung der Mappe; bis 32.2 keine physische Löschung.
+    Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
   - _Anforderungen: 6.1–6.5_
-  - _Abhängig von: 32.1, 33.2, 33.3_
+  - _Abhängig von: 32.3, 33.2, 33.3_
 
 - [ ] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
   - Festes Werkzeug mit gebundenen SQL-Abfragen, Quellenlinks, Berechtigungsprüfung,
-    Injection-Schutz, Schutz der Chat-Ablagen nach OD-11 und explizitem Leer-Ergebnis;
-    keine freie Text-zu-SQL-Umsetzung.
+    Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
+    Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
+    Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
+  - [offen: Erkennung des Durchgangs mit Steuerwerkzeug ohne persistierte Nachricht; siehe Spec 04, 38.1.]
   - _Anforderungen: 7.1–7.5_
-  - _Abhängig von: 33.3, 34.1_
+  - _Abhängig von: 33.3, 33.7, 34.1_
 
 ## Welle 35 — Integration, Dokumentation und Gate
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
-    Dokument, eine widerrufene Jahresfreigabe (sofern beschlossen) und unzulässige
-    Summen/Downloads prüfen.
+    Dokument, erteilte und widerrufene Jahresfreigaben sowie unzulässige Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_
   - _Abhängig von: 34.2, 34.3, 34.4_
 

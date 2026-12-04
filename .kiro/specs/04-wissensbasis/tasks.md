@@ -329,6 +329,13 @@ Anlass: Ein Ingest eines 17-seitigen, tabellenreichen PDF (internes Konzeptpapie
   - _Anforderungen: 22.2, 22.5, 22.10_
   - _Abhängig von: 25.5_
 
+## Welle 38 — Folgeänderungen aus Spec 11 (OD-11)
+- [ ] 38.1 Steuerinteraktionen vom Analyse-Vorschlag ausschliessen [Backend] [Frontend] [QA]
+  - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11)
+  - Aufrufe eines Steuerwerkzeugs in der Prüfung von `POST /wissensentwuerfe/analyse` ausschliessen und die Aktion «Als Analyse vorschlagen» für solche Gespräche ausblenden; nachweisen, dass kein Wissensentwurf daraus entsteht. [offen: Erkennung des Durchgangs ohne persistierte Nachricht.]
+  - _Anforderungen: 12.4, 16.6_
+  - _Abhängig von: Spec 11 32.3_
+
 ## Optionen
 Optionale Aufgaben führen die Nummern von Spec 02 (`O.1`–`O.3`) fort. O.5 ist seit dem 18.11.2026 in den Plan übernommen (15.6 bis 15.8).
 
