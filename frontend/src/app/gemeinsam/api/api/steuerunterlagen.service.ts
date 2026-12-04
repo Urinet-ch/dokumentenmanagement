@@ -790,8 +790,8 @@ export class SteuerunterlagenService extends BaseService {
     /**
      * Steuerunterlagen als CSV exportieren
      * @endpoint get /api/v1/steuerjahre/{jahr}/export/csv
-     * @param jahr
-     * @param kategorie
+     * @param jahr 
+     * @param kategorie 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
@@ -862,8 +862,8 @@ export class SteuerunterlagenService extends BaseService {
     /**
      * Steuerunterlagen als XLSX exportieren
      * @endpoint get /api/v1/steuerjahre/{jahr}/export/xlsx
-     * @param jahr
-     * @param kategorie
+     * @param jahr 
+     * @param kategorie 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
