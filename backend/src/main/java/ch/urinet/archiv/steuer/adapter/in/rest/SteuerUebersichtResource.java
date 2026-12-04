@@ -75,7 +75,7 @@ public class SteuerUebersichtResource {
     @GET
     @Path("/{jahr}")
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(Aktion.A32)
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung")
     @APIResponse(responseCode = "200", description = "Bestätigte Steuerwerte und Summen")
