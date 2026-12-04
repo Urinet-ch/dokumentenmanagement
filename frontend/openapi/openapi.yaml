@@ -117,6 +117,8 @@ components:
       - A27
       - A28
       - A29
+      - A32
+      - A33
     Ansicht:
       type: object
       properties:
@@ -9734,9 +9736,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/export/xlsx:
     get:
       summary: Steuerunterlagen als XLSX exportieren
@@ -9765,9 +9764,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

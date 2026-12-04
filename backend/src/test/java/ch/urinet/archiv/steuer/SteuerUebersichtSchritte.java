@@ -8,7 +8,7 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerSichtfilterPlatzhalter;
+import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;

@@ -3,8 +3,8 @@ package ch.urinet.archiv.steuer;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
 import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
-import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
@@ -39,9 +39,9 @@ public class SteuerExportAuditSchritte {
     @Inject MandantProvisionierung provisionierung;
     @Inject Instance<AgroalDataSource> datenbank;
     @Inject SteuerkategorienAbfrage kategorien;
-    @Inject SteuerUebersicht abfrage;
+    @Inject JdbcSteuerUebersicht abfrage;
     private SteuerkategorienAbfrage kategorienOriginal;
-    private SteuerUebersicht abfrageOriginal;
+    private JdbcSteuerUebersicht abfrageOriginal;
     private LogMitschnitt logs;
     private int jahr;
     private Instant start;
@@ -66,14 +66,14 @@ public class SteuerExportAuditSchritte {
                 return true;
             }
         }, SteuerkategorienAbfrage.class);
-        QuarkusMock.installMockForType(new SteuerUebersicht(null, null, null, null) {
+        QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
             @Override
             public List<Zeile> laden(int steuerjahr) {
                 return List.of(new Zeile(UUID.randomUUID(), UUID.randomUUID(), 1,
                         LocalDate.of(2026, 1, 1), PARTNER, "CODE", "Test", new BigDecimal(BETRAG), "CHF",
                         new BigDecimal(BETRAG), new BigDecimal(BETRAG), true, "Teilposition"));
             }
-        }, SteuerUebersicht.class);
+        }, JdbcSteuerUebersicht.class);
         logs = LogMitschnitt.starten();
     }
 
@@ -137,7 +137,7 @@ public class SteuerExportAuditSchritte {
             QuarkusMock.installMockForType(kategorienOriginal, SteuerkategorienAbfrage.class);
         }
         if (abfrageOriginal != null) {
-            QuarkusMock.installMockForType(abfrageOriginal, SteuerUebersicht.class);
+            QuarkusMock.installMockForType(abfrageOriginal, JdbcSteuerUebersicht.class);
         }
     }
 }
