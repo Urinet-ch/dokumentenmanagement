@@ -6,10 +6,14 @@ import ch.urinet.archiv.konfiguration.domain.SteuerKategorieStatus;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
 
 import java.util.Optional;
 
+@Alternative
+@Priority(1)
 @ApplicationScoped
 public class SteuerkategorienAbfrageKonfiguration implements SteuerkategorienAbfrage {
 
