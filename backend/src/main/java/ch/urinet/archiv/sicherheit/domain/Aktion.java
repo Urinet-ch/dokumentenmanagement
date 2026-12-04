@@ -2,7 +2,7 @@ package ch.urinet.archiv.sicherheit.domain;
 
 /**
  * Zeilen der Rechtematrix (Req 2.6). Die Nummer entspricht der Spalte «Nr.» in requirements.md; Spec 04 ergänzt A15–A19,
- * Spec 06 A20–A23, Spec 02 A24, Spec 09 A25–A29 (Requirement 15.1) und Spec 11 A32–A33 (design.md).
+ * Spec 06 A20–A23, Spec 02 A24, Spec 09 A25–A29 (Requirement 15.1) und Spec 11 A32–A34 (design.md).
  */
 public enum Aktion {
     A1("Dokumente erfassen (Upload, Handy)"),
@@ -36,7 +36,8 @@ public enum Aktion {
     A28("Quellen pflegen (Status, Bemerkung, Konfiguration, Geheimnis, Lauf starten)"),
     A29("Lücken begründen und Begründung zurückziehen"),
     A32("Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3"),
-    A33("CSV/XLSX anfordern und herunterladen; zusätzlich A32");
+    A33("CSV/XLSX anfordern und herunterladen; zusätzlich A32"),
+    A34("Mappe anfordern, Status lesen und herunterladen; zusätzlich A32");
 
     private final String bezeichnung;
 

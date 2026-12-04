@@ -6,7 +6,8 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
+import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMappeVerwaltung;
@@ -52,8 +53,8 @@ public class SteuerMappeResource {
 
     @POST
     @Blocking
-    @AlleArchivRollen
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErfordertAktion(Aktion.A34)
+    @RolesAllowed("inhaber")
     @Operation(summary = "PDF-Steuermappe anfordern")
     @APIResponse(responseCode = "202", description = "Asynchroner Mappe-Auftrag eingereiht")
     public Response anfordern(@PathParam("jahr") int jahr) {
@@ -65,8 +66,8 @@ public class SteuerMappeResource {
     @GET
     @Path("/{id}")
     @Blocking
-    @AlleArchivRollen
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErfordertAktion(Aktion.A34)
+    @RolesAllowed("inhaber")
     @Operation(summary = "Status der PDF-Steuermappe abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")
@@ -80,8 +81,8 @@ public class SteuerMappeResource {
     @Path("/{id}/download")
     @Produces("application/pdf")
     @Blocking
-    @AlleArchivRollen
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErfordertAktion(Aktion.A34)
+    @RolesAllowed("inhaber")
     @Operation(summary = "PDF-Steuermappe herunterladen")
     @APIResponse(responseCode = "200", description = "PDF-Datei, nicht zwischenspeichern")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden, nicht sichtbar oder abgelaufen")

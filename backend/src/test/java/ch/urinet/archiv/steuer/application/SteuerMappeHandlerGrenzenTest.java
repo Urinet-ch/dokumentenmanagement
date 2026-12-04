@@ -8,7 +8,9 @@ import ch.urinet.archiv.steuer.domain.SteuerMappeStatus;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -47,6 +49,31 @@ class SteuerMappeHandlerGrenzenTest {
                     ? SteuerMappeGrenzen.MAX_EINGABEDATEI : 1L);
         }
         pruefen(belege, groessen, SteuerMappeGrenzen.Grund.EINGABEN);
+    }
+
+    @Test
+    void ausgabegrenzeBrichtDenAuftragKontrolliertAb(@TempDir Path temp) throws Exception {
+        UUID id = UUID.randomUUID();
+        Speicher speichern = new Speicher(mappe(id));
+        SteuerMappePdf pdf = (jahr, inhalt, dateien, ziel, scratch) -> {
+            throw new SteuerMappeGrenzen.Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE);
+        };
+        AblagePort ablage = (AblagePort) java.lang.reflect.Proxy.newProxyInstance(
+                AblagePort.class.getClassLoader(), new Class<?>[]{AblagePort.class},
+                (proxy, methode, argumente) -> {
+                    throw new AssertionError("Bei überschrittener Ausgabegrenze darf nichts abgelegt werden");
+                });
+        SteuerMappeHandler handler = new SteuerMappeHandler(speichern, jahr -> new SteuerMappeInhalt(List.of()), pdf,
+                ablage, (mandant, jahr, mappeId) -> {
+                    throw new AssertionError("Bei überschrittener Ausgabegrenze darf keine Meldung versandt werden");
+                }, temp, Optional.empty());
+        Auftrag auftrag = new Auftrag(1, new MandantCode("urinet"), SteuerMappeHandler.TYP,
+                new Nutzlast(Map.of(SteuerMappeHandler.MAPPE_ID, id)), 1);
+
+        handler.ausfuehren(auftrag);
+
+        assertThat(speichern.status).isEqualTo(SteuerMappeStatus.FEHLER);
+        assertThat(speichern.fehler).isEqualTo(SteuerMappeGrenzen.Grund.AUSGABE.meldung());
     }
 
     private static void pruefen(List<SteuerMappeInhalt.Beleg> belege, Map<String, Long> groessen,
@@ -107,6 +134,11 @@ class SteuerMappeHandlerGrenzenTest {
         @Override
         public Optional<SteuerMappe> laden(UUID id) {
             return Optional.of(mappe);
+        }
+
+        @Override
+        public boolean fortschritt(Auftrag auftrag, UUID id, int fortschritt, int anzahl) {
+            return true;
         }
 
         @Override

@@ -89,7 +89,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
-- [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
+- [x] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
   - Auftrag, Inhaltsverzeichnis, stabile Reihenfolge, archivierte PDF/A-Dateien,
     Mandantenschutz, Statusabfrage, Downloadberechtigung und beschlossene Dokument-/Seiten-/
     Bytegrenzen; keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.

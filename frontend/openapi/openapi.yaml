@@ -119,6 +119,7 @@ components:
       - A29
       - A32
       - A33
+      - A34
     Ansicht:
       type: object
       properties:
@@ -9786,9 +9787,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/mappen/{id}:
     get:
       summary: Status der PDF-Steuermappe abfragen
@@ -9821,9 +9819,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/mappen/{id}/download:
     get:
       summary: PDF-Steuermappe herunterladen
@@ -9855,9 +9850,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

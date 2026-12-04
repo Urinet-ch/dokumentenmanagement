@@ -33,6 +33,8 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -233,6 +235,17 @@ public class SteuerMappeSchritte {
         assertThat(download.statusCode()).isEqualTo(404);
     }
 
+    @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")
+    public void andereRollenVerboten() {
+        String pfad = "/api/v1/steuerjahre/" + STEUERJAHR + "/mappen";
+        for (String rolle : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
+            String token = Testanmeldung.token(rolle);
+            given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
+            given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
+            given().auth().oauth2(token).when().get(downloadPfad(mappeId, STEUERJAHR)).then().statusCode(403);
+        }
+    }
+
     @Wenn("die Grenze «{word}» überschritten wird")
     public void grenzeUeberschritten(String grenze) throws Exception {
         try {
@@ -266,6 +279,9 @@ public class SteuerMappeSchritte {
         Response status = status("inhaber-urinet", mappeId, jahr);
         assertThat(status.statusCode()).isEqualTo(200);
         assertThat(status.jsonPath().getString("status")).isEqualTo("FERTIG");
+        Instant fertig = Instant.parse(status.jsonPath().getString("fertig"));
+        Instant gueltigBis = Instant.parse(status.jsonPath().getString("gueltigBis"));
+        assertThat(Duration.between(fertig, gueltigBis)).isEqualTo(Duration.ofHours(24));
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get(downloadPfad(mappeId, jahr));
     }

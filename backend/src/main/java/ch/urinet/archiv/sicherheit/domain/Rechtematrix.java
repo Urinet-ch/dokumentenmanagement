@@ -58,6 +58,7 @@ public final class Rechtematrix {
         // Spec 11, design.md: Bis OD-5 entschieden ist, bleiben Steueraktionen dem Inhaber vorbehalten.
         zeile(Aktion.A32, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         zeile(Aktion.A33, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
+        zeile(Aktion.A34, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         if (ZEILEN.size() != Aktion.values().length) {
             throw new IllegalStateException("Rechtematrix unvollständig");
         }

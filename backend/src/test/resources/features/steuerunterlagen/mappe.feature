@@ -3,8 +3,9 @@
 Funktionalität: Asynchrone PDF-Mappe
   Die Mappe enthält nur archivierte PDF/A-Dateien, wird im Hintergrund erstellt und bleibt
   mandantengebunden sowie zeitlich begrenzt abrufbar.
+  @teilnachweis-5.5 belegt die Mappe; die Behandlung aller Steuer-Artefakte nach OD-8 bleibt offen.
 
-  @req-6.1 @req-6.2 @req-6.3
+  @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3
   Szenario: Sortierte Mappe mit Inhaltsverzeichnis und Mail ohne Dokumentinhalte
     Angenommen folgende synthetische Belege sind vorhanden:
       | dokument      | datum      | code | kategorie                  | betrag | markierungsstatus | dokumentstatus |
@@ -26,11 +27,16 @@ Funktionalität: Asynchrone PDF-Mappe
     Wenn der Inhaber des Mandanten «vhf-gsk» die Mappe abfragt
     Dann wird die Mappe mit 404 verborgen
 
-  @req-6.5
+  @teilnachweis-5.5 @req-6.5
   Szenario: Download nach 24 Stunden ist gesperrt
     Angenommen eine fertige PDF-Mappe für 2026 existiert
     Und die Abruffrist der Mappe ist abgelaufen
     Dann ist der Status «ABGELAUFEN» und der Download mit 404 gesperrt
+
+  @teilnachweis-5.5 @req-6.5
+  Szenario: Andere Rollen dürfen weder Mappe anfordern noch Status oder Download abrufen
+    Angenommen eine fertige PDF-Mappe für 2026 existiert
+    Dann sind Anforderung, Status und Download für die anderen Rollen verboten
 
   @req-6.4
   Szenariogrundriss: Jede Betriebsgrenze bricht kontrolliert ab

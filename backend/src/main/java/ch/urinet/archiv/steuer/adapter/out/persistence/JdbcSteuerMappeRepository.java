@@ -63,8 +63,9 @@ public class JdbcSteuerMappeRepository implements SteuerMappeRepository {
         }
         return aendern("update " + schema() + ".steuer_mappe set status = 'FERTIG', "
                         + "fortschritt_dokumente = ?, anzahl_dokumente = ?, seiten = ?, s3_schluessel = ?, s3_version = ?, "
-                        + "sha256 = ?, groesse = ?, fertig = clock_timestamp(), "
-                        + "gueltig_bis = clock_timestamp() + interval '24 hours' "
+                        + "sha256 = ?, groesse = ?, fertig = zeitpunkt.zeit, "
+                        + "gueltig_bis = zeitpunkt.zeit + interval '24 hours' "
+                        + "from (select clock_timestamp() as zeit) zeitpunkt "
                         + "where id = ? and status = 'OFFEN'",
                 dokumente, dokumente, seiten, datei.schluessel(), datei.versionId(), datei.sha256(),
                 datei.groesse(), id) == 1;

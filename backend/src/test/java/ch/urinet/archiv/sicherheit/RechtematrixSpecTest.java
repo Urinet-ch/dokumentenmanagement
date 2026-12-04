@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Die Rechtematrix der Domain stimmt Zelle für Zelle mit den Tabellen der Specs überein: Spec 01, Req 2.6 (A1–A14,
  * A24), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29) und Spec 11,
- * design.md (A32–A33). Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
+ * design.md (A32–A34). Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
@@ -179,7 +179,7 @@ class RechtematrixSpecTest {
                 Rolle.TREUHAENDER, Ergebnis.VERBOTEN,
                 Rolle.GESCHAEFTSSTELLE, Ergebnis.VERBOTEN);
         Map<Aktion, Map<Rolle, Ergebnis>> steuer = new java.util.LinkedHashMap<>();
-        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33)) {
+        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33, Aktion.A34)) {
             assertThat(design).contains("| " + aktion.name() + " | " + aktion.bezeichnung() + " |");
             steuer.put(aktion, inhaberOnly);
         }
@@ -204,7 +204,7 @@ class RechtematrixSpecTest {
         if (aktion.compareTo(Aktion.A25) >= 0 && aktion.compareTo(Aktion.A29) <= 0) {
             return "Spec 09, Req 15.1";
         }
-        if (aktion == Aktion.A32 || aktion == Aktion.A33) {
+        if (aktion == Aktion.A32 || aktion == Aktion.A33 || aktion == Aktion.A34) {
             return "Spec 11, design.md A30–A37";
         }
         return "Spec 01, Req 2.6";
