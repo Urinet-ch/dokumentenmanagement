@@ -5,6 +5,7 @@ import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -25,6 +26,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** S3-Ziel für eine Wiederherstellung; lädt zuerst ungesperrt und setzt die geprüfte Sperre danach. */
 @ApplicationScoped
@@ -137,15 +139,17 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
         zustand.remove();
         String bucket = mandant.bucket(einstellungen.bucketPraefix());
         try {
-            s3.headBucket(b -> b.bucket(bucket));
-            if (s3.getBucketVersioning(b -> b.bucket(bucket)).status() != BucketVersioningStatus.ENABLED) {
+            s3Aufruf(() -> s3.headBucket(b -> b.bucket(bucket)));
+            if (s3Aufruf(() -> s3.getBucketVersioning(b -> b.bucket(bucket))).status()
+                    != BucketVersioningStatus.ENABLED) {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
-            var konfiguration = s3.getObjectLockConfiguration(b -> b.bucket(bucket)).objectLockConfiguration();
+            var konfiguration = s3Aufruf(() -> s3.getObjectLockConfiguration(b -> b.bucket(bucket)))
+                    .objectLockConfiguration();
             if (konfiguration == null || konfiguration.objectLockEnabled() != ObjectLockEnabled.ENABLED) {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
-            var objekte = s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(1));
+            var objekte = s3Aufruf(() -> s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(1)));
             boolean leer = objekte.versions().isEmpty() && objekte.deleteMarkers().isEmpty();
             if (leer) {
                 if (!Boolean.FALSE.equals(objekte.isTruncated())) {
@@ -159,6 +163,17 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
         } catch (S3Exception e) {
             if (bucketFehlt(e) || objectLockFehlt(e)) {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
+            }
+            throw e;
+        }
+    }
+
+    private static <T> T s3Aufruf(Supplier<T> aufruf) {
+        try {
+            return aufruf.get();
+        } catch (S3Exception e) {
+            if (e.statusCode() == 403 || "AccessDenied".equals(fehlercode(e))) {
+                throw new WiederherstellungsZielKeinZugriff(e);
             }
             throw e;
         }

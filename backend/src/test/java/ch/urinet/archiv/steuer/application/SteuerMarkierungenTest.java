@@ -197,6 +197,22 @@ class SteuerMarkierungenTest {
     }
 
     @Test
+    @Tag("req-3.7")
+    void gemeinsameAenderungPrueftDokumentbetragErneut() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2026), "inhaber");
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null,
+                new BigDecimal("12.35"), "CHF");
+
+        assertThatThrownBy(() -> daten.service.gemeinsamAendern(DOKUMENT,
+                List.of(new SteuerMarkierungen.VersionierteMarkierung(markierung.id(), markierung.version())),
+                2025, null, "Jahreskorrektur", "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(daten.repository.history).containsExactly(markierung);
+    }
+
+    @Test
     void mehrfachkorrekturVerlangtNeueBegruendungUndAblehnenBrauchtKeineAktiveKategorie() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
         SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.manuell("P_A", 2026), "inhaber");

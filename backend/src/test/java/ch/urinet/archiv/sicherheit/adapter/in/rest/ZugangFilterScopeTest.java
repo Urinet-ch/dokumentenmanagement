@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.application.Verweigerung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.steuer.adapter.in.rest.SteuerExportResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
@@ -206,6 +207,25 @@ class ZugangFilterScopeTest {
                     .pruefen(ressource(methode), anfrage(dokumentId)))
                     .isInstanceOfSatisfying(Verweigerung.class,
                             v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        }
+    }
+
+    @Test
+    void steuerexportVerlangtA33UndA32() {
+        UUID dokumentId = UUID.randomUUID();
+        for (String name : List.of("csv", "xlsx")) {
+            Method methode = java.util.Arrays.stream(SteuerExportResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            for (Aktion fehlend : List.of(Aktion.A33, Aktion.A32)) {
+                assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), dokumentId)
+                        .pruefen(ressource(methode), anfrage()))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class, v ->
+                                assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, dokumentId).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).containsExactly(Aktion.A33, Aktion.A32);
         }
     }
 

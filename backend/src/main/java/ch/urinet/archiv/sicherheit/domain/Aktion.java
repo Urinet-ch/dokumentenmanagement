@@ -37,7 +37,7 @@ public enum Aktion {
     A29("Lücken begründen und Begründung zurückziehen"),
     A30("Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen"),
     A31("Steuermarkierungen bestätigen oder ablehnen"),
-    A32("Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3"),
+    A32("Steuerübersicht und Summen lesen"),
     A33("Steuer-Tabellenexport anfordern und herunterladen"),
     A34("Steuermappe anfordern, Status lesen und herunterladen"),
     A35("Steuerwerkzeug im Chat nutzen"),
