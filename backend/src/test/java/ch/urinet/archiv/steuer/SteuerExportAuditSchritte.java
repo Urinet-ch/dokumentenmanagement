@@ -106,7 +106,7 @@ public class SteuerExportAuditSchritte {
         assertThat(logs.volltext()).doesNotContain(PARTNER, BETRAG);
     }
 
-    @After
+    @After("@spec-11 and @req-5.4")
     public void aufraeumen() {
         if (logs != null) {
             logs.close();
