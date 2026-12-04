@@ -142,8 +142,8 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
     belegt. Nachtrag 25.11.2026: Die vier Rating-/Auswertungs-Features führen zusätzlich `@req-15.11` als Zuordnung der
     Kriterienabdeckung.
 
-## Welle 11 — Folgeänderungen aus Spec 11 (OD-5, OD-11)
-- [ ] 11.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
+## Welle 37 — Folgeänderungen aus Spec 11 (OD-5, OD-11)
+- [ ] 37.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5 bzw. OD-11)
   - Jahresfreigabe des Treuhänders im Privatmandanten beim Jahresexport und bei Status/Download prüfen; Steuerwerkzeug-Durchgänge nicht im Gesprächsverlauf persistieren und nicht in Bewertungsexport oder Wissensbasis-Vorschlag übernehmen; Datenschutzhinweis zu Bewertungen entsprechend präzisieren
   - `[offen]` zur separaten Speicherung einer Bewertung einer nicht persistierten Steuerantwort vor Umsetzung klären

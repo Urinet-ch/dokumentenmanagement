@@ -39,8 +39,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
 - [ ] 32.3 Entscheid-Nachträge freigeben [Fabian]
   - Dieser PR trägt 32.1 nach. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach
     32.2 ab. Das Ergebnis von 32.2 und nötige Nachträge an Spec 08 und ADR-022 freigeben;
-    die Folgeänderungen 33.5–33.7 werden danach separat freigegeben. Die Spezifikation bleibt
-    ausdrücklich keine Steuerberatung oder Rechtsauskunft.
+    die Folgeänderungen 33.5–33.7 wurden bereits durch den Merge von #902 freigegeben. Die
+    Spezifikation bleibt ausdrücklich keine Steuerberatung oder Rechtsauskunft.
   - _Anforderungen: 1.1–1.4, 12.1–12.3_
   - _Abhängig von: 32.1, 32.2_
 
@@ -75,18 +75,18 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 8.1–8.6, 9.1–9.3_
   - _Abhängig von: 33.2, 33.5, 33.6_
 
-- [ ] 33.5 Jahresfreigabe für Dokumentzugriff im Privatmandanten in Spec 01 nachführen [Fabian]
+- [x] 33.5 Jahresfreigabe für Dokumentzugriff im Privatmandanten in Spec 01 nachführen [Fabian]
+  - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
   - Die Dokumentrechte im Privatmandanten so ergänzen, dass der Treuhänder Dokumente nur für
     ausdrücklich freigegebene, nicht widerrufene Jahre lesen kann; Rechte in Spec 01 ändern,
     nicht in dieser Aufgabe vorwegnehmen.
-  - _Anforderungen: 8.1, 8.3, 8.5, 9.3_
-  - _Abhängig von: 32.3_
+  - Bezug in Spec 11: 8.1, 8.3, 8.5, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
 
-- [ ] 33.6 Jahresfreigabe für Jahresexport im Privatmandanten in Spec 02 nachführen [Fabian]
+- [x] 33.6 Jahresfreigabe für Jahresexport im Privatmandanten in Spec 02 nachführen [Fabian]
+  - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
   - Den Jahresexport im Privatmandanten an die ausdrücklich freigegebene, nicht widerrufene
     Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
-  - _Anforderungen: 8.3, 9.3_
-  - _Abhängig von: 32.3_
+  - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
 
 - [ ] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
@@ -96,12 +96,12 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 2.1–2.6, 3.2–3.4_
   - _Abhängig von: 33.1, 33.2_
 
-- [ ] 33.7 Steuerinhalte in Chat und Wissensbasis in Spec 02/04 nachführen [Fabian]
+- [x] 33.7 Steuerinhalte in Chat und Wissensbasis in Spec 02/04 nachführen [Fabian]
+  - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
   - Folgeänderungen zu OD-11 an Spec 02/04 nachführen und freigeben: Steuerfragen, Antworten,
     Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern
     oder als Wissensbasis-Vorschlag zulassen.
-  - _Anforderungen: 7.5_
-  - _Abhängig von: 32.3_
+  - Bezug in Spec 11: 7.5; Umsetzung und Nachweise bleiben in 34.4 und 35.1 offen
 
 ## Welle 34 — Übersicht, Export und Chat
 
@@ -132,6 +132,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
+  - [offen: Erkennung des Durchgangs mit Steuerwerkzeug ohne persistierte Nachricht; siehe Spec 04, 38.1.]
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 
