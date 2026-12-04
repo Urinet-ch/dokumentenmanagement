@@ -75,6 +75,16 @@ def dauer(wert):
     return any(positiv(zahl) for zahl in re.findall(r"(\d+(?:\.\d+)?)(?:ns|us|µs|ms|s|m|h)", text))
 
 
+def dauer_sekunden(wert):
+    text = str(wert)
+    if not dauer(text):
+        return Decimal(0)
+    faktoren = {"ns": "0.000000001", "us": "0.000001", "µs": "0.000001", "ms": "0.001",
+                "s": "1", "m": "60", "h": "3600"}
+    return sum(Decimal(zahl) * Decimal(faktoren[einheit])
+               for zahl, einheit in re.findall(r"(\d+(?:\.\d+)?)(ns|us|µs|ms|s|m|h)", text))
+
+
 def wert_ist_referenz(wert):
     if wert is None:
         return True
@@ -284,6 +294,15 @@ def pruefe_probe(compose):
         }
         secret_dateien = {pfad.name for pfad in secret_pfade if pfad.parent in (Path("."), Path("/run/secrets"))}
         image = str(dienst.get("image", ""))
+        jvm = (name in {"api", "restore-auth", "restore", "kc", "realm-import"}
+               or image == "archiv:current" or image.startswith("archiv:kc-"))
+        health = dienst.get("healthcheck") or {}
+        # Dieser restore-Check prüft nur den Index, nicht die Readiness der JVM.
+        index_check = name == "restore" and health.get("test") == ["CMD-SHELL", "test -r /run/restore/index"]
+        if jvm and health and not index_check:
+            if dauer_sekunden(health.get("start_period")) < 300:
+                melde("PROBE_JVM_START_PERIOD", f"{ort}.healthcheck.start_period",
+                      "JVM-Dienst mit Healthcheck benötigt mindestens 300 Sekunden Schonfrist.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)

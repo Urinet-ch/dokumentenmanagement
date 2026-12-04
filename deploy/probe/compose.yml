@@ -15,6 +15,9 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 256m
+    # Lokal meldete die API bei 0.1 CPU «started in» nach rund 208 s;
+    # bei der Restore-Probe dauerte der Start über 180 s. 600 s Schonfrist
+    # lassen mehr Zeit; das CPU-Budget nach 31.13 bleibt unverändert.
     cpus: 0.1
     init: true
     environment:
@@ -60,7 +63,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
-      start_period: 120s
+      start_period: 600s
 
   restore:
     image: archiv:current
@@ -378,7 +381,7 @@ services:
       interval: 15s
       timeout: 5s
       retries: 4
-      start_period: 180s
+      start_period: 600s
 
   restore-auth:
     image: archiv:current
