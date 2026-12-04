@@ -9,9 +9,11 @@ tragen, zum Beispiel einen Bankauszug mit Saldo und Zinsertrag.
 
 Grundlage sind Fabians Auftrag vom 03.12.2026 und seine Entscheide vom 04.12.2026. Die Entscheide
 OD-1 bis OD-7 und OD-9 bis OD-12 sind in 32.1 getroffen; OD-8 bleibt bis zur fachlichen Prüfung
-in 32.2 offen. Der Merge gibt die Nachträge aus 32.1 frei; 32.3 schliesst nach 32.2 ab. Die
-Umsetzung bleibt bis zum Abschluss von 32.3 gesperrt. Die Bestandsaufnahme und die Folgeänderungen
-an bestehenden Specs stehen in `design.md`.
+in 32.2 offen. Der Merge gibt die Nachträge aus 32.1 frei. Gemäss Entscheid Fabian vom 04.12.2026
+dürfen die Umsetzungsaufgaben der Wellen 33 bis 35 vor Abschluss von 32.2 gemergt werden; bis
+32.2 abgeschlossen ist, erfolgt keine physische Löschung (OD-8). 32.2 und 32.3 bleiben offen;
+32.3 schliesst nach 32.2 ab und betrifft nur noch die Regeln zu Aufbewahrung und Löschung. Die
+Bestandsaufnahme und die Folgeänderungen an bestehenden Specs stehen in `design.md`.
 
 Das Archiv liefert eine geordnete Arbeitsgrundlage mit Belegen und nachvollziehbaren Summen. Es
 erteilt keine Steuerberatung, berechnet keine Steuer und übermittelt nichts an eine Steuerverwaltung.

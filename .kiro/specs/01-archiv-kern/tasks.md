@@ -786,10 +786,10 @@ Optionale Aufgaben tragen die Nummern `O.<n>` über alle Specs (O.1–O.3 in Spe
   - _Anforderungen: 16.23, 16.28_
   - _Abhängig von: 31.13 (Netz nach aussen)_
 
-## Welle 32 — Folgeänderungen aus Spec 11 (OD-5)
-- [ ] 32.1 Jahresfreigabe und Dokumentzugriff des Treuhänders [Backend] [QA]
+## Welle 36 — Folgeänderungen aus Spec 11 (OD-5)
+- [ ] 36.1 Jahresfreigabe und Dokumentzugriff des Treuhänders [Backend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5)
   - Rechtematrix A30–A37 nachführen; Jahresfreigabe durch `inhaber`, A32–A35 für `treuhaender` nur im freigegebenen Jahr; im Privatmandanten die Freigabe zusätzlich zur bestehenden Dokument-Sichtbarkeit prüfen und nach Widerruf Zugriff sperren
   - Szenarien für alle Rollen, zwei Mandanten, Listen/Suche/Zähler/Quellen/Direktzugriff, Freigabe und Widerruf
   - _Anforderungen: 2.2, 2.3, 2.6, 2.30–2.32_
-  - _Abhängig von: Spec 11 32.3_
+  - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
