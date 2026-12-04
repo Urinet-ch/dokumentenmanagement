@@ -3260,6 +3260,10 @@ components:
       - WISSEN_ABGESCHALTET
       - STAPEL_EMPFANGEN
       - STAPEL_DUBLETTE
+      - STEUER_MARKIERUNG_ANLEGEN
+      - STEUER_MARKIERUNG_AENDERN
+      - STEUER_MARKIERUNG_BESTAETIGEN
+      - STEUER_MARKIERUNG_ABLEHNEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -3946,6 +3950,7 @@ components:
       type: object
       required:
       - markierungen
+      - begruendung
       properties:
         markierungen:
           type: array
@@ -3965,6 +3970,10 @@ components:
           - string
           - "null"
           maxLength: 100
+          minLength: 1
+        begruendung:
+          type: string
+          maxLength: 1000
           minLength: 1
     SteuerMarkierungVersion:
       type: object

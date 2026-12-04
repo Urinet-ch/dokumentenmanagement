@@ -55,7 +55,7 @@ public final class Rechtematrix {
         zeile(Aktion.A27, ERLAUBT, VERBOTEN, NUR_LESEND, ERLAUBT);
         zeile(Aktion.A28, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         zeile(Aktion.A29, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
-        // Spec 11 design: bis OD-5 entschieden ist, bleiben alle Steuerrechte beim Inhaber.
+        // OD-5: Treuhänderrechte folgen mit der Jahresfreigabe in Aufgabe 33.3.
         zeile(Aktion.A30, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         zeile(Aktion.A31, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         zeile(Aktion.A32, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
