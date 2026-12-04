@@ -141,6 +141,10 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         List<SteuerMarkierung> neueStaende = ausgewaehlt.stream().map(eintrag -> {
             SteuerMarkierung bisher = markierungDesDokuments(dokumentId, eintrag.id(), true);
             versionPruefen(bisher, eintrag.version());
+            if (bisher.betragQuelle() == SteuerBetragQuelle.DOKUMENT) {
+                dokumentBetragPruefen(new Angaben(bisher.steuerjahr(), bisher.kategorie().code(), bisher.betrag(),
+                        bisher.waehrung(), bisher.betragQuelle(), bisher.teilbetrag(), begruendung), dokument);
+            }
             SteuerKategorie kategorie = gemeinsameKategorie == null
                     ? kategorieLaden(bisher.kategorie().code()) : gemeinsameKategorie;
             int jahr = steuerjahr == null ? bisher.steuerjahr() : steuerjahr;
@@ -196,7 +200,7 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
     }
 
     private SteuerMarkierung markierungDesDokuments(UUID dokumentId, UUID id, boolean sperren) {
-        dokumentLaden(dokumentId, false);
+        dokumentLaden(dokumentId, sperren);
         SteuerMarkierung markierung = markierungLaden(id, sperren);
         if (!markierung.dokumentId().equals(dokumentId)) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);

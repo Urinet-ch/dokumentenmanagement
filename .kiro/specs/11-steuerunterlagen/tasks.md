@@ -68,9 +68,10 @@ Agentenzugriff auf Server, Secrets oder VPS.
     umsetzen; nach 3.8 startet die manuelle Markierung als Vorschlag, Änderungen erzeugen
     einen neuen Vorschlag. Privat gilt das Kalenderjahr, für Firmen das
     Geschäftsjahr; keine unterjährigen MWST-Perioden.
-  - Offen aus Review #912: Entfernen einer Kategorie per Konfigurationsdatei nur ohne bestehende
-    Markierungen erlauben (Req 1.3); insbesondere das Entfernen und Neuanlegen einer besonders
-    schützenswerten Kategorie darf deren Schutz nicht umgehen. Mit dem Schutz aus 33.3 abstimmen.
+  - Review #912 / F904e umgesetzt: Entfernte Kategorien mit Markierungen bleiben als inaktiv
+    nachvollziehbar; besonders schützenswerte Codes bleiben anhand der Konfigurationshistorie
+    geschützt, auch wenn sie entfernt und ohne Schutz neu angelegt werden. Mit Cucumber und JUnit
+    für Req 1.3 abgedeckt.
   - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
