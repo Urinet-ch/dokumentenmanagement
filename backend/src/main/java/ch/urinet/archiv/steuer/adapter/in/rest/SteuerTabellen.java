@@ -1,0 +1,78 @@
+package ch.urinet.archiv.steuer.adapter.in.rest;
+
+import ch.urinet.archiv.steuer.application.SteuerExportZeile;
+import org.apache.commons.csv.CSVFormat;
+import org.apache.commons.csv.CSVPrinter;
+import org.dhatim.fastexcel.Workbook;
+import org.dhatim.fastexcel.Worksheet;
+
+import java.io.IOException;
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+
+public final class SteuerTabellen {
+    private static final String[] SPALTEN = {"Steuerjahr", "Kategorie", "Belegdatum", "Partner", "Betrag",
+            "Währung", "Status", "Dokumentreferenz", "Teilbetrag", "Begründung"};
+    private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.uuuu");
+
+    private SteuerTabellen() {
+    }
+
+    public static void csv(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
+        CSVPrinter drucker = new CSVPrinter(new OutputStreamWriter(ziel, StandardCharsets.UTF_8),
+                CSVFormat.DEFAULT.builder().setDelimiter(';').get());
+        drucker.printRecord((Object[]) SPALTEN);
+        for (SteuerExportZeile zeile : zeilen) {
+            drucker.printRecord(zeile.steuerjahr(), sicher(zeile.kategorie()), datum(zeile),
+                    sicher(zeile.partner()), sicher(zeile.betrag().toPlainString()), sicher(zeile.waehrung()),
+                    sicher(zeile.status()), referenz(zeile), zeile.teilbetrag() ? "Ja" : "Nein",
+                    sicher(zeile.begruendung()));
+        }
+        drucker.flush();
+    }
+
+    public static void xlsx(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
+        try (Workbook buch = new Workbook(ziel, "UriNet Archiv", "1.0")) {
+            Worksheet blatt = buch.newWorksheet("Steuerunterlagen");
+            for (int i = 0; i < SPALTEN.length; i++) {
+                blatt.inlineString(0, i, SPALTEN[i]);
+            }
+            int nr = 1;
+            for (SteuerExportZeile zeile : zeilen) {
+                blatt.value(nr, 0, zeile.steuerjahr());
+                blatt.inlineString(nr, 1, sicher(zeile.kategorie()));
+                blatt.inlineString(nr, 2, datum(zeile));
+                blatt.inlineString(nr, 3, sicher(zeile.partner()));
+                blatt.value(nr, 4, zeile.betrag());
+                blatt.style(nr, 4).format("0.00").set();
+                blatt.inlineString(nr, 5, sicher(zeile.waehrung()));
+                blatt.inlineString(nr, 6, sicher(zeile.status()));
+                blatt.inlineString(nr, 7, referenz(zeile));
+                blatt.inlineString(nr, 8, zeile.teilbetrag() ? "Ja" : "Nein");
+                blatt.inlineString(nr, 9, sicher(zeile.begruendung()));
+                if (nr % 100 == 0) {
+                    blatt.flush();
+                }
+                nr++;
+            }
+        }
+    }
+
+    private static String datum(SteuerExportZeile zeile) {
+        return zeile.datum() == null ? "" : DATUM.format(zeile.datum());
+    }
+
+    private static String referenz(SteuerExportZeile zeile) {
+        return "/dokumente/" + zeile.dokumentId();
+    }
+
+    private static String sicher(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        return "=+-@\t".indexOf(text.charAt(0)) >= 0 ? "'" + text : text;
+    }
+}
