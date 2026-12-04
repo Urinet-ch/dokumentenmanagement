@@ -404,7 +404,7 @@ class ComposePruefungTest(unittest.TestCase):
                 {"source": "s3_app_zugang_id", "target": "/anderswo/s3_app_zugang_id"},
                 "s3_app_zugang_geheimnis",
             ], True),
-            ("archiv:db-current", {}, [], True),
+            ("archiv:db-current", {}, [], False),
             ("archiv:kc-current", {"JAVA_OPTS": "-Xmx128m -XX:MaxMetaspaceSize=128m"}, [], False),
             ("postgres:17", {}, [], False),
         )

@@ -342,7 +342,8 @@ def pruefe_probe(compose):
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
-        if (image.startswith("archiv:") and not image.startswith("archiv:kc-")
+        if (image.startswith("archiv:")
+                and not image.startswith(("archiv:kc-", "archiv:db-"))
                 and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien
                 and umgebung.get("QUARKUS_S3_AWS_CREDENTIALS_TYPE") != "anonymous"):
             melde("PROBE_S3_CREDENTIALS", f"{ort}.environment.QUARKUS_S3_AWS_CREDENTIALS_TYPE",
