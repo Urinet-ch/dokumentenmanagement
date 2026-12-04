@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
@@ -67,6 +68,7 @@ public class SteuerUebersichtSchritte {
     private List<Zeile> ergebnis;
     private Response restAntwort;
     private SteuerkategorienAbfrageKonfiguration original;
+    private boolean dokumentAngelegt;
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -100,9 +102,13 @@ public class SteuerUebersichtSchritte {
     }
 
     @After("@steuer-uebersicht")
-    public void beenden() {
-        if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
-        if (worker != null) worker.shutdown();
+    public void beenden() throws SQLException {
+        try {
+            if (dokumentAngelegt) Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(dokument));
+        } finally {
+            if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
+            if (worker != null) worker.shutdown();
+        }
     }
 
     @Angenommen("ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres")
@@ -115,6 +121,7 @@ public class SteuerUebersichtSchritte {
                     .setParameter("jahr", jahr).executeUpdate();
             return null;
         });
+        dokumentAngelegt = true;
     }
 
     @Und("zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert")

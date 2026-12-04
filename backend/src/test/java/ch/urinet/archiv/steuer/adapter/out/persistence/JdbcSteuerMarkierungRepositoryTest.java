@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -38,6 +39,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +63,8 @@ class JdbcSteuerMarkierungRepositoryTest {
     private static final Instant ZEIT = Instant.parse("2026-12-04T09:00:00Z");
     private UUID dokumentId;
     private UUID markierungId;
+    private final List<UUID> urinetDokumente = new ArrayList<>();
+    private final List<UUID> zweiteMandantDokumente = new ArrayList<>();
 
     @Inject
     JdbcSteuerMarkierungRepository repository;
@@ -115,6 +119,7 @@ class JdbcSteuerMarkierungRepositoryTest {
                         .executeUpdate();
                 return null;
             });
+            (code.equals(URINET) ? urinetDokumente : zweiteMandantDokumente).add(dokumentId);
         }
         im(URINET, () -> {
             repository.anlegen(markierung("Privat A"));
@@ -127,8 +132,13 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @AfterEach
-    void workerBeenden() {
-        worker.shutdown();
+    void workerBeenden() throws SQLException {
+        try {
+            Testdokumente.loeschen(datenbank.get(), URINET.wert(), urinetDokumente);
+            Testdokumente.loeschen(datenbank.get(), ZWEITER.wert(), zweiteMandantDokumente);
+        } finally {
+            if (worker != null) worker.shutdown();
+        }
     }
 
     @Test
@@ -220,6 +230,7 @@ class JdbcSteuerMarkierungRepositoryTest {
         UUID b = UUID.randomUUID();
         UUID erstesDokument = a.compareTo(b) < 0 ? a : b;
         UUID zweitesDokument = a.compareTo(b) < 0 ? b : a;
+        urinetDokumente.addAll(List.of(erstesDokument, zweitesDokument));
         UUID ersteId = UUID.randomUUID();
         UUID zweiteId = UUID.randomUUID();
         SteuerKategorie privat = new SteuerKategorie("MULTI_PRIVAT", "Privat", SteuerBereich.PRIVAT, "v1");
