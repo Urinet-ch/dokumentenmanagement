@@ -22,6 +22,7 @@ import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
 import ch.urinet.archiv.ablage.domain.StapelSchluessel;
 import ch.urinet.archiv.ablage.domain.Sperrfrist;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
@@ -998,6 +999,42 @@ public class S3Ablage implements AblagePort {
     @Override
     public Kopie kopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
         bereichPruefen(schluessel, versionId);
+        return kopieLesen(mandant, schluessel, versionId, ziel);
+    }
+
+    @Override
+    public long dateigroesse(MandantCode mandant, String schluessel, String versionId) {
+        bereichPruefen(schluessel, versionId);
+        HeadObjectResponse kopf = pruefzugriff(schluessel, () -> s3.headObject(b -> b.bucket(bucket(mandant))
+                .key(schluessel).versionId(versionId)));
+        if (kopf.contentLength() == null || kopf.contentLength() < 0) {
+            throw new IllegalStateException("Dateigrösse fehlt: " + schluessel);
+        }
+        return kopf.contentLength();
+    }
+
+    @Override
+    public AbgelegteDatei steuerMappeAblegen(MandantCode mandant, UUID id, Path datei) {
+        String schluessel = SteuerMappeDatei.schluessel(id);
+        if (!Files.isRegularFile(datei, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("PDF-Mappe fehlt: " + schluessel);
+        }
+        MessageDigest digest = Pruefsumme.sha256();
+        long groesse;
+        try (InputStream ein = new DigestInputStream(Files.newInputStream(datei), digest)) {
+            groesse = ein.transferTo(OutputStream.nullOutputStream());
+        } catch (IOException e) {
+            throw new UncheckedIOException("PDF-Mappe konnte nicht gelesen werden: " + schluessel, e);
+        }
+        String versionId = hochladen(bucket(mandant), schluessel, datei);
+        return new AbgelegteDatei(schluessel, versionId, Pruefsumme.hex(digest), groesse, Optional.empty());
+    }
+
+    @Override
+    public Kopie steuerMappeKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
+        if (!SteuerMappeDatei.erlaubt(schluessel) || ohneVersion(versionId)) {
+            throw new IllegalArgumentException("Nur Versionen unter steuer-mappen/: " + schluessel);
+        }
         return kopieLesen(mandant, schluessel, versionId, ziel);
     }
 

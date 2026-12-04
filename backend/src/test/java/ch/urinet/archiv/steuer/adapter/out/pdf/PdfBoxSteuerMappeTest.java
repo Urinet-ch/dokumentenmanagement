@@ -1,0 +1,69 @@
+package ch.urinet.archiv.steuer.adapter.out.pdf;
+
+import ch.urinet.archiv.steuer.application.SteuerMappeInhalt;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class PdfBoxSteuerMappeTest {
+    @Test
+    void inhaltsverzeichnisIstSortiertUndMehrereMarkierungenFuegenDasDokumentNurEinmalEin() throws Exception {
+        Path arbeit = Files.createTempDirectory("steuer-mappe-test-");
+        try {
+            UUID zuerst = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            UUID danach = UUID.fromString("00000000-0000-0000-0000-000000000002");
+            Path pdfZuerst = pdf(arbeit.resolve("zuerst.pdf"));
+            Path pdfDanach = pdf(arbeit.resolve("danach.pdf"));
+            SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                    new SteuerMappeInhalt.Beleg(danach, LocalDate.of(2026, 3, 2), "Synthetischer Partner", 1,
+                            "archiv/2026/" + danach + "/pdfa.pdf", "version", "0".repeat(64),
+                                    List.of(markierung("B", "Kategorie B", "B-1", "3.00"))),
+                    new SteuerMappeInhalt.Beleg(zuerst, LocalDate.of(2026, 3, 1), "Synthetischer Partner", 1,
+                            "archiv/2026/" + zuerst + "/pdfa.pdf", "version", "0".repeat(64),
+                            List.of(markierung("A1", "Kategorie A", "A-1", "1.00"),
+                                    markierung("A2", "Kategorie A2", "A-2", "2.00")))
+            ));
+            java.io.ByteArrayOutputStream ausgabe = new java.io.ByteArrayOutputStream();
+            var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt,
+                    Map.of(zuerst, pdfZuerst, danach, pdfDanach), ausgabe, arbeit);
+            assertThat(ergebnis.dokumente()).isEqualTo(2);
+            assertThat(ergebnis.seiten()).isEqualTo(3);
+            try (var pdf = Loader.loadPDF(ausgabe.toByteArray())) {
+                String text = new PDFTextStripper().getText(pdf);
+                assertThat(text.indexOf("Kategorie A (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
+                assertThat(text.indexOf("Kategorie A2 (A2)")).isLessThan(text.indexOf("Kategorie B (B)"));
+                assertThat(text).contains("Betrag: CHF 1.00", "Betrag: CHF 2.00", "Betrag: CHF 3.00",
+                        "Seiten: 2- 2", "Seiten: 3- 3");
+            }
+        } finally {
+            try (var pfade = Files.walk(arbeit)) {
+                for (Path pfad : pfade.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(pfad);
+                }
+            }
+        }
+    }
+
+    private static Path pdf(Path pfad) throws Exception {
+        try (var dokument = new org.apache.pdfbox.pdmodel.PDDocument()) {
+            dokument.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            dokument.save(pfad.toFile());
+        }
+        return pfad;
+    }
+
+    private static SteuerMappeInhalt.Markierung markierung(String code, String name, String id, String betrag) {
+        return new SteuerMappeInhalt.Markierung(UUID.nameUUIDFromBytes(id.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                code, name, new BigDecimal(betrag), "CHF");
+    }
+}

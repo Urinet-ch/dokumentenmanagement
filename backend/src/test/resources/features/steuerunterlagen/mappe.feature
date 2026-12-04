@@ -1,0 +1,45 @@
+# language: de
+@spec-11
+Funktionalität: Asynchrone PDF-Mappe
+  Die Mappe enthält nur archivierte PDF/A-Dateien, wird im Hintergrund erstellt und bleibt
+  mandantengebunden sowie zeitlich begrenzt abrufbar.
+
+  @req-6.1 @req-6.2 @req-6.3
+  Szenario: Sortierte Mappe mit Inhaltsverzeichnis und Mail ohne Dokumentinhalte
+    Angenommen folgende synthetische Belege sind vorhanden:
+      | dokument      | datum      | code | kategorie                  | betrag | markierungsstatus | dokumentstatus |
+      | belegg-a      | 2026-03-01 | A1   | Kategorie A                | 1.00   | BESTAETIGT        | ARCHIVIERT     |
+      | belegg-a      | 2026-03-01 | A2   | Kategorie A2               | 2.00   | BESTAETIGT        | ARCHIVIERT     |
+      | belegg-a-spaet| 2026-03-02 | A1   | Kategorie A später         | 1.50   | BESTAETIGT        | ARCHIVIERT     |
+      | belegg-b      | 2026-03-03 | B    | Kategorie B                | 3.00   | BESTAETIGT        | ARCHIVIERT     |
+      | belegg-c      | 2026-03-04 | C    | Nicht bestätigte Kategorie | 4.00   | VORGESCHLAGEN     | ARCHIVIERT     |
+      | belegg-d      | 2026-03-05 | D    | Nicht archivierte Kategorie | 5.00  | BESTAETIGT        | VERARBEITUNG   |
+    Wenn der Inhaber die PDF-Mappe für 2026 anfordert und der Worker sie verarbeitet
+    Dann enthält die fertige Mappe 3 Dokumente und 4 Seiten
+    Und das Inhaltsverzeichnis ist nach Kategorie sortiert und zeigt beide Markierungen
+    Und nicht bestätigte und nicht archivierte Belege fehlen
+    Und die Benachrichtigung enthält nur Export-ID und Link
+
+  @req-6.5
+  Szenario: Fremder Mandant erhält keine Mappe
+    Angenommen eine fertige PDF-Mappe für 2026 existiert
+    Wenn der Inhaber des Mandanten «vhf-gsk» die Mappe abfragt
+    Dann wird die Mappe mit 404 verborgen
+
+  @req-6.5
+  Szenario: Download nach 24 Stunden ist gesperrt
+    Angenommen eine fertige PDF-Mappe für 2026 existiert
+    Und die Abruffrist der Mappe ist abgelaufen
+    Dann ist der Status «ABGELAUFEN» und der Download mit 404 gesperrt
+
+  @req-6.4
+  Szenariogrundriss: Jede Betriebsgrenze bricht kontrolliert ab
+    Wenn die Grenze «<grenze>» überschritten wird
+    Dann wird der Auftrag kontrolliert mit «<grund>» abgebrochen
+    Beispiele:
+      | grenze       | grund        |
+      | DOKUMENTE    | DOKUMENTE    |
+      | SEITEN       | SEITEN       |
+      | EINGABEDATEI | EINGABEDATEI |
+      | EINGABEN     | EINGABEN     |
+      | AUSGABE      | AUSGABE      |

@@ -196,10 +196,24 @@ werden nach dem Zusammenführen ermittelt. Es werden nur Dokumente aufgenommen, 
 Benutzer sehen darf.
 
 Die Erstellung ist asynchron über die vorhandene PostgreSQL-Auftragsschlange. Status, Fortschritt
-und Fehler werden nach dem Muster von Spec 02 Jahresexport gemeldet. Vor dem Lesen und beim
-Download wird die Berechtigung erneut geprüft. Temporäre Dateien, maximale Zahl von Dokumenten,
-Seiten- und Bytegrenzen sowie Aufbewahrungs-/Ablaufzeit des Artefakts müssen vor der Umsetzung
-festgelegt werden (OD-7); bis dahin sind keine Zahlen festgeschrieben.
+und Fehler werden nach dem Muster von Spec 02 Jahresexport gemeldet. Beim Anfordern, bei jeder
+Statusabfrage und beim Download wird der Steuer-Sichtfilter aufgerufen. Der Worker liest im
+Mandantenkontext nur bestätigte Markierungen archivierter PDF/A-Fassungen; eine Datei mit mehreren
+Markierungen wird einmal eingefügt. Die Ablage liegt im Mandanten-Bucket unter einem eigenen
+Präfix. Nach 24 Stunden ist der Download gesperrt; es gibt keine gesonderte Sicherung der Mappe
+und bis Aufgabe 32.2 keine physische Löschung.
+
+**OD-7 A, beschlossen am 04.12.2026 für Aufgabe 34.3:** höchstens 200 Dokumente, 2'000 Seiten,
+100 MiB je Eingabedatei, 500 MiB für alle Eingaben und 500 MiB für die Ausgabe. Die Grenzen werden
+vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar sind; eine
+Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
+Benachrichtigung enthält nur Export-ID und Statuslink.
+
+Temporäre PDF-Verarbeitung benötigt im Betrieb begrenzten Arbeitsspeicher und Scratch-Speicher.
+Die Ablage braucht einen separat freizugebenden Lebenszyklus für `steuer-mappen/`; Worker-
+Ressourcen und Lebenszyklusregel sind Gegenstück Infra und werden nicht in dieser Aufgabe
+konfiguriert. Bis zum Entscheid 32.2 gelten für physische Löschung und Sicherung keine zusätzlichen
+Regeln.
 
 ## Chat-Werkzeuge und Quellen
 
