@@ -47,6 +47,16 @@ class SteuerMarkierungTest {
     }
 
     @Test
+    void extremeExponentenWerdenOhneSkalierungAbgewiesen() {
+        for (String betrag : new String[]{"1e999999999", "1e-999999999"}) {
+            assertThatThrownBy(() -> new SteuerMarkierung(UUID.randomUUID(), DOKUMENT, 1, 2026, KATEGORIE,
+                    SteuerMarkierungStatus.VORGESCHLAGEN, null, new BigDecimal(betrag), "CHF",
+                    SteuerBetragQuelle.DOKUMENT, false, null, "inhaber", ZEIT))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
     void aenderungEinerBestaetigtenMarkierungErzeugtNeuenVorschlag() {
         SteuerMarkierung bestaetigt = neu(SteuerBetragQuelle.DOKUMENT, false, null)
                 .statusSetzen(SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1));

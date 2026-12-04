@@ -23,7 +23,7 @@ import java.util.regex.Pattern;
 public record ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
                                FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
                                String kanal, String tokenId, WissensEntscheid wissensEntscheid,
-                               Integer wissensImportSeiten, Verwaltung verwaltung) {
+                               Integer wissensImportSeiten, Verwaltung verwaltung, UUID steuerMarkierungId) {
 
     public static final ProtokollDetails KEINE = new ProtokollDetails(null, null, null);
     private static final Pattern TOKEN_ID = Pattern.compile("^[a-z0-9]{12}$");
@@ -37,7 +37,7 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
     public ProtokollDetails {
         if (verwaltung != null && (grund != null || sha256 != null || fehlercode != null || regelAenderung != null
                 || fristKonflikt != null || kontakte != null || konfiguration != null || tokenId != null
-                || wissensEntscheid != null || wissensImportSeiten != null)) {
+                || wissensEntscheid != null || wissensImportSeiten != null || steuerMarkierungId != null)) {
             throw new IllegalArgumentException("Verwaltungsdetails dürfen nicht mit anderen Details vermischt werden");
         }
         if (wissensImportSeiten != null && (wissensImportSeiten < 0 || wissensImportSeiten > 200)) {
@@ -61,6 +61,14 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         if (tokenId != null && !TOKEN_ID.matcher(tokenId).matches()) {
             throw new IllegalArgumentException("tokenId ist keine Token-ID");
         }
+    }
+
+    public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
+                            FristKonflikt fristKonflikt, Kontakte kontakte, Konfiguration konfiguration,
+                            String kanal, String tokenId, WissensEntscheid wissensEntscheid,
+                            Integer wissensImportSeiten, Verwaltung verwaltung) {
+        this(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration, kanal, tokenId,
+                wissensEntscheid, wissensImportSeiten, verwaltung, null);
     }
 
     public ProtokollDetails(String grund, String sha256, String fehlercode, RegelAenderung regelAenderung,
@@ -144,16 +152,22 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
                 Objects.requireNonNull(verwaltung));
     }
 
+    public static ProtokollDetails steuerMarkierung(UUID markierungId) {
+        return new ProtokollDetails(null, null, null, null, null, null, null, null, null, null, null, null,
+                Objects.requireNonNull(markierungId));
+    }
+
     public boolean leer() {
         return grund == null && sha256 == null && fehlercode == null && regelAenderung == null
                 && fristKonflikt == null && kontakte == null && konfiguration == null && kanal == null
-                && tokenId == null && wissensEntscheid == null && wissensImportSeiten == null && verwaltung == null;
+                && tokenId == null && wissensEntscheid == null && wissensImportSeiten == null && verwaltung == null
+                && steuerMarkierungId == null;
     }
 
     /** Dieselben Details mit dem Kanal {@code kanal}. */
     public ProtokollDetails mitKanal(String kanal) {
         return new ProtokollDetails(grund, sha256, fehlercode, regelAenderung, fristKonflikt, kontakte, konfiguration,
-                kanal, tokenId, wissensEntscheid, wissensImportSeiten, verwaltung);
+                kanal, tokenId, wissensEntscheid, wissensImportSeiten, verwaltung, steuerMarkierungId);
     }
 
     /** Details eines Eintrags zu einem API-Token: dessen ID (kein Geheimnis). */

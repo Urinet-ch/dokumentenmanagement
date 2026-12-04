@@ -7,9 +7,9 @@ Währung; die Jahres- und Kategoriesummen werden vom Archiv berechnet. Über «D
 gelangen Sie zum zugehörigen Beleg. Nicht bestätigte oder abgelehnte Markierungen zählen nicht.
 
 Für eine gemeinsame Änderung wählen Sie bis zu 100 Markierungen aus, geben ein neues Steuerjahr
-oder einen Kategoriecode ein und wählen «Auswahl ändern». Die Änderungen werden gemeinsam gespeichert;
-anschliessend müssen die Markierungen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze
-Auswahl unverändert. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
+oder einen Kategoriecode und eine Begründung ein und wählen «Auswahl ändern». Die Änderungen werden
+gemeinsam gespeichert; anschliessend müssen die Markierungen erneut bestätigt werden. Bei einem
+Konflikt bleibt die ganze Auswahl unverändert. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.

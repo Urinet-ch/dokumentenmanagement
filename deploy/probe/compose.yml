@@ -363,8 +363,10 @@ services:
       KC_BOOTSTRAP_ADMIN_USERNAME: archiv-admin
       ARCHIV_BASIS_URL: https://pwa.example.invalid
       MALLOC_ARENA_MAX: "2"
+      # Restore-Probe 7 (04.12.2026): Metaspace-OOM beim ersten Admin-Login mit 128m. Lokal gemessen nach der
+      # Folge von RestoreAnmeldungKommando: Metaspace 130.5 MiB; mit 160m kein OOM, Spitze 311 MiB (19 % Reserve).
       JAVA_OPTS: >-
-        -XX:+UseSerialGC -Xms32m -Xmx96m -XX:MaxMetaspaceSize=128m
+        -XX:+UseSerialGC -Xms32m -Xmx96m -XX:MaxMetaspaceSize=160m
         -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1 -XX:ReservedCodeCacheSize=24m
         -XX:MaxDirectMemorySize=24m -Xss512k
         -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/urandom
@@ -429,9 +431,13 @@ services:
       ARCHIV_MANIFEST_BEIM_START: "false"
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
+      # Restore-Probe 10 (04.12.2026): OOM bei 256m (anon-rss 254 MiB). Lokal gemessen (cgroup memory.peak):
+      # vorher 240–251 MiB, mit diesen Optionen 209–223 MiB; Entscheid Fabian: 256m und Budget unverändert.
+      MALLOC_ARENA_MAX: "2"
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
         -Xmx96m -XX:MaxMetaspaceSize=96m -XX:ReservedCodeCacheSize=24m
+        -XX:MaxDirectMemorySize=16m -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app

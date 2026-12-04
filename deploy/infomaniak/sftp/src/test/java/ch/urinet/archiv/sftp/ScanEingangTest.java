@@ -84,7 +84,7 @@ class ScanEingangTest {
                 "\"dateiname\":\"scan-0001.pdf\"", "\"groesse\":" + inhalt.length).doesNotContain("synthetisch");
         assertThat(e.logZeile("\"ergebnis\":\"angenommen\"")).contains("\"benutzer\":\"scan-test\"",
                 "\"adresse\":\"127.0.0.1\"", "\"schluesseltyp\":\"ssh-ed25519\"");
-        assertThat(String.join("\n", e.log)).doesNotContain(tmp.toString());
+        assertThat(String.join("\n", e.logSnapshot())).doesNotContain(tmp.toString());
     }
 
     @Test
@@ -106,7 +106,8 @@ class ScanEingangTest {
         assertThat(ziel).doesNotExist();
         assertThat(verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging"))).isTrue();
         assertThat(e.logZeile("\"ereignis\":\"datei\"")).contains("\"groesse\":8", "\"ergebnis\":\"ok\"");
-        assertThat(e.log.stream().noneMatch(zeile -> zeile.contains("\"ergebnis\":\"unvollstaendig\""))).isTrue();
+        assertThat(e.logSnapshot().stream()
+                .noneMatch(zeile -> zeile.contains("\"ergebnis\":\"unvollstaendig\""))).isTrue();
     }
 
     @Test
@@ -254,6 +255,14 @@ class ScanEingangTest {
     }
 
     @Test
+    void gueltigerKonfigurierbarerBenutzernameWirdNichtGekuerzt() {
+        String benutzer = "scan-" + "a".repeat(63);
+
+        assertThat(SchluesselDatei.BENUTZER.matcher(benutzer).matches()).isTrue();
+        assertThat(Protokoll.kuerzen(benutzer)).isEqualTo(benutzer);
+    }
+
+    @Test
     void registrierterSchluesselOhnePassendenPrivatenHebtAnmeldesperreNichtAuf() throws Exception {
         Konfiguration k = konfiguration(List.of(), 3, Duration.ofMinutes(10), Duration.ofHours(1),
                 Duration.ofMinutes(2), Duration.ofMinutes(30), 4, 1024);
@@ -341,7 +350,7 @@ class ScanEingangTest {
                 // Verbindung ohne Schlüsselanmeldeversuch.
             }
         }
-        assertThat(e.log).noneMatch(zeile -> zeile.contains("\"ereignis\":\"anmeldung\""));
+        assertThat(e.logSnapshot()).noneMatch(zeile -> zeile.contains("\"ereignis\":\"anmeldung\""));
 
         try (ClientSession session = e.anmelden("scan-urinet", e.scanner)) {
             assertThat(session.isAuthenticated()).isTrue();
@@ -501,7 +510,7 @@ class ScanEingangTest {
             sftp.close();
 
             assertThat(session.isOpen()).isTrue();
-            warteBis(() -> e.log.stream().anyMatch(zeile ->
+            warteBis(() -> e.logSnapshot().stream().anyMatch(zeile ->
                     zeile.contains("\"ergebnis\":\"unvollstaendig\"")
                             && zeile.contains("\"grund\":\"kanalabbruch\""))
                     && !Files.exists(ziel) && verzeichnisLeer(e.wurzel.resolve("scan-test/.sftp-staging")));
@@ -756,9 +765,8 @@ class ScanEingangTest {
     }
 
     private static long anzahlAbgelehnt(TestEingang eingang) {
-        synchronized (eingang.log) {
-            return eingang.log.stream().filter(zeile -> zeile.contains("\"ergebnis\":\"abgelehnt\"")).count();
-        }
+        return eingang.logSnapshot().stream()
+                .filter(zeile -> zeile.contains("\"ergebnis\":\"abgelehnt\"")).count();
     }
 
     private static boolean verzeichnisLeer(Path verzeichnis) {

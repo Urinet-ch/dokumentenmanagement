@@ -16,7 +16,10 @@ public interface KonfigurationsdateiCodec {
 
     String schreiben(Konfiguration inhalt);
 
-    record Datei(Integer basisVersion, Konfiguration inhalt) {
+    record Datei(Integer basisVersion, Konfiguration inhalt, boolean steuerVorhanden) {
+        public Datei(Integer basisVersion, Konfiguration inhalt) {
+            this(basisVersion, inhalt, true);
+        }
     }
 
     record Vorpruefung(Integer basisVersion, Konfiguration.Einstellungen einstellungen) {

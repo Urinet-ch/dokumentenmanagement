@@ -21,6 +21,8 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration.Art;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.Befund;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.KiTexte;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 import ch.urinet.archiv.konfiguration.domain.Regel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -146,7 +148,7 @@ public class KonfigurationsdateiVerwaltung {
         }
         speichern(analyse.ziel());
         int version = konfiguration.aenderungSpeichern(wer, grund, KonfigurationQuelle.DATEI, aktuell,
-                analyse.ziel().einstellungen());
+                analyse.ziel().einstellungen(), analyse.ziel().steuer());
         return new Ergebnis(version, analyse.aenderungen());
     }
 
@@ -154,7 +156,7 @@ public class KonfigurationsdateiVerwaltung {
         Konfiguration aktuell = konfiguration.aktuell();
         KiTexte texte = kiTexte.lesen();
         return new Konfiguration(aktuell.version(), aktuell.einstellungen(), aktuell.arten(),
-                aktuell.klassifikationen(), aktuell.regeln(), texte, aktuell.dateinamenRegeln());
+                aktuell.klassifikationen(), aktuell.regeln(), texte, aktuell.dateinamenRegeln(), aktuell.steuer());
     }
 
     /**
@@ -181,7 +183,7 @@ public class KonfigurationsdateiVerwaltung {
         Konfiguration vorher = konfiguration.aktuell();
         speichern(seed);
         return konfiguration.aenderungSpeichern("system:seed", null, KonfigurationQuelle.SEED, vorher,
-                seed.einstellungen());
+                seed.einstellungen(), seed.steuer());
     }
 
     public KiTexte kiTexte() {
@@ -239,8 +241,19 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     private Analyse analysieren(Konfiguration aktuell, KonfigurationsdateiCodec.Datei datei) {
-        Konfiguration ziel = fehlendesAusBestandErhalten(aktuell, datei.inhalt());
+        Konfiguration inhalt = datei.inhalt();
+        if (!datei.steuerVorhanden()) {
+            inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(),
+                    inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(),
+                    aktuell.steuer());
+        }
+        Konfiguration ziel = fehlendesAusBestandErhalten(aktuell, inhalt);
         List<Befund> befunde = new ArrayList<>(ziel.pruefen());
+        if (ziel.steuer().mandantenart() != aktuell.steuer().mandantenart()) {
+            befunde.add(new Befund("steuer.mandantenart", "MANDANTENART_UNGUELTIG",
+                    "Die Mandantenart kann nicht über eine Konfigurationsdatei geändert werden."));
+        }
+        steuerSchutzPruefen(befunde, aktuell.steuer(), ziel.steuer());
         // Massgeblich ist die Tabelle ki_texte, nicht das gespeicherte Abbild (Req 6.6, 8.4).
         if (datei.inhalt().kiTexte().kiFreigegeben() != kiTexte.lesen().kiFreigegeben()) {
             befunde.add(new Befund("kiTexte.kiFreigegeben", "KI_FREIGABE_UNGUELTIG",
@@ -265,6 +278,20 @@ public class KonfigurationsdateiVerwaltung {
         }
         return new Analyse(aktuell.version(), datei.basisVersion(), ziel, List.copyOf(befunde),
                 diff(aktuell, ziel));
+    }
+
+    private static void steuerSchutzPruefen(List<Befund> befunde, SteuerKonfiguration vorher,
+                                            SteuerKonfiguration ziel) {
+        Map<String, SteuerkategorieEinstellung> vorherNachCode = new HashMap<>();
+        vorher.kategorien().forEach(kategorie -> vorherNachCode.put(kategorie.code(), kategorie));
+        for (SteuerkategorieEinstellung kategorie : ziel.kategorien()) {
+            SteuerkategorieEinstellung alt = vorherNachCode.get(kategorie.code());
+            if (alt != null && alt.besondersSchuetzenswert() && !kategorie.besondersSchuetzenswert()) {
+                befunde.add(new Befund("steuer.kategorien." + kategorie.code() + ".besondersSchuetzenswert",
+                        "SCHUTZBEDARF_UNZULAESSIG",
+                        "Der Schutz einer besonders schützenswerten Kategorie kann nicht aufgehoben werden."));
+            }
+        }
     }
 
     private Konfiguration fehlendesAusBestandErhalten(Konfiguration aktuell, Konfiguration datei) {
@@ -313,7 +340,8 @@ public class KonfigurationsdateiVerwaltung {
                     art.reihenfolge(), zuordnungen, art.zusatzFeldTypen());
         }).toList();
         return new Konfiguration(datei.version(), datei.einstellungen(), artenMitKlassen,
-                klassen.values().stream().toList(), datei.regeln(), datei.kiTexte(), datei.dateinamenRegeln());
+                klassen.values().stream().toList(), datei.regeln(), datei.kiTexte(), datei.dateinamenRegeln(),
+                datei.steuer());
     }
 
     private Klassifikation verwendeteWerteErhalten(Klassifikation alt, Klassifikation neu) {

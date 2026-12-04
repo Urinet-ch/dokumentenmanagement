@@ -484,9 +484,14 @@ class EndpunktWaechterTest {
             case A7 -> ProtokollAktion.BESTAETIGEN;
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;
+            case A30 -> lesend ? null
+                    : normalisiert(pfad).endsWith("/steuer-markierungen")
+                    ? ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN : ProtokollAktion.STEUER_MARKIERUNG_AENDERN;
+            case A31 -> normalisiert(pfad).endsWith("/bestaetigen")
+                    ? ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN : ProtokollAktion.STEUER_MARKIERUNG_ABLEHNEN;
+            case A32 -> mitId ? ProtokollAktion.ANZEIGEN : null;
             case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26, A27, A28, A29,
-                    A32, A33 ->
-                    null;
+                    A33, A34, A35, A36, A37 -> null;
         });
     }
 

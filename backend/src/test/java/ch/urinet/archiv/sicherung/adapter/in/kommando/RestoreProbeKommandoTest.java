@@ -85,6 +85,7 @@ class RestoreProbeKommandoTest {
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
+        Files.writeString(artefakte.resolve(".beginn"), "Sammelbeginn");
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
                 new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
@@ -138,12 +139,47 @@ class RestoreProbeKommandoTest {
     }
 
     @Test
+    void verweigertSammelbeginnMarkerAlsSymlink(@TempDir Path temp) throws Exception {
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        Files.createSymbolicLink(artefakte.resolve(".beginn"), artefakte.resolve(hash(1)));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = pruefKommando(artefakte).ausfuehren(
+                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Phase «Artefaktliste prüfen»", "IllegalArgumentException")
+                .doesNotContain("Artefaktliste abweichend");
+    }
+
+    @Test
+    void unbekannteDotdateiBleibtUeberzaehlig(@TempDir Path temp) throws Exception {
+        Path artefakte = artefakteAnlegen(temp, KeyPairGenerator.getInstance("Ed25519").generateKeyPair());
+        Files.writeString(artefakte.resolve(".x"), "fremd");
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = pruefKommando(artefakte).ausfuehren(
+                List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .contains("Artefaktliste abweichend (fehlend 0, überzählig 1).");
+    }
+
+    @Test
     void fehlerausgabeNenntPhaseOhneExceptionstext(@TempDir Path temp) throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
-                throw new IllegalStateException("synthetische Geheiminformation");
+                var fehler = new IllegalStateException("synthetische Geheiminformation");
+                fehler.setStackTrace(new StackTraceElement[]{
+                        new StackTraceElement("software.amazon.Client", "aufruf", "/sensitiver/pfad", 1),
+                        new StackTraceElement("ch.urinet.archiv.TestOrt", "pruefen", "/sensitiver/pfad", 42),
+                        new StackTraceElement("ch.urinet.archiv.Weiter", "aufruf", "/sensitiver/pfad", 43)
+                });
+                throw fehler;
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
@@ -155,8 +191,8 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
-                .contains("Phase «Probe-Bucket prüfen»", "IllegalStateException")
-                .doesNotContain("synthetische Geheiminformation");
+                .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Probe-Bucket prüfen», "
+                        + "Fehlerklasse «IllegalStateException».\nRestore-Probe Ort: TestOrt.pruefen:42\n");
     }
 
     @Test
@@ -218,6 +254,10 @@ class RestoreProbeKommandoTest {
 
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8)).contains("Wissenszähler fehlen, sind ungültig");
+    }
+
+    private static RestoreProbeKommando pruefKommando(Path artefakte) {
+        return new RestoreProbeKommando(null, null, null, null, null, null, null, artefakte, Optional.of("P"));
     }
 
     private static Wissenszaehlvergleich zaehlvergleich(boolean stimmt) {

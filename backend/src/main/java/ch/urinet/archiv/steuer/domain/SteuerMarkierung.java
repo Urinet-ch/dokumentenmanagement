@@ -63,9 +63,9 @@ public record SteuerMarkierung(
                 neuerTeilbetrag, neueBegruendung, benutzer, zeit);
     }
 
-    public SteuerMarkierung gemeinsameFelderAendern(int jahr, SteuerKategorie neueKategorie, String benutzer,
-                                                    Instant zeit) {
-        return aendern(jahr, neueKategorie, betrag, waehrung, betragQuelle, teilbetrag, begruendung, benutzer, zeit);
+    public SteuerMarkierung gemeinsameFelderAendern(int jahr, SteuerKategorie neueKategorie, String neueBegruendung,
+                                                    String benutzer, Instant zeit) {
+        return aendern(jahr, neueKategorie, betrag, waehrung, betragQuelle, teilbetrag, neueBegruendung, benutzer, zeit);
     }
 
     public SteuerMarkierung statusSetzen(SteuerMarkierungStatus neuerStatus, String benutzer, Instant zeit) {
@@ -86,6 +86,15 @@ public record SteuerMarkierung(
 
     private static BigDecimal betragPruefen(BigDecimal betrag) {
         Objects.requireNonNull(betrag, "betrag");
+        if (betrag.signum() == 0) {
+            return BigDecimal.ZERO.setScale(2);
+        }
+        if ((long) betrag.precision() - betrag.scale() > 10) {
+            throw new IllegalArgumentException("Betrag ausserhalb NUMERIC(12,2)");
+        }
+        if (betrag.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Betrag hat mehr als zwei Dezimalstellen");
+        }
         try {
             BigDecimal betragMitSkala = betrag.setScale(2, RoundingMode.UNNECESSARY);
             if (betragMitSkala.precision() > 12) {
