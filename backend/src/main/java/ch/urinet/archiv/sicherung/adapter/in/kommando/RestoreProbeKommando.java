@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.application.ProbeBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -113,6 +114,8 @@ public class RestoreProbeKommando {
                 fehler.println("Restore-Probe fehlgeschlagen: Wissenszähler fehlen, sind ungültig oder nicht lesbar.");
                 return 3;
             }
+            phase = "Probe-Bucket bereinigen";
+            sicherung.probeZieleBereinigen(mandanten.stream().map(Map.Entry::getKey).toList());
             phase = "Probe-Bucket prüfen";
             sicherung.probeZieleLeer(mandanten.stream().map(Map.Entry::getKey).toList());
 
@@ -151,6 +154,10 @@ public class RestoreProbeKommando {
             } else {
                 fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
                         phase, e.getClass().getSimpleName());
+                if (e instanceof ProbeBucketNochGesperrt gesperrt) {
+                    fehler.printf("Restore-Probe Bereinigung: %d Versionen gesperrt bis %s%n",
+                            gesperrt.anzahl(), gesperrt.bis());
+                }
                 for (Throwable ursache = e; ursache != null; ursache = ursache.getCause()) {
                     if (ursache instanceof AwsServiceException s3Fehler) {
                         String code = s3Fehler.awsErrorDetails() == null ? null
