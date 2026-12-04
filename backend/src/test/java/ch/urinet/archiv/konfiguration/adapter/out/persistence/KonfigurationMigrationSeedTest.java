@@ -151,6 +151,44 @@ class KonfigurationMigrationSeedTest {
         }
     }
 
+    @Test
+    void steuermigrationErzeugtOhneKatalogKeineVersionOderProtokoll() throws Exception {
+        String name = "probe_steuer_leer_" + Long.toHexString(System.nanoTime());
+        try (Connection verwaltung = verbinden(null); Statement befehl = verwaltung.createStatement()) {
+            befehl.execute("create database " + name);
+        }
+        try (Connection verbindung = verbinden(name); Statement befehl = verbindung.createStatement()) {
+            verbindung.setAutoCommit(false);
+            befehl.execute("create table public.mandant (code text, schema_name text)");
+            for (String code : List.of("vhf-gsk", "probe-ohne-seed")) {
+                String schema = new MandantCode(code).schema();
+                befehl.execute("insert into public.mandant values ('" + code + "', '" + schema + "')");
+                befehl.execute("create schema " + schema);
+                befehl.execute("set search_path to " + schema);
+                befehl.execute("""
+                        create table konfiguration_version (version int, wer text, grund text, quelle text,
+                            inhalt jsonb, sha256 text)
+                        """);
+                befehl.execute("""
+                        insert into konfiguration_version values (1, 'probe', 'probe', 'SEED',
+                            '{"version": 1}', 'probe')
+                        """);
+                befehl.execute("create table zugriff_protokoll (benutzer text, aktion text, details jsonb)");
+                verbindung.commit();
+                liquibase(verbindung, "176-steuerkategorien.xml", schema);
+                verbindung.commit();
+                assertThat(wert(befehl, "select count(*)::text from konfiguration_version")).isEqualTo("1");
+                assertThat(wert(befehl, "select inhalt::text from konfiguration_version"))
+                        .isEqualTo("{\"version\": 1}");
+                assertThat(wert(befehl, "select count(*)::text from zugriff_protokoll")).isEqualTo("0");
+            }
+        } finally {
+            try (Connection verwaltung = verbinden(null); Statement befehl = verwaltung.createStatement()) {
+                befehl.execute("drop database if exists " + name + " with (force)");
+            }
+        }
+    }
+
     private JsonNode vergleichbar(String datei) throws IOException {
         ObjectNode baum = (ObjectNode) json.readTree(datei);
         baum.remove(List.of("version", "basisVersion"));
@@ -214,10 +252,14 @@ class KonfigurationMigrationSeedTest {
     }
 
     private static void liquibase(Connection verbindung, String datei) throws Exception {
+        liquibase(verbindung, datei, "m_urinet");
+    }
+
+    private static void liquibase(Connection verbindung, String datei, String schema) throws Exception {
         Database datenbank = DatabaseFactory.getInstance()
                 .findCorrectDatabaseImplementation(new JdbcConnection(verbindung));
-        datenbank.setDefaultSchemaName("m_urinet");
-        datenbank.setLiquibaseSchemaName("m_urinet");
+        datenbank.setDefaultSchemaName(schema);
+        datenbank.setLiquibaseSchemaName(schema);
         ClassLoaderResourceAccessor ressource = new ClassLoaderResourceAccessor(
                 KonfigurationMigrationSeedTest.class.getClassLoader());
         Scope.child(Map.of(Scope.Attr.resourceAccessor.name(), ressource,
