@@ -117,6 +117,17 @@
               </ul>
             </div>
           }
+          @if (darfSteuerNachlauf()) {
+            <button
+              mat-stroked-button
+              type="button"
+              data-test="steuer-nachlauf"
+              [disabled]="steuerNachlaufLaeuft()"
+              (click)="steuerNachlaufStarten()"
+            >
+              {{ steuerNachlaufLaeuft() ? texte.steuerNachlaufLaeuft : texte.steuerNachlaufStarten }}
+            </button>
+          }
         </div>
       </div>
       @if (wissensquelleMeldung(); as meldung) {

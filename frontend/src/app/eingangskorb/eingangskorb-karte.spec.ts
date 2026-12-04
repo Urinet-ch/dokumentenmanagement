@@ -341,6 +341,32 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(erledigt).toEqual([T.erfolgBestaetigt('Rechnung Muster AG')]);
   });
 
+  it('@req-2.4 zeigt Steuerwerte ausdrücklich als Vorschläge und nicht als bestätigte Markierung', async () => {
+    await zeigen(
+      dokument({
+        finanz: { betrag: 88.4, waehrung: 'CHF' },
+        vorschlag: {
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2026',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              bittePruefen: true,
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('2026');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('BANKZINS');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('CHF 12.35');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain(
+      T.steuerVorschlagNichtBestaetigt,
+    );
+    expect(knoepfe()).not.toContain('Steuermarkierung bestätigen');
+  });
+
   it('zählt die unsicheren Felder in einer Pille, nicht nur über die Farbe (Req 8.1)', async () => {
     await zeigen(MIT_VORSCHLAG);
     const pille = element.querySelector('[data-test=unsichere-felder]');

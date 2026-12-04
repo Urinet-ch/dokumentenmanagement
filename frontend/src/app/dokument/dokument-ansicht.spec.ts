@@ -11,6 +11,7 @@ import {
   DownloadAdresse,
   Kontakt,
   Quelle,
+  SteuerNachlaufResourceService,
   WissensbasisService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
@@ -125,6 +126,9 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   let klassifikationen: DokumentKlassifikationen;
   let quellen: Quelle[];
   let markierungAntwort: Observable<unknown>;
+  let steuerNachlauf: {
+    apiV1SteuerNachlaeufePost: ReturnType<typeof vi.fn>;
+  };
   let wissensbasis: {
     apiV1WissenQuellenGet: () => Observable<Quelle[]>;
     apiV1DokumenteIdWissensquellePost: ReturnType<typeof vi.fn>;
@@ -136,6 +140,9 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     klassifikationen = LEERE_DOKUMENT_KLASSIFIKATIONEN;
     quellen = [];
     markierungAntwort = of({});
+    steuerNachlauf = {
+      apiV1SteuerNachlaeufePost: vi.fn(() => markierungAntwort),
+    };
     wissensbasis = {
       apiV1WissenQuellenGet: vi.fn(() => of(quellen)),
       apiV1DokumenteIdWissensquellePost: vi.fn(() => {
@@ -163,6 +170,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
         provideHttpClientTesting(),
         { provide: DokumentPort, useValue: port },
         { provide: WissensbasisService, useValue: wissensbasis },
+        { provide: SteuerNachlaufResourceService, useValue: steuerNachlauf },
         {
           provide: DokumentKlassifikationenService,
           useValue: { fuerArt: () => of(klassifikationen) },
@@ -199,6 +207,29 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     [...element.querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === text,
     )!;
+
+  it('@req-2.6 reiht für einen ausdrücklich ausgewählten archivierten Beleg einen Vorschlagsauftrag ein', async () => {
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).not.toBeNull();
+
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    await fixture.whenStable();
+
+    expect(steuerNachlauf.apiV1SteuerNachlaeufePost).toHaveBeenCalledWith({ dokumente: ['d1'] });
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufEingereiht);
+  });
+
+  it('bietet den KI-Nachlauf nicht für nicht archivierte Dokumente an', async () => {
+    port.dokument = of({ ...DOKUMENT, status: 'EINGANGSKORB' });
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+  });
+
+  it('bietet den KI-Nachlauf ohne A30 nicht an', async () => {
+    rolle.set('mitarbeiter');
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+  });
 
   it('zeigt Listenwerte mit Anzeigetext aus x-labels, ohne Beschriftung den Rohwert', async () => {
     const schema = (labels: object) => ({

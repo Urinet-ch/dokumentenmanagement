@@ -16,6 +16,7 @@ api/kontakte.service.ts
 api/protokoll.service.ts
 api/quellen.service.ts
 api/stapel.service.ts
+api/steuer-nachlauf-resource.service.ts
 api/trennblaetter.service.ts
 api/vollstndigkeit.service.ts
 api/wissen-ingest-resource.service.ts
@@ -27,6 +28,7 @@ index.ts
 model/abschnittsfehler.ts
 model/aenderung.ts
 model/aktion.ts
+model/anfrage.ts
 model/ansicht.ts
 model/antwort.ts
 model/antwort1.ts

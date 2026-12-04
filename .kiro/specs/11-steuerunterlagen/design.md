@@ -241,6 +241,10 @@ eingeführt. Die Entscheidungen erfordern Folgeänderungen an Spec 02 und 04.
 Für die Folgeänderung der Matrix in Spec 01 sind folgende Zeilen vorgesehen; sie sind neue
 Steuerrechte und ersetzen die zusätzlich nötigen Dokumentrechte nicht:
 
+| Nr. | Aktion | `inhaber` | `mitarbeiter` | `treuhaender` | `geschaeftsstelle` ¹ |
+| --- | --- | --- | --- | --- | --- |
+| A30 | Steuermarkierung manuell ändern und freigegebenen KI-Nachlauf auslösen; zusätzlich A6 | erlaubt | 403 | 403 | 403 |
+
 | Zeile | Aktion |
 | --- | --- |
 | A30 | Markierung manuell anlegen und ändern, Mehrfachänderung und freigegebenen KI-Nachlauf auslösen; zusätzlich A6 |

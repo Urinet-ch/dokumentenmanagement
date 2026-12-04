@@ -57,6 +57,27 @@
     @if (erkannterPartner(); as name) {
       <p class="nebentext" data-test="partner-vorschlag">{{ texte.partnerVorschlag(name) }}</p>
     }
+    @if (steuerVorschlaege().length > 0) {
+      <section
+        class="hinweis info"
+        [attr.aria-labelledby]="'steuer-vorschlaege-titel-' + d.id"
+        data-test="steuer-vorschlaege"
+      >
+        <h3 [id]="'steuer-vorschlaege-titel-' + d.id">{{ texte.steuerVorschlaege }}</h3>
+        <ul>
+          @for (steuer of steuerVorschlaege(); track $index) {
+            <li>
+              {{ steuer.steuerjahr }} · {{ steuer.kategorieCode }} ·
+              {{ betragAnzeige('' + steuer.betrag, d.finanz?.waehrung ?? 'CHF') }}
+              @if (steuer.bittePruefen) {
+                <span class="pruefen">{{ texte.bittePruefen }}</span>
+              }
+            </li>
+          }
+        </ul>
+        <p>{{ texte.steuerVorschlagNichtBestaetigt }}</p>
+      </section>
+    }
 
     @if (d.fehler && !imKorb()) {
       <p class="hinweis gefahr" data-test="fehlertext">

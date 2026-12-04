@@ -22,8 +22,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Die Rechtematrix der Domain stimmt Zelle für Zelle mit den Tabellen der Specs überein: Spec 01, Req 2.6 (A1–A14,
- * A24), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23) und Spec 09, Req 15.1 (A25–A29); die
- * {@code requirements.md} dieser Specs sind die einzigen Quellen. Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
+ * A24), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29) und Spec 11 (A30); die
+ * {@code requirements.md} dieser Specs und Spec 11 {@code design.md} sind die Quellen. Unbekannter Zellentext,
+ * eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
@@ -36,6 +37,7 @@ class RechtematrixSpecTest {
     /** Spec 09, Requirement 15.1: A25 bis A29 (Stapel, Quellen, Begründungen von Lücken; Aufgabe 27.2). */
     private static final Path PRODUKTIVIMPORT_REQUIREMENTS =
             Path.of("../.kiro/specs/09-produktivimport/requirements.md");
+    private static final Path STEUER_DESIGN = Path.of("../.kiro/specs/11-steuerunterlagen/design.md");
     private static final Path MASCHINENLESBARE_MATRIX = Path.of("src/test/resources/rechtematrix.json");
     private static final Pattern ZEILE = Pattern.compile("^\\| (A\\d+) \\|.*");
     private static final Pattern TRENNZEILE = Pattern.compile("^\\|( --- \\|)+$");
@@ -49,7 +51,8 @@ class RechtematrixSpecTest {
         Map<Aktion, Map<Rolle, Ergebnis>> wissen = lesen(Files.readAllLines(WISSEN_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> verwaltung = lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> produktivimport = lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS));
-        List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport);
+        Map<Aktion, Map<Rolle, Ergebnis>> steuer = lesen(Files.readAllLines(STEUER_DESIGN));
+        List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport, steuer);
         for (int i = 0; i < quellen.size(); i++) {
             for (int j = i + 1; j < quellen.size(); j++) {
                 assertThat(quellen.get(i).keySet()).doesNotContainAnyElementsOf(quellen.get(j).keySet());
@@ -57,9 +60,11 @@ class RechtematrixSpecTest {
         }
         assertThat(produktivimport.keySet()).containsExactly(Aktion.A25, Aktion.A26, Aktion.A27, Aktion.A28,
                 Aktion.A29);
+        assertThat(steuer.keySet()).containsExactly(Aktion.A30);
         spec.putAll(wissen);
         spec.putAll(verwaltung);
         spec.putAll(produktivimport);
+        spec.putAll(steuer);
 
         assertThat(spec.keySet()).containsExactlyInAnyOrder(Aktion.values());
         spec.forEach((aktion, zeile) -> zeile.forEach((rolle, ergebnis) ->
@@ -76,6 +81,7 @@ class RechtematrixSpecTest {
         spec.putAll(lesen(Files.readAllLines(WISSEN_REQUIREMENTS)));
         spec.putAll(lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS)));
         spec.putAll(lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS)));
+        spec.putAll(lesen(Files.readAllLines(STEUER_DESIGN)));
 
         Map<Aktion, JsonNode> dateizeilen = new java.util.LinkedHashMap<>();
         json.path("aktionen").forEach(zeile -> {
@@ -130,7 +136,8 @@ class RechtematrixSpecTest {
     }
 
     /**
-     * Liest die Zeilen der ersten Tabelle mit dem gemeinsamen Tabellenkopf der vier Quellen ({@code | Nr. | Aktion |}
+     * Liest die Zeilen der ersten Tabelle mit dem gemeinsamen Tabellenkopf der Berechtigungsquellen
+     * ({@code | Nr. | Aktion |}
      * und die Rollen wie in Spec 01, Req 2.6) in einer {@code requirements.md}; spätere Tabellen derselben Datei nicht.
      * Jede der vier Quellen hat genau eine solche Tabelle.
      */
@@ -184,6 +191,9 @@ class RechtematrixSpecTest {
         }
         if (aktion.compareTo(Aktion.A25) >= 0 && aktion.compareTo(Aktion.A29) <= 0) {
             return "Spec 09, Req 15.1";
+        }
+        if (aktion == Aktion.A30) {
+            return "Spec 11, Design";
         }
         return "Spec 01, Req 2.6";
     }

@@ -11,6 +11,7 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
+import ch.urinet.archiv.ki.domain.SteuerKategorie;
 import ch.urinet.archiv.mandant.adapter.out.seed.KlassenpfadKonfigurationSeed;
 import ch.urinet.archiv.mandant.application.KonfigurationSeed;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -197,6 +198,28 @@ class ErfassungPromptTest {
         assertThat(eigenschaften.has("zugriff")).isFalse();
         assertThat(eigenschaften.has("veroeffentlicht")).isFalse();
         assertThat(eigenschaften.has("betrag")).isFalse();
+    }
+
+    @Test
+    void antwortschemaBegrenztSteuerkategorienAufAktiveUndNichtGesperrteWerte() throws IOException {
+        ArtEintrag art = new ArtEintrag("DOKUMENT_A", "Dokument", null, "NORMAL", List.of("frei"),
+                false, true, List.of(), null, null, List.of(), null, 0,
+                "{\"type\":\"object\",\"properties\":{},\"additionalProperties\":false}",
+                Map.of(), List.of(), Map.of());
+        List<SteuerKategorie> kategorien = List.of(
+                new SteuerKategorie("AKTIV", "Aktiv", true, false),
+                new SteuerKategorie("GESPERRT", "Gesperrt", true, true),
+                new SteuerKategorie("INAKTIV", "Inaktiv", false, false));
+
+        JsonNode schema = new ObjectMapper().readTree(ErfassungAntwortSchema.json(List.of(art), List.of(), kategorien));
+        JsonNode steuerposition = schema.path("properties").path("steuerVorschlaege").path("items");
+
+        assertThat(steuerposition.path("properties").path("kategorieCode").path("enum").toString())
+                .isEqualTo("[\"AKTIV\"]");
+        assertThat(steuerposition.path("additionalProperties").asBoolean()).isFalse();
+        assertThat(steuerposition.path("properties").path("sicherheitBetrag").path("minimum").asInt()).isZero();
+        assertThat(steuerposition.path("properties").path("sicherheitBetrag").path("maximum").asInt()).isEqualTo(1);
+        assertThat(ErfassungAntwortSchema.json(List.of(art), List.of()).contains("steuerVorschlaege")).isFalse();
     }
 
     @Test

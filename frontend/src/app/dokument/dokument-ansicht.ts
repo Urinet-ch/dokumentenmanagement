@@ -27,7 +27,14 @@ import {
   startWith,
   switchMap,
 } from 'rxjs';
-import { Dokument, Dokumentart, DownloadAdresse, Quelle, WissensbasisService } from '../gemeinsam/api';
+import {
+  Dokument,
+  Dokumentart,
+  DownloadAdresse,
+  Quelle,
+  SteuerNachlaufResourceService,
+  WissensbasisService,
+} from '../gemeinsam/api';
 import { anzeigeText, listeZu, zusatzFelder, zusatzGueltig } from './aenderung';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
@@ -98,6 +105,7 @@ interface Zusatzfeld {
 export class DokumentAnsicht {
   private readonly port = inject(DokumentPort);
   private readonly wissensbasis = inject(WissensbasisService);
+  private readonly steuerNachlauf = inject(SteuerNachlaufResourceService);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -176,6 +184,13 @@ export class DokumentAnsicht {
     const d = this.dokument();
     return !!d && AENDERBAR.has(d.status) && this.anmeldung.darf('A6');
   });
+  protected readonly darfSteuerNachlauf = computed(() => {
+    const dokument = this.dokument();
+    return dokument?.status === 'ARCHIVIERT'
+      && this.anmeldung.darf('A30')
+      && this.anmeldung.darf('A6');
+  });
+  protected readonly steuerNachlaufLaeuft = signal(false);
   protected readonly bearbeiten = signal(false);
   /** Nur eine bekannte, aktive Art, die sich von der gespeicherten unterscheidet; sonst gilt `?art=` nicht. */
   protected readonly artVorbelegung = computed(() => {
@@ -393,6 +408,33 @@ export class DokumentAnsicht {
 
   protected wissensquelleEntfernen(): void {
     this.wissensquelleAendern(false);
+  }
+
+  protected steuerNachlaufStarten(): void {
+    const dokument = this.dokument();
+    if (!dokument || !this.darfSteuerNachlauf() || this.steuerNachlaufLaeuft()) {
+      return;
+    }
+    this.steuerNachlaufLaeuft.set(true);
+    this.abos.add(
+      this.steuerNachlauf.apiV1SteuerNachlaeufePost({ dokumente: [dokument.id] }).subscribe({
+        next: () => {
+          this.steuerNachlaufLaeuft.set(false);
+          this.melden(this.texte.steuerNachlaufEingereiht);
+        },
+        error: (fehler: unknown) => {
+          this.steuerNachlaufLaeuft.set(false);
+          const code = fehler instanceof HttpErrorResponse ? fehler.status : 0;
+          this.melden(
+            code === 429
+              ? this.texte.steuerNachlaufBudgetErschoepft
+              : code === 409
+                ? this.texte.steuerNachlaufBereitsAktiv
+                : httpFehlerMeldung(fehler),
+          );
+        },
+      }),
+    );
   }
 
   protected vorschauNeuLaden(): void {

@@ -1,4 +1,5 @@
-// Rechtematrix (Spec 01, Req 2.6) für die Oberfläche: Sie blendet nur aus, das Backend prüft jede Aktion selbst.
+// Rechtematrix (Spec 01, Req 2.6; Spec 11 A30) für die Oberfläche: Sie blendet nur aus,
+// das Backend prüft jede Aktion selbst.
 
 export type Rolle = 'inhaber' | 'geschaeftsstelle' | 'mitarbeiter' | 'treuhaender';
 
@@ -6,7 +7,7 @@ export type Rolle = 'inhaber' | 'geschaeftsstelle' | 'mitarbeiter' | 'treuhaende
 const RANGFOLGE: readonly Rolle[] = ['inhaber', 'geschaeftsstelle', 'mitarbeiter', 'treuhaender'];
 
 // EXPORT: Jahresexport (Spec 02, Req 7.1, 7.5); A24: Chat-Auswertung (Spec 02, Req 15.5–15.8).
-export type Aktion = 'A1' | 'A2' | 'A5' | 'A6' | 'A7' | 'A8' | 'A9' | 'A10' | 'A11' | 'A12' | 'A13' | 'A14' | 'A15' | 'A16' | 'A17' | 'A18' | 'A19' | 'A20' | 'A21' | 'A22' | 'A23' | 'A24' | 'A25' | 'A26' | 'A27' | 'A28' | 'A29' | 'EXPORT' | 'VOLLSTAENDIGKEIT';
+export type Aktion = 'A1' | 'A2' | 'A5' | 'A6' | 'A7' | 'A8' | 'A9' | 'A10' | 'A11' | 'A12' | 'A13' | 'A14' | 'A15' | 'A16' | 'A17' | 'A18' | 'A19' | 'A20' | 'A21' | 'A22' | 'A23' | 'A24' | 'A25' | 'A26' | 'A27' | 'A28' | 'A29' | 'A30' | 'EXPORT' | 'VOLLSTAENDIGKEIT';
 
 // Rollen, für die die Aktion nicht 403 ist (A2: alle Rollen; Einschränkungen nach Vertraulichkeit macht das Backend).
 const ERLAUBT: Record<Aktion, readonly Rolle[]> = {
@@ -37,6 +38,7 @@ const ERLAUBT: Record<Aktion, readonly Rolle[]> = {
   A27: ['inhaber', 'treuhaender', 'geschaeftsstelle'],
   A28: ['inhaber'],
   A29: ['inhaber'],
+  A30: ['inhaber'],
   EXPORT: ['inhaber', 'treuhaender'],
   VOLLSTAENDIGKEIT: ['inhaber', 'treuhaender', 'geschaeftsstelle'],
 };

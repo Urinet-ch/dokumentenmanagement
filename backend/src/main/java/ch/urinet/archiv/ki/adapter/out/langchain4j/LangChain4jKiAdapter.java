@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.wissen.application.WissenAusgeschaltet;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
+import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.image.Image;
@@ -200,12 +201,12 @@ public class LangChain4jKiAdapter implements KiPort {
 
     @Override
     public String antwortschema(Anfrage anfrage) {
-        return AntwortSchema.json(anfrage.arten(), anfrage.klassifikationen());
+        return ErfassungAntwortSchema.json(anfrage.arten(), anfrage.klassifikationen(), anfrage.steuerKategorien());
     }
 
     @Override
     public String antwortschemaFuerKennung(Anfrage anfrage) {
-        return schemaFuerKennung(anfrage.arten(), anfrage.klassifikationen());
+        return antwortschema(anfrage);
     }
 
     @Override
@@ -279,11 +280,19 @@ public class LangChain4jKiAdapter implements KiPort {
                 dynamischeWerte.put(e.getKey(), new ObjectMapper().convertValue(e.getValue(), Object.class));
             }
         });
+        List<SteuerVorschlag> steuerVorschlaege = new ArrayList<>();
+        JsonNode steuer = v.path("steuerVorschlaege");
+        if (steuer.isArray()) {
+            steuer.forEach(position -> steuerVorschlaege.add(new SteuerVorschlag(text(position, "steuerjahr"),
+                    text(position, "kategorieCode"), dezimal(position, "betrag"),
+                    dezimal(position, "sicherheitSteuerjahr"), dezimal(position, "sicherheitKategorie"),
+                    dezimal(position, "sicherheitBetrag"))));
+        }
         return new Rohvorschlag(text(v, "art"), text(v, "titel"), text(v, "datum"), text(v, "partnerName"),
                 text(v, "partnerUid"), text(v, "partnerIban"), text(v, "partnerEmail"), text(v, "belegnummer"),
                 text(v, "richtung"), dezimal(v, "betrag"), text(v, "waehrung"), text(v, "faelligkeit"),
                 text(v, "qrReferenz"), text(v, "vertraulichkeit"), tags, sicherheit, dynamischeWerte,
-                dynamischeSicherheit);
+                dynamischeSicherheit, steuerVorschlaege);
     }
 
     private static String text(JsonNode node, String feld) {

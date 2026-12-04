@@ -714,6 +714,9 @@ export const TEXTE = {
     ohneVorschau: 'Keine Vorschau',
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
+    steuerVorschlaege: 'Steuer-Vorschläge',
+    steuerVorschlagNichtBestaetigt:
+      'Diese Angaben sind nur Vorschläge. Eine Steuermarkierung wird erst durch eine separate ausdrückliche Bestätigung angelegt.',
     status: {
       EINGANGSKORB: 'Zu prüfen',
       FEHLER: 'Fehler bei der Verarbeitung',
@@ -1110,6 +1113,11 @@ export const TEXTE = {
     wissensquelleMarkiert: 'Wissensquelle markiert. Der Ingest wurde eingereiht.',
     wissensquelleEntfernt: 'Markierung entfernt. Bestehende Wissensseiten bleiben erhalten.',
     wissensquelleAktionLaeuft: 'Wird verarbeitet …',
+    steuerNachlaufStarten: 'KI-Steuervorschläge erstellen',
+    steuerNachlaufLaeuft: 'Nachlauf wird eingereiht …',
+    steuerNachlaufEingereiht: 'Nachlauf eingereiht. Ergebnisse bleiben unbestätigte Vorschläge.',
+    steuerNachlaufBudgetErschoepft: 'Das KI-Nachlaufbudget ist ausgeschöpft oder nicht freigegeben.',
+    steuerNachlaufBereitsAktiv: 'Für diesen Mandanten läuft bereits ein KI-Nachlauf.',
     wissensquelleGruende: {
       NICHT_ARCHIVIERT: 'Nur archivierte Dokumente können als Wissensquelle verwendet werden.',
       PERSONAL: 'Dokumente mit Vertraulichkeit «Personal» können nicht als Wissensquelle verwendet werden.',

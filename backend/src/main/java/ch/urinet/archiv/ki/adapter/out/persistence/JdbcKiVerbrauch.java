@@ -11,6 +11,8 @@ import jakarta.transaction.Transactional;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -57,6 +59,34 @@ public class JdbcKiVerbrauch implements KiVerbrauchPort {
             einfuegen.executeUpdate();
         } catch (SQLException e) {
             throw new IllegalStateException("KI-Verbrauch nicht geschrieben", e);
+        }
+    }
+
+    @Override
+    public long tokensSeit(String zweck, Instant seit) {
+        if (!KiVerbrauchPort.STEUER_NACHLAUF.equals(zweck)) {
+            throw new IllegalArgumentException("Nur der Steuer-Nachlauf darf sein Budget abfragen");
+        }
+        String schema = aufloesung.schema();
+        if (!SCHEMA.matcher(schema).matches()) {
+            throw new IllegalStateException("KI-Verbrauch ohne Mandanten-Schema");
+        }
+        String sql = "select least(coalesce(sum(tokens_ein::numeric + tokens_aus::numeric), 0), "
+                + "9223372036854775807)::bigint from " + schema
+                + ".ki_verbrauch where zweck = ? and zeit >= ?";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(5);
+            abfrage.setString(1, zweck);
+            abfrage.setObject(2, seit.atOffset(ZoneOffset.UTC));
+            try (var ergebnis = abfrage.executeQuery()) {
+                if (!ergebnis.next()) {
+                    throw new IllegalStateException("KI-Verbrauchsabfrage ohne Ergebnis");
+                }
+                return ergebnis.getLong(1);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("KI-Verbrauch nicht abgefragt", e);
         }
     }
 }

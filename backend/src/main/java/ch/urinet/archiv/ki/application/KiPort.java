@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki.application;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
+import ch.urinet.archiv.ki.domain.SteuerKategorie;
 
 import java.util.List;
 import java.util.Objects;
@@ -52,7 +53,8 @@ public interface KiPort {
      *                     bleibt die Nachricht die des Gate-Laufs
      */
     record Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg, Optional<String> fehler,
-                   String beispiele, List<ArtEintrag> arten, List<KiKlassifikation> klassifikationen) {
+                   String beispiele, List<ArtEintrag> arten, List<KiKlassifikation> klassifikationen,
+                   List<SteuerKategorie> steuerKategorien) {
         public Anfrage {
             Objects.requireNonNull(systemPrompt, "systemPrompt");
             Objects.requireNonNull(qr, "qr");
@@ -62,21 +64,28 @@ public interface KiPort {
             Objects.requireNonNull(beispiele, "beispiele");
             arten = List.copyOf(arten);
             klassifikationen = List.copyOf(klassifikationen);
+            steuerKategorien = List.copyOf(steuerKategorien);
         }
 
         public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
                        Optional<String> fehler, String beispiele) {
-            this(systemPrompt, qr, text, bildJpeg, fehler, beispiele, List.of(), List.of());
+            this(systemPrompt, qr, text, bildJpeg, fehler, beispiele, List.of(), List.of(), List.of());
+        }
+
+        public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
+                       Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                       List<KiKlassifikation> klassifikationen) {
+            this(systemPrompt, qr, text, bildJpeg, fehler, beispiele, arten, klassifikationen, List.of());
         }
 
         public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
                        Optional<String> fehler) {
-            this(systemPrompt, qr, text, bildJpeg, fehler, "", List.of(), List.of());
+            this(systemPrompt, qr, text, bildJpeg, fehler, "", List.of(), List.of(), List.of());
         }
 
         public Anfrage nachfrage(String grund) {
             return new Anfrage(systemPrompt, qr, text, bildJpeg, Optional.of(grund), beispiele, arten,
-                    klassifikationen);
+                    klassifikationen, steuerKategorien);
         }
     }
 

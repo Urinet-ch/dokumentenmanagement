@@ -81,6 +81,27 @@ import {
 
 type Modus = 'ansicht' | 'formular' | 'rueckfragePdfa' | 'rueckfrageFrist' | 'verwerfen';
 type Zusatz = { ohnePdfa?: boolean; fristAbgelaufenAkzeptiert?: boolean };
+type SteuerVorschlagAnzeige = {
+  steuerjahr: string;
+  kategorieCode: string;
+  betrag: number;
+  bittePruefen: boolean;
+};
+
+function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
+  if (!vorschlag || typeof vorschlag !== 'object') return [];
+  const werte = (vorschlag as Record<string, unknown>)['steuerVorschlaege'];
+  if (!Array.isArray(werte)) return [];
+  return werte.filter(
+    (wert): wert is SteuerVorschlagAnzeige =>
+      typeof wert === 'object' &&
+      wert !== null &&
+      typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string' &&
+      typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string' &&
+      typeof (wert as SteuerVorschlagAnzeige).betrag === 'number' &&
+      typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean',
+  );
+}
 
 const NEU_LADEN = new Set(['STATUS_KONFLIKT', 'VERSION_KONFLIKT', 'NICHT_GEFUNDEN']);
 const IM_FORMULAR: Record<string, string> = {
@@ -127,6 +148,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly veraltet = output<string>();
 
   protected readonly texte = TEXTE.eingangskorb;
+  protected readonly betragAnzeige = betragAnzeige;
   protected readonly richtungen = ['EINNAHME', 'AUSGABE'];
   protected readonly vertraulichkeiten = ['', 'NORMAL', 'INTERN', 'PERSONAL'];
 
@@ -171,6 +193,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     anzeigeTitel(this.dokument().titel, this.entwurf().titel, this.dokument().dateiname),
   );
   protected readonly titel = computed(() => this.anzeige().text);
+  protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));

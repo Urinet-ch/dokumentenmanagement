@@ -290,6 +290,16 @@
         "treuhaender": {"ergebnis": "403", "http": ["403"]},
         "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
       }
+    },
+    {
+      "id": "A30",
+      "quelle": "Spec 11, Design",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
     }
   ]
 }

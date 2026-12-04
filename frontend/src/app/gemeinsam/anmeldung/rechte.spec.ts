@@ -86,6 +86,13 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
+  it('erlaubt den KI-Nachlauf mit A30 nur dem Inhaber', () => {
+    expect(darf('inhaber', 'A30')).toBe(true);
+    for (const rolle of ['mitarbeiter', 'treuhaender', 'geschaeftsstelle'] as const) {
+      expect(darf(rolle, 'A30')).toBe(false);
+    }
+  });
+
   it('zeigt Vollständigkeit nur mit voller Berichtssicht und erlaubt Begründungen nur dem Inhaber', () => {
     for (const rolle of ['inhaber', 'treuhaender', 'geschaeftsstelle'] as const) {
       expect(darf(rolle, 'VOLLSTAENDIGKEIT')).toBe(true);

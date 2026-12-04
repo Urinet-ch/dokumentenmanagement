@@ -12,15 +12,20 @@ import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.ki.domain.Merkmale;
 import ch.urinet.archiv.ki.domain.QrDaten;
+import ch.urinet.archiv.ki.domain.SteuerKategorie;
+import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.ki.domain.VorschlagNachbearbeitung;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -54,12 +59,19 @@ public class MetadatenExtraktion {
     private final ZusatzSchemaPruefer zusatzSchema;
     private final MandantEinstellungen einstellungen;
     private final BeispielAuswahl beispiele;
+    private final SteuerVorschlagAblage steuerVorschlagAblage;
+    private final SteuerNachlaufBudget steuerNachlaufBudget;
     private final Duration musterZeitgrenze;
+    private final BigDecimal schwelle;
 
+    @Inject
     public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
                                KonfigurationLesen konfiguration, ZusatzSchemaPruefer zusatzSchema,
                                MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
-                               @ConfigProperty(name = "archiv.dokumentart.muster-zeitgrenze") Duration musterZeitgrenze) {
+                               SteuerVorschlagAblage steuerVorschlagAblage,
+                               SteuerNachlaufBudget steuerNachlaufBudget,
+                               @ConfigProperty(name = "archiv.dokumentart.muster-zeitgrenze") Duration musterZeitgrenze,
+                               @ConfigProperty(name = "archiv.ki.schwelle") BigDecimal schwelle) {
         this.ki = ki;
         this.qrLeser = qrLeser;
         this.seitenbild = seitenbild;
@@ -68,7 +80,27 @@ public class MetadatenExtraktion {
         this.zusatzSchema = zusatzSchema;
         this.einstellungen = einstellungen;
         this.beispiele = beispiele;
+        this.steuerVorschlagAblage = steuerVorschlagAblage;
+        this.steuerNachlaufBudget = steuerNachlaufBudget;
         this.musterZeitgrenze = musterZeitgrenze;
+        this.schwelle = schwelle;
+    }
+
+    public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
+                               KonfigurationLesen konfiguration, ZusatzSchemaPruefer zusatzSchema,
+                               MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
+                               SteuerVorschlagAblage steuerVorschlagAblage, Duration musterZeitgrenze,
+                               BigDecimal schwelle) {
+        this(ki, qrLeser, seitenbild, verbrauch, konfiguration, zusatzSchema, einstellungen, beispiele,
+                steuerVorschlagAblage, null, musterZeitgrenze, schwelle);
+    }
+
+    public MetadatenExtraktion(KiPort ki, QrLeserPort qrLeser, SeitenbildPort seitenbild, KiVerbrauchPort verbrauch,
+                               KonfigurationLesen konfiguration, ZusatzSchemaPruefer zusatzSchema,
+                               MandantEinstellungen einstellungen, BeispielAuswahl beispiele,
+                               Duration musterZeitgrenze) {
+        this(ki, qrLeser, seitenbild, verbrauch, konfiguration, zusatzSchema, einstellungen, beispiele, null,
+                musterZeitgrenze, new BigDecimal("0.9"));
     }
 
     /**
@@ -80,10 +112,16 @@ public class MetadatenExtraktion {
      * @param eingang Eingangsdatum in Europe/Zurich (Regel R3)
      */
     public record Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
-                          Optional<byte[]> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel) {
+                          Optional<byte[]> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
+                          boolean steuerNachlauf) {
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                        Optional<byte[]> bild, LocalDate eingang) {
-            this(dokumentId, mandant, text, qr, bild, eingang, Optional.empty());
+            this(dokumentId, mandant, text, qr, bild, eingang, Optional.empty(), false);
+        }
+
+        public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
+                       Optional<byte[]> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel) {
+            this(dokumentId, mandant, text, qr, bild, eingang, dateinameRegel, false);
         }
 
         public Eingabe {
@@ -152,9 +190,13 @@ public class MetadatenExtraktion {
                 konfig.einstellungen().kennungen().ibans(), eigeneArten,
                 alleArten.stream().flatMap(art -> art.belegnummerMuster().stream()).toList());
         List<KiKlassifikation> klassifikationen = klassifikationen(konfig, arten);
+        List<SteuerKategorie> steuerKategorien = steuerVorschlagAblage.kategorien(eingabe.mandant()).stream()
+                .filter(SteuerKategorie::aktiv)
+                .filter(kategorie -> !kategorie.gesperrt())
+                .toList();
         String grundPrompt = ErfassungPrompt.system(mandant.name(),
                 ErfassungPrompt.artListe(arten, eigeneArten, mandant.name()),
-                konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen);
+                konfig.kiTexte().rolle(), konfig.kiTexte().feldregeln(), klassifikationen, steuerKategorien);
         String system = grundPrompt;
         Optional<QrDaten> qr = eingabe.qr();
         Optional<byte[]> bild = eingabe.bild();
@@ -162,7 +204,7 @@ public class MetadatenExtraktion {
         String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
                 ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
         KiPort.Anfrage anfrage = new KiPort.Anfrage(system, ErfassungPrompt.qr(qr), text, bild, Optional.empty(),
-                auswahl, arten, klassifikationen);
+                auswahl, arten, klassifikationen, steuerKategorien);
         String schemaKennung = ki.antwortschemaFuerKennung(anfrage);
         String kennung = ErfassungPrompt.hash(grundPrompt, schemaKennung, ki.artCodes(anfrage),
                 ErfassungPrompt.BILDWEG);
@@ -170,9 +212,11 @@ public class MetadatenExtraktion {
             LOG.warnf("KI-Vorschlag für Dokument %s mit Prompt %s statt %s aus Gate 0 (Mandantenname oder Arten "
                     + "weichen ab)", eingabe.dokumentId(), kennung, ErfassungPrompt.GATE_KENNUNG);
         }
-        KiPort.Antwort antwort = aufrufen(anfrage);
+        String verbrauchszweck = eingabe.steuerNachlauf()
+                ? KiVerbrauchPort.STEUER_NACHLAUF : KiVerbrauchPort.ERFASSUNG;
+        KiPort.Antwort antwort = aufrufen(anfrage, verbrauchszweck, eingabe.steuerNachlauf());
         if (antwort instanceof KiPort.Schemafehler) {
-            antwort = aufrufen(anfrage.nachfrage(NACHFRAGE_GRUND));
+            antwort = aufrufen(anfrage.nachfrage(NACHFRAGE_GRUND), verbrauchszweck, eingabe.steuerNachlauf());
         }
         return switch (antwort) {
             case KiPort.Gueltig g -> {
@@ -186,7 +230,8 @@ public class MetadatenExtraktion {
                 LOG.infof("KI-Vorschlag für Dokument %s (Prompt %s, Nachbearbeitung %s, QR %s, Bildweg %s)",
                         eingabe.dokumentId(), kennung, VorschlagNachbearbeitung.FASSUNG,
                         qr.isPresent(), bild.isPresent());
-                yield DateinamenAbgleich.anwenden(Optional.of(vorschlag), eingabe.dateinameRegel(), eingabe.text());
+                yield DateinamenAbgleich.anwenden(Optional.of(vorschlag), eingabe.dateinameRegel(), eingabe.text())
+                        .map(v -> steuerVorschlaege(v, g.vorschlag().steuerVorschlaege(), steuerKategorien));
             }
             case KiPort.Schemafehler s -> {
                 LOG.warnf("KI-Vorschlag für Dokument %s ohne Ergebnis: auch die Nachfrage ausserhalb des Schemas (%s)",
@@ -200,6 +245,46 @@ public class MetadatenExtraktion {
                 yield dateinameVorschlag;
             }
         };
+    }
+
+    private Vorschlag steuerVorschlaege(Vorschlag v, List<SteuerVorschlag> roh,
+                                        List<SteuerKategorie> kategorien) {
+        List<SteuerVorschlag> geprueft = roh.stream()
+                .filter(kandidat -> kategorien.stream().anyMatch(k -> k.code().equals(kandidat.kategorieCode())))
+                .filter(kandidat -> kandidat.steuerjahr() != null
+                        && kandidat.steuerjahr().matches("[0-9]{4}")
+                        && !kandidat.steuerjahr().equals("0000"))
+                .filter(kandidat -> kandidat.betrag() != null)
+                .map(kandidat -> {
+                    BigDecimal betrag;
+                    try {
+                        betrag = kandidat.betrag().setScale(2, RoundingMode.UNNECESSARY);
+                    } catch (ArithmeticException e) {
+                        return null;
+                    }
+                    if (betrag.precision() > 12) {
+                        return null;
+                    }
+                    BigDecimal jahrSicherheit = sicherheit(kandidat.sicherheitSteuerjahr());
+                    BigDecimal kategorieSicherheit = sicherheit(kandidat.sicherheitKategorie());
+                    BigDecimal betragSicherheit = sicherheit(kandidat.sicherheitBetrag());
+                    return new SteuerVorschlag(kandidat.steuerjahr(), kandidat.kategorieCode(), betrag,
+                            jahrSicherheit, kategorieSicherheit, betragSicherheit,
+                            jahrSicherheit.compareTo(schwelle) < 0
+                                    || kategorieSicherheit.compareTo(schwelle) < 0
+                                    || betragSicherheit.compareTo(schwelle) < 0);
+                })
+                .filter(Objects::nonNull)
+                .toList();
+        return new Vorschlag(v.art(), v.titel(), v.datum(), v.partnerName(), v.partnerUid(), v.partnerIban(),
+                v.partnerEmail(), v.belegnummer(), v.richtung(), v.betrag(), v.waehrung(), v.faelligkeit(),
+                v.qrReferenz(), v.vertraulichkeit(), v.tags(), v.sicherheit(), v.mandantIstAussteller(),
+                v.umstufung(), v.dynamischeWerte(), v.dynamischeSicherheit(), v.herkunft(), v.bittePruefen(), geprueft);
+    }
+
+    private static BigDecimal sicherheit(BigDecimal wert) {
+        return wert != null && wert.compareTo(BigDecimal.ZERO) >= 0 && wert.compareTo(BigDecimal.ONE) <= 0
+                ? wert : BigDecimal.ZERO;
     }
 
     private static List<ArtEintrag> arten(Konfiguration konfiguration, ZusatzSchemaPruefer zusatzSchema) {
@@ -230,14 +315,20 @@ public class MetadatenExtraktion {
                 .toList();
     }
 
-    private KiPort.Antwort aufrufen(KiPort.Anfrage anfrage) {
+    private KiPort.Antwort aufrufen(KiPort.Anfrage anfrage, String zweck, boolean steuerNachlauf) {
+        if (steuerNachlauf && (steuerNachlaufBudget == null || !steuerNachlaufBudget.darfFortsetzen())) {
+            throw new SteuerNachlaufBudgetErschoepft();
+        }
         KiPort.Antwort antwort = ki.metadaten(anfrage);
         if (antwort instanceof KiPort.OhneZugang) {
             return antwort;
         }
         try {
-            verbrauch.erfassen(KiVerbrauchPort.ERFASSUNG, antwort.verbrauch());
+            verbrauch.erfassen(zweck, antwort.verbrauch());
         } catch (RuntimeException e) {
+            if (steuerNachlauf) {
+                throw e;
+            }
             LOG.warnf("KI-Verbrauch nicht gespeichert (%s)", e.getClass().getName());
         }
         return antwort;

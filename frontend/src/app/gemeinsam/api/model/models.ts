@@ -1,6 +1,7 @@
 export * from './abschnittsfehler';
 export * from './aenderung';
 export * from './aktion';
+export * from './anfrage';
 export * from './ansicht';
 export * from './antwort';
 export * from './antwort1';

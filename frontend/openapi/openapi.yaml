@@ -117,6 +117,15 @@ components:
       - A27
       - A28
       - A29
+    Anfrage:
+      type: object
+      properties:
+        dokumente:
+          type: array
+          items:
+            type: string
+            format: uuid
+            pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
     Ansicht:
       type: object
       properties:
@@ -9120,6 +9129,32 @@ paths:
         - inhaber
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuer-nachlaeufe:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Anfrage"
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: {}
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+        "400":
+          description: Bad Request
+      summary: Starten
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF
