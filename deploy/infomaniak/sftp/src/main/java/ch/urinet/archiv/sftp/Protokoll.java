@@ -56,7 +56,7 @@ final class Protokoll implements SessionListener, SftpEventListener {
     @Override
     public void sessionEvent(Session session, Event event) {
         if (event == Event.Authenticated) {
-            log.ereignis("anmeldung", "benutzer", session.getUsername(), "adresse", adresse(session),
+            log.ereignis("anmeldung", "benutzer", kuerzen(session.getUsername()), "adresse", adresse(session),
                     "ergebnis", "angenommen", "schluesseltyp", session.getAttribute(SCHLUESSELTYP));
         }
     }
@@ -116,7 +116,7 @@ final class Protokoll implements SessionListener, SftpEventListener {
     }
 
     private void operation(ServerSession session, String operation, Path pfad, Path ziel, Throwable fehler) {
-        log.ereignis("sftp", "benutzer", session.getUsername(), "operation", operation,
+        log.ereignis("sftp", "benutzer", kuerzen(session.getUsername()), "operation", operation,
                 "pfad", pfad == null ? null : pfad.toString(), "ziel", ziel == null ? null : ziel.toString(),
                 "ergebnis", fehler == null ? "ok" : "fehler");
     }
@@ -136,6 +136,13 @@ final class Protokoll implements SessionListener, SftpEventListener {
             return i.getAddress().getHostAddress();
         }
         return a == null ? null : a.toString();
+    }
+
+    static String kuerzen(String benutzer) {
+        if (benutzer == null || benutzer.codePointCount(0, benutzer.length()) <= 64) {
+            return benutzer;
+        }
+        return benutzer.substring(0, benutzer.offsetByCodePoints(0, 64));
     }
 
     private static Map<String, String> namen(Map<KexProposalOption, String> vorschlag) {

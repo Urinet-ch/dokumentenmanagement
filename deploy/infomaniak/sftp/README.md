@@ -27,6 +27,11 @@ Fabian richtet Netz, EntryPoint und Firewall ein und übernimmt den Workflow-Pat
 - Fehlgeschlagene Schlüsselanmeldungen werden je Quelladresse und Benutzer begrenzt; höchstens vier SSH-Sitzungen
   sind gleichzeitig offen, auch vor der Anmeldung und global über alle Benutzer. Sitzungen haben zudem Leerlauf- und
   Gesamtdauergrenzen. Neue Dateien sind auf 200 MiB beschränkt.
+- Eine erfolglose Sitzung mit Schlüsselversuch zählt einmal, unabhängig von der Anzahl angebotener Schlüssel.
+  Eine erfolgreiche Anmeldung setzt die Fehlversuche des betroffenen Paars zurück. Ungültige und nicht konfigurierte
+  Benutzernamen teilen je Quelladresse einen Zähler und eine allfällige Sperre; konfigurierte Benutzer bleiben getrennt.
+  Abgelaufene Zähler werden beim nächsten Fehlversuch periodisch bereinigt. Benutzernamen im Log sind auf 64 Zeichen
+  begrenzt.
 - Hinter einem gemeinsamen TCP-Proxy sieht der Dienst für alle Verbindungen dieselbe Quelladresse; deshalb wird
   zusätzlich nach Benutzer getrennt. Falsche Schlüssel für andere Benutzernamen sperren `scan-urinet` nicht, aber
   falsche Schlüssel für `scan-urinet` selbst können ihn sperren; der Zugang besteht deshalb nur über das Tailnet.

@@ -36,6 +36,8 @@ public final class ScanServer {
     public static final List<String> UNTERORDNER = List.of("stapel", "einzeln", "glas");
     private static final AttributeRepository.AttributeKey<Boolean> FEHLVERSUCH_VERBUCHT =
             new AttributeRepository.AttributeKey<>();
+    private static final AttributeRepository.AttributeKey<String> ZAEHLER_BENUTZER =
+            new AttributeRepository.AttributeKey<>();
     private static final AttributeRepository.AttributeKey<Boolean> SITZUNG_RESERVIERT =
             new AttributeRepository.AttributeKey<>();
 
@@ -83,10 +85,11 @@ public final class ScanServer {
         server.setGSSAuthenticator(null);
         server.setHostBasedAuthenticator(null);
         AnmeldeSperre anmeldeSperre = new AnmeldeSperre(konfiguration.maxFehlanmeldungen(),
-                konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(), uhr);
+                konfiguration.fehlanmeldeFenster(), konfiguration.fehlanmeldeSperre(), uhr, schluessel.keySet());
         Semaphore sitzungsplaetze = new Semaphore(konfiguration.maxSitzungen());
         server.setPublickeyAuthenticator((benutzer, key, session) -> {
-            session.setAttribute(Protokoll.BENUTZER, benutzer);
+            session.setAttribute(Protokoll.BENUTZER, Protokoll.kuerzen(benutzer));
+            session.setAttribute(ZAEHLER_BENUTZER, anmeldeSperre.zaehlerBenutzer(benutzer));
             var adresse = session.getIoSession().getRemoteAddress();
             if (anmeldeSperre.gesperrt(adresse, benutzer)) {
                 session.setAttribute(Protokoll.ANMELDE_GESPERRT, true);
@@ -97,9 +100,6 @@ public final class ScanServer {
             boolean bekannt = erlaubt != null && erlaubt.stream().anyMatch(k -> KeyUtils.compareKeys(k, key));
             if (bekannt) {
                 session.setAttribute(Protokoll.SCHLUESSELTYP, KeyUtils.getKeyType(key));
-            } else {
-                anmeldeSperre.fehlgeschlagen(adresse, benutzer);
-                session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
             }
             return bekannt;
         });
@@ -125,10 +125,10 @@ public final class ScanServer {
                 if (Boolean.TRUE.equals(session.removeAttribute(SITZUNG_RESERVIERT))) {
                     sitzungsplaetze.release();
                 }
-                if (!session.isAuthenticated() && session.getAttribute(Protokoll.BENUTZER) != null
+                if (!session.isAuthenticated() && session.getAttribute(ZAEHLER_BENUTZER) != null
                         && session.getAttribute(FEHLVERSUCH_VERBUCHT) == null) {
                     anmeldeSperre.fehlgeschlagen(session.getIoSession().getRemoteAddress(),
-                            session.getAttribute(Protokoll.BENUTZER));
+                            session.getAttribute(ZAEHLER_BENUTZER));
                     session.setAttribute(FEHLVERSUCH_VERBUCHT, true);
                 }
             }
