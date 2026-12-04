@@ -3,6 +3,7 @@ package ch.urinet.archiv.steuer;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
 import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
@@ -14,6 +15,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.math.BigDecimal;
@@ -33,18 +35,18 @@ public class SteuerExportAuditSchritte {
     private static final String BETRAG = "9876543.21";
 
     @Inject MandantProvisionierung provisionierung;
-    @Inject AgroalDataSource datenbank;
+    @Inject Instance<AgroalDataSource> datenbank;
     @Inject SteuerkategorienAbfrage kategorien;
-    @Inject SteuerUebersichtAbfrage abfrage;
+    @Inject JdbcSteuerUebersicht abfrage;
     private SteuerkategorienAbfrage kategorienOriginal;
-    private SteuerUebersichtAbfrage abfrageOriginal;
+    private JdbcSteuerUebersicht abfrageOriginal;
     private LogMitschnitt logs;
     private int jahr;
     private Instant start;
 
     @Angenommen("ein synthetischer Steuerexport für den angemeldeten Inhaber ist vorbereitet")
     public void vorbereiten() throws Exception {
-        try (Connection c = datenbank.getConnection();
+        try (Connection c = datenbank.get().getConnection();
              PreparedStatement s = c.prepareStatement("select 1 from public.mandant where code = 'urinet'");
              var r = s.executeQuery()) {
             if (!r.next()) {
@@ -60,10 +62,14 @@ public class SteuerExportAuditSchritte {
                 return true;
             }
         }, SteuerkategorienAbfrage.class);
-        QuarkusMock.installMockForType(j -> List.of(new Zeile(UUID.randomUUID(), UUID.randomUUID(), 1,
-                LocalDate.of(2026, 1, 1), PARTNER, "CODE", "Test", new BigDecimal(BETRAG), "CHF",
-                new BigDecimal(BETRAG), new BigDecimal(BETRAG), true, "Teilposition")),
-                SteuerUebersichtAbfrage.class);
+        QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
+            @Override
+            public List<Zeile> laden(int steuerjahr) {
+                return List.of(new Zeile(UUID.randomUUID(), UUID.randomUUID(), 1,
+                        LocalDate.of(2026, 1, 1), PARTNER, "CODE", "Test", new BigDecimal(BETRAG), "CHF",
+                        new BigDecimal(BETRAG), new BigDecimal(BETRAG), true, "Teilposition"));
+            }
+        }, JdbcSteuerUebersicht.class);
         logs = LogMitschnitt.starten();
     }
 
@@ -78,7 +84,7 @@ public class SteuerExportAuditSchritte {
     public void protokollPruefen() throws Exception {
         List<String> ergebnisse = new ArrayList<>();
         List<UUID> kennungen = new ArrayList<>();
-        try (Connection c = datenbank.getConnection();
+        try (Connection c = datenbank.get().getConnection();
              PreparedStatement s = c.prepareStatement("""
                      select benutzer, zeit, details->>'grund', dokument_id, details::text
                      from m_urinet.zugriff_protokoll
@@ -111,7 +117,7 @@ public class SteuerExportAuditSchritte {
             QuarkusMock.installMockForType(kategorienOriginal, SteuerkategorienAbfrage.class);
         }
         if (abfrageOriginal != null) {
-            QuarkusMock.installMockForType(abfrageOriginal, SteuerUebersichtAbfrage.class);
+            QuarkusMock.installMockForType(abfrageOriginal, JdbcSteuerUebersicht.class);
         }
     }
 }

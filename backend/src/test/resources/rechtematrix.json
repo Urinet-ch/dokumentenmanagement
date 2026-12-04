@@ -290,6 +290,26 @@
         "treuhaender": {"ergebnis": "403", "http": ["403"]},
         "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
       }
+    },
+    {
+      "id": "A32",
+      "quelle": "Spec 11, design.md A30–A37",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A33",
+      "quelle": "Spec 11, design.md A30–A37",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
     }
   ]
 }

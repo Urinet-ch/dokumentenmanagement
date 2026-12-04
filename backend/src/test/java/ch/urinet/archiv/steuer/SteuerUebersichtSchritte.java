@@ -7,7 +7,7 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerSichtfilterPlatzhalter;
+import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
@@ -33,8 +33,12 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -51,6 +55,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import java.util.zip.ZipFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -214,11 +219,20 @@ public class SteuerUebersichtSchritte {
     }
 
     @Und("ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen")
-    public void mandantenIsolation() {
+    public void mandantenIsolation() throws IOException {
         String fremder = Testanmeldung.token("inhaber-vhf-gsk");
         UUID markierung = ergebnis.getFirst().markierungId();
         given().auth().oauth2(fremder).get("/api/v1/steuer/uebersicht/" + jahr)
                 .then().statusCode(200).body("size()", equalTo(0));
+        String partner = ergebnis.getFirst().partner();
+        String csv = given().auth().oauth2(fremder)
+                .get("/api/v1/steuerjahre/" + jahr + "/export/csv").then().statusCode(200)
+                .extract().asString();
+        assertThat(csv).doesNotContain(partner);
+        byte[] xlsx = given().auth().oauth2(fremder)
+                .get("/api/v1/steuerjahre/" + jahr + "/export/xlsx").then().statusCode(200)
+                .extract().asByteArray();
+        assertThat(xlsxInhalt(xlsx)).doesNotContain(partner);
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
                 .then().statusCode(200);
@@ -247,6 +261,25 @@ public class SteuerUebersichtSchritte {
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                 .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
+    }
+
+    private String xlsxInhalt(byte[] xlsx) throws IOException {
+        StringBuilder inhalt = new StringBuilder();
+        Path temporär = Files.createTempFile("steuerexport-test-", ".xlsx");
+        try {
+            Files.write(temporär, xlsx);
+            try (ZipFile zip = new ZipFile(temporär.toFile(), StandardCharsets.UTF_8)) {
+                var eintraege = zip.entries();
+                while (eintraege.hasMoreElements()) {
+                    try (var quelle = zip.getInputStream(eintraege.nextElement())) {
+                        inhalt.append(new String(quelle.readAllBytes(), StandardCharsets.UTF_8));
+                    }
+                }
+            }
+        } finally {
+            Files.deleteIfExists(temporär);
+        }
+        return inhalt.toString();
     }
 
     private <T> T im(Supplier<T> arbeit) {

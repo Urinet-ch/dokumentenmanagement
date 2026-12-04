@@ -178,7 +178,9 @@ class MandantenIsolationOpenApiTest {
                 "PATCH /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
                 "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen",
                 "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen",
-                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie");
+                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie",
+                "GET /api/v1/steuerjahre/{jahr}/export/csv",
+                "GET /api/v1/steuerjahre/{jahr}/export/xlsx");
         return Map.copyOf(nachweise);
     }
 

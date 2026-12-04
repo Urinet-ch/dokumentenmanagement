@@ -1,4 +1,4 @@
-package ch.urinet.archiv.steuer.adapter.out.configuration;
+package ch.urinet.archiv.steuer.adapter.out.sicherheit;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
