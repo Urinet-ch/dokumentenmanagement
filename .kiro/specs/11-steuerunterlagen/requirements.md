@@ -52,8 +52,9 @@ Steuerunterlagen in ihrer jeweiligen Ordnung ausgewertet werden können.
    wirksam sein. Nachweis: JUnit (Konfigurationsisolation) und Cucumber (`@req-1.1`, zwei Mandanten).
 2. Eine Steuerkategorie SOLL mindestens einen stabilen Code, Namen, Beschreibung, Geltungsbereich
    (privat oder Firma), Aktiv-Status und eine Reihenfolge tragen; eine optionale Zuordnung zu einer
-   Formularziffer SOLL nur gemäss Entscheid OD-2 als Konfigurationswert möglich sein. Nachweis:
-   JUnit (Schema- und Konfigurationsprüfung) und Dokument.
+   Formularziffer SOLL nur gemäss Entscheid OD-2 als Konfigurationswert möglich sein.
+   `[offen: Ob und wie ein Schutzbedarfsattribut je Kategorie geführt wird, im Rahmen von
+   OD-10 festlegen.]` Nachweis: JUnit (Schema- und Konfigurationsprüfung) und Dokument.
 3. WENN eine Kategorie deaktiviert oder aus der aktuellen Konfiguration entfernt wird, DANN SOLL das
    Archiv bestehende Markierungen und ihre historischen Kategoriebezeichnungen weiterhin
    nachvollziehbar darstellen und SOLL eine Kategorie mit bestehenden Markierungen nicht
@@ -149,7 +150,9 @@ damit nur von Menschen bestätigte Zuordnungen in Auswertungen einfliessen.
    Dokument markieren oder eine bestehende Markierung ändern will, DANN SOLL das Archiv das
    manuelle Anlegen und Ändern ermöglichen, ohne die archivierte Datei zu verändern; jede
    Erstellung und Änderung SOLL mit Werten, Benutzer und UTC-Zeit append-only historisiert und
-   nach 10.1 protokolliert werden. Nachweis: Cucumber (`@req-3.8`, archivierter Bestand und
+   nach 10.1 protokolliert werden. `[offen: Status einer manuell angelegten Markierung und
+   ob beziehungsweise wann eine bestätigte Markierung bei Änderung zurückgesetzt wird, in
+   Aufgabe 33.2 festlegen.]` Nachweis: Cucumber (`@req-3.8`, archivierter Bestand und
    unberechtigte Rolle) und JUnit (Historie und Audit).
 9. WENN eine Markierung bestätigt wird, DANN SOLL die Dokumentbestätigung spätestens in
    derselben Transaktion erfolgen oder bereits erfolgt sein; Übersicht, Tabellenexport, Mappe
@@ -237,7 +240,7 @@ zugehörigen Belege geordnet vorliegen.
 4. Der Auftrag SOLL Fortschritt und Fehler ohne Erfolgsvortäuschung ausweisen; bei Überschreitung
    einer festgelegten Anzahl-, Seiten- oder Dateigrössengrenze SOLL das Archiv die Erstellung
    kontrolliert abbrechen und handlungsorientiert melden. `[offen: Maximalzahl Dokumente, Seiten,
-   Eingabedateigrösse, Gesamtgrösse und Verhalten bei Überschreitung festlegen.]` Nachweis: JUnit
+   Eingabedateigrösse, Gesamtgrösse und Verhalten bei Überschreitung festlegen (OD-7).]` Nachweis: JUnit
    (Grenzen und Fehlerpfad).
 5. Das Archiv SOLL die fertige Mappe nur für berechtigte Benutzer bereitstellen, deren Berechtigung
    bei jeder Statusabfrage und beim Download erneut geprüft wird. Nachweis: Cucumber (`@req-6.5`,
@@ -378,5 +381,5 @@ Steuerberatung oder Steuererklärung zu verwechseln.
    keine Aussage als Steuerberatung darstellen. Nachweis: Dokument.
 3. Die Abbildung einer Kategorie auf Formular, Ziffer oder Kanton SOLL nur wirksam werden, wenn sie
    ausdrücklich in der Mandantenkonfiguration gepflegt und freigegeben ist. `[offen: Umfang,
-   Verantwortlichkeit und Freigabe der Formularabbildung festlegen.]` Nachweis: JUnit
+   Verantwortlichkeit und Freigabe der Formularabbildung festlegen (OD-2).]` Nachweis: JUnit
    (Konfigurationsprüfung) und Dokument.

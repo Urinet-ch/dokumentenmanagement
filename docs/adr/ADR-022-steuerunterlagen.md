@@ -24,11 +24,12 @@ Steuermarkierungshistorie. Die Bestandsaufnahme ist in Spec 11, `design.md`, dok
 
 1. Der Anwendungsbereich umfasst private Steuererklärung und Firmensteuern (Gewinn-/Kapitalsteuer,
    MWST). Beide nutzen dasselbe Grundkonzept, jedoch getrennt je Mandant und Steuerjahr.
-2. KI darf Steuerjahr und Kategorien vorschlagen. Ein Mensch bestätigt im Eingangskorb; bestätigte
-   Markierungen bleiben nachträglich änderbar.
-4. Ergebnisse umfassen Übersicht mit Datum, Partner, Betrag und Summen, CSV/XLSX, PDF-Mappe mit
+2. KI darf Steuerjahr und Kategorien vorschlagen. Ein Mensch bestätigt im Eingangskorb, bei
+   archivierten Dokumenten ausserhalb des Eingangskorbs; bestätigte Markierungen bleiben
+   nachträglich änderbar.
+3. Ergebnisse umfassen Übersicht mit Datum, Partner, Betrag und Summen, CSV/XLSX, PDF-Mappe mit
    Inhaltsverzeichnis und Chat mit Quellenangabe.
-5. `treuhaender` erhält nur lesenden Zugriff auf bestätigte Steuerunterlagen eines Jahres; die
+4. `treuhaender` erhält nur lesenden Zugriff auf bestätigte Steuerunterlagen eines Jahres; die
    vorhandene Vertraulichkeit und Dokumentberechtigungen bleiben massgeblich.
 
 ## Vorgeschlagene Leitlinien
@@ -56,7 +57,8 @@ der Umsetzung:
 
 1. **Privater Mandant:** eigener Mandant für private Unterlagen oder anderer Zuschnitt? Empfehlung:
    eigener natürlicher-Personen-Mandant mit eigenem Schema, Bucket und Rollen; `PERSONAL` allein
-   trennt die Daten des Inhabers nicht von den übrigen Daten seines Firmenmandanten.
+   trennt die Daten des Inhabers nicht von den übrigen Daten seines Firmenmandanten. KI-Freigabe
+   durch Stichprobe (Spec 05, 8.4/9) und Aufbewahrungsregeln je Mandant (Spec 05, Req 4) beachten.
 2. **Kanton/Formular:** Kanton, eTax-Produkt und konkrete Ziffern nicht voraussetzen. Festlegen,
    ob und wie ein Inhaber Kategorie-zu-Formular-Zuordnungen pflegt.
 3. **Kategorien:** den vorgeschlagenen privaten und Firmenkatalog bestätigen oder ändern.
@@ -74,10 +76,11 @@ der Umsetzung:
    Verbrauch, Kosten und Budgetbezug zu Spec 01.
 10. **Sensible Kategorien:** Mindest-Vertraulichkeit, private Kategorien im Firmenmandanten
     und Sichtbarkeit von Kategorie und Betrag für Dokumentleser.
-11. **Chat-Ablagen:** Schutz, Zugriff und Fristen für Verlauf, Bewertungsexport und
+11. **Chat-Ablagen:** Schutz, Zugriff, Fristen und Löschung für Verlauf, Bewertungsexport und
     Wissensbasis-Vorschlag; Folgeänderungen an Spec 02 und 04.
 12. **Funktionsschalter:** Aktivierung der Steuerfunktion je Mandant und Verhältnis zu
-    `finanzVerfuegbar()`.
+    `finanzVerfuegbar()`; Aktivierung über einen nicht leeren Katalog als Vorschlag, bis zum
+    Entscheid geschlossen.
 
 ## Betrachtete Alternativen
 
