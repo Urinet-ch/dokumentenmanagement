@@ -176,6 +176,12 @@ export const routes: Routes = [
     title: titel(TEXTE.menue.quellen),
   },
   {
+    path: 'steuer',
+    loadComponent: () => import('./steuer/steuer-uebersicht').then((m) => m.SteuerUebersicht),
+    canActivate: [rechtGuard('A11', '/nicht-gefunden')],
+    title: titel(TEXTE.steuer.titel),
+  },
+  {
     path: 'vollstaendigkeit',
     loadComponent: () => import('./vollstaendigkeit/vollstaendigkeit').then((m) => m.VollstaendigkeitSeite),
     canActivate: [rechtGuard('VOLLSTAENDIGKEIT')],
