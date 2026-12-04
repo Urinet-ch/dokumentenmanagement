@@ -176,6 +176,8 @@ Die Zeilen A30 bis A37 (Steuermarkierungen, Übersicht, Exporte, Chat, Kategorie
 Die Zeilen A30–A37 sind mit Spec 11, Aufgabe 33.2 in `Aktion` und `Rechtematrix` aufgenommen.
 A30 setzt zusätzlich A6, A31 zusätzlich A7 voraus; die bestehende Rechtevergabe für A6 und A7
 bleibt unverändert. Die Jahresfreigabe für den Treuhänder folgt mit Aufgaben 33.3, 33.5 und 33.6.
+Aufgabe 33.2 setzt die Steuerrechte vorläufig ausschliesslich für `inhaber` um. Die spätere
+Jahresfreigabe für A32 bis A35 setzt die Sichtprüfung nach A2 bis A4 nicht ausser Kraft.
 
 Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 17): Zu A6 gehört auch das Ansehen der Kontakte (Partnerauswahl, Liste und Detailansicht, 17.1–17.5), zu A12 «Kontakte ändern» auch Zusammenführen, als inaktiv markieren und wieder aktivieren (17.6–17.16; Wiederaktivieren vorgeschlagen 14.11.2026, entschieden mit dem Merge des Spec-PR). Der Wortlaut der Zeilen A6 und A12 bleibt, weil `RechtematrixSpecTest` ihn gegen `Aktion.bezeichnung()` prüft.
 
