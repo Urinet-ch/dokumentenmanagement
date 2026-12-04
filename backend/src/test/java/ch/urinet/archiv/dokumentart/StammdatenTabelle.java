@@ -32,7 +32,7 @@ final class StammdatenTabelle {
     private static final Pattern CODE = Pattern.compile("^`([A-Z_]+)`$");
     private static final String LEER = "–";
     private static final Set<String> ROOT_FELDER = Set.of("format", "einstellungen", "kiTexte", "klassifikationen",
-            "arten", "regeln", "dateinamenRegeln");
+            "arten", "regeln", "dateinamenRegeln", "steuer");
     private static final Set<String> SEED_FELDER = Set.of("code", "name", "beschreibung", "gruppen", "pflichtfelder",
             "zusatzSchema", "vertraulichkeit", "aufbewahrung", "gesetzlichePflicht", "aktiv", "selbstAusgestellt",
             "belegnummerMuster", "fremdbelegArt", "ohneZahlungsdatenArt", "kiVorschlag", "kiFelder", "kiHinweise",

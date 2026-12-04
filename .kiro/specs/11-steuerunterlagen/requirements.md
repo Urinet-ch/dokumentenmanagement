@@ -61,8 +61,7 @@ Steuerunterlagen in ihrer jeweiligen Ordnung ausgewertet werden können.
    stillschweigend löschen. Nachweis: Cucumber (`@req-1.3`) und JUnit (Konfigurationsversion).
 4. Das Archiv SOLL Kategorienamen, Codes und Formularziffern nicht aus einem Kanton, eTax-Produkt
    oder Formular ableiten. `[offen: In Welle 32 entscheiden, ob ein Kanton oder Formular
-   überhaupt vorgegeben wird und wie eine optionale Zuordnung gepflegt wird (OD-2).]` Nachweis:
-   Dokument.
+   überhaupt vorgegeben wird und wie eine optionale Zuordnung gepflegt wird (OD-2).]` Nachweis: Dokument.
 5. Das Archiv SOLL die Standardkategorien erst nach deren Freigabe als mandantenspezifischen
    Startkatalog übernehmen. `[offen: Private und betriebliche Standardkategorien bestätigen oder
    ändern (OD-3).]` Nachweis: Dokument.

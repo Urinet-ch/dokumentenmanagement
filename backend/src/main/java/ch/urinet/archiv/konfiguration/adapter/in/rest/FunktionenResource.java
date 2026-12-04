@@ -36,7 +36,10 @@ public class FunktionenResource {
                                   boolean finanzVerfuegbar,
                                   @Schema(required = true,
             description = "Wissen ist für den Mandanten freigeschaltet (Spec 04, Req 22.4)")
-                                  boolean wissenVerfuegbar) {
+                                  boolean wissenVerfuegbar,
+                                  @Schema(required = true,
+            description = "Die Steuerfunktion ist für den Mandanten freigeschaltet und hat aktive Kategorien (Spec 11)")
+                                  boolean steuerVerfuegbar) {
     }
 
     @GET
@@ -46,6 +49,7 @@ public class FunktionenResource {
     @APIResponse(responseCode = "200", description = "Funktionen des aktuellen Mandanten")
     public FunktionenDto lesen() {
         MandantCode mandant = aufloesung.pruefen();
-        return new FunktionenDto(funktionen.finanzVerfuegbar(), freischaltung.freigeschaltet(mandant));
+        return new FunktionenDto(funktionen.finanzVerfuegbar(), freischaltung.freigeschaltet(mandant),
+                funktionen.steuerVerfuegbar());
     }
 }

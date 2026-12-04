@@ -111,7 +111,7 @@ public class MandantProvisionierung {
                         seedKonfiguration.einstellungen().webseitenChat(), seedKonfiguration.einstellungen().wissen(),
                         seedKonfiguration.einstellungen().stapel()),
                 seedKonfiguration.arten(), seedKonfiguration.klassifikationen(), seedKonfiguration.regeln(),
-                seedKonfiguration.kiTexte(), seedKonfiguration.dateinamenRegeln());
+                seedKonfiguration.kiTexte(), seedKonfiguration.dateinamenRegeln(), seedKonfiguration.steuer());
         datenbank.schemaAnlegen(mandantCode.schema());
         if (fortsetzen.isEmpty()) {
             register.eintragen(mandant);

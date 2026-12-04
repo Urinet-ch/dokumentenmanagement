@@ -204,13 +204,21 @@ public class MandantSchritte {
     @Dann("enthält das Schema «{word}» genau die Dokumentarten aus «{word}» und den Seed-Teil der Wissensquelle")
     public void seedEingespielt(String schema, String seed) throws IOException, SQLException {
         List<String> erwartet = new ArrayList<>();
+        JsonNode seedAbbild;
         try (InputStream inhalt = getClass().getClassLoader().getResourceAsStream(seed)) {
-            json.readTree(inhalt).path("arten").forEach(a -> erwartet.add(a.path("code").asText()));
+            seedAbbild = json.readTree(inhalt);
+            seedAbbild.path("arten").forEach(a -> erwartet.add(a.path("code").asText()));
         }
         assertThat(erwartet).hasSize(11);
         assertThat(werte("select code from " + schema + ".dokumentart")).containsExactlyInAnyOrderElementsOf(erwartet);
         assertThat(werte("select vertraulichkeit || '/' || gesetzliche_pflicht from " + schema
                 + ".dokumentart where code = 'PROJEKTDOKUMENT'")).containsExactly("NORMAL/false");
+        if (seedAbbild.path("steuer").isObject()) {
+            JsonNode gespeichertesAbbild = json.readTree(werte("select inhalt::text from " + schema
+                   + ".konfiguration_version where quelle = 'SEED' order by version desc limit 1").getFirst());
+            assertThat(gespeichertesAbbild.path("steuer").path("kategorien"))
+                   .isEqualTo(seedAbbild.path("steuer").path("kategorien"));
+        }
     }
 
     /** Spec 05, Req 1.6; die Reihenfolge {@code MIGRATION} vor {@code SEED} prüft konfigurationsdatei.feature. */

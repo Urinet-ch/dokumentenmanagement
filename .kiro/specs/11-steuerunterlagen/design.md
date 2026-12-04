@@ -65,26 +65,32 @@ und die mandantenspezifischen Aufbewahrungsregeln nach Spec 05, Req 4 zu berück
 
 ### Kategorienkonfiguration
 
-Die Konfiguration soll über dieselbe versionierte Snapshot-Mechanik wie Spec 05 wirksam werden.
-Vorgeschlagene Einträge unter einem eigenen Konfigurationsabschnitt `steuer_kategorien` tragen:
+Die Steuerkonfiguration liegt unter `steuer` im versionierten Mandantensnapshot. Sie enthält
+`mandantenart`, den mandantenbezogenen Schalter `funktionAktiv` und einen mandanteneigenen
+Kategorienkatalog; einen globalen Katalog gibt es nicht. Der vorgeschlagene Katalog ist ein
+bearbeitbarer Startstand des Firmenmandanten `urinet`, gepflegt in dessen Seed-Datei. Weitere
+Mandanten führen ihren eigenen Stand.
 
-- stabilen, mandantenlokalen Code, Anzeigename und Beschreibung;
-- Geltungsbereich `PRIVAT` oder `FIRMA`, Status aktiv/inaktiv und Reihenfolge;
-- optionale Einschränkung auf konfigurierte Dokumentarten;
-- ein mögliches Schutzbedarfsattribut je Kategorie nur nach Entscheid OD-10;
-- einen möglichen Formularverweis nur nach OD-2; kein vorausgesetzter globaler Kanton,
-  eTax-Anbieter oder Formularziffern-Katalog;
-- optionale Eigenschaft für KI-Vorschlag und eine konfigurierbare Position im Prompt.
+Eine Kategorie hat einen stabilen mandantenlokalen Code, Name, Beschreibung, Geltungsbereich
+`PRIVAT` oder `FIRMA`, Status, Mindest-Vertraulichkeit, Schutzbedarfskennzeichen, Reihenfolge und
+optional eingeschränkte Dokumentarten. Eine private Kategorie ist im Firmenmandanten unzulässig.
+Formular- und Ziffernzuordnungen sind nicht Teil des Modells (OD-2). Besonders schützenswerte
+Kategorien bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt; ihre Konfiguration
+kann den Schutz nicht entfernen (OD-10).
 
-Die Kategorie-Codes bleiben nach dem ersten Einsatz stabil. Historische Markierungen referenzieren
-Kategoriecode und Konfigurationsversion; bei Umbenennung soll die frühere Anzeige aus dem
-historischen Konfigurationsstand nachvollziehbar bleiben. Die genaue Einbettung des
-Konfigurationsabschnitts und seine Validierung werden mit Spec 05 in einem Umsetzungs-PR
-nachgeführt.
-Der Steuer-Funktionsschalter ist mandantenbezogen, bis OD-12 fail-closed; ein nicht leerer
-Katalog als Aktivierungsregel ist ein Vorschlag, kein Entscheid. Er ist von
-`Funktionen.finanzVerfuegbar()` zu unterscheiden, damit auch Mandanten ohne Finanzarten
-einbezogen werden können, falls OD-4 und OD-12 dies erlauben.
+Der Schalter kann nur aktiviert werden, wenn mindestens eine aktive, nicht gesperrte Kategorie
+vorhanden ist. Er ist unabhängig von `Funktionen.finanzVerfuegbar()` (OD-12). Historische
+Markierungen referenzieren Kategoriecode und Konfigurationsversion, damit frühere Anzeigen nach
+einer Umbenennung nachvollziehbar bleiben.
+
+Steuerdaten verwenden die bestehende Snapshot-, Hash- und Historienmechanik. Changeset 176
+ergänzt bei bestehenden Mandanten einmalig den Steuerabschnitt aus dem jeweiligen Mandantenseed
+als neue Version; ältere Abbilder bleiben unverändert. Neue Mandanten erhalten den Abschnitt
+bei der Provisionierung. Bestehende Mandanten ohne Seed behalten ihre Konfiguration unverändert
+und damit eine leere Steuerfunktion, ohne globalen Ersatzkatalog. Dateien ohne den Abschnitt
+`steuer` bleiben mit älteren Exporten kompatibel und bewahren beim Einspielen die aktuelle
+Steuerkonfiguration.
+`mandantenart` lässt sich über einen Konfigurationsimport nicht ändern.
 
 ### Steuermarkierung und Historie
 
