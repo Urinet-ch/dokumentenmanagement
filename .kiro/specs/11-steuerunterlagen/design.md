@@ -331,9 +331,10 @@ werden vor deren Ergebnis festgelegt.
 
 - Die Übersicht bildet die Summen je Kategorie und Währung sowie je Jahr und Währung in SQL.
   Sie gibt Dezimalbeträge als Zeichenketten aus; unterschiedliche Währungen werden nicht addiert.
-- Bis zur Integration von 33.1 und 33.3 bleiben Katalog und Funktionsschalter geschlossen und
-  der Sichtfilter lässt nur `inhaber` zu. REST und Oberfläche prüfen A32, die Mehrfachänderung
-  A30; Dokumentrechte und Jahresfreigabe sind bei der Integration durchgängig anzuschliessen.
+- Der Katalog und Funktionsschalter stammen aus 33.1. Bis zur Integration von 33.3 lässt der
+  gemeinsame Sichtfilter von Übersicht und Export nur `inhaber` zu. REST prüft für die Übersicht
+  A32 und A2–A4, für die Mehrfachänderung zusätzlich A30 und A6; Jahresfreigabe und vollständige
+  Sichtprüfung sind in 33.3 durchgängig anzuschliessen.
 - Der Hilfe-Katalog ergänzt den Abschnitt `steuer` nach `vollstaendigkeit`, mit Pfad `/steuer`
   und Bedingung A32; die Anleitung beschreibt die tatsächlich angebotenen Aktionen.
 

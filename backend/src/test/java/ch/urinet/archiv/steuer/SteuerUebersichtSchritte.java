@@ -2,13 +2,13 @@ package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerSichtfilterPlatzhalter;
-import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
+import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
@@ -66,7 +66,7 @@ public class SteuerUebersichtSchritte {
     private ExecutorService worker;
     private List<Zeile> ergebnis;
     private Response restAntwort;
-    private SteuerkategorienAbfragePlatzhalter original;
+    private SteuerkategorienAbfrageKonfiguration original;
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -74,7 +74,7 @@ public class SteuerUebersichtSchritte {
     @Inject Instance<EntityManager> em;
     @Inject JdbcSteuerMarkierungRepository markierungen;
     @Inject JdbcSteuerUebersicht uebersicht;
-    @Inject SteuerkategorienAbfragePlatzhalter kategorien;
+    @Inject SteuerkategorienAbfrageKonfiguration kategorien;
 
     @Before("@steuer-uebersicht")
     public void vorbereiten() throws SQLException {
@@ -96,12 +96,12 @@ public class SteuerUebersichtSchritte {
                 order by g limit 1
                 """).getSingleResult()).intValue());
         original = ClientProxy.unwrap(kategorien);
-        QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfragePlatzhalter.class);
+        QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfrageKonfiguration.class);
     }
 
     @After("@steuer-uebersicht")
     public void beenden() {
-        if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfragePlatzhalter.class);
+        if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
         if (worker != null) worker.shutdown();
     }
 
@@ -152,8 +152,8 @@ public class SteuerUebersichtSchritte {
         return new SteuerUebersicht(new SteuerSichtfilterPlatzhalter(identitaet), freigeschaltet(), uebersicht, null);
     }
 
-    private SteuerkategorienAbfragePlatzhalter freigeschaltet() {
-        return new SteuerkategorienAbfragePlatzhalter() {
+    private SteuerkategorienAbfrageKonfiguration freigeschaltet() {
+        return new SteuerkategorienAbfrageKonfiguration(null) {
             @Override
             public boolean steuerfunktionAktiv() {
                 return true;
@@ -209,8 +209,10 @@ public class SteuerUebersichtSchritte {
     public void sichtVerweigert() {
         assertThatThrownBy(() -> im(() -> service("treuhaender").laden(jahr)))
                 .isInstanceOf(FachFehler.class);
-        given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
-                .get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        for (String benutzer : List.of("treuhaender-urinet", "mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            given().auth().oauth2(Testanmeldung.token(benutzer))
+                    .get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        }
     }
 
     @Und("ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen")
