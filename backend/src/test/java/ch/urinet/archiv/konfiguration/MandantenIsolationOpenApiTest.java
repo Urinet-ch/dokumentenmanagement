@@ -168,6 +168,17 @@ class MandantenIsolationOpenApiTest {
                 "GET /api/v1/stapel/{id}/seiten/{nummer}/vorschau",
                 "POST /api/v1/stapel/{id}/neu-analysieren",
                 "POST /api/v1/stapel/{id}/als-ein-dokument");
+        belege(nachweise, "ch.urinet.archiv.steuer.SteuerUebersichtSchritte", "mandantenIsolation",
+                "GET /api/v1/steuer/uebersicht/{jahr}",
+                "PATCH /api/v1/steuer/uebersicht/{jahr}/mehrfach",
+                "GET /api/v1/dokumente/{id}/steuer-markierungen",
+                "POST /api/v1/dokumente/{id}/steuer-markierungen",
+                "PATCH /api/v1/dokumente/{id}/steuer-markierungen/mehrfach",
+                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
+                "PATCH /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
+                "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen",
+                "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen",
+                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie");
         return Map.copyOf(nachweise);
     }
 

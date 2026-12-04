@@ -76,7 +76,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 34 — Übersicht, Export und Chat
 
-- [ ] 34.1 Übersicht und SQL-Summen [Backend] [Frontend]
+- [x] 34.1 Übersicht und SQL-Summen [Backend] [Frontend]
   - Ansicht je Mandant/Jahr/Kategorie mit Datum, Partner, Betrag, Währung und Quelle; Mehrfachauswahl
     für gemeinsame Änderungen; SQL-Summen ausschliesslich aus bestätigten und sichtbaren Markierungen.
   - _Anforderungen: 3.7, 4.1–4.4_
