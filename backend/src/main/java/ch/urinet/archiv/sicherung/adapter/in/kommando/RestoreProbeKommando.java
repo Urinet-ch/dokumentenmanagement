@@ -33,6 +33,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** Führt den S3-Teil der Restore-Probe über den vom Gate bereitgestellten, vollständigen Artefaktindex aus. */
 @ApplicationScoped
@@ -43,6 +44,7 @@ public class RestoreProbeKommando {
     // Marker aus infomaniak-vps/bin/probe-gate.sh; hält den Beginn der Artefaktsammlung fest.
     private static final String SAMMELBEGINN_MARKER = ".beginn";
     private static final byte[] SCHLUESSEL_PROBE = "manifest-schluessel".getBytes(StandardCharsets.US_ASCII);
+    private static final Pattern SICHERER_S3_CODE = Pattern.compile("[A-Za-z]{1,64}");
 
     private final SicherungKommando sicherung;
     private final SperrpruefungKommando sperrpruefung;
@@ -154,7 +156,7 @@ public class RestoreProbeKommando {
                         String code = s3Fehler.awsErrorDetails() == null ? null
                                 : s3Fehler.awsErrorDetails().errorCode();
                         String sichererCode = code == null ? "ohne"
-                                : code.matches("[A-Za-z]{1,64}") ? code : "unbekannt";
+                                : SICHERER_S3_CODE.matcher(code).matches() ? code : "unbekannt";
                         fehler.printf("Restore-Probe S3: HTTP %d, Code «%s»%n",
                                 s3Fehler.statusCode(), sichererCode);
                         break;
