@@ -3,7 +3,7 @@
 Funktionalität: Asynchrone PDF-Mappe
   Die Mappe enthält nur archivierte PDF/A-Dateien, wird im Hintergrund erstellt und bleibt
   mandantengebunden sowie zeitlich begrenzt abrufbar.
-  @teilnachweis-5.5 belegt die Mappe; die Behandlung aller Steuer-Artefakte nach OD-8 bleibt offen.
+  Der Teilnachweis zu 5.5 belegt die Mappe; die Behandlung aller Steuer-Artefakte nach OD-8 bleibt offen.
 
   @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3
   Szenario: Sortierte Mappe mit Inhaltsverzeichnis und Mail ohne Dokumentinhalte
