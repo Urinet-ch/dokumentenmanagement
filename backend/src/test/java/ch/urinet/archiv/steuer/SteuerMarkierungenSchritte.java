@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Spec-Szenarien mit isolierten Test-Doubles; Persistenz und Transaktionen werden separat integriert getestet. */
 public class SteuerMarkierungenSchritte {
@@ -40,6 +41,8 @@ public class SteuerMarkierungenSchritte {
     private UUID dokumentId;
     private LocalDate datum;
     private String dokumentStatus;
+    private BigDecimal finanzBetrag;
+    private String finanzWaehrung;
     private SteuerMarkierungen service;
     private Repository repository;
     private final List<SteuerMarkierung> angelegt = new ArrayList<>();
@@ -51,6 +54,8 @@ public class SteuerMarkierungenSchritte {
         dokumentId = UUID.randomUUID();
         datum = LocalDate.of(2026, 6, 15);
         dokumentStatus = "ARCHIVIERT";
+        finanzBetrag = null;
+        finanzWaehrung = null;
         repository = new Repository();
         angelegt.clear();
         fehler = null;
@@ -58,7 +63,7 @@ public class SteuerMarkierungenSchritte {
         service = new SteuerMarkierungen(
                 (id, sperren) -> id.equals(dokumentId)
                         ? Optional.of(new SteuerDokumente.Stand(id, dokumentStatus, datum, null,
-                                !"EINGANGSKORB".equals(dokumentStatus)))
+                                finanzBetrag, finanzWaehrung, !"EINGANGSKORB".equals(dokumentStatus)))
                         : Optional.empty(),
                 repository,
                 new Kategorien());
@@ -98,19 +103,15 @@ public class SteuerMarkierungenSchritte {
         fehler = null;
     }
 
-    @Und("eine Markierung für ein anderes Privatjahr wird abgelehnt")
-    public void falschesSteuerjahr() {
-        try {
-            service.anlegen(dokumentId, manuell("1.00", 2025, "Jahreskorrektur"), BENUTZER);
-        } catch (FachFehler e) {
-            fehler = e;
-        }
-        assertThat(fehler).isNotNull().extracting(FachFehler::code).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
+    @Und("eine Markierung für ein anderes Privatjahr ist möglich")
+    public void anderesSteuerjahr() {
+        assertThat(service.anlegen(dokumentId, manuell("1.00", 2025, "Jahreszuordnung"), BENUTZER).steuerjahr())
+                .isEqualTo(2025);
     }
 
     @Wenn("ich eine Markierung ausdrücklich bestätige und danach ändere")
     public void bestaetigenUndAendern() {
-        SteuerMarkierung neu = service.anlegen(dokumentId, dokumentBetrag("12.34", 2026), BENUTZER);
+        SteuerMarkierung neu = service.anlegen(dokumentId, manuell("12.34", 2026, "Erfassung"), BENUTZER);
         SteuerMarkierung bestaetigt = service.bestaetigen(dokumentId, neu.id(), neu.version(), BENUTZER);
         geaenderte = List.of(service.aendern(dokumentId, neu.id(), bestaetigt.version(),
                 manuell("13.00", 2026, "Korrektur"), BENUTZER));
@@ -139,8 +140,8 @@ public class SteuerMarkierungenSchritte {
 
     @Angenommen("ein archiviertes Privatdokument mit zwei Markierungen")
     public void dokumentMitZweiMarkierungen() {
-        angelegt.add(service.anlegen(dokumentId, dokumentBetrag("10.00", 2026), BENUTZER));
-        angelegt.add(service.anlegen(dokumentId, dokumentBetrag("20.00", 2026), BENUTZER));
+        angelegt.add(service.anlegen(dokumentId, manuell("10.00", 2026, "Erfassung"), BENUTZER));
+        angelegt.add(service.anlegen(dokumentId, manuell("20.00", 2026, "Erfassung"), BENUTZER));
     }
 
     @Wenn("ich beide gemeinsam ändere und die zweite Version veraltet ist")
@@ -148,7 +149,7 @@ public class SteuerMarkierungenSchritte {
         try {
             geaenderte = service.gemeinsamAendern(dokumentId, List.of(
                     new VersionierteMarkierung(angelegt.get(0).id(), 1),
-                    new VersionierteMarkierung(angelegt.get(1).id(), 0)), 2026, "PRIVAT_A", BENUTZER);
+                    new VersionierteMarkierung(angelegt.get(1).id(), 0)), 2026, "PRIVAT_A", "Korrektur", BENUTZER);
         } catch (FachFehler e) {
             fehler = e;
         }
@@ -201,6 +202,41 @@ public class SteuerMarkierungenSchritte {
         assertThat(bestaetigt.zaehltAlsBestaetigt(false)).isFalse();
         dokumentStatus = "ARCHIVIERT";
         assertThat(bestaetigt.zaehltAlsBestaetigt(true)).isTrue();
+    }
+
+    @Angenommen("ein archiviertes Dokument mit Finanzbetrag {string} in {string}")
+    public void finanzdaten(String betrag, String waehrung) {
+        finanzBetrag = new BigDecimal(betrag);
+        finanzWaehrung = waehrung;
+    }
+
+    @Dann("ist die Übernahme von {string} in {string} erlaubt")
+    public void uebernahmeErlaubt(String betrag, String waehrung) {
+        assertThat(service.anlegen(dokumentId, new Angaben(2025, CODE, new BigDecimal(betrag), waehrung,
+                SteuerBetragQuelle.DOKUMENT, false, null), BENUTZER).betragQuelle())
+                .isEqualTo(SteuerBetragQuelle.DOKUMENT);
+    }
+
+    @Und("eine Übernahme von {string} in {string} oder {string} in {string} wird abgelehnt")
+    public void uebernahmeAbgelehnt(String betrag1, String waehrung1, String betrag2, String waehrung2) {
+        for (Angaben angaben : List.of(
+                new Angaben(2025, CODE, new BigDecimal(betrag1), waehrung1, SteuerBetragQuelle.DOKUMENT, false, null),
+                new Angaben(2025, CODE, new BigDecimal(betrag2), waehrung2, SteuerBetragQuelle.DOKUMENT, false, null))) {
+            assertThatThrownBy(() -> service.anlegen(dokumentId, angaben, BENUTZER))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            e -> assertThat(e.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        }
+    }
+
+    @Und("ohne Finanzdaten wird eine Übernahme abgelehnt, aber eine begründete manuelle Erfassung erlaubt")
+    public void ohneFinanzdaten() {
+        finanzBetrag = null;
+        finanzWaehrung = null;
+        assertThatThrownBy(() -> service.anlegen(dokumentId, dokumentBetrag("12.34", 2025), BENUTZER))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        e -> assertThat(e.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(service.anlegen(dokumentId, manuell("12.34", 2025, "Manuell"), BENUTZER).betragQuelle())
+                .isEqualTo(SteuerBetragQuelle.MANUELL);
     }
 
     private Angaben manuell(String betrag, int jahr, String begruendung) {

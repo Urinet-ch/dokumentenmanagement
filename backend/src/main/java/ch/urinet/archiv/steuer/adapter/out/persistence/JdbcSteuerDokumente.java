@@ -7,6 +7,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 import java.sql.Date;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -26,7 +27,11 @@ public class JdbcSteuerDokumente implements SteuerDokumente {
     public Optional<Stand> laden(UUID dokumentId, boolean sperren) {
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = entityManager.get().createNativeQuery(
-                        "select id, status, datum, geschaeftsjahr, bestaetigt is not null from dokument where id = :id"
+                        "select id, status, datum, geschaeftsjahr, "
+                                + "(select betrag from dokument_finanz f where f.dokument_id = d.id), "
+                                + "(select waehrung from dokument_finanz f where f.dokument_id = d.id), "
+                                + "bestaetigt is not null "
+                                + "from dokument d where id = :id"
                                 + (sperren ? " for update" : ""))
                 .setParameter("id", dokumentId).getResultList();
         if (zeilen.isEmpty()) {
@@ -36,6 +41,6 @@ public class JdbcSteuerDokumente implements SteuerDokumente {
         LocalDate datum = zeile[2] instanceof Date sqlDatum ? sqlDatum.toLocalDate() : (LocalDate) zeile[2];
         Integer geschaeftsjahr = zeile[3] == null ? null : ((Number) zeile[3]).intValue();
         return Optional.of(new Stand((UUID) zeile[0], (String) zeile[1], datum, geschaeftsjahr,
-                (Boolean) zeile[4]));
+                (BigDecimal) zeile[4], (String) zeile[5], (Boolean) zeile[6]));
     }
 }

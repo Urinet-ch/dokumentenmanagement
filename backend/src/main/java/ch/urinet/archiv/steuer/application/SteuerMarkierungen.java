@@ -41,7 +41,7 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
         archiviertPruefen(dokument);
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
-        jahrPruefen(angaben.steuerjahr(), kategorie, dokument);
+        dokumentBetragPruefen(angaben, dokument);
         if (angaben.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
@@ -112,7 +112,7 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         SteuerDokumente.Stand dokument = dokumentLaden(bisher.dokumentId(), true);
         archiviertPruefen(dokument);
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
-        jahrPruefen(angaben.steuerjahr(), kategorie, dokument);
+        dokumentBetragPruefen(angaben, dokument);
         if (angaben.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
@@ -126,7 +126,8 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
 
     @Transactional
     public List<SteuerMarkierung> gemeinsamAendern(UUID dokumentId, List<VersionierteMarkierung> ausgewaehlt,
-                                                    Integer steuerjahr, String kategorieCode, String benutzer) {
+                                                    Integer steuerjahr, String kategorieCode, String begruendung,
+                                                    String benutzer) {
         funktionPruefen();
         if (ausgewaehlt == null || ausgewaehlt.isEmpty() || ausgewaehlt.size() > 100
                 || ausgewaehlt.stream().anyMatch(Objects::isNull)
@@ -136,6 +137,9 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
                 || steuerjahr == null && (kategorieCode == null || kategorieCode.isBlank())) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
+        if (begruendung == null || begruendung.isBlank()) {
+            throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
+        }
         SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
         archiviertPruefen(dokument);
         SteuerKategorie gemeinsameKategorie = kategorieCode == null
@@ -143,11 +147,14 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         List<SteuerMarkierung> neueStaende = ausgewaehlt.stream().map(eintrag -> {
             SteuerMarkierung bisher = markierungDesDokuments(dokumentId, eintrag.id(), true);
             versionPruefen(bisher, eintrag.version());
+            if (bisher.betragQuelle() == SteuerBetragQuelle.DOKUMENT) {
+                dokumentBetragPruefen(new Angaben(bisher.steuerjahr(), bisher.kategorie().code(), bisher.betrag(),
+                        bisher.waehrung(), bisher.betragQuelle(), bisher.teilbetrag(), begruendung), dokument);
+            }
             SteuerKategorie kategorie = gemeinsameKategorie == null
                     ? kategorieLaden(bisher.kategorie().code()) : gemeinsameKategorie;
             int jahr = steuerjahr == null ? bisher.steuerjahr() : steuerjahr;
-            jahrPruefen(jahr, kategorie, dokument);
-            return erzeuge(() -> bisher.gemeinsameFelderAendern(jahr, kategorie, benutzer, Instant.now()));
+            return erzeuge(() -> bisher.gemeinsameFelderAendern(jahr, kategorie, begruendung, benutzer, Instant.now()));
         }).toList();
         for (int i = 0; i < neueStaende.size(); i++) {
             versionAnhaengen(neueStaende.get(i), ausgewaehlt.get(i).version());
@@ -179,7 +186,9 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
                 throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
             }
             SteuerKategorie kategorie = kategorieLaden(bisher.kategorie().code());
-            jahrPruefen(bisher.steuerjahr(), kategorie, dokument);
+            if (bisher.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
+                jahrPruefen(bisher.steuerjahr(), kategorie, dokument);
+            }
         } else if (!"EINGANGSKORB".equals(dokument.status())) {
             archiviertPruefen(dokument);
         }
@@ -205,7 +214,7 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
     }
 
     private SteuerMarkierung markierungDesDokuments(UUID dokumentId, UUID id, boolean sperren) {
-        dokumentLaden(dokumentId, false);
+        dokumentLaden(dokumentId, sperren);
         SteuerMarkierung markierung = markierungLaden(id, sperren);
         if (!markierung.dokumentId().equals(dokumentId)) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
@@ -236,6 +245,15 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
             case FIRMA -> dokument.geschaeftsjahr();
         };
         if (erwartet == null || jahr != erwartet) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+    }
+
+    private static void dokumentBetragPruefen(Angaben angaben, SteuerDokumente.Stand dokument) {
+        if (angaben.betragQuelle() == SteuerBetragQuelle.DOKUMENT
+                && (dokument.betrag() == null || angaben.betrag() == null
+                || dokument.betrag().compareTo(angaben.betrag()) != 0
+                || !Objects.equals(dokument.waehrung(), angaben.waehrung()))) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
     }
