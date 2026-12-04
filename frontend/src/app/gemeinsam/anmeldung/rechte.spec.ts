@@ -86,10 +86,12 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
-  it('erlaubt den KI-Nachlauf mit A30 nur dem Inhaber', () => {
-    expect(darf('inhaber', 'A30')).toBe(true);
-    for (const rolle of ['mitarbeiter', 'treuhaender', 'geschaeftsstelle'] as const) {
-      expect(darf(rolle, 'A30')).toBe(false);
+  it('beschränkt die Steuerrechte A30 bis A37 bis zur Jahresfreigabe auf den Inhaber', () => {
+    for (const aktion of ['A30', 'A31', 'A32', 'A33', 'A34', 'A35', 'A36', 'A37'] as const) {
+      expect(darf('inhaber', aktion)).toBe(true);
+      expect(darf('mitarbeiter', aktion)).toBe(false);
+      expect(darf('treuhaender', aktion)).toBe(false);
+      expect(darf('geschaeftsstelle', aktion)).toBe(false);
     }
   });
 

@@ -13,6 +13,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.application.SteuerDokumente;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungRepository;
+import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
@@ -41,7 +42,7 @@ class SteuerVorschlagAblageAdapterTest {
                 kategorie("GESPERRT", SteuerKategorieStatus.GESPERRT_SCHUTZ_33_3, true),
                 kategorie("SCHUTZ", SteuerKategorieStatus.AKTIV, true))));
         var abfrage = new SteuerkategorienAbfrageKonfiguration(aktuelleKonfiguration::get);
-        var adapter = new SteuerVorschlagAblageAdapter(abfrage, null, repository(new ArrayList<>()));
+        var adapter = new SteuerVorschlagAblageAdapter(abfrage, null, null);
 
         assertThat(adapter.kategorien(new MandantCode("test")))
                 .containsExactly(new SteuerKategorie("AKTIV", "AKTIV", SteuerBereich.FIRMA, "7"));
@@ -62,8 +63,7 @@ class SteuerVorschlagAblageAdapterTest {
         UUID dokumentId = UUID.randomUUID();
         SteuerKategorie kategorie = new SteuerKategorie("PRIVAT_A", "Privat A", SteuerBereich.PRIVAT, "v1");
         List<SteuerMarkierung> gespeichert = new ArrayList<>();
-        SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(
-                new SteuerkategorienAbfrage() {
+        SteuerkategorienAbfrage abfrage = new SteuerkategorienAbfrage() {
                     @Override
                     public boolean steuerfunktionAktiv() {
                         return true;
@@ -78,10 +78,11 @@ class SteuerVorschlagAblageAdapterTest {
                     public Optional<SteuerKategorie> aktiveKategorie(String code) {
                         return code.equals(kategorie.code()) ? Optional.of(kategorie) : Optional.empty();
                     }
-                },
-                (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "EINGANGSKORB",
-                        LocalDate.of(2026, 6, 4), null)),
-                repository(gespeichert));
+                };
+        SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "EINGANGSKORB",
+                LocalDate.of(2026, 6, 4), null));
+        SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(abfrage, dokumente,
+                new SteuerMarkierungen(dokumente, repository(gespeichert), abfrage));
 
         adapter.vorschlaegeSpeichern(dokumentId, List.of(
                 vorschlag("2026", "PRIVAT_A", "12.34", "CHF"),
@@ -122,10 +123,10 @@ class SteuerVorschlagAblageAdapterTest {
                 return Optional.empty();
             }
         };
-        SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(aus,
-                (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "VERARBEITUNG",
-                        LocalDate.of(2026, 6, 4), null)),
-                repository(gespeichert));
+        SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "VERARBEITUNG",
+                LocalDate.of(2026, 6, 4), null));
+        SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(aus, dokumente,
+                new SteuerMarkierungen(dokumente, repository(gespeichert), aus));
 
         adapter.vorschlaegeSpeichern(UUID.randomUUID(), List.of(vorschlag("2026", "PRIVAT_A", "12.34", "CHF")));
 

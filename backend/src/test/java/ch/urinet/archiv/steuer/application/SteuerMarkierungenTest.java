@@ -46,6 +46,36 @@ class SteuerMarkierungenTest {
     }
 
     @Test
+    @Tag("req-2.6")
+    void internerKiEingangLegtNurVorschlaegeImEingangskorbOderArchivAn() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierungen.Angaben kiVorschlag = new SteuerMarkierungen.Angaben(2026, "P_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", LocalDate.of(2026, 6, 4), null);
+
+        SteuerMarkierung eingangskorb = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "ki-erfassung");
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null);
+        SteuerMarkierung nachlauf = daten.service.vorschlagen(DOKUMENT, kiVorschlag, "ki-nachlauf");
+
+        assertThat(eingangskorb.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        assertThat(nachlauf.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        assertThat(nachlauf.betragQuelle()).isEqualTo(SteuerBetragQuelle.KI_VORSCHLAG);
+        assertThat(daten.repository.history).containsExactly(eingangskorb, nachlauf);
+    }
+
+    @Test
+    void KiQuelleKannNichtUeberDenManuellenRestSchreibwegEingereichtWerden() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierungen.Angaben kiVorschlag = new SteuerMarkierungen.Angaben(2026, "P_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+
+        assertThatThrownBy(() -> daten.service.anlegen(DOKUMENT, kiVorschlag, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(daten.repository.history).isEmpty();
+    }
+
+    @Test
     @Tag("req-3.5")
     @Tag("req-3.8")
     void aendernBestaetigterWerteSetztVorschlagsstatusUndSchreibtVorherigenStatus() {

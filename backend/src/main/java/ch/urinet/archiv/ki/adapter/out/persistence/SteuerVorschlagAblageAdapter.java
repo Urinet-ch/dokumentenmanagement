@@ -5,18 +5,16 @@ import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.application.SteuerDokumente;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
-import ch.urinet.archiv.steuer.application.SteuerMarkierungRepository;
-import ch.urinet.archiv.steuer.domain.SteuerBereich;
+import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
+import ch.urinet.archiv.steuer.application.SteuerMarkierungVorschlag;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
-import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
 import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,10 +27,10 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
 
     private final SteuerkategorienAbfrage kategorienAbfrage;
     private final SteuerDokumente dokumente;
-    private final SteuerMarkierungRepository markierungen;
+    private final SteuerMarkierungVorschlag markierungen;
 
     public SteuerVorschlagAblageAdapter(SteuerkategorienAbfrage kategorienAbfrage, SteuerDokumente dokumente,
-                                        SteuerMarkierungRepository markierungen) {
+                                        SteuerMarkierungVorschlag markierungen) {
         this.kategorienAbfrage = kategorienAbfrage;
         this.dokumente = dokumente;
         this.markierungen = markierungen;
@@ -100,10 +98,8 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
             if (erwartetesJahr == null || jahr != erwartetesJahr) {
                 continue;
             }
-            SteuerMarkierung markierung = SteuerMarkierung.neu(UUID.randomUUID(), dokumentId, jahr, kategorie.get(),
-                    betrag, vorschlag.waehrung(), SteuerBetragQuelle.KI_VORSCHLAG, false, null,
-                    "KI", Instant.now());
-            markierungen.anlegen(markierung);
+            markierungen.vorschlagen(dokumentId, new SteuerMarkierungen.Angaben(jahr, kategorie.get().code(),
+                    betrag, vorschlag.waehrung(), SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI");
         }
     }
 }
