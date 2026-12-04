@@ -14,8 +14,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public final class SteuerTabellen {
-    private static final String[] SPALTEN = {"Steuerjahr", "Kategoriecode", "Kategorie", "Belegdatum", "Partner", "Betrag",
-            "Währung", "Status", "Dokumentreferenz", "Teilbetrag", "Begründung"};
+    private static final String[] SPALTEN = {"Steuerjahr", "Kategoriecode", "Kategorie", "Belegdatum", "Partner",
+            "Betrag", "Währung", "Status", "Dokumentreferenz", "Teilbetrag", "Begründung", "Kategoriesumme",
+            "Jahressumme"};
     private static final DateTimeFormatter DATUM = DateTimeFormatter.ofPattern("dd.MM.uuuu");
 
     private SteuerTabellen() {
@@ -27,9 +28,10 @@ public final class SteuerTabellen {
         drucker.printRecord((Object[]) SPALTEN);
         for (SteuerExportZeile zeile : zeilen) {
             drucker.printRecord(zeile.steuerjahr(), sicher(zeile.kategorieCode()), sicher(zeile.kategorieName()), datum(zeile),
-                    sicher(zeile.partner()), sicher(zeile.betrag().toPlainString()), sicher(zeile.waehrung()),
+                    sicher(zeile.partner()), zeile.betrag().toPlainString(), sicher(zeile.waehrung()),
                     sicher(zeile.status()), referenz(zeile), zeile.teilbetrag() ? "Ja" : "Nein",
-                    sicher(zeile.begruendung()));
+                    sicher(zeile.begruendung()), zeile.kategorieSumme().toPlainString(),
+                    zeile.jahresSumme().toPlainString());
         }
         drucker.flush();
     }
@@ -54,6 +56,10 @@ public final class SteuerTabellen {
                 blatt.inlineString(nr, 8, referenz(zeile));
                 blatt.inlineString(nr, 9, zeile.teilbetrag() ? "Ja" : "Nein");
                 blatt.inlineString(nr, 10, sicher(zeile.begruendung()));
+                blatt.value(nr, 11, zeile.kategorieSumme());
+                blatt.style(nr, 11).format("0.00").set();
+                blatt.value(nr, 12, zeile.jahresSumme());
+                blatt.style(nr, 12).format("0.00").set();
                 if (nr % 100 == 0) {
                     blatt.flush();
                 }

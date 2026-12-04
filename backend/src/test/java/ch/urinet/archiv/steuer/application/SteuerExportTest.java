@@ -2,13 +2,15 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
-import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
+import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,23 +20,37 @@ class SteuerExportTest {
     @Test
     void sichtfilterVerhindertJedeAbfrageFuerAndereRollen() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerExport export = new SteuerExport(new SteuerSichtfilterPlatzhalter(), kategorien(true), (jahr, kat) -> {
+        SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> {
+            throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+        }, kategorien(true), jahr -> {
             abgefragt.set(true);
             return List.of();
-        });
-        assertThatThrownBy(() -> export.laden(2026, null, Set.of("treuhaender")))
+        }, null));
+        assertThatThrownBy(() -> export.laden(2026, null))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
         assertThat(abgefragt).isFalse();
-        export.laden(2026, "A", Set.of("inhaber"));
+        SteuerExport sichtbarerExport = new SteuerExport(new SteuerUebersicht(jahr -> { },
+                kategorien(true), jahr -> {
+                    abgefragt.set(true);
+                    return List.of(zeile("A"), zeile("B"));
+                }, null));
+        assertThat(sichtbarerExport.laden(2026, "A")).hasSize(1)
+                .singleElement().satisfies(exportZeile -> {
+                    assertThat(exportZeile.teilbetrag()).isTrue();
+                    assertThat(exportZeile.begruendung()).isEqualTo("Teilposition");
+                    assertThat(exportZeile.betrag()).isEqualByComparingTo("12.34");
+                    assertThat(exportZeile.kategorieSumme()).isEqualByComparingTo("12.34");
+                    assertThat(exportZeile.jahresSumme()).isEqualByComparingTo("12.34");
+                });
         assertThat(abgefragt).isTrue();
     }
 
     @Test
     void ausgeschalteteSteuerfunktionBleibtAuchFuerInhaberGesperrt() {
-        SteuerExport export = new SteuerExport(new SteuerSichtfilterPlatzhalter(), kategorien(false),
-                (jahr, kat) -> { throw new AssertionError("Abfrage darf nicht laufen"); });
-        assertThatThrownBy(() -> export.laden(2026, null, Set.of("inhaber")))
+        SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> { },
+                kategorien(false), jahr -> { throw new AssertionError("Abfrage darf nicht laufen"); }, null));
+        assertThatThrownBy(() -> export.laden(2026, null))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
     }
@@ -51,5 +67,11 @@ class SteuerExportTest {
                 return Optional.empty();
             }
         };
+    }
+
+    private static Zeile zeile(String kategorie) {
+        return new Zeile(UUID.randomUUID(), UUID.randomUUID(), 1, LocalDate.of(2026, 1, 1), "Partner",
+                kategorie, kategorie, new BigDecimal("12.34"), "CHF", new BigDecimal("12.34"),
+                new BigDecimal("12.34"), true, "Teilposition");
     }
 }

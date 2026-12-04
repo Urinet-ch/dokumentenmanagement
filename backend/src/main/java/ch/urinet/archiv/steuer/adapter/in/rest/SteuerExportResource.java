@@ -72,7 +72,7 @@ public class SteuerExportResource {
 
     private Response antwort(int jahr, String kategorie, boolean xlsx) {
         mandant.pruefen();
-        List<SteuerExportZeile> zeilen = export.laden(jahr, kategorie, identitaet.getRoles());
+        List<SteuerExportZeile> zeilen = export.laden(jahr, kategorie);
         UUID id = UUID.randomUUID();
         String benutzer = identitaet.getPrincipal().getName();
         Optional<String> rolle = Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name);

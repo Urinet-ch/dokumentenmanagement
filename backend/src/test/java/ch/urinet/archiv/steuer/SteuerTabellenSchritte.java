@@ -28,7 +28,8 @@ public class SteuerTabellenSchritte {
     @Angenommen("eine Steuerexportzeile mit einem formelartigen Partnertext {string}")
     public void steuerexportzeile(String partner) {
         zeile = new SteuerExportZeile(2026, "CODE", "Test", LocalDate.of(2026, 1, 1), partner,
-                new BigDecimal("12.34"), "CHF", "BESTAETIGT", UUID.randomUUID(), true, "Teilposition");
+                new BigDecimal("12.34"), "CHF", "BESTAETIGT", UUID.randomUUID(), true, "Teilposition",
+                new BigDecimal("12.34"), new BigDecimal("12.34"));
     }
 
     @Wenn("ich diese Zeile als CSV und XLSX ausgebe")

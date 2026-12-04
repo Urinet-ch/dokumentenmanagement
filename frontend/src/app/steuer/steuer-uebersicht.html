@@ -1,0 +1,78 @@
+<div class="seitenkopf">
+  <p class="vorzeile">{{ gruppe }}</p>
+  <h1>{{ texte.titel }}</h1>
+  <p>{{ texte.einleitung }}</p>
+</div>
+<section class="karte">
+  <div class="felder">
+    <label class="feld" for="steuerjahr">
+      <span>{{ texte.jahr }}</span>
+      <input id="steuerjahr" type="number" min="1" max="9999" [value]="jahr()" [disabled]="laedt()"
+        (input)="jahrAendern($event)">
+    </label>
+  </div>
+  <div><button mat-flat-button type="button" [disabled]="laedt()" (click)="laden()">{{ texte.anzeigen }}</button></div>
+</section>
+@if (fehler(); as text) {
+  <div class="hinweis gefahr" role="alert"><p>{{ text }}</p></div>
+}
+@if (meldung(); as text) {
+  <p role="status">{{ text }}</p>
+}
+@if (laedt()) {
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laden"></mat-progress-bar>
+}
+@if (zeilen(); as stand) {
+  @if (stand.length === 0) {
+    <p class="leer">{{ texte.leer }}</p>
+  } @else {
+    <section class="karte">
+      <h2>{{ texte.mehrfach }}</h2>
+      <div class="felder">
+        <label class="feld" for="neues-steuerjahr">
+          <span>{{ texte.neuesJahr }}</span>
+          <input id="neues-steuerjahr" type="number" min="1" max="9999" [value]="neuesJahr()"
+            [disabled]="laedt()" (input)="feldAendern('jahr', $event)">
+        </label>
+        <label class="feld" for="neue-steuerkategorie">
+          <span>{{ texte.neueKategorie }}</span>
+          <input id="neue-steuerkategorie" type="text" maxlength="100" [value]="neueKategorie()"
+            [disabled]="laedt()" (input)="feldAendern('kategorie', $event)">
+        </label>
+      </div>
+      <div><button mat-flat-button type="button" [disabled]="laedt() || ausgewaehlt().size === 0"
+        (click)="gemeinsamAendern()">{{ texte.gemeinsamAendern }}</button></div>
+    </section>
+    <section class="karte">
+      <h2>{{ texte.jahressumme }}</h2>
+      @for (summe of jahressummen(); track summe[0]) {
+        <p>{{ betrag(summe[1], summe[0]) }}</p>
+      }
+    </section>
+    @for (gruppe of kategorien(); track gruppe[0].kategorieCode + ':' + gruppe[0].waehrung) {
+      <section class="karte">
+        <h2>{{ gruppe[0].kategorieName }}</h2>
+        <p>{{ texte.kategoriesumme }}: {{ betrag(gruppe[0].kategorieSumme, gruppe[0].waehrung) }}</p>
+        <div class="tabelle-rahmen">
+          <table class="tabelle">
+            <thead><tr><th>{{ texte.auswahl }}</th><th>{{ texte.datum }}</th><th>{{ texte.partner }}</th><th>{{ texte.betrag }}</th><th>{{ texte.status }}</th><th>{{ texte.quelle }}</th></tr></thead>
+            <tbody>
+              @for (zeile of gruppe; track zeile.markierungId) {
+                <tr>
+                  <td><input type="checkbox" [checked]="ausgewaehlt().has(zeile.markierungId)"
+                    [disabled]="laedt()" [attr.aria-label]="texte.auswaehlen(zeile.kategorieName, datum(zeile.datum), zeile.partner)"
+                    (change)="auswahlAendern(zeile, $event)"></td>
+                  <td>{{ datum(zeile.datum) }}</td>
+                  <td>{{ zeile.partner }}</td>
+                  <td class="zahl">{{ betrag(zeile.betrag, zeile.waehrung) }}</td>
+                  <td>{{ texte.bestaetigt }}</td>
+                  <td><a [routerLink]="['/dokument', zeile.dokumentId]">{{ texte.dokumentOeffnen }}</a></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+    }
+  }
+}

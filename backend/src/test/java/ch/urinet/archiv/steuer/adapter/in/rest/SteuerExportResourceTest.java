@@ -2,11 +2,9 @@ package ch.urinet.archiv.steuer.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
-import ch.urinet.archiv.steuer.application.SteuerExportAbfrage;
-import ch.urinet.archiv.steuer.application.SteuerExportZeile;
+import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.adapter.out.configuration.SteuerkategorienAbfragePlatzhalter;
-import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerExportAbfrage;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
@@ -30,7 +28,7 @@ class SteuerExportResourceTest {
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
     @Inject SteuerkategorienAbfrage kategorien;
-    @Inject SteuerExportAbfrage abfrage;
+    @Inject SteuerUebersichtAbfrage abfrage;
 
     @Test
     void exportUndAuditNurFuerSichtbareRolle() throws Exception {
@@ -42,7 +40,7 @@ class SteuerExportResourceTest {
             }
         }
         SteuerkategorienAbfrage originalKategorien = ClientProxy.unwrap(kategorien);
-        SteuerExportAbfrage originalAbfrage = ClientProxy.unwrap(abfrage);
+        SteuerUebersichtAbfrage originalAbfrage = ClientProxy.unwrap(abfrage);
         int jahr = java.util.concurrent.ThreadLocalRandom.current().nextInt(9000, 9999);
         UUID dokument = UUID.randomUUID();
         QuarkusMock.installMockForType(new SteuerkategorienAbfragePlatzhalter() {
@@ -52,13 +50,11 @@ class SteuerExportResourceTest {
             }
 
         }, SteuerkategorienAbfrage.class);
-        QuarkusMock.installMockForType(new JdbcSteuerExportAbfrage(null) {
-            @Override
-            public List<SteuerExportZeile> laden(int j, String k) {
-                return List.of(new SteuerExportZeile(j, "CODE", "Test", LocalDate.of(2026, 1, 1), "=Testpartner",
-                        new BigDecimal("12.34"), "CHF", "BESTAETIGT", dokument, true, "Teilposition"));
-            }
-        }, SteuerExportAbfrage.class);
+        UUID markierung = UUID.randomUUID();
+        QuarkusMock.installMockForType(j -> List.of(new SteuerUebersichtAbfrage.Zeile(markierung, dokument, 1,
+                LocalDate.of(2026, 1, 1), "=Testpartner", "CODE", "Test", new BigDecimal("12.34"), "CHF",
+                new BigDecimal("12.34"), new BigDecimal("12.34"), true, "Teilposition")),
+                SteuerUebersichtAbfrage.class);
         try {
             String pfad = "/api/v1/steuerjahre/" + jahr + "/export/";
             String inhaber = Testanmeldung.token("inhaber-urinet");
@@ -94,7 +90,7 @@ class SteuerExportResourceTest {
             }
         } finally {
             QuarkusMock.installMockForType(originalKategorien, SteuerkategorienAbfrage.class);
-            QuarkusMock.installMockForType(originalAbfrage, SteuerExportAbfrage.class);
+            QuarkusMock.installMockForType(originalAbfrage, SteuerUebersichtAbfrage.class);
         }
     }
 }

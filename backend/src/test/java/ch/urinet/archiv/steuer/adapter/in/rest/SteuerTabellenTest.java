@@ -38,6 +38,8 @@ class SteuerTabellenTest {
         assertThat(records.get(1).get(9)).isEqualTo("Ja");
         assertThat(records.get(1).get(10)).isEqualTo("'=Begründung");
         assertThat(records.get(1).get(8)).isEqualTo("/dokumente/" + DOKUMENT);
+        assertThat(records.get(1).get(11)).isEqualTo("1234567890.12");
+        assertThat(records.get(1).get(12)).isEqualTo("1234567890.12");
     }
 
     @Test
@@ -60,14 +62,14 @@ class SteuerTabellenTest {
     void negativeBetraegeBleibenPraeziseUndCsvWirdNeutralisiert(@TempDir Path temp) throws Exception {
         SteuerExportZeile negativ = new SteuerExportZeile(2026, "CODE", "Kategorie",
                 LocalDate.of(2026, 1, 2), "Test", new BigDecimal("-0.01"), "CHF", "BESTAETIGT",
-                DOKUMENT, true, "Teilposition");
+                DOKUMENT, true, "Teilposition", new BigDecimal("-0.01"), new BigDecimal("-0.01"));
         ByteArrayOutputStream csv = new ByteArrayOutputStream();
         ByteArrayOutputStream xlsx = new ByteArrayOutputStream();
         SteuerTabellen.csv(csv, List.of(negativ));
         SteuerTabellen.xlsx(xlsx, List.of(negativ));
         var records = CSVFormat.DEFAULT.builder().setDelimiter(';').get()
                 .parse(new StringReader(csv.toString(StandardCharsets.UTF_8))).getRecords();
-        assertThat(records.get(1).get(5)).isEqualTo("'-0.01");
+        assertThat(records.get(1).get(5)).isEqualTo("-0.01");
         Path datei = temp.resolve("negativ.xlsx");
         Files.write(datei, xlsx.toByteArray());
         try (ZipFile zip = new ZipFile(datei.toFile());
@@ -78,6 +80,7 @@ class SteuerTabellenTest {
 
     private static SteuerExportZeile zeile(String partner) {
         return new SteuerExportZeile(2026, "CODE", "Kategorie", LocalDate.of(2026, 1, 2), partner,
-                new BigDecimal("1234567890.12"), "CHF", "BESTAETIGT", DOKUMENT, true, "=Begründung");
+                new BigDecimal("1234567890.12"), "CHF", "BESTAETIGT", DOKUMENT, true, "=Begründung",
+                new BigDecimal("1234567890.12"), new BigDecimal("1234567890.12"));
     }
 }
