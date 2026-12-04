@@ -173,7 +173,13 @@ class RestoreProbeKommandoTest {
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
-                throw new IllegalStateException("synthetische Geheiminformation");
+                var fehler = new IllegalStateException("synthetische Geheiminformation");
+                fehler.setStackTrace(new StackTraceElement[]{
+                        new StackTraceElement("software.amazon.Client", "aufruf", "/sensitiver/pfad", 1),
+                        new StackTraceElement("ch.urinet.archiv.TestOrt", "pruefen", "/sensitiver/pfad", 42),
+                        new StackTraceElement("ch.urinet.archiv.Weiter", "aufruf", "/sensitiver/pfad", 43)
+                });
+                throw fehler;
             }
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
@@ -185,8 +191,8 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isEqualTo(3);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
-                .contains("Phase «Probe-Bucket prüfen»", "IllegalStateException")
-                .doesNotContain("synthetische Geheiminformation");
+                .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Probe-Bucket prüfen», "
+                        + "Fehlerklasse «IllegalStateException».\nRestore-Probe Ort: TestOrt.pruefen:42\n");
     }
 
     @Test

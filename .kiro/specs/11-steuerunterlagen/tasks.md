@@ -48,7 +48,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 33 — Konfiguration, Datenmodell und Erfassung
 
-- [ ] 33.1 Steuerkategorien in die Konfigurationsmechanik integrieren [Backend] [Frontend]
+- [x] 33.1 Steuerkategorien in die Konfigurationsmechanik integrieren [Backend] [Frontend]
   - Spec 05 versioniertes Abbild, JSON-Schema, Validierung, Mandantenkonfiguration,
     Konfigurationshistorie und Pflege in der App erweitern; den bearbeitbaren Startkatalog und
     Mindest-Vertraulichkeit je Kategorie umsetzen, private Kategorien im Firmenmandanten sperren,

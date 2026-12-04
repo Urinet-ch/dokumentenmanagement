@@ -28,6 +28,12 @@ weder die Leistung noch das Egress-Verhalten der VPS, ersetzt keine Prüfung mit
 misst Spitzen nur im Takt der `docker stats`-Abfrage. Wegwerf-Secrets werden zur Laufzeit erzeugt und nach dem Lauf
 entfernt. Er ist ein Vorabtest mit vollständig synthetischen Daten.
 
+Der öffentliche Manifest-Schlüssel für `restore` wird aus dem Wegwerf-Schlüssel der synthetischen Sammlung
+abgeleitet; die gebauten Images enthalten daneben den regulären öffentlichen Schlüssel aus `docs/`. MinIO bildet
+Object Lock im Modus COMPLIANCE nicht nach; der lokale Lauf belegt diesen Schutz nicht.
+Der Export-Modus von `deploy/backup/restore-uebung-lokal.sh` taggt seine lokalen Images als `archiv:current` und
+`archiv:kc-current` um. `tools/probe-lokal.sh` sichert diese Tags vor dem Lauf und stellt sie danach wieder her.
+
 ## Fehlerbilder
 
 | Fehlerbild | Ort | Befehl oder Filter | Bekannte Ursache und Verweis |
