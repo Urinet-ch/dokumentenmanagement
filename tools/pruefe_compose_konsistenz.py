@@ -100,8 +100,27 @@ def wert_ist_referenz(wert):
     return bool(re.fullmatch(r"\$[A-Za-z_][A-Za-z0-9_]*", wert) or wert.startswith("$("))
 
 
+def pruefe_traefik_regeln(compose):
+    befunde = []
+    for name, dienst in sorted((compose.get("services") or {}).items()):
+        labels = dienst.get("labels") or {}
+        if isinstance(labels, list):
+            labels = dict(e.split("=", 1) if "=" in e else (e, "") for e in labels)
+        for label, wert in labels.items():
+            if not re.fullmatch(r"traefik\.(?:http|tcp|udp)\.routers\.[^.]+\.rule", label):
+                continue
+            teile = re.findall(r'`[^`]*`|"(?:\\.|[^"\\])*"|\'', str(wert))
+            if "'" in teile:
+                befunde.append({
+                    "code": "TRAEFIK_REGEL_ANFUEHRUNG",
+                    "ort": f"services.{name}.labels.{label}",
+                    "meldung": "Traefik-Regel enthält einfache Anführungszeichen ausserhalb eines Strings.",
+                })
+    return befunde
+
+
 def pruefe_compose(compose):
-    befunde = pruefe_keycloak_java_opts(compose)
+    befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
 
     def melde(code, ort, meldung):
         befunde.append({"code": code, "ort": ort, "meldung": meldung})
@@ -180,7 +199,7 @@ def pruefe_compose(compose):
     tcp_labels = {
         "traefik.enable": "true",
         "traefik.tcp.routers.archiv-sftp.entrypoints": "sftp",
-        "traefik.tcp.routers.archiv-sftp.rule": "HostSNI('*')",
+        "traefik.tcp.routers.archiv-sftp.rule": "HostSNI(`*`)",
         "traefik.tcp.routers.archiv-sftp.service": "archiv-sftp",
         "traefik.tcp.routers.archiv-sftp.middlewares": "archiv-sftp-allow",
         "traefik.tcp.services.archiv-sftp.loadbalancer.server.port": "2222",
@@ -248,7 +267,7 @@ def pruefe_compose(compose):
 
 
 def pruefe_probe(compose):
-    befunde = pruefe_keycloak_java_opts(compose)
+    befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
     restore_secrets = {"archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
     s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
                   "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}

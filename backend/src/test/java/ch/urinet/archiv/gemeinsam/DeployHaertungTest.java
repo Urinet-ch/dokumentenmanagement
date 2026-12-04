@@ -166,7 +166,7 @@ class DeployHaertungTest {
         assertThat(karte(sftp.get("labels")))
                 .containsEntry("traefik.enable", "true")
                 .containsEntry("traefik.tcp.routers.archiv-sftp.entrypoints", "sftp")
-                .containsEntry("traefik.tcp.routers.archiv-sftp.rule", "HostSNI('*')")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.rule", "HostSNI(`*`)")
                 .containsEntry("traefik.tcp.routers.archiv-sftp.service", "archiv-sftp")
                 .containsEntry("traefik.tcp.routers.archiv-sftp.middlewares", "archiv-sftp-allow")
                 .containsEntry("traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange",
