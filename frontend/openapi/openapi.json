@@ -8152,7 +8152,7 @@
     "/api/v1/dokumente/{id}/datei" : {
       "get" : {
         "summary" : "Datei eines Dokuments herunterladen",
-        "description" : "Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.",
+        "description" : "Treuhänder erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Andere Rollen erhalten wie bisher eine vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "name" : "id",
@@ -8190,13 +8190,14 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "Vorsignierte URL als JSON (nur mit Accept: application/json)",
+            "description" : "Geschützter Stream für Treuhänder oder URL als JSON",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DownloadAdresse"
                 }
-              }
+              },
+              "application/octet-stream" : { }
             }
           },
           "302" : {
