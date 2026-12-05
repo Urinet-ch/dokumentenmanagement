@@ -6,6 +6,7 @@ import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -134,6 +135,19 @@ class ProbeBucketBereinigungTest {
                 .willReturn(aResponse().withStatus(403)));
         assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
                 .isInstanceOf(WiederherstellungsZielKeinZugriff.class);
+        server.verify(0, deleteRequestedFor(urlMatching(".*")));
+    }
+
+    @Test
+    void fehlenderBucketIstAlsWiederherstellungszielNichtGeeignet() {
+        server.stubFor(get(urlPathEqualTo(BUCKET)).withQueryParam("versions", matching(".*"))
+                .willReturn(aResponse().withStatus(404).withHeader("Content-Type", "application/xml")
+                        .withBody("<Error><Code>NoSuchBucket</Code></Error>")));
+
+        assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
+                .isInstanceOf(WiederherstellungsZielNichtGeeignet.class)
+                .hasMessageContaining(MANDANT.wert())
+                .hasMessageNotContaining(MANDANT.bucket(Stufenregel.PRAEFIX_STUFE_P));
         server.verify(0, deleteRequestedFor(urlMatching(".*")));
     }
 

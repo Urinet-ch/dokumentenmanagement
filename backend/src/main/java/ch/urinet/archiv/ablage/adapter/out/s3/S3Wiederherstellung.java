@@ -159,48 +159,55 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
         int gesperrt = 0;
         Instant spaetesteSperre = null;
         Instant jetzt = Instant.now();
-        for (int seite = 0; seite < MAX_SEITEN; seite++) {
-            String keyAb = keyMarker;
-            String versionAb = versionMarker;
-            var antwort = s3Aufruf(() -> s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(SEITENGROESSE)
-                    .keyMarker(keyAb).versionIdMarker(versionAb)));
-            if (antwort.isTruncated() == null) {
-                throw new IllegalStateException("Unvollständige Versionsliste");
-            }
-            for (var version : antwort.versions()) {
-                pruefeObjekt(version.key(), version.versionId());
-                Instant bis = probeRetention(bucket, version.key(), version.versionId());
-                boolean legalHold = probeLegalHold(bucket, version.key(), version.versionId());
-                if (legalHold) {
-                    throw new IllegalStateException("Probe-Bucket enthält Version mit Legal Hold");
+        try {
+            for (int seite = 0; seite < MAX_SEITEN; seite++) {
+                String keyAb = keyMarker;
+                String versionAb = versionMarker;
+                var antwort = s3Aufruf(() -> s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(SEITENGROESSE)
+                        .keyMarker(keyAb).versionIdMarker(versionAb)));
+                if (antwort.isTruncated() == null) {
+                    throw new IllegalStateException("Unvollständige Versionsliste");
                 }
-                if (bis != null && !bis.isBefore(jetzt)) {
-                    gesperrt++;
-                    if (spaetesteSperre == null || bis.isAfter(spaetesteSperre)) {
-                        spaetesteSperre = bis;
+                for (var version : antwort.versions()) {
+                    pruefeObjekt(version.key(), version.versionId());
+                    Instant bis = probeRetention(bucket, version.key(), version.versionId());
+                    boolean legalHold = probeLegalHold(bucket, version.key(), version.versionId());
+                    if (legalHold) {
+                        throw new IllegalStateException("Probe-Bucket enthält Version mit Legal Hold");
                     }
-                } else {
-                    probeLoeschen(bucket, version.key(), version.versionId());
+                    if (bis != null && !bis.isBefore(jetzt)) {
+                        gesperrt++;
+                        if (spaetesteSperre == null || bis.isAfter(spaetesteSperre)) {
+                            spaetesteSperre = bis;
+                        }
+                    } else {
+                        probeLoeschen(bucket, version.key(), version.versionId());
+                    }
+                }
+                for (var marke : antwort.deleteMarkers()) {
+                    pruefeObjekt(marke.key(), marke.versionId());
+                    probeLoeschen(bucket, marke.key(), marke.versionId());
+                }
+                if (!antwort.isTruncated()) {
+                    if (gesperrt > 0) {
+                        throw new RestoreBucketNochGesperrt(gesperrt, spaetesteSperre);
+                    }
+                    return;
+                }
+                keyMarker = antwort.nextKeyMarker();
+                versionMarker = antwort.nextVersionIdMarker();
+                if (keyMarker == null || keyMarker.isBlank() || versionMarker == null || versionMarker.isBlank()
+                        || (keyMarker.equals(keyAb) && versionMarker.equals(versionAb))) {
+                    throw new IllegalStateException("Versionsliste ohne gültige Fortsetzung");
                 }
             }
-            for (var marke : antwort.deleteMarkers()) {
-                pruefeObjekt(marke.key(), marke.versionId());
-                probeLoeschen(bucket, marke.key(), marke.versionId());
+            throw new IllegalStateException("Versionsliste überschreitet die Seitengrenze");
+        } catch (S3Exception e) {
+            if (bucketFehlt(e)) {
+                throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
-            if (!antwort.isTruncated()) {
-                if (gesperrt > 0) {
-                    throw new RestoreBucketNochGesperrt(gesperrt, spaetesteSperre);
-                }
-                return;
-            }
-            keyMarker = antwort.nextKeyMarker();
-            versionMarker = antwort.nextVersionIdMarker();
-            if (keyMarker == null || keyMarker.isBlank() || versionMarker == null || versionMarker.isBlank()
-                    || (keyMarker.equals(keyAb) && versionMarker.equals(versionAb))) {
-                throw new IllegalStateException("Versionsliste ohne gültige Fortsetzung");
-            }
+            throw e;
         }
-        throw new IllegalStateException("Versionsliste überschreitet die Seitengrenze");
     }
 
     private Instant probeRetention(String bucket, String key, String version) {
