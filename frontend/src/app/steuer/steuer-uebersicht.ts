@@ -1,4 +1,4 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
@@ -23,6 +23,21 @@ interface Zeile {
   jahresSumme: string;
 }
 
+interface Summe {
+  kategorieCode: string;
+  kategorieName: string;
+  waehrung: string;
+  kategorieSumme: string;
+  jahresSumme: string;
+}
+
+interface Seite {
+  zeilen: Zeile[];
+  summen: Summe[];
+  seite: number;
+  weitere: boolean;
+}
+
 @Component({
   selector: 'app-steuer-uebersicht',
   imports: [RouterLink, MatButtonModule, MatProgressBarModule],
@@ -43,6 +58,9 @@ export class SteuerUebersicht implements OnInit {
     timeZone: 'Europe/Zurich', year: 'numeric',
   }).format(new Date())));
   protected readonly zeilen = signal<readonly Zeile[] | null>(null);
+  protected readonly summen = signal<readonly Summe[]>([]);
+  protected readonly seite = signal(0);
+  protected readonly weitere = signal(false);
   protected readonly laedt = signal(false);
   protected readonly fehler = signal<string | null>(null);
   protected readonly ausgewaehlt = signal<ReadonlySet<string>>(new Set());
@@ -58,11 +76,13 @@ export class SteuerUebersicht implements OnInit {
       gruppe.push(zeile);
       gruppen.set(schluessel, gruppe);
     }
-    return [...gruppen.values()];
+    return this.summen().map(summe => ({
+      summe, zeilen: gruppen.get(`${summe.kategorieCode}\u0000${summe.waehrung}`) ?? [],
+    }));
   });
   protected readonly jahressummen = computed(() => {
     const summen = new Map<string, string>();
-    for (const zeile of this.zeilen() ?? []) summen.set(zeile.waehrung, zeile.jahresSumme);
+    for (const summe of this.summen()) summen.set(summe.waehrung, summe.jahresSumme);
     return [...summen.entries()];
   });
 
@@ -74,12 +94,14 @@ export class SteuerUebersicht implements OnInit {
     if (event.target instanceof HTMLInputElement) {
       this.jahr.set(event.target.valueAsNumber);
       this.zeilen.set(null);
+      this.summen.set([]);
+      this.seite.set(0);
       this.ausgewaehlt.set(new Set());
       this.meldung.set(null);
     }
   }
 
-  protected laden(): void {
+  protected laden(seite = 0): void {
     if (this.laedt()) return;
     const jahr = this.jahr();
     this.zeilen.set(null);
@@ -90,27 +112,32 @@ export class SteuerUebersicht implements OnInit {
     this.fehler.set(null);
     this.ausgewaehlt.set(new Set());
     this.laedt.set(true);
-    this.http.get<Zeile[]>(`/api/v1/steuer/uebersicht/${jahr}`)
-      .pipe(map(zeilen => {
-        if (!Array.isArray(zeilen) || zeilen.some(z => !z || !z.markierungId || !z.dokumentId
+    this.http.get<Seite>(`/api/v1/steuer/uebersicht/${jahr}`, { params: { seite } })
+      .pipe(map(stand => {
+        const summeGueltig = (s: Summe) => !!s && !!s.kategorieCode && !!s.kategorieName
+          && /^[A-Z]{3}$/.test(s.waehrung)
+          && [s.kategorieSumme, s.jahresSumme].every(w => /^-?\d+\.\d{2}$/.test(w));
+        if (!stand || !Array.isArray(stand.zeilen) || !Array.isArray(stand.summen)
+          || stand.seite !== seite || typeof stand.weitere !== 'boolean'
+          || stand.summen.some(s => !summeGueltig(s))
+          || stand.zeilen.some(z => !z || !z.markierungId || !z.dokumentId
           || !Number.isInteger(z.version) || z.version < 1 || !z.kategorieCode || !z.kategorieName
           || !/^[A-Z]{3}$/.test(z.waehrung)
           || ![z.betrag, z.kategorieSumme, z.jahresSumme].every(w => /^-?\d+\.\d{2}$/.test(w)))) {
           throw new Error('Ungültiger Vertrag der Steuerübersicht');
         }
-        return zeilen;
+        return stand;
       }), takeUntilDestroyed(this.zerstoert)).subscribe({
-        next: zeilen => {
-          this.zeilen.set(zeilen);
+        next: stand => {
+          this.zeilen.set(stand.zeilen);
+          this.summen.set(stand.summen);
+          this.seite.set(stand.seite);
+          this.weitere.set(stand.weitere);
           this.laedt.set(false);
         },
-        error: (fehler: unknown) => {
+        error: () => {
           this.laedt.set(false);
-          const problem: unknown = fehler instanceof HttpErrorResponse ? fehler.error : null;
-          this.fehler.set(fehler instanceof HttpErrorResponse && fehler.status === 413
-            && typeof problem === 'object' && problem !== null && 'fehlercode' in problem
-            && problem.fehlercode === 'STEUER_UEBERSICHT_ZU_GROSS'
-            ? this.texte.uebersichtZuGross : this.texte.ladeFehler);
+          this.fehler.set(this.texte.ladeFehler);
         },
       });
   }
