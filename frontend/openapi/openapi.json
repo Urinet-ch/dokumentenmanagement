@@ -12016,6 +12016,9 @@
           "412" : {
             "description" : "Mindestens ein Stand ist veraltet"
           },
+          "422" : {
+            "description" : "Begründung oder Kategorie ungültig"
+          },
           "428" : {
             "description" : "ETag fehlt"
           }

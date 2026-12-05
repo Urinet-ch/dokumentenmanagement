@@ -70,6 +70,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     wissenAus: new Set(),
     funktionenStatus: 200,
     funktionenAbfragen: 0,
+    steuerAktiv: false,
   };
   welt.archiv = archiv;
   const origin = new URL(basisUrl).origin;
@@ -96,6 +97,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     const url = new URL(anfrage.url());
     if (!(await anfrage.headerValue('authorization'))?.startsWith('Bearer ')) {
       return json(route, 401, { fehlercode: 'NICHT_ANGEMELDET' });
+    }
+    if (url.pathname === '/api/v1/steuer/uebersicht/verfuegbar') {
+      return json(route, 200, { aktiv: archiv.steuerAktiv });
     }
     if (url.pathname === '/api/v1/mandant/funktionen') {
       archiv.funktionenAbfragen++;

@@ -76,6 +76,7 @@ public class SteuerUebersichtSchritte {
     private List<Zeile> ergebnis;
     private Response restAntwort;
     private SteuerkategorienAbfrageKonfiguration original;
+    private boolean dokumentAngelegt;
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -111,7 +112,7 @@ public class SteuerUebersichtSchritte {
     @After("@steuer-uebersicht")
     public void beenden() throws SQLException {
         try {
-            Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(dokument));
+            if (dokumentAngelegt) Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(dokument));
         } finally {
             if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
             if (worker != null) worker.shutdown();
@@ -128,6 +129,7 @@ public class SteuerUebersichtSchritte {
                     .setParameter("jahr", jahr).executeUpdate();
             return null;
         });
+        dokumentAngelegt = true;
     }
 
     @Und("zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert")
@@ -174,7 +176,9 @@ public class SteuerUebersichtSchritte {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
-                return Optional.empty();
+                return "FIRMA_A".equals(code)
+                        ? Optional.of(new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"))
+                        : Optional.empty();
             }
         };
     }
@@ -260,8 +264,10 @@ public class SteuerUebersichtSchritte {
     public void sichtVerweigert() {
         assertThatThrownBy(() -> im(() -> service("treuhaender").laden(jahr)))
                 .isInstanceOf(FachFehler.class);
-        given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
-                .get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        for (String benutzer : List.of("treuhaender-urinet", "mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            given().auth().oauth2(Testanmeldung.token(benutzer))
+                    .get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        }
     }
 
     @Und("ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen")
@@ -309,6 +315,21 @@ public class SteuerUebersichtSchritte {
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                 .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
+        String inhaber = Testanmeldung.token("inhaber-urinet");
+        Map<String, Object> ohneGrund = Map.of("markierungen", auswahl.get("markierungen"), "steuerjahr", jahr);
+        given().auth().oauth2(inhaber).contentType(ContentType.JSON).body(ohneGrund)
+                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(422);
+        assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
+        given().auth().oauth2(inhaber).contentType(ContentType.JSON).body(auswahl)
+                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(204);
+        assertThat(im(() -> markierungen.historie(markierung))).hasSize(3);
+        Number protokolle = im(() -> (Number) em.get().createNativeQuery("""
+                select count(*) from zugriff_protokoll
+                where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_AENDERN'
+                  and details ->> 'steuerMarkierungId' = :markierung
+                """).setParameter("dokument", dokument).setParameter("markierung", markierung.toString())
+                .getSingleResult());
+        assertThat(protokolle.intValue()).isEqualTo(1);
     }
 
     private String xlsxInhalt(byte[] xlsx) throws IOException {
