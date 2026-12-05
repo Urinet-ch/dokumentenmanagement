@@ -393,7 +393,7 @@ public class AuftragArbeiter {
         AuftragFehler fehler = AuftragFehler.neu(art, wertefreieUrsache);
         int versuch = auftrag.versuche() + 1;
         Optional<Duration> wartezeit = Wiederholung.nachFehlversuch(versuch);
-        String ursachen = ursache == null ? "-" : Ursachen.kette(ursache);
+        String ursachen = ursache == null ? "-" : Ursachen.ketteMitMeldung(ursache);
         if (!schlange.fehlversuch(auftrag, fehler.text(), wartezeit)) {
             LOG.warnf("Auftrag %d (%s): Fehler %s (%s) nicht gespeichert, Anspruch verloren, ursache=%s",
                     auftrag.id(), auftrag.typ(), fehler.fehlerId(), art, ursachen);

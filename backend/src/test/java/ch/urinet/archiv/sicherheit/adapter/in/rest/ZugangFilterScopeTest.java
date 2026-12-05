@@ -14,6 +14,7 @@ import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerExportResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
+import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -208,6 +209,40 @@ class ZugangFilterScopeTest {
                     .isInstanceOfSatisfying(Verweigerung.class,
                             v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
         }
+    }
+
+    @Test
+    void steueruebersichtUndVerfuegbarkeitVerlangenA32UndA2() {
+        for (String name : List.of("verfuegbar", "laden")) {
+            Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2)) {
+                assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
+                        .pruefen(ressource(methode), anfrage()))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class, v ->
+                                assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).as(name).containsExactly(Aktion.A32, Aktion.A2);
+        }
+    }
+
+    @Test
+    void steueruebersichtMehrfachaenderungVerlangtA30UndA6() {
+        Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                .filter(m -> m.getName().equals("gemeinsamAendern")).findFirst().orElseThrow();
+        for (Aktion fehlend : List.of(Aktion.A30, Aktion.A6)) {
+            assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
+                    .pruefen(ressource(methode), anfrage()))
+                    .as("gemeinsamAendern ohne %s", fehlend)
+                    .isInstanceOfSatisfying(Verweigerung.class, v ->
+                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+        }
+        List<Aktion> geprueft = new ArrayList<>();
+        steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+        assertThat(geprueft).containsExactly(Aktion.A30, Aktion.A6);
     }
 
     @Test
