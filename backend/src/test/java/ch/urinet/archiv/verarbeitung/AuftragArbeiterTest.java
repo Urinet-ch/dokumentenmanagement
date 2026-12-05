@@ -245,7 +245,17 @@ class AuftragArbeiterTest {
     void steuerNachlaufMitErschoepftemBudgetEndetAlsFehlerOhneWiederholung() throws Exception {
         long id = hilfe.einreihen("urinet",
                 ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
+        Long budgetZeile = null;
         try {
+            try (Connection verbindung = datenquelle.getConnection();
+                 var insert = verbindung.prepareStatement("""
+                         insert into m_urinet.ki_verbrauch (zweck, modell, tokens_ein, tokens_aus)
+                         values ('STEUER_NACHLAUF', 'synthetisches-budget', 1000000, 0) returning id
+                         """);
+                 var zeile = insert.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                budgetZeile = zeile.getLong(1);
+            }
             hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
             AuftragArbeiter worker = arbeiter(schlange, 1);
             starten(worker, 1);
@@ -256,6 +266,9 @@ class AuftragArbeiterTest {
             assertThat(worker.abholen()).isEmpty();
         } finally {
             hilfe.ausfuehren("delete from public.auftrag where id = " + id);
+            if (budgetZeile != null) {
+                hilfe.ausfuehren("delete from m_urinet.ki_verbrauch where id = " + budgetZeile);
+            }
         }
     }
 
