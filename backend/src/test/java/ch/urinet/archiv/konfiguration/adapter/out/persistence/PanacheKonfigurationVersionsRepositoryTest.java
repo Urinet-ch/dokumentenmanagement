@@ -1,6 +1,7 @@
 package ch.urinet.archiv.konfiguration.adapter.out.persistence;
 
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Abbild der Migration (jsonb-Objekt, {@code null}-Listen, fehlende IBANs) bleibt lesbar und gleicht dem der App. */
 class PanacheKonfigurationVersionsRepositoryTest {
@@ -49,6 +51,29 @@ class PanacheKonfigurationVersionsRepositoryTest {
 
         assertThat(repository.kanonisch(jsonb)).isEqualTo(repository.kanonisch(client))
                 .isEqualTo(repository.kanonisch(umsortiert));
+    }
+
+    @Test
+    void unlesbareHistorischeKategorieMeldetVersionOhneInhalt() {
+        for (String inhalt : List.of("null", "{\"status\":\"synthetischer-geheimtext\"}")) {
+            assertThatThrownBy(() -> repository.historischeKategorieLesen(42, inhalt))
+                    .isInstanceOfSatisfying(KonfigurationUngueltig.class, fehler ->
+                            assertThat(fehler.befunde()).singleElement().satisfies(befund -> {
+                                assertThat(befund.code()).isEqualTo("HISTORIE_UNLESBAR");
+                                assertThat(befund.meldung()).contains("Konfigurationsversion 42")
+                                        .doesNotContain("synthetischer-geheimtext");
+                            }));
+        }
+    }
+
+    @Test
+    void lesbareHistorischeKategorieBehaeltIhreVersion() {
+        var historie = repository.historischeKategorieLesen(7,
+                "{\"code\":\"TEST\",\"name\":\"Test\",\"bereich\":\"FIRMA\",\"status\":\"AKTIV\","
+                        + "\"mindestVertraulichkeit\":\"NORMAL\",\"dokumentarten\":[]}");
+
+        assertThat(historie.version()).isEqualTo(7);
+        assertThat(historie.kategorie().code()).isEqualTo("TEST");
     }
 
     @Test
