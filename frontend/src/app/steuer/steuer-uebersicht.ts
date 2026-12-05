@@ -1,12 +1,12 @@
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, DOCUMENT, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { datum } from '../gemeinsam/format';
-import { map } from 'rxjs';
+import { map, Subscription } from 'rxjs';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 
 interface Zeile {
@@ -38,6 +38,15 @@ interface Seite {
   weitere: boolean;
 }
 
+interface Mappe {
+  id: string;
+  steuerjahr: number;
+  status: 'OFFEN' | 'FERTIG' | 'ABGELAUFEN' | 'FEHLER';
+  fortschrittDokumente: number;
+  anzahlDokumente: number;
+  fehlermeldung: string | null;
+}
+
 @Component({
   selector: 'app-steuer-uebersicht',
   imports: [RouterLink, MatButtonModule, MatProgressBarModule],
@@ -49,11 +58,22 @@ export class SteuerUebersicht implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly zerstoert = inject(DestroyRef);
   private readonly anmeldung = inject(AnmeldungService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly dokument = inject(DOCUMENT);
   protected readonly texte = TEXTE.steuer;
   protected readonly gruppe = TEXTE.menueGruppen.bestand;
   protected readonly datum = datum;
   protected readonly darfGemeinsamAendern = computed(() =>
     (['A30', 'A6', 'A32', 'A2', 'A3', 'A4'] as const).every(aktion => this.anmeldung.darf(aktion)));
+  protected readonly darfMappe = computed(() => this.anmeldung.benutzer()?.rolle === 'inhaber'
+    && this.anmeldung.darf('A32') && this.anmeldung.darf('A34'));
+  protected readonly mappe = signal<Mappe | null>(null);
+  protected readonly mappeLaedt = signal(false);
+  protected readonly mappeFehler = signal<string | null>(null);
+  protected mappeId: string | null = null;
+  private statusSequenz = 0;
+  private statusAbfrage?: Subscription;
   protected readonly jahr = signal(Number(new Intl.DateTimeFormat('en', {
     timeZone: 'Europe/Zurich', year: 'numeric',
   }).format(new Date())));
@@ -88,6 +108,97 @@ export class SteuerUebersicht implements OnInit {
 
   ngOnInit(): void {
     this.laden();
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.zerstoert)).subscribe(parameter => {
+      this.statusAbfrage?.unsubscribe();
+      this.mappeLaedt.set(false);
+      this.mappeId = parameter.get('mappe');
+      this.mappe.set(null);
+      this.mappeFehler.set(null);
+      this.statusSequenz++;
+      if (this.mappeId && this.darfMappe()) this.mappeAktualisieren();
+    });
+  }
+
+  protected mappeAnfordern(): void {
+    if (!this.darfMappe() || this.mappeLaedt()) return;
+    const jahr = this.jahr();
+    if (!Number.isInteger(jahr) || jahr < 1 || jahr > 9999) {
+      this.mappeFehler.set(this.texte.jahrFehler);
+      return;
+    }
+    this.mappeLaedt.set(true);
+    this.mappeFehler.set(null);
+    this.http.post<Mappe>(`/api/v1/steuerjahre/${jahr}/mappen`, null)
+      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+        next: mappe => {
+          this.mappeLaedt.set(false);
+          void this.router.navigate([], { relativeTo: this.route, queryParams: { mappe: mappe.id } });
+        },
+        error: () => {
+          this.mappeLaedt.set(false);
+          this.mappeFehler.set(this.texte.mappeAnfordernFehler);
+        },
+      });
+  }
+
+  protected mappeAktualisieren(): void {
+    const id = this.mappeId;
+    if (!id || !this.darfMappe() || this.mappeLaedt()) return;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+      this.mappeFehler.set(this.texte.mappeStatusFehler);
+      return;
+    }
+    const sequenz = ++this.statusSequenz;
+    this.mappeLaedt.set(true);
+    this.mappeFehler.set(null);
+    this.statusAbfrage = this.http.get<Mappe>(`/api/v1/steuer-mappen/${id}`)
+      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+        next: mappe => {
+          this.mappeLaedt.set(false);
+          if (sequenz !== this.statusSequenz) return;
+          if (!mappe || typeof mappe.id !== 'string' || mappe.id.toLowerCase() !== id.toLowerCase()
+            || !Number.isInteger(mappe.steuerjahr)
+            || mappe.steuerjahr < 1 || mappe.steuerjahr > 9999
+            || !['OFFEN', 'FERTIG', 'ABGELAUFEN', 'FEHLER'].includes(mappe.status)) {
+            this.mappeFehler.set(this.texte.mappeStatusFehler);
+            return;
+          }
+          this.mappe.set(mappe);
+        },
+        error: () => {
+          this.mappeLaedt.set(false);
+          if (sequenz === this.statusSequenz) {
+            this.mappe.set(null);
+            this.mappeFehler.set(this.texte.mappeStatusFehler);
+          }
+        },
+      });
+  }
+
+  protected mappeHerunterladen(): void {
+    const mappe = this.mappe();
+    if (!this.darfMappe() || !mappe || mappe.status !== 'FERTIG' || this.mappeLaedt()) return;
+    this.mappeLaedt.set(true);
+    this.mappeFehler.set(null);
+    this.http.get(`/api/v1/steuerjahre/${mappe.steuerjahr}/mappen/${mappe.id}/download`, { responseType: 'blob' })
+      .pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
+        next: pdf => {
+          this.mappeLaedt.set(false);
+          const url = URL.createObjectURL(pdf);
+          const link = this.dokument.createElement('a');
+          link.href = url;
+          link.download = `steuer-mappe-${mappe.steuerjahr}-${mappe.id}.pdf`;
+          link.hidden = true;
+          this.dokument.body.append(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url));
+        },
+        error: () => {
+          this.mappeLaedt.set(false);
+          this.mappeFehler.set(this.texte.mappeDownloadFehler);
+        },
+      });
   }
 
   protected jahrAendern(event: Event): void {

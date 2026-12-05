@@ -13,6 +13,32 @@
   </div>
   <div><button mat-flat-button type="button" [disabled]="laedt()" (click)="laden()">{{ texte.anzeigen }}</button></div>
 </section>
+@if (darfMappe()) {
+  <section class="karte">
+    <h2>{{ texte.mappeTitel }}</h2>
+    <p>{{ texte.mappeHinweis }}</p>
+    <button mat-flat-button type="button" [disabled]="mappeLaedt()" (click)="mappeAnfordern()">{{ texte.mappeAnfordern }}</button>
+    @if (mappeFehler(); as text) {
+      <p class="hinweis gefahr" role="alert">{{ text }}</p>
+    }
+    @if (mappeId && !mappe() && mappeFehler()) {
+      <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeAktualisieren()">{{ texte.mappeAktualisieren }}</button>
+    }
+    @if (mappe(); as stand) {
+      <p role="status">{{ texte.mappeStatus(stand.steuerjahr, stand.status) }}</p>
+      @if (stand.status === 'OFFEN') {
+        <p>{{ texte.mappeFortschritt(stand.fortschrittDokumente, stand.anzahlDokumente) }}</p>
+      }
+      @if (stand.status === 'FEHLER' && stand.fehlermeldung) {
+        <p>{{ stand.fehlermeldung }}</p>
+      }
+      <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeAktualisieren()">{{ texte.mappeAktualisieren }}</button>
+      @if (stand.status === 'FERTIG') {
+        <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeHerunterladen()">{{ texte.mappeDownload }}</button>
+      }
+    }
+  </section>
+}
 @if (fehler(); as text) {
   <div class="hinweis gefahr" role="alert"><p>{{ text }}</p></div>
 }
