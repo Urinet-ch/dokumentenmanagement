@@ -226,6 +226,11 @@ Die JDBC-Abfrage der Übersicht setzt je Transaktion ein `statement_timeout` von
 liefert höchstens 5'000 Zeilen. Bei einer grösseren Treffermenge werden Übersicht und Tabellenexport
 vor der Ausgabe mit HTTP 413 `STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
 
+Der XLSX-Export schreibt das OOXML-Paket mit `ZipOutputStream` und `XMLStreamWriter` direkt in den
+Antwortstrom. FastExcel 0.20.3 stellt kein `quotePrefix` bereit; deshalb erhalten Zellen mit
+Formelpräfix einen eigenen Zellstil mit `quotePrefix=1`. Beträge bleiben numerische Zellen mit
+`BigDecimal`-Textwerten, ohne temporäre Arbeitsmappe.
+
 ### PDF-Mappe
 
 Die Mappe wird als Auftrag aus archivierten PDF/A-Fassungen erzeugt. Inhaltsverzeichnis und

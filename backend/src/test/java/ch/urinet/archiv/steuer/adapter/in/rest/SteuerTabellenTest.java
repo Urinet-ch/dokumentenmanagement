@@ -12,9 +12,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.zip.ZipFile;
+import javax.xml.stream.XMLInputFactory;
+import javax.xml.stream.XMLStreamException;
+import javax.xml.stream.XMLStreamReader;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -55,13 +59,19 @@ class SteuerTabellenTest {
         Path datei = temp.resolve("test.xlsx");
         Files.write(datei, ausgabe.toByteArray());
         String blatt;
+        String stile;
         try (ZipFile zip = new ZipFile(datei.toFile());
              var inhalt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
             blatt = new String(inhalt.readAllBytes(), StandardCharsets.UTF_8);
+            try (var stilInhalt = zip.getInputStream(zip.getEntry("xl/styles.xml"))) {
+                stile = new String(stilInhalt.readAllBytes(), StandardCharsets.UTF_8);
+            }
         }
-        assertThat(blatt).contains("<v>1234567890.12</v>", "&apos;=1+1", "&apos;+1", "&apos;-1",
-                "&apos;@x", "&apos;&#x9;formel", "&apos;&#xd;formel", "&apos;=Begr&#xfc;ndung")
+        assertThat(blatt).contains("<v>1234567890.12</v>", "<c r=\"E2\" t=\"inlineStr\" s=\"1\">")
                 .doesNotContain("<f>");
+        assertThat(textZellen(blatt)).contains("=1+1", "+1", "-1", "@x", "\tformel", "\rformel", "=Begründung")
+                .doesNotContain("'=1+1", "'+1", "'-1", "'@x", "'\tformel", "'\rformel");
+        assertThat(stile).contains("quotePrefix=\"1\"");
     }
 
     @Test
@@ -88,5 +98,17 @@ class SteuerTabellenTest {
         return new SteuerExportZeile(2026, "CODE", "Kategorie", LocalDate.of(2026, 1, 2), partner,
                 new BigDecimal("1234567890.12"), "CHF", "BESTAETIGT", DOKUMENT, true, "=Begründung",
                 new BigDecimal("1234567890.12"), new BigDecimal("1234567890.12"));
+    }
+
+    private static List<String> textZellen(String xml) throws XMLStreamException {
+        XMLStreamReader reader = XMLInputFactory.newFactory().createXMLStreamReader(new StringReader(xml));
+        List<String> texte = new ArrayList<>();
+        while (reader.hasNext()) {
+            if (reader.next() == XMLStreamReader.START_ELEMENT && reader.getLocalName().equals("t")) {
+                texte.add(reader.getElementText());
+            }
+        }
+        reader.close();
+        return texte;
     }
 }
