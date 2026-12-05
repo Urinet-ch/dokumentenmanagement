@@ -30,6 +30,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
     Wenn ich die Steuerübersicht für das Geschäftsjahr lese
     Dann enthält sie nur die beiden bestätigten Werte und ihre SQL-Summen
+    Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
     Und geänderte Belegangaben erscheinen in der Übersicht
     Und ohne vollständiges Steuerrecht werden keine Summen geliefert
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen

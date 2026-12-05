@@ -69,7 +69,7 @@ export const MENUE: readonly Menuepunkt[] = [
   {
     pfad: '/steuer',
     text: TEXTE.steuer.titel,
-    aktion: 'A11',
+    aktion: 'A32',
     gruppe: 'bestand',
     symbol: 'dokument',
   },

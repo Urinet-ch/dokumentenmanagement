@@ -59,7 +59,7 @@ public class SteuerUebersichtResource {
     @GET
     @Path("/verfuegbar")
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Verfügbarkeit der Steuerfunktion im eigenen Mandanten")
     @APIResponse(responseCode = "200", description = "Mandantenspezifischer Funktionsstand")
@@ -76,7 +76,7 @@ public class SteuerUebersichtResource {
     @GET
     @Path("/{jahr}")
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A32)
+    @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung")
     @APIResponse(responseCode = "200", description = "Bestätigte Steuerwerte und Summen")
@@ -94,8 +94,8 @@ public class SteuerUebersichtResource {
     @Path("/{jahr}/mehrfach")
     @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A11)
-    @Protokolliert(aktion = ProtokollAktion.AENDERN, manuell = true)
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
+    @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_AENDERN, manuell = true)
     @Operation(summary = "Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern")
     @APIResponse(responseCode = "204", description = "Änderungen gespeichert")
     @APIResponse(responseCode = "400", description = "Anfrage ungültig")
@@ -114,7 +114,7 @@ public class SteuerUebersichtResource {
                 a.dokumentId(), a.markierungId(), Versionskopf.version(a.etag()))).toList();
         uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(), dto.begruendung(),
                 identitaet.getPrincipal().getName());
-        protokollieren(ProtokollAktion.AENDERN, jahr, auswahl.stream()
+        protokollieren(ProtokollAktion.STEUER_MARKIERUNG_AENDERN, jahr, auswahl.stream()
                 .map(SteuerUebersicht.Auswahl::dokumentId).distinct().toList(), ip);
         return Response.noContent().build();
     }

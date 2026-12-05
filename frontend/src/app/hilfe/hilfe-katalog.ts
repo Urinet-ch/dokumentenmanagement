@@ -240,7 +240,7 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     anker: 'steuer',
     titel: TEXTE.hilfe.abschnitte['steuer'],
     datei: '/anleitung/steuer.md',
-    bedingung: { eine: ['A11'] },
+    bedingung: { eine: ['A32'] },
     pfade: ['/steuer'],
   },
   {
