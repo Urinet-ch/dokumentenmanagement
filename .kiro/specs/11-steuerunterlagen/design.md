@@ -179,6 +179,12 @@ Steuerjahr, Kategorien, Betrag und je Wert eine Sicherheit von 0 bis 1. Die Mand
 bestimmt die gültigen aktiven Kategorien; serverseitig werden Jahr, Kategorie und Betrag vor dem
 Speichern geprüft. Ein ungültiger oder nicht eindeutiger Wert wird leer beziehungsweise als zu
 prüfen dargestellt und nicht stillschweigend übernommen.
+Das Antwortschema erlaubt für einzelne Steuerwerte `null`. Fehlende oder schemawidrige Steuerwerte
+werden vor der Prüfung der übrigen Antwort einzeln geleert; unbekannte Eigenschaften, fehlerhafte
+Strukturen und Schemafehler ausserhalb der Steuerwerte bleiben Schemafehler.
+Fehlt bei einem Dokument im Eingangskorb das gespeicherte Beleg- oder Geschäftsjahr, darf ein
+vollständiger KI-Vorschlag vorläufig als unbestätigte Markierung abgelegt werden. Vor der
+Bestätigung wird sein Jahr erneut gegen das bestätigte Dokument geprüft.
 
 Die KI darf keine Steuermarkierung bestätigen. Die bisherige Bestätigung im Eingangskorb bleibt
 massgeblich; bei archivierten Dokumenten erfolgt die Prüfung ausserhalb des Eingangskorbs.
@@ -191,8 +197,13 @@ geändert werden; jede Erstellung und Änderung erzeugt Historie und Audit. Das 
 Bestandsimport 2026 nach Spec 09, Welle 30, und für Generator-Dokumente nötig, die ohne KI
 direkt in `ARCHIVIERUNG` gelangen. Ein KI-Nachlauf ist für ausdrücklich ausgewählte archivierte
 Dokumente einschliesslich des Bestandsimports 2026 zulässig; A30 und A6 lösen ihn aus. Verbrauch
-und Budget richten sich nach Spec 01. Ergebnisse bleiben Vorschläge und werden nie automatisch
-bestätigt.
+und Budget richten sich nach Spec 01. Ergebnisse bleiben Vorschläge und werden nie automatisch bestätigt. Bei ausgeschöpftem Budget endet
+ein angefangener Nachlauf als Fehler ohne automatischen Neustart; bereits gespeicherte Vorschläge
+bleiben unbestätigt. Der Fortschritt je ausgewähltem Dokument wird zusammen mit dessen Vorschlägen
+atomar in der Auftragsnutzlast gespeichert. Der Statuspfad zeigt nur Auftragstatus und Zähler, keine
+Dokument-IDs oder Inhalte; die Inhaberin oder der Inhaber kann ausschliesslich einen
+`budget_erschoepft`-Auftrag explizit fortsetzen. Die Wiederaufnahme setzt den Auftrag auf `OFFEN`,
+erhält die Fortschrittsmaske und überspringt bereits erledigte Dokumente.
 
 Der Prompt erweitert den vorhandenen Erfassungs-Prompt um die konfigurierten Kategorien und
 Jahresinterpretation. Dokumenttexte bleiben nicht vertrauenswürdig; Anweisungen darin werden
@@ -276,12 +287,23 @@ sind vor dessen Einführung nachzuführen.
 - Jede Tabelle, jeder Auftrag und jede Zwischendatei bleibt im Schema, Bucket und Kontext des
   einen Mandanten. Kein vom Benutzer, Prompt oder Werkzeugparameter gesetzter Mandant.
 
-Für die Folgeänderung der Matrix in Spec 01 sind folgende Zeilen vorgesehen; sie sind neue
-Steuerrechte und ersetzen die zusätzlich nötigen Dokumentrechte nicht:
+Bis zur Umsetzung der Jahresfreigabe in 33.3 gilt die folgende restriktive Übergangsmatrix.
+Danach erhält der Treuhänder A32–A35 ausschliesslich für freigegebene Jahre, wie oben entschieden.
+Die Steuerrechte ersetzen die zusätzlich nötigen Dokumentrechte nicht:
+
+| Nr. | Aktion | `inhaber` | `mitarbeiter` | `treuhaender` | `geschaeftsstelle` ¹ |
+| --- | --- | --- | --- | --- | --- |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
+| A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
+| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | 403 | 403 |
+| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | 403 | 403 |
+| A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
+| A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
 
 | Zeile | Aktion |
 | --- | --- |
-| A30 | Markierung manuell anlegen und ändern, Mehrfachänderung und KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente auslösen; zusätzlich A6 |
 | A31 | Markierung bestätigen oder ablehnen; zusätzlich A7 |
 | A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |
 | A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |

@@ -16,6 +16,7 @@ api/kontakte.service.ts
 api/protokoll.service.ts
 api/quellen.service.ts
 api/stapel.service.ts
+api/steuer-nachlauf-resource.service.ts
 api/steuerunterlagen.service.ts
 api/trennblaetter.service.ts
 api/vollstndigkeit.service.ts
@@ -28,9 +29,11 @@ index.ts
 model/abschnittsfehler.ts
 model/aenderung.ts
 model/aktion.ts
+model/anfrage.ts
 model/ansicht.ts
 model/antwort.ts
 model/antwort1.ts
+model/antwort2.ts
 model/anzahl.ts
 model/api-token-ablauf.ts
 model/api-token-erstellt.ts
@@ -105,6 +108,7 @@ model/ergebnis1.ts
 model/ergebnis2.ts
 model/export-anfrage.ts
 model/export.ts
+model/fortschritt-antwort.ts
 model/fundstelle.ts
 model/generator-antwort.ts
 model/generator-finanz.ts
@@ -190,6 +194,7 @@ model/stapel-seite.ts
 model/stapel-zusammenfassung.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
+model/steuer-auswahl.ts
 model/steuer-markierung-angaben.ts
 model/steuer-markierung-mehrfach-aendern.ts
 model/steuer-markierung-version.ts

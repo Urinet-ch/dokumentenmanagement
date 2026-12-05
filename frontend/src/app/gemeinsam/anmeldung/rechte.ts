@@ -1,4 +1,5 @@
-// Rechtematrix (Spec 01, Req 2.6) für die Oberfläche: Sie blendet nur aus, das Backend prüft jede Aktion selbst.
+// Rechtematrix (Spec 01, Req 2.6; Spec 11 A30) für die Oberfläche: Sie blendet nur aus,
+// das Backend prüft jede Aktion selbst.
 
 export type Rolle = 'inhaber' | 'geschaeftsstelle' | 'mitarbeiter' | 'treuhaender';
 

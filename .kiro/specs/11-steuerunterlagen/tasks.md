@@ -98,7 +98,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
   - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
 
-- [ ] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
+- [x] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
     Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen; KI-Nachlauf nur
     für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026,

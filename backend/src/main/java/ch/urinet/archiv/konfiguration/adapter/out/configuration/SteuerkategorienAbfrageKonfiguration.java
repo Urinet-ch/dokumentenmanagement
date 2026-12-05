@@ -10,6 +10,7 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 
+import java.util.List;
 import java.util.Optional;
 
 @Alternative
@@ -29,18 +30,22 @@ public class SteuerkategorienAbfrageKonfiguration implements SteuerkategorienAbf
     }
 
     @Override
+    public List<SteuerKategorie> aktiveKategorien() {
+        var aktuell = konfiguration.aktuell();
+        return aktuell.steuer().kategorien().stream()
+                .filter(kategorie -> kategorie.status() == SteuerKategorieStatus.AKTIV
+                        && !kategorie.besondersSchuetzenswert())
+                .map(kategorie -> new SteuerKategorie(kategorie.code(), kategorie.name(),
+                        bereich(kategorie.bereich()), Integer.toString(aktuell.version())))
+                .toList();
+    }
+
+    @Override
     public Optional<SteuerKategorie> aktiveKategorie(String code) {
         if (code == null) {
             return Optional.empty();
         }
-        var aktuell = konfiguration.aktuell();
-        return aktuell.steuer().kategorien().stream()
-                .filter(kategorie -> kategorie.code().equals(code)
-                        && kategorie.status() == SteuerKategorieStatus.AKTIV
-                        && !kategorie.besondersSchuetzenswert())
-                .findFirst()
-                .map(kategorie -> new SteuerKategorie(kategorie.code(), kategorie.name(),
-                        bereich(kategorie.bereich()), Integer.toString(aktuell.version())));
+        return aktiveKategorien().stream().filter(kategorie -> kategorie.code().equals(code)).findFirst();
     }
 
     private static SteuerBereich bereich(SteuerAnwendungsbereich bereich) {

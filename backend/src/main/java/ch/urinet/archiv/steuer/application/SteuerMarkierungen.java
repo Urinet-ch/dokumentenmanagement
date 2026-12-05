@@ -3,6 +3,7 @@ package ch.urinet.archiv.steuer.application;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
+import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
@@ -38,7 +39,9 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         funktionPruefen();
         angabenPruefen(angaben);
         SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
-        archiviertPruefen(dokument);
+        if (!List.of("EINGANGSKORB", "ARCHIVIERT").contains(dokument.status())) {
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
         dokumentBetragPruefen(angaben, dokument);
         if (angaben.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
@@ -65,6 +68,11 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
+        if (!"EINGANGSKORB".equals(dokument.status())
+                || kategorie.bereich() == SteuerBereich.PRIVAT && dokument.datum() != null
+                || kategorie.bereich() == SteuerBereich.FIRMA && dokument.geschaeftsjahr() != null) {
+            jahrPruefen(angaben.steuerjahr(), kategorie, dokument);
+        }
         SteuerMarkierung markierung = erzeuge(() -> SteuerMarkierung.neu(UUID.randomUUID(), dokumentId,
                 angaben.steuerjahr(), kategorie, angaben.betrag(), angaben.waehrung(), angaben.betragQuelle(),
                 angaben.teilbetrag(), angaben.begruendung(), erzeuger, Instant.now()));
@@ -174,9 +182,18 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         SteuerMarkierung bisher = markierungDesDokuments(dokumentId, id, true);
         versionPruefen(bisher, erwarteteVersion);
         SteuerDokumente.Stand dokument = dokumentLaden(bisher.dokumentId(), true);
-        archiviertPruefen(dokument);
         if (status == SteuerMarkierungStatus.BESTAETIGT) {
-            kategorieLaden(bisher.kategorie().code());
+            if (!dokument.bestaetigt() || !List.of("ARCHIVIERUNG", "ARCHIVIERUNG_FEHLER", "ARCHIVIERT")
+                    .contains(dokument.status())) {
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            }
+            SteuerKategorie kategorie = kategorieLaden(bisher.kategorie().code());
+            if (bisher.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
+                jahrPruefen(bisher.steuerjahr(), kategorie, dokument);
+            }
+        } else if (!"EINGANGSKORB".equals(dokument.status())
+                || bisher.betragQuelle() != SteuerBetragQuelle.KI_VORSCHLAG) {
+            archiviertPruefen(dokument);
         }
         SteuerMarkierung neu;
         try {
@@ -222,6 +239,16 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
     private static void archiviertPruefen(SteuerDokumente.Stand dokument) {
         if (!"ARCHIVIERT".equals(dokument.status())) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
+    }
+
+    private static void jahrPruefen(int jahr, SteuerKategorie kategorie, SteuerDokumente.Stand dokument) {
+        Integer erwartet = switch (kategorie.bereich()) {
+            case PRIVAT -> dokument.datum() == null ? null : dokument.datum().getYear();
+            case FIRMA -> dokument.geschaeftsjahr();
+        };
+        if (erwartet == null || jahr != erwartet) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
     }
 

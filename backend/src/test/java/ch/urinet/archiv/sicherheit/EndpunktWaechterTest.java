@@ -127,6 +127,16 @@ class EndpunktWaechterTest {
     }
 
     @Test
+    void steuerNachlaufErfordertA30UndA6() throws NoSuchMethodException {
+        ErfordertAktion aktionen = ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.class
+                .getMethod("starten", ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.Anfrage.class)
+                .getAnnotation(ErfordertAktion.class);
+
+        assertThat(aktionen.value()).isEqualTo(Aktion.A30);
+        assertThat(aktionen.zusaetzlich()).containsExactly(Aktion.A6);
+    }
+
+    @Test
     void openApiOperationenSindDurchDieRechtematrixAbgedeckt() throws IOException {
         ObjectMapper json = new ObjectMapper();
         JsonNode openApi = json.readTree(OPENAPI.toFile());
@@ -466,6 +476,14 @@ class EndpunktWaechterTest {
                 ? ohneDoppelte.substring(0, ohneDoppelte.length() - 1) : ohneDoppelte;
     }
 
+    @Test
+    void steuerNachlaufStartWirdAlsAuftragsstartProtokolliert() {
+        assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe", false))
+                .contains(ProtokollAktion.AENDERN);
+        assertThat(erwartetesProtokoll(Aktion.A30, "/dokumente/{id}/steuer-markierungen/{markierungId}", false))
+                .contains(ProtokollAktion.STEUER_MARKIERUNG_AENDERN);
+    }
+
     /**
      * Protokoll-Aktion nach der Tabelle in design.md «Protokoll und Manifest»; leer, wo nicht einzeln protokolliert
      * (Listen und Suchen ohne Dokumentbezug, auch {@code GET} ohne {@code {id}} bei A6/A8).
@@ -485,6 +503,7 @@ class EndpunktWaechterTest {
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;
             case A30 -> lesend ? null
+                    : normalisiert(pfad).equals("/steuer-nachlaeufe") ? ProtokollAktion.AENDERN
                     : normalisiert(pfad).endsWith("/steuer-markierungen")
                     ? ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN : ProtokollAktion.STEUER_MARKIERUNG_AENDERN;
             case A31 -> normalisiert(pfad).endsWith("/bestaetigen")
