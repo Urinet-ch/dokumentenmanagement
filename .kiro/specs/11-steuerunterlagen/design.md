@@ -222,6 +222,10 @@ gesichert. Benachrichtigungen enthalten nur Link und Export-ID. Die fachliche Au
 Löschbehandlung aller Artefakte bleibt OD-8 und wird in 32.2 mit Spec 08 geprüft; bis dahin erfolgt
 keine physische Löschung.
 
+Die JDBC-Abfrage der Übersicht setzt je Transaktion ein `statement_timeout` von 30 Sekunden und
+liefert höchstens 5'000 Zeilen. Bei einer grösseren Treffermenge werden Übersicht und Tabellenexport
+vor der Ausgabe mit HTTP 413 `STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
+
 ### PDF-Mappe
 
 Die Mappe wird als Auftrag aus archivierten PDF/A-Fassungen erzeugt. Inhaltsverzeichnis und
