@@ -279,6 +279,12 @@ class SteuerMarkierungenTest {
                     public Optional<SteuerKategorie> aktiveKategorie(String code) {
                         return Optional.ofNullable(kategorien.get(code));
                     }
+
+                    @Override
+                    public Optional<ch.urinet.archiv.dokumentart.domain.Vertraulichkeit> mindestVertraulichkeit(
+                            String code) {
+                        throw new UnsupportedOperationException();
+                    }
                 });
 
         private SteuerMarkierungen.Angaben manuell(String code, int jahr) {

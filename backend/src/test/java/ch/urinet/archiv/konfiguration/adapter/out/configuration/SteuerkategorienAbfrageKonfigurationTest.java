@@ -14,7 +14,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class SteuerSichtkategorienKonfigurationTest {
+class SteuerkategorienAbfrageKonfigurationTest {
     @Test
     void liestMindeststufeAuchFuerHistorischeKategorienUndVerweigertGesperrte() {
         var steuer = new SteuerKonfiguration(SteuerMandantenart.FIRMA, true, List.of(
@@ -22,14 +22,12 @@ class SteuerSichtkategorienKonfigurationTest {
                 kategorie("ALT", SteuerKategorieStatus.INAKTIV, SteuerVertraulichkeit.INTERN),
                 kategorie("GESPERRT", SteuerKategorieStatus.GESPERRT_SCHUTZ_33_3, SteuerVertraulichkeit.PERSONAL)));
         var konfiguration = new Konfiguration(1, null, List.of(), List.of(), List.of(), null, List.of(), steuer);
-        var adapter = new SteuerSichtkategorienKonfiguration(() -> konfiguration);
+        var adapter = new SteuerkategorienAbfrageKonfiguration(() -> konfiguration);
 
-        assertThat(adapter.finden("AKTIV")).get().extracting(k -> k.mindestVertraulichkeit())
-                .isEqualTo(Vertraulichkeit.PERSONAL);
-        assertThat(adapter.finden("ALT")).get().extracting(k -> k.mindestVertraulichkeit())
-                .isEqualTo(Vertraulichkeit.INTERN);
-        assertThat(adapter.finden("GESPERRT")).isEmpty();
-        assertThat(adapter.finden("UNBEKANNT")).isEmpty();
+        assertThat(adapter.mindestVertraulichkeit("AKTIV")).contains(Vertraulichkeit.PERSONAL);
+        assertThat(adapter.mindestVertraulichkeit("ALT")).contains(Vertraulichkeit.INTERN);
+        assertThat(adapter.mindestVertraulichkeit("GESPERRT")).isEmpty();
+        assertThat(adapter.mindestVertraulichkeit("UNBEKANNT")).isEmpty();
     }
 
     private static SteuerkategorieEinstellung kategorie(String code, SteuerKategorieStatus status,

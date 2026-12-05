@@ -8,6 +8,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -76,10 +77,10 @@ public class SteuerSichtpruefung {
         if (dokument == null || !dokument.bestaetigtesDokument()) {
             return false;
         }
-        SteuerkategorienAbfrage.Kategorie kategorie = kategorien.get().finden(kategorieCode)
+        Vertraulichkeit mindestVertraulichkeit = kategorien.get().mindestVertraulichkeit(kategorieCode)
                 .orElseThrow(() -> new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG));
         return Vertraulichkeit.aus(dokument.wirksameVertraulichkeit())
-                .filter(stufe -> stufe.ordinal() >= kategorie.mindestVertraulichkeit().ordinal())
+                .filter(stufe -> stufe.ordinal() >= mindestVertraulichkeit.ordinal())
                 .isPresent();
     }
 

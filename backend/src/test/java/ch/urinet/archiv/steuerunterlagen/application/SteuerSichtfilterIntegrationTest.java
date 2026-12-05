@@ -92,7 +92,7 @@ class SteuerSichtfilterIntegrationTest {
             return dokumentSichtbar ? Optional.of(dokument()) : Optional.empty();
         });
         SteuerSichtpruefung sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
-                code -> Optional.of(new SteuerkategorienAbfrage.Kategorie(code, mindeststufe)));
+                new TestSteuerkategorienAbfrage(code -> Optional.of(mindeststufe)));
         SecurityIdentity identitaet = proxy(SecurityIdentity.class, (methode, args) -> switch (methode) {
             case "getRoles" -> rollen;
             case "getPrincipal" -> (Principal) () -> "synthetisch";

@@ -216,6 +216,11 @@ public class SteuerMarkierungenSchritte {
         public Optional<SteuerKategorie> aktiveKategorie(String code) {
             return CODE.equals(code) ? Optional.of(PRIVAT) : Optional.empty();
         }
+
+        @Override
+        public Optional<ch.urinet.archiv.dokumentart.domain.Vertraulichkeit> mindestVertraulichkeit(String code) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private static final class Repository implements SteuerMarkierungRepository {

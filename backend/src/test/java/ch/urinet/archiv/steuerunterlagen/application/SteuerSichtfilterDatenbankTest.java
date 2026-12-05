@@ -217,7 +217,7 @@ class SteuerSichtfilterDatenbankTest {
                     throw new UnsupportedOperationException(methode.getName());
                 });
         var sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
-                code -> Optional.of(new SteuerkategorienAbfrage.Kategorie(code, Vertraulichkeit.NORMAL)));
+                new TestSteuerkategorienAbfrage(code -> Optional.of(Vertraulichkeit.NORMAL)));
         SecurityIdentity identitaet = (SecurityIdentity) Proxy.newProxyInstance(
                 SecurityIdentity.class.getClassLoader(), new Class<?>[]{SecurityIdentity.class},
                 (proxy, methode, args) -> switch (methode.getName()) {
