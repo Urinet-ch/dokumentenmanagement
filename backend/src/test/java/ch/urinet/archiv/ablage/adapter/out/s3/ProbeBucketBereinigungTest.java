@@ -124,6 +124,26 @@ class ProbeBucketBereinigungTest {
     }
 
     @Test
+    void bereinigtAbgelaufeneVersionUndBrichtBeiGesperrterVersionAb() {
+        Instant gesperrtBis = Instant.parse("2999-01-02T00:00:00Z");
+        versionen("<IsTruncated>false</IsTruncated>"
+                + "<Version><Key>a</Key><VersionId>v1</VersionId></Version>"
+                + "<Version><Key>b</Key><VersionId>v2</VersionId></Version>");
+        objektSperre("a", "2000-01-01T00:00:00Z", "OFF");
+        objektSperre("b", gesperrtBis.toString(), "OFF");
+        server.stubFor(delete(urlPathEqualTo(BUCKET + "/a")).willReturn(aResponse().withStatus(204)));
+
+        assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
+                .isInstanceOfSatisfying(RestoreBucketNochGesperrt.class, e -> {
+                    assertThat(e.anzahl()).isEqualTo(1);
+                    assertThat(e.bis()).isEqualTo(gesperrtBis);
+                });
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(BUCKET + "/a"))
+                .withQueryParam("versionId", equalTo("v1")).withHeader(BypassVerbot.HEADER, absent()));
+        server.verify(0, deleteRequestedFor(urlPathEqualTo(BUCKET + "/b")));
+    }
+
+    @Test
     void legalHoldUndUnklareFortsetzungBrechenGeschlossenAb() {
         versionen("<IsTruncated>false</IsTruncated><Version><Key>a</Key><VersionId>v1</VersionId></Version>");
         objektSperre("a", "2000-01-01T00:00:00Z", "ON");
