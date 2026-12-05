@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
+import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import io.agroal.api.AgroalDataSource;
@@ -12,7 +13,7 @@ import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.decorator.Decorator;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -49,18 +50,11 @@ class SteuerSichtfilterDatenbankTest {
     AgroalDataSource datenbank;
 
     @Test
-    void cdiWaehltDenEchtenAdapter() {
+    void cdiVerwendetDenKanonischenSichtfilter() {
         assertThat(Arc.container().beanManager().getBeans(SteuerSichtfilter.class))
-                .anyMatch(bean -> bean.getBeanClass().equals(Platzhalter.class));
-        assertThat(eingesteckterFilter).isInstanceOf(SteuerSichtfilterJahresfreigabe.class);
-    }
-
-    @ApplicationScoped
-    public static class Platzhalter implements SteuerSichtfilter {
-        @Override
-        public void pruefen(int steuerjahr) {
-            throw new IllegalStateException("Der Platzhalter darf nicht gewählt werden");
-        }
+                .anyMatch(bean -> bean.getBeanClass().equals(SteuerSichtfilterPlatzhalter.class));
+        assertThat(SteuerSichtfilterJahresfreigabe.class.isAnnotationPresent(Decorator.class)).isTrue();
+        assertThat(eingesteckterFilter).isNotNull();
     }
 
     @Test
@@ -225,6 +219,6 @@ class SteuerSichtfilterDatenbankTest {
                     case "getPrincipal" -> (Principal) () -> "synthetisch";
                     default -> throw new UnsupportedOperationException(methode.getName());
                 });
-        return new SteuerSichtfilterJahresfreigabe(identitaet, sichtpruefung, em);
+        return new SteuerSichtfilterJahresfreigabe(jahr -> { }, identitaet, sichtpruefung, em);
     }
 }

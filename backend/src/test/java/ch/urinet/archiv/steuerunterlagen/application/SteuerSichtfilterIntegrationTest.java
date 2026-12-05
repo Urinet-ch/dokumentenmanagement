@@ -113,7 +113,7 @@ class SteuerSichtfilterIntegrationTest {
             if (!methode.equals("get")) throw new UnsupportedOperationException(methode);
             return em;
         });
-        return new SteuerSichtfilterJahresfreigabe(identitaet, sichtpruefung, entityManager);
+        return new SteuerSichtfilterJahresfreigabe(jahr -> { }, identitaet, sichtpruefung, entityManager);
     }
 
     private Dokument dokument() {

@@ -9,37 +9,45 @@ import ch.urinet.archiv.steuerunterlagen.application.SteuerSichtpruefung;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Alternative;
+import jakarta.decorator.Decorator;
+import jakarta.decorator.Delegate;
 import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
 import java.util.UUID;
 
-/** Ersetzt den fail-closed Platzhalter von 34.2 durch die Prüfung mit Jahresfreigabe. */
-@Alternative
+/** Ergänzt den kanonischen Sichtfilter um die vollständige Jahresfreigabe-Prüfung. */
+@Decorator
 @Priority(1)
-@ApplicationScoped
 public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
+    private final SteuerSichtfilter basisfilter;
     private final SecurityIdentity identitaet;
     private final SteuerSichtpruefung sichtpruefung;
     private final Instance<EntityManager> entityManager;
 
-    public SteuerSichtfilterJahresfreigabe(SecurityIdentity identitaet, SteuerSichtpruefung sichtpruefung,
+    @Inject
+    public SteuerSichtfilterJahresfreigabe(@Delegate SteuerSichtfilter basisfilter, SecurityIdentity identitaet,
+                                          SteuerSichtpruefung sichtpruefung,
                                           Instance<EntityManager> entityManager) {
+        this.basisfilter = basisfilter;
         this.identitaet = identitaet;
         this.sichtpruefung = sichtpruefung;
         this.entityManager = entityManager;
     }
 
     @Override
-    @Transactional(Transactional.TxType.MANDATORY)
+    @Transactional
     public void pruefen(int steuerjahr) {
         Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
+        if (rolle == Rolle.INHABER) {
+            // Der Basis-Platzhalter lässt nur Inhaber durch; Treuhänder prüft diese Dekoration vollständig.
+            basisfilter.pruefen(steuerjahr);
+        }
         sichtpruefung.berechtigungPruefen(benutzer, SteuerAktion.A32, steuerjahr);
 
         // Auch Mehrfachänderungen nach der Prüfung dürfen nicht gleichzeitig eine Sperre hochstufen.
