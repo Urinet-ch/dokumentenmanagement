@@ -6,6 +6,7 @@ import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
 import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -29,7 +30,7 @@ final class SteuerkategorienSchutz {
     static Map<String, SteuerkategorieEinstellung> historischeKategorien(
             List<KonfigurationVersionsRepository.SteuerkategorieHistorie> historie, SteuerKonfiguration aktuell) {
         Map<String, SteuerkategorieEinstellung> kategorien = new HashMap<>();
-        historie.stream().sorted(java.util.Comparator.comparingInt(
+        historie.stream().sorted(Comparator.comparingInt(
                         KonfigurationVersionsRepository.SteuerkategorieHistorie::version))
                 .forEach(eintrag -> kategorien.put(eintrag.kategorie().code(), eintrag.kategorie()));
         aktuell.kategorien().forEach(kategorie -> kategorien.put(kategorie.code(), kategorie));
@@ -37,8 +38,7 @@ final class SteuerkategorienSchutz {
     }
 
     static Set<String> historischGeschuetzteCodes(
-                                                   List<KonfigurationVersionsRepository.SteuerkategorieHistorie> historie,
-                                                   SteuerKonfiguration aktuell) {
+            List<KonfigurationVersionsRepository.SteuerkategorieHistorie> historie, SteuerKonfiguration aktuell) {
         Set<String> codes = new HashSet<>();
         historie.stream().map(KonfigurationVersionsRepository.SteuerkategorieHistorie::kategorie)
                 .filter(SteuerkategorieEinstellung::besondersSchuetzenswert)
@@ -80,7 +80,7 @@ final class SteuerkategorienSchutz {
     }
 
     static void dokumentartenBefundeHinzufuegen(List<Befund> befunde, Set<String> kategorien) {
-        for (String code : kategorien) {
+        for (String code : kategorien.stream().sorted().toList()) {
             befunde.add(new Befund("steuer.kategorien." + code + ".dokumentarten", "DOKUMENTART_UNGUELTIG",
                     "Die Kategorie mit bestehenden Markierungen wird erhalten; da eine eingeschränkte Dokumentart "
                             + "inaktiv wird, wurde die Einschränkung entfernt. Bitte prüfen Sie die Kategorie und "
