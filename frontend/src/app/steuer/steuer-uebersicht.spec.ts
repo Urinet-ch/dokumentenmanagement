@@ -91,12 +91,17 @@ describe('Steuerübersicht', () => {
     const kategorie = element.querySelector<HTMLInputElement>('#neue-steuerkategorie')!;
     kategorie.value = 'NEU';
     kategorie.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    const button = [...element.querySelectorAll('button')]
+      .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!;
+    button.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.begruendungFehlt);
+    http.expectNone(`${url}/mehrfach`);
     const begruendung = element.querySelector<HTMLInputElement>('#steuer-begruendung')!;
     begruendung.value = 'Jahreskorrektur';
     begruendung.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    const button = [...element.querySelectorAll('button')]
-      .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!;
     button.click();
     const aendern = http.expectOne(`${url}/mehrfach`);
     expect(aendern.request.method).toBe('PATCH');
