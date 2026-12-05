@@ -17,7 +17,11 @@ ab; erst bestätigte Werte zählen in der Übersicht.
 Für eine gemeinsame Änderung wählen Sie bis zu 100 Markierungen aus, geben ein neues Steuerjahr
 oder einen Kategoriecode und eine Begründung ein und wählen «Auswahl ändern». Die Änderungen werden
 gemeinsam gespeichert; anschliessend müssen die Markierungen erneut bestätigt werden. Bei einem
-Konflikt bleibt die ganze Auswahl unverändert. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
+Konflikt bleibt die ganze Auswahl unverändert. Die Auswahl und die gemeinsame Änderung werden nur
+Inhabern angezeigt, denen die Rechte zum Bestätigen und Ändern sowie die nötigen Leserechte
+zugewiesen sind. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.
+Bei mehr als 5'000 bestätigten Zeilen im Steuerjahr wird die Übersicht nicht angezeigt; wenden Sie
+sich in diesem Fall an die zuständige Person.

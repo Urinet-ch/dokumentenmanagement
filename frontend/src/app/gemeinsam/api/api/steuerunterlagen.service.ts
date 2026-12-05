@@ -802,14 +802,15 @@ export class SteuerunterlagenService extends BaseService {
      * @endpoint get /api/v1/steuerjahre/{jahr}/export/csv
      * @param jahr 
      * @param kategorie 
+     * @param xRealIp Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1SteuerjahreJahrExportCsvGet(jahr: number, kategorie?: string, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'text/csv', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (jahr === null || jahr === undefined) {
             throw new Error('Required parameter jahr was null or undefined when calling apiV1SteuerjahreJahrExportCsvGet.');
         }
@@ -826,6 +827,9 @@ export class SteuerunterlagenService extends BaseService {
 
 
         let localVarHeaders = this.defaultHeaders;
+        if (xRealIp !== undefined && xRealIp !== null) {
+            localVarHeaders = localVarHeaders.set('X-Real-Ip', String(xRealIp));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
@@ -874,14 +878,15 @@ export class SteuerunterlagenService extends BaseService {
      * @endpoint get /api/v1/steuerjahre/{jahr}/export/xlsx
      * @param jahr 
      * @param kategorie 
+     * @param xRealIp Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1SteuerjahreJahrExportXlsxGet(jahr: number, kategorie?: string, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (jahr === null || jahr === undefined) {
             throw new Error('Required parameter jahr was null or undefined when calling apiV1SteuerjahreJahrExportXlsxGet.');
         }
@@ -898,6 +903,9 @@ export class SteuerunterlagenService extends BaseService {
 
 
         let localVarHeaders = this.defaultHeaders;
+        if (xRealIp !== undefined && xRealIp !== null) {
+            localVarHeaders = localVarHeaders.set('X-Real-Ip', String(xRealIp));
+        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');

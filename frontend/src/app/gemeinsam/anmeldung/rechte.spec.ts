@@ -11,7 +11,11 @@ describe('Rechte (Req 2.2, 2.6)', () => {
   it('erlaubt nur, was die Rechtematrix erlaubt', () => {
     expect(darf('treuhaender', 'A2')).toBe(true);
     expect(darf('treuhaender', 'A1')).toBe(false);
+    expect(darf('treuhaender', 'A3')).toBe(true);
+    expect(darf('treuhaender', 'A4')).toBe(true);
     expect(darf('mitarbeiter', 'A1')).toBe(true);
+    expect(darf('mitarbeiter', 'A3')).toBe(false);
+    expect(darf('mitarbeiter', 'A4')).toBe(true);
     expect(darf('mitarbeiter', 'A12')).toBe(false);
     expect(darf('geschaeftsstelle', 'A13')).toBe(false);
     expect(darf('inhaber', 'A14')).toBe(true);

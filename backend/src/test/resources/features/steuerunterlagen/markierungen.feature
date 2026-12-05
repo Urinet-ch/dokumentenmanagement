@@ -30,6 +30,11 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn ich den Steuervorschlag ausdrücklich ablehne
     Dann ist die Ablehnung historisiert und das Dokument bleibt unbestätigt
 
+  @req-2.4
+  Szenario: Ein KI-Steuervorschlag bleibt bis zur ausdrücklichen Prüfung unbestätigt
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Dann bleibt der KI-Steuervorschlag unbestätigt
+
   @req-3.2
   Szenario: Einen unvollständigen KI-Vorschlag im Eingangskorb manuell korrigieren
     Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
@@ -54,7 +59,8 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn beide Inhaber je einen eigenen Steuer-Nachlauf haben
     Dann sehen beide Inhaber nur ihren eigenen Nachlaufstatus
 
-  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-5.1
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5
+  @req-1.4 @req-2.4 @req-9.1 @req-9.2 @req-5.1 @req-5.5
   Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
@@ -64,6 +70,22 @@ Funktionalität: Manuelle Steuermarkierungen
     Und geänderte Belegangaben erscheinen in der Übersicht
     Und ohne vollständiges Steuerrecht werden keine Summen geliefert
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
+    Und eine Mehrfachänderung protokolliert jede Markierung einzeln
+
+  @steuer-uebersicht @req-8.5
+  Szenario: Inhaber darf die verfügbaren Steueraktionen ausführen
+    Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
+    Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
+    Wenn ich die Steuerübersicht für das Geschäftsjahr lese
+    Dann darf der Inhaber Markierungen anlegen, lesen, bestätigen, ändern und ablehnen
+    Und ohne vollständiges Steuerrecht werden keine Summen geliefert
+
+  @steuer-uebersicht @steuer-unbestaetigt @req-8.2 @req-8.4 @req-8.6 @req-5.1
+  Szenario: Ein unbestätigtes Dokument bleibt PERSONAL und zählt nicht im Export
+    Angenommen ein unbestätigtes Dokument mit einem Steuervorschlag liegt vor
+    Wenn der Inhaber und ein Mitarbeiter das Dokument lesen und den Tabellenexport abrufen
+    Dann bleibt das Dokument für den Mitarbeiter unsichtbar und für den Inhaber PERSONAL
+    Und der Export enthält keine unbestätigte Markierung
 
   @req-3.4 @req-3.11
   Szenario: Ein Dokumentbetrag darf nur aus vorhandenen passenden Finanzdaten übernommen werden

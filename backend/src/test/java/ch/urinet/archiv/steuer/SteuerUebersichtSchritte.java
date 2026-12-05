@@ -1,7 +1,6 @@
 package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
-import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -9,8 +8,6 @@ import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepository;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
-import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
-import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
@@ -25,9 +22,8 @@ import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Und;
 import io.cucumber.java.de.Wenn;
-import io.quarkus.narayana.jta.QuarkusTransaction;
-import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.arc.ClientProxy;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusMock;
 import io.restassured.response.Response;
 import io.restassured.http.ContentType;
@@ -38,7 +34,6 @@ import jakarta.persistence.EntityManager;
 import java.io.IOException;
 import java.io.StringReader;
 import java.math.BigDecimal;
-import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -51,6 +46,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -59,16 +55,18 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.equalTo;
 
 public class SteuerUebersichtSchritte {
     private static final MandantCode MANDANT = new MandantCode("urinet");
+    private static final MandantCode VERBAND = new MandantCode("vhf-gsk");
+    private static final MandantCode PRIVAT = new MandantCode("steuer-privat");
     private static final Instant ZEIT = Instant.parse("2026-01-01T00:00:00Z");
     private final UUID dokument = UUID.randomUUID();
     private int jahr;
@@ -76,7 +74,16 @@ public class SteuerUebersichtSchritte {
     private List<Zeile> ergebnis;
     private Response restAntwort;
     private SteuerkategorienAbfrageKonfiguration original;
-    private boolean dokumentAngelegt;
+    private UUID unbestaetigtesDokument;
+    private UUID nichtArchiviertesDokument;
+    private UUID nurImMandanten;
+    private Response dokumentInhaber;
+    private Response dokumentMitarbeiter;
+    private Response unbestaetigterExport;
+    private Response unbestaetigtAnlegen;
+    private Response treuhaenderUebersicht;
+    private Response treuhaenderCsv;
+    private Response treuhaenderXlsx;
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -92,7 +99,7 @@ public class SteuerUebersichtSchritte {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select 1 from public.mandant where code = ?")) {
-            for (String code : List.of(MANDANT.wert(), "vhf-gsk")) {
+            for (String code : List.of(MANDANT.wert(), VERBAND.wert(), PRIVAT.wert())) {
                 abfrage.setString(1, code);
                 try (ResultSet ergebnis = abfrage.executeQuery()) {
                     if (!ergebnis.next()) provisionierung.anlegen(code, null, null);
@@ -103,6 +110,7 @@ public class SteuerUebersichtSchritte {
                 select g from generate_series(2477, 9999) g
                 where not exists (select 1 from steuer_markierung_version v where v.steuerjahr = g)
                   and not exists (select 1 from m_vhf_gsk.steuer_markierung_version v where v.steuerjahr = g)
+                  and not exists (select 1 from m_steuer_privat.steuer_markierung_version v where v.steuerjahr = g)
                 order by g limit 1
                 """).getSingleResult()).intValue());
         original = ClientProxy.unwrap(kategorien);
@@ -112,7 +120,11 @@ public class SteuerUebersichtSchritte {
     @After("@steuer-uebersicht")
     public void beenden() throws SQLException {
         try {
-            if (dokumentAngelegt) Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(dokument));
+            Testdokumente.loeschen(datenbank.get(), MANDANT.wert(),
+                    Stream.of(dokument, unbestaetigtesDokument, nichtArchiviertesDokument, nurImMandanten)
+                            .filter(Objects::nonNull).toList());
+            Testdokumente.loeschen(datenbank.get(), VERBAND.wert(), List.of(dokument));
+            Testdokumente.loeschen(datenbank.get(), PRIVAT.wert(), List.of(dokument));
         } finally {
             if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
             if (worker != null) worker.shutdown();
@@ -121,50 +133,61 @@ public class SteuerUebersichtSchritte {
 
     @Angenommen("ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres")
     public void dokumentAnlegen() {
-        im(() -> {
-            em.get().createNativeQuery("""
-                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
-                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, 'Partner A')
+        for (var fall : List.of(
+                new MandantenBeleg(MANDANT, "Partner A", "FIRMA_A", "Firma A", SteuerBereich.FIRMA),
+                new MandantenBeleg(VERBAND, "Partner V", "FIRMA_A", "Firma A", SteuerBereich.FIRMA),
+                new MandantenBeleg(PRIVAT, "Partner P", "PRIVAT_A", "Privat A", SteuerBereich.PRIVAT))) {
+            im(fall.mandant(), () -> {
+                em.get().createNativeQuery("""
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name,
+                                          vertraulichkeit, bestaetigt, bestaetigt_von)
+                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner,
+                            'NORMAL', now(), 'test')
                     """).setParameter("id", dokument).setParameter("datum", LocalDate.of(jahr - 1, 12, 31))
+                    .setParameter("partner", fall.partner())
                     .setParameter("jahr", jahr).executeUpdate();
-            return null;
-        });
-        dokumentAngelegt = true;
+                return null;
+            });
+        }
     }
 
     @Und("zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert")
     public void markieren() {
-        im(() -> {
-            for (String wert : List.of("12.34", "3.66", "100.00", "200.00")) {
-                SteuerMarkierung markierung = SteuerMarkierung.neu(UUID.randomUUID(), dokument, jahr,
-                        new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"),
-                        new BigDecimal(wert), "CHF", SteuerBetragQuelle.MANUELL, true, "Teilbetrag", "test", ZEIT);
-                markierungen.anlegen(markierung);
-                if (!wert.equals("100.00")) {
-                    markierungen.versionAnhaengen(markierung.statusSetzen(
-                            wert.equals("200.00") ? SteuerMarkierungStatus.ABGELEHNT
-                                    : SteuerMarkierungStatus.BESTAETIGT, "test", ZEIT.plusSeconds(1)), 1);
+        for (var fall : List.of(
+                new MandantenBeleg(MANDANT, "Partner A", "FIRMA_A", "Firma A", SteuerBereich.FIRMA),
+                new MandantenBeleg(VERBAND, "Partner V", "FIRMA_A", "Firma A", SteuerBereich.FIRMA),
+                new MandantenBeleg(PRIVAT, "Partner P", "PRIVAT_A", "Privat A", SteuerBereich.PRIVAT))) {
+            List<String> betraege = switch (fall.mandant().wert()) {
+                case "urinet" -> List.of("12.34", "3.66", "100.00", "200.00");
+                case "vhf-gsk" -> List.of("21.11", "22.22", "300.00", "400.00");
+                default -> List.of("31.11", "32.22", "500.00", "600.00");
+            };
+            im(fall.mandant(), () -> {
+                for (String wert : betraege) {
+                    boolean kiVorschlag = List.of("100.00", "300.00", "500.00").contains(wert);
+                    SteuerMarkierung markierung = SteuerMarkierung.neu(UUID.randomUUID(), dokument, jahr,
+                            new SteuerKategorie(fall.kategorieCode(), fall.kategorieName(), fall.bereich(), "v1"),
+                            new BigDecimal(wert), "CHF",
+                            kiVorschlag ? SteuerBetragQuelle.KI_VORSCHLAG : SteuerBetragQuelle.MANUELL,
+                            true, "Teilbetrag", "test", ZEIT);
+                    markierungen.anlegen(markierung);
+                    if (!List.of("100.00", "300.00", "500.00").contains(wert)) {
+                        markierungen.versionAnhaengen(markierung.statusSetzen(
+                                List.of("200.00", "400.00", "600.00").contains(wert)
+                                        ? SteuerMarkierungStatus.ABGELEHNT : SteuerMarkierungStatus.BESTAETIGT,
+                                "test", ZEIT.plusSeconds(1)), 1);
+                    }
                 }
-            }
-            return null;
-        });
+                return null;
+            });
+        }
     }
 
     @Wenn("ich die Steuerübersicht für das Geschäftsjahr lese")
     public void lesen() {
-        ergebnis = im(() -> service("inhaber").laden(jahr));
+        ergebnis = im(() -> uebersicht.laden(jahr));
         restAntwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/steuer/uebersicht/" + jahr);
-    }
-
-    private SteuerUebersicht service(String rolle) {
-        SecurityIdentity identitaet = (SecurityIdentity) Proxy.newProxyInstance(
-                SecurityIdentity.class.getClassLoader(), new Class<?>[]{SecurityIdentity.class},
-                (proxy, methode, args) -> {
-                    if ("hasRole".equals(methode.getName())) return rolle.equals(args[0]);
-                    throw new UnsupportedOperationException(methode.getName());
-                });
-        return new SteuerUebersicht(new SteuerSichtfilterPlatzhalter(identitaet), freigeschaltet(), uebersicht, null);
     }
 
     private SteuerkategorienAbfrageKonfiguration freigeschaltet() {
@@ -176,9 +199,13 @@ public class SteuerUebersichtSchritte {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
-                return "FIRMA_A".equals(code)
-                        ? Optional.of(new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"))
-                        : Optional.empty();
+                return switch (code) {
+                    case "FIRMA_A" -> Optional.of(
+                            new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"));
+                    case "PRIVAT_A" -> Optional.of(
+                            new SteuerKategorie("PRIVAT_A", "Privat A", SteuerBereich.PRIVAT, "v1"));
+                    default -> Optional.empty();
+                };
             }
         };
     }
@@ -262,31 +289,196 @@ public class SteuerUebersichtSchritte {
 
     @Und("ohne vollständiges Steuerrecht werden keine Summen geliefert")
     public void sichtVerweigert() {
-        assertThatThrownBy(() -> im(() -> service("treuhaender").laden(jahr)))
-                .isInstanceOf(FachFehler.class);
-        for (String benutzer : List.of("treuhaender-urinet", "mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
-            given().auth().oauth2(Testanmeldung.token(benutzer))
-                    .get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
+        String export = "/api/v1/steuerjahre/" + jahr + "/export/";
+        for (String benutzer : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            String token = Testanmeldung.token(benutzer);
+            given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+            given().auth().oauth2(token).get(basis).then().statusCode(403);
+            given().auth().oauth2(token).contentType(ContentType.JSON)
+                    .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A", "betrag", "1.00",
+                            "waehrung", "CHF", "betragQuelle", "DOKUMENT", "teilbetrag", false))
+                    .post(basis).then().statusCode(403);
+            given().auth().oauth2(token).get(export + "csv").then().statusCode(403);
+            given().auth().oauth2(token).get(export + "xlsx").then().statusCode(403);
         }
     }
 
+    @Dann("erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export")
+    public void treuhaenderOhneFreigabe() {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        for (String format : List.of("csv", "xlsx")) {
+            given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
+                    .then().statusCode(403);
+        }
+    }
+
+    @Angenommen("ein Inhaber hat das Steuerjahr freigegeben")
+    public void steuerjahrFreigeben() {
+        dokumentAnlegen();
+        markieren();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+    }
+
+    @Wenn("der Treuhänder die Steuerübersicht und den Export dieses Jahres abruft")
+    public void treuhaenderRuftSteuerdatenAb() {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        treuhaenderUebersicht = given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr);
+        treuhaenderCsv = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/csv");
+        treuhaenderXlsx = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/xlsx");
+    }
+
+    @Dann("darf der Treuhänder lesen, aber keine Steuermarkierung ändern oder bestätigen")
+    public void treuhaenderDarfNurLesen() throws IOException {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        treuhaenderUebersicht.then().statusCode(200).body("size()", equalTo(2))
+                .body("[0].dokumentId", equalTo(dokument.toString()))
+                .body("[0].jahresSumme", equalTo("16.00"));
+        assertThat(treuhaenderCsv.then().statusCode(200).extract().asString())
+                .contains("Partner A", dokument.toString(), "12.34", "3.66")
+                .doesNotContain("100.00", "200.00");
+        assertThat(xlsxInhalt(treuhaenderXlsx.then().statusCode(200).extract().asByteArray()))
+                .contains("Partner A", dokument.toString(), "12.34", "3.66")
+                .doesNotContain("100.00", "200.00");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + (jahr - 1)).then().statusCode(403);
+        UUID markierung = im(() -> markierungen.fuerDokument(dokument).stream()
+                .filter(m -> m.status() == SteuerMarkierungStatus.BESTAETIGT).findFirst().orElseThrow().id());
+        String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung;
+        given().auth().oauth2(token).header("If-Match", "\"2\"").contentType(ContentType.JSON)
+                .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A", "betrag", "10.00",
+                        "waehrung", "CHF", "betragQuelle", "MANUELL", "teilbetrag", true,
+                        "begruendung", "Synthetische Korrektur"))
+                .patch(basis).then().statusCode(403);
+        given().auth().oauth2(token).header("If-Match", "\"2\"")
+                .post(basis + "/bestaetigen").then().statusCode(403);
+    }
+
+    @Dann("darf der Inhaber Markierungen anlegen, lesen, bestätigen, ändern und ablehnen")
+    public void inhaberDarfAlleSteueraktionen() {
+        String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
+        String token = Testanmeldung.token("inhaber-urinet");
+        Map<String, Object> angaben = Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A",
+                "betrag", "9.50", "waehrung", "CHF", "betragQuelle", "MANUELL",
+                "teilbetrag", true, "begruendung", "Synthetische Steuerprüfung");
+        Response angelegt = given().auth().oauth2(token).contentType(ContentType.JSON).body(angaben)
+                .post(basis).then().statusCode(201).extract().response();
+        String neueMarkierungId = angelegt.path("id");
+        String etag = angelegt.getHeader("ETag");
+        assertThat(neueMarkierungId).isNotBlank();
+        given().auth().oauth2(token).get(basis + "/" + neueMarkierungId)
+                .then().statusCode(200).body("status", equalTo("VORGESCHLAGEN"));
+
+        Response bestaetigt = given().auth().oauth2(token).header("If-Match", etag)
+                .post(basis + "/" + neueMarkierungId + "/bestaetigen")
+                .then().statusCode(200).extract().response();
+        assertThat(bestaetigt.getHeader("ETag")).isNotBlank();
+        Response geaendert = given().auth().oauth2(token).header("If-Match", bestaetigt.getHeader("ETag"))
+                .contentType(ContentType.JSON)
+                .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A",
+                        "betrag", "10.00", "waehrung", "CHF", "betragQuelle", "MANUELL",
+                        "teilbetrag", true, "begruendung", "Synthetische Korrektur"))
+                .patch(basis + "/" + neueMarkierungId)
+                .then().statusCode(200).body("status", equalTo("VORGESCHLAGEN"))
+                .extract().response();
+        assertThat(geaendert.getHeader("ETag")).isNotBlank();
+        Response abgelehnt = given().auth().oauth2(token).header("If-Match", geaendert.getHeader("ETag"))
+                .post(basis + "/" + neueMarkierungId + "/ablehnen")
+                .then().statusCode(200).extract().response();
+        assertThat(abgelehnt.getHeader("ETag")).isNotBlank();
+        given().auth().oauth2(token).get(basis + "/" + neueMarkierungId + "/historie")
+                .then().statusCode(200).body("size()", equalTo(4))
+                .body("[0].status", equalTo("VORGESCHLAGEN"))
+                .body("[1].status", equalTo("BESTAETIGT"))
+                .body("[2].status", equalTo("VORGESCHLAGEN"))
+                .body("[3].status", equalTo("ABGELEHNT"));
+    }
+
+    @Angenommen("ein unbestätigtes Dokument mit einem Steuervorschlag liegt vor")
+    public void unbestaetigtesDokumentAnlegen() throws SQLException {
+        unbestaetigtesDokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(MANDANT.wert(), null, "NORMAL", false,
+                        Testanmeldung.sub("inhaber-urinet"), null, "ARCHIVIERT"));
+        nichtArchiviertesDokument = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(MANDANT.wert(), null, "NORMAL", false,
+                        Testanmeldung.sub("inhaber-urinet"), null, "NEU"));
+        im(() -> {
+            markierungen.anlegen(SteuerMarkierung.neu(UUID.randomUUID(), unbestaetigtesDokument, jahr,
+                    new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"),
+                    new BigDecimal("987.65"), "CHF", SteuerBetragQuelle.DOKUMENT, false, null,
+                    "test", ZEIT));
+            return null;
+        });
+    }
+
+    @Wenn("der Inhaber und ein Mitarbeiter das Dokument lesen und den Tabellenexport abrufen")
+    public void unbestaetigtLesenUndExportieren() {
+        dokumentInhaber = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + unbestaetigtesDokument);
+        dokumentMitarbeiter = given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
+                .get("/api/v1/dokumente/" + unbestaetigtesDokument);
+        unbestaetigtAnlegen = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType(ContentType.JSON)
+                .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A",
+                        "betrag", "1.00", "waehrung", "CHF", "betragQuelle", "DOKUMENT",
+                        "teilbetrag", false))
+                .post("/api/v1/dokumente/" + nichtArchiviertesDokument + "/steuer-markierungen");
+        unbestaetigterExport = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/csv");
+    }
+
+    @Dann("bleibt das Dokument für den Mitarbeiter unsichtbar und für den Inhaber PERSONAL")
+    public void personalSchutzBleibt() {
+        dokumentInhaber.then().statusCode(200).body("vertraulichkeit", equalTo("PERSONAL"));
+        dokumentMitarbeiter.then().statusCode(404);
+        unbestaetigtAnlegen.then().statusCode(409);
+    }
+
+    @Und("der Export enthält keine unbestätigte Markierung")
+    public void unbestaetigteMarkierungWirdNichtExportiert() {
+        String csv = unbestaetigterExport.then().statusCode(200).extract().asString();
+        assertThat(csv).doesNotContain(unbestaetigtesDokument.toString(), "987.65");
+    }
+
     @Und("ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen")
-    public void mandantenIsolation() throws IOException {
+    public void mandantenIsolation() throws SQLException {
         String fremder = Testanmeldung.token("inhaber-vhf-gsk");
+        String privat = Testanmeldung.token("inhaber-steuer-privat");
         UUID markierung = ergebnis.getFirst().markierungId();
         given().auth().oauth2(fremder).get("/api/v1/steuer/uebersicht/" + jahr)
-                .then().statusCode(200).body("size()", equalTo(0));
-        String partner = ergebnis.getFirst().partner();
-        String csv = given().auth().oauth2(fremder)
-                .get("/api/v1/steuerjahre/" + jahr + "/export/csv").then().statusCode(200)
-                .extract().asString();
-        assertThat(csv).doesNotContain(partner);
-        byte[] xlsx = given().auth().oauth2(fremder)
-                .get("/api/v1/steuerjahre/" + jahr + "/export/xlsx").then().statusCode(200)
-                .extract().asByteArray();
-        assertThat(xlsxInhalt(xlsx)).doesNotContain(partner);
+                .then().statusCode(200).body("size()", equalTo(2))
+                .body("[0].partner", equalTo("Partner V"));
+        given().auth().oauth2(privat).get("/api/v1/steuer/uebersicht/" + jahr)
+                .then().statusCode(200).body("size()", equalTo(2))
+                .body("[0].partner", equalTo("Partner P"));
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
+                .then().statusCode(200);
+        UUID fremdeMarkierung = im(VERBAND,
+                () -> markierungen.fuerDokument(dokument).stream()
+                        .filter(m -> m.status() == SteuerMarkierungStatus.BESTAETIGT).findFirst().orElseThrow().id());
+        UUID privateMarkierung = im(PRIVAT,
+                () -> markierungen.fuerDokument(dokument).stream()
+                        .filter(m -> m.status() == SteuerMarkierungStatus.BESTAETIGT).findFirst().orElseThrow().id());
+        given().auth().oauth2(fremder)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
+                .then().statusCode(404);
+        given().auth().oauth2(privat)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
+                .then().statusCode(404);
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + fremdeMarkierung)
+                .then().statusCode(404);
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + privateMarkierung)
+                .then().statusCode(404);
+        given().auth().oauth2(fremder)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + fremdeMarkierung)
+                .then().statusCode(200);
+        given().auth().oauth2(privat)
+                .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + privateMarkierung)
                 .then().statusCode(200);
         Map<String, Object> angaben = Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A",
                 "betrag", "12.34", "waehrung", "CHF", "betragQuelle", "MANUELL",
@@ -296,9 +488,21 @@ public class SteuerUebersichtSchritte {
                 "begruendung", "Korrektur");
         String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
         String einzel = basis + "/" + markierung;
-        given().auth().oauth2(fremder).get(basis).then().statusCode(404);
+        nurImMandanten = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(MANDANT.wert(), null, "NORMAL", true, "test", null, "ARCHIVIERT"));
+        String nurHier = "/api/v1/dokumente/" + nurImMandanten + "/steuer-markierungen";
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).get(nurHier).then().statusCode(200);
+        given().auth().oauth2(fremder).get(nurHier).then().statusCode(404);
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(angaben)
-                .post(basis).then().statusCode(404);
+                .post(nurHier).then().statusCode(404);
+        List<String> fremdeDokumentMarkierungen = given().auth().oauth2(fremder).get(basis)
+                .then().statusCode(200).extract().jsonPath().getList("id");
+        List<String> privateDokumentMarkierungen = given().auth().oauth2(privat).get(basis)
+                .then().statusCode(200).extract().jsonPath().getList("id");
+        assertThat(fremdeDokumentMarkierungen).contains(fremdeMarkierung.toString())
+                .doesNotContain(markierung.toString());
+        assertThat(privateDokumentMarkierungen).contains(privateMarkierung.toString())
+                .doesNotContain(markierung.toString());
         given().auth().oauth2(fremder).get(einzel).then().statusCode(404);
         given().auth().oauth2(fremder).get(einzel + "/historie").then().statusCode(404);
         given().auth().oauth2(fremder).header("If-Match", "\"2\"").contentType(ContentType.JSON)
@@ -315,45 +519,63 @@ public class SteuerUebersichtSchritte {
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                 .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
-        String inhaber = Testanmeldung.token("inhaber-urinet");
-        Map<String, Object> ohneGrund = Map.of("markierungen", auswahl.get("markierungen"), "steuerjahr", jahr);
-        given().auth().oauth2(inhaber).contentType(ContentType.JSON).body(ohneGrund)
-                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(422);
-        assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
-        given().auth().oauth2(inhaber).contentType(ContentType.JSON).body(auswahl)
-                .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(204);
-        assertThat(im(() -> markierungen.historie(markierung))).hasSize(3);
-        Number protokolle = im(() -> (Number) em.get().createNativeQuery("""
-                select count(*) from zugriff_protokoll
-                where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_AENDERN'
-                  and details ->> 'steuerMarkierungId' = :markierung
-                """).setParameter("dokument", dokument).setParameter("markierung", markierung.toString())
-                .getSingleResult());
-        assertThat(protokolle.intValue()).isEqualTo(1);
+
+        String exportA = export("inhaber-urinet");
+        String exportB = export("inhaber-vhf-gsk");
+        String exportPrivat = export("inhaber-steuer-privat");
+        assertThat(exportA).contains("Partner B", "12.34", "3.66")
+                .doesNotContain("Partner V", "Partner P", "100.00", "200.00", "21.11", "31.11");
+        assertThat(exportB).contains("Partner V", "21.11", "22.22")
+                .doesNotContain("Partner B", "Partner P", "12.34", "31.11");
+        assertThat(exportPrivat).contains("Partner P", "31.11", "32.22")
+                .doesNotContain("Partner B", "Partner V", "12.34", "21.11");
+        String xlsxA = exportXlsx("inhaber-urinet");
+        String xlsxB = exportXlsx("inhaber-vhf-gsk");
+        String xlsxPrivat = exportXlsx("inhaber-steuer-privat");
+        assertThat(xlsxA).contains("Partner B", "12.34", "3.66")
+                .doesNotContain("Partner V", "Partner P", "21.11", "31.11");
+        assertThat(xlsxB).contains("Partner V", "21.11", "22.22")
+                .doesNotContain("Partner B", "Partner P", "12.34", "31.11");
+        assertThat(xlsxPrivat).contains("Partner P", "31.11", "32.22")
+                .doesNotContain("Partner B", "Partner V", "12.34", "21.11");
+        assertThat(im(VERBAND, () -> markierungen.historie(fremdeMarkierung))).hasSize(2);
+        assertThat(im(PRIVAT, () -> markierungen.historie(privateMarkierung))).hasSize(2);
     }
 
-    private String xlsxInhalt(byte[] xlsx) throws IOException {
-        StringBuilder inhalt = new StringBuilder();
-        Path temporär = Files.createTempFile("steuerexport-test-", ".xlsx");
-        try {
-            Files.write(temporär, xlsx);
-            try (ZipFile zip = new ZipFile(temporär.toFile(), StandardCharsets.UTF_8)) {
-                var eintraege = zip.entries();
-                while (eintraege.hasMoreElements()) {
-                    try (var quelle = zip.getInputStream(eintraege.nextElement())) {
-                        inhalt.append(new String(quelle.readAllBytes(), StandardCharsets.UTF_8));
-                    }
-                }
-            }
-        } finally {
-            Files.deleteIfExists(temporär);
+    @Und("eine Mehrfachänderung protokolliert jede Markierung einzeln")
+    public void mehrfachaenderungProtokollieren() {
+        String token = Testanmeldung.token("inhaber-urinet");
+        var auswahl = ergebnis.stream().map(zeile -> Map.of(
+                "dokumentId", dokument, "markierungId", zeile.markierungId(), "etag", "\"2\"")).toList();
+        String pfad = "/api/v1/steuer/uebersicht/" + jahr + "/mehrfach";
+        given().auth().oauth2(token).contentType(ContentType.JSON)
+                .body(Map.of("markierungen", auswahl, "steuerjahr", jahr))
+                .patch(pfad).then().statusCode(422);
+        for (Zeile zeile : ergebnis) {
+            assertThat(im(() -> markierungen.historie(zeile.markierungId()))).hasSize(2);
         }
-        return inhalt.toString();
+        given().auth().oauth2(token).contentType(ContentType.JSON)
+                .body(Map.of("markierungen", auswahl, "steuerjahr", jahr, "begruendung", "Korrektur"))
+                .patch(pfad).then().statusCode(204);
+        for (Zeile zeile : ergebnis) {
+            assertThat(im(() -> markierungen.historie(zeile.markierungId()))).hasSize(3);
+            Number protokolle = im(() -> (Number) em.get().createNativeQuery("""
+                    select count(*) from zugriff_protokoll
+                    where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_AENDERN'
+                      and details ->> 'steuerMarkierungId' = :markierung
+                    """).setParameter("dokument", dokument)
+                    .setParameter("markierung", zeile.markierungId().toString()).getSingleResult());
+            assertThat(protokolle.intValue()).isEqualTo(1);
+        }
     }
 
     private <T> T im(Supplier<T> arbeit) {
+        return im(MANDANT, arbeit);
+    }
+
+    private <T> T im(MandantCode mandant, Supplier<T> arbeit) {
         try {
-            return worker.submit(() -> kontext.mit(MANDANT,
+            return worker.submit(() -> kontext.mit(mandant,
                     () -> QuarkusTransaction.requiringNew().call(arbeit::get))).get(1, TimeUnit.MINUTES);
         } catch (ExecutionException e) {
             throw e.getCause() instanceof RuntimeException laufzeit ? laufzeit : new IllegalStateException(e.getCause());
@@ -364,4 +586,42 @@ public class SteuerUebersichtSchritte {
             throw new IllegalStateException(e);
         }
     }
+
+    private String export(String benutzer) {
+        return given().auth().oauth2(Testanmeldung.token(benutzer))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/csv")
+                .then().statusCode(200).extract().asString();
+    }
+
+    private String exportXlsx(String benutzer) {
+        byte[] inhalt = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/xlsx")
+                .then().statusCode(200).extract().asByteArray();
+        return xlsxInhalt(inhalt);
+    }
+
+    private String xlsxInhalt(byte[] inhalt) {
+        Path datei = null;
+        try {
+            datei = Files.createTempFile("steuerexport-test-", ".xlsx");
+            Files.write(datei, inhalt);
+            try (ZipFile zip = new ZipFile(datei.toFile());
+                 var blatt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
+                return new String(blatt.readAllBytes(), StandardCharsets.UTF_8);
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Synthetischer XLSX-Export ist ungültig", e);
+        } finally {
+            if (datei != null) {
+                try {
+                    Files.delete(datei);
+                } catch (IOException e) {
+                    throw new IllegalStateException("Synthetische XLSX-Testdatei konnte nicht entfernt werden", e);
+                }
+            }
+        }
+    }
+
+    private record MandantenBeleg(MandantCode mandant, String partner, String kategorieCode,
+                                  String kategorieName, SteuerBereich bereich) { }
 }

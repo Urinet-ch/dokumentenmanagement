@@ -332,7 +332,7 @@ Anlass: Ein Ingest eines 17-seitigen, tabellenreichen PDF (internes Konzeptpapie
 ## Welle 38 — Folgeänderungen aus Spec 11 (OD-11)
 - [ ] 38.1 Steuerinteraktionen vom Analyse-Vorschlag ausschliessen [Backend] [Frontend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11)
-  - Aufrufe eines Steuerwerkzeugs in der Prüfung von `POST /wissensentwuerfe/analyse` ausschliessen und die Aktion «Als Analyse vorschlagen» für solche Gespräche ausblenden; nachweisen, dass kein Wissensentwurf daraus entsteht. [offen: Erkennung des Durchgangs ohne persistierte Nachricht.]
+  - Backend umgesetzt: Ein Steuerdurchgang setzt `verlauf_vollstaendig=false`; Analysevorschläge werden serverseitig abgelehnt, bevor Steuerdaten fliessen. Frontend-Ausblendung von «Als Analyse vorschlagen» und Datenschutzhinweis bleiben offen.
   - _Anforderungen: 12.4, 16.6_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 

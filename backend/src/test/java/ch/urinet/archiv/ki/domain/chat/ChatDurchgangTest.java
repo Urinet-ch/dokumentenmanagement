@@ -17,6 +17,18 @@ class ChatDurchgangTest {
     private static final UUID DOK = new UUID(0, 7);
 
     @Test
+    void steuerergebnisLiefertDokumentquelleUndDatenstand() {
+        ChatDurchgang d = new ChatDurchgang();
+        var stand = new ChatEreignis.Datenstand(Instant.EPOCH, 1);
+        d.aufnehmen(new ChatEreignis.WerkzeugStart("steuer_uebersicht"), e -> { });
+        d.aufnehmen(new ChatEreignis.WerkzeugErgebnis("steuer_uebersicht", Map.of(),
+                List.of(new ChatEreignis.QuellDokument(DOK, "Beleg")), Optional.of(stand)), e -> { });
+        d.aufnehmen(new ChatEreignis.Ende(1, 1), e -> { });
+        assertThat(d.antwort(false).quellen()).containsExactly(new Quelle.Dokument(DOK, "Beleg"),
+                new Quelle.Stand("steuer_uebersicht", stand));
+    }
+
+    @Test
     void okMitTextWerkzeugenQuellenUndTokens() {
         ChatDurchgang d = new ChatDurchgang();
         List<ChatEreignis> weiter = new ArrayList<>();

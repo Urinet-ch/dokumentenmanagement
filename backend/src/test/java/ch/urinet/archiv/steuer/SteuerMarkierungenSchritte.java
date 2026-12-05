@@ -173,6 +173,16 @@ public class SteuerMarkierungenSchritte {
                         SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI"));
     }
 
+    @Dann("bleibt der KI-Steuervorschlag unbestätigt")
+    public void kiVorschlagBleibtUnbestaetigt() {
+        SteuerMarkierung vorschlag = angelegt.getFirst();
+        assertThat(vorschlag.status().name()).isEqualTo("VORGESCHLAGEN");
+        assertThat(vorschlag.betragQuelle()).isEqualTo(SteuerBetragQuelle.KI_VORSCHLAG);
+        assertThat(vorschlag.zaehltAlsBestaetigt(false)).isFalse();
+        assertThat(repository.historie(vorschlag.id())).containsExactly(vorschlag);
+        assertThat(dokumentStatus).isEqualTo("EINGANGSKORB");
+    }
+
     @Wenn("ich eine begründete manuelle Korrektur für diesen Vorschlag anlege")
     public void steuerVorschlagKorrigieren() {
         geaenderte = List.of(service.anlegen(dokumentId,
