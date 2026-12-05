@@ -276,13 +276,16 @@ class JdbcSteuerMarkierungRepositoryTest {
                     .getSingleResult()).isEqualTo("30s");
             @SuppressWarnings("unchecked")
             List<String> dokumente = entityManager.createNativeQuery("""
-                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
-                    select gen_random_uuid(), 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name,
+                        bestaetigt, vertraulichkeit)
+                    select gen_random_uuid(), 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner,
+                        :zeit, 'NORMAL'
                     from generate_series(1, :anzahl)
                     returning id::text
                     """).setParameter("datum", LocalDate.of(steuerjahr, 1, 1))
                     .setParameter("jahr", steuerjahr).setParameter("partner", partner)
-                    .setParameter("anzahl", SteuerUebersicht.EXPORTGRENZE + 1).getResultList();
+                    .setParameter("zeit", ZEIT).setParameter("anzahl", SteuerUebersicht.EXPORTGRENZE + 1)
+                    .getResultList();
             weitereDokumente.addAll(dokumente.stream().map(UUID::fromString).toList());
             entityManager.createNativeQuery("""
                     insert into steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
@@ -312,6 +315,11 @@ class JdbcSteuerMarkierungRepositoryTest {
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.of(new SteuerKategorie(code, "Synthetisch", SteuerBereich.FIRMA, "v1"));
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.of(Vertraulichkeit.NORMAL);
             }
         };
         SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht,
