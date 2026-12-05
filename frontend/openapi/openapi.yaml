@@ -1944,6 +1944,7 @@ components:
       - NUR_EIGENE
       - NUR_LESEND
       - NUR_SELBST_ERFASSTE
+      - NUR_MIT_JAHRESFREIGABE
     Ergebnis1:
       type: object
       properties:

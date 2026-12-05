@@ -2174,7 +2174,7 @@
       },
       "Ergebnis" : {
         "type" : "string",
-        "enum" : [ "ERLAUBT", "VERBOTEN", "NICHT_SICHTBAR", "NUR_EIGENE", "NUR_LESEND", "NUR_SELBST_ERFASSTE" ]
+        "enum" : [ "ERLAUBT", "VERBOTEN", "NICHT_SICHTBAR", "NUR_EIGENE", "NUR_LESEND", "NUR_SELBST_ERFASSTE", "NUR_MIT_JAHRESFREIGABE" ]
       },
       "Ergebnis1" : {
         "type" : "object",

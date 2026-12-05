@@ -2343,6 +2343,7 @@ export const TEXTE = {
       NUR_EIGENE: 'Nur eigene',
       NUR_LESEND: 'Nur lesend',
       NUR_SELBST_ERFASSTE: 'Nur selbst erfasste',
+      NUR_MIT_JAHRESFREIGABE: 'Nur mit Jahresfreigabe',
     } as Record<string, string>,
     tabellenkoepfe: {
       recht: 'Recht',
