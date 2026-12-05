@@ -10,6 +10,6 @@ public interface SteuerUebersichtAbfrage {
 
     record Zeile(UUID markierungId, UUID dokumentId, int version, LocalDate datum, String partner, String kategorieCode,
                  String kategorieName, BigDecimal betrag, String waehrung, BigDecimal kategorieSumme,
-                 BigDecimal jahresSumme) {
+                 BigDecimal jahresSumme, boolean teilbetrag, String begruendung) {
     }
 }

@@ -28,7 +28,8 @@ public class JdbcSteuerUebersicht implements SteuerUebersichtAbfrage {
                 select m.id, d.id, d.datum, d.partner_name, v.kategorie_code, v.kategorie_name,
                        v.betrag_uebernommen, v.waehrung,
                        sum(v.betrag_uebernommen) over (partition by v.kategorie_code, v.waehrung),
-                       sum(v.betrag_uebernommen) over (partition by v.waehrung), v.version
+                       sum(v.betrag_uebernommen) over (partition by v.waehrung), v.version, v.teilbetrag,
+                       v.begruendung
                 from steuer_markierung m
                 join dokument d on d.id = m.dokument_id
                 join lateral (
@@ -41,6 +42,6 @@ public class JdbcSteuerUebersicht implements SteuerUebersichtAbfrage {
         return zeilen.stream().map(z -> new Zeile((UUID) z[0], (UUID) z[1], ((Number) z[10]).intValue(),
                 z[2] instanceof Date datum ? datum.toLocalDate() : (LocalDate) z[2], (String) z[3], (String) z[4],
                 (String) z[5], (BigDecimal) z[6], ((String) z[7]).strip(),
-                (BigDecimal) z[8], (BigDecimal) z[9])).toList();
+                (BigDecimal) z[8], (BigDecimal) z[9], (Boolean) z[11], (String) z[12])).toList();
     }
 }

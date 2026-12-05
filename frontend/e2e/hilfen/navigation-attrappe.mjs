@@ -55,7 +55,7 @@ export async function navigationAttrappe(welt) {
         const groesse = Number(url.searchParams.get('groesse') ?? 20);
         return json(route, { eintraege: [], gesamt: 0, seite, groesse });
       }
-      if (pfad === '/api/v1/exporte' || pfad === '/api/v1/api-tokens') {
+      if (pfad === '/api/v1/exporte' || pfad === '/api/v1/api-tokens' || pfad === '/api/v1/quellen') {
         return json(route, []);
       }
       if (pfad === '/api/v1/vollstaendigkeit') {

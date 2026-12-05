@@ -129,16 +129,6 @@ class MandantenIsolationOpenApiTest {
                 "POST /api/v1/dokumente/{id}/wissen-ingest",
                 "POST /api/v1/dokumente/{id}/wissensquelle",
                 "DELETE /api/v1/dokumente/{id}/wissensquelle");
-        belege(nachweise, "ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerMarkierungRepositoryTest",
-                "aktuelleVersionUndAppendOnlyHistorieSindMandantengetrennt",
-                "POST /api/v1/dokumente/{id}/steuer-markierungen",
-                "GET /api/v1/dokumente/{id}/steuer-markierungen",
-                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
-                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie",
-                "PATCH /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
-                "PATCH /api/v1/dokumente/{id}/steuer-markierungen/mehrfach",
-                "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen",
-                "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "jahresexportIdsSindMandantengetrennt", "GET /api/v1/exporte/{id}");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
@@ -188,7 +178,9 @@ class MandantenIsolationOpenApiTest {
                 "PATCH /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
                 "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen",
                 "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen",
-                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie");
+                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie",
+                "GET /api/v1/steuerjahre/{jahr}/export/csv",
+                "GET /api/v1/steuerjahre/{jahr}/export/xlsx");
         return Map.copyOf(nachweise);
     }
 
