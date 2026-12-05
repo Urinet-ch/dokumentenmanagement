@@ -122,7 +122,7 @@
       },
       "Aktion" : {
         "type" : "string",
-        "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29" ]
+        "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29", "A30", "A31", "A32", "A33", "A34", "A35", "A36", "A37" ]
       },
       "Ansicht" : {
         "type" : "object",
@@ -3631,7 +3631,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -4324,6 +4324,144 @@
           "anzahl" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "SteuerMarkierung" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "dokumentId" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "steuerjahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "kategorieName" : {
+            "type" : "string"
+          },
+          "bereich" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "statusVorher" : {
+            "type" : "string"
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "betragQuelle" : {
+            "type" : "string"
+          },
+          "teilbetrag" : {
+            "type" : "boolean"
+          },
+          "begruendung" : {
+            "type" : "string"
+          },
+          "konfigurationsversion" : {
+            "type" : "string"
+          },
+          "geaendertVon" : {
+            "type" : "string"
+          },
+          "zeitUtc" : {
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
+      "SteuerMarkierungAngaben" : {
+        "description" : "Vollständiger Stand für Anlegen oder Ändern. Manuelle Beträge, Teilbeträge und Korrekturen benötigen eine Begründung; Status wird separat bestätigt oder abgelehnt.",
+        "type" : "object",
+        "required" : [ "steuerjahr", "kategorieCode", "betrag", "waehrung", "betragQuelle", "teilbetrag" ],
+        "properties" : {
+          "steuerjahr" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 9999,
+            "minimum" : 1
+          },
+          "kategorieCode" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "betrag" : {
+            "type" : "number",
+            "description" : "NUMERIC(12,2), nie als Gleitkommazahl"
+          },
+          "waehrung" : {
+            "type" : "string",
+            "pattern" : "^[A-Z]{3}$"
+          },
+          "betragQuelle" : {
+            "type" : "string",
+            "enum" : [ "DOKUMENT", "MANUELL" ]
+          },
+          "teilbetrag" : {
+            "type" : "boolean"
+          },
+          "begruendung" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 1000
+          }
+        }
+      },
+      "SteuerMarkierungMehrfachAendern" : {
+        "type" : "object",
+        "required" : [ "markierungen", "begruendung" ],
+        "properties" : {
+          "markierungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SteuerMarkierungVersion"
+            },
+            "maxItems" : 100,
+            "minItems" : 1
+          },
+          "steuerjahr" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 9999,
+            "minimum" : 1
+          },
+          "kategorieCode" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 100,
+            "minLength" : 1
+          },
+          "begruendung" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 1
+          }
+        }
+      },
+      "SteuerMarkierungVersion" : {
+        "type" : "object",
+        "required" : [ "markierungId", "etag" ],
+        "properties" : {
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Starkes ETag des aktuellen Stands"
           }
         }
       },
@@ -5338,6 +5476,8 @@
     "name" : "Quellen"
   }, {
     "name" : "Stapel"
+  }, {
+    "name" : "Steuerunterlagen"
   }, {
     "name" : "Trennblaetter"
   }, {
@@ -7976,6 +8116,489 @@
         },
         "security" : [ {
           "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/steuer-markierungen" : {
+      "get" : {
+        "summary" : "Steuermarkierungen eines archivierten Dokuments lesen",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Aktuelle Markierungsstände",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SteuerMarkierung"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Dokument nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Steuermarkierung als Vorschlag anlegen",
+        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SteuerMarkierungAngaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Vorschlag angelegt",
+            "headers" : {
+              "ETag" : {
+                "description" : "Version für If-Match"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet"
+          },
+          "404" : {
+            "description" : "Dokument nicht gefunden"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT: Dokument nicht archiviert"
+          },
+          "422" : {
+            "description" : "Kategorie oder manuelle Begründung ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/steuer-markierungen/mehrfach" : {
+      "patch" : {
+        "summary" : "Gemeinsame Steuerfelder mehrerer Markierungen atomar ändern",
+        "description" : "Jede Markierung nennt ihre aktuelle ETag-Version. Ein ungültiger Wert oder ein Konflikt bricht die ganze Transaktion ab; jeder neue Stand bleibt als Vorschlag historisiert.",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SteuerMarkierungMehrfachAendern"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Neue Stände aller geänderten Markierungen",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SteuerMarkierung"
+                  }
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Anfrage oder ETag ungültig"
+          },
+          "404" : {
+            "description" : "Markierung nicht gefunden"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "422" : {
+            "description" : "Pflichtfeld oder Kategorie ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}" : {
+      "get" : {
+        "summary" : "Aktuelle Steuermarkierung lesen",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "markierungId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Aktueller Stand",
+            "headers" : {
+              "ETag" : {
+                "description" : "Version für If-Match"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Markierung nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      },
+      "patch" : {
+        "summary" : "Steuermarkierung ändern",
+        "description" : "Erfordert ein starkes If-Match-ETag. Änderungen an bestätigten oder abgelehnten Markierungen erzeugen einen neuen VORGESCHLAGEN-Stand. Jede Korrektur benötigt eine Begründung.",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "markierungId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "description" : "Starkes ETag des aktuellen Stands",
+          "in" : "header",
+          "required" : true,
+          "name" : "If-Match",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SteuerMarkierungAngaben"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Neuer Vorschlag",
+            "headers" : {
+              "ETag" : {
+                "description" : "Neue Version"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Anfrage ungültig"
+          },
+          "404" : {
+            "description" : "Markierung nicht gefunden"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "422" : {
+            "description" : "Kategorie oder Korrekturbegründung ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen" : {
+      "post" : {
+        "summary" : "Steuermarkierung ablehnen",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "markierungId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "description" : "Starkes ETag des aktuellen Stands",
+          "in" : "header",
+          "required" : true,
+          "name" : "If-Match",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Abgelehnt",
+            "headers" : {
+              "ETag" : {
+                "description" : "Neue Version"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Markierung nicht gefunden"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen" : {
+      "post" : {
+        "summary" : "Steuermarkierung ausdrücklich bestätigen",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "markierungId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "description" : "Starkes ETag des aktuellen Stands",
+          "in" : "header",
+          "required" : true,
+          "name" : "If-Match",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Bestätigt",
+            "headers" : {
+              "ETag" : {
+                "description" : "Neue Version"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SteuerMarkierung"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Markierung nicht gefunden"
+          },
+          "409" : {
+            "description" : "STATUS_KONFLIKT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie" : {
+      "get" : {
+        "summary" : "Append-only-Historie einer Steuermarkierung lesen",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "markierungId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Versionen in aufsteigender Reihenfolge",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/SteuerMarkierung"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Markierung nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },
