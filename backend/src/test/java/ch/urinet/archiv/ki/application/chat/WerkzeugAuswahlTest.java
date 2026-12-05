@@ -40,6 +40,16 @@ class WerkzeugAuswahlTest {
     }
 
     @Test
+    void steuerwerkzeugFuerTreuhandNurMitAktuellerFreigabe() {
+        var kontext = WerkzeugKontext.fuer(URINET, new Benutzer("treuhand", Rolle.TREUHAENDER), null);
+        WerkzeugAuswahl freigegeben = new WerkzeugAuswahl(m -> false, m -> false, m -> true,
+                k -> k.mandant().equals(URINET) && k.benutzer().id().equals("treuhand"));
+        WerkzeugAuswahl gesperrt = new WerkzeugAuswahl(m -> false, m -> false, m -> true, k -> false);
+        assertThat(freigegeben.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isTrue();
+        assertThat(gesperrt.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isFalse();
+    }
+
+    @Test
     void vollstaendigkeitFehltFuerRollenOhneA3UndA4() {
         WerkzeugAuswahl auswahl = new WerkzeugAuswahl(m -> false, m -> true);
         for (Rolle rolle : Rolle.values()) {

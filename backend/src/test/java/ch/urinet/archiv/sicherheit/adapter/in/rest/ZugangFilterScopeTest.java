@@ -266,10 +266,10 @@ class ZugangFilterScopeTest {
     }
 
     @Test
-    void steueruebersichtMehrfachaenderungVerlangtA30UndA6() {
+    void steueruebersichtMehrfachaenderungVerlangtA30A6A32UndA2BisA4() {
         Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
                 .filter(m -> m.getName().equals("gemeinsamAendern")).findFirst().orElseThrow();
-        for (Aktion fehlend : List.of(Aktion.A30, Aktion.A6)) {
+        for (Aktion fehlend : List.of(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)) {
             assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
                     .pruefen(ressource(methode), anfrage()))
                     .as("gemeinsamAendern ohne %s", fehlend)

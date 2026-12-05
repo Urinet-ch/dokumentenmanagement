@@ -143,9 +143,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
-  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Bis zur Integration von 33.3 (#916) bleibt
-    A35 für `treuhaender` gemäss Rechtematrix verboten; das Werkzeug wird fail-closed nicht angeboten.
-    Die Aufgabe bleibt bis zur Jahresfreigabe offen.
+  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Nach Integration von 33.3 (#916) erhält der
+    `treuhaender` das Werkzeug nur mit aktiver Jahresfreigabe; beim Aufruf wird das konkrete Jahr geprüft.
+    Die Aufgabe bleibt bis zu den übrigen Nachweisen offen.
   - Der Schutz vor Analysevorschlägen bei Steuerdurchgängen ist im Backend umgesetzt; Spec 04,
     Aufgabe 38.1 dokumentiert die offenen Frontend- und Datenschutzhinweis-Teile.
   - _Anforderungen: 7.1–7.5_
@@ -154,6 +154,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 ## Welle 35 — Integration, Dokumentation und Gate
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
+  - Teilstand (PR #918): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle` und Export nachgewiesen; nach Integration von 33.3 laufen auch die Treuhänder-Fälle für Übersicht und Export (Req 8.3). Offen bleiben weitere Nachweise zu widerrufenen Jahresfreigaben, Req 8.5/9.3 und Mappe.
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, erteilte und widerrufene Jahresfreigaben sowie unzulässige Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_

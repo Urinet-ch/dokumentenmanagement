@@ -25,6 +25,8 @@ public interface QuellenRegister {
 
     List<Quelle> liste();
 
+    Set<UUID> eindeutigSichtbareQuellen(Sichtregel sicht);
+
     /** Mit {@code sperren} gesperrt bis zum Ende der Transaktion (Start eines Laufs). */
     Optional<Quelle> finde(String code, boolean sperren);
 

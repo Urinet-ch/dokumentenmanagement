@@ -1,11 +1,14 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.StapelRundlaufPdf;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.After;
@@ -17,12 +20,14 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -49,39 +54,67 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     @Inject
     AblagePort ablage;
 
+    @Inject
+    KonfigurationCache konfigurationCache;
+
     private UUID dokument2025;
     private UUID dokument2026;
+    private UUID dokumentOhneMarkierung;
     private UUID wissensseite;
     private String suchbegriff;
     private String wissenspfad;
     private int konfigurationsversion;
     private boolean freigegeben;
+    private boolean freigegeben2026;
     private boolean vorbereitet;
+    private UUID stapel;
+    private String stapelSchluessel;
+    private final UUID quelle2025 = UUID.randomUUID();
+    private final UUID quelle2026 = UUID.randomUUID();
+    private final UUID lauf2025 = UUID.randomUUID();
+    private final UUID lauf2026 = UUID.randomUUID();
+    private final UUID quelleOhneMarkierung = UUID.randomUUID();
+    private final UUID laufOhneMarkierung = UUID.randomUUID();
+    private final UUID quelleOhneDokument = UUID.randomUUID();
+    private final UUID laufOhneDokument = UUID.randomUUID();
+    private final String quellenCode = "i916e-" + UUID.randomUUID().toString().substring(0, 8);
 
     @Angenommen("eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet")
-    public void vorbereiten() throws SQLException {
+    public void vorbereiten() throws Exception {
         dokument2025 = UUID.randomUUID();
         dokument2026 = UUID.randomUUID();
         wissensseite = UUID.randomUUID();
         suchbegriff = "I916D" + UUID.randomUUID().toString().replace("-", "");
         wissenspfad = "i916d/" + UUID.randomUUID();
         konfigurationsversion = privatKonfigurationAnlegen();
+        konfigurationCache.invalidieren(new MandantCode(MANDANT));
         vorbereitet = true;
         dokument2025 = dokumentAnlegen(JAHR_1);
         dokument2026 = dokumentAnlegen(JAHR_2);
+        dokumentOhneMarkierung = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben(MANDANT, null, "NORMAL", true,
+                        Testanmeldung.sub("inhaber-urinet"), null, "ARCHIVIERT"));
+        markierungAnlegen(dokument2025, JAHR_2, "VORGESCHLAGEN");
         dateiAnlegen(dokument2025);
         quelleUndSeiteAnlegen();
+        stapelUndQuellenAnlegen();
     }
 
     @Wenn("der Inhaber das Jahr {int} freigibt")
     public void freigeben(int jahr) {
-        assertThat(jahr).isEqualTo(JAHR_1);
+        assertThat(jahr).isIn(JAHR_1, JAHR_2);
         Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .contentType("application/json")
                 .body("{\"jahr\":" + jahr + ",\"treuhaenderId\":\"" + TREUHAENDER + "\"}")
                 .post("/api/v1/steuer/jahresfreigaben");
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
-        freigegeben = true;
+        if (jahr == JAHR_1) freigegeben = true;
+        else freigegeben2026 = true;
+    }
+
+    @Wenn("das erste Dokument zusätzlich für das Jahr {int} bestätigt markiert wird")
+    public void weiteresJahrMarkieren(int jahr) throws SQLException {
+        markierungAnlegen(dokument2025, jahr);
     }
 
     @Wenn("der Inhaber das Jahr {int} widerruft")
@@ -89,7 +122,8 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .post("/api/v1/steuer/jahresfreigaben/" + jahr + "/" + TREUHAENDER + "/widerrufen");
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
-        freigegeben = false;
+        if (jahr == JAHR_1) freigegeben = false;
+        else freigegeben2026 = false;
     }
 
     @Dann("sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:")
@@ -106,6 +140,9 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                 case "wissensseite" -> wissensseiteSichtbar(benutzer, dokument);
                 case "wissensquelle" -> quelleSichtbar(benutzer, dokument);
                 case "datei" -> dateiSichtbar(benutzer, dokument);
+                case "stapelseite" -> stapelseiteSichtbar(benutzer, jahr);
+                case "register" -> registerSichtbar(benutzer, jahr);
+                case "quelllaeufe" -> quelllaeufeSichtbar(benutzer, jahr);
                 default -> throw new IllegalArgumentException("Unbekannter Zugriff");
             };
             assertThat(sichtbar).as("%s für Jahr %s", zeile.get("zugriff"), jahr).isEqualTo(erwartet);
@@ -120,6 +157,12 @@ public class DokumentJahresfreigabeEndpunktSchritte {
             assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
             freigegeben = false;
         }
+        if (freigegeben2026) {
+            Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .post("/api/v1/steuer/jahresfreigaben/" + JAHR_2 + "/" + TREUHAENDER + "/widerrufen");
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+            freigegeben2026 = false;
+        }
         if (!vorbereitet) {
             return;
         }
@@ -127,10 +170,30 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                 new Cleanup("delete from " + SCHEMA + ".wissensseite_quelle where seite_id = ?", wissensseite),
                 new Cleanup("delete from " + SCHEMA + ".wissensseite_dokument where seite_id = ?", wissensseite),
                 new Cleanup("delete from " + SCHEMA + ".wissensseite where id = ?", wissensseite));
-        Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(dokument2025, dokument2026));
+        if (stapel != null) {
+            transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA + ".stapel_seite where stapel_id = ?", stapel));
+        }
+        Testdokumente.loeschen(datenbank.get(), MANDANT,
+                List.of(dokument2025, dokument2026, dokumentOhneMarkierung));
+        transaktionMitTriggernAus(
+                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2025),
+                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2026),
+                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneMarkierung),
+                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneDokument),
+                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2025),
+                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2026),
+                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneMarkierung),
+                new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneDokument));
+        if (stapel != null) {
+            transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA + ".stapel where id = ?", stapel));
+        }
+        if (stapelSchluessel != null) {
+            TestAblage.loeschen(MANDANT, stapelSchluessel, stapelSchluessel::equals);
+        }
         if (konfigurationsversion > 0) {
             transaktionMitTriggernAus(new Cleanup("delete from " + SCHEMA
                     + ".konfiguration_version where version = ?", konfigurationsversion));
+            konfigurationCache.invalidieren(new MandantCode(MANDANT));
         }
         ablage.loeschenEingang(new MandantCode(MANDANT), ABLAGEJAHR, dokument2025);
     }
@@ -199,6 +262,10 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     }
 
     private void markierungAnlegen(UUID dokument, int jahr) throws SQLException {
+        markierungAnlegen(dokument, jahr, "BESTAETIGT");
+    }
+
+    private void markierungAnlegen(UUID dokument, int jahr, String status) throws SQLException {
         UUID markierung = UUID.randomUUID();
         String insertMarkierung = "insert into " + SCHEMA
                 + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am) values (?, ?, ?, now())";
@@ -206,7 +273,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                 + "steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, status, status_vorher, "
                 + "betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, begruendung, konfigurationsversion, "
                 + "geaendert_von, zeit_utc) values (?, 1, ?, 'I916D_TEST', 'Synthetische Kategorie', 'PRIVAT', "
-                + "'BESTAETIGT', null, 0.00, 'CHF', 'MANUELL', false, 'Synthetischer Test', '1', ?, now())";
+                + "?, null, 0.00, 'CHF', 'MANUELL', false, 'Synthetischer Test', '1', ?, now())";
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement markierungEintrag = verbindung.prepareStatement(insertMarkierung);
              PreparedStatement versionsEintrag = verbindung.prepareStatement(insertVersion)) {
@@ -217,7 +284,8 @@ public class DokumentJahresfreigabeEndpunktSchritte {
             markierungEintrag.executeUpdate();
             versionsEintrag.setObject(1, markierung);
             versionsEintrag.setInt(2, jahr);
-            versionsEintrag.setString(3, akteur);
+            versionsEintrag.setString(3, status);
+            versionsEintrag.setString(4, akteur);
             versionsEintrag.executeUpdate();
         }
     }
@@ -267,6 +335,101 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         }
     }
 
+    private void stapelUndQuellenAnlegen() throws Exception {
+        UUID stapelId = UUID.randomUUID();
+        byte[] pdf = StapelRundlaufPdf.erzeugen();
+        String schluessel = "eingang/stapel/" + stapelId + ".pdf";
+        String version = TestAblage.ablegen(MANDANT, schluessel, pdf);
+        stapelSchluessel = schluessel;
+        try (Connection c = datenbank.get().getConnection()) {
+            try (PreparedStatement p = c.prepareStatement("""
+                    insert into %s.stapel (id, profil, eingang, sha256, groesse, s3_schluessel, s3_version,
+                        seiten, inhalt, trenn, ordner, leer, dokumente, status, bilanz_ok, empfangen)
+                    values (?, 'STAPEL', 'SFTP', ?, ?, ?, ?, 4, 4, 0, 0, 0, 3, 'GETRENNT', true, now())
+                    """.formatted(SCHEMA))) {
+                p.setObject(1, stapelId);
+                p.setString(2, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf)));
+                p.setLong(3, pdf.length);
+                p.setString(4, schluessel);
+                p.setString(5, version);
+                p.executeUpdate();
+                stapel = stapelId;
+            }
+            for (int nr = 1; nr <= 4; nr++) {
+                try (PreparedStatement p = c.prepareStatement("""
+                        insert into %s.stapel_seite (stapel_id, nr, typ, tinte_anteil, tinte_anteil_genau,
+                            knapp_leer, dokument_id, seite_im_dokument)
+                        values (?, ?, 'INHALT', 0, 0, false, ?, ?)
+                        """.formatted(SCHEMA))) {
+                    p.setObject(1, stapel);
+                    p.setInt(2, nr);
+                    p.setObject(3, nr == 1 ? dokument2025 : nr == 2 ? dokument2026
+                            : nr == 3 ? dokumentOhneMarkierung : null);
+                    p.setObject(4, nr == 4 ? null : 1);
+                    p.executeUpdate();
+                }
+            }
+            quelleAnlegen(c, quelle2025, lauf2025, dokument2025, quellenCode + "-a");
+            quelleAnlegen(c, quelle2026, lauf2026, dokument2026, quellenCode + "-b");
+            quelleAnlegen(c, quelleOhneMarkierung, laufOhneMarkierung, dokumentOhneMarkierung,
+                    quellenCode + "-c");
+            quelleAnlegen(c, quelleOhneDokument, laufOhneDokument, null, quellenCode + "-d");
+        }
+    }
+
+    private void quelleAnlegen(Connection c, UUID quelle, UUID lauf, UUID dokument, String code) throws SQLException {
+        try (PreparedStatement p = c.prepareStatement("insert into " + SCHEMA
+                + ".quelle (id, code, name, typ) values (?, ?, 'Synthetische Quelle', 'DRIVE')")) {
+            p.setObject(1, quelle);
+            p.setString(2, code);
+            p.executeUpdate();
+        }
+        try (PreparedStatement p = c.prepareStatement("insert into " + SCHEMA
+                + ".quelle_lauf (id, quelle_id, art, status, gefunden, neu, gestartet) "
+                + "values (?, ?, 'ECHT', 'FERTIG', 1, 1, now())")) {
+            p.setObject(1, lauf);
+            p.setObject(2, quelle);
+            p.executeUpdate();
+        }
+        if (dokument != null) {
+            try (PreparedStatement p = c.prepareStatement("update " + SCHEMA
+                    + ".dokument set quelle_lauf_id = ? where id = ?")) {
+                p.setObject(1, lauf);
+                p.setObject(2, dokument);
+                p.executeUpdate();
+            }
+        }
+    }
+
+    private boolean stapelseiteSichtbar(String benutzer, int jahr) {
+        Response antwort = anfrage(benutzer, "/api/v1/stapel/" + stapel + "/seiten/"
+                + (jahr == JAHR_1 ? 1 : 2) + "/vorschau");
+        assertThat(anfrage(benutzer, "/api/v1/stapel/" + stapel + "/seiten/3/vorschau").statusCode()).isEqualTo(404);
+        assertThat(anfrage(benutzer, "/api/v1/stapel/" + stapel + "/seiten/4/vorschau").statusCode()).isEqualTo(404);
+        if (antwort.statusCode() == 404) return false;
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.contentType()).startsWith("image/png");
+        return true;
+    }
+
+    private boolean registerSichtbar(String benutzer, int jahr) {
+        Response antwort = anfrage(benutzer, "/api/v1/quellen");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        assertThat(ids(antwort, "code")).doesNotContain(quellenCode + "-c", quellenCode + "-d");
+        assertThat(anfrage(benutzer, "/api/v1/quellen/" + quellenCode + "-c/laeufe").statusCode())
+                .isEqualTo(404);
+        assertThat(anfrage(benutzer, "/api/v1/quellen/" + quellenCode + "-d/laeufe").statusCode())
+                .isEqualTo(404);
+        return ids(antwort, "code").contains(quellenCode + (jahr == JAHR_1 ? "-a" : "-b"));
+    }
+
+    private boolean quelllaeufeSichtbar(String benutzer, int jahr) {
+        Response antwort = anfrage(benutzer, "/api/v1/quellen/" + quellenCode
+                + (jahr == JAHR_1 ? "-a" : "-b") + "/laeufe");
+        if (antwort.statusCode() == 404) return false;
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        return ids(antwort, "id").contains((jahr == JAHR_1 ? lauf2025 : lauf2026).toString());
+    }
     private boolean direktSichtbar(String benutzer, UUID dokument) {
         Response antwort = anfrage(benutzer, "/api/v1/dokumente/" + dokument);
         return antwort.statusCode() == 200;

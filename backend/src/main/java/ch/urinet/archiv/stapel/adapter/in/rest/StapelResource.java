@@ -139,7 +139,7 @@ public class StapelResource {
     public Response vorschau(@PathParam("id") UUID id, @PathParam("nummer") int nummer) throws IOException {
         byte[] bild;
         try {
-            bild = stapel.vorschau(id, nummer)
+            bild = stapel.vorschau(id, nummer, benutzer())
                     .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

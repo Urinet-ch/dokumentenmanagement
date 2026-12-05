@@ -1,8 +1,11 @@
 package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.sicherheit.application.Sichtbarkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -24,11 +27,12 @@ public class StapelWeb {
     private final StapelSeitenbildPort seitenbild;
     private final Sichtbarkeit sichtbarkeit;
     private final MandantAufloesung mandant;
+    private final KonfigurationLesen konfiguration;
     private final Path arbeitsverzeichnis;
 
     public StapelWeb(StapelWebSpeicher speicher, StapelTrennungSpeicher trennung,
                      StapelOriginalPort originalPort, StapelSeitenbildPort seitenbild, Sichtbarkeit sichtbarkeit,
-                     MandantAufloesung mandant,
+                     MandantAufloesung mandant, KonfigurationLesen konfiguration,
                      @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path arbeitsverzeichnis) {
         this.speicher = speicher;
         this.trennung = trennung;
@@ -36,6 +40,7 @@ public class StapelWeb {
         this.seitenbild = seitenbild;
         this.sichtbarkeit = sichtbarkeit;
         this.mandant = mandant;
+        this.konfiguration = konfiguration;
         this.arbeitsverzeichnis = arbeitsverzeichnis;
     }
 
@@ -58,10 +63,20 @@ public class StapelWeb {
         });
     }
 
-    public Optional<byte[]> vorschau(UUID id, int nummer) throws IOException, InterruptedException {
+    public Optional<byte[]> vorschau(UUID id, int nummer, Benutzer benutzer) throws IOException, InterruptedException {
         var stapel = trennung.laden(id);
         if (stapel.isEmpty() || nummer < 1 || nummer > stapel.get().seiten().size()) {
             return Optional.empty();
+        }
+        if (benutzer.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT) {
+            var protokoll = speicher.lesen(id);
+            if (protokoll.isEmpty() || protokoll.get().seiten().stream()
+                    .filter(seite -> seite.nummer() == nummer)
+                    .noneMatch(seite -> seite.dokumentId() != null
+                            && sichtbarkeit.sichtbar(benutzer, seite.dokumentId()))) {
+                return Optional.empty();
+            }
         }
         Files.createDirectories(arbeitsverzeichnis);
         Path temporär = Files.createTempDirectory(arbeitsverzeichnis, "stapel-vorschau-");

@@ -14,7 +14,12 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | wissensseite   | 2025 | synthetischer-treuhaender   | nein     |
       | wissensquelle  | 2025 | synthetischer-treuhaender   | nein     |
       | datei          | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
       | direkt         | 2026 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2026 | synthetischer-treuhaender   | nein     |
+      | register       | 2026 | synthetischer-treuhaender   | nein     |
     Wenn der Inhaber das Jahr 2025 freigibt
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
@@ -24,8 +29,34 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | wissensseite   | 2025 | synthetischer-treuhaender   | ja       |
       | wissensquelle  | 2025 | synthetischer-treuhaender   | ja       |
       | datei          | 2025 | synthetischer-treuhaender   | ja       |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | ja       |
+      | register       | 2025 | synthetischer-treuhaender   | ja       |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | ja       |
       | direkt         | 2026 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2026 | synthetischer-treuhaender   | nein     |
+      | register       | 2026 | synthetischer-treuhaender   | nein     |
+    Wenn das erste Dokument zusätzlich für das Jahr 2026 bestätigt markiert wird
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
+    Wenn der Inhaber das Jahr 2026 freigibt
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | ja       |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | ja       |
+      | register       | 2025 | synthetischer-treuhaender   | ja       |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | ja       |
     Wenn der Inhaber das Jahr 2025 widerruft
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | direkt         | 2026 | synthetischer-treuhaender   | ja       |
+    Wenn der Inhaber das Jahr 2026 widerruft
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
       | direkt         | 2025 | synthetischer-treuhaender   | nein     |
@@ -34,3 +65,6 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | wissensseite   | 2025 | synthetischer-treuhaender   | nein     |
       | wissensquelle  | 2025 | synthetischer-treuhaender   | nein     |
       | datei          | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
