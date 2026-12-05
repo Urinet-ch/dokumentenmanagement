@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideApi } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { HttpDokumentService } from './http-dokument.service';
+import { firstValueFrom } from 'rxjs';
 
 describe('HttpDokumentService (Req 14.6)', () => {
   let dienst: HttpDokumentService;
@@ -60,6 +61,21 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(anfrage.request.params.get('ansicht')).toBe('download');
     anfrage.flush(new Blob(['synthetisch'], { type: 'application/pdf' }));
     expect(adresse).toBe('blob:http://localhost/datei');
+  });
+
+  it('übernimmt für Treuhänder im Firmenmandanten die JSON-Download-Adresse', async () => {
+    anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
+    const objectUrl = vi.spyOn(URL, 'createObjectURL');
+    const ergebnis = firstValueFrom(dienst.adresse('d1', 'pdfa', 'vorschau'));
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
+    expect(anfrage.request.headers.get('Accept')).toBe('application/json');
+    expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
+    const adresse = { url: '/datei', gueltigBis: '2026-11-08T10:05:00Z' };
+    anfrage.flush(new Blob([JSON.stringify(adresse)], { type: 'application/json' }), {
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    });
+    expect(await ergebnis).toEqual(adresse);
+    expect(objectUrl).not.toHaveBeenCalled();
   });
 
   it('ändert mit If-Match aus der Version (Req 10.1)', () => {

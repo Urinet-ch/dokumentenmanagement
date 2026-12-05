@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, from, map, of, switchMap } from 'rxjs';
 import {
   DokumentartenService,
   DokumenteService,
@@ -38,12 +38,30 @@ export class HttpDokumentService extends DokumentPort {
         params = params.set('nr', '1');
       }
       return this.http
-        .get(`/api/v1/dokumente/${encodeURIComponent(id)}/datei`, { params, responseType: 'blob' })
+        .get(`/api/v1/dokumente/${encodeURIComponent(id)}/datei`, {
+          params, headers: { Accept: 'application/json' }, responseType: 'blob', observe: 'response',
+        })
         .pipe(
-          map((blob) => ({
-            url: URL.createObjectURL(blob),
-            gueltigBis: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-          })),
+          switchMap((antwort) => {
+            const blob = antwort.body;
+            if (!blob) {
+              throw new Error('Dateiantwort ist leer');
+            }
+            if (antwort.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
+              return from(blob.text()).pipe(map((text): DownloadAdresse => {
+                const wert: unknown = JSON.parse(text);
+                if (typeof wert !== 'object' || wert === null || !('url' in wert) || typeof wert.url !== 'string'
+                    || !('gueltigBis' in wert) || typeof wert.gueltigBis !== 'string') {
+                  throw new Error('Download-Adresse ist ungültig');
+                }
+                return { url: wert.url, gueltigBis: wert.gueltigBis };
+              }));
+            }
+            return of({
+              url: URL.createObjectURL(blob),
+              gueltigBis: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            });
+          }),
         );
     }
     return this.dokumente.apiV1DokumenteIdDateiGet(id, ansicht, variante === 'original' ? 1 : undefined, variante, 'body', false, {
