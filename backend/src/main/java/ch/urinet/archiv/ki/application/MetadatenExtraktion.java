@@ -335,6 +335,9 @@ public class MetadatenExtraktion {
     }
 
     private KiPort.Antwort aufrufen(KiPort.Anfrage anfrage, String zweck, boolean steuerNachlauf) {
+        if (steuerNachlauf && (steuerVorschlagAblage == null || !steuerVorschlagAblage.steuerfunktionAktiv())) {
+            throw new SteuerNachlaufDeaktiviert();
+        }
         if (steuerNachlauf && (steuerNachlaufBudget == null || !steuerNachlaufBudget.darfFortsetzen())) {
             throw new SteuerNachlaufBudgetErschoepft();
         }

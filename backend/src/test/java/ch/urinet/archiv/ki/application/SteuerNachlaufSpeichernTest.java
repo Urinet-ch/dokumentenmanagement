@@ -130,4 +130,28 @@ class SteuerNachlaufSpeichernTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThat(schritte).containsExactly("anspruch", "markierungen", "unvollstaendig");
     }
+
+    @Test
+    void deaktivierungNachModellantwortVerhindertSpeichernUndFortschritt() {
+        UUID dokumentId = UUID.randomUUID();
+        AuftragService auftraege = new AuftragService(null, null, null, null) {
+            @Override
+            public void anspruchSichern(Auftrag auftrag) { }
+        };
+        SteuerVorschlagAblage ablage = new SteuerVorschlagAblage() {
+            public boolean steuerfunktionAktiv() { return false; }
+            public List<SteuerKategorie> aktiveKategorien() { throw new AssertionError(); }
+            public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) { throw new AssertionError(); }
+            public List<SteuerKategorie> kategorien(MandantCode mandant) { throw new AssertionError(); }
+            public List<SteuerVorschlag> vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
+                throw new AssertionError();
+            }
+        };
+        Auftrag auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
+                new Nutzlast(Map.of("dokument1", dokumentId)), 1);
+        var service = new SteuerNachlaufSpeichern(auftraege, ablage, null);
+
+        assertThatThrownBy(() -> service.speichern(auftrag, dokumentId, List.of(), 1))
+                .isInstanceOf(SteuerNachlaufDeaktiviert.class);
+    }
 }

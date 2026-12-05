@@ -156,7 +156,7 @@
           }
         </div>
       </div>
-      @if (darfSteuerNachlauf() && steuerNachlaufStatus(); as stand) {
+      @if (darfSteuerNachlaufStatus() && steuerNachlaufStatus(); as stand) {
         <section
           class="hinweis info"
           data-test="steuer-nachlauf-status"
@@ -172,7 +172,7 @@
               {{ texte.steuerNachlaufStatusErneutLaden }}
             </button>
           }
-          @if (stand.status === 'BUDGET_ERSCHOEPFT' && stand.fortsetzbar) {
+          @if (stand.status === 'BUDGET_ERSCHOEPFT' && stand.fortsetzbar && darfSteuerNachlauf()) {
             <p>{{ texte.steuerNachlaufBudgetStatusHinweis }}</p>
             <button
               mat-stroked-button
@@ -190,7 +190,7 @@
           }
         </section>
       }
-      @if (darfSteuerNachlauf() && steuerNachlaufStatusFehler() && !steuerNachlaufStatus()) {
+      @if (darfSteuerNachlaufStatus() && steuerNachlaufStatusFehler() && !steuerNachlaufStatus()) {
         <p class="hinweis gefahr" role="alert" data-test="steuer-nachlauf-status-fehler">
           {{ texte.steuerNachlaufStatusFehler }}
           <button mat-button type="button" (click)="steuerNachlaufErneutAbfragen()">

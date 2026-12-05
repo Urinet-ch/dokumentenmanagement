@@ -281,6 +281,49 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFertig);
   });
 
+  it('zeigt einen wegen deaktivierter Steuerfunktion beendeten Nachlauf an', async () => {
+    nachlaufStatusAntwort = of({
+      auftragId: 42, status: 'DEAKTIVIERT', abgeschlossen: 0, gesamt: 1, fortsetzbar: false,
+    });
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    steuerAktiv.set(false);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufDeaktiviert);
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+    expect(element.querySelector('[data-test=steuer-nachlauf-fortsetzen]')).toBeNull();
+  });
+
+  it('bietet bei deaktivierter Steuerfunktion keine Fortsetzung an', async () => {
+    nachlaufStatusAntwort = of({
+      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+    });
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    steuerAktiv.set(false);
+    await fixture.whenStable();
+
+    expect(element.querySelector('[data-test=steuer-nachlauf-status]')).not.toBeNull();
+    expect(element.querySelector('[data-test=steuer-nachlauf-fortsetzen]')).toBeNull();
+  });
+
+  it('erklärt eine verweigerte Fortsetzung bei geänderter Freischaltung', async () => {
+    nachlaufStatusAntwort = of({
+      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+    });
+    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(
+      () => throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    await fixture.whenStable();
+    knopf(TEXTE.dokument.steuerNachlaufFortsetzen).click();
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFortsetzenVerweigert);
+  });
+
   it('bietet den KI-Nachlauf nicht für nicht archivierte Dokumente an', async () => {
     port.dokument = of({ ...DOKUMENT, status: 'EINGANGSKORB' });
     await oeffnen();

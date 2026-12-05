@@ -226,6 +226,7 @@ public class SteuerNachlaufResource {
     @NichtDokumentbezogen
     @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_AENDERN)
     @APIResponse(responseCode = "202", description = "Budget-Nachlauf wird fortgesetzt")
+    @APIResponse(responseCode = "403", description = "Steuerfunktion nicht freigeschaltet")
     @APIResponse(responseCode = "404", description = "Nachlauf nicht gefunden")
     @APIResponse(responseCode = "409", description = "Nachlauf ist nicht wegen Budget erschöpft oder läuft bereits")
     @APIResponse(responseCode = "429", description = "Monatsbudget ist weiterhin erschöpft")
@@ -236,6 +237,9 @@ public class SteuerNachlaufResource {
         var mandantCode = mandant.pruefen();
         if (!nachlauf.fortschritt(auftragId, mandantCode).isPresent()) {
             throw new NotFoundException();
+        }
+        if (!ablage.steuerfunktionAktiv()) {
+            throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         if (!budget.darfFortsetzen()) {
             return Response.status(429).build();

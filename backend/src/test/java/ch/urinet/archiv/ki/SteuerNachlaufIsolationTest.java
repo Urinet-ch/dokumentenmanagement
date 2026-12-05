@@ -233,6 +233,19 @@ class SteuerNachlaufIsolationTest {
                         .body("fortsetzbar", equalTo(true));
                 given().auth().oauth2(fremdesToken).get("/api/v1/steuer-nachlaeufe/" + auftrag)
                         .then().statusCode(404);
+                MandantCode eigenerMandant = new MandantCode(code);
+                Konfiguration aktiv = CompletableFuture.supplyAsync(() ->
+                        kontext.mit(eigenerMandant, konfiguration::aktuell)).join();
+                konfigurationCache.speichern(eigenerMandant, new Konfiguration(aktiv.version(),
+                        aktiv.einstellungen(), aktiv.arten(), aktiv.klassifikationen(), aktiv.regeln(),
+                        aktiv.kiTexte(), aktiv.dateinamenRegeln(), new SteuerKonfiguration(
+                        aktiv.steuer().mandantenart(), false, aktiv.steuer().kategorien())));
+                given().auth().oauth2(fall.token()).post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen")
+                        .then().statusCode(403);
+                given().auth().oauth2(fall.token()).get("/api/v1/steuer-nachlaeufe/" + auftrag)
+                        .then().statusCode(200).body("status", equalTo("BUDGET_ERSCHOEPFT"))
+                        .body("abgeschlossen", equalTo(1));
+                konfigurationCache.speichern(eigenerMandant, aktiv);
                 given().auth().oauth2(fall.token()).post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen")
                         .then().statusCode(202);
                 given().auth().oauth2(fall.token()).get("/api/v1/steuer-nachlaeufe/" + auftrag)

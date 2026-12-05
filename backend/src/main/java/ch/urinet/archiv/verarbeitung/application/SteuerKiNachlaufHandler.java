@@ -3,8 +3,10 @@ package ch.urinet.archiv.verarbeitung.application;
 import ch.urinet.archiv.ki.application.MetadatenExtraktion;
 import ch.urinet.archiv.ki.application.SteuerNachlaufBudget;
 import ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft;
+import ch.urinet.archiv.ki.application.SteuerNachlaufDeaktiviert;
 import ch.urinet.archiv.ki.application.SteuerNachlaufPort;
 import ch.urinet.archiv.ki.application.SteuerNachlaufSpeichern;
+import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.ki.domain.Vorschlag;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
@@ -28,13 +30,16 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
     private final SteuerNachlaufSpeichern speichern;
     private final SteuerNachlaufBudget budget;
     private final MetadatenExtraktion extraktion;
+    private final SteuerVorschlagAblage ablage;
 
     public SteuerKiNachlaufHandler(SteuerNachlaufPort nachlauf, SteuerNachlaufSpeichern speichern,
-                                   SteuerNachlaufBudget budget, MetadatenExtraktion extraktion) {
+                                   SteuerNachlaufBudget budget, MetadatenExtraktion extraktion,
+                                   SteuerVorschlagAblage ablage) {
         this.nachlauf = nachlauf;
         this.speichern = speichern;
         this.budget = budget;
         this.extraktion = extraktion;
+        this.ablage = ablage;
     }
 
     @Override
@@ -69,6 +74,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
         if (offen.isEmpty()) {
             return;
         }
+        steuerfunktionPruefen();
         if (!budget.darfFortsetzen()) {
             LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
                     Long.bitCount(maske), ids.size());
@@ -83,6 +89,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
             if ((maske & bit) != 0) {
                 continue;
             }
+            steuerfunktionPruefen();
             if (!budget.darfFortsetzen()) {
                 LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
                         Long.bitCount(maske), ids.size());
@@ -96,6 +103,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
                     Optional.empty(), beleg.eingang(), Optional.empty(), true);
             java.util.Optional<Vorschlag> ergebnis;
             try {
+                steuerfunktionPruefen();
                 ergebnis = extraktion.vorschlagen(eingabe);
             } catch (SteuerNachlaufBudgetErschoepft e) {
                 LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
@@ -110,6 +118,12 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
             maske |= bit;
             speichern.speichern(auftrag, id, vorschlaege, maske);
             LOG.infof("Steuer-KI-Nachlauf für Dokument %s mit %d Vorschlägen beendet", id, vorschlaege.size());
+        }
+    }
+
+    private void steuerfunktionPruefen() {
+        if (!ablage.steuerfunktionAktiv()) {
+            throw new SteuerNachlaufDeaktiviert();
         }
     }
 }

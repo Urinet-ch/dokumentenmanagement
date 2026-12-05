@@ -9,6 +9,10 @@ gelangen Sie zum zugehörigen Beleg. Nicht bestätigte oder abgelehnte Markierun
 In der Ansicht eines archivierten Dokuments können berechtigte Inhaberinnen und Inhaber mit
 «KI-Steuervorschläge erstellen» einen Nachlauf für dieses Dokument starten. Der Status zeigt den
 Fortschritt; bei ausgeschöpftem Budget kann derselbe Nachlauf später fortgesetzt werden.
+Ist die Steuerfunktion ausgeschaltet, muss sie vor dem Fortsetzen wieder freigeschaltet werden.
+Wird die Steuerfunktion während des Nachlaufs deaktiviert, endet der Auftrag. Bereits gespeicherte
+Vorschläge bleiben erhalten; nach erneuter Freischaltung können Sie für die übrigen Dokumente einen
+neuen Nachlauf starten.
 Unvollständige Vorschläge erscheinen unter «Steuervorschläge und Markierungen». Ergänzen Sie Jahr,
 Kategorie, Betrag, Währung und eine Begründung und speichern Sie die Korrektur. Sie bleibt ein
 unbestätigter Vorschlag. Prüfen Sie die Markierung und bestätigen oder lehnen Sie sie ausdrücklich

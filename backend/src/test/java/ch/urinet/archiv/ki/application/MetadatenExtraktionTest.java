@@ -27,8 +27,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class MetadatenExtraktionTest {
 
@@ -59,6 +61,23 @@ class MetadatenExtraktionTest {
 
         assertThat(extraktion.vorschlagen(eingabe)).isPresent();
         assertThat(zwecke).containsExactly(KiVerbrauchPort.STEUER_NACHLAUF);
+    }
+
+    @Test
+    void deaktivierungVerhindertDenErstenAufrufUndDieSchemaNachfrage() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        AtomicBoolean aktiv = new AtomicBoolean(false);
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()), List.of(), new java.util.ArrayList<>(), aktiv, true);
+        var eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(), new MandantCode("test"),
+                "Synthetisch", Optional.empty(), Optional.empty(), LocalDate.of(2026, 11, 18),
+                Optional.empty(), true);
+
+        assertThatThrownBy(() -> extraktion.vorschlagen(eingabe)).isInstanceOf(SteuerNachlaufDeaktiviert.class);
+        assertThat(gesendet).isEmpty();
+        aktiv.set(true);
+        assertThatThrownBy(() -> extraktion.vorschlagen(eingabe)).isInstanceOf(SteuerNachlaufDeaktiviert.class);
+        assertThat(gesendet).hasSize(1);
     }
 
     @Test
@@ -232,10 +251,20 @@ class MetadatenExtraktionTest {
     private static MetadatenExtraktion extraktion(Konfiguration konfiguration, List<KiPort.Anfrage> gesendet,
                                                   Rohvorschlag roh, List<SteuerKategorie> kategorien,
                                                   List<String> zwecke) {
+        return extraktion(konfiguration, gesendet, roh, kategorien, zwecke, new AtomicBoolean(true), false);
+    }
+
+    private static MetadatenExtraktion extraktion(Konfiguration konfiguration, List<KiPort.Anfrage> gesendet,
+                                                  Rohvorschlag roh, List<SteuerKategorie> kategorien,
+                                                  List<String> zwecke, AtomicBoolean aktiv, boolean schemafehler) {
         KiPort ki = new KiPort() {
             @Override
             public Antwort metadaten(Anfrage anfrage) {
                 gesendet.add(anfrage);
+                if (schemafehler) {
+                    aktiv.set(false);
+                    return new Schemafehler("synthetisch", new Verbrauch("test", 1, 1));
+                }
                 return new Gueltig(roh, new Verbrauch("test", 1, 1));
             }
 
@@ -270,7 +299,7 @@ class MetadatenExtraktionTest {
         SteuerVorschlagAblage steuerVorschlagAblage = new SteuerVorschlagAblage() {
             @Override
             public boolean steuerfunktionAktiv() {
-                return true;
+                return aktiv.get();
             }
 
             @Override

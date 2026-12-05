@@ -1350,6 +1350,8 @@ export const TEXTE = {
       'Bereits gespeicherte Vorschläge bleiben erhalten; die Fortsetzung verarbeitet nur die übrigen Dokumente.',
     steuerNachlaufFertig:
       'Der KI-Nachlauf ist abgeschlossen. Ergebnisse bleiben unbestätigte Vorschläge.',
+    steuerNachlaufDeaktiviert:
+      'Der KI-Nachlauf wurde beendet, weil die Steuerfunktion deaktiviert ist. Schalten Sie sie frei und starten Sie für die übrigen Dokumente einen neuen Nachlauf.',
     steuerNachlaufFehler: 'Der KI-Nachlauf ist mit einem Fehler beendet worden.',
     steuerNachlaufStatusBereich: 'Status des KI-Steuernachlaufs',
     steuerNachlaufFortschritt: (abgeschlossen: number, gesamt: number) =>
@@ -1358,6 +1360,8 @@ export const TEXTE = {
     steuerNachlaufStatusErneutLaden: 'Status erneut laden',
     steuerNachlaufFortsetzen: 'Nachlauf fortsetzen',
     steuerNachlaufFortsetzenLaeuft: 'Nachlauf wird fortgesetzt …',
+    steuerNachlaufFortsetzenVerweigert:
+      'Der Nachlauf kann nicht fortgesetzt werden: Die Steuerfunktion oder Ihre Berechtigung ist nicht mehr verfügbar. Prüfen Sie die Freischaltung.',
     steuerNachlaufNichtFortsetzbar:
       'Der Nachlauf kann nicht mehr fortgesetzt werden. Laden Sie den Status erneut.',
     steuerNachlaufVorschlaege: 'Steuervorschläge und Markierungen',

@@ -9926,6 +9926,8 @@ paths:
       responses:
         "202":
           description: Budget-Nachlauf wird fortgesetzt
+        "403":
+          description: Steuerfunktion nicht freigeschaltet
         "404":
           description: Nachlauf nicht gefunden
         "409":
@@ -9934,8 +9936,6 @@ paths:
           description: Monatsbudget ist weiterhin erschöpft
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       summary: Fortsetzen
       tags:
       - Steuer Nachlauf Resource

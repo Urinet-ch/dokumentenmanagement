@@ -388,7 +388,11 @@ public class AuftragArbeiter {
     }
 
     private void fehlversuch(Auftrag auftrag, String art, Throwable ursache) {
-        if (ursache != null && Ursachen.enthaelt(ursache,
+        boolean deaktiviert = ursache != null && Ursachen.enthaelt(ursache,
+                ch.urinet.archiv.ki.application.SteuerNachlaufDeaktiviert.class);
+        if (deaktiviert) {
+            art = "steuer_deaktiviert";
+        } else if (ursache != null && Ursachen.enthaelt(ursache,
                 ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)) {
             art = "budget_erschoepft";
         }
@@ -397,7 +401,7 @@ public class AuftragArbeiter {
         AuftragFehler fehler = AuftragFehler.neu(art, wertefreieUrsache);
         int versuch = auftrag.versuche() + 1;
         Optional<Duration> wartezeit =
-                ursache != null && Ursachen.enthaelt(ursache,
+                deaktiviert || ursache != null && Ursachen.enthaelt(ursache,
                         ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)
                         ? Optional.empty() : Wiederholung.nachFehlversuch(versuch);
         String ursachen = ursache == null ? "-" : Ursachen.ketteMitMeldung(ursache);

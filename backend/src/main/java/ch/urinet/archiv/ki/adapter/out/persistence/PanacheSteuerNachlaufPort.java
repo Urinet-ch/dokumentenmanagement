@@ -198,9 +198,11 @@ public class PanacheSteuerNachlaufPort implements SteuerNachlaufPort {
                 long maske = zeile.getLong("maske");
                 int gesamt = zeile.getInt("gesamt");
                 int erledigt = Long.bitCount(maske & ((1L << gesamt) - 1));
-                boolean budget = AuftragFehler.lesen(zeile.getString("fehler"))
-                        .map(fehler -> fehler.art().equals("budget_erschoepft")).orElse(false);
-                String status = budget ? "BUDGET_ERSCHOEPFT" : zeile.getString("status");
+                String art = AuftragFehler.lesen(zeile.getString("fehler"))
+                        .map(AuftragFehler::art).orElse("");
+                boolean budget = art.equals("budget_erschoepft");
+                String status = budget ? "BUDGET_ERSCHOEPFT"
+                        : art.equals("steuer_deaktiviert") ? "DEAKTIVIERT" : zeile.getString("status");
                 return Optional.of(new Fortschritt(status, erledigt, gesamt,
                         budget && zeile.getString("status").equals("FEHLER")));
             }

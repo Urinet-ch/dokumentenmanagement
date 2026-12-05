@@ -195,13 +195,15 @@ export class DokumentAnsicht {
     const d = this.dokument();
     return !!d && AENDERBAR.has(d.status) && this.anmeldung.darf('A6');
   });
-  protected readonly darfSteuerNachlauf = computed(() => {
+  protected readonly darfSteuerNachlaufStatus = computed(() => {
     const dokument = this.dokument();
     return (
-      dokument?.status === 'ARCHIVIERT' && this.steuerFunktion.verfuegbar()
-      && this.anmeldung.darf('A30') && this.anmeldung.darf('A6')
+      dokument?.status === 'ARCHIVIERT' && this.anmeldung.darf('A30') && this.anmeldung.darf('A6')
     );
   });
+  protected readonly darfSteuerNachlauf = computed(
+    () => this.darfSteuerNachlaufStatus() && this.steuerFunktion.verfuegbar(),
+  );
   protected readonly steuerNachlaufLaeuft = signal(false);
   protected readonly steuerNachlaufFortsetzenLaeuft = signal(false);
   protected readonly steuerNachlaufStatus = signal<FortschrittAntwort | null>(null);
@@ -476,6 +478,7 @@ export class DokumentAnsicht {
     const auftragId = stand?.auftragId;
     if (
       !stand?.fortsetzbar ||
+      !this.darfSteuerNachlauf() ||
       stand.status !== 'BUDGET_ERSCHOEPFT' ||
       auftragId === undefined ||
       !Number.isSafeInteger(auftragId) ||
@@ -496,11 +499,13 @@ export class DokumentAnsicht {
           this.steuerNachlaufFortsetzenLaeuft.set(false);
           const code = fehler instanceof HttpErrorResponse ? fehler.status : 0;
           this.melden(
-            code === 429
-              ? this.texte.steuerNachlaufBudgetErschoepft
-              : code === 409
-                ? this.texte.steuerNachlaufNichtFortsetzbar
-                : httpFehlerMeldung(fehler),
+            code === 403
+              ? this.texte.steuerNachlaufFortsetzenVerweigert
+              : code === 429
+                ? this.texte.steuerNachlaufBudgetErschoepft
+                : code === 409
+                  ? this.texte.steuerNachlaufNichtFortsetzbar
+                  : httpFehlerMeldung(fehler),
           );
           this.steuerNachlaufStatusAbfragen(auftragId);
         },
@@ -516,6 +521,8 @@ export class DokumentAnsicht {
         return this.texte.steuerNachlaufVerarbeitung;
       case 'BUDGET_ERSCHOEPFT':
         return this.texte.steuerNachlaufBudgetStatus;
+      case 'DEAKTIVIERT':
+        return this.texte.steuerNachlaufDeaktiviert;
       case 'FERTIG':
         return this.texte.steuerNachlaufFertig;
       default:

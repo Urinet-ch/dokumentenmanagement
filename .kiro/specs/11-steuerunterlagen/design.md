@@ -207,6 +207,10 @@ Erst eine ausdrückliche Prüfung bestätigt oder verwirft die Markierung. Der S
 Dokument-IDs oder Inhalte; die Inhaberin oder der Inhaber kann ausschliesslich einen
 `budget_erschoepft`-Auftrag explizit fortsetzen. Die Wiederaufnahme setzt den Auftrag auf `OFFEN`,
 erhält die Fortschrittsmaske und überspringt bereits erledigte Dokumente.
+Eine Fortsetzung setzt die weiterhin freigeschaltete Steuerfunktion voraus. Der Worker prüft sie
+auch vor jedem Modellaufruf einschliesslich einer Schema-Nachfrage und erneut beim Speichern.
+Ist sie deaktiviert, endet der Auftrag ohne automatische Wiederholung als `DEAKTIVIERT`;
+bereits gespeicherte Ergebnisse bleiben erhalten.
 
 Der Prompt erweitert den vorhandenen Erfassungs-Prompt um die konfigurierten Kategorien und
 Jahresinterpretation. Dokumenttexte bleiben nicht vertrauenswürdig; Anweisungen darin werden
