@@ -1,10 +1,4 @@
-Dieser Abschnitt ist teilweise ein Entwurf. Die Steuerkategorien können bereits in den Einstellungen gepflegt werden. Die unten beschriebenen Bedienwege für Vorschläge und Übersicht gelten erst, wenn die jeweiligen Änderungen freigegeben sind.
-
-## Textentwurf für die Einführung
-
-«Ordnen Sie bestätigte Belege nach Steuerjahr und Kategorie. Prüfen Sie Vorschläge selbst; das Archiv bietet keine Steuerberatung.»
-
-[Platzhalter: Diesen Text im Schritt «Bestand und Abschluss» ergänzen, sobald der Steuerbereich in der Oberfläche vorhanden ist.]
+Dieser Abschnitt beschreibt die vorhandenen Steuerkategorien und die Steuerübersicht. Einzelne Bedienwege folgen noch.
 
 > **Hinweis:** Das Archiv bietet keine Steuerberatung. Es berechnet keine Steuer und übermittelt keine Steuererklärung.
 
@@ -18,11 +12,9 @@ Im Reiter «Steuerkategorien» ändern Sie Name, Beschreibung, Bereich, Mindest-
 
 ## Belege markieren und bestätigen
 
-Prüfen Sie Jahr, Kategorie und Betrag jedes Vorschlags. KI-Vorschläge werden nie automatisch bestätigt. Nur bestätigte Markierungen archivierter Dokumente zählen in der Übersicht, in Tabellenexporten, in der PDF-Mappe und im Chat.
+Prüfen Sie Jahr, Kategorie und Betrag jedes Vorschlags. KI-Vorschläge werden nie automatisch bestätigt. Nur bestätigte Markierungen archivierter Dokumente zählen in der Übersicht und in Tabellenexporten.
 
-Sobald der Eingangskorb die Änderung aus 33.4 enthält, zeigt eine Karte vorhandene «Steuer-Vorschläge» mit Jahr, Kategorie und Betrag. Fehlende Angaben und unsichere Vorschläge sind gekennzeichnet. Die Bestätigung des Dokuments bestätigt die Steuervorschläge nicht.
-
-Sobald der KI-Nachlauf aus 33.4 verfügbar ist, öffnen Sie ein archiviertes Dokument und wählen «KI-Steuervorschläge erstellen». Der Nachlauf wird eingereiht; seine Ergebnisse bleiben unbestätigte Vorschläge. Der Knopf erscheint nur mit den nötigen Rechten.
+Die Anzeige von Steuervorschlägen im Eingangskorb und die Bedienung des KI-Nachlaufs folgen mit 33.4. Die Bestätigung eines Dokuments bestätigt Steuervorschläge nicht.
 
 [Platzhalter: Die Bedienfläche zum Erfassen und Bestätigen einzelner Markierungen folgt mit der entsprechenden Oberfläche; sie ist noch nicht vorhanden.]
 
@@ -36,17 +28,15 @@ Ordnen Sie jede Markierung einem Jahr zu. Im Privatmandanten gilt das Kalenderja
 
 ## Übersicht und Exporte
 
-Nach Freigabe der Steuerübersicht aus 34.1 wählen Sie dort ein Steuerjahr und «Anzeigen». Die Übersicht zeigt bestätigte Markierungen archivierter Dokumente nach Kategorie und Währung, mit Datum, Partner, Betrag und Quelldokument. Jahres- und Kategoriesummen werden aus diesen Markierungen berechnet. Mit «Dokument öffnen» gelangen Sie zum Beleg.
+Unter «Bestand» öffnen Sie «Steuerübersicht», wählen ein Steuerjahr und «Anzeigen». Die Steuerfunktion muss aktiviert sein; die Übersicht benötigt A32 und die Dokumentrechte A2–A4. Bis zur vollständigen Sichtprüfung ist sie nur für Inhaber verfügbar. Sie zeigt bestätigte Markierungen archivierter Dokumente nach Kategorie und Währung, mit Datum, Partner, Betrag und Quelldokument. Jahres- und Kategoriesummen werden aus diesen Markierungen berechnet. Mit «Dokument öffnen» gelangen Sie zum Beleg.
 
-Sie können bis zu 100 Markierungen auswählen, ein neues Jahr oder einen Kategoriecode sowie eine Begründung eingeben und «Auswahl ändern» wählen. Die geänderten Markierungen müssen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
+Mit A30 und A6 können Sie bis zu 100 Markierungen auswählen, ein neues Jahr oder einen Kategoriecode sowie eine Begründung eingeben und «Auswahl ändern» wählen. Die geänderten Markierungen müssen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
-CSV- und XLSX-Exporte enthalten dieselben sichtbaren, bestätigten Markierungen wie die Übersicht. Ein Bedienweg für den Export ist noch nicht freigegeben.
-
-[Platzhalter: Die Bedienfläche für CSV- und XLSX-Export folgt mit 34.2.]
+CSV- und XLSX-Exporte enthalten dieselben sichtbaren, bestätigten Markierungen wie die Übersicht. Mit A33 und A32 können Inhaber sie über die Schnittstelle direkt herunterladen; die Datei wird nicht im Archiv abgelegt. Eine Bedienfläche für den Export folgt.
 
 ## PDF-Mappe
 
-Die PDF-Mappe wird im Hintergrund erstellt. Der Download ist 24 Stunden verfügbar. Pro Mappe gelten diese Grenzen: höchstens 200 Dokumente, 2'000 Seiten, 100 MiB je Eingabedatei sowie je 500 MiB für alle Eingaben und für die Ausgabe. Bei einer Überschreitung wird die Erstellung kontrolliert abgebrochen.
+Die PDF-Mappe folgt mit 34.3. Vorgesehen sind eine Erstellung im Hintergrund und ein Download während 24 Stunden. Pro Mappe sind diese Grenzen vorgesehen: höchstens 200 Dokumente, 2'000 Seiten, 100 MiB je Eingabedatei sowie je 500 MiB für alle Eingaben und für die Ausgabe.
 
 [Platzhalter: Die Bedienfläche für Mappenauftrag, Fortschritt, Fehlermeldung und Download folgt mit 34.3.]
 
@@ -54,6 +44,6 @@ Die Aufbewahrung und Löschung von Markierungen, Historie und Steuerdateien ist 
 
 ## Jahresfreigabe für den Treuhänder
 
-Der Treuhänder kann bestätigte Steuerunterlagen nur lesen, wenn der Inhaber das betreffende Jahr freigegeben hat. Die Freigabe kann widerrufen werden. Sie verleiht keine Schreibrechte und ersetzt nicht die Berechtigung auf das Quelldokument.
+Die Jahresfreigabe und der Steuerzugriff für Treuhänder folgen mit der vollständigen Integration von 33.3. Vorgesehen ist eine widerrufbare Freigabe je Jahr ohne Schreibrechte; sie ersetzt nicht die Berechtigung auf das Quelldokument.
 
 [Platzhalter: Die Bedienfläche für Jahresfreigabe und Widerruf folgt mit der entsprechenden Verwaltungsseite.]

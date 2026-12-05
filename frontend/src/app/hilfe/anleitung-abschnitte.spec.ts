@@ -177,10 +177,19 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).toContain('separaten Privatmandanten');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
-    expect(text).toContain('Ein Bedienweg für den Export ist noch nicht freigegeben');
-    expect(text).toContain('«KI-Steuervorschläge erstellen»');
-    expect(text).toContain('Die Bedienfläche für CSV- und XLSX-Export folgt mit 34.2');
+    expect(text).toContain('Mit A30 und A6');
+    expect(text).toContain('Mit A33 und A32');
+    expect(text).toContain('die Datei wird nicht im Archiv abgelegt');
+    expect(text).toContain('Eine Bedienfläche für den Export folgt');
+    expect(text).toContain('Steuervorschlägen im Eingangskorb und die Bedienung des KI-Nachlaufs folgen mit 33.4');
     expect(text).toContain('Die Bedienfläche für Mappenauftrag, Fortschritt, Fehlermeldung und Download folgt mit 34.3');
+    expect(text).toContain('Steuerzugriff für Treuhänder folgen');
+    const uebersicht = lesen('public/anleitung/steuer.md');
+    expect(uebersicht).toContain('A32');
+    expect(uebersicht).toContain('A30 und A6');
+    expect(uebersicht).toContain('A33 und A32');
+    expect(uebersicht).toContain('nicht als Datei im Archiv abgelegt');
+    expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('derzeit nur für Inhaber verfügbar');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wenn bei einer Frage das Steuerwerkzeug eingesetzt wird');
   });
 

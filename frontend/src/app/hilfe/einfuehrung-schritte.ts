@@ -13,6 +13,7 @@ export function einfuehrungSchritte(
   darf: (aktion: Aktion) => boolean,
   name: string,
   rolle: string,
+  steuerVerfuegbar = false,
 ): EinfuehrungSchritt[] {
   const texte = TEXTE.einfuehrung;
   const schritte: EinfuehrungSchritt[] = [
@@ -35,10 +36,11 @@ export function einfuehrungSchritte(
       anker: 'suche',
     });
   }
-  const pfade = ['/kontakte', '/importe', '/export', '/verwaltung/dokumentarten', '/verwaltung/protokoll', '/verwaltung/api-tokens'];
+  const pfade = ['/kontakte', '/importe', '/steuer', '/export', '/verwaltung/dokumentarten', '/verwaltung/protokoll', '/verwaltung/api-tokens'];
   const bereiche = pfade.flatMap((pfad) => {
     const punkt = MENUE.find((eintrag) => eintrag.pfad === pfad);
-    return punkt && darf(punkt.aktion) ? [{ text: punkt.text, beschreibung: TEXTE.start.beschreibung[pfad] }] : [];
+    return punkt && darf(punkt.aktion) && (pfad !== '/steuer' || steuerVerfuegbar)
+      ? [{ text: punkt.text, beschreibung: TEXTE.start.beschreibung[pfad] }] : [];
   });
   if (bereiche.length) {
     const anker = darf('A6') ? 'kontakte' : darf('A12') ? 'importe' : darf('EXPORT') ? 'jahresexport' : 'verwaltung';
