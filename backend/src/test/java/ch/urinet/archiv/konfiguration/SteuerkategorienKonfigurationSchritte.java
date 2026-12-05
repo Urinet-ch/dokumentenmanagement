@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,11 +16,15 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.Objects;
+import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,6 +43,8 @@ public class SteuerkategorienKonfigurationSchritte {
     private int basisVersion;
     private int versionMitTestkategorie;
     private boolean dateiWiederherstellen;
+    private String testkategorieCode = "TEST_STEUER_AUFWAND";
+    private final List<UUID> markierteTestdokumente = new ArrayList<>();
 
     @Wenn("«{word}» die Steuerkonfiguration exportiert")
     public void steuerkonfigurationExportieren(String benutzer) throws IOException {
@@ -57,14 +64,15 @@ public class SteuerkategorienKonfigurationSchritte {
 
     @Wenn("in der Steuerkonfiguration wird eine Testkategorie ergänzt")
     public void testkategorieErgaenzen() {
-        kategorien().add(testkategorie("TEST_STEUER_AUFWAND", false));
+        testkategorieCode = "TEST_STEUER_AUFWAND";
+        kategorien().add(testkategorie(testkategorieCode, false));
     }
 
     @Wenn("in der Steuerkonfiguration wird eine Testkategorie entfernt")
     public void testkategorieEntfernen() {
         versionMitTestkategorie = basisVersion;
         for (int i = 0; i < kategorien().size(); i++) {
-            if ("TEST_STEUER_AUFWAND".equals(kategorien().get(i).path("code").asText())) {
+            if (testkategorieCode.equals(kategorien().get(i).path("code").asText())) {
                 kategorien().remove(i);
                 return;
             }
@@ -88,7 +96,51 @@ public class SteuerkategorienKonfigurationSchritte {
 
     @Wenn("in der Steuerkonfiguration wird eine gesperrte Testkategorie ergänzt")
     public void gesperrteTestkategorieErgaenzen() {
-        kategorien().add(testkategorie("TEST_STEUER_SCHUTZ", true));
+        testkategorieCode = "TEST_STEUER_SCHUTZ";
+        kategorien().add(testkategorie(testkategorieCode, true));
+    }
+
+    @Wenn("eine entfernte Testkategorie ohne Schutz erneut ergänzt wird")
+    public void entfernteTestkategorieUngeschuetztErneutErgaenzen() {
+        kategorien().add(testkategorie(testkategorieCode, false));
+    }
+
+    @Wenn("ein archiviertes Testdokument eine Markierung für die Testkategorie erhält")
+    public void markierungFuerTestkategorieAnlegen() throws SQLException, IOException {
+        UUID dokumentId = Testdokumente.anlegen(datenbank.get(),
+                new Testdokumente.Angaben("urinet", null, "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        markierteTestdokumente.add(dokumentId);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement aendern = verbindung.prepareStatement(
+                     "update m_urinet.dokument set geschaeftsjahr = 2026 where id = ?")) {
+            aendern.setObject(1, dokumentId);
+            aendern.executeUpdate();
+        }
+        ObjectNode markierung = JSON.createObjectNode();
+        markierung.put("steuerjahr", 2026);
+        markierung.put("kategorieCode", testkategorieCode);
+        markierung.put("betrag", new BigDecimal("12.34"));
+        markierung.put("waehrung", "CHF");
+        markierung.put("betragQuelle", "MANUELL");
+        markierung.put("teilbetrag", false);
+        markierung.put("begruendung", "Synthetischer Konfigurationstest");
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType(ContentType.JSON).body(JSON.writeValueAsString(markierung))
+                .when().post("/api/v1/dokumente/" + dokumentId + "/steuer-markierungen");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(201);
+    }
+
+    @Dann("bleibt die entfernte Testkategorie deaktiviert erhalten")
+    public void entfernteKategorieDeaktiviertErhalten() {
+        JsonNode kategorie = null;
+        for (JsonNode eintrag : kategorien()) {
+            if (testkategorieCode.equals(eintrag.path("code").asText())) {
+                kategorie = eintrag;
+                break;
+            }
+        }
+        assertThat(kategorie).isNotNull();
+        assertThat(kategorie.path("status").asText()).isEqualTo("INAKTIV");
     }
 
     @Wenn("in der Steuerkonfiguration werden alle Kategorien inaktiv gesetzt und der Schalter aktiviert")
@@ -212,7 +264,10 @@ public class SteuerkategorienKonfigurationSchritte {
     }
 
     @After
-    public void ausgangskonfigurationWiederherstellen() throws IOException {
+    public void ausgangskonfigurationWiederherstellen() throws IOException, SQLException {
+        if (!markierteTestdokumente.isEmpty()) {
+            Testdokumente.loeschen(datenbank.get(), "urinet", markierteTestdokumente);
+        }
         if (!dateiWiederherstellen || ausgangsdatei == null) {
             return;
         }
