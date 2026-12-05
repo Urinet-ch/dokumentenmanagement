@@ -541,6 +541,13 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
   });
 
+  it('fragt ohne gespeicherte Nachrichten keinen Analysestatus ab', async () => {
+    await senden('Erste Frage');
+    await ereignis({ typ: 'fertig', gespraechId: 'g9' });
+
+    expect(element.textContent).not.toContain(t.analyseStatusFehler);
+  });
+
   it('behält die Analysesperre bei fehlgeschlagenem Gesprächswechsel und setzt sie bei Erfolg zurück', async () => {
     const geeignet: GespeicherteNachricht = {
       id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true,
