@@ -257,6 +257,15 @@ class ArchitekturTest {
     static final ArchRule probeNurInTests = noClasses().should().resideInAPackage("ch.urinet.archiv.probe..")
             .orShould().haveSimpleNameStartingWith("Probe");
 
+    @ArchTest
+    static final ArchRule probeBereinigungNurImRestoreKommando = noClasses()
+            .that().doNotHaveFullyQualifiedName(WURZEL + ".sicherung.adapter.in.kommando.SicherungKommando")
+            .should().callMethodWhere(DescribedPredicate.describe("WiederherstellungsZiel.probeBereinigen", aufruf ->
+                    aufruf.getTarget().getName().equals("probeBereinigen")
+                            && aufruf.getTarget().getOwner().isAssignableTo(WURZEL
+                            + ".sicherung.application.WiederherstellungsZiel")))
+            .because("die Probe-Bucket-Bereinigung ist nur für SicherungKommando freigegeben");
+
     /**
      * Aufträge entstehen nur über den Anwendungsfall {@code AuftragService} und damit nur mit einer geprüften
      * {@code Nutzlast} (Aufgabe 2.5); der JDBC-Weg zu {@code public.auftrag} liegt nur im Adapter der Verarbeitung.
