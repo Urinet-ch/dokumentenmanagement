@@ -235,7 +235,18 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                         result.add(zeile.toString());
                     }
                     zeile.setLength(0);
-                    zeile.append(wort);
+                    for (int codepunkt : wort.codePoints().toArray()) {
+                        String zeichen = new String(Character.toChars(codepunkt));
+                        if (schrift.getStringWidth(zeichen) * groesse / 1000 > breite) {
+                            throw new IOException("PDF-Zeichen breiter als Satzbreite");
+                        }
+                        if (!zeile.isEmpty()
+                                && schrift.getStringWidth(zeile + zeichen) * groesse / 1000 > breite) {
+                            result.add(zeile.toString());
+                            zeile.setLength(0);
+                        }
+                        zeile.append(zeichen);
+                    }
                 }
             }
             if (!zeile.isEmpty()) {

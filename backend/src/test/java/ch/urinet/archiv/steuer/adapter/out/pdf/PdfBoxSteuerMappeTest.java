@@ -3,6 +3,7 @@ package ch.urinet.archiv.steuer.adapter.out.pdf;
 import ch.urinet.archiv.steuer.application.SteuerMappeInhalt;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,6 +19,35 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PdfBoxSteuerMappeTest {
+    @Test
+    void langeWoerterBleibenInnerhalbDesSeitenrands(@TempDir Path arbeit) throws Exception {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Path datei = pdf(arbeit.resolve("beleg.pdf"));
+        String partner = "W".repeat(300);
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), partner, 1,
+                        "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie", "A-1", "1.00")))));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit);
+        try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
+            List<TextPosition> positionen = new java.util.ArrayList<>();
+            PDFTextStripper stripper = new PDFTextStripper() {
+                @Override
+                protected void writeString(String text, List<TextPosition> zeichen) {
+                    positionen.addAll(zeichen);
+                }
+            };
+            stripper.getText(dokument);
+            assertThat(positionen.stream().filter(p -> p.getUnicode().equals("W")).count()).isEqualTo(300);
+            assertThat(positionen).allSatisfy(p ->
+                    assertThat(p.getXDirAdj() + p.getWidthDirAdj())
+                            .isLessThanOrEqualTo(dokument.getPage(0).getMediaBox().getWidth() - 42 + 0.1f));
+            assertThat(positionen.stream().filter(p -> p.getUnicode().equals("W"))
+                    .map(TextPosition::getYDirAdj).distinct().count()).isGreaterThan(1);
+        }
+    }
+
     @Test
     void nichtDarstellbareZeichenUndSteuerzeichenBrechenDieMappeNichtAb(@TempDir Path arbeit) throws Exception {
         UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
