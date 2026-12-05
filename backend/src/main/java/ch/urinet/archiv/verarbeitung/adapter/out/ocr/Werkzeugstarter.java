@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Startet ein Werkzeug per {@link ProcessBuilder} mit fester Argumentliste, ohne Shell (design.md «Verarbeitung»).
@@ -44,10 +45,16 @@ class Werkzeugstarter {
 
     private final OcrEinstellungen einstellungen;
     private final Clock uhr;
+    private final Supplier<String> containerNamen;
 
     Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr) {
+        this(einstellungen, uhr, () -> "archiv-ocr-" + UUID.randomUUID());
+    }
+
+    Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr, Supplier<String> containerNamen) {
         this.einstellungen = einstellungen;
         this.uhr = uhr;
+        this.containerNamen = containerNamen;
     }
 
     Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -55,7 +62,7 @@ class Werkzeugstarter {
         if (rest.isNegative() || rest.isZero()) {
             throw zeitueberschreitung(befehl);
         }
-        String container = "archiv-ocr-" + UUID.randomUUID();
+        String container = containerNamen.get();
         Path ausgabe;
         Process prozess;
         try {
