@@ -377,7 +377,6 @@ werden vor deren Ergebnis festgelegt.
 - Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
   Benutzeraktionen entschieden und umgesetzt werden.
 
-
 ## Verweise
 
 - Auftrag Fabian, 03.12.2026; Entscheide OD-1 bis OD-12, 04.12.2026.
