@@ -113,7 +113,7 @@ Then('ist der Wissenspaketimport weder verlinkt noch über die Route erreichbar'
 });
 
 async function importBarrierefreiheit(seite) {
-  await seite.addScriptTag({ content: axe.source });
+  await seite.evaluate(axe.source);
   const ergebnis = await seite.evaluate(async () => ({
     ueberlauf: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     befunde: (await window.axe.run(document, {

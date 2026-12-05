@@ -43,7 +43,7 @@ When('ich den Grund «Antwort falsch» und einen Freitext angebe und die Bewertu
 });
 
 Then('hat die Bewertung keinen axe-Befund und keinen horizontalen Überlauf', async function () {
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const ergebnis = await this.seite.evaluate(() => window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
   }));
