@@ -14,6 +14,7 @@ export function einfuehrungSchritte(
   name: string,
   rolle: string,
   steuerVerfuegbar = false,
+  mappeVerfuegbar = false,
 ): EinfuehrungSchritt[] {
   const texte = TEXTE.einfuehrung;
   const schritte: EinfuehrungSchritt[] = [
@@ -41,7 +42,11 @@ export function einfuehrungSchritte(
   const bereiche = pfade.flatMap((pfad) => {
     const punkt = MENUE.find((eintrag) => eintrag.pfad === pfad);
     return punkt && darf(punkt.aktion) && (pfad !== '/steuer' || steuerVerfuegbar)
-      ? [{ text: punkt.text, beschreibung: TEXTE.start.beschreibung[pfad] }] : [];
+      ? [{
+          text: punkt.text,
+          beschreibung: pfad === '/steuer' && mappeVerfuegbar && darf('A34')
+            ? texte.steuerMitMappe : TEXTE.start.beschreibung[pfad],
+        }] : [];
   });
   if (bereiche.length) {
     const anker = darf('A6') ? 'kontakte' : darf('A12') ? 'importe' : darf('EXPORT') ? 'jahresexport' : 'verwaltung';

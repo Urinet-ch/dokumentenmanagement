@@ -67,4 +67,19 @@ describe('Einführung nach Rechten', () => {
     expect(finden(true)).toContain('nach bestätigten Steuerunterlagen fragen');
     expect(finden(true)).toContain('wird der Durchgang nicht gespeichert');
   });
+
+  it('nennt die Steuermappe in der Einführung nur Inhabern mit A34 bei aktiver Steuerfunktion', () => {
+    const beschreibung = (aktiv: boolean, mappe: boolean) =>
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion) && (aktion !== 'A34' || mappe), 'Archiv', 'Inhaber', aktiv, true)
+        .flatMap((schritt) => schritt.bereiche ?? [])
+        .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
+
+    expect(beschreibung(true, true)).toContain('PDF-Steuermappe anfordern und herunterladen');
+    expect(beschreibung(true, false)).not.toContain('PDF-Steuermappe');
+    expect(beschreibung(false, true)).toBeUndefined();
+    const andereRolle = einfuehrungSchritte(() => true, 'Archiv', 'Treuhänder', true, false)
+      .flatMap((schritt) => schritt.bereiche ?? [])
+      .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
+    expect(andereRolle).not.toContain('PDF-Steuermappe');
+  });
 });

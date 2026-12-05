@@ -67,9 +67,11 @@ describe('Start', () => {
       await fixture.whenStable();
       const karte = fixture.nativeElement.querySelector('.einfuehrung') as HTMLElement;
       expect(karte.textContent).not.toContain('Steuerübersicht');
+      expect(karte.textContent).not.toContain('PDF-Steuermappe');
       verfuegbar.set(true);
       await fixture.whenStable();
       expect(karte.textContent).toContain('Steuerübersicht');
+      expect(karte.textContent).toContain('PDF-Steuermappe anfordern und herunterladen');
     });
 
     it('zeigt sie nur für einen neuen Benutzer und behält die Kacheln', async () => {

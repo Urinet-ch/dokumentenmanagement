@@ -160,7 +160,7 @@ Then('ist der Wissensmodus im Gespräch und in der Liste festgehalten', async fu
 
 Then('ist der Chat in beiden Farbschemata ohne axe-Befund und Überlauf sichtbar', async function () {
   if (!(await this.seite.evaluate(() => typeof window.axe !== 'undefined'))) {
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
   }
   for (const schema of ['light', 'dark']) {
     await this.seite.emulateMedia({ colorScheme: schema });

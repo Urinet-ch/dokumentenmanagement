@@ -2,6 +2,18 @@
 
 Quarkus-Modul für API und Worker. Allgemeiner Einstieg und Start im Profil `dev`: [README im Wurzelverzeichnis](../README.md).
 
+## Szenarien lokal ausführen
+
+Für den Backend-Shard 1 (Spec 01) aus dem Repository-Hauptverzeichnis:
+
+```bash
+mvn -ntp -f backend/pom.xml test -Dtest=SzenarienTest \
+  -Dquarkus.http.test-port=0 -Dquarkus.quinoa=false
+```
+
+Docker muss für die Dev Services verfügbar sein. Der Szenario-Runner startet die KI-WireMock-Ressource selbst; externe
+KI-Dienste oder Zugangsdaten sind nicht nötig.
+
 ## Lokales Modell (LM Studio)
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den

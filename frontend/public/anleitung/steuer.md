@@ -23,9 +23,22 @@ Bedienfläche in der App folgt. Der Export enthält dieselben bestätigten und s
 verfügbar und auf 5'000 Zeilen begrenzt. Ist der Export zu gross, schränken Sie ihn auf eine
 Kategorie mit höchstens 5'000 Zeilen ein.
 
+## PDF-Steuermappe
+
+Als Inhaberin oder Inhaber mit A32 und A34 können Sie unter «PDF-Steuermappe» für das gewählte
+Steuerjahr «Mappe anfordern» wählen. Die Erstellung läuft im Hintergrund. Die Ansicht zeigt den
+Status und bei «OFFEN» die Anzahl verarbeiteter Dokumente. Mit «Status aktualisieren» fragen Sie
+den Fortschritt erneut ab. Bei «FEHLER» erscheint eine Fehlermeldung, sofern eine vorliegt.
+Bei «FERTIG» können Sie «Mappe herunterladen» wählen.
+
+Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status der betreffenden Mappe.
+Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine neue Mappe an.
+Wenn der Status nicht geladen werden kann, prüfen Sie den Link und versuchen es erneut. Wenn der
+Download fehlschlägt, aktualisieren Sie den Status oder fordern eine neue Mappe an.
+
 Einzelne Steuermarkierungen lassen sich in der App noch nicht erfassen oder bearbeiten; diese
-Bedienfläche folgt. Auch die Steuerfreigabe für Treuhänder, die PDF-Mappe und eine Bedienfläche
-für CSV-/XLSX-Exporte folgen.
+Bedienfläche folgt. Auch die Steuerfreigabe für Treuhänder und eine Bedienfläche für
+CSV-/XLSX-Exporte folgen.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.

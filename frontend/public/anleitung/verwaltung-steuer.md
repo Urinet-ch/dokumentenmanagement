@@ -26,6 +26,8 @@ CSV und XLSX können mit A33 und A32 über die Schnittstelle direkt heruntergela
 
 ## PDF-Mappe und Jahresfreigabe
 
-Die PDF-Mappe folgt; eine Bedienfläche für Erstellung, Fortschritt, Fehler und Download ist noch nicht vorhanden. Auch die Jahresfreigabe und der Steuerzugriff für Treuhänder folgen. Bis dahin steht die Steuerübersicht nur Inhabern zur Verfügung.
+Inhaber mit A32 und A34 können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
+
+Die Jahresfreigabe und der Steuerzugriff für Treuhänder folgen. Bis dahin stehen die Steuerübersicht und die PDF-Mappe nur Inhabern zur Verfügung.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Lassen Sie steuerliche Entscheidungen fachlich prüfen.

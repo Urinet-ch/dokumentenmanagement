@@ -14,6 +14,7 @@ import ch.urinet.archiv.ablage.domain.MandantAblageAbbau;
 import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
 import ch.urinet.archiv.ablage.domain.StapelSchluessel;
 import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
@@ -230,6 +231,15 @@ public interface AblagePort {
      * innerhalb des Aufrufs schreibt nie ein zweites Mal nach {@code ziel}, sondern bricht ab.
      */
     Kopie kopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel);
+
+    /** Grösse einer bestimmten archivierten Version, ohne deren Inhalt zu lesen. */
+    long dateigroesse(MandantCode mandant, String schluessel, String versionId);
+
+    /** Legt eine PDF-Mappe unter {@code steuer-mappen/<id>.pdf} ab, ohne sie zu sperren oder zu löschen. */
+    AbgelegteDatei steuerMappeAblegen(MandantCode mandant, UUID id, Path datei);
+
+    /** Streamt genau eine Version aus {@code steuer-mappen/} in die API-Antwort. */
+    Kopie steuerMappeKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel);
 
     /**
      * Sicherungsexport: liest eine Version unter {@code archiv/}, {@code manifest/} oder {@code eingang/} stromweise.

@@ -186,13 +186,20 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).toContain('wird nicht im Archiv abgelegt');
     expect(text).toContain('Eine Export-Bedienfläche in der App folgt');
     expect(text).toContain('KI-Steuervorschlägen im Eingangskorb und die Bedienung des KI-Nachlaufs folgen');
-    expect(text).toContain('Die PDF-Mappe folgt');
+    expect(text).toContain('PDF-Steuermappe anfordern');
     expect(text).toContain('Steuerzugriff für Treuhänder folgen');
     const uebersicht = lesen('public/anleitung/steuer.md');
     expect(uebersicht).toContain('A32');
     expect(uebersicht).toContain('A30 und A6');
     expect(uebersicht).toContain('A33 und A32');
     expect(uebersicht).toContain('nicht als Datei im Archiv abgelegt');
+    expect(uebersicht).toContain('A32 und A34');
+    for (const aktion of ['PDF-Steuermappe', 'Mappe anfordern', 'Status aktualisieren', 'Mappe herunterladen']) {
+      expect(uebersicht).toContain(`«${aktion}»`);
+    }
+    expect(uebersicht).toContain('24 Stunden');
+    expect(uebersicht).toContain('Link in der Benachrichtigung');
+    expect(uebersicht).not.toContain('PDF-Mappe folgt');
     expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('Bis diese Funktionen verfügbar sind, können nur Inhaber');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wird das Steuerwerkzeug eingesetzt');
   });
