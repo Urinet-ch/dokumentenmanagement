@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class SteuerChatSchritte {
     private static final MandantCode A = new MandantCode("urinet");
     private static final MandantCode B = new MandantCode("vhf-gsk");
-    private static final int JAHR = 2026;
+    private static final int JAHR = 2091;
     private final String kategorie = "TEST_" + UUID.randomUUID().toString().replace("-", "");
     private final UUID dokument = UUID.randomUUID();
 
@@ -130,7 +130,7 @@ public class SteuerChatSchritte {
         em.get().createNativeQuery("""
                 insert into dokument (id, quelle, erstellt_von, status, titel, datum, partner_name, bestaetigt)
                 values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', 'Synthetischer Beleg', :datum, 'Testpartner', now())
-                """).setParameter("id", dokument).setParameter("datum", LocalDate.of(2026, 1, 1)).executeUpdate();
+                """).setParameter("id", dokument).setParameter("datum", LocalDate.of(JAHR, 1, 1)).executeUpdate();
     }
 
     private void markieren(String betrag, SteuerMarkierungStatus status) {
