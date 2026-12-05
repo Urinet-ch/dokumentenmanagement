@@ -166,12 +166,20 @@ class JdbcSteuerMarkierungRepositoryTest {
         for (MandantCode code : List.of(URINET, ZWEITER)) {
             assertThat(im(code, () -> repository.aktuelle(markierungId, false))).isPresent();
             assertThat(im(code, () -> repository.historie(markierungId))).hasSize(1);
+            assertThat(im(code, this::anzahlHistorieneintraege)).isEqualTo(1);
 
             Testdokumente.loeschen(datenbank.get(), code.wert(), List.of(dokumentId));
 
             assertThat(im(code, () -> repository.aktuelle(markierungId, false))).isEmpty();
             assertThat(im(code, () -> repository.historie(markierungId))).isEmpty();
+            assertThat(im(code, this::anzahlHistorieneintraege)).isZero();
         }
+    }
+
+    private long anzahlHistorieneintraege() {
+        return ((Number) entityManager.createNativeQuery(
+                "select count(*) from steuer_markierung_version where markierung_id = :id")
+                .setParameter("id", markierungId).getSingleResult()).longValue();
     }
 
     @Test
