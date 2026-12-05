@@ -132,7 +132,7 @@ Then('sind Dokumentansicht und Chat ohne Wissen bei 375 und 1280 Pixeln in hell 
     for (const pfad of [DOKUMENT, '/chat']) {
       await inApp(this.seite, pfad);
       await this.seite.getByRole('heading', { level: 1 }).first().waitFor();
-      await this.seite.addScriptTag({ content: axe.source });
+      await this.seite.evaluate(axe.source);
       for (const breite of [375, 1280]) {
         await this.seite.setViewportSize({ width: breite, height: 900 });
         for (const schema of ['light', 'dark']) {

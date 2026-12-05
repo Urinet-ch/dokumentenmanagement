@@ -224,7 +224,7 @@ Then('lässt sich die Seite nicht waagrecht scrollen', async function () {
 Then('ist der Partnerfilter zugänglich und ohne axe-Befund bedienbar', async function () {
   const knopf = this.seite.getByRole('button', { name: /Nach Partner filtern.*Nur Dokumente von/ }).first();
   await knopf.waitFor();
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
   })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })));
