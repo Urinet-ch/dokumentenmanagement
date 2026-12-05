@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.ki.application.chat.SteuerUebersicht;
 import ch.urinet.archiv.ki.application.chat.SteuerSichtImChat;
@@ -19,6 +20,8 @@ import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
+import io.agroal.api.AgroalDataSource;
+import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -28,6 +31,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -43,12 +47,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 public class SteuerChatSchritte {
     private static final MandantCode A = new MandantCode("urinet");
     private static final MandantCode B = new MandantCode("vhf-gsk");
-    private static final int JAHR = 2026;
+    private static final int JAHR = 2091;
     private final String kategorie = "TEST_" + UUID.randomUUID().toString().replace("-", "");
     private final UUID dokument = UUID.randomUUID();
 
     @Inject MandantKontext kontext;
     @Inject Instance<EntityManager> em;
+    @Inject Instance<AgroalDataSource> datenbank;
     @Inject JdbcSteuerMarkierungRepository markierungen;
     @Inject SteuerChatAbfrage abfrage;
     @Inject SteuerSichtImChat sichtfilter;
@@ -57,6 +62,8 @@ public class SteuerChatSchritte {
 
     private SteuerUebersicht.Antwort antwortA;
     private SteuerUebersicht.Antwort antwortB;
+    private boolean dokumentAAngelegt;
+    private boolean dokumentBAngelegt;
 
     @Angenommen("zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie")
     public void belegeAnlegen() throws Exception {
@@ -68,11 +75,22 @@ public class SteuerChatSchritte {
             markieren("80.00", SteuerMarkierungStatus.ABGELEHNT);
             return null;
         }));
+        dokumentAAngelegt = true;
         im(B, () -> QuarkusTransaction.requiringNew().call(() -> {
             dokumentAnlegen();
             markieren("42.00", SteuerMarkierungStatus.BESTAETIGT);
             return null;
         }));
+        dokumentBAngelegt = true;
+    }
+
+    @After("@steuer-chat-fixture")
+    public void testdatenEntfernen() throws SQLException {
+        try {
+            if (dokumentAAngelegt) Testdokumente.loeschen(datenbank.get(), A.wert(), List.of(dokument));
+        } finally {
+            if (dokumentBAngelegt) Testdokumente.loeschen(datenbank.get(), B.wert(), List.of(dokument));
+        }
     }
 
     @Wenn("die Inhaber das Steuerwerkzeug für ihre Kategorie aufrufen")
@@ -130,7 +148,7 @@ public class SteuerChatSchritte {
         em.get().createNativeQuery("""
                 insert into dokument (id, quelle, erstellt_von, status, titel, datum, partner_name, bestaetigt)
                 values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', 'Synthetischer Beleg', :datum, 'Testpartner', now())
-                """).setParameter("id", dokument).setParameter("datum", LocalDate.of(2026, 1, 1)).executeUpdate();
+                """).setParameter("id", dokument).setParameter("datum", LocalDate.of(JAHR, 1, 1)).executeUpdate();
     }
 
     private void markieren(String betrag, SteuerMarkierungStatus status) {

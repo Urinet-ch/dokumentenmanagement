@@ -13,6 +13,7 @@ import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
+import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -174,12 +175,59 @@ class ZugangFilterScopeTest {
                         });
                 assertThat(geprueft).contains(fehlend);
             }
+
             List<Aktion> geprueft = new ArrayList<>();
             steuerFilter(null, geprueft, dokumentId).pruefen(ressource(methode), anfrage(dokumentId));
             assertThat(geprueft).as(name).containsExactly(steuerrecht, dokumentrecht);
             assertThatThrownBy(() -> steuerFilter(null, new ArrayList<>(), dokumentId, false)
                     .pruefen(ressource(methode), anfrage(dokumentId)))
                     .as("%s: unsichtbares Dokument", name)
+                    .isInstanceOfSatisfying(Verweigerung.class,
+                            v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        }
+    }
+
+    @Test
+    void steueruebersichtVerlangtAlleSteuerUndDokumentrechte() {
+        for (String name : List.of("verfuegbar", "laden", "gemeinsamAendern")) {
+            Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            List<Aktion> rechte = name.equals("gemeinsamAendern")
+                    ? List.of(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)
+                    : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
+            for (Aktion fehlend : rechte) {
+                List<Aktion> geprueft = new ArrayList<>();
+                assertThatThrownBy(() -> steuerFilter(fehlend, geprueft, UUID.randomUUID())
+                        .pruefen(ressource(methode), anfrage()))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class,
+                                v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+                assertThat(geprueft).contains(fehlend);
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).containsExactlyElementsOf(rechte);
+        }
+    }
+
+    @Test
+    void steuerLesenVerlangtA32UndA2SowieDokumentsichtbarkeit() {
+        UUID dokumentId = UUID.randomUUID();
+        for (String name : List.of("fuerDokument", "aktuell", "historie")) {
+            Method methode = java.util.Arrays.stream(SteuerMarkierungResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2)) {
+                assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), dokumentId)
+                        .pruefen(ressource(methode), anfrage(dokumentId)))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class, v ->
+                                assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, dokumentId).pruefen(ressource(methode), anfrage(dokumentId));
+            assertThat(geprueft).containsExactly(Aktion.A32, Aktion.A2);
+            assertThatThrownBy(() -> steuerFilter(null, new ArrayList<>(), dokumentId, false)
+                    .pruefen(ressource(methode), anfrage(dokumentId)))
                     .isInstanceOfSatisfying(Verweigerung.class,
                             v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
         }

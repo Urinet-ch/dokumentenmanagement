@@ -12,7 +12,7 @@ describe('Steuerfunktion', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        { provide: AnmeldungService, useValue: { benutzer, darf: () => benutzer() !== null } },
+        { provide: AnmeldungService, useValue: { benutzer, darf: (aktion: string) => aktion === 'A32' && benutzer() !== null } },
       ],
     });
     const http = TestBed.inject(HttpTestingController);

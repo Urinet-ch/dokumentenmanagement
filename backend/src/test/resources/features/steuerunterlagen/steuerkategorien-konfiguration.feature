@@ -30,6 +30,36 @@ Funktionalität: Steuerkategorien je Mandant konfigurieren
     Wenn «inhaber-urinet» die Steuerkonfiguration erneut exportiert
     Dann enthält der Export die Steuerkategorie «TEST_STEUER_AUFWAND» nicht
 
+  @req-1.3
+  Szenario: Eine Kategorie mit Markierungen bleibt nach dem Entfernen deaktiviert erhalten
+    Wenn «inhaber-urinet» die Steuerkonfiguration exportiert
+    Und in der Steuerkonfiguration wird eine Testkategorie ergänzt
+    Und in der Steuerkonfiguration wird der Steuerschalter aktiviert
+    Und «inhaber-urinet» spielt die geänderte Steuerkonfiguration ein
+    Dann antwortet die Steuerkonfiguration mit Status 200
+    Wenn ein archiviertes Testdokument eine Markierung für die Testkategorie erhält
+    Und «inhaber-urinet» die Steuerkonfiguration erneut exportiert
+    Und in der Steuerkonfiguration wird eine Testkategorie entfernt
+    Und «inhaber-urinet» spielt die geänderte Steuerkonfiguration ein
+    Dann antwortet die Steuerkonfiguration mit Status 200
+    Wenn «inhaber-urinet» die Steuerkonfiguration erneut exportiert
+    Dann bleibt die entfernte Testkategorie deaktiviert erhalten
+
+  @req-1.3
+  Szenario: Das Entfernen und ungeschützte Neuanlegen hebt den Schutz einer Kategorie nicht auf
+    Wenn «inhaber-urinet» die Steuerkonfiguration exportiert
+    Und in der Steuerkonfiguration wird eine gesperrte Testkategorie ergänzt
+    Und «inhaber-urinet» spielt die geänderte Steuerkonfiguration ein
+    Dann antwortet die Steuerkonfiguration mit Status 200
+    Wenn «inhaber-urinet» die Steuerkonfiguration erneut exportiert
+    Und in der Steuerkonfiguration wird eine Testkategorie entfernt
+    Und «inhaber-urinet» spielt die geänderte Steuerkonfiguration ein
+    Dann antwortet die Steuerkonfiguration mit Status 200
+    Wenn «inhaber-urinet» die Steuerkonfiguration erneut exportiert
+    Und eine entfernte Testkategorie ohne Schutz erneut ergänzt wird
+    Und «inhaber-urinet» spielt die geänderte Steuerkonfiguration ein
+    Dann antwortet die Steuerkonfiguration mit Status 422
+
   @req-1.6
   Szenario: Der Steuerschalter lässt sich mit einer aktiven Kategorie unabhängig von Finanzfunktionen setzen
     Wenn «inhaber-urinet» die Steuerkonfiguration exportiert

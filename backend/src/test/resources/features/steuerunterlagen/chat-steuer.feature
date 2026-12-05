@@ -6,7 +6,7 @@ Funktionalität: Steuerwerkzeug im Chat
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
-  @req-7.1 @req-7.2 @req-7.4
+  @steuer-chat-fixture @req-7.1 @req-7.2 @req-7.4
   Szenario: Sichtfilter, gebundene Parameter und Summen trennen die Mandanten
     Angenommen zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie
     Wenn die Inhaber das Steuerwerkzeug für ihre Kategorie aufrufen

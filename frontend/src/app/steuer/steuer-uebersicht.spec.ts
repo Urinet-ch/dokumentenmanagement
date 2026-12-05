@@ -95,11 +95,19 @@ describe('Steuerübersicht', () => {
     const button = [...element.querySelectorAll('button')]
       .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!;
     button.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.auswahlFehler);
+    http.expectNone(`${url}/mehrfach`);
+    const begruendung = element.querySelector<HTMLInputElement>('#steuer-aenderungsgrund')!;
+    begruendung.value = 'Korrektur';
+    begruendung.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    button.click();
     const aendern = http.expectOne(`${url}/mehrfach`);
     expect(aendern.request.method).toBe('PATCH');
     expect(aendern.request.body).toEqual({
       markierungen: [{ dokumentId: 'd1', markierungId: 'm1', etag: '"2"' }],
-      steuerjahr: null, kategorieCode: 'NEU',
+      steuerjahr: null, kategorieCode: 'NEU', begruendung: 'Korrektur',
     });
     aendern.flush(null, { status: 412, statusText: 'Konflikt' });
     fixture.detectChanges();

@@ -15,8 +15,9 @@ Im Reiter «Steuerkategorien» pflegen Sie als Inhaberin oder Inhaber den Katego
 Steuerschalter dieses Mandanten. Jede Änderung wird als neue Konfigurationsversion gespeichert. Vergeben Sie je
 Kategorie einen stabilen Code, Namen, Geltungsbereich, Status, Reihenfolge und die Mindest-Vertraulichkeit.
 Private Kategorien sind im Firmenmandanten nicht zulässig. Kategorien, die als besonders schützenswert markiert
-sind, bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt. Sie lassen sich nicht aktivieren oder
-entsperren. Der Steuerschalter kann nur mit mindestens einer freigegebenen aktiven Kategorie eingeschaltet werden.
+sind, bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt. Eine neu gesetzte Schutzmarkierung kann
+vor dem Speichern zurückgenommen werden; nach dem Speichern lässt sie sich nicht mehr entfernen oder entsperren.
+Der Steuerschalter kann nur mit mindestens einer freigegebenen aktiven Kategorie eingeschaltet werden.
 Deaktivieren Sie nicht mehr benötigte Kategorien, statt sie zu entfernen.
 
 Unter «Stapelverarbeitung» legen Sie die Leerseiten-Schwelle zwischen 0.1 und 3 Prozent fest; der Standard ist

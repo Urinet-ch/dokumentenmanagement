@@ -5,7 +5,9 @@ import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
 import jakarta.enterprise.inject.Produces;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
@@ -22,6 +24,8 @@ class SteuerkategorienIntegrationTest {
     public static class MitKatalog implements QuarkusTestProfile {
         @Produces
         @ApplicationScoped
+        @Alternative
+        @Priority(2)
         SteuerkategorienAbfrage katalog() {
             return new SteuerkategorienAbfrage() {
                 @Override

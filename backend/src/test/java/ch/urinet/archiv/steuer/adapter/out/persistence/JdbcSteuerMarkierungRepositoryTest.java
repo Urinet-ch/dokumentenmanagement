@@ -1,8 +1,18 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
+import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.adapter.out.persistence.JdbcZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
@@ -14,6 +24,8 @@ import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.test.junit.QuarkusMock;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -29,6 +41,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,6 +55,7 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static io.restassured.RestAssured.given;
 
 @QuarkusTest
 class JdbcSteuerMarkierungRepositoryTest {
@@ -51,6 +65,8 @@ class JdbcSteuerMarkierungRepositoryTest {
     private static final Instant ZEIT = Instant.parse("2026-12-04T09:00:00Z");
     private UUID dokumentId;
     private UUID markierungId;
+    private final List<UUID> urinetDokumente = new ArrayList<>();
+    private final List<UUID> zweiteMandantDokumente = new ArrayList<>();
 
     @Inject
     JdbcSteuerMarkierungRepository repository;
@@ -60,6 +76,15 @@ class JdbcSteuerMarkierungRepositoryTest {
 
     @Inject
     JdbcSteuerDokumente dokumente;
+
+    @Inject
+    ZugriffProtokoll protokoll;
+
+    @Inject
+    JdbcZugriffProtokoll jdbcProtokoll;
+
+    @Inject
+    SteuerkategorienAbfrageKonfiguration kategorien;
 
     @Inject
     MandantKontext kontext;
@@ -96,6 +121,7 @@ class JdbcSteuerMarkierungRepositoryTest {
                         .executeUpdate();
                 return null;
             });
+            (code.equals(URINET) ? urinetDokumente : zweiteMandantDokumente).add(dokumentId);
         }
         im(URINET, () -> {
             repository.anlegen(markierung("Privat A"));
@@ -108,8 +134,13 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @AfterEach
-    void workerBeenden() {
-        worker.shutdown();
+    void workerBeenden() throws SQLException {
+        try {
+            Testdokumente.loeschen(datenbank.get(), URINET.wert(), urinetDokumente);
+            Testdokumente.loeschen(datenbank.get(), ZWEITER.wert(), zweiteMandantDokumente);
+        } finally {
+            if (worker != null) worker.shutdown();
+        }
     }
 
     @Test
@@ -201,10 +232,12 @@ class JdbcSteuerMarkierungRepositoryTest {
         UUID b = UUID.randomUUID();
         UUID erstesDokument = a.compareTo(b) < 0 ? a : b;
         UUID zweitesDokument = a.compareTo(b) < 0 ? b : a;
+        urinetDokumente.addAll(List.of(erstesDokument, zweitesDokument));
         UUID ersteId = UUID.randomUUID();
         UUID zweiteId = UUID.randomUUID();
         SteuerKategorie privat = new SteuerKategorie("MULTI_PRIVAT", "Privat", SteuerBereich.PRIVAT, "v1");
         SteuerKategorie firma = new SteuerKategorie("MULTI_FIRMA", "Firma", SteuerBereich.FIRMA, "v1");
+        SteuerKategorie entfernt = new SteuerKategorie("MULTI_ENTFERNT", "Entfernt", SteuerBereich.PRIVAT, "v1");
         SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
             @Override
             public boolean steuerfunktionAktiv() {
@@ -213,7 +246,8 @@ class JdbcSteuerMarkierungRepositoryTest {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
-                return code.equals(firma.code()) ? Optional.of(firma) : Optional.empty();
+                if (code.equals(firma.code())) return Optional.of(firma);
+                return code.equals(privat.code()) ? Optional.of(privat) : Optional.empty();
             }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
@@ -222,15 +256,16 @@ class JdbcSteuerMarkierungRepositoryTest {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""
                         insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr)
-                        values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr)
+                        values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026)
                         """).setParameter("id", id).setParameter("datum", LocalDate.of(2026, 12, 31))
-                        .setParameter("jahr", id.equals(erstesDokument) ? 2026 : 2027).executeUpdate();
+                        .executeUpdate();
             }
             for (var eintrag : List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
                     new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2))) {
                 SteuerMarkierung markierung = SteuerMarkierung.neu(eintrag.markierungId(), eintrag.dokumentId(),
-                        2026, privat, new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.DOKUMENT, false,
-                        null, "inhaber", ZEIT);
+                        2026, eintrag.dokumentId().equals(erstesDokument) ? privat : entfernt,
+                        new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                        "Synthetische Erfassung", "inhaber", ZEIT);
                 repository.anlegen(markierung);
                 repository.versionAnhaengen(markierung.statusSetzen(
                         SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1)), 1);
@@ -240,22 +275,137 @@ class JdbcSteuerMarkierungRepositoryTest {
         var auswahl = List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
                 new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2));
         assertThatThrownBy(() -> im(URINET, () -> {
-            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "inhaber");
+            gemeinsam.gemeinsamAendern(2026, auswahl, 2025, null, "Korrektur", "inhaber");
             return null;
-        })).isInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+        })).isInstanceOfSatisfying(FachFehler.class,
+                fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
         assertThat(im(URINET, () -> repository.historie(ersteId))).hasSize(2);
         assertThat(im(URINET, () -> repository.historie(zweiteId))).hasSize(2);
 
         im(URINET, () -> {
-            entityManager.createNativeQuery("update dokument set geschaeftsjahr = 2026 where id = :id")
-                    .setParameter("id", zweitesDokument).executeUpdate();
-            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "inhaber");
+            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "Korrektur", "inhaber");
             return null;
         });
         assertThat(im(URINET, () -> repository.aktuelle(ersteId, false))).get()
                 .extracting(SteuerMarkierung::status).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
         assertThat(im(URINET, () -> repository.aktuelle(zweiteId, false))).get()
                 .extracting(SteuerMarkierung::status).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+    }
+
+    @Test
+    @Tag("req-3.11")
+    void finanzdatenWerdenMandantengetrenntUndOptionalGelesen() {
+        im(URINET, () -> {
+            entityManager.createNativeQuery("""
+                    insert into dokument_finanz (dokument_id, betrag, waehrung)
+                    values (:id, 12.34, 'CHF')
+                    """).setParameter("id", dokumentId).executeUpdate();
+            return null;
+        });
+        var mitFinanz = im(URINET, () -> dokumente.laden(dokumentId, true)).orElseThrow();
+        var ohneFinanz = im(ZWEITER, () -> dokumente.laden(dokumentId, true)).orElseThrow();
+        assertThat(mitFinanz.betrag()).isEqualByComparingTo("12.34");
+        assertThat(mitFinanz.waehrung()).isEqualTo("CHF");
+        assertThat(ohneFinanz.betrag()).isNull();
+        assertThat(ohneFinanz.waehrung()).isNull();
+    }
+
+    @Test
+    @Tag("req-10.1")
+    void steueraktionenSpeichernDokumentUndMarkierungsId() {
+        im(URINET, () -> {
+            for (ProtokollAktion aktion : List.of(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN,
+                    ProtokollAktion.STEUER_MARKIERUNG_AENDERN, ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN,
+                    ProtokollAktion.STEUER_MARKIERUNG_ABLEHNEN)) {
+                protokoll.schreiben(new ZugriffEintrag(Optional.of("inhaber"), Optional.of("INHABER"), aktion,
+                        Optional.of(dokumentId), Optional.empty(), ProtokollDetails.steuerMarkierung(markierungId)));
+            }
+
+            return null;
+        });
+        Number anzahl = im(URINET, () -> (Number) entityManager.createNativeQuery("""
+                select count(*) from zugriff_protokoll
+                where dokument_id = :dokument and details ->> 'steuerMarkierungId' = :markierung
+                  and aktion like 'STEUER_MARKIERUNG_%'
+                """).setParameter("dokument", dokumentId).setParameter("markierung", markierungId.toString())
+                .getSingleResult());
+        assertThat(anzahl.intValue()).isEqualTo(4);
+    }
+
+    @Test
+    @Tag("req-10.1")
+    void restSchreibaktionenProtokollierenJedeMarkierung() {
+        SteuerkategorienAbfrageKonfiguration original = ClientProxy.unwrap(kategorien);
+        QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
+            @Override
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+
+            @Override
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return Optional.of(new SteuerKategorie(code, "Synthetisch", SteuerBereich.FIRMA, "v1"));
+            }
+        }, SteuerkategorienAbfrageKonfiguration.class);
+        try {
+            String token = Testanmeldung.token("inhaber-urinet");
+            String basis = "/api/v1/dokumente/" + dokumentId + "/steuer-markierungen";
+            String angaben = """
+                    {"steuerjahr":2025,"kategorieCode":"TEST","betrag":12.34,"waehrung":"CHF",
+                     "betragQuelle":"MANUELL","teilbetrag":false,"begruendung":"Erfassung"}
+                    """;
+            String id = given().auth().oauth2(token).contentType("application/json").body(angaben)
+                    .post(basis).then().statusCode(201).extract().path("id");
+            given().auth().oauth2(token).header("If-Match", "\"1\"")
+                    .post(basis + "/" + id + "/bestaetigen").then().statusCode(200);
+            given().auth().oauth2(token).header("If-Match", "\"2\"").contentType("application/json")
+                    .body(angaben).patch(basis + "/" + id).then().statusCode(200);
+            given().auth().oauth2(token).header("If-Match", "\"3\"")
+                    .post(basis + "/" + id + "/ablehnen").then().statusCode(200);
+            @SuppressWarnings("unchecked")
+            List<String> aktionen = im(URINET, () -> entityManager.createNativeQuery("""
+                    select aktion from zugriff_protokoll
+                    where dokument_id = :dokument and details ->> 'steuerMarkierungId' = :markierung
+                    order by id
+                    """).setParameter("dokument", dokumentId).setParameter("markierung", id).getResultList());
+            assertThat(aktionen).containsExactly("STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_BESTAETIGEN",
+                    "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_ABLEHNEN");
+
+            String zweiteId = given().auth().oauth2(token).contentType("application/json").body(angaben)
+                    .post(basis).then().statusCode(201).extract().path("id");
+            String mehrfach = """
+                    {"markierungen":[{"markierungId":"%s","etag":"\\"4\\""},
+                                     {"markierungId":"%s","etag":"\\"1\\""}],
+                     "steuerjahr":2024,"begruendung":"Jahreskorrektur"}
+                    """.formatted(id, zweiteId);
+            given().auth().oauth2(token).contentType("application/json").body(mehrfach)
+                    .patch(basis + "/mehrfach").then().statusCode(200);
+            Number mehrfachEintraege = im(URINET, () -> (Number) entityManager.createNativeQuery("""
+                    select count(*) from zugriff_protokoll
+                    where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_AENDERN'
+                      and details ->> 'steuerMarkierungId' in (:erste, :zweite)
+                    """).setParameter("dokument", dokumentId).setParameter("erste", id)
+                    .setParameter("zweite", zweiteId).getSingleResult());
+            assertThat(mehrfachEintraege.intValue()).isEqualTo(3);
+
+            JdbcZugriffProtokoll protokollOriginal = ClientProxy.unwrap(jdbcProtokoll);
+            QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null) {
+                @Override
+                public void schreiben(ZugriffEintrag eintrag) {
+                    throw new IllegalStateException("Synthetischer Protokollfehler");
+                }
+            }, JdbcZugriffProtokoll.class);
+            try {
+                given().auth().oauth2(token).header("If-Match", "\"5\"")
+                        .post(basis + "/" + id + "/bestaetigen").then().statusCode(500);
+            } finally {
+                QuarkusMock.installMockForType(protokollOriginal, JdbcZugriffProtokoll.class);
+            }
+            assertThat(im(URINET, () -> repository.aktuelle(UUID.fromString(id), false)))
+                    .get().extracting(SteuerMarkierung::version).isEqualTo(5);
+        } finally {
+            QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
+        }
     }
 
     @Test
