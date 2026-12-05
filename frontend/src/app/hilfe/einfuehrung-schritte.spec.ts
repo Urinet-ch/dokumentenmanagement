@@ -46,4 +46,15 @@ describe('Einführung nach Rechten', () => {
       'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
     );
   });
+
+  it('zeigt die Steuerübersicht nur bei Verfügbarkeit und Recht A32', () => {
+    const bereiche = (rolle: Rolle, aktiv: boolean) =>
+      einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle, aktiv)
+        .flatMap((schritt) => schritt.bereiche?.map((bereich) => bereich.text) ?? []);
+    expect(bereiche('inhaber', true)).toContain('Steuerübersicht');
+    expect(bereiche('inhaber', false)).not.toContain('Steuerübersicht');
+    expect(bereiche('treuhaender', true)).not.toContain('Steuerübersicht');
+    expect(bereiche('mitarbeiter', true)).not.toContain('Steuerübersicht');
+    expect(bereiche('geschaeftsstelle', true)).not.toContain('Steuerübersicht');
+  });
 });
