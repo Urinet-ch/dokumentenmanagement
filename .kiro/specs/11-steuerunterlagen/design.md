@@ -91,6 +91,17 @@ Kategorie vorhanden ist. Er ist unabhängig von `Funktionen.finanzVerfuegbar()` 
 Markierungen referenzieren Kategoriecode und Konfigurationsversion, damit frühere Anzeigen nach
 einer Umbenennung nachvollziehbar bleiben.
 
+Für Req 1.3 bleiben Konfigurationsversionen unverändert in der Historie. Wird eine Kategorie mit
+bestehenden Markierungen aus dem aktuellen Abbild entfernt, übernimmt das Archiv ihren letzten
+historischen Stand als inaktive Kategorie; sie wird nicht stillschweigend gelöscht. Ein Code, der
+historisch als besonders schützenswert markiert war, bleibt geschützt, auch wenn er zwischenzeitlich
+entfernt und später neu angelegt wird. Bei einer erhaltenen Kategorie werden Einschränkungen auf
+Dokumentarten geleert, falls eine dieser Arten im Zielstand fehlt oder inaktiv ist; die Prüfung
+meldet dafür `DOKUMENTART_UNGUELTIG` mit einem Hinweis, die Kategorie zu prüfen und die Datei erneut
+einzuspielen. So bleibt die erhaltene Kategorie nachvollziehbar, ohne eine veraltete
+Dokumentart-Referenz zu übernehmen. Die Prüfung liest für diese Regeln nur die historischen
+Steuerkategorie-Einträge aus der Konfigurationshistorie, nicht die vollständigen Versionsabbilder.
+
 Steuerdaten verwenden die bestehende Snapshot-, Hash- und Historienmechanik. Changeset 176
 ergänzt bei bestehenden Mandanten einmalig einen nicht leeren Steuerabschnitt aus dem jeweiligen
 Mandantenseed als neue Version; ältere Abbilder bleiben unverändert. Ein leerer Steuerabschnitt
@@ -388,3 +399,14 @@ werden vor deren Ergebnis festgelegt.
   Konfigurationsversionen und KI-Texte.
 - Spec 08 `requirements.md` und `design.md`: nicht freigegebener Entwurf zur Löschung nach revDSG.
 - ADR-006 (KI nur für Vorschläge), ADR-009 (Rollen/Rechtematrix), ADR-021 (Mehrmandantenbetrieb).
+
+## Umsetzung Aufgabe 34.1
+
+- Die Übersicht bildet die Summen je Kategorie und Währung sowie je Jahr und Währung in SQL.
+  Sie gibt Dezimalbeträge als Zeichenketten aus; unterschiedliche Währungen werden nicht addiert.
+- Der Katalog und Funktionsschalter stammen aus 33.1. Bis zur Integration von 33.3 lässt der
+  gemeinsame Sichtfilter von Übersicht und Export nur `inhaber` zu. REST prüft für die Übersicht
+  A32 und A2–A4, für die Mehrfachänderung zusätzlich A30 und A6; Jahresfreigabe und vollständige
+  Sichtprüfung sind in 33.3 durchgängig anzuschliessen.
+- Der Hilfe-Katalog ergänzt den Abschnitt `steuer` nach `vollstaendigkeit`, mit Pfad `/steuer`
+  und Bedingung A32; die Anleitung beschreibt die tatsächlich angebotenen Aktionen.

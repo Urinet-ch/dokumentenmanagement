@@ -23,21 +23,26 @@ class SteuerTabellenTest {
 
     @Test
     void csvSchuetztFormelpraefixeUndErhaeltTeilbetragUndSonderzeichen() throws Exception {
-        List<String> texte = List.of("=1+1", "+1", "-1", "@test", "\tformel", "Text; \"A\"\nB");
+        List<String> texte = List.of("=1+1", "+1", "-1", "@test", "\tformel", "\rformel",
+                "Text; \"A\"\nB");
         List<SteuerExportZeile> zeilen = texte.stream().map(SteuerTabellenTest::zeile).toList();
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         SteuerTabellen.csv(ausgabe, zeilen);
+        String csv = ausgabe.toString(StandardCharsets.UTF_8);
+        assertThat(ausgabe.toByteArray()).startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF);
+        assertThat(csv).startsWith("\uFEFFSteuerjahr;Kategoriecode;Kategorie;Belegdatum;Partner;Betrag;Währung;"
+                + "Status;Dokumentreferenz;Teilbetrag;Begründung;Kategoriesumme;Jahressumme\r\n");
         var records = CSVFormat.DEFAULT.builder().setDelimiter(';').get()
-                .parse(new StringReader(ausgabe.toString(StandardCharsets.UTF_8))).getRecords();
-        assertThat(records).hasSize(7);
-        for (int i = 0; i < 5; i++) {
+                .parse(new StringReader(csv.substring(1))).getRecords();
+        assertThat(records).hasSize(8);
+        for (int i = 0; i < 6; i++) {
             assertThat(records.get(i + 1).get(4)).isEqualTo("'" + texte.get(i));
         }
-        assertThat(records.get(6).get(4)).isEqualTo(texte.get(5));
+        assertThat(records.get(7).get(4)).isEqualTo(texte.get(6));
         assertThat(records.get(1).get(5)).isEqualTo("1234567890.12");
         assertThat(records.get(1).get(9)).isEqualTo("Ja");
         assertThat(records.get(1).get(10)).isEqualTo("'=Begründung");
-        assertThat(records.get(1).get(8)).isEqualTo("/dokumente/" + DOKUMENT);
+        assertThat(records.get(1).get(8)).isEqualTo("/dokument/" + DOKUMENT);
         assertThat(records.get(1).get(11)).isEqualTo("1234567890.12");
         assertThat(records.get(1).get(12)).isEqualTo("1234567890.12");
     }
@@ -46,7 +51,7 @@ class SteuerTabellenTest {
     void xlsxSchreibtTexteAlsDatenUndBetragPraezise(@TempDir Path temp) throws Exception {
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         SteuerTabellen.xlsx(ausgabe, List.of(zeile("=1+1"), zeile("+1"), zeile("-1"), zeile("@x"),
-                zeile("\tformel")));
+                zeile("\tformel"), zeile("\rformel")));
         Path datei = temp.resolve("test.xlsx");
         Files.write(datei, ausgabe.toByteArray());
         String blatt;
@@ -55,7 +60,8 @@ class SteuerTabellenTest {
             blatt = new String(inhalt.readAllBytes(), StandardCharsets.UTF_8);
         }
         assertThat(blatt).contains("<v>1234567890.12</v>", "&apos;=1+1", "&apos;+1", "&apos;-1",
-                "&apos;@x", "&apos;&#x9;formel", "&apos;=Begr&#xfc;ndung").doesNotContain("<f>");
+                "&apos;@x", "&apos;&#x9;formel", "&apos;&#xd;formel", "&apos;=Begr&#xfc;ndung")
+                .doesNotContain("<f>");
     }
 
     @Test

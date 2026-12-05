@@ -12,13 +12,13 @@ import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
-import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
 import io.agroal.api.AgroalDataSource;
+import org.apache.commons.csv.CSVFormat;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
@@ -36,6 +36,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -47,6 +48,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -204,6 +206,44 @@ public class SteuerUebersichtSchritte {
         assertThat(im(() -> uebersicht.laden(jahr - 1))).noneMatch(z -> z.dokumentId().equals(dokument));
     }
 
+    @Und("CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz")
+    public void tabellenexportMitUebersichtVergleichen() throws IOException {
+        byte[] csv = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/csv").then().statusCode(200)
+                .extract().asByteArray();
+        assertThat(csv).startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF);
+        var records = CSVFormat.DEFAULT.builder().setDelimiter(';').get()
+                .parse(new StringReader(new String(csv, StandardCharsets.UTF_8).substring(1))).getRecords();
+        assertThat(records).hasSize(ergebnis.size() + 1);
+        for (Zeile zeile : ergebnis) {
+            String datum = DateTimeFormatter.ofPattern("dd.MM.uuuu").format(zeile.datum());
+            assertThat(records).anySatisfy(record -> {
+                assertThat(record.get(0)).isEqualTo(Integer.toString(jahr));
+                assertThat(record.get(1)).isEqualTo(zeile.kategorieCode());
+                assertThat(record.get(2)).isEqualTo(zeile.kategorieName());
+                assertThat(record.get(3)).isEqualTo(datum);
+                assertThat(record.get(4)).isEqualTo(zeile.partner());
+                assertThat(record.get(5)).isEqualTo(zeile.betrag().toPlainString());
+                assertThat(record.get(6)).isEqualTo(zeile.waehrung());
+                assertThat(record.get(7)).isEqualTo("BESTAETIGT");
+                assertThat(record.get(8)).isEqualTo("/dokument/" + zeile.dokumentId());
+            });
+        }
+
+        byte[] xlsx = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/xlsx").then().statusCode(200)
+                .extract().asByteArray();
+        String arbeitsmappe = xlsxInhalt(xlsx);
+        assertThat(arbeitsmappe.split("<row r=").length - 1).isEqualTo(ergebnis.size() + 1);
+        for (Zeile zeile : ergebnis) {
+            assertThat(arbeitsmappe).contains(Integer.toString(jahr), zeile.kategorieCode(),
+                    zeile.kategorieName(), DateTimeFormatter.ofPattern("dd.MM.uuuu").format(zeile.datum()),
+                    zeile.partner(), zeile.betrag().toPlainString(), zeile.waehrung(), "BESTAETIGT",
+                    "/dokument/" + zeile.dokumentId());
+        }
+        assertThat(arbeitsmappe).doesNotContain("100.00", "200.00");
+    }
+
     @Und("geänderte Belegangaben erscheinen in der Übersicht")
     public void belegAendern() {
         var historien = im(() -> ergebnis.stream().map(z -> markierungen.historie(z.markierungId())).toList());
@@ -252,7 +292,8 @@ public class SteuerUebersichtSchritte {
                 "betrag", "12.34", "waehrung", "CHF", "betragQuelle", "MANUELL",
                 "teilbetrag", true, "begruendung", "Synthetisch");
         Map<String, Object> mehrfach = Map.of("markierungen", List.of(
-                Map.of("markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr);
+                Map.of("markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr,
+                "begruendung", "Korrektur");
         String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen";
         String einzel = basis + "/" + markierung;
         given().auth().oauth2(fremder).get(basis).then().statusCode(404);
@@ -270,7 +311,7 @@ public class SteuerUebersichtSchritte {
                 .patch(basis + "/mehrfach").then().statusCode(404);
         Map<String, Object> auswahl = Map.of("markierungen", List.of(Map.of(
                 "dokumentId", dokument, "markierungId", markierung, "etag", "\"2\"")), "steuerjahr", jahr,
-                "begruendung", "Korrektur");
+                "begruendung", "Fremder Mandant");
         given().auth().oauth2(fremder).contentType(ContentType.JSON).body(auswahl)
                 .patch("/api/v1/steuer/uebersicht/" + jahr + "/mehrfach").then().statusCode(412);
         assertThat(im(() -> markierungen.historie(markierung))).hasSize(2);
