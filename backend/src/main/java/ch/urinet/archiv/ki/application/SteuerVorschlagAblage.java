@@ -13,7 +13,7 @@ public interface SteuerVorschlagAblage extends SteuerkategorienAbfrage {
 
     List<SteuerKategorie> kategorien(MandantCode mandant);
 
-    /** Speichert ausschliesslich Vorschläge; eine Bestätigung gehört zu einer separaten Benutzeraktion. */
-    void vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege);
+    /** Speichert vollständige Vorschläge und gibt die nicht als Markierung gespeicherten Positionen zurück. */
+    List<SteuerVorschlag> vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege);
 
 }

@@ -1,6 +1,7 @@
 # language: de
 @spec-11
 Funktionalität: Manuelle Steuermarkierungen
+  Der durchgängige Nachweis zu 2.6 steht in ki-erfassung.feature.
 
   @req-3.1 @req-3.3 @req-3.4 @req-3.10 @req-3.11
   Szenario: Mehrere manuelle Werte ohne Dokumentfinanzbetrag bleiben Vorschläge
@@ -41,13 +42,13 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn das Dokument bestätigt ist und ich den Steuervorschlag bestätige
     Dann zählt die Markierung erst nach erfolgreicher Archivierung
 
-  @req-2.6 @steuer-nachlauf-isolation
+  @teilnachweis-2.6 @steuer-nachlauf-isolation
   Szenario: Ein Nachlauf darf kein Dokument eines anderen Mandanten auswählen
     Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
     Wenn beide Inhaber das fremde Dokument für einen Steuer-Nachlauf auswählen
     Dann wird jede fremde Auswahl als nicht gefunden abgewiesen
 
-  @req-2.6 @steuer-nachlauf-isolation
+  @teilnachweis-2.6 @steuer-nachlauf-isolation
   Szenario: Der Nachlaufstatus bleibt auf den eigenen Mandanten beschränkt
     Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
     Wenn beide Inhaber je einen eigenen Steuer-Nachlauf haben

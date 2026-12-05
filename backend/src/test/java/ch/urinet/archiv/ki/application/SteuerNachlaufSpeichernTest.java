@@ -18,6 +18,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerNachlaufSpeichernTest {
 
@@ -55,8 +56,9 @@ class SteuerNachlaufSpeichernTest {
             }
 
             @Override
-            public void vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
+            public List<SteuerVorschlag> vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
                 gespeichert.addAll(vorschlaege);
+                return List.of();
             }
         };
         AtomicBoolean fortschrittGesichert = new AtomicBoolean();
@@ -64,6 +66,11 @@ class SteuerNachlaufSpeichernTest {
             @Override
             public List<ArchivierterBeleg> archivierteDokumenteLaden(java.util.Set<UUID> ids) {
                 return List.of();
+            }
+
+            @Override
+            public void unvollstaendigeSpeichern(Auftrag auftrag, UUID id, List<SteuerVorschlag> vorschlaege) {
+                assertThat(vorschlaege).isEmpty();
             }
 
             @Override
@@ -82,5 +89,45 @@ class SteuerNachlaufSpeichernTest {
         assertThat(anspruchGesichert).isTrue();
         assertThat(fortschrittGesichert).isTrue();
         assertThat(gespeichert).containsExactly(vorschlag);
+    }
+
+    @Test
+    void fehlendeWerteWerdenVorDemFortschrittGesichertUndEinSpeicherfehlerStopptDenFortschritt() {
+        UUID dokumentId = UUID.randomUUID();
+        SteuerVorschlag unvollstaendig = new SteuerVorschlag("2026", null, null,
+                BigDecimal.ONE, BigDecimal.ZERO, BigDecimal.ZERO);
+        List<String> schritte = new ArrayList<>();
+        AuftragService auftraege = new AuftragService(null, null, null, null) {
+            @Override
+            public void anspruchSichern(Auftrag auftrag) {
+                schritte.add("anspruch");
+            }
+        };
+        SteuerVorschlagAblage ablage = new SteuerVorschlagAblage() {
+            public boolean steuerfunktionAktiv() { return true; }
+            public List<SteuerKategorie> aktiveKategorien() { return List.of(); }
+            public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) { return java.util.Optional.empty(); }
+            public List<SteuerKategorie> kategorien(MandantCode mandant) { return List.of(); }
+            public List<SteuerVorschlag> vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
+                schritte.add("markierungen");
+                return vorschlaege;
+            }
+        };
+        SteuerNachlaufPort nachlauf = new SteuerNachlaufPort() {
+            public List<ArchivierterBeleg> archivierteDokumenteLaden(java.util.Set<UUID> ids) { return List.of(); }
+            public void unvollstaendigeSpeichern(Auftrag auftrag, UUID id, List<SteuerVorschlag> vorschlaege) {
+                assertThat(vorschlaege).containsExactly(unvollstaendig);
+                schritte.add("unvollstaendig");
+                throw new IllegalStateException("Speicherfehler");
+            }
+            public void fortschrittSichern(Auftrag auftrag, long maske) { schritte.add("fortschritt"); }
+        };
+        Auftrag auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
+                new Nutzlast(Map.of("dokument1", dokumentId)), 1);
+        var service = new SteuerNachlaufSpeichern(auftraege, ablage, nachlauf);
+
+        assertThatThrownBy(() -> service.speichern(auftrag, dokumentId, List.of(unvollstaendig), 1))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(schritte).containsExactly("anspruch", "markierungen", "unvollstaendig");
     }
 }

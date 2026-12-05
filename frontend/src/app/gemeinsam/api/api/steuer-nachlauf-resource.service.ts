@@ -22,6 +22,12 @@ import { Anfrage } from '../model/anfrage';
 import { Antwort1 } from '../model/antwort1';
 // @ts-ignore
 import { FortschrittAntwort } from '../model/fortschritt-antwort';
+// @ts-ignore
+import { Korrektur } from '../model/korrektur';
+// @ts-ignore
+import { KorrekturAntwort } from '../model/korrektur-antwort';
+// @ts-ignore
+import { UnvollstaendigesErgebnis } from '../model/unvollstaendiges-ergebnis';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -144,6 +150,146 @@ export class SteuerNachlaufResourceService extends BaseService {
         let localVarPath = `/api/v1/steuer-nachlaeufe/${this.configuration.encodeParam({name: "auftragId", value: auftragId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}`;
         const { basePath, withCredentials } = this.configuration;
         return this.httpClient.request<FortschrittAntwort>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Korrigieren
+     * @endpoint post /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren
+     * @param auftragId 
+     * @param id 
+     * @param position 
+     * @param korrektur 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost(auftragId: number, id: string, position: number, korrektur: Korrektur, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<KorrekturAntwort>;
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost(auftragId: number, id: string, position: number, korrektur: Korrektur, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<KorrekturAntwort>>;
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost(auftragId: number, id: string, position: number, korrektur: Korrektur, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<KorrekturAntwort>>;
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost(auftragId: number, id: string, position: number, korrektur: Korrektur, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (auftragId === null || auftragId === undefined) {
+            throw new Error('Required parameter auftragId was null or undefined when calling apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost.');
+        }
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost.');
+        }
+        if (position === null || position === undefined) {
+            throw new Error('Required parameter position was null or undefined when calling apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost.');
+        }
+        if (korrektur === null || korrektur === undefined) {
+            throw new Error('Required parameter korrektur was null or undefined when calling apiV1SteuerNachlaeufeDokumenteIdVorschlaegeAuftragIdPositionKorrigierenPost.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/steuer-nachlaeufe/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/vorschlaege/${this.configuration.encodeParam({name: "auftragId", value: auftragId, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int64"})}/${this.configuration.encodeParam({name: "position", value: position, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int32"})}/korrigieren`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<KorrekturAntwort>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: korrektur,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Vorschlaege
+     * @endpoint get /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege
+     * @param id 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UnvollstaendigesErgebnis>>;
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UnvollstaendigesErgebnis>>>;
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UnvollstaendigesErgebnis>>>;
+    public apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/steuer-nachlaeufe/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/vorschlaege`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<UnvollstaendigesErgebnis>>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,

@@ -17,6 +17,7 @@ import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -64,38 +65,44 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
 
     @Override
     @Transactional(Transactional.TxType.MANDATORY)
-    public void vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
+    public List<SteuerVorschlag> vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
         if (vorschlaege.isEmpty() || !steuerfunktionAktiv()) {
-            return;
+            return List.copyOf(vorschlaege);
         }
         SteuerDokumente.Stand dokument = dokumente.laden(dokumentId, true).orElse(null);
         if (dokument == null || !dokument.status().equals("EINGANGSKORB")
                 && !dokument.status().equals("ARCHIVIERT")) {
-            return;
+            return List.copyOf(vorschlaege);
         }
+        List<SteuerVorschlag> unvollstaendig = new ArrayList<>();
         for (SteuerVorschlag vorschlag : vorschlaege) {
             if (vorschlag.kategorieCode() == null || vorschlag.steuerjahr() == null
                     || vorschlag.betrag() == null || vorschlag.waehrung() == null
                     || !vorschlag.waehrung().matches("[A-Z]{3}")) {
+                unvollstaendig.add(vorschlag);
                 continue;
             }
             Optional<SteuerKategorie> kategorie = aktiveKategorie(vorschlag.kategorieCode());
             if (kategorie.isEmpty()) {
+                unvollstaendig.add(vorschlag);
                 continue;
             }
             BigDecimal betrag;
             try {
                 betrag = vorschlag.betrag().setScale(2, RoundingMode.UNNECESSARY);
             } catch (ArithmeticException e) {
+                unvollstaendig.add(vorschlag);
                 continue;
             }
             if (betrag.precision() > 12) {
+                unvollstaendig.add(vorschlag);
                 continue;
             }
             int jahr;
             try {
                 jahr = Integer.parseInt(vorschlag.steuerjahr());
             } catch (NumberFormatException e) {
+                unvollstaendig.add(vorschlag);
                 continue;
             }
             Integer erwartetesJahr = switch (kategorie.get().bereich()) {
@@ -104,11 +111,12 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
             };
             if (erwartetesJahr == null && !"EINGANGSKORB".equals(dokument.status())
                     || erwartetesJahr != null && jahr != erwartetesJahr) {
+                unvollstaendig.add(vorschlag);
                 continue;
             }
             markierungen.vorschlagen(dokumentId, new SteuerMarkierungen.Angaben(jahr, kategorie.get().code(),
                     betrag, vorschlag.waehrung(), SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI");
         }
-
+        return List.copyOf(unvollstaendig);
     }
 }

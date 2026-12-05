@@ -99,13 +99,16 @@ class SteuerVorschlagAblageAdapterTest {
         SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(abfrage, dokumente,
                 new SteuerMarkierungen(dokumente, repository(gespeichert), abfrage), null);
 
-        adapter.vorschlaegeSpeichern(dokumentId, List.of(
+        List<SteuerVorschlag> unvollstaendig = adapter.vorschlaegeSpeichern(dokumentId, List.of(
                 vorschlag("2026", "PRIVAT_A", "12.34", "CHF"),
                 vorschlag("2026", "NICHT_AKTIV", "5.00", "CHF"),
                 vorschlag("2025", "PRIVAT_A", "5.00", "CHF"),
                 vorschlagOhneWaehrung("2026", "PRIVAT_A", "5.00"),
                 vorschlag("2026", "PRIVAT_A", "1.234", "CHF")));
 
+        assertThat(unvollstaendig).hasSize(4)
+                .extracting(SteuerVorschlag::kategorieCode)
+                .containsExactly("NICHT_AKTIV", "PRIVAT_A", "PRIVAT_A", "PRIVAT_A");
         assertThat(gespeichert).singleElement().satisfies(markierung -> {
             assertThat(markierung.dokumentId()).isEqualTo(dokumentId);
             assertThat(markierung.steuerjahr()).isEqualTo(2026);

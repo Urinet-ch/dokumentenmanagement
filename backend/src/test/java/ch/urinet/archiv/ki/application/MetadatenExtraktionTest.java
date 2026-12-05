@@ -291,7 +291,8 @@ class MetadatenExtraktionTest {
             }
 
             @Override
-            public void vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
+            public List<SteuerVorschlag> vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
+                return List.of();
             }
         };
         KiVerbrauchPort protokoll = new KiVerbrauchPort() {

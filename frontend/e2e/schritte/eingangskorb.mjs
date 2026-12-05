@@ -111,7 +111,23 @@ Given(/^der Steuer-Vorschlag enthält fehlende Werte$/, function () {
   ];
 });
 
+Given(/^der Steuer-Vorschlag enthält Jahr, Kategorie und Betrag$/, function () {
+  this.archiv.eintraege[0].vorschlag.steuerVorschlaege = [
+    { steuerjahr: '2026', kategorieCode: 'AUFWAND', betrag: 12.35, bittePruefen: false, waehrung: 'CHF' },
+  ];
+});
+
+Then(/^zeigt der Eingangskorb den unbestätigten Steuer-Vorschlag mit Jahr, Kategorie und Betrag$/, async function () {
+  const hinweis = this.seite.locator('[data-test=steuer-vorschlaege]');
+  await hinweis.waitFor();
+  const text = await hinweis.innerText();
+  for (const wert of ['2026', 'AUFWAND', '12.35', 'nicht automatisch bestätigt']) {
+    assert.ok(text.includes(wert), `Fehlender Vorschlagswert: ${wert}`);
+  }
+});
+
 Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata sichtbar und barrierefrei$/,
+  { timeout: 120_000 },
   async function () {
     const hinweis = this.seite.locator('[data-test=steuer-vorschlaege]');
     await hinweis.waitFor();

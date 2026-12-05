@@ -13,12 +13,14 @@ import {
   Kontakt,
   Quelle,
   SteuerNachlaufResourceService,
+  SteuerunterlagenService,
   WissensbasisService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Aktion, Rolle, WISSEN_AKTIONEN, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DokumentAnsicht, sichereAdresse } from './dokument-ansicht';
+import { SteuerFunktion } from '../steuer/steuer-funktion';
 import { Ansicht, DokumentPort, Variante } from './dokument-port';
 import {
   DokumentKlassifikationen,
@@ -124,6 +126,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   const rolle = signal<Rolle>('inhaber');
   // Testdaten: Wissen ist freigeschaltet (Spec 04, Req 22.5); einzelne Tests schalten es aus
   const wissen = signal(true);
+  const steuerAktiv = signal(true);
   let klassifikationen: DokumentKlassifikationen;
   let quellen: Quelle[];
   let markierungAntwort: Observable<unknown>;
@@ -133,6 +136,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     apiV1SteuerNachlaeufePost: ReturnType<typeof vi.fn>;
     apiV1SteuerNachlaeufeAuftragIdGet: ReturnType<typeof vi.fn>;
     apiV1SteuerNachlaeufeAuftragIdFortsetzenPost: ReturnType<typeof vi.fn>;
+    apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet: ReturnType<typeof vi.fn>;
   };
   let wissensbasis: {
     apiV1WissenQuellenGet: () => Observable<Quelle[]>;
@@ -157,6 +161,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
       apiV1SteuerNachlaeufePost: vi.fn(() => nachlaufStartAntwort),
       apiV1SteuerNachlaeufeAuftragIdGet: vi.fn(() => nachlaufStatusAntwort),
       apiV1SteuerNachlaeufeAuftragIdFortsetzenPost: vi.fn(() => of(null)),
+      apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet: vi.fn(() => of([])),
     };
     wissensbasis = {
       apiV1WissenQuellenGet: vi.fn(() => of(quellen)),
@@ -179,6 +184,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     };
     rolle.set('inhaber');
     wissen.set(true);
+    steuerAktiv.set(true);
     TestBed.configureTestingModule({
       imports: [DokumentAnsicht],
       providers: [
@@ -188,6 +194,8 @@ describe('DokumentAnsicht (Req 14.6)', () => {
         { provide: DokumentPort, useValue: port },
         { provide: WissensbasisService, useValue: wissensbasis },
         { provide: SteuerNachlaufResourceService, useValue: steuerNachlauf },
+        { provide: SteuerunterlagenService, useValue: { apiV1DokumenteIdSteuerMarkierungenGet: () => of([]) } },
+        { provide: SteuerFunktion, useValue: { verfuegbar: steuerAktiv } },
         {
           provide: DokumentKlassifikationenService,
           useValue: { fuerArt: () => of(klassifikationen) },
@@ -283,6 +291,13 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     rolle.set('mitarbeiter');
     await oeffnen();
     expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+  });
+
+  it('bietet den KI-Nachlauf bei ausgeschalteter Steuerfunktion nicht an', async () => {
+    steuerAktiv.set(false);
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+    expect(steuerNachlauf.apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet).not.toHaveBeenCalled();
   });
 
   it('zeigt Listenwerte mit Anzeigetext aus x-labels, ohne Beschriftung den Rohwert', async () => {

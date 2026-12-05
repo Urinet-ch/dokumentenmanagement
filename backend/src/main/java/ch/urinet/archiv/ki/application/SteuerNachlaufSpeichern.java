@@ -27,9 +27,11 @@ public class SteuerNachlaufSpeichern {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public void speichern(Auftrag auftrag, UUID dokumentId, List<SteuerVorschlag> vorschlaege, long fertigMaske) {
         auftraege.anspruchSichern(auftrag);
-        if (!vorschlaege.isEmpty()) {
-            ablage.vorschlaegeSpeichern(dokumentId, vorschlaege);
+        if (!ablage.steuerfunktionAktiv()) {
+            throw new IllegalStateException("Steuerfunktion für den Nachlauf nicht mehr freigeschaltet");
         }
+        List<SteuerVorschlag> unvollstaendig = ablage.vorschlaegeSpeichern(dokumentId, vorschlaege);
+        nachlauf.unvollstaendigeSpeichern(auftrag, dokumentId, unvollstaendig);
         nachlauf.fortschrittSichern(auftrag, fertigMaske);
     }
 }

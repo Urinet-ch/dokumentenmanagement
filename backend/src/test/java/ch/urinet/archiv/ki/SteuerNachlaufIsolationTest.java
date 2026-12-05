@@ -4,6 +4,11 @@ import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
 import ch.urinet.archiv.ki.application.SteuerNachlaufPort;
+import ch.urinet.archiv.ki.domain.SteuerVorschlag;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
+import ch.urinet.archiv.konfiguration.application.KonfigurationVerwaltung;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantVerweigert;
@@ -16,6 +21,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -56,6 +62,12 @@ class SteuerNachlaufIsolationTest {
     @Inject
     SteuerNachlaufPort steuerNachlauf;
 
+    @Inject
+    KonfigurationCache konfigurationCache;
+
+    @Inject
+    KonfigurationVerwaltung konfiguration;
+
     @Test
     void vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte() throws Exception {
         for (String code : List.of("urinet", "vhf-gsk")) {
@@ -78,6 +90,17 @@ class SteuerNachlaufIsolationTest {
                     kontext.mit(new MandantCode(fall.eigen()),
                             () -> ablage.kategorien(new MandantCode(fall.fremd())))).join())
                     .hasRootCauseInstanceOf(MandantVerweigert.class);
+        }
+        Konfiguration urinetKonfiguration = CompletableFuture.supplyAsync(() ->
+                kontext.mit(new MandantCode("urinet"), konfiguration::aktuell)).join();
+        for (String code : List.of("urinet", "vhf-gsk")) {
+            MandantCode mandant = new MandantCode(code);
+            Konfiguration vorher = CompletableFuture.supplyAsync(() ->
+                    kontext.mit(mandant, konfiguration::aktuell)).join();
+            konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
+                    vorher.arten(), vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(),
+                    vorher.dateinamenRegeln(), new SteuerKonfiguration(vorher.steuer().mandantenart(), true,
+                    urinetKonfiguration.steuer().kategorien())));
         }
         List<UUID> urinet = new ArrayList<>();
         List<UUID> vhf = new ArrayList<>();
@@ -132,16 +155,82 @@ class SteuerNachlaufIsolationTest {
                 }
                 String code = fall.token().equals(tokenA) ? "urinet" : "vhf-gsk";
                 auftragFuerFortschrittVorbereiten(auftrag);
+                var nachlaufAuftrag = new Auftrag(auftrag, new MandantCode(code), SteuerKiNachlaufHandler.TYP,
+                        new Nutzlast(Map.of("dokument1", fall.eigen())), 1);
+                var unvollstaendig = new SteuerVorschlag("2026", null, null, null, null, null);
+                assertThatThrownBy(() -> CompletableFuture.runAsync(() -> kontext.mit(new MandantCode(code),
+                        () -> QuarkusTransaction.requiringNew().run(() -> {
+                            steuerNachlauf.unvollstaendigeSpeichern(nachlaufAuftrag, fall.eigen(),
+                                    List.of(unvollstaendig));
+                            steuerNachlauf.fortschrittSichern(nachlaufAuftrag, 1);
+                            throw new IllegalStateException("simulierter Transaktionsfehler");
+                        }))).join()).hasRootCauseInstanceOf(IllegalStateException.class);
+                given().auth().oauth2(fall.token())
+                        .get("/api/v1/steuer-nachlaeufe/dokumente/" + fall.eigen() + "/vorschlaege")
+                        .then().statusCode(200).body("size()", equalTo(0));
+                try (Connection verbindung = datenbank.getConnection();
+                     PreparedStatement abfrage = verbindung.prepareStatement(
+                             "select nutzlast->>'fertigMaske' from public.auftrag where id = ?")) {
+                    abfrage.setLong(1, auftrag);
+                    try (ResultSet ergebnis = abfrage.executeQuery()) {
+                        assertThat(ergebnis.next()).isTrue();
+                        assertThat(ergebnis.getString(1)).isNull();
+                    }
+                }
                 CompletableFuture.runAsync(() -> kontext.mit(new MandantCode(code),
-                        () -> steuerNachlauf.fortschrittSichern(new Auftrag(auftrag, new MandantCode(code),
-                                SteuerKiNachlaufHandler.TYP,
-                                new Nutzlast(Map.of("dokument1", fall.eigen())), 1), 1))).join();
+                        () -> QuarkusTransaction.requiringNew().run(() -> {
+                            steuerNachlauf.unvollstaendigeSpeichern(nachlaufAuftrag, fall.eigen(),
+                                    List.of(unvollstaendig));
+                            steuerNachlauf.fortschrittSichern(nachlaufAuftrag, 1);
+                        }))).join();
+                given().auth().oauth2(fall.token())
+                        .get("/api/v1/steuer-nachlaeufe/dokumente/" + fall.eigen() + "/vorschlaege")
+                        .then().statusCode(200).body("size()", equalTo(1))
+                        .body("[0].vorschlaege[0].vorschlag.steuerjahr", equalTo("2026"))
+                        .body("[0].vorschlaege[0].markierungId", org.hamcrest.Matchers.nullValue());
+                String fremdesToken = fall.token().equals(tokenA) ? tokenB : tokenA;
+                given().auth().oauth2(fremdesToken)
+                        .get("/api/v1/steuer-nachlaeufe/dokumente/" + fall.eigen() + "/vorschlaege")
+                        .then().statusCode(404);
+                String korrekturPfad = "/api/v1/steuer-nachlaeufe/dokumente/" + fall.eigen()
+                        + "/vorschlaege/" + auftrag + "/0/korrigieren";
+                Map<String, Object> korrektur = Map.of("steuerjahr", 2026, "kategorieCode", "AUFWAND",
+                        "betrag", "12.34", "waehrung", "CHF", "begruendung", "Synthetische Korrektur");
+                given().auth().oauth2(fremdesToken).contentType("application/json").body(korrektur)
+                        .post(korrekturPfad).then().statusCode(404);
+                var erste = CompletableFuture.supplyAsync(() -> given().auth().oauth2(fall.token())
+                        .contentType("application/json").body(korrektur).post(korrekturPfad));
+                var zweite = CompletableFuture.supplyAsync(() -> given().auth().oauth2(fall.token())
+                        .contentType("application/json").body(korrektur).post(korrekturPfad));
+                var antworten = List.of(erste.join(), zweite.join());
+                assertThat(antworten.stream().map(io.restassured.response.Response::statusCode))
+                        .containsExactlyInAnyOrder(201, 409);
+                String markierung = antworten.stream().filter(a -> a.statusCode() == 201)
+                        .findFirst().orElseThrow().jsonPath().getString("markierungId");
+                given().auth().oauth2(fall.token())
+                        .get("/api/v1/steuer-nachlaeufe/dokumente/" + fall.eigen() + "/vorschlaege")
+                        .then().statusCode(200).body("[0].vorschlaege[0].markierungId", equalTo(markierung));
+                given().auth().oauth2(fall.token())
+                        .get("/api/v1/dokumente/" + fall.eigen() + "/steuer-markierungen/" + markierung)
+                        .then().statusCode(200).body("status", equalTo("VORGESCHLAGEN"));
+                try (Connection verbindung = datenbank.getConnection();
+                     PreparedStatement abfrage = verbindung.prepareStatement(
+                             "select count(*) from " + new MandantCode(code).schema()
+                                     + ".zugriff_protokoll where dokument_id = ? "
+                                     + "and aktion = 'STEUER_MARKIERUNG_ANLEGEN' "
+                                     + "and details->>'steuerMarkierungId' = ?")) {
+                    abfrage.setObject(1, fall.eigen());
+                    abfrage.setString(2, markierung);
+                    try (ResultSet ergebnis = abfrage.executeQuery()) {
+                        assertThat(ergebnis.next()).isTrue();
+                        assertThat(ergebnis.getInt(1)).isEqualTo(1);
+                    }
+                }
                 budgetErschoepftMarkieren(auftrag);
                 given().auth().oauth2(fall.token()).get("/api/v1/steuer-nachlaeufe/" + auftrag)
                         .then().statusCode(200).body("status", equalTo("BUDGET_ERSCHOEPFT"))
                         .body("abgeschlossen", equalTo(1)).body("gesamt", equalTo(1))
                         .body("fortsetzbar", equalTo(true));
-                String fremdesToken = fall.token().equals(tokenA) ? tokenB : tokenA;
                 given().auth().oauth2(fremdesToken).get("/api/v1/steuer-nachlaeufe/" + auftrag)
                         .then().statusCode(404);
                 given().auth().oauth2(fall.token()).post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen")
@@ -153,7 +242,17 @@ class SteuerNachlaufIsolationTest {
             }
             nachlauf(Testanmeldung.token("mitarbeiter-urinet"), List.of(archivA)).then().statusCode(403);
             nachlauf(Testanmeldung.token("treuhaender-urinet"), List.of(archivA)).then().statusCode(403);
+            given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
+                    .get("/api/v1/steuer-nachlaeufe/dokumente/" + archivA + "/vorschlaege")
+                    .then().statusCode(403);
+            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            nachlauf(tokenA, List.of(archivA)).then().statusCode(403);
+            given().auth().oauth2(tokenA)
+                    .get("/api/v1/steuer-nachlaeufe/dokumente/" + archivA + "/vorschlaege")
+                    .then().statusCode(403);
         } finally {
+            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            konfigurationCache.invalidieren(new MandantCode("vhf-gsk"));
             for (long id : auftraege) {
                 try (Connection verbindung = datenbank.getConnection();
                      PreparedStatement loeschen = verbindung.prepareStatement("delete from public.auftrag where id = ?")) {

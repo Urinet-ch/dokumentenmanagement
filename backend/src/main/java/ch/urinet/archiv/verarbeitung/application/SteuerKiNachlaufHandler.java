@@ -105,7 +105,8 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Steuer-KI-Nachlauf unterbrochen");
             }
-            List<SteuerVorschlag> vorschlaege = ergebnis.map(Vorschlag::steuerVorschlaege).orElse(List.of());
+            List<SteuerVorschlag> vorschlaege = ergebnis.map(Vorschlag::steuerVorschlaege)
+                    .orElseThrow(() -> new IllegalStateException("KI-Nachlauf ohne verwertbare Modellantwort"));
             maske |= bit;
             speichern.speichern(auftrag, id, vorschlaege, maske);
             LOG.infof("Steuer-KI-Nachlauf für Dokument %s mit %d Vorschlägen beendet", id, vorschlaege.size());

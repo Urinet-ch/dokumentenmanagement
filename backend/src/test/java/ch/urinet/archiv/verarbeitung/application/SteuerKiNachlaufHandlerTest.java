@@ -86,7 +86,7 @@ class SteuerKiNachlaufHandlerTest {
             public java.util.Optional<ch.urinet.archiv.ki.domain.Vorschlag> vorschlagen(Eingabe eingabe) {
                 verarbeitet.add(eingabe.dokumentId());
                 token.set(100);
-                return java.util.Optional.empty();
+                return java.util.Optional.of(leererVorschlag());
             }
         };
         List<UUID> gespeichert = new ArrayList<>();
@@ -123,7 +123,7 @@ class SteuerKiNachlaufHandlerTest {
             @Override
             public java.util.Optional<ch.urinet.archiv.ki.domain.Vorschlag> vorschlagen(Eingabe eingabe) {
                 verarbeitet.add(eingabe.dokumentId());
-                return java.util.Optional.empty();
+                return java.util.Optional.of(leererVorschlag());
             }
         };
         SteuerNachlaufSpeichern speichern = new SteuerNachlaufSpeichern(null, null, null) {
@@ -152,5 +152,35 @@ class SteuerKiNachlaufHandlerTest {
 
         assertThat(verarbeitet).containsExactly(zweites);
         assertThat(masken).containsExactly(3L);
+    }
+
+    @Test
+    void fehlendeModellantwortMarkiertDasDokumentNichtAlsErledigt() {
+        UUID id = UUID.randomUUID();
+        SteuerNachlaufPort nachlauf = ids -> List.of(new SteuerNachlaufPort.ArchivierterBeleg(
+                id, "synthetisch", LocalDate.of(2026, 1, 1)));
+        MetadatenExtraktion extraktion = new MetadatenExtraktion(null, null, null, null, null, null, null, null,
+                Duration.ofSeconds(1)) {
+            @Override
+            public java.util.Optional<ch.urinet.archiv.ki.domain.Vorschlag> vorschlagen(Eingabe eingabe) {
+                return java.util.Optional.empty();
+            }
+        };
+        KiVerbrauchPort verbrauch = new KiVerbrauchPort() {
+            public void erfassen(String zweck, KiPort.Verbrauch wert) { }
+            public long tokensSeit(String zweck, Instant seit) { return 0; }
+        };
+        var handler = new SteuerKiNachlaufHandler(nachlauf, null, new SteuerNachlaufBudget(verbrauch, 100),
+                extraktion);
+        var auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
+                new Nutzlast(Map.of("dokument1", id)), 1);
+        assertThatThrownBy(() -> handler.ausfuehren(auftrag))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ohne verwertbare Modellantwort");
+    }
+
+    private static ch.urinet.archiv.ki.domain.Vorschlag leererVorschlag() {
+        return new ch.urinet.archiv.ki.domain.Vorschlag(null, null, null, null, null, null, null, null, null,
+                null, null, null, null, null, List.of(), Map.of(), false, null);
     }
 }

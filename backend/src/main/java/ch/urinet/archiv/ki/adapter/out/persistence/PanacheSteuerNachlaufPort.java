@@ -3,20 +3,27 @@ package ch.urinet.archiv.ki.adapter.out.persistence;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.ki.application.SteuerNachlaufPort;
+import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import io.agroal.api.AgroalDataSource;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -27,18 +34,115 @@ public class PanacheSteuerNachlaufPort implements SteuerNachlaufPort {
 
     private final DokumentVerarbeitungPort dokumente;
     private final Instance<AgroalDataSource> datenquelle;
+    private final Instance<EntityManager> entityManager;
+    private final ObjectMapper json;
 
     @Inject
-    public PanacheSteuerNachlaufPort(DokumentVerarbeitungPort dokumente, Instance<AgroalDataSource> datenquelle) {
+    public PanacheSteuerNachlaufPort(DokumentVerarbeitungPort dokumente, Instance<AgroalDataSource> datenquelle,
+                                     Instance<EntityManager> entityManager, ObjectMapper json) {
         this.dokumente = dokumente;
         this.datenquelle = datenquelle;
+        this.entityManager = entityManager;
+        this.json = json;
     }
 
     PanacheSteuerNachlaufPort(DokumentVerarbeitungPort dokumente) {
-        this(dokumente, null);
+        this(dokumente, null, null, null);
     }
 
     @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void unvollstaendigeSpeichern(Auftrag auftrag, UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
+        var em = entityManager.get();
+        if (em.createNativeQuery("select id from dokument where id = :id and status = 'ARCHIVIERT' for update")
+                .setParameter("id", dokumentId).getResultList().isEmpty()) {
+            throw new IllegalStateException("Nachlaufdokument nicht mehr archiviert");
+        }
+        if (vorschlaege.isEmpty()) {
+            return;
+        }
+        try {
+            em.createNativeQuery("""
+                    insert into steuer_nachlauf_vorschlag (auftrag_id, dokument_id, vorschlaege)
+                    values (:auftrag, :dokument, cast(:vorschlaege as jsonb))
+                    """)
+                    .setParameter("auftrag", auftrag.id())
+                    .setParameter("dokument", dokumentId)
+                    .setParameter("vorschlaege", json.writeValueAsString(vorschlaege))
+                    .executeUpdate();
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Nachlaufvorschläge nicht serialisierbar", e);
+        }
+    }
+
+    @Override
+    public List<UnvollstaendigesErgebnis> unvollstaendigeLaden(UUID dokumentId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = entityManager.get().createNativeQuery("""
+                select auftrag_id, cast(vorschlaege as text) from steuer_nachlauf_vorschlag
+                where dokument_id = :dokument order by erstellt_am, auftrag_id
+                """).setParameter("dokument", dokumentId).getResultList();
+        @SuppressWarnings("unchecked")
+        List<Object[]> korrekturen = entityManager.get().createNativeQuery("""
+                select auftrag_id, position, markierung_id from steuer_nachlauf_korrektur
+                where dokument_id = :dokument
+                """).setParameter("dokument", dokumentId).getResultList();
+        Map<Long, Map<Integer, UUID>> zuordnung = new java.util.HashMap<>();
+        for (Object[] korrektur : korrekturen) {
+            long auftragId = ((Number) korrektur[0]).longValue();
+            int position = ((Number) korrektur[1]).intValue();
+            zuordnung.computeIfAbsent(auftragId, ignored -> new java.util.HashMap<>())
+                    .put(position, (UUID) korrektur[2]);
+        }
+        return zeilen.stream().map(zeile -> {
+            try {
+                List<SteuerVorschlag> vorschlaege = json.readValue((String) zeile[1], new TypeReference<>() { });
+                long auftragId = ((Number) zeile[0]).longValue();
+                var markierungen = zuordnung.getOrDefault(auftragId, Map.of());
+                List<VorschlagStand> staende = java.util.stream.IntStream.range(0, vorschlaege.size())
+                        .mapToObj(position -> new VorschlagStand(position, vorschlaege.get(position),
+                                markierungen.get(position)))
+                        .toList();
+                return new UnvollstaendigesErgebnis(auftragId, staende);
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Nachlaufvorschläge nicht lesbar", e);
+            }
+        }).toList();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public VorschlagZustand vorschlagVerriegeln(long auftragId, UUID dokumentId, int position) {
+        if (position < 0 || entityManager.get().createNativeQuery("""
+                select v.auftrag_id from steuer_nachlauf_vorschlag v
+                join dokument d on d.id = v.dokument_id
+                where v.auftrag_id = :auftrag and v.dokument_id = :dokument
+                  and d.status = 'ARCHIVIERT' and jsonb_array_length(v.vorschlaege) > :position
+                for update of d
+                """).setParameter("auftrag", auftragId).setParameter("dokument", dokumentId)
+                .setParameter("position", position).getResultList().isEmpty()) {
+            return VorschlagZustand.FEHLT;
+        }
+        return entityManager.get().createNativeQuery("""
+                select 1 from steuer_nachlauf_korrektur
+                where auftrag_id = :auftrag and dokument_id = :dokument and position = :position
+                """).setParameter("auftrag", auftragId).setParameter("dokument", dokumentId)
+                .setParameter("position", position).getResultList().isEmpty()
+                ? VorschlagZustand.OFFEN : VorschlagZustand.BEARBEITET;
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void korrekturSpeichern(long auftragId, UUID dokumentId, int position, UUID markierungId) {
+        entityManager.get().createNativeQuery("""
+                insert into steuer_nachlauf_korrektur (auftrag_id, dokument_id, position, markierung_id)
+                values (:auftrag, :dokument, :position, :markierung)
+                """).setParameter("auftrag", auftragId).setParameter("dokument", dokumentId)
+                .setParameter("position", position).setParameter("markierung", markierungId).executeUpdate();
+    }
+
+    @Override
+    @Transactional
     public List<ArchivierterBeleg> archivierteDokumenteLaden(Set<UUID> ids) {
         return ids.stream()
                 .map(dokumente::kiStandLaden)

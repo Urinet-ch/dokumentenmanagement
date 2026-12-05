@@ -482,6 +482,9 @@ class EndpunktWaechterTest {
                 .contains(ProtokollAktion.AENDERN);
         assertThat(erwartetesProtokoll(Aktion.A30, "/dokumente/{id}/steuer-markierungen/{markierungId}", false))
                 .contains(ProtokollAktion.STEUER_MARKIERUNG_AENDERN);
+        assertThat(erwartetesProtokoll(Aktion.A30,
+                "/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren", false))
+                .contains(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN);
     }
 
     /**
@@ -505,6 +508,8 @@ class EndpunktWaechterTest {
             case A30 -> lesend ? null
                     : normalisiert(pfad).equals("/steuer-nachlaeufe") ? ProtokollAktion.AENDERN
                     : normalisiert(pfad).endsWith("/steuer-markierungen")
+                    || (normalisiert(pfad).startsWith("/steuer-nachlaeufe/dokumente/")
+                    && normalisiert(pfad).endsWith("/korrigieren"))
                     ? ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN : ProtokollAktion.STEUER_MARKIERUNG_AENDERN;
             case A31 -> normalisiert(pfad).endsWith("/bestaetigen")
                     ? ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN : ProtokollAktion.STEUER_MARKIERUNG_ABLEHNEN;

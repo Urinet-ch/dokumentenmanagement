@@ -57,6 +57,8 @@ import {
 import { WissenVerwendung } from '../wissen/wissen-verwendung';
 import { Symbol } from '../gemeinsam/symbol';
 import { DokumentBeziehungen } from './dokument-beziehungen';
+import { SteuerNachlaufVorschlaege } from './steuer-nachlauf-vorschlaege';
+import { SteuerFunktion } from '../steuer/steuer-funktion';
 
 type Laden = 'laedt' | 'ok' | 'fehlt' | 'fehler' | 'verbindung';
 type Vorschau = 'laedt' | 'ok' | 'fehlt' | 'fehler';
@@ -102,6 +104,7 @@ interface Zusatzfeld {
     WissenVerwendung,
     Symbol,
     DokumentBeziehungen,
+    SteuerNachlaufVorschlaege,
   ],
   templateUrl: './dokument-ansicht.html',
   styleUrl: './dokument-ansicht.scss',
@@ -111,6 +114,7 @@ export class DokumentAnsicht {
   private readonly port = inject(DokumentPort);
   private readonly wissensbasis = inject(WissensbasisService);
   private readonly steuerNachlauf = inject(SteuerNachlaufResourceService);
+  private readonly steuerFunktion = inject(SteuerFunktion);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -194,7 +198,8 @@ export class DokumentAnsicht {
   protected readonly darfSteuerNachlauf = computed(() => {
     const dokument = this.dokument();
     return (
-      dokument?.status === 'ARCHIVIERT' && this.anmeldung.darf('A30') && this.anmeldung.darf('A6')
+      dokument?.status === 'ARCHIVIERT' && this.steuerFunktion.verfuegbar()
+      && this.anmeldung.darf('A30') && this.anmeldung.darf('A6')
     );
   });
   protected readonly steuerNachlaufLaeuft = signal(false);

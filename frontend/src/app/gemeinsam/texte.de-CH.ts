@@ -1359,6 +1359,17 @@ export const TEXTE = {
     steuerNachlaufFortsetzenLaeuft: 'Nachlauf wird fortgesetzt …',
     steuerNachlaufNichtFortsetzbar:
       'Der Nachlauf kann nicht mehr fortgesetzt werden. Laden Sie den Status erneut.',
+    steuerNachlaufVorschlaege: 'Steuervorschläge und Markierungen',
+    steuerNachlaufVorschlaegeFehler:
+      'Die Steuervorschläge konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
+    steuerNachlaufKorrigiert: 'Dieser Vorschlag wurde korrigiert und bleibt nachvollziehbar.',
+    steuerNachlaufKorrekturGespeichert: 'Die Korrektur ist als unbestätigter Vorschlag gespeichert.',
+    steuerNachlaufBestaetigen: 'Markierung bestätigen',
+    steuerNachlaufWaehrungFehlt: 'Währung fehlt; Betrag',
+    steuerNachlaufAblehnen: 'Markierung ablehnen',
+    steuerNachlaufAblehnenFrage: 'Diese Markierung wirklich ablehnen?',
+    steuerNachlaufAbbrechen: 'Abbrechen',
+    steuerNachlaufGeprueft: 'Die Prüfung wurde gespeichert.',
     wissensquelleGruende: {
       NICHT_ARCHIVIERT: 'Nur archivierte Dokumente können als Wissensquelle verwendet werden.',
       PERSONAL:

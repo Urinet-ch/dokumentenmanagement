@@ -413,7 +413,8 @@ class MandantEigentuemerTest {
     void alleNurEinfuegenTabellenSindGeschuetzt() throws Exception {
         List<String> tabellen = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
                 "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version",
-                "wissensseite_version", "wissensseite_version_dokument", "wissens_log");
+                "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
+                "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur");
         var feld = Class.forName("ch.urinet.archiv.mandant.adapter.out.persistence.LiquibaseMandantDatenbank")
                 .getDeclaredField("NUR_EINFUEGEN");
         feld.setAccessible(true);

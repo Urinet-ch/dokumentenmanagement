@@ -198,6 +198,10 @@
           </button>
         </p>
       }
+      @if (darfSteuerNachlauf()) {
+        <app-steuer-nachlauf-vorschlaege [dokumentId]="d.id"
+          [fortschritt]="steuerNachlaufStatus()?.abgeschlossen ?? 0" />
+      }
       @if (wissensquelleMeldung(); as meldung) {
         <p class="meldung" role="status" data-test="wissensquelle-meldung">{{ meldung }}</p>
       }

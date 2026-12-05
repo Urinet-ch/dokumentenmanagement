@@ -199,8 +199,11 @@ direkt in `ARCHIVIERUNG` gelangen. Ein KI-Nachlauf ist für ausdrücklich ausgew
 Dokumente einschliesslich des Bestandsimports 2026 zulässig; A30 und A6 lösen ihn aus. Verbrauch
 und Budget richten sich nach Spec 01. Ergebnisse bleiben Vorschläge und werden nie automatisch bestätigt. Bei ausgeschöpftem Budget endet
 ein angefangener Nachlauf als Fehler ohne automatischen Neustart; bereits gespeicherte Vorschläge
-bleiben unbestätigt. Der Fortschritt je ausgewähltem Dokument wird zusammen mit dessen Vorschlägen
-atomar in der Auftragsnutzlast gespeichert. Der Statuspfad zeigt nur Auftragstatus und Zähler, keine
+bleiben unbestätigt. Die Fortschrittsmaske in der Auftragsnutzlast wird zusammen mit den Vorschlägen
+je ausgewähltem Dokument atomar gespeichert. Unvollständige oder ungültige Positionen liegen
+unveränderbar im Mandantenschema und erscheinen in der Dokumentansicht; eine begründete Korrektur
+erzeugt genau eine unbestätigte Markierung und eine unveränderbare Verknüpfung zur Position.
+Erst eine ausdrückliche Prüfung bestätigt oder verwirft die Markierung. Der Statuspfad zeigt nur Auftragstatus und Zähler, keine
 Dokument-IDs oder Inhalte; die Inhaberin oder der Inhaber kann ausschliesslich einen
 `budget_erschoepft`-Auftrag explizit fortsetzen. Die Wiederaufnahme setzt den Auftrag auf `OFFEN`,
 erhält die Fortschrittsmaske und überspringt bereits erledigte Dokumente.

@@ -6,6 +6,14 @@ Wählen Sie ein Steuerjahr und «Anzeigen». Die Übersicht gruppiert die Werte 
 Währung; die Jahres- und Kategoriesummen werden vom Archiv berechnet. Über «Dokument öffnen»
 gelangen Sie zum zugehörigen Beleg. Nicht bestätigte oder abgelehnte Markierungen zählen nicht.
 
+In der Ansicht eines archivierten Dokuments können berechtigte Inhaberinnen und Inhaber mit
+«KI-Steuervorschläge erstellen» einen Nachlauf für dieses Dokument starten. Der Status zeigt den
+Fortschritt; bei ausgeschöpftem Budget kann derselbe Nachlauf später fortgesetzt werden.
+Unvollständige Vorschläge erscheinen unter «Steuervorschläge und Markierungen». Ergänzen Sie Jahr,
+Kategorie, Betrag, Währung und eine Begründung und speichern Sie die Korrektur. Sie bleibt ein
+unbestätigter Vorschlag. Prüfen Sie die Markierung und bestätigen oder lehnen Sie sie ausdrücklich
+ab; erst bestätigte Werte zählen in der Übersicht.
+
 Für eine gemeinsame Änderung wählen Sie bis zu 100 Markierungen aus, geben ein neues Steuerjahr
 oder einen Kategoriecode und eine Begründung ein und wählen «Auswahl ändern». Die Änderungen werden
 gemeinsam gespeichert; anschliessend müssen die Markierungen erneut bestätigt werden. Bei einem

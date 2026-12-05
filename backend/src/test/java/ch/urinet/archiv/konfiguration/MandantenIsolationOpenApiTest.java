@@ -171,7 +171,9 @@ class MandantenIsolationOpenApiTest {
         belege(nachweise, "ch.urinet.archiv.ki.SteuerNachlaufIsolationTest",
                 "vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte",
                 "GET /api/v1/steuer-nachlaeufe/{auftragId}",
-                "POST /api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen");
+                "POST /api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen",
+                "GET /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege",
+                "POST /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren");
         belege(nachweise, "ch.urinet.archiv.steuer.SteuerUebersichtSchritte", "mandantenIsolation",
                 "GET /api/v1/steuer/uebersicht/{jahr}",
                 "PATCH /api/v1/steuer/uebersicht/{jahr}/mehrfach",
