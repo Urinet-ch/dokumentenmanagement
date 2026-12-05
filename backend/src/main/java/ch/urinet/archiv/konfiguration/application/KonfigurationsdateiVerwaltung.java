@@ -54,22 +54,6 @@ public class KonfigurationsdateiVerwaltung {
     private final VerwaltungGrenzen grenzen;
     private final SteuerMarkierungsAbfrage steuerMarkierungen;
 
-    public KonfigurationsdateiVerwaltung(KonfigurationsdateiCodec codec, KonfigurationVerwaltung konfiguration,
-                                         DokumentartRepository dokumentarten,
-                                         DokumentartPruefung dokumentartPruefung,
-                                         DokumentZaehlerPort dokumentZaehler,
-                                         KlassifikationRepository klassifikationen, RegelRepository regeln,
-                                         KiTexteRepository kiTexte,
-                                         KonfigurationsEinstellungenSpeichern einstellungenSpeichern,
-                                         RegelProtokollPort regelProtokoll,
-                                         EinstellungsAenderungsPruefung einstellungsPruefung,
-                                         VerwaltungGrenzen grenzen) {
-        this(codec, konfiguration, dokumentarten, dokumentartPruefung, dokumentZaehler, klassifikationen, regeln,
-                kiTexte, einstellungenSpeichern, regelProtokoll, einstellungsPruefung, grenzen, () -> {
-                    throw new IllegalStateException("Steuermarkierungsabfrage ist nicht konfiguriert");
-                });
-    }
-
     @Inject
     public KonfigurationsdateiVerwaltung(KonfigurationsdateiCodec codec, KonfigurationVerwaltung konfiguration,
                                          DokumentartRepository dokumentarten,
