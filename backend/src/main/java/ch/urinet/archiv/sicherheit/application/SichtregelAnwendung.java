@@ -2,13 +2,11 @@ package ch.urinet.archiv.sicherheit.application;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
-import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.application.MandantVerweigert;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
-import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -18,13 +16,10 @@ public class SichtregelAnwendung {
 
     private final MandantAufloesung aufloesung;
     private final MandantRegister mandanten;
-    private final JahresfreigabeRepository freigaben;
 
-    public SichtregelAnwendung(MandantAufloesung aufloesung, MandantRegister mandanten,
-                               JahresfreigabeRepository freigaben) {
+    public SichtregelAnwendung(MandantAufloesung aufloesung, MandantRegister mandanten) {
         this.aufloesung = aufloesung;
         this.mandanten = mandanten;
-        this.freigaben = freigaben;
     }
 
     @Transactional
@@ -43,11 +38,8 @@ public class SichtregelAnwendung {
         if (benutzer.rolle() != Rolle.TREUHAENDER) {
             return regel;
         }
-        Mandant mandant = mandanten.finden(code)
+        mandanten.finden(code)
                 .orElseThrow(() -> new MandantVerweigert("Mandant konnte nicht eindeutig aufgelöst werden"));
-        if (!mandant.privatmandant()) {
-            return regel;
-        }
-        return regel.mitJahresfreigaben(freigaben.freigegebeneJahre(code, benutzer.id()));
+        return regel;
     }
 }

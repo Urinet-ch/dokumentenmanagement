@@ -5,11 +5,23 @@ nötige Recht haben.
 Wählen Sie ein Steuerjahr und «Anzeigen». Die Übersicht gruppiert die Werte nach Kategorie und
 Währung; die Jahres- und Kategoriesummen werden vom Archiv berechnet. Über «Dokument öffnen»
 gelangen Sie zum zugehörigen Beleg. Nicht bestätigte oder abgelehnte Markierungen zählen nicht.
+Die Zeilen erscheinen seitenweise; Jahres- und Kategoriesummen gelten stets für das ganze Jahr.
+Mit «Vorherige Seite» und «Nächste Seite» wechseln Sie die Seite. Dabei wird die Auswahl
+zurückgesetzt; eine gemeinsame Änderung betrifft die Auswahl auf der aktuellen Seite.
 
 Für eine gemeinsame Änderung wählen Sie bis zu 100 Markierungen aus, geben ein neues Steuerjahr
 oder einen Kategoriecode und eine Begründung ein und wählen «Auswahl ändern». Die Änderungen werden
 gemeinsam gespeichert; anschliessend müssen die Markierungen erneut bestätigt werden. Bei einem
-Konflikt bleibt die ganze Auswahl unverändert. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
+Konflikt bleibt die ganze Auswahl unverändert. Die Auswahl und die gemeinsame Änderung werden nur
+Inhabern angezeigt, denen die Rechte zum Bestätigen und Ändern sowie die nötigen Leserechte
+zugewiesen sind. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.
+Ein Tabellenexport ist auf 5'000 Zeilen begrenzt. Ist der Export zu gross, wählen Sie eine
+Kategorie mit höchstens 5'000 Zeilen.
+
+Als Inhaber können Sie unter «PDF-Steuermappe» für das gewählte Jahr eine Mappe anfordern.
+Über «Status aktualisieren» sehen Sie den Fortschritt; sobald die Mappe fertig ist, können Sie
+sie herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status direkt.
+Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine neue Mappe an.

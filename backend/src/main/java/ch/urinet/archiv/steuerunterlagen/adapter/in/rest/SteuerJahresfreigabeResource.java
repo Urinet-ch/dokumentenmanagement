@@ -6,7 +6,8 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
-import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
+import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeVerwaltung;
@@ -44,9 +45,9 @@ public class SteuerJahresfreigabeResource {
     }
 
     @POST
-    @AlleArchivRollen
+    @ErfordertAktion(Aktion.A37)
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @RolesAllowed("inhaber")
     @Consumes(MediaType.APPLICATION_JSON)
     @APIResponse(responseCode = "204", description = "Jahresfreigabe erteilt")
     @APIResponse(responseCode = "400", description = "Jahr oder Treuhänder-Kennung ungültig")
@@ -62,9 +63,9 @@ public class SteuerJahresfreigabeResource {
 
     @POST
     @Path("/{jahr}/{treuhaenderId}/widerrufen")
-    @AlleArchivRollen
+    @ErfordertAktion(Aktion.A37)
     @Protokolliert(aktion = ProtokollAktion.AENDERN)
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @RolesAllowed("inhaber")
     @APIResponse(responseCode = "204", description = "Jahresfreigabe widerrufen")
     @APIResponse(responseCode = "400", description = "Jahr oder Treuhänder-Kennung ungültig")
     @APIResponse(responseCode = "403", description = "Nur der Inhaber darf Jahresfreigaben widerrufen")

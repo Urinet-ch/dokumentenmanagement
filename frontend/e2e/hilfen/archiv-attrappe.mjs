@@ -77,6 +77,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
   const zustaendig = (url) =>
     url.origin === origin &&
     (url.pathname === '/api/v1/eingangskorb' ||
+    url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
     url.pathname === '/api/v1/stapel' ||
       url.pathname === '/api/v1/dubletten' ||
       url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||

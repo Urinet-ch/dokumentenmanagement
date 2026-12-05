@@ -26,10 +26,13 @@ import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -80,14 +83,19 @@ public class SteuerUebersichtResource {
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung")
     @APIResponse(responseCode = "200", description = "Bestätigte Steuerwerte und Summen")
+    @APIResponse(responseCode = "400", description = "Steuerjahr oder Seitennummer ungültig")
     @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
     @APIResponse(responseCode = "403", description = "Steuerübersicht nicht freigegeben")
-    public List<ZeileDto> laden(@PathParam("jahr") int jahr, @HeaderParam("X-Real-Ip") String ip) {
+    public SeiteDto laden(@PathParam("jahr") int jahr,
+                          @Parameter(description = "Seitennummer ab 0")
+                          @QueryParam("seite") @DefaultValue("0") int seite,
+                          @HeaderParam("X-Real-Ip") String ip) {
         mandant.pruefen();
-        var zeilen = uebersicht.laden(jahr);
-        protokollieren(ProtokollAktion.ANZEIGEN, jahr, zeilen.stream()
+        var stand = uebersicht.seite(jahr, seite);
+        protokollieren(ProtokollAktion.ANZEIGEN, jahr, stand.zeilen().stream()
                 .map(SteuerUebersichtAbfrage.Zeile::dokumentId).distinct().toList(), ip);
-        return zeilen.stream().map(ZeileDto::aus).toList();
+        return new SeiteDto(stand.zeilen().stream().map(ZeileDto::aus).toList(),
+                stand.summen().stream().map(SummeDto::aus).toList(), stand.seite(), stand.weitere());
     }
 
     @PATCH
@@ -158,6 +166,18 @@ public class SteuerUebersichtResource {
                     zeile.kategorieCode(), zeile.kategorieName(), "/dokument/" + zeile.dokumentId(),
                     zeile.betrag().toPlainString(), zeile.waehrung(),
                     zeile.kategorieSumme().toPlainString(), zeile.jahresSumme().toPlainString());
+        }
+
+    }
+
+    public record SeiteDto(List<ZeileDto> zeilen, List<SummeDto> summen, int seite, boolean weitere) {
+    }
+
+    public record SummeDto(String kategorieCode, String kategorieName, String waehrung,
+                           String kategorieSumme, String jahresSumme) {
+        static SummeDto aus(SteuerUebersichtAbfrage.Summe summe) {
+            return new SummeDto(summe.kategorieCode(), summe.kategorieName(), summe.waehrung(),
+                    summe.kategorieSumme().toPlainString(), summe.jahresSumme().toPlainString());
         }
     }
 }

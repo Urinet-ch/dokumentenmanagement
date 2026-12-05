@@ -1,10 +1,14 @@
 package ch.urinet.archiv.ki.adapter.in.werkzeug;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.chat.DokumentZeigen;
 import ch.urinet.archiv.ki.application.chat.DokumenteSuchen;
 import ch.urinet.archiv.ki.application.chat.FristenAbfrage;
 import ch.urinet.archiv.ki.application.chat.KennzahlAbfrage;
 import ch.urinet.archiv.ki.application.chat.OffenePostenAbfrage;
+import ch.urinet.archiv.ki.application.chat.SteuerUebersicht;
 import ch.urinet.archiv.ki.application.chat.VollstaendigkeitAbfrage;
 import ch.urinet.archiv.ki.application.chat.WerkzeugAuswahl;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
@@ -27,6 +31,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Supplier;
+import java.util.logging.Level;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,7 +55,7 @@ class ArchivWerkzeugeTest {
                 .filter(m -> m.isAnnotationPresent(Tool.class)).toList();
         assertThat(werkzeuge).extracting(m -> m.getAnnotation(Tool.class).name())
                 .containsExactlyInAnyOrder("dokumente_suchen", "dokument_zeigen", "fristen", "kennzahl", "offene_posten",
-                        "vollstaendigkeit", "wissen_index", "wissen_seite_zeigen");
+                        "vollstaendigkeit", "steuer_uebersicht", "wissen_index", "wissen_seite_zeigen");
         for (Method methode : werkzeuge) {
             int memoryIds = 0;
             for (Parameter parameter : methode.getParameters()) {
@@ -147,6 +152,26 @@ class ArchivWerkzeugeTest {
         // gültige Parameter: der fehlende Port führt zu einer Ausnahme, die nicht bis zum Modell geht
         assertThat(werkzeuge.fristen("lauf", "2026-01-01", "2029-01-01"))
                 .isEqualTo("{\"fehler\":\"Werkzeug nicht verfügbar\"}");
+    }
+
+    @Test
+    void regulareVerweigerungWirdNichtAlsFehlerGeloggt() {
+        SteuerUebersicht steuer = new SteuerUebersicht(null, null, null, null, null) {
+            @Override
+            public Antwort laden(WerkzeugKontext kontext, Integer jahr, String kategorie) {
+                throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+            }
+        };
+        ArchivWerkzeuge werkzeuge = werkzeuge(new DokumenteSuchen(null, null, null, null, null, null,
+                new BigDecimal("0.6")), new DokumentZeigen(null, null, null, null), new FristenAbfrage(null, null, null),
+                new OffenePostenAbfrage(null, null, null, null), new KennzahlAbfrage(null, null, null, null), steuer);
+        register.festhalten("lauf", kontext());
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            assertThat(werkzeuge.steuerUebersicht("lauf", 2026, null))
+                    .isEqualTo("{\"fehler\":\"Werkzeug nicht verfügbar\"}");
+            assertThat(log.eintraege()).noneMatch(e -> e.getLevel().intValue() >= Level.SEVERE.intValue());
+        }
     }
 
     /** Verdrahtung von {@code GeseheneIds}: Suche, Fristen, offene Posten und Kennzahl merken IDs; zeigen ordnet zu. */
@@ -295,14 +320,20 @@ class ArchivWerkzeugeTest {
 
     private ArchivWerkzeuge werkzeuge(DokumenteSuchen suchen, DokumentZeigen zeigen, FristenAbfrage fristen,
                                       OffenePostenAbfrage offenePosten, KennzahlAbfrage kennzahl) {
+        return werkzeuge(suchen, zeigen, fristen, offenePosten, kennzahl, null);
+    }
+
+    private ArchivWerkzeuge werkzeuge(DokumenteSuchen suchen, DokumentZeigen zeigen, FristenAbfrage fristen,
+                                      OffenePostenAbfrage offenePosten, KennzahlAbfrage kennzahl,
+                                      SteuerUebersicht steuer) {
         MandantKontext mandanten = new MandantKontext(null, null, null) {
             @Override
             public <T> T mit(MandantCode code, Supplier<T> arbeit) {
                 return arbeit.get();
             }
         };
-        Werkzeuglauf lauf = new Werkzeuglauf(register, new WerkzeugAuswahl(m -> true, m -> true), mandanten);
+        Werkzeuglauf lauf = new Werkzeuglauf(register, new WerkzeugAuswahl(m -> true, m -> true, m -> true), mandanten);
         return new ArchivWerkzeuge(lauf, suchen, zeigen, fristen, kennzahl, offenePosten,
-                new VollstaendigkeitAbfrage(null, null, null), null, new ObjectMapper());
+                new VollstaendigkeitAbfrage(null, null, null), null, steuer, new ObjectMapper());
     }
 }

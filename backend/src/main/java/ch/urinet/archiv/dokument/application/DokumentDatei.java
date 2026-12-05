@@ -22,10 +22,11 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Datei eines Dokuments herunterladen (A2, Req 14.6): eine vorsignierte URL für genau die gespeicherte Versions-ID,
- * höchstens {@code archiv.ablage.url-gueltigkeit} gültig. Unsichtbare, fremde und verworfene Dokumente sowie Dateien
- * ohne Versions-ID ergeben 404 {@code NICHT_GEFUNDEN} (Req 1.4, 2.3). Das Protokoll ({@code HERUNTERLADEN}) schreibt
- * die REST-Schicht.
+ * Datei eines Dokuments herunterladen (A2, Req 14.6): für normale Rollen eine vorsignierte URL für genau die
+ * gespeicherte Versions-ID, höchstens {@code archiv.ablage.url-gueltigkeit} gültig; Treuhänder werden über den API-
+ * Stream bedient, damit ein Widerruf vor jedem Abruf geprüft wird. Unsichtbare, fremde und verworfene Dokumente sowie
+ * Dateien ohne Versions-ID ergeben 404 {@code NICHT_GEFUNDEN} (Req 1.4, 2.3). Das Protokoll
+ * ({@code HERUNTERLADEN}) schreibt die REST-Schicht.
  */
 @ApplicationScoped
 @Transactional
@@ -59,6 +60,17 @@ public class DokumentDatei {
 
     public Sichtregel sichtregel(Benutzer benutzer) {
         return sichtregeln.apply(benutzer);
+    }
+
+    /**
+     * Öffnet für den Treuhänder die gespeicherte Version erst nach erneuter Sichtprüfung. Ein direkter Object-Storage-
+     * Link könnte nach einem Widerruf weiterverwendet werden und wird darum für diese Rolle nicht ausgestellt.
+     */
+    public DateiDownload streamen(Benutzer benutzer, MandantCode mandant, UUID id, DateiRolle rolle, int nr,
+                                  Ansicht ansicht) {
+        Dateiort ort = finden(Sichtregel.fuer(benutzer), id, rolle, nr);
+        return new DateiDownload(ablage.oeffnen(mandant, ort.ort(), ort.schluessel(), ort.versionId()),
+                ort.schluessel(), ansicht);
     }
 
     /** Wie oben für eine beliebige Sicht, z. B. die der Webseiten-Schnittstelle (Spec 03, Aufgabe 11.2). */

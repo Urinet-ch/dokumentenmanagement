@@ -74,11 +74,46 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     public Optional<Instant> grenzFrage(String benutzer, Instant seit, int grenze) {
         String s = schema();
-        return abfragen("select n.zeit from " + s + ".chat_nachricht n join " + s + ".chat_gespraech g "
-                        + "on g.id = n.gespraech_id where g.benutzer = ? and n.rolle = 'BENUTZER' and n.zeit > ? "
-                        + "order by n.zeit desc offset ? limit 1",
-                z -> z.getTimestamp(1).toInstant(), benutzer, Timestamp.from(seit), grenze - 1)
+        return abfragen("select zeit from (select n.zeit from " + s + ".chat_nachricht n join " + s
+                        + ".chat_gespraech g on g.id = n.gespraech_id "
+                        + "where g.benutzer = ? and n.rolle = 'BENUTZER' and n.zeit > ? union all "
+                        + "select zeit from " + s + ".chat_frage_limit where benutzer = ? and zeit > ?) fragen "
+                        + "order by zeit desc offset ? limit 1",
+                z -> z.getTimestamp(1).toInstant(), benutzer, Timestamp.from(seit), benutzer,
+                Timestamp.from(seit), grenze - 1)
                 .stream().findFirst();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void frageRegistrieren(UUID lauf, UUID gespraech, String benutzer, Instant zeit) {
+        String s = schema();
+        aendern("delete from " + s + ".chat_frage_limit where zeit <= ?",
+                Timestamp.from(zeit.minus(Duration.ofHours(1))));
+        aendern("insert into " + s + ".chat_frage_limit (lauf_id, benutzer, zeit) values (?, ?, ?)",
+                lauf, benutzer, Timestamp.from(zeit));
+        geaendert(s, gespraech, zeit);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void steuerwerkzeugVormerken(UUID gespraech) {
+        if (aendern("update " + schema() + ".chat_gespraech set verlauf_vollstaendig = false where id = ?",
+                gespraech) != 1) {
+            throw new IllegalStateException("Gespräch nicht vorhanden");
+        }
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
+                                   Instant antwortZeit) {
+        String s = schema();
+        titelSetzenWennLeer(gespraech, ch.urinet.archiv.ki.domain.chat.Gespraechstitel.aus(frage));
+        frageSpeichern(gespraech, frage, frageZeit);
+        long id = antwortEinfuegen(s, gespraech, antwort, antwortZeit);
+        aendern("delete from " + s + ".chat_frage_limit where lauf_id = ?", lauf);
+        return id;
     }
 
     @Override
@@ -94,6 +129,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     public Optional<UUID> leeresGespraechSperren(String benutzer, Chatmodus modus) {
         String s = schema();
         return abfragen("select id from " + s + ".chat_gespraech g where g.benutzer = ? and g.modus = ? "
+                        + "and g.verlauf_vollstaendig "
                         + "and not exists (select 1 from " + s + ".chat_nachricht n where n.gespraech_id = g.id) "
                         + "order by g.erstellt desc, g.id limit 1 for update of g",
                 z -> z.getObject(1, UUID.class), benutzer, modus.name()).stream().findFirst();
@@ -161,6 +197,10 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public long antwortSpeichern(UUID gespraech, ChatAntwort antwort, Instant zeit) {
         String s = schema();
+        return antwortEinfuegen(s, gespraech, antwort, zeit);
+    }
+
+    private long antwortEinfuegen(String s, UUID gespraech, ChatAntwort antwort, Instant zeit) {
         long id = abfragen("insert into " + s + ".chat_nachricht (gespraech_id, rolle, inhalt, werkzeuge, quellen, tokens_ein, "
                         + "tokens_aus, status, zeit, kontext_vollstaendig, zeit_bis_erster_text_ms, modellkennung, "
                         + "systemprompt_version) "
@@ -332,7 +372,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     /**
      * In einer Transaktion: Nachrichten vor der Grenze, danach Gespräche ohne Nachrichten, deren letzte Änderung vor der
      * Grenze liegt. Die Bedingung auf {@code geaendert} schützt ein Gespräch, in das gerade eine neue Frage kommt
-     * ({@link #gespraechSperren} sperrt die Zeile, {@link #frageSpeichern} setzt {@code geaendert}).
+     * ({@link #gespraechSperren} sperrt die Zeile, {@link #frageRegistrieren} setzt {@code geaendert}).
      */
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -344,6 +384,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
         int nachrichten = aendern("delete from " + s + ".chat_nachricht where zeit < ?", Timestamp.from(grenze));
         int gespraeche = aendern("delete from " + s + ".chat_gespraech g where g.geaendert < ? and not exists "
                 + "(select 1 from " + s + ".chat_nachricht n where n.gespraech_id = g.id)", Timestamp.from(grenze));
+        aendern("delete from " + s + ".chat_frage_limit where zeit < ?", Timestamp.from(grenze));
         return new Aufgeraeumt(nachrichten, gespraeche);
     }
 

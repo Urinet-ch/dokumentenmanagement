@@ -35,6 +35,16 @@ public interface ChatSpeicher {
      */
     Optional<Instant> grenzFrage(String benutzer, Instant seit, int grenze);
 
+    /** Zählt eine angenommene Frage ohne deren Inhalt zu speichern. */
+    void frageRegistrieren(UUID lauf, UUID gespraech, String benutzer, Instant zeit);
+
+    /** Sperrt Analyse-Vorschläge für das gesamte Gespräch vor der Ausführung eines Steuerwerkzeugs. */
+    void steuerwerkzeugVormerken(UUID gespraech);
+
+    /** Speichert einen nicht steuerlichen Durchgang atomar und ersetzt dessen Rate-Limit-Eintrag. */
+    long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
+                            Instant antwortZeit);
+
     void gespraechAnlegen(UUID id, String benutzer, String titel, Chatmodus modus, Instant zeit);
 
     /** Gespräch im Modus {@link Chatmodus#ARCHIV}. */

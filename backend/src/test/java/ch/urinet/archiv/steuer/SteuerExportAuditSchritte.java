@@ -15,10 +15,12 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
+import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Instant;
@@ -43,6 +45,8 @@ public class SteuerExportAuditSchritte {
     private LogMitschnitt logs;
     private int jahr;
     private Instant start;
+    private Response exportAntwort;
+    private byte[] exportInhalt;
 
     @Angenommen("ein synthetischer Steuerexport für den angemeldeten Inhaber ist vorbereitet")
     public void vorbereiten() throws Exception {
@@ -64,7 +68,7 @@ public class SteuerExportAuditSchritte {
         }, SteuerkategorienAbfrage.class);
         QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
             @Override
-            public List<Zeile> laden(int steuerjahr) {
+            public List<Zeile> laden(int steuerjahr, String kategorie, int offset, int limit) {
                 return List.of(new Zeile(UUID.randomUUID(), UUID.randomUUID(), 1,
                         LocalDate.of(2026, 1, 1), PARTNER, "CODE", "Test", new BigDecimal(BETRAG), "CHF",
                         new BigDecimal(BETRAG), new BigDecimal(BETRAG), true, "Teilposition"));
@@ -76,8 +80,24 @@ public class SteuerExportAuditSchritte {
     @Wenn("der Inhaber den Steuerexport als CSV herunterlädt")
     public void herunterladen() {
         start = Instant.now();
-        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                .get("/api/v1/steuerjahre/" + jahr + "/export/csv").then().statusCode(200);
+        exportAntwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/csv");
+        exportInhalt = exportAntwort.then().statusCode(200).extract().asByteArray();
+    }
+
+    @Dann("enthält der Download nur den Tabelleninhalt und keinen gespeicherten Exportlink")
+    public void direkterDownload() {
+        assertThat(exportAntwort.getHeader("Location")).isNull();
+        assertThat(exportAntwort.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(new String(exportInhalt, StandardCharsets.UTF_8)).contains(PARTNER, BETRAG)
+                .doesNotContain("exportId", "http://", "https://");
+    }
+
+    @Dann("der Dateiname enthält weder Partner- noch Personendaten")
+    public void dateinameOhnePersonendaten() {
+        assertThat(exportAntwort.getHeader("Content-Disposition"))
+                .isEqualTo("attachment; filename=\"steuerunterlagen-" + jahr + ".csv\"")
+                .doesNotContain(PARTNER, "inhaber");
     }
 
     @Dann("hält das Zugriffsprotokoll Benutzer, Zeitpunkt, Jahr und Ergebnis ohne Beleginhalt fest")
@@ -108,7 +128,7 @@ public class SteuerExportAuditSchritte {
         assertThat(logs.volltext()).doesNotContain(PARTNER, BETRAG);
     }
 
-    @After("@spec-11 and @req-5.4")
+    @After("@steuer-export")
     public void aufraeumen() {
         if (logs != null) {
             logs.close();

@@ -5,6 +5,8 @@ import ch.urinet.archiv.SzenarienShards;
 import ch.urinet.archiv.SzenarienTest;
 import ch.urinet.archiv.GoogleAnmeldungSzenarienTest;
 import ch.urinet.archiv.integration.WebseitenDateiMessfallTest;
+import ch.urinet.archiv.steuer.SteuerChatSzenarienTest;
+import ch.urinet.archiv.steuer.SteuerMarkierungenSzenarienTest;
 import io.cucumber.gherkin.GherkinParser;
 import io.cucumber.messages.types.Envelope;
 import io.cucumber.messages.types.Pickle;
@@ -80,6 +82,30 @@ class SzenarienShardTest {
     }
 
     @Test
+    void steuerChatLaeuftNurImEigenenRunner() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        Expression chatRunner = TagExpressionParser.parse(
+                SteuerChatSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        Expression markierungenRunner = TagExpressionParser.parse(
+                SteuerMarkierungenSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        List<List<String>> steuerChat = szenarien.stream().filter(tags -> tags.contains("@steuer-chat")).toList();
+
+        assertThat(steuerChat).isNotEmpty().allMatch(chatRunner::evaluate).noneMatch(markierungenRunner::evaluate);
+    }
+
+    @Test
+    void jahresfreigabeUebersichtLaeuftImMarkierungenRunner() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        Expression markierungenRunner = TagExpressionParser.parse(
+                SteuerMarkierungenSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        List<List<String>> jahresfreigabe = szenarien.stream()
+                .filter(tags -> tags.contains("@spec-11") && tags.contains("@steuer-uebersicht")
+                        && tags.contains("@req-8.3")).toList();
+
+        assertThat(jahresfreigabe).hasSizeGreaterThanOrEqualTo(2).allMatch(markierungenRunner::evaluate);
+    }
+
+    @Test
     void gegenprobe() {
         List<List<String>> szenarien = List.of(
                 List.of("@spec-01", "@req-1.1"),            // Shard 1
@@ -93,14 +119,15 @@ class SzenarienShardTest {
                 List.of("@spec-04", "@wissen-sichtbarkeit"), // eigene Klasse
                 List.of("@spec-03", "@wordpress"),           // eigener Runner
                 List.of("@spec-03", "@webseiten-datei-messfall"), // eigener Runner
-                List.of("@spec-01", "@google-oidc")); // eigener Runner
+                List.of("@spec-01", "@google-oidc"),          // eigener Runner
+                List.of("@spec-11", "@req-8.3"));            // Jahresfreigabe in Shard 2
 
         assertThat(fehler(szenarien)).isEmpty();
-        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(3);
+        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(4);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate)).hasSize(1);
         // ein Szenario in beiden oder keinem Shard wird gemeldet: Ausdruck von Shard 1 ohne Komplement
         assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1,
-                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(3);
+                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(4);
     }
 
     static List<String> fehler(List<List<String>> szenarien) {

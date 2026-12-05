@@ -48,6 +48,13 @@ public final class Quellen {
                         treffer++;
                     }
                 }
+            } else if ("steuer_uebersicht".equals(ergebnis.name())) {
+                for (ChatEreignis.QuellDokument d : ergebnis.dokumente()) {
+                    if (dokumente.add(d.id())) {
+                        quellen.add(new Quelle.Dokument(d.id(), d.titel(), d.seite()));
+                    }
+                }
+                ergebnis.datenstand().ifPresent(s -> quellen.add(new Quelle.Stand(ergebnis.name(), s)));
             } else if (ZAHLENWERKZEUGE.contains(ergebnis.name())) {
                 ergebnis.datenstand().ifPresent(s -> quellen.add(new Quelle.Stand(ergebnis.name(), s)));
             } else if ("wissen_seite_zeigen".equals(ergebnis.name())) {

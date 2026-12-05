@@ -19,6 +19,7 @@ import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
 import ch.urinet.archiv.ablage.domain.Sperrfrist;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.ablage.domain.StapelSchluessel;
@@ -474,6 +475,33 @@ public class AblageStub implements AblagePort {
 
     @Override
     public synchronized Kopie kopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
+        return kopieSchreiben(mandant, schluessel, versionId, ziel);
+    }
+
+    @Override
+    public synchronized long dateigroesse(MandantCode mandant, String schluessel, String versionId) {
+        return liste(mandant, schluessel).stream().filter(v -> v.versionId().equals(versionId))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Version fehlt: " + schluessel))
+                .groesse();
+    }
+
+    @Override
+    public synchronized AbgelegteDatei steuerMappeAblegen(MandantCode mandant, UUID id, Path datei) {
+        String schluessel = SteuerMappeDatei.schluessel(id);
+        try {
+            Version version = speichern(mandant, schluessel, Files.readAllBytes(datei), null);
+            return datei(schluessel, version);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public synchronized Kopie steuerMappeKopieren(MandantCode mandant, String schluessel, String versionId,
+                                                  OutputStream ziel) {
+        if (!SteuerMappeDatei.erlaubt(schluessel)) {
+            throw new IllegalArgumentException("Nur Versionen unter steuer-mappen/: " + schluessel);
+        }
         return kopieSchreiben(mandant, schluessel, versionId, ziel);
     }
 

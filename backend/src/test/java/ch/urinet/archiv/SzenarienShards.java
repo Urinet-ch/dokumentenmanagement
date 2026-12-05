@@ -10,8 +10,9 @@ package ch.urinet.archiv;
 public final class SzenarienShards {
 
     /**
-     * Was nie in den Backend-Szenarien läuft: Browser-Szenarien, Sicherung (eigener Lauf), Mandantenbericht und
-     * Sichtbarkeit der Wissensbasis und Google-Broker-Anmeldungen (je eigene Klasse), WordPress (eigener Runner).
+     * Was nie in den Backend-Szenarien läuft: Browser-Szenarien, Sicherung (eigener Lauf), Mandantenbericht,
+     * Sichtbarkeit der Wissensbasis und Google-Broker-Anmeldungen (je eigene Klasse), WordPress (eigener Runner)
+     * sowie Szenarien, die bis zur Umsetzung ihrer Abhängigkeit ausdrücklich offen bleiben.
      */
     public static final String AUSGENOMMEN =
             "not @browser and not @sicherung and not @mandant-bericht and not @wissen-sichtbarkeit"

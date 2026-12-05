@@ -11,7 +11,7 @@ export type Ansicht = 'vorschau' | 'download';
 export abstract class DokumentPort {
   abstract lesen(id: string): Observable<Dokument>;
   abstract dokumentarten(): Observable<Dokumentart[]>;
-  /** Vorsignierte Adresse (höchstens 5 Minuten gültig); jeder Abruf wird als HERUNTERLADEN protokolliert. */
+  /** Downloadadresse; Treuhänder erhalten die Datei als geschützten API-Stream, andere Rollen eine URL. */
   abstract adresse(id: string, variante: Variante, ansicht: Ansicht): Observable<DownloadAdresse>;
   /** Authentifizierter Dateiabruf für Adressen, deren Sichtbarkeit bei jedem Zugriff neu geprüft werden muss. */
   abstract datei(id: string, variante: Variante, ansicht: Ansicht): Observable<Blob>;

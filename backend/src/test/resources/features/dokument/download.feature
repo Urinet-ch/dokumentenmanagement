@@ -28,7 +28,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Und das Zugriffsprotokoll von «urinet» enthält HERUNTERLADEN von «mitarbeiter-urinet» für «D_NORMAL»
 
   @req-14.6
-  Szenario: Original und Arbeitsfassung lassen sich ebenfalls herunterladen
+  Szenario: Original und Arbeitsfassung lassen sich auch im Firmenmandanten herunterladen
     Wenn «inhaber-urinet» die Datei von «D_NORMAL» mit «variante=original&nr=1» öffnet
     Dann leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird
     Und die Adresse liefert «Original D_NORMAL»
@@ -49,7 +49,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Und das Zugriffsprotokoll von «urinet» enthält 2 HERUNTERLADEN von «mitarbeiter-urinet» für «D_NORMAL»
 
   @req-14.6
-  Szenario: Mit «Accept: application/json» kommt dieselbe Adresse als JSON statt als Umleitung (PWA, Aufgabe 4.6)
+  Szenario: Treuhänder im Firmenmandanten erhalten die Download-Adresse als JSON
     Wenn «treuhaender-urinet» die Download-Adresse von «D_NORMAL» als JSON anfragt
     Dann liefert das Archiv die höchstens 5 Minuten gültige Adresse als JSON, die nicht zwischengespeichert wird
     Und die Adresse liefert «PDF/A D_NORMAL»
@@ -103,7 +103,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Dann antwortet der Download so:
       | benutzer                 | dokument    | anfrage                   | status | fehlercode        | grund                          |
       | inhaber-urinet           | D_INTERN    |                           | 302    |                   | A3                             |
-      | treuhaender-urinet       | D_INTERN    |                           | 302    |                   | A3                             |
+      | treuhaender-urinet       | D_INTERN    |                           | 302    |                   | A3, Firmenmandant               |
       | mitarbeiter-urinet       | D_INTERN    |                           | 404    | NICHT_GEFUNDEN    | INTERN nicht für mitarbeiter   |
       | inhaber-urinet           | V_NORMAL    |                           | 404    | NICHT_GEFUNDEN    | fremder Mandant                |
       | geschaeftsstelle-vhf-gsk | V_NORMAL    |                           | 302    |                   | eigener Mandant                |

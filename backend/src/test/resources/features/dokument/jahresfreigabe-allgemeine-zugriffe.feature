@@ -1,0 +1,76 @@
+# language: de
+@spec-01
+Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatmandanten
+
+  @req-2.32
+  Szenario: Jede allgemeine Zugriffssicht verlangt eine aktive Jahresfreigabe
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Angenommen eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | nein     |
+      | liste          | 2025 | synthetischer-treuhaender   | nein     |
+      | suche_zaehler  | 2025 | synthetischer-treuhaender   | nein     |
+      | wissensseite   | 2025 | synthetischer-treuhaender   | nein     |
+      | wissensquelle  | 2025 | synthetischer-treuhaender   | nein     |
+      | datei          | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
+      | direkt         | 2026 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2026 | synthetischer-treuhaender   | nein     |
+      | register       | 2026 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
+    Wenn der Inhaber das Jahr 2025 freigibt
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | ja       |
+      | liste          | 2025 | synthetischer-treuhaender   | ja       |
+      | suche_zaehler  | 2025 | synthetischer-treuhaender   | ja       |
+      | wissensseite   | 2025 | synthetischer-treuhaender   | ja       |
+      | wissensquelle  | 2025 | synthetischer-treuhaender   | ja       |
+      | datei          | 2025 | synthetischer-treuhaender   | ja       |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | ja       |
+      | register       | 2025 | synthetischer-treuhaender   | ja       |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | ja       |
+      | direkt         | 2026 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2026 | synthetischer-treuhaender   | nein     |
+      | register       | 2026 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
+    Wenn das erste Dokument zusätzlich für das Jahr 2026 bestätigt markiert wird
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
+    Wenn der Inhaber das Jahr 2026 freigibt
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | ja       |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | ja       |
+      | register       | 2025 | synthetischer-treuhaender   | ja       |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | ja       |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
+    Wenn der Inhaber das Jahr 2025 widerruft
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | direkt         | 2026 | synthetischer-treuhaender   | ja       |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
+    Wenn der Inhaber das Jahr 2026 widerruft
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff        | jahr | benutzer                    | sichtbar |
+      | direkt         | 2025 | synthetischer-treuhaender   | nein     |
+      | liste          | 2025 | synthetischer-treuhaender   | nein     |
+      | suche_zaehler  | 2025 | synthetischer-treuhaender   | nein     |
+      | wissensseite   | 2025 | synthetischer-treuhaender   | nein     |
+      | wissensquelle  | 2025 | synthetischer-treuhaender   | nein     |
+      | datei          | 2025 | synthetischer-treuhaender   | nein     |
+      | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
+      | register       | 2025 | synthetischer-treuhaender   | nein     |
+      | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente

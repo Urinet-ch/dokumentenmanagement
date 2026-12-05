@@ -21,7 +21,8 @@ Given('die Steuerübersicht enthält zwei synthetische Werte', async function ()
       && url.pathname !== `${pfad}verfuegbar`, async (route) => {
     const anfrage = route.request();
     if (anfrage.method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(werte) });
+      return route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ zeilen: werte, summen: [werte[0]], seite: 0, weitere: false }) });
     }
     if (anfrage.method() === 'PATCH' && new URL(anfrage.url()).pathname.endsWith('/mehrfach')) {
       this.steuerAenderungen.push(anfrage.postDataJSON());
@@ -30,6 +31,33 @@ Given('die Steuerübersicht enthält zwei synthetische Werte', async function ()
     }
     return route.fallback();
   });
+});
+
+Given('eine fertige synthetische Steuermappe ist verfügbar', async function () {
+  const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
+  this.mappeAnfragen = [];
+  await this.seite.route(url => url.origin === origin && (url.pathname === `/api/v1/steuer-mappen/${id}`
+      || url.pathname === `/api/v1/steuerjahre/2025/mappen/${id}/download`), async route => {
+    this.mappeAnfragen.push({ pfad: new URL(route.request().url()).pathname,
+      authentifiziert: !!route.request().headers().authorization });
+    if (new URL(route.request().url()).pathname.endsWith('/download')) {
+      return route.fulfill({ status: 200, contentType: 'application/pdf', body: '%PDF-1.7\n' });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id, steuerjahr: 2025, status: 'FERTIG', fortschrittDokumente: 1, anzahlDokumente: 1,
+    }) });
+  });
+});
+
+Then('zeigt der Mappenlink Status und authentifizierten Download', async function () {
+  await this.seite.getByText('Steuermappe 2025: FERTIG', { exact: true }).waitFor();
+  const [download] = await Promise.all([
+    this.seite.waitForEvent('download'),
+    this.seite.getByRole('button', { name: 'Mappe herunterladen', exact: true }).click(),
+  ]);
+  assert.match(download.suggestedFilename(), /^steuer-mappe-2025-.*\.pdf$/);
+  assert.equal(this.mappeAnfragen.length, 2);
+  assert.ok(this.mappeAnfragen.every(anfrage => anfrage.authentifiziert));
 });
 
 Then('zeigt die Steuerübersicht beide Werte, Summen und Quellen', async function () {

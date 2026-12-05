@@ -64,7 +64,18 @@ final class AgentWerkzeug implements ToolExecutor {
             lauf.melden(WerkzeugErgebnisse.abbilden(json, name, anfrage.arguments(), GRENZE, Instant::now));
             return GRENZE;
         }
-        lauf.melden(new ChatEreignis.WerkzeugStart(name));
+        boolean gemeldet;
+        try {
+            gemeldet = lauf.melden(new ChatEreignis.WerkzeugStart(name));
+        } catch (RuntimeException e) {
+            lauf.ausfall(e.getClass().getSimpleName());
+            EntkoppeltesModell.naechstenAufrufVerhindern();
+            throw e;
+        }
+        if (!gemeldet) {
+            EntkoppeltesModell.naechstenAufrufVerhindern();
+            throw new Abgebrochen();
+        }
         String roh;
         try {
             roh = echt.execute(anfrage, memoryId);
@@ -82,6 +93,7 @@ final class AgentWerkzeug implements ToolExecutor {
         lauf.melden(ergebnis);
         return DokumentTexte.kennzeichnen(json, roh,
                 "wissen_index".equals(name) || "wissen_seite_zeigen".equals(name)
+                        || "steuer_uebersicht".equals(name)
                         || "wissen_index_oeffentlich".equals(name) || "wissen_seite_zeigen_oeffentlich".equals(name));
     }
 }

@@ -1951,6 +1951,7 @@ components:
       - NUR_EIGENE
       - NUR_LESEND
       - NUR_SELBST_ERFASSTE
+      - NUR_MIT_JAHRESFREIGABE
     Ergebnis1:
       type: object
       properties:
@@ -3775,6 +3776,22 @@ components:
           type: string
         frage:
           type: string
+    SeiteDto:
+      type: object
+      properties:
+        zeilen:
+          type: array
+          items:
+            $ref: "#/components/schemas/ZeileDto"
+        summen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummeDto"
+        seite:
+          type: integer
+          format: int32
+        weitere:
+          type: boolean
     Stand:
       type: object
       properties:
@@ -4172,6 +4189,19 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Fundstelle"
           - type: "null"
+    SummeDto:
+      type: object
+      properties:
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        waehrung:
+          type: string
+        kategorieSumme:
+          type: string
+        jahresSumme:
+          type: string
     TrennblattAnfrage:
       type: object
       required:
@@ -5709,13 +5739,14 @@ paths:
         \ in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein\
         \ «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen:\
         \ {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig»\
-        \ {gespraechId, nachrichtId, tokens: {ein, aus}}; «fehler» {meldung, gespraechId}\
-        \ beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG,\
-        \ 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN\
-        \ mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr\
-        \ als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After\
-        \ höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream\
-        \ nicht."
+        \ {gespraechId, nachrichtId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug\
+        \ fehlt die nachrichtId, da der Durchgang nicht gespeichert wird. «fehler»\
+        \ {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream:\
+        \ 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gesprä\
+        ch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem\
+        \ Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon\
+        \ eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte\
+        \ Client liest den Stream nicht."
       tags:
       - Chat
       requestBody:
@@ -6854,15 +6885,16 @@ paths:
   /api/v1/dokumente/{id}/datei:
     get:
       summary: Datei eines Dokuments herunterladen
-      description: "Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte\
-        \ Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrü\
-        cklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen\
-        \ als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard,\
-        \ ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download\
-        \ (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder\
-        \ vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur\
-        \ für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende\
-        \ Dateien → 404 NICHT_GEFUNDEN."
+      description: "Treuhänder im Privatmandanten erhalten die gespeicherte Version\
+        \ nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link\
+        \ wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere\
+        \ Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req\
+        \ 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA),\
+        \ kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr),\
+        \ original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard,\
+        \ Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline\
+        \ mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder,\
+        \ sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN."
       tags:
       - Dokumente
       parameters:
@@ -6898,11 +6930,12 @@ paths:
         in: query
       responses:
         "200":
-          description: "Vorsignierte URL als JSON (nur mit Accept: application/json)"
+          description: Geschützter Stream oder URL als JSON
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DownloadAdresse"
+            application/octet-stream: {}
         "302":
           description: Weiterleitung auf die vorsignierte URL
           headers:
@@ -9735,6 +9768,32 @@ paths:
         - inhaber
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuer-mappen/{id}:
+    get:
+      summary: PDF-Steuermappe anhand ihrer ID abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "404":
+          description: Mappe nicht gefunden oder nicht sichtbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/steuer/jahresfreigaben:
     post:
       tags:
@@ -9758,9 +9817,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen:
     post:
       tags:
@@ -9790,9 +9846,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
-        - geschaeftsstelle
   /api/v1/steuer/uebersicht/verfuegbar:
     get:
       summary: Verfügbarkeit der Steuerfunktion im eigenen Mandanten
@@ -9824,6 +9877,13 @@ paths:
         schema:
           type: integer
           format: int32
+      - description: Seitennummer ab 0
+        name: seite
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
       - name: X-Real-Ip
         in: header
         schema:
@@ -9834,9 +9894,9 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ZeileDto"
+                $ref: "#/components/schemas/SeiteDto"
+        "400":
+          description: Steuerjahr oder Seitennummer ungültig
         "401":
           description: Anmeldung erforderlich
         "403":
@@ -9903,6 +9963,11 @@ paths:
         in: query
         schema:
           type: string
+      - description: Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
+        name: X-Real-Ip
+        in: header
+        schema:
+          type: string
       responses:
         "200":
           description: Direkter CSV-Download
@@ -9910,6 +9975,8 @@ paths:
             text/csv: {}
         "403":
           description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
         "401":
           description: Not Authorized
       security:
@@ -9934,6 +10001,11 @@ paths:
         in: query
         schema:
           type: string
+      - description: Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
+        name: X-Real-Ip
+        in: header
+        schema:
+          type: string
       responses:
         "200":
           description: Direkter XLSX-Download
@@ -9941,6 +10013,8 @@ paths:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
         "403":
           description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
         "401":
           description: Not Authorized
       security:
@@ -9949,6 +10023,91 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuerjahre/{jahr}/mappen:
+    post:
+      summary: PDF-Steuermappe anfordern
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "202":
+          description: Asynchroner Mappe-Auftrag eingereiht
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/mappen/{id}:
+    get:
+      summary: Status der PDF-Steuermappe abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "404":
+          description: Mappe nicht gefunden oder nicht sichtbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/mappen/{id}/download:
+    get:
+      summary: PDF-Steuermappe herunterladen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: "PDF-Datei, nicht zwischenspeichern"
+          content:
+            application/pdf: {}
+        "404":
+          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

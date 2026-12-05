@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "einstellungen": {
+    "geschaeftsjahrEnde": "12-31",
+    "kennungen": { "uid": null, "ibans": [] }
+  },
+  "kiTexte": {
+    "rolle": "",
+    "feldregeln": "",
+    "kiFreigegeben": false
+  },
+  "klassifikationen": [],
+  "arten": [
+    {
+      "code": "STEUERTEST",
+      "name": "Synthetischer Steuer-Testbeleg",
+      "gruppen": ["frei"],
+      "pflichtfelder": ["titel"],
+      "vertraulichkeit": "NORMAL",
+      "aufbewahrung": { "jahre": 10, "ab": "GESCHAEFTSJAHR" },
+      "gesetzlichePflicht": false,
+      "aktiv": true,
+      "selbstAusgestellt": false,
+      "kiVorschlag": false,
+      "kiFelder": [],
+      "zusatzSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "beschreibung": "Ausschliesslich synthetische Testdaten."
+    }
+  ],
+  "regeln": []
+}

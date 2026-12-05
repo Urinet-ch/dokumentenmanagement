@@ -56,13 +56,15 @@ const RESERVE_MS = 15_000;
 const AENDERBAR = new Set(['EINGANGSKORB', 'FEHLER', 'ARCHIVIERT']);
 const BREIT = '(min-width: 960px)';
 
-/** Nur http(s) darf als vorsignierter Link verwendet werden; so werden etwa javascript:-Adressen ausgeschlossen. */
-export function sichereAdresse(url: string | null | undefined, proxy = false): string | null {
+/** Externe Links müssen http(s) sein; Blob-Adressen müssen aus dem eigenen Browser-Ursprung stammen. */
+export function sichereAdresse(url: string | null | undefined): string | null {
   try {
     const adresse = new URL(url ?? '');
-    return adresse.protocol === 'https:' || adresse.protocol === 'http:' || (proxy && adresse.protocol === 'blob:')
+    return adresse.protocol === 'https:' || adresse.protocol === 'http:'
       ? adresse.href
-      : null;
+      : adresse.protocol === 'blob:' && typeof location !== 'undefined' && adresse.origin === location.origin
+        ? adresse.href
+        : null;
   } catch {
     return null;
   }
@@ -123,7 +125,7 @@ export class DokumentAnsicht {
   protected readonly dokument = signal<Dokument | null>(null);
   protected readonly vorschau = signal<Vorschau>('laedt');
   private readonly pdfa = signal<DownloadAdresse | null>(null);
-  protected readonly pdfaUrl = computed(() => this.adresseMitSeite(this.pdfa()?.url, this.pdfa()?.proxy));
+  protected readonly pdfaUrl = computed(() => this.adresseMitSeite(this.pdfa()?.url));
   protected readonly dateiFehler = signal(false);
   /**
    * Zuletzt per Klick geholte Adresse: `window.open` läuft erst nach der Antwort und damit ausserhalb der Klick-Geste;
@@ -132,10 +134,11 @@ export class DokumentAnsicht {
   private readonly pdfaLaedt = signal(false);
   protected readonly pdfaHinweis = signal(false);
   private readonly geholt = signal<{ adresse: DownloadAdresse; variante: Variante } | null>(null);
-  protected readonly geholtUrl = computed(() =>
-    sichereAdresse(this.geholt()?.adresse.url, this.geholt()?.adresse.proxy),
-  );
-  private readonly dateiUrls = new Set<string>();
+  protected readonly geholtUrl = computed(() => sichereAdresse(this.geholt()?.adresse.url));
+  protected readonly geholterDateiname = computed(() => {
+    const geholt = this.geholt();
+    return geholt?.adresse.url.startsWith('blob:') ? this.downloadDateiname(geholt.variante) : null;
+  });
 
   protected readonly arten = signal<readonly Dokumentart[]>([]);
   protected readonly artName = computed(() => {
@@ -312,6 +315,7 @@ export class DokumentAnsicht {
   );
 
   private abos = new Subscription();
+  private readonly blobAdressen = new Set<string>();
 
   constructor() {
     const arten = this.port.dokumentarten().subscribe({
@@ -327,7 +331,8 @@ export class DokumentAnsicht {
       this.bildAbo.unsubscribe();
       medien?.removeEventListener?.('change', wechsel);
       this.bildFreigeben();
-      this.dateiUrls.forEach((url) => URL.revokeObjectURL(url));
+      this.blobAdressen.forEach((url) => URL.revokeObjectURL(url));
+      this.blobAdressen.clear();
     });
     effect(() => {
       const id = this.id();
@@ -541,8 +546,9 @@ export class DokumentAnsicht {
         .pipe(switchMap((adresse) => this.adresseDatei(id, 'pdfa', 'vorschau', adresse)))
         .subscribe({
         next: (adresse) => {
+          this.blobAdresseMerken(adresse.url);
           this.pdfa.set(adresse);
-          this.vorschau.set(sichereAdresse(adresse.url, adresse.proxy) ? 'ok' : 'fehler');
+          this.vorschau.set(sichereAdresse(adresse.url) ? 'ok' : 'fehler');
         },
         error: (fehler: unknown) => this.vorschau.set(status(fehler) === 404 ? 'fehlt' : 'fehler'),
         }),
@@ -597,7 +603,8 @@ export class DokumentAnsicht {
         .subscribe({
         next: (adresse) => {
           this.pdfaLaedt.set(false);
-          const url = this.adresseMitSeite(adresse.url, adresse.proxy);
+          this.blobAdresseMerken(adresse.url);
+          const url = this.adresseMitSeite(adresse.url);
           if (!url) {
             fenster.close();
             this.dateiFehler.set(true);
@@ -624,21 +631,39 @@ export class DokumentAnsicht {
         .pipe(switchMap((adresse) => this.adresseDatei(this.id(), variante, 'download', adresse)))
         .subscribe({
         next: (adresse) => {
-          const url = sichereAdresse(adresse.url, adresse.proxy);
+          const url = sichereAdresse(adresse.url);
           if (!url) {
             this.dateiFehler.set(true);
             return;
           }
+          this.blobAdresseMerken(url);
           this.geholt.set({ adresse, variante });
-          window.open(url, '_blank', 'noopener,noreferrer');
+          if (url.startsWith('blob:')) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = this.downloadDateiname(variante);
+            link.click();
+          } else {
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
         },
         error: () => this.dateiFehler.set(true),
         }),
     );
   }
 
-  private adresseMitSeite(adresse: string | null | undefined, proxy = false): string | null {
-    const sicher = sichereAdresse(adresse, proxy);
+  protected downloadDateiname(variante: Variante): string {
+    return `${this.id()}-${variante}`;
+  }
+
+  private blobAdresseMerken(url: string): void {
+    if (url.startsWith('blob:')) {
+      this.blobAdressen.add(url);
+    }
+  }
+
+  private adresseMitSeite(adresse: string | null | undefined): string | null {
+    const sicher = sichereAdresse(adresse);
     const seite = this.gewuenschteSeite();
     if (!sicher || !seite) return sicher;
     const url = new URL(sicher);
@@ -656,7 +681,7 @@ export class DokumentAnsicht {
     return this.port.datei(id, variante, ansicht).pipe(
       map((blob) => {
         const url = URL.createObjectURL(blob);
-        this.dateiUrls.add(url);
+        this.blobAdresseMerken(url);
         return { ...adresse, url, gueltigBis: new Date(Date.now() + 60 * 60_000).toISOString() };
       }),
     );

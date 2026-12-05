@@ -18,8 +18,11 @@ import jakarta.transaction.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -74,7 +77,7 @@ public class SteuerSichtpruefung {
     public boolean sichtbar(Benutzer benutzer, SteuerAktion aktion, int jahr,
                             String kategorieCode, UUID dokumentId) {
         berechtigungPruefen(benutzer, aktion, jahr);
-        return quellDokumentSichtbar(benutzer, jahr, kategorieCode, dokumentId);
+        return quellDokumentSichtbar(benutzer, kategorieCode, dokumentId);
     }
 
     /** Einzelne Markierungen dürfen bei fehlender Jahresfreigabe nicht von einem 403 auf ihre Existenz schliessen lassen. */
@@ -83,18 +86,16 @@ public class SteuerSichtpruefung {
                                            String kategorieCode, UUID dokumentId) {
         parameterPruefen(benutzer, aktion, jahr);
         return steuerrechtErteilt(benutzer, aktion, jahr)
-                && quellDokumentSichtbar(benutzer, jahr, kategorieCode, dokumentId);
+                && quellDokumentSichtbar(benutzer, kategorieCode, dokumentId);
     }
 
-    private boolean quellDokumentSichtbar(Benutzer benutzer, int jahr, String kategorieCode, UUID dokumentId) {
+    private boolean quellDokumentSichtbar(Benutzer benutzer, String kategorieCode, UUID dokumentId) {
         if (kategorieCode == null || kategorieCode.isBlank() || dokumentId == null) {
             return false;
         }
         Sichtregel regel = sichtregeln.apply(benutzer);
         Dokument dokument = dokumente.finden(dokumentId, regel).orElse(null);
-        if (dokument == null || !dokument.bestaetigtesDokument()
-                || regel.jahresfreigabeErforderlich()
-                && (dokument.datum() == null || dokument.datum().getYear() != jahr)) {
+        if (dokument == null || !dokument.bestaetigtesDokument()) {
             return false;
         }
         Vertraulichkeit mindestVertraulichkeit = kategorien.get().mindestVertraulichkeit(kategorieCode)
@@ -133,8 +134,25 @@ public class SteuerSichtpruefung {
     public void vollstaendigSichtbar(Benutzer benutzer, SteuerAktion aktion, int jahr,
                                     Collection<Kandidat> kandidaten) {
         berechtigungPruefen(benutzer, aktion, jahr);
-        if (kandidaten.stream().filter(k -> k.jahr() == jahr)
-                .anyMatch(k -> !sichtbar(benutzer, aktion, jahr, k.kategorieCode(), k.dokumentId()))) {
+        List<Kandidat> passend = kandidaten.stream().filter(k -> k.jahr() == jahr).toList();
+        if (passend.isEmpty()) {
+            return;
+        }
+        SteuerkategorienAbfrage kategorienAbfrage = kategorien.get();
+        Map<String, Vertraulichkeit> mindeststufen = passend.stream().map(Kandidat::kategorieCode).distinct()
+                .collect(Collectors.toMap(Function.identity(), code -> kategorienAbfrage.mindestVertraulichkeit(code)
+                        .orElseThrow(() -> new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG))));
+        Set<UUID> dokumentIds = passend.stream().map(Kandidat::dokumentId).collect(Collectors.toSet());
+        Map<UUID, Dokument> sichtbareDokumente = dokumente.finden(dokumentIds, Sichtregel.fuer(benutzer)).stream()
+                .filter(Dokument::bestaetigtesDokument)
+                .collect(Collectors.toMap(Dokument::id, Function.identity()));
+        boolean vollstaendig = passend.stream().allMatch(kandidat -> {
+            Dokument dokument = sichtbareDokumente.get(kandidat.dokumentId());
+            return dokument != null && Vertraulichkeit.aus(dokument.wirksameVertraulichkeit())
+                    .filter(stufe -> stufe.ordinal() >= mindeststufen.get(kandidat.kategorieCode()).ordinal())
+                    .isPresent();
+        });
+        if (!vollstaendig) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
     }

@@ -127,13 +127,16 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
-- [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
+- [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Frontend] [Infra] [QA]
   - Auftrag, Inhaltsverzeichnis, stabile Reihenfolge, archivierte PDF/A-Dateien,
     Mandantenschutz, Statusabfrage, Downloadberechtigung, 24-Stunden-Download, Benachrichtigung
     nur mit Link und Export-ID sowie die Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je
     Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe. Nach 24 Stunden Download sperren,
     keine gesonderte Sicherung der Mappe; bis 32.2 keine physische Löschung.
     Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
+  - Teilstand: Inhaber mit A32 und A34 können die Mappe in der Steuerübersicht anfordern, ihren
+    Status über den Mail-Link oder nach der Anforderung anzeigen und sie herunterladen. Treuhänder
+    bleiben bis zur Integration der Jahresfreigabe und Sichtprüfung aus 33.3 gesperrt.
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 33.2, 33.3_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
@@ -143,13 +146,17 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
-  - [offen: Erkennung des Durchgangs mit Steuerwerkzeug ohne persistierte Nachricht; siehe Spec 04, 38.1.]
+  - Erkennung ohne persistierte Nachricht: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` wird `verlauf_vollstaendig = false` dauerhaft am Gespräch gesetzt; damit bleiben auch frühere Antworten für Analysevorschläge gesperrt (Spec 04, design.md, «Umsetzung 38.1»).
+  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Nach Integration von 33.3 (#916) erhält der
+    `treuhaender` das Werkzeug nur mit aktiver Jahresfreigabe; beim Aufruf wird das konkrete Jahr geprüft.
+    Die Aufgabe bleibt bis zu den übrigen Nachweisen offen.
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 
 ## Welle 35 — Integration, Dokumentation und Gate
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
+  - Teilstand (PR #918): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle` und Export nachgewiesen; nach Integration von 33.3 laufen auch die Treuhänder-Fälle für Übersicht und Export (Req 8.3). Offen bleiben weitere Nachweise zu widerrufenen Jahresfreigaben, Req 8.5/9.3 und Mappe.
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, erteilte und widerrufene Jahresfreigaben sowie unzulässige Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_

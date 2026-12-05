@@ -6,10 +6,11 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
-import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -22,6 +23,7 @@ import java.lang.reflect.Proxy;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -34,11 +36,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SteuerSichtfilterIntegrationTest {
     private static final UUID DOKUMENT_ID = UUID.randomUUID();
     private final List<String> sql = new ArrayList<>();
+    private final List<Aktion> verweigerungen = new ArrayList<>();
     private boolean freigabe = true;
     private boolean dokumentSichtbar = true;
     private boolean dokumentBestaetigt = true;
     private Vertraulichkeit mindeststufe = Vertraulichkeit.NORMAL;
     private String dokumentstufe = "NORMAL";
+    private int batchFindenAufrufe;
+    private int kategorienAbfragen;
     private SteuerSichtpruefung sichtpruefung;
 
     @Test
@@ -90,6 +95,31 @@ class SteuerSichtfilterIntegrationTest {
                 "SYNTHETISCH", DOKUMENT_ID)).isFalse();
     }
 
+    @Test
+    void vollstaendigkeitLaedtDokumenteUndKategorienGebundelt() {
+        filter(Set.of("treuhaender"));
+        UUID zweitesDokument = UUID.randomUUID();
+
+        assertThatCode(() -> sichtpruefung.vollstaendigSichtbar(new Benutzer("synthetisch", Rolle.TREUHAENDER),
+                SteuerAktion.A32, 2025,
+                List.of(new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", DOKUMENT_ID),
+                        new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", zweitesDokument),
+                        new SteuerSichtpruefung.Kandidat(2025, "ANDERE", UUID.randomUUID()))))
+                .doesNotThrowAnyException();
+        assertThat(batchFindenAufrufe).isEqualTo(1);
+        assertThat(kategorienAbfragen).isEqualTo(2);
+    }
+
+    @Test
+    void verweigerungenWerdenMitDerJeweiligenAktionGemeldet() {
+        freigabe = false;
+        for (SteuerAktion aktion : List.of(SteuerAktion.A32, SteuerAktion.A33, SteuerAktion.A35)) {
+            assertThatThrownBy(() -> filter(Set.of("treuhaender")).pruefen(aktion, 2025))
+                    .isInstanceOf(FachFehler.class);
+        }
+        assertThat(verweigerungen).containsExactly(Aktion.A32, Aktion.A33, Aktion.A35);
+    }
+
     private SteuerSichtfilterJahresfreigabe filter(Set<String> rollen) {
         JahresfreigabeRepository freigaben = new JahresfreigabeRepository() {
             @Override
@@ -112,10 +142,18 @@ class SteuerSichtfilterIntegrationTest {
         };
         DokumentRepository dokumente = proxy(DokumentRepository.class, (methode, args) -> {
             if (!methode.equals("finden")) throw new UnsupportedOperationException(methode);
+            if (args[0] instanceof Collection<?>) {
+                batchFindenAufrufe++;
+                return dokumentSichtbar ? ((Collection<?>) args[0]).stream()
+                        .map(id -> dokument((UUID) id)).toList() : List.of();
+            }
             return dokumentSichtbar ? Optional.of(dokument()) : Optional.empty();
         });
         sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
-                new TestSteuerkategorienAbfrage(code -> Optional.of(mindeststufe)));
+                new TestSteuerkategorienAbfrage(code -> {
+                    kategorienAbfragen++;
+                    return Optional.of(mindeststufe);
+                }));
         SecurityIdentity identitaet = proxy(SecurityIdentity.class, (methode, args) -> switch (methode) {
             case "getRoles" -> rollen;
             case "getPrincipal" -> (Principal) () -> "synthetisch";
@@ -136,11 +174,18 @@ class SteuerSichtfilterIntegrationTest {
             if (!methode.equals("get")) throw new UnsupportedOperationException(methode);
             return em;
         });
-        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung, entityManager);
+        var berechtigung = new Berechtigung((benutzer, id) -> true,
+                (benutzer, rolle, aktion, id, grund) -> verweigerungen.add(aktion.orElseThrow()));
+        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung,
+                entityManager, berechtigung);
     }
 
     private Dokument dokument() {
-        return new Dokument(DOKUMENT_ID, "SYNTHETISCH", null, null, null, null, List.of(),
+        return dokument(DOKUMENT_ID);
+    }
+
+    private Dokument dokument(UUID id) {
+        return new Dokument(id, "SYNTHETISCH", null, null, null, null, List.of(),
                 dokumentstufe, null, "synthetisch", DokumentStatus.ARCHIVIERT,
                 dokumentBestaetigt ? Instant.EPOCH : null, null, null, null, false, null, 1, null,
                 false, null, null, null, null, null, null, null, null, null, null, null, null);

@@ -11,7 +11,11 @@ describe('Rechte (Req 2.2, 2.6)', () => {
   it('erlaubt nur, was die Rechtematrix erlaubt', () => {
     expect(darf('treuhaender', 'A2')).toBe(true);
     expect(darf('treuhaender', 'A1')).toBe(false);
+    expect(darf('treuhaender', 'A3')).toBe(true);
+    expect(darf('treuhaender', 'A4')).toBe(true);
     expect(darf('mitarbeiter', 'A1')).toBe(true);
+    expect(darf('mitarbeiter', 'A3')).toBe(false);
+    expect(darf('mitarbeiter', 'A4')).toBe(true);
     expect(darf('mitarbeiter', 'A12')).toBe(false);
     expect(darf('geschaeftsstelle', 'A13')).toBe(false);
     expect(darf('inhaber', 'A14')).toBe(true);
@@ -86,7 +90,7 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
-  it('beschränkt die Steuerrechte A30 bis A37 bis zum OD-5-Entscheid auf den Inhaber', () => {
+  it('zeigt ohne Jahresprüfung die Steueraktionen nur dem Inhaber', () => {
     for (const aktion of ['A30', 'A31', 'A32', 'A33', 'A34', 'A35', 'A36', 'A37'] as const) {
       expect(darf('inhaber', aktion)).toBe(true);
       expect(darf('mitarbeiter', aktion)).toBe(false);

@@ -21,6 +21,5 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
     Dann liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
 
-  # Die Jahresfreigabe ändert die bestehende Dokumentmatrix nicht. Privatmandant-Zugriff und
-  # Jahresexport werden mit den Folgeänderungen zu Spec 01/02 eingeschränkt; OD-1 prüft den
-  # eigenen Privatmandanten. Dieses Szenario belegt nur die getrennte Jahresfreigabe.
+  # Allgemeine Dokumentzugriffe im Privatmandanten werden mit der Jahresfreigabe unter Spec 01,
+  # Req 2.32 geprüft; dieses Feature belegt die REST-Verwaltung und Mandantentrennung.

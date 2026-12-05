@@ -40,7 +40,7 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
     static VertraulichkeitFilter sql(Sichtregel regel, String alias) {
         SichtregelSql.Ausdruck ausdruck = SichtregelSql.dokument(regel, alias);
         VertraulichkeitFilter sicht = new VertraulichkeitFilter(ausdruck.bedingung(), ausdruck.parameter());
-        return regel.webseite() == null ? sicht : webseite(sicht, regel.webseite(), alias);
+        return regel.webseite() != null ? webseite(sicht, regel.webseite(), alias) : sicht;
     }
 
     /**
