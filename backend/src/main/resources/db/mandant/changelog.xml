@@ -92,4 +92,5 @@
     <include file="changesets/176-steuerkategorien.xml" relativeToChangelogFile="true"/>
     <include file="changesets/177-steuermarkierung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/178-steuer-jahresfreigabe.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/181-chat-frage-limit.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

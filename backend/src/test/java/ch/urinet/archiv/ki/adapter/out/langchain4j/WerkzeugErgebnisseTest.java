@@ -146,6 +146,15 @@ class WerkzeugErgebnisseTest {
     }
 
     @Test
+    void steueruebersichtLiefertDokumenteUndDatenstand() {
+        ChatEreignis.WerkzeugErgebnis e = abbilden("steuer_uebersicht", "{\"steuerjahr\":2025}",
+                "{\"treffer\":[{\"id\":\"" + A + "\",\"titel\":\"Beleg\"}],"
+                        + "\"datenstand\":{\"zeitpunkt\":\"14.11.2026 11:15\",\"anzahl\":1}}");
+        assertThat(e.dokumente()).extracting(ChatEreignis.QuellDokument::id).containsExactly(A);
+        assertThat(e.datenstand()).hasValueSatisfying(d -> assertThat(d.belege()).isEqualTo(1));
+    }
+
+    @Test
     void ungueltigerZeitpunktNimmtDieUhrDesAufrufs() {
         ChatEreignis.WerkzeugErgebnis e = abbilden("fristen", "{}", "{\"fristen\":[],\"datenstand\":{\"zeitpunkt\":\"?\",\"anzahl\":0}}");
         assertThat(e.datenstand()).hasValueSatisfying(d -> assertThat(d.zeitpunkt()).isEqualTo(JETZT));

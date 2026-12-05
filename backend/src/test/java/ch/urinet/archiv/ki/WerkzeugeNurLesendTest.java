@@ -56,6 +56,9 @@ class WerkzeugeNurLesendTest {
             Map.entry("ch.urinet.archiv.wissen.application.WissenKonfiguration", Set.of("ingest")),
             Map.entry("ch.urinet.archiv.wissen.application.OeffentlichesWissenPort",
                     Set.of("suchen", "seite", "aktuell")),
+            Map.entry("ch.urinet.archiv.steuer.application.SteuerSichtfilter", Set.of("pruefen")),
+            Map.entry("ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage", Set.of("steuerfunktionAktiv")),
+            Map.entry("ch.urinet.archiv.steuer.application.SteuerChatAbfrage", Set.of("laden")),
             // E4: das Zugriffsprotokoll ist der einzige schreibende Port (Anzeige und Verweigerung mit Kanal Chat)
             Map.entry("ch.urinet.archiv.protokoll.application.ZugriffProtokoll", Set.of("schreiben")));
 
@@ -165,6 +168,15 @@ class WerkzeugeNurLesendTest {
 
         assertThat(nurLesendeMethoden.evaluate(klassen).getFailureReport().getDetails())
                 .anyMatch(zeile -> zeile.contains("modell"));
+    }
+
+    @Test
+    void nichtFreigegebeneSteuermethodeVerstoesst() {
+        JavaClasses klassen = new ClassFileImporter()
+                .importClasses(SchreibenderZugriffGegenprobe.SteuerKonfigurationZugriff.class);
+
+        assertThat(nurLesendeMethoden.evaluate(klassen).getFailureReport().getDetails())
+                .anyMatch(zeile -> zeile.contains("aktiveKategorie"));
     }
 
     @Test
