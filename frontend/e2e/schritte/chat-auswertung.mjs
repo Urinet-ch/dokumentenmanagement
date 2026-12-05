@@ -47,7 +47,7 @@ Then('sehe ich die Chat-Auswertung mit 3 Bewertungen', async function () {
 Then(
   'ist die Chat-Auswertung ohne horizontalen Überlauf und axe-Befund bei 375 und 1280 Pixeln in hell und dunkel',
   async function () {
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
     for (const farbschema of ['light', 'dark']) {
       for (const breite of [375, 1280]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
@@ -76,7 +76,7 @@ Then('der Exportdialog hat keinen axe-Befund', async function () {
   await this.seite.locator('mat-dialog-container').evaluate(async (dialog) => {
     await Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished));
   });
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const pruefung = await this.seite.evaluate(() => window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
   }));
