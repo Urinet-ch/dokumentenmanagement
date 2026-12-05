@@ -4,9 +4,13 @@ import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.domain.SteuerMappeGrenzen;
 import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
@@ -14,6 +18,8 @@ import ch.urinet.archiv.verarbeitung.application.AuftragHandlerVerzeichnis;
 import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.test.junit.QuarkusMock;
 import io.cucumber.datatable.DataTable;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
@@ -75,6 +81,12 @@ public class SteuerMappeSchritte {
     @Inject
     MandantProvisionierung provisionierung;
 
+    @Inject
+    SteuerMappeProtokoll mappeProtokoll;
+
+    @Inject
+    SteuerkategorienAbfrageKonfiguration kategorien;
+
     @ConfigProperty(name = "archiv.entwicklung.mailpit-port")
     Optional<Integer> mailpitPort;
 
@@ -86,6 +98,8 @@ public class SteuerMappeSchritte {
     private Long andererAuftrag;
     private Response antwort;
     private SteuerMappeGrenzen.Ueberschritten grenzfehler;
+    private SteuerMappeProtokoll originalesProtokoll;
+    private SteuerkategorienAbfrageKonfiguration originaleKategorien;
 
     @Before("@spec-11")
     public void vorbereiten() throws SQLException {
@@ -111,8 +125,27 @@ public class SteuerMappeSchritte {
         }
     }
 
-    @After("@req-6.1 or @req-6.5")
+    @Before("@spec-11 and (@req-6.1 or @req-6.5)")
+    public void steuerfunktionAktivieren() {
+        originaleKategorien = ClientProxy.unwrap(kategorien);
+        QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
+            @Override
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+        }, SteuerkategorienAbfrageKonfiguration.class);
+    }
+
+    @After("@spec-11 and (@req-6.1 or @req-6.5)")
     public void aufraeumen() throws SQLException {
+        if (originalesProtokoll != null) {
+            QuarkusMock.installMockForType(originalesProtokoll, SteuerMappeProtokoll.class);
+            originalesProtokoll = null;
+        }
+        if (originaleKategorien != null) {
+            QuarkusMock.installMockForType(originaleKategorien, SteuerkategorienAbfrageKonfiguration.class);
+            originaleKategorien = null;
+        }
         String schema = new MandantCode(MANDANT).schema();
         if (mappeId != null) {
             ausfuehren("delete from public.auftrag where typ = 'STEUER_MAPPE' and nutzlast->>'mappeId' = ?",
@@ -240,7 +273,7 @@ public class SteuerMappeSchritte {
             assertThat(text.indexOf("Kategorie A (A1)"))
                     .isLessThan(text.indexOf("Kategorie A später (A1)"));
             assertThat(text.indexOf("Kategorie A später (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
-            assertThat(text.indexOf("Kategorie A2 (A2)")).isLessThan(text.indexOf("Kategorie B (B)"));
+            assertThat(text.indexOf("Kategorie B (B)")).isLessThan(text.indexOf("Kategorie Z (Z)"));
             assertThat(text).contains("Seiten: 2- 2", "Seiten: 3- 3", "Seiten: 4- 4");
         }
         assertThat(antwort.getHeader("Content-Disposition")).contains("steuer-mappe-" + steuerjahr);
@@ -253,7 +286,9 @@ public class SteuerMappeSchritte {
     public void sortierungUndMarkierungen() throws Exception {
         try (var pdf = Loader.loadPDF(antwort.asByteArray())) {
             String text = new PDFTextStripper().getText(pdf);
-            assertThat(text).contains("Kategorie A (A1)", "Kategorie A2 (A2)", "Kategorie B (B)");
+            assertThat(text).contains("Kategorie A (A1)", "Kategorie Z (Z)", "Kategorie B (B)");
+            assertThat(text.indexOf("Kategorie A (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
+            assertThat(text.indexOf("Kategorie B (B)")).isLessThan(text.indexOf("Kategorie Z (Z)"));
         }
     }
 
@@ -311,6 +346,94 @@ public class SteuerMappeSchritte {
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
         assertThat(download.statusCode()).isEqualTo(404);
+    }
+
+    @Und("ein weiterer bestätigter Beleg wird nach der Erstellung hinzugefügt")
+    public void weitererBeleg() throws Exception {
+        UUID id = dokumentAnlegen("nachtraeglicher-beleg", "ARCHIVIERT",
+                LocalDate.of(steuerjahr, 4, 1), steuerjahr);
+        markierungAnlegen(id, "B", "Weitere synthetische Kategorie", java.math.BigDecimal.ONE,
+                "BESTAETIGT", steuerjahr);
+    }
+
+    @Wenn("der Inhaber die fertige Mappe erneut herunterlädt")
+    public void erneutHerunterladen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get(downloadPfad(mappeId, steuerjahr));
+        assertThat(antwort.statusCode()).isEqualTo(200);
+    }
+
+    @Dann("sind Auftrag und Download mit den ursprünglichen Quellen protokolliert")
+    public void protokollEnthaeltUrspruenglicheQuellen() throws SQLException {
+        String sql = """
+                select aktion, dokument_id, details->>'steuerMarkierungId', details->>'grund', benutzer, zeit
+                from m_urinet.zugriff_protokoll
+                where details->>'grund' like ?
+                order by zeit
+                """;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, "%;mappe=" + mappeId + ";%");
+            try (var zeilen = abfrage.executeQuery()) {
+                List<String> vorkommen = new ArrayList<>();
+                while (zeilen.next()) {
+                    String aktion = zeilen.getString(1);
+                    UUID dokument = zeilen.getObject(2, UUID.class);
+                    String markierung = zeilen.getString(3);
+                    String grund = zeilen.getString(4);
+                    assertThat(zeilen.getString(5)).isEqualTo(Testanmeldung.sub("inhaber-urinet"));
+                    assertThat(zeilen.getTimestamp(6)).isNotNull();
+                    if (grund.endsWith("ANGEFORDERT")) {
+                        assertThat(aktion).isEqualTo("EXPORTIEREN");
+                        assertThat(dokument).isNull();
+                        assertThat(markierung).isNull();
+                        vorkommen.add("ANGEFORDERT");
+                    } else {
+                        assertThat(dokument).isEqualTo(dokumente.get("synthetische-map-pe"));
+                        assertThat(markierung).isEqualTo(markierungen.getFirst().toString());
+                        if (grund.endsWith("QUELLEN")) {
+                            assertThat(aktion).isEqualTo("EXPORTIEREN");
+                            vorkommen.add("QUELLEN");
+                        } else {
+                            assertThat(grund).endsWith("DOWNLOAD");
+                            assertThat(aktion).isEqualTo("HERUNTERLADEN");
+                            vorkommen.add("DOWNLOAD");
+                        }
+                    }
+                }
+                assertThat(vorkommen).containsExactly("ANGEFORDERT", "QUELLEN", "DOWNLOAD", "DOWNLOAD");
+            }
+        }
+    }
+
+    @Und("das Zugriffsprotokoll ist nicht schreibbar")
+    public void protokollNichtSchreibbar() {
+        originalesProtokoll = ClientProxy.unwrap(mappeProtokoll);
+        QuarkusMock.installMockForType(new SteuerMappeProtokoll(null) {
+            @Override
+            public void schreiben(Benutzer benutzer, int jahr, UUID mappe, ProtokollAktion aktion, String vorgang,
+                                  List<SteuerMappeRepository.Quelle> quellen, Optional<IpAdresse> ip) {
+                throw new IllegalStateException("synthetischer Protokollfehler");
+            }
+        }, SteuerMappeProtokoll.class);
+    }
+
+    @Und("die Quellenliste der Mappe fehlt")
+    public void quellenlisteFehlt() throws SQLException {
+        assertThat(ausfuehren("delete from m_urinet.steuer_mappe_quelle where mappe_id = ?", mappeId))
+                .isPositive();
+    }
+
+    @Wenn("der Inhaber die fertige Mappe herunterzuladen versucht")
+    public void downloadVersuchen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get(downloadPfad(mappeId, steuerjahr));
+    }
+
+    @Dann("wird der Download ohne PDF mit {int} abgewiesen")
+    public void downloadAbgewiesen(int status) {
+        assertThat(antwort.statusCode()).isEqualTo(status);
+        assertThat(antwort.getContentType()).doesNotContain("application/pdf");
     }
 
     @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")

@@ -116,22 +116,32 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
             if (belege.isEmpty()) {
                 writer.zeile("Keine bestätigten Markierungen für dieses Steuerjahr.");
             }
-            for (SteuerMappeInhalt.Beleg beleg : belege) {
+            List<Verzeichniszeile> zeilen = belege.stream()
+                    .flatMap(beleg -> beleg.markierungen().stream().map(m -> new Verzeichniszeile(beleg, m)))
+                    .sorted(Comparator.comparing((Verzeichniszeile z) -> z.markierung().kategorieCode())
+                            .thenComparing(z -> z.beleg().datum(), Comparator.nullsLast(Comparator.naturalOrder()))
+                            .thenComparing(z -> z.beleg().dokumentId())
+                            .thenComparing(z -> z.markierung().id()))
+                    .toList();
+            for (Verzeichniszeile zeile : zeilen) {
+                SteuerMappeInhalt.Beleg beleg = zeile.beleg();
+                SteuerMappeInhalt.Markierung markierung = zeile.markierung();
                 Seitenbereich bereich = bereiche.get(beleg.dokumentId());
                 String seitenText = bereich == null ? "Seiten: 0000-0000"
                         : "Seiten: " + String.format(Locale.ROOT, "%4d-%4d", bereich.von(), bereich.bis());
-                for (SteuerMappeInhalt.Markierung markierung : beleg.markierungen()) {
-                    writer.zeile("Kategorie: " + markierung.kategorieName() + " (" + markierung.kategorieCode() + ")");
-                    writer.zeile("Datum: " + datum(beleg.datum()) + " | Partner: " + partner(beleg.partner()));
-                    writer.zeile("Betrag: " + markierung.waehrung() + " " + markierung.betrag().toPlainString()
-                            + " | " + seitenText);
-                    writer.zeile("");
-                }
+                writer.zeile("Kategorie: " + markierung.kategorieName() + " (" + markierung.kategorieCode() + ")");
+                writer.zeile("Datum: " + datum(beleg.datum()) + " | Partner: " + partner(beleg.partner()));
+                writer.zeile("Betrag: " + markierung.waehrung() + " " + markierung.betrag().toPlainString()
+                        + " | " + seitenText);
+                writer.zeile("");
             }
             writer.schliessen();
             dokument.save(ziel.toFile());
             return dokument.getNumberOfPages();
         }
+    }
+
+    private record Verzeichniszeile(SteuerMappeInhalt.Beleg beleg, SteuerMappeInhalt.Markierung markierung) {
     }
 
     private static String datum(LocalDate datum) {

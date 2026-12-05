@@ -127,7 +127,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
-- [x] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
+- [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
   - Auftrag, Inhaltsverzeichnis, stabile Reihenfolge, archivierte PDF/A-Dateien,
     Mandantenschutz, Statusabfrage, Downloadberechtigung, 24-Stunden-Download, Benachrichtigung
     nur mit Link und Export-ID sowie die Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je

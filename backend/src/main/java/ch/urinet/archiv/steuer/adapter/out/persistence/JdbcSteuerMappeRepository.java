@@ -72,6 +72,44 @@ public class JdbcSteuerMappeRepository implements SteuerMappeRepository {
     }
 
     @Override
+    public void quellenSpeichern(UUID id, List<Quelle> quellen) {
+        String sql = "insert into " + schema()
+                + ".steuer_mappe_quelle (mappe_id, dokument_id, markierung_id) values (?, ?, ?)";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+            befehl.setQueryTimeout(ZEITGRENZE_S);
+            for (Quelle quelle : quellen) {
+                setzen(befehl, id, quelle.dokumentId(), quelle.markierungId());
+                befehl.addBatch();
+            }
+            befehl.executeBatch();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Quellen der Steuer-Mappe nicht geschrieben", e);
+        }
+    }
+
+    @Override
+    public List<Quelle> quellen(UUID id) {
+        String sql = "select dokument_id, markierung_id from " + schema()
+                + ".steuer_mappe_quelle where mappe_id = ? order by dokument_id, markierung_id";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            setzen(abfrage, id);
+            List<Quelle> quellen = new ArrayList<>();
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                while (zeilen.next()) {
+                    quellen.add(new Quelle(zeilen.getObject("dokument_id", UUID.class),
+                            zeilen.getObject("markierung_id", UUID.class)));
+                }
+            }
+            return List.copyOf(quellen);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Quellen der Steuer-Mappe nicht gelesen", e);
+        }
+    }
+
+    @Override
     public boolean fehler(UUID id, String meldung) {
         return aendern("update " + schema() + ".steuer_mappe set status = 'FEHLER', fehlermeldung = ? "
                 + "where id = ? and status = 'OFFEN'", meldung, id) == 1;

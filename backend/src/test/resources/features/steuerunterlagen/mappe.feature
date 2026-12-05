@@ -12,7 +12,7 @@ Funktionalität: Asynchrone PDF-Mappe
     Und folgende synthetische Belege sind vorhanden:
       | dokument      | datum      | code | kategorie                  | betrag | markierungsstatus | dokumentstatus |
       | belegg-a      | 2026-03-01 | A1   | Kategorie A                | 1.00   | BESTAETIGT        | ARCHIVIERT     |
-      | belegg-a      | 2026-03-01 | A2   | Kategorie A2               | 2.00   | BESTAETIGT        | ARCHIVIERT     |
+      | belegg-a      | 2026-03-01 | Z    | Kategorie Z                | 2.00   | BESTAETIGT        | ARCHIVIERT     |
       | belegg-a-spaet| 2026-03-02 | A1   | Kategorie A später         | 1.50   | BESTAETIGT        | ARCHIVIERT     |
       | belegg-b      | 2026-03-03 | B    | Kategorie B                | 3.00   | BESTAETIGT        | ARCHIVIERT     |
       | belegg-c      | 2026-03-04 | C    | Nicht bestätigte Kategorie | 4.00   | VORGESCHLAGEN     | ARCHIVIERT     |
@@ -42,8 +42,29 @@ Funktionalität: Asynchrone PDF-Mappe
     Und die Abruffrist der Mappe ist abgelaufen
     Dann ist der Status «ABGELAUFEN» und der Download mit 404 gesperrt
 
+  @req-6.1 @teilnachweis-10.1
+  Szenario: Mappenauftrag und Download protokollieren die tatsächlich enthaltenen Quellen
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und ein weiterer bestätigter Beleg wird nach der Erstellung hinzugefügt
+    Wenn der Inhaber die fertige Mappe erneut herunterlädt
+    Dann sind Auftrag und Download mit den ursprünglichen Quellen protokolliert
+
+  @req-6.1 @teilnachweis-10.2
+  Szenario: Bei einem Protokollfehler wird die Mappe nicht heruntergeladen
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und das Zugriffsprotokoll ist nicht schreibbar
+    Wenn der Inhaber die fertige Mappe herunterzuladen versucht
+    Dann wird der Download ohne PDF mit 500 abgewiesen
+
+  @req-6.1 @teilnachweis-10.1
+  Szenario: Eine ältere Mappe ohne Quellenliste wird nicht heruntergeladen
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und die Quellenliste der Mappe fehlt
+    Wenn der Inhaber die fertige Mappe herunterzuladen versucht
+    Dann wird der Download ohne PDF mit 500 abgewiesen
+
   @teilnachweis-5.5 @req-6.5
-  Szenario: Andere Rollen dürfen weder Mappe anfordern noch Status oder Download abrufen
+  Szenario: Bis zur Integration von 33.3 sind andere Rollen für Mappen gesperrt
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Dann sind Anforderung, Status und Download für die anderen Rollen verboten
 

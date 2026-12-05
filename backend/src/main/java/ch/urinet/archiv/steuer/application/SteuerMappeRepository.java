@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.steuer.domain.SteuerMappe;
 
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 public interface SteuerMappeRepository {
@@ -15,5 +16,12 @@ public interface SteuerMappeRepository {
 
     boolean fertig(UUID id, AbgelegteDatei datei, int dokumente, int seiten);
 
+    void quellenSpeichern(UUID id, List<Quelle> quellen);
+
+    List<Quelle> quellen(UUID id);
+
     boolean fehler(UUID id, String meldung);
+
+    record Quelle(UUID dokumentId, UUID markierungId) {
+    }
 }

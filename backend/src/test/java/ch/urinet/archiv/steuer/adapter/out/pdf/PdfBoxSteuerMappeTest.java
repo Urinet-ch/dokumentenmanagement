@@ -31,7 +31,7 @@ class PdfBoxSteuerMappeTest {
                     new SteuerMappeInhalt.Beleg(zuerst, LocalDate.of(2026, 3, 1), "Synthetischer Partner", 1,
                             "archiv/2026/" + zuerst + "/pdfa.pdf", "version", "0".repeat(64),
                             List.of(markierung("A1", "Kategorie A", "A-1", "1.00"),
-                                    markierung("A2", "Kategorie A2", "A-2", "2.00")))
+                                    markierung("C", "Kategorie C", "C-2", "2.00")))
             ));
             java.io.ByteArrayOutputStream ausgabe = new java.io.ByteArrayOutputStream();
             var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt,
@@ -41,7 +41,7 @@ class PdfBoxSteuerMappeTest {
             try (var pdf = Loader.loadPDF(ausgabe.toByteArray())) {
                 String text = new PDFTextStripper().getText(pdf);
                 assertThat(text.indexOf("Kategorie A (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
-                assertThat(text.indexOf("Kategorie A2 (A2)")).isLessThan(text.indexOf("Kategorie B (B)"));
+                assertThat(text.indexOf("Kategorie B (B)")).isLessThan(text.indexOf("Kategorie C (C)"));
                 assertThat(text).contains("Betrag: CHF 1.00", "Betrag: CHF 2.00", "Betrag: CHF 3.00",
                         "Seiten: 2- 2", "Seiten: 3- 3");
             }

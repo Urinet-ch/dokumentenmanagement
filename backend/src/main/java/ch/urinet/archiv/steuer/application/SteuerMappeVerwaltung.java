@@ -1,9 +1,7 @@
 package ch.urinet.archiv.steuer.application;
 
-import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
-import ch.urinet.archiv.konfiguration.application.Funktionen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.domain.SteuerMappe;
 import ch.urinet.archiv.steuer.domain.SteuerMappeStatus;
@@ -15,27 +13,28 @@ import jakarta.transaction.Transactional;
 
 import java.time.Clock;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 @ApplicationScoped
 public class SteuerMappeVerwaltung {
     private final SteuerMappeRepository repository;
     private final SteuerSichtfilter sichtfilter;
-    private final Funktionen funktionen;
+    private final SteuerkategorienAbfrage kategorien;
     private final AuftragService auftraege;
     private final Clock uhr;
 
     @Inject
     public SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter,
-                                 Funktionen funktionen, AuftragService auftraege) {
-        this(repository, sichtfilter, funktionen, auftraege, Clock.systemUTC());
+                                 SteuerkategorienAbfrage kategorien, AuftragService auftraege) {
+        this(repository, sichtfilter, kategorien, auftraege, Clock.systemUTC());
     }
 
-    SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter, Funktionen funktionen,
+    SteuerMappeVerwaltung(SteuerMappeRepository repository, SteuerSichtfilter sichtfilter, SteuerkategorienAbfrage kategorien,
                           AuftragService auftraege, Clock uhr) {
         this.repository = repository;
         this.sichtfilter = sichtfilter;
-        this.funktionen = funktionen;
+        this.kategorien = kategorien;
         this.auftraege = auftraege;
         this.uhr = uhr;
     }
@@ -62,9 +61,13 @@ public class SteuerMappeVerwaltung {
         if (!mappe.herunterladbar(uhr.instant())) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
-        return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(),
-                SteuerMappeDatei.schluessel(mappe.id()), mappe.sha256().orElseThrow(),
-                mappe.groesse().orElseThrow());
+        List<SteuerMappeRepository.Quelle> quellen = repository.quellen(id);
+        if (quellen.stream().map(SteuerMappeRepository.Quelle::dokumentId).distinct().count()
+                != mappe.anzahlDokumente()) {
+            throw new IllegalStateException("Quellen der Steuer-Mappe sind unvollständig");
+        }
+        return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(), mappe.sha256().orElseThrow(),
+                mappe.groesse().orElseThrow(), quellen);
     }
 
     private void pruefen(Benutzer benutzer, int steuerjahr) {
@@ -72,11 +75,12 @@ public class SteuerMappeVerwaltung {
         if (steuerjahr < 1 || steuerjahr > 9999) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        if (!funktionen.finanzVerfuegbar()) {
+        if (!kategorien.steuerfunktionAktiv()) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
 
-    public record Download(String schluessel, String versionId, String dateiname, String sha256, long groesse) {
+    public record Download(String schluessel, String versionId, String sha256, long groesse,
+                           List<SteuerMappeRepository.Quelle> quellen) {
     }
 }

@@ -6,16 +6,22 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMappeVerwaltung;
+import ch.urinet.archiv.steuer.application.SteuerMappeProtokoll;
 import ch.urinet.archiv.steuer.domain.SteuerMappe;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -25,12 +31,14 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.io.IOException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Path("/steuerjahre/{jahr}/mappen")
@@ -41,32 +49,40 @@ public class SteuerMappeResource {
     private final AblagePort ablage;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final SteuerMappeProtokoll protokoll;
     private final Clock uhr = Clock.systemUTC();
 
     public SteuerMappeResource(SteuerMappeVerwaltung verwaltung, AblagePort ablage, MandantAufloesung aufloesung,
-                               SecurityIdentity identitaet) {
+                               SecurityIdentity identitaet, SteuerMappeProtokoll protokoll) {
         this.verwaltung = verwaltung;
         this.ablage = ablage;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.protokoll = protokoll;
     }
 
     @POST
     @Blocking
-    @ErfordertAktion(Aktion.A34)
+    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
     @RolesAllowed("inhaber")
+    @Transactional
+    @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "PDF-Steuermappe anfordern")
     @APIResponse(responseCode = "202", description = "Asynchroner Mappe-Auftrag eingereiht")
-    public Response anfordern(@PathParam("jahr") int jahr) {
+    public Response anfordern(@PathParam("jahr") int jahr,
+                              @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         aufloesung.pruefen();
-        SteuerMappe mappe = verwaltung.anfordern(benutzer(), jahr);
+        Benutzer benutzer = benutzer();
+        SteuerMappe mappe = verwaltung.anfordern(benutzer, jahr);
+        protokoll.schreiben(benutzer, jahr, mappe.id(), ProtokollAktion.EXPORTIEREN, "ANGEFORDERT",
+                List.of(), IpAdresse.aus(ip));
         return Response.status(Response.Status.ACCEPTED).entity(dto(mappe)).build();
     }
 
     @GET
     @Path("/{id}")
     @Blocking
-    @ErfordertAktion(Aktion.A34)
+    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
     @RolesAllowed("inhaber")
     @Operation(summary = "Status der PDF-Steuermappe abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
@@ -81,21 +97,28 @@ public class SteuerMappeResource {
     @Path("/{id}/download")
     @Produces("application/pdf")
     @Blocking
-    @ErfordertAktion(Aktion.A34)
+    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
     @RolesAllowed("inhaber")
+    @Transactional
+    @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN, manuell = true)
     @Operation(summary = "PDF-Steuermappe herunterladen")
     @APIResponse(responseCode = "200", description = "PDF-Datei, nicht zwischenspeichern")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden, nicht sichtbar oder abgelaufen")
-    public Response herunterladen(@PathParam("jahr") int jahr, @PathParam("id") String id) {
+    public Response herunterladen(@PathParam("jahr") int jahr, @PathParam("id") String id,
+                                  @HeaderParam("X-Real-Ip") @Parameter(hidden = true) String ip) {
         MandantCode mandant = aufloesung.pruefen();
-        SteuerMappeVerwaltung.Download download = verwaltung.download(benutzer(), jahr, uuid(id));
+        Benutzer benutzer = benutzer();
+        UUID mappeId = uuid(id);
+        SteuerMappeVerwaltung.Download download = verwaltung.download(benutzer, jahr, mappeId);
+        protokoll.schreiben(benutzer, jahr, mappeId, ProtokollAktion.HERUNTERLADEN, "DOWNLOAD",
+                download.quellen(), IpAdresse.aus(ip));
         StreamingOutput strom = ziel -> {
             Kopie kopie = ablage.steuerMappeKopieren(mandant, download.schluessel(), download.versionId(), ziel);
             if (!kopie.sha256().equals(download.sha256()) || kopie.groesse() != download.groesse()) {
                 throw new IOException("Prüfsumme der PDF-Mappe stimmt nicht");
             }
         };
-        String dateiname = "steuer-mappe-" + jahr + "-" + id + ".pdf";
+        String dateiname = "steuer-mappe-" + jahr + "-" + mappeId + ".pdf";
         return Response.ok(strom).type("application/pdf")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dateiname + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").build();

@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -133,7 +134,11 @@ public class SteuerMappeHandler implements AuftragHandler {
                 throw new Ueberschritten(SteuerMappeGrenzen.Grund.AUSGABE);
             }
             AbgelegteDatei datei = ablage.steuerMappeAblegen(auftrag.mandant(), mappe.id(), ausgabe);
-            if (!speichern.fertig(auftrag, mappe.id(), datei, ergebnis.dokumente(), ergebnis.seiten())) {
+            List<SteuerMappeRepository.Quelle> quellen = inhalt.belege().stream()
+                    .flatMap(b -> b.markierungen().stream()
+                            .map(m -> new SteuerMappeRepository.Quelle(b.dokumentId(), m.id())))
+                    .distinct().toList();
+            if (!speichern.fertig(auftrag, mappe, datei, ergebnis.dokumente(), ergebnis.seiten(), quellen)) {
                 throw new IllegalStateException("Steuer-Mappe wurde nicht mehr bearbeitet");
             }
             LOG.infof("Steuer-Mappe %s fertig: dokumente=%d seiten=%d groesse=%d", mappe.id(),
