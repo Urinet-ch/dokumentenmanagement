@@ -264,6 +264,11 @@ vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar
 Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
 Benachrichtigung enthält nur Export-ID und Statuslink.
 
+Bis eine Mappenansicht den Statuslink verarbeitet, führt die Benachrichtigung stattdessen auf
+die Steuerübersicht ohne Mappenparameter; die Export-ID steht weiterhin separat in der Mail.
+Nicht darstellbare Zeichen im Inhaltsverzeichnis werden durch «?» ersetzt, Steuerzeichen durch
+Leerzeichen; die Originaldaten bleiben unverändert.
+
 Temporäre PDF-Verarbeitung benötigt im Betrieb begrenzten Arbeitsspeicher und Scratch-Speicher.
 Die Ablage braucht einen separat freizugebenden Lebenszyklus für `steuer-mappen/`; Worker-
 Ressourcen und Lebenszyklusregel sind Gegenstück Infra und werden nicht in dieser Aufgabe

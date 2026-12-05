@@ -4,7 +4,9 @@ import ch.urinet.archiv.steuer.application.SteuerMappeInhalt;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +18,26 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PdfBoxSteuerMappeTest {
+    @Test
+    void nichtDarstellbareZeichenUndSteuerzeichenBrechenDieMappeNichtAb(@TempDir Path arbeit) throws Exception {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Path datei = pdf(arbeit.resolve("beleg.pdf"));
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), "Müller 李 😀\tAG\u0000Ende", 1,
+                        "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie 李", "A-1", "1.00")))));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+
+        var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit);
+
+        assertThat(ergebnis.dokumente()).isEqualTo(1);
+        assertThat(ergebnis.seiten()).isEqualTo(2);
+        try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
+            String text = new PDFTextStripper().getText(dokument);
+            assertThat(text).contains("Kategorie: Kategorie ? (A)", "Partner: Müller ? ? AG Ende");
+        }
+    }
+
     @Test
     void inhaltsverzeichnisIstSortiertUndMehrereMarkierungenFuegenDasDokumentNurEinmalEin() throws Exception {
         Path arbeit = Files.createTempDirectory("steuer-mappe-test-");

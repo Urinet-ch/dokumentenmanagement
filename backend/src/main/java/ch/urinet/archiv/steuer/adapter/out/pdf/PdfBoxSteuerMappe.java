@@ -205,8 +205,21 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
 
         private static List<String> umbrechen(String text, PDFont schrift, float groesse, float breite)
                 throws IOException {
-            String bereinigt = text.codePoints().map(c -> Character.isISOControl(c) ? ' ' : c)
-                    .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+            StringBuilder darstellbar = new StringBuilder();
+            for (int codepunkt : text.codePoints().toArray()) {
+                if (Character.isISOControl(codepunkt)) {
+                    darstellbar.append(' ');
+                } else {
+                    String zeichen = new String(Character.toChars(codepunkt));
+                    try {
+                        schrift.encode(zeichen);
+                        darstellbar.append(zeichen);
+                    } catch (IllegalArgumentException e) {
+                        darstellbar.append('?');
+                    }
+                }
+            }
+            String bereinigt = darstellbar.toString();
             List<String> result = new ArrayList<>();
             StringBuilder zeile = new StringBuilder();
             for (String wort : bereinigt.split("\\s+")) {
