@@ -57,4 +57,14 @@ describe('Einführung nach Rechten', () => {
     expect(bereiche('mitarbeiter', true)).not.toContain('Steuerübersicht');
     expect(bereiche('geschaeftsstelle', true)).not.toContain('Steuerübersicht');
   });
+
+  it('erwähnt Steuerfragen in der Einführung nur bei aktiver Steuerfunktion', () => {
+    const finden = (aktiv: boolean) =>
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion), 'Archiv', 'Inhaber', aktiv)
+        .find(({ titel }) => titel === 'Finden')?.text ?? '';
+
+    expect(finden(false)).not.toContain('Steuerunterlagen');
+    expect(finden(true)).toContain('nach bestätigten Steuerunterlagen fragen');
+    expect(finden(true)).toContain('wird der Durchgang nicht gespeichert');
+  });
 });

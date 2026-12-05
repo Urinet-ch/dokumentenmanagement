@@ -30,9 +30,10 @@ export function einfuehrungSchritte(
     });
   }
   if (darf('A2')) {
+    const finden = steuerVerfuegbar ? texte.findenMitSteuer : texte.finden;
     schritte.push({
       titel: texte.titel.finden,
-      text: darf('A15') ? `${texte.finden} ${texte.wissen}` : texte.finden,
+      text: darf('A15') ? `${finden} ${texte.wissen}` : finden,
       anker: 'suche',
     });
   }
