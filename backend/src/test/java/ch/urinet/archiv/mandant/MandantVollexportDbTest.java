@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiCodec;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -23,6 +24,7 @@ import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.enterprise.inject.Instance;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -100,6 +102,11 @@ class MandantVollexportDbTest {
     @Inject
     KonfigurationsdateiCodec codec;
 
+    @Inject
+    KonfigurationCache konfigurationCache;
+
+    private boolean exportVersionenAngelegt;
+
     @AfterAll
     static void beenden() {
         THREADS.shutdownNow();
@@ -111,6 +118,27 @@ class MandantVollexportDbTest {
             if (!imRegister(code.wert())) {
                 provisionierung.anlegen(code.wert(), null, null);
             }
+        }
+    }
+
+    @AfterEach
+    void exportVersionenEntfernen() throws SQLException {
+        if (!exportVersionenAngelegt) {
+            return;
+        }
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                befehl.executeUpdate("delete from m_urinet.konfiguration_version "
+                        + "where wer = 'test' and version between 10001 and 10201");
+                befehl.executeUpdate("delete from m_vhf_gsk.konfiguration_version "
+                        + "where wer = 'test' and version = 20001");
+            }
+            verbindung.commit();
+        } finally {
+            konfigurationCache.invalidieren(A);
+            konfigurationCache.invalidieren(B);
         }
     }
 
@@ -129,6 +157,7 @@ class MandantVollexportDbTest {
 
     @Test
     void konfigurationsversionenWerdenVollstaendigUndMandantengetrenntGestreamt(@TempDir Path temp) throws Exception {
+        exportVersionenAngelegt = true;
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement a = verbindung.prepareStatement("""
                      insert into m_urinet.konfiguration_version (version, wer, quelle, inhalt, sha256)

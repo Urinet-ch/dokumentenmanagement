@@ -1,0 +1,53 @@
+:host {
+  display: grid;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+section {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+h2 {
+  font-size: 15px;
+  font-weight: 600;
+  margin: 0;
+}
+
+section > p {
+  margin: 0;
+}
+
+.felder {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.feld {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  min-width: 0;
+
+  > span {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-gedaempft);
+  }
+}
+
+input:not([type='checkbox']) {
+  font: inherit;
+  color: var(--text);
+  background: var(--karte);
+  border: 1px solid var(--linie-stark);
+  border-radius: var(--radius-klein);
+  min-height: 2.75rem;
+  padding: 0 0.7rem;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}

@@ -15,18 +15,21 @@ public class SteuerNachlaufSpeichern {
 
     private final AuftragService auftraege;
     private final SteuerVorschlagAblage ablage;
+    private final SteuerNachlaufPort nachlauf;
 
-    public SteuerNachlaufSpeichern(AuftragService auftraege, SteuerVorschlagAblage ablage) {
+    public SteuerNachlaufSpeichern(AuftragService auftraege, SteuerVorschlagAblage ablage,
+                                   SteuerNachlaufPort nachlauf) {
         this.auftraege = auftraege;
         this.ablage = ablage;
+        this.nachlauf = nachlauf;
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void speichern(Auftrag auftrag, UUID dokumentId, List<SteuerVorschlag> vorschlaege) {
-        if (vorschlaege.isEmpty()) {
-            return;
-        }
+    public void speichern(Auftrag auftrag, UUID dokumentId, List<SteuerVorschlag> vorschlaege, long fertigMaske) {
         auftraege.anspruchSichern(auftrag);
-        ablage.vorschlaegeSpeichern(dokumentId, vorschlaege);
+        if (!vorschlaege.isEmpty()) {
+            ablage.vorschlaegeSpeichern(dokumentId, vorschlaege);
+        }
+        nachlauf.fortschrittSichern(auftrag, fertigMaske);
     }
 }

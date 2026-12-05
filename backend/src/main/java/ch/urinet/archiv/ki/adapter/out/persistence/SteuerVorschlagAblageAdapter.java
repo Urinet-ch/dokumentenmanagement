@@ -109,5 +109,6 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
             markierungen.vorschlagen(dokumentId, new SteuerMarkierungen.Angaben(jahr, kategorie.get().code(),
                     betrag, vorschlag.waehrung(), SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI");
         }
+
     }
 }

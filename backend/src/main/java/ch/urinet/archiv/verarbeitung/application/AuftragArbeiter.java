@@ -388,6 +388,10 @@ public class AuftragArbeiter {
     }
 
     private void fehlversuch(Auftrag auftrag, String art, Throwable ursache) {
+        if (ursache != null && Ursachen.enthaelt(ursache,
+                ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)) {
+            art = "budget_erschoepft";
+        }
         String wertefreieUrsache = ursache != null && Ursachen.enthaelt(ursache, WertefreieMeldung.class)
                 ? Ursachen.ketteMitMeldung(ursache) : null;
         AuftragFehler fehler = AuftragFehler.neu(art, wertefreieUrsache);

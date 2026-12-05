@@ -15,4 +15,5 @@ public interface SteuerVorschlagAblage extends SteuerkategorienAbfrage {
 
     /** Speichert ausschliesslich Vorschläge; eine Bestätigung gehört zu einer separaten Benutzeraktion. */
     void vorschlaegeSpeichern(UUID dokumentId, List<SteuerVorschlag> vorschlaege);
+
 }

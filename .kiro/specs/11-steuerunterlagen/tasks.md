@@ -72,7 +72,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     nachvollziehbar; besonders schützenswerte Codes bleiben anhand der Konfigurationshistorie
     geschützt, auch wenn sie entfernt und ohne Schutz neu angelegt werden. Mit Cucumber und JUnit
     für Req 1.3 abgedeckt.
-  - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
+  - _Anforderungen: 1.3, 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
 - [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
@@ -98,7 +98,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
   - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
 
-- [ ] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
+- [x] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
     Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen; KI-Nachlauf nur
     für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026,
@@ -115,13 +115,13 @@ Agentenzugriff auf Server, Secrets oder VPS.
 
 ## Welle 34 — Übersicht, Export und Chat
 
-- [ ] 34.1 Übersicht und SQL-Summen [Backend] [Frontend]
+- [x] 34.1 Übersicht und SQL-Summen [Backend] [Frontend]
   - Ansicht je Mandant/Jahr/Kategorie mit Datum, Partner, Betrag, Währung und Quelle; Mehrfachauswahl
     für gemeinsame Änderungen; SQL-Summen ausschliesslich aus bestätigten und sichtbaren Markierungen.
   - _Anforderungen: 3.7, 4.1–4.4_
   - _Abhängig von: 33.2, 33.3_
 
-- [ ] 34.2 CSV- und XLSX-Export [Backend] [QA]
+- [x] 34.2 CSV- und XLSX-Export [Backend] [QA]
   - Export mit identischem Sicht- und Summenvertrag zur Übersicht, direkt streamen, Schutz gegen
     Tabellenformeln und Protokolleintrag; Löschung und Aufbewahrung bleiben bis 32.2 offen.
   - _Anforderungen: 5.1–5.5_

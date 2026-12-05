@@ -89,7 +89,16 @@ class SteuerKiNachlaufHandlerTest {
                 return java.util.Optional.empty();
             }
         };
-        SteuerKiNachlaufHandler handler = new SteuerKiNachlaufHandler(nachlauf, null,
+        List<UUID> gespeichert = new ArrayList<>();
+        SteuerNachlaufSpeichern speichern = new SteuerNachlaufSpeichern(null, null, null) {
+            @Override
+            public void speichern(Auftrag auftrag, UUID dokumentId,
+                                  List<ch.urinet.archiv.ki.domain.SteuerVorschlag> vorschlaege,
+                                  long fertigMaske) {
+                gespeichert.add(dokumentId);
+            }
+        };
+        SteuerKiNachlaufHandler handler = new SteuerKiNachlaufHandler(nachlauf, speichern,
                 new SteuerNachlaufBudget(verbrauch, 100), extraktion);
         Auftrag auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
                 new Nutzlast(Map.of("dokument1", erstes, "dokument2", zweites)), 1);
@@ -97,5 +106,51 @@ class SteuerKiNachlaufHandlerTest {
         assertThatThrownBy(() -> handler.ausfuehren(auftrag))
                 .isInstanceOf(SteuerNachlaufBudgetErschoepft.class);
         assertThat(verarbeitet).containsExactly(erstes);
+        assertThat(gespeichert).containsExactly(erstes);
+    }
+
+    @Test
+    void setztNachBudgetfehlerNurNochNichtGespeicherteDokumenteFort() throws Exception {
+        UUID erstes = UUID.randomUUID();
+        UUID zweites = UUID.randomUUID();
+        List<UUID> verarbeitet = new ArrayList<>();
+        List<Long> masken = new ArrayList<>();
+        SteuerNachlaufPort nachlauf = ids -> ids.stream()
+                .map(id -> new SteuerNachlaufPort.ArchivierterBeleg(id, "synthetisch", LocalDate.of(2026, 1, 1)))
+                .toList();
+        MetadatenExtraktion extraktion = new MetadatenExtraktion(null, null, null, null, null, null, null, null,
+                Duration.ofSeconds(1)) {
+            @Override
+            public java.util.Optional<ch.urinet.archiv.ki.domain.Vorschlag> vorschlagen(Eingabe eingabe) {
+                verarbeitet.add(eingabe.dokumentId());
+                return java.util.Optional.empty();
+            }
+        };
+        SteuerNachlaufSpeichern speichern = new SteuerNachlaufSpeichern(null, null, null) {
+            @Override
+            public void speichern(Auftrag auftrag, UUID dokumentId,
+                                  List<ch.urinet.archiv.ki.domain.SteuerVorschlag> vorschlaege,
+                                  long fertigMaske) {
+                masken.add(fertigMaske);
+            }
+        };
+        Auftrag auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
+                new Nutzlast(Map.of("dokument1", erstes, "dokument2", zweites, "fertigMaske", 1L)), 2);
+        SteuerKiNachlaufHandler handler = new SteuerKiNachlaufHandler(nachlauf, speichern,
+                new SteuerNachlaufBudget(new ch.urinet.archiv.ki.application.KiVerbrauchPort() {
+                    @Override
+                    public void erfassen(String zweck, ch.urinet.archiv.ki.application.KiPort.Verbrauch verbrauch) {
+                    }
+
+                    @Override
+                    public long tokensSeit(String zweck, java.time.Instant seit) {
+                        return 0;
+                    }
+                }, 100), extraktion);
+
+        handler.ausfuehren(auftrag);
+
+        assertThat(verarbeitet).containsExactly(zweites);
+        assertThat(masken).containsExactly(3L);
     }
 }

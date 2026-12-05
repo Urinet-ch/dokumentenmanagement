@@ -39,7 +39,9 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         funktionPruefen();
         angabenPruefen(angaben);
         SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
-        archiviertPruefen(dokument);
+        if (!List.of("EINGANGSKORB", "ARCHIVIERT").contains(dokument.status())) {
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
         dokumentBetragPruefen(angaben, dokument);
         if (angaben.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {

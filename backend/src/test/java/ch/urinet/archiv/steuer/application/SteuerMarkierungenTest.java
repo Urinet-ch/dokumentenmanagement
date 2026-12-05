@@ -64,6 +64,23 @@ class SteuerMarkierungenTest {
     }
 
     @Test
+    @Tag("req-2.6")
+    void korrigiertUnvollstaendigenVorschlagImEingangskorbAlsManuellenVorschlag() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", null, null, false);
+        SteuerMarkierungen.Angaben korrektur = new SteuerMarkierungen.Angaben(2026, "P_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                "Unvollstaendiger KI-Vorschlag korrigiert");
+
+        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, korrektur, "inhaber");
+
+        assertThat(markierung.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        assertThat(markierung.betragQuelle()).isEqualTo(SteuerBetragQuelle.MANUELL);
+        assertThat(markierung.steuerjahr()).isEqualTo(2026);
+        assertThat(daten.repository.history).containsExactly(markierung);
+    }
+
+    @Test
     void vorschlagOhneBelegjahrBleibtUnbestaetigtBisDasArchivierteJahrPasst() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
         daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", null, null, false);

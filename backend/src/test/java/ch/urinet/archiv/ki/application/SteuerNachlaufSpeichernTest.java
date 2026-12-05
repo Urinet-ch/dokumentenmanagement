@@ -59,15 +59,28 @@ class SteuerNachlaufSpeichernTest {
                 gespeichert.addAll(vorschlaege);
             }
         };
-        SteuerNachlaufSpeichern service = new SteuerNachlaufSpeichern(auftraege, ablage);
+        AtomicBoolean fortschrittGesichert = new AtomicBoolean();
+        SteuerNachlaufPort nachlauf = new SteuerNachlaufPort() {
+            @Override
+            public List<ArchivierterBeleg> archivierteDokumenteLaden(java.util.Set<UUID> ids) {
+                return List.of();
+            }
+
+            @Override
+            public void fortschrittSichern(Auftrag auftrag, long maske) {
+                fortschrittGesichert.set(maske == 1);
+            }
+        };
+        SteuerNachlaufSpeichern service = new SteuerNachlaufSpeichern(auftraege, ablage, nachlauf);
         Auftrag auftrag = new Auftrag(1, new MandantCode("test"), SteuerKiNachlaufHandler.TYP,
                 new Nutzlast(Map.of("dokument1", dokumentId)), 1);
         SteuerVorschlag vorschlag = new SteuerVorschlag("2026", "BANKZINS", new BigDecimal("12.34"),
                 BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE);
 
-        service.speichern(auftrag, dokumentId, List.of(vorschlag));
+        service.speichern(auftrag, dokumentId, List.of(vorschlag), 1);
 
         assertThat(anspruchGesichert).isTrue();
+        assertThat(fortschrittGesichert).isTrue();
         assertThat(gespeichert).containsExactly(vorschlag);
     }
 }

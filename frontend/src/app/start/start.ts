@@ -6,6 +6,7 @@ import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { BrandingService } from '../gemeinsam/branding.service';
 import { EingangskorbZaehler } from '../gemeinsam/eingangskorb-zaehler';
 import { MENUE, abschnitte } from '../gemeinsam/navigation';
+import { SteuerFunktion } from '../steuer/steuer-funktion';
 import { Symbol } from '../gemeinsam/symbol';
 import { ONLINE } from '../gemeinsam/online';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -228,6 +229,7 @@ import { VermerkArt } from '../hilfe/einfuehrung-vermerk-speicher';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Start {
+  private readonly steuer = inject(SteuerFunktion);
   protected readonly anmeldung = inject(AnmeldungService);
   protected readonly texte = TEXTE;
   protected readonly branding = inject(BrandingService);
@@ -243,7 +245,8 @@ export class Start {
   /** Ziel nach der Anmeldung (vom Guard gesetzt). */
   readonly ziel = input<string>();
 
-  protected readonly abschnitte = computed(() => abschnitte(MENUE.filter((punkt) => this.anmeldung.darf(punkt.aktion))));
+  protected readonly abschnitte = computed(() => abschnitte(MENUE.filter((punkt) =>
+    this.anmeldung.darf(punkt.aktion) && (punkt.pfad !== '/steuer' || this.steuer.verfuegbar()))));
   /** Anzahl im Eingangskorb, wo vorhanden (Req 8.6); fehlt sie, zeigt die Kachel ihre Beschreibung. */
   protected readonly anzahl = computed(() => this.zaehler?.anzahl() ?? null);
   protected readonly vorname = computed(() => this.anmeldung.benutzer()?.name.trim().split(/\s+/)[0] ?? '');

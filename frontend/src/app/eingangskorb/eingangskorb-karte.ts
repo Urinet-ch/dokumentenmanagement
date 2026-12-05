@@ -37,6 +37,7 @@ import {
   Kontakt,
   KontakteService,
   SteuerMarkierung,
+  SteuerMarkierungAngaben,
   SteuerunterlagenService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
@@ -90,6 +91,14 @@ type SteuerVorschlagAnzeige = {
   bittePruefen: boolean;
   waehrung?: string | null;
 };
+type SteuerKorrektur = {
+  steuerjahr: string;
+  kategorieCode: string;
+  betrag: string;
+  waehrung: string;
+  begruendung: string;
+};
+type SteuerKorrekturFeld = keyof SteuerKorrektur;
 
 function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
   if (!vorschlag || typeof vorschlag !== 'object') return [];
@@ -210,15 +219,24 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly darfSteuerBestaetigen = computed(
     () => this.darfBestaetigen() && this.anmeldung.darf('A31') && this.anmeldung.darf('A32'),
   );
+  protected readonly darfSteuerKorrigieren = computed(
+    () => this.imKorb() && this.anmeldung.darf('A30') && this.anmeldung.darf('A6'),
+  );
+  protected readonly steuerKorrekturLaeuft = signal<number | null>(null);
+  private readonly steuerKorrekturen = signal<Record<number, SteuerKorrektur>>({});
+  private readonly steuerKorrekturenLokal = linkedSignal(() => {
+    this.dokument();
+    return [] as SteuerMarkierung[];
+  });
   private readonly steuerLadeAnfrage = computed(() =>
     this.darfSteuerBestaetigen() && this.steuerVorschlaege().length > 0 ? this.id() : '',
   );
   protected readonly steuerMarkierungen = toSignal(
     toObservable(this.steuerLadeAnfrage).pipe(
       distinctUntilChanged(),
-      switchMap((id): Observable<{ status: 'ok' | 'fehler' | 'laedt'; daten: SteuerMarkierung[] }> =>
-        id
-          ? this.steuerApi.apiV1DokumenteIdSteuerMarkierungenGet(id).pipe(
+      switchMap((anfrage): Observable<{ status: 'ok' | 'fehler' | 'laedt'; daten: SteuerMarkierung[] }> =>
+        anfrage
+          ? this.steuerApi.apiV1DokumenteIdSteuerMarkierungenGet(anfrage).pipe(
               map((daten) => ({ status: 'ok' as const, daten })),
               catchError(() => of({ status: 'fehler' as const, daten: [] })),
               startWith({ status: 'laedt' as const, daten: [] }),
@@ -233,10 +251,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     return new Set<string>();
   });
   protected readonly steuerPruefbar = computed(() =>
-    this.steuerMarkierungen().daten.filter(
-      (m) => m.status === 'VORGESCHLAGEN' && m.betragQuelle === 'KI_VORSCHLAG'
-        && !!m.id && m.version !== undefined,
-    ),
+    [...this.steuerMarkierungen().daten, ...this.steuerKorrekturenLokal()]
+      .filter((m, index, alle) => alle.findIndex((e) => e.id === m.id) === index)
+      .filter((m) => m.status === 'VORGESCHLAGEN' && !!m.id && m.version !== undefined),
   );
   protected readonly darfAendern = computed(
     () => this.darfBestaetigen() && this.anmeldung.darf('A6'),
@@ -250,6 +267,60 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       else neu.delete(id);
       return neu;
     });
+  }
+  protected steuerKorrektur(index: number): SteuerKorrektur {
+    return this.steuerKorrekturen()[index] ?? {
+      steuerjahr: this.steuerVorschlaege()[index]?.steuerjahr ?? '',
+      kategorieCode: this.steuerVorschlaege()[index]?.kategorieCode ?? '',
+      betrag: this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
+      waehrung: this.steuerVorschlaege()[index]?.waehrung ?? this.dokument().finanz?.waehrung ?? 'CHF',
+      begruendung: '',
+    };
+  }
+  protected steuerKorrekturAendern(index: number, feld: SteuerKorrekturFeld, ereignis: Event): void {
+    const wert = (ereignis.target as HTMLInputElement).value;
+    this.steuerKorrekturen.update((bisher) => ({
+      ...bisher,
+      [index]: { ...this.steuerKorrektur(index), [feld]: wert },
+    }));
+  }
+  protected steuerKorrekturGueltig(index: number): boolean {
+    const korrektur = this.steuerKorrektur(index);
+    return Number.isInteger(Number(korrektur.steuerjahr))
+      && Number(korrektur.steuerjahr) >= 1
+      && Number(korrektur.steuerjahr) <= 9999
+      && korrektur.kategorieCode.trim().length > 0
+      && /^\d{1,10}(?:\.\d{1,2})?$/.test(korrektur.betrag)
+      && Number(korrektur.betrag) > 0
+      && /^[A-Z]{3}$/.test(korrektur.waehrung)
+      && korrektur.begruendung.trim().length > 0;
+  }
+  protected steuerKorrekturSpeichern(index: number): void {
+    if (!this.steuerKorrekturGueltig(index) || this.steuerKorrekturLaeuft() !== null) return;
+    const korrektur = this.steuerKorrektur(index);
+    const angaben: SteuerMarkierungAngaben = {
+      steuerjahr: Number(korrektur.steuerjahr),
+      kategorieCode: korrektur.kategorieCode.trim(),
+      betrag: Number(korrektur.betrag),
+      waehrung: korrektur.waehrung,
+      betragQuelle: 'MANUELL',
+      teilbetrag: false,
+      begruendung: korrektur.begruendung.trim(),
+    };
+    this.steuerKorrekturLaeuft.set(index);
+    this.steuerApi.apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (markierung) => {
+          this.steuerKorrekturenLokal.update((bisher) => [...bisher, markierung]);
+          this.steuerKorrekturLaeuft.set(null);
+          this.erledigt.emit(this.texte.steuerKorrekturGespeichert);
+        },
+        error: (fehler: unknown) => {
+          this.steuerKorrekturLaeuft.set(null);
+          this.fehler.set(this.meldung(fehlerAus(fehler)));
+        },
+      });
   }
   protected readonly darfVertraulichkeit = computed(() => this.anmeldung.darf('A8'));
   protected readonly darfVerwerfen = computed(

@@ -387,6 +387,48 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
   });
 
+  it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
+    await zeigen(dokument({
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    for (const [index, wert] of ['2026', 'BANKZINS', '12.35', 'CHF', 'Korrektur geprüft'].entries()) {
+      eingaben[index].value = wert;
+      eingaben[index].dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+
+    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
+      id: 'm1',
+      version: 1,
+      status: 'VORGESCHLAGEN',
+      betragQuelle: 'MANUELL',
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+    }, 201, 'Created');
+    expect(anfrage.method).toBe('POST');
+    expect(anfrage.body).toEqual({
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+      betragQuelle: 'MANUELL',
+      teilbetrag: false,
+      begruendung: 'Korrektur geprüft',
+    });
+    expect(element.querySelectorAll('[data-test=steuer-vorschlaege] input[type=checkbox]')).toHaveLength(1);
+    expect(erledigt).toEqual([T.steuerKorrekturGespeichert]);
+  });
+
   it('bestätigt nur ausdrücklich ausgewählte Steuerpositionen mit ihrer Version', async () => {
     await zeigen(dokument({
       ...MIT_VORSCHLAG,

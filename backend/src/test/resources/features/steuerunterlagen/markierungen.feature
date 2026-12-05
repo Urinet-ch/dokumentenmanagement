@@ -29,17 +29,40 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn ich den Steuervorschlag ausdrücklich ablehne
     Dann ist die Ablehnung historisiert und das Dokument bleibt unbestätigt
 
+  @req-3.2
+  Szenario: Einen unvollständigen KI-Vorschlag im Eingangskorb manuell korrigieren
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Wenn ich eine begründete manuelle Korrektur für diesen Vorschlag anlege
+    Dann bleibt die Korrektur ein unbestätigter Vorschlag und der Beleg unbestätigt
+
   @teilnachweis-3.9
   Szenario: Ein bestätigter Vorschlag zählt erst nach abgeschlossener Archivierung
     Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
     Wenn das Dokument bestätigt ist und ich den Steuervorschlag bestätige
     Dann zählt die Markierung erst nach erfolgreicher Archivierung
 
-  @teilnachweis-2.6 @steuer-nachlauf-isolation
+  @req-2.6 @steuer-nachlauf-isolation
   Szenario: Ein Nachlauf darf kein Dokument eines anderen Mandanten auswählen
     Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
     Wenn beide Inhaber das fremde Dokument für einen Steuer-Nachlauf auswählen
     Dann wird jede fremde Auswahl als nicht gefunden abgewiesen
+
+  @req-2.6 @steuer-nachlauf-isolation
+  Szenario: Der Nachlaufstatus bleibt auf den eigenen Mandanten beschränkt
+    Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
+    Wenn beide Inhaber je einen eigenen Steuer-Nachlauf haben
+    Dann sehen beide Inhaber nur ihren eigenen Nachlaufstatus
+
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-5.1
+  Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
+    Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
+    Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
+    Wenn ich die Steuerübersicht für das Geschäftsjahr lese
+    Dann enthält sie nur die beiden bestätigten Werte und ihre SQL-Summen
+    Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
+    Und geänderte Belegangaben erscheinen in der Übersicht
+    Und ohne vollständiges Steuerrecht werden keine Summen geliefert
+    Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
 
   @req-3.4 @req-3.11
   Szenario: Ein Dokumentbetrag darf nur aus vorhandenen passenden Finanzdaten übernommen werden

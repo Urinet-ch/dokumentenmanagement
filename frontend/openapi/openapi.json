@@ -424,6 +424,20 @@
           }
         }
       },
+      "AuswahlDto" : {
+        "type" : "object",
+        "properties" : {
+          "dokumentId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "etag" : {
+            "type" : "string"
+          }
+        }
+      },
       "Auswirkung" : {
         "type" : "object",
         "properties" : {
@@ -2295,6 +2309,29 @@
           }
         }
       },
+      "FortschrittAntwort" : {
+        "type" : "object",
+        "properties" : {
+          "auftragId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "abgeschlossen" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fortsetzbar" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Fundstelle" : {
         "description" : "Bester Abschnitt des Dokuments aus dem Vektor-Teil der Hybridsuche (Spec 02, Req 2.2; Spec 03, Req 5.7)",
         "type" : "object",
@@ -3619,6 +3656,30 @@
           }
         }
       },
+      "MehrfachDto" : {
+        "type" : "object",
+        "properties" : {
+          "markierungen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AuswahlDto"
+            }
+          },
+          "steuerjahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "begruendung" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "begruendung" ]
+      },
       "OeffentlichesChatBudget" : {
         "type" : "object",
         "properties" : {
@@ -4745,6 +4806,14 @@
           }
         }
       },
+      "VerfuegbarkeitDto" : {
+        "type" : "object",
+        "properties" : {
+          "aktiv" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "VerwaltungRechteFussnote" : {
         "type" : "object",
         "required" : [ "zeichen", "text" ],
@@ -5472,6 +5541,48 @@
             "items" : {
               "$ref" : "#/components/schemas/Wissensversion"
             }
+          }
+        }
+      },
+      "ZeileDto" : {
+        "type" : "object",
+        "properties" : {
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "dokumentId" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "datum" : {
+            "$ref" : "#/components/schemas/LocalDate"
+          },
+          "partner" : {
+            "type" : "string"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "kategorieName" : {
+            "type" : "string"
+          },
+          "dokumentPfad" : {
+            "type" : "string"
+          },
+          "betrag" : {
+            "type" : "string"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "kategorieSumme" : {
+            "type" : "string"
+          },
+          "jahresSumme" : {
+            "type" : "string"
           }
         }
       },
@@ -8208,7 +8319,7 @@
       },
       "post" : {
         "summary" : "Steuermarkierung als Vorschlag anlegen",
-        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.",
+        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Im Eingangskorb kann ein unvollständiger KI-Vorschlag korrigiert werden; manuelle Beträge benötigen eine Begründung.",
         "tags" : [ "Steuerunterlagen" ],
         "parameters" : [ {
           "name" : "id",
@@ -11902,6 +12013,288 @@
         },
         "summary" : "Starten",
         "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/{auftragId}" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Nachlaufstatus ohne Dokumentinhalte",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FortschrittAntwort"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Nachlauf nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Fortschritt",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Budget-Nachlauf wird fortgesetzt"
+          },
+          "404" : {
+            "description" : "Nachlauf nicht gefunden"
+          },
+          "409" : {
+            "description" : "Nachlauf ist nicht wegen Budget erschöpft oder läuft bereits"
+          },
+          "429" : {
+            "description" : "Monatsbudget ist weiterhin erschöpft"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Fortsetzen",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer/uebersicht/verfuegbar" : {
+      "get" : {
+        "summary" : "Verfügbarkeit der Steuerfunktion im eigenen Mandanten",
+        "tags" : [ "Steuerunterlagen" ],
+        "responses" : {
+          "200" : {
+            "description" : "Mandantenspezifischer Funktionsstand",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/VerfuegbarkeitDto"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "Steuerrecht fehlt"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer/uebersicht/{jahr}" : {
+      "get" : {
+        "summary" : "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "X-Real-Ip",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Bestätigte Steuerwerte und Summen",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ZeileDto"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "Steuerübersicht nicht freigegeben"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer/uebersicht/{jahr}/mehrfach" : {
+      "patch" : {
+        "summary" : "Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "X-Real-Ip",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MehrfachDto"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Änderungen gespeichert"
+          },
+          "400" : {
+            "description" : "Anfrage ungültig"
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigegeben"
+          },
+          "412" : {
+            "description" : "Mindestens ein Stand ist veraltet"
+          },
+          "422" : {
+            "description" : "Begründung oder Kategorie ungültig"
+          },
+          "428" : {
+            "description" : "ETag fehlt"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuerjahre/{jahr}/export/csv" : {
+      "get" : {
+        "summary" : "Steuerunterlagen als CSV exportieren",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "kategorie",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Direkter CSV-Download",
+            "content" : {
+              "text/csv" : { }
+            }
+          },
+          "403" : {
+            "description" : "Steuerzugriff nicht erlaubt"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuerjahre/{jahr}/export/xlsx" : {
+      "get" : {
+        "summary" : "Steuerunterlagen als XLSX exportieren",
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "kategorie",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Direkter XLSX-Download",
+            "content" : {
+              "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : { }
+            }
+          },
+          "403" : {
+            "description" : "Steuerzugriff nicht erlaubt"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
         "security" : [ {
           "SecurityScheme" : [ "inhaber" ]
         } ]

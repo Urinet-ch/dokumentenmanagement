@@ -167,9 +167,28 @@ public class SteuerMarkierungenSchritte {
     @Angenommen("ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag")
     public void eingangskorbMitKiVorschlag() {
         dokumentStatus = "EINGANGSKORB";
+        datum = null;
         angelegt.add(service.vorschlagen(dokumentId,
                 new Angaben(2026, CODE, new BigDecimal("12.34"), "CHF",
                         SteuerBetragQuelle.KI_VORSCHLAG, false, null), "KI"));
+    }
+
+    @Wenn("ich eine begründete manuelle Korrektur für diesen Vorschlag anlege")
+    public void steuerVorschlagKorrigieren() {
+        geaenderte = List.of(service.anlegen(dokumentId,
+                new Angaben(2026, CODE, new BigDecimal("12.35"), "CHF",
+                        SteuerBetragQuelle.MANUELL, false, "Unvollstaendiger Vorschlag korrigiert"), BENUTZER));
+    }
+
+    @Dann("bleibt die Korrektur ein unbestätigter Vorschlag und der Beleg unbestätigt")
+    public void korrigierterVorschlagBleibtUnbestaetigt() {
+        assertThat(geaenderte).singleElement().satisfies(markierung -> {
+            assertThat(markierung.status().name()).isEqualTo("VORGESCHLAGEN");
+            assertThat(markierung.betragQuelle()).isEqualTo(SteuerBetragQuelle.MANUELL);
+            assertThat(markierung.begruendung()).isEqualTo("Unvollstaendiger Vorschlag korrigiert");
+            assertThat(markierung.zaehltAlsBestaetigt(false)).isFalse();
+        });
+        assertThat(dokumentStatus).isEqualTo("EINGANGSKORB");
     }
 
     @Wenn("ich den Steuervorschlag ausdrücklich ablehne")
@@ -191,6 +210,7 @@ public class SteuerMarkierungenSchritte {
     @Wenn("das Dokument bestätigt ist und ich den Steuervorschlag bestätige")
     public void steuerVorschlagBestaetigen() {
         dokumentStatus = "ARCHIVIERUNG";
+        datum = LocalDate.of(2026, 6, 15);
         SteuerMarkierung vorschlag = angelegt.getFirst();
         geaenderte = List.of(service.bestaetigen(dokumentId, vorschlag.id(), vorschlag.version(), BENUTZER));
     }

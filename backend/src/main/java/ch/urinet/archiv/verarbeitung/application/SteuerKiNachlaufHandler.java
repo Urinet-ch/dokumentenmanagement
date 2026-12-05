@@ -13,7 +13,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
 
 import java.util.List;
-import java.util.ArrayList;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -45,7 +44,7 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
 
     @Override
     public void ausfuehren(Auftrag auftrag) throws Exception {
-        List<UUID> ids = new ArrayList<>();
+        List<UUID> ids = new java.util.ArrayList<>();
         for (int nummer = 1; ; nummer++) {
             Optional<UUID> id = auftrag.nutzlast().uuid("dokument" + nummer);
             if (id.isEmpty()) {
@@ -56,17 +55,37 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
         if (ids.isEmpty()) {
             throw new IllegalArgumentException("Nutzlast ohne ausgewählte Dokumente");
         }
+        long maske = auftrag.nutzlast().zahl("fertigMaske").orElse(0);
+        long erlaubt = (1L << ids.size()) - 1;
+        if (maske < 0 || (maske & ~erlaubt) != 0) {
+            throw new IllegalStateException("Ungültiger Nachlauf-Fortschritt");
+        }
+        Set<UUID> offen = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < ids.size(); i++) {
+            if ((maske & (1L << i)) == 0) {
+                offen.add(ids.get(i));
+            }
+        }
+        if (offen.isEmpty()) {
+            return;
+        }
         if (!budget.darfFortsetzen()) {
-            LOG.warnf("Steuer-KI-Nachlauf für Auftrag %d wegen erreichtem Budget gestoppt", auftrag.id());
+            LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
+                    Long.bitCount(maske), ids.size());
             throw new SteuerNachlaufBudgetErschoepft();
         }
-        var belege = nachlauf.archivierteDokumenteLaden(Set.copyOf(ids)).stream()
+        var belege = nachlauf.archivierteDokumenteLaden(offen).stream()
                 .collect(java.util.stream.Collectors.toMap(SteuerNachlaufPort.ArchivierterBeleg::id, beleg -> beleg));
         MandantCode mandant = auftrag.mandant();
-        for (UUID id : ids) {
+        for (int nummer = 0; nummer < ids.size(); nummer++) {
+            UUID id = ids.get(nummer);
+            long bit = 1L << nummer;
+            if ((maske & bit) != 0) {
+                continue;
+            }
             if (!budget.darfFortsetzen()) {
                 LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
-                        ids.indexOf(id), ids.size());
+                        Long.bitCount(maske), ids.size());
                 throw new SteuerNachlaufBudgetErschoepft();
             }
             SteuerNachlaufPort.ArchivierterBeleg beleg = belege.get(id);
@@ -80,16 +99,15 @@ public class SteuerKiNachlaufHandler implements AuftragHandler {
                 ergebnis = extraktion.vorschlagen(eingabe);
             } catch (SteuerNachlaufBudgetErschoepft e) {
                 LOG.warnf("Steuer-KI-Nachlauf nach %d von %d Dokumenten wegen erreichtem Budget gestoppt",
-                        ids.indexOf(id), ids.size());
+                        Long.bitCount(maske), ids.size());
                 throw e;
             }
             if (Thread.currentThread().isInterrupted()) {
                 throw new InterruptedException("Steuer-KI-Nachlauf unterbrochen");
             }
             List<SteuerVorschlag> vorschlaege = ergebnis.map(Vorschlag::steuerVorschlaege).orElse(List.of());
-            if (!vorschlaege.isEmpty()) {
-                speichern.speichern(auftrag, id, vorschlaege);
-            }
+            maske |= bit;
+            speichern.speichern(auftrag, id, vorschlaege, maske);
             LOG.infof("Steuer-KI-Nachlauf für Dokument %s mit %d Vorschlägen beendet", id, vorschlaege.size());
         }
     }

@@ -65,7 +65,7 @@
       >
         <h3 [id]="'steuer-vorschlaege-titel-' + d.id">{{ texte.steuerVorschlaege }}</h3>
         <ul>
-          @for (steuer of steuerVorschlaege(); track $index) {
+          @for (steuer of steuerVorschlaege(); track $index; let i = $index) {
             <li>
               {{ steuer.steuerjahr ?? texte.steuerjahrFehlt }} ·
               {{ steuer.kategorieCode ?? texte.steuerkategorieFehlt }} ·
@@ -73,6 +73,41 @@
                 betragAnzeige('' + steuer.betrag, steuer.waehrung ?? d.finanz?.waehrung ?? 'CHF') }}
               @if (steuer.bittePruefen) {
                 <span class="pruefen">{{ texte.bittePruefen }}</span>
+              }
+              @if (steuer.bittePruefen && darfSteuerKorrigieren()) {
+                <fieldset class="steuer-korrektur" [attr.data-test]="'steuer-korrektur-' + i">
+                  <legend>{{ texte.steuerKorrekturTitel }}</legend>
+                  <label>
+                    {{ texte.steuerjahr }}
+                    <input type="number" min="1" max="9999" [value]="steuerKorrektur(i).steuerjahr"
+                      (input)="steuerKorrekturAendern(i, 'steuerjahr', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerkategorie }}
+                    <input type="text" maxlength="100" [value]="steuerKorrektur(i).kategorieCode"
+                      (input)="steuerKorrekturAendern(i, 'kategorieCode', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerbetrag }}
+                    <input type="text" inputmode="decimal" [value]="steuerKorrektur(i).betrag"
+                      (input)="steuerKorrekturAendern(i, 'betrag', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerwaehrung }}
+                    <input type="text" maxlength="3" [value]="steuerKorrektur(i).waehrung"
+                      (input)="steuerKorrekturAendern(i, 'waehrung', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerBegruendung }}
+                    <input type="text" maxlength="1000" [value]="steuerKorrektur(i).begruendung"
+                      (input)="steuerKorrekturAendern(i, 'begruendung', $event)" />
+                  </label>
+                  <button mat-button type="button" [disabled]="!steuerKorrekturGueltig(i)
+                    || steuerKorrekturLaeuft() !== null"
+                    (click)="steuerKorrekturSpeichern(i)">
+                    {{ texte.steuerKorrekturSpeichern }}
+                  </button>
+                </fieldset>
               }
             </li>
           }
