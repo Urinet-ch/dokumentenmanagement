@@ -19,7 +19,7 @@ Then(/^sehe ich den Link «(.+)»$/, async function (name) {
 
 Then('ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund',
   { timeout: 60_000 }, async function () {
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: 900 });
       for (const schema of ['light', 'dark']) {

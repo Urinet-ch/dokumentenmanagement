@@ -12,7 +12,7 @@ const abschnitt = (welt, titel) => seiteKonto(welt).locator('section.karte').fil
 /** Kein waagrechtes Scrollen und kein axe-Befund (WCAG 2.1 A/AA); mit `verzeichnis` zusätzlich ein Bildschirmfoto. */
 export async function ohneUeberlaufUndAxe(welt, name, verzeichnis = process.env.KONTO_BILDER) {
   await welt.seite.waitForTimeout(250);
-  await welt.seite.addScriptTag({ content: axe.source });
+  await welt.seite.evaluate(axe.source);
   const ergebnis = await welt.seite.evaluate(async () => ({
     ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
