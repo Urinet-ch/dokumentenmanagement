@@ -41,6 +41,7 @@ model/api-v1-wissensseiten-get200-response.ts
 model/art-klassifikation.ts
 model/art.ts
 model/aussage.ts
+model/auswahl-dto.ts
 model/auswirkung.ts
 model/auszug-teil.ts
 model/bearbeitung.ts
@@ -153,6 +154,7 @@ model/lint-zeitplan.ts
 model/loeschvorschau.ts
 model/luecke.ts
 model/mandantenfunktionen.ts
+model/mehrfach-dto.ts
 model/models.ts
 model/oeffentliches-chat-budget.ts
 model/paket-kopf.ts
@@ -200,6 +202,7 @@ model/trennblatt-wunsch.ts
 model/typ.ts
 model/upload-ergebnis.ts
 model/upload-fehler.ts
+model/verfuegbarkeit-dto.ts
 model/verwaltung-rechte-fussnote.ts
 model/verwaltung-rolle.ts
 model/verwaltung-rollenrecht.ts
@@ -233,6 +236,7 @@ model/wissensseiten-webseitenfreigabe-aenderung.ts
 model/wissensseiten-webseitenfreigabe.ts
 model/wissensversion.ts
 model/wissensversionen.ts
+model/zeile-dto.ts
 model/zugang-optionen.ts
 param.ts
 provide-api.ts

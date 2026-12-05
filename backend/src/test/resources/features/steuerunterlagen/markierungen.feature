@@ -23,6 +23,17 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn ich beide gemeinsam ändere und die zweite Version veraltet ist
     Dann bleiben beide Markierungshistorien unverändert
 
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-5.1
+  Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
+    Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
+    Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
+    Wenn ich die Steuerübersicht für das Geschäftsjahr lese
+    Dann enthält sie nur die beiden bestätigten Werte und ihre SQL-Summen
+    Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
+    Und geänderte Belegangaben erscheinen in der Übersicht
+    Und ohne vollständiges Steuerrecht werden keine Summen geliefert
+    Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
+
   @req-3.4 @req-3.11
   Szenario: Ein Dokumentbetrag darf nur aus vorhandenen passenden Finanzdaten übernommen werden
     Angenommen ein archiviertes Dokument mit Finanzbetrag "12.34" in "CHF"

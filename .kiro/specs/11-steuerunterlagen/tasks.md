@@ -121,7 +121,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 3.7, 4.1–4.4_
   - _Abhängig von: 33.2, 33.3_
 
-- [ ] 34.2 CSV- und XLSX-Export [Backend] [QA]
+- [x] 34.2 CSV- und XLSX-Export [Backend] [QA]
   - Export mit identischem Sicht- und Summenvertrag zur Übersicht, direkt streamen, Schutz gegen
     Tabellenformeln und Protokolleintrag; Löschung und Aufbewahrung bleiben bis 32.2 offen.
   - _Anforderungen: 5.1–5.5_

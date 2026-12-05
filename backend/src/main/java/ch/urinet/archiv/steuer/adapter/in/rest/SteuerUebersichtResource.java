@@ -1,0 +1,155 @@
+package ch.urinet.archiv.steuer.adapter.in.rest;
+
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuer.application.SteuerUebersicht;
+import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.security.RolesAllowed;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
+import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Path("/steuer/uebersicht")
+@Produces(MediaType.APPLICATION_JSON)
+@Tag(name = "Steuerunterlagen")
+@RolesAllowed("inhaber")
+@Transactional
+public class SteuerUebersichtResource {
+    private final SteuerUebersicht uebersicht;
+    private final MandantAufloesung mandant;
+    private final SecurityIdentity identitaet;
+    private final ZugriffProtokoll protokoll;
+
+    public SteuerUebersichtResource(SteuerUebersicht uebersicht, MandantAufloesung mandant,
+                                   SecurityIdentity identitaet, ZugriffProtokoll protokoll) {
+        this.uebersicht = uebersicht;
+        this.mandant = mandant;
+        this.identitaet = identitaet;
+        this.protokoll = protokoll;
+    }
+
+    @GET
+    @Path("/verfuegbar")
+    @RolesAllowed("inhaber")
+    @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
+    @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
+    @Operation(summary = "Verfügbarkeit der Steuerfunktion im eigenen Mandanten")
+    @APIResponse(responseCode = "200", description = "Mandantenspezifischer Funktionsstand")
+    @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
+    @APIResponse(responseCode = "403", description = "Steuerrecht fehlt")
+    public VerfuegbarkeitDto verfuegbar() {
+        mandant.pruefen();
+        return new VerfuegbarkeitDto(uebersicht.verfuegbar());
+    }
+
+    public record VerfuegbarkeitDto(boolean aktiv) {
+    }
+
+    @GET
+    @Path("/{jahr}")
+    @RolesAllowed("inhaber")
+    @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
+    @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
+    @Operation(summary = "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung")
+    @APIResponse(responseCode = "200", description = "Bestätigte Steuerwerte und Summen")
+    @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
+    @APIResponse(responseCode = "403", description = "Steuerübersicht nicht freigegeben")
+    public List<ZeileDto> laden(@PathParam("jahr") int jahr, @HeaderParam("X-Real-Ip") String ip) {
+        mandant.pruefen();
+        var zeilen = uebersicht.laden(jahr);
+        protokollieren(ProtokollAktion.ANZEIGEN, jahr, zeilen.stream()
+                .map(SteuerUebersichtAbfrage.Zeile::dokumentId).distinct().toList(), ip);
+        return zeilen.stream().map(ZeileDto::aus).toList();
+    }
+
+    @PATCH
+    @Path("/{jahr}/mehrfach")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @RolesAllowed("inhaber")
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
+    @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_AENDERN, manuell = true)
+    @Operation(summary = "Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern")
+    @APIResponse(responseCode = "204", description = "Änderungen gespeichert")
+    @APIResponse(responseCode = "400", description = "Anfrage ungültig")
+    @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
+    @APIResponse(responseCode = "403", description = "Steuerfunktion nicht freigegeben")
+    @APIResponse(responseCode = "412", description = "Mindestens ein Stand ist veraltet")
+    @APIResponse(responseCode = "428", description = "ETag fehlt")
+    public Response gemeinsamAendern(@PathParam("jahr") int jahr, MehrfachDto dto,
+                                     @HeaderParam("X-Real-Ip") String ip) {
+        mandant.pruefen();
+        if (dto == null || dto.markierungen() == null || dto.markierungen().isEmpty()
+                || dto.markierungen().size() > 100 || dto.markierungen().stream().anyMatch(a -> a == null)) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        var auswahl = dto.markierungen().stream().map(a -> new SteuerUebersicht.Auswahl(
+                a.dokumentId(), a.markierungId(), Versionskopf.version(a.etag()))).toList();
+        uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(), dto.begruendung(),
+                identitaet.getPrincipal().getName());
+        protokollieren(ProtokollAktion.STEUER_MARKIERUNG_AENDERN, jahr, auswahl.stream()
+                .map(SteuerUebersicht.Auswahl::dokumentId).distinct().toList(), ip);
+        return Response.noContent().build();
+    }
+
+    public record AuswahlDto(UUID dokumentId, UUID markierungId, String etag) {
+    }
+
+    public record MehrfachDto(List<AuswahlDto> markierungen, Integer steuerjahr, String kategorieCode,
+                              @Schema(required = true, minLength = 1, maxLength = 1000) String begruendung) {
+    }
+
+    private void protokollieren(ProtokollAktion aktion, int jahr, List<UUID> dokumente, String ip) {
+        String benutzer = identitaet.getPrincipal().getName();
+        String rolle = Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow().name();
+        ProtokollDetails details = new ProtokollDetails("Steuerjahr " + jahr, null, null);
+        if (dokumente.isEmpty()) {
+            protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), Optional.of(rolle), aktion,
+                    Optional.empty(), IpAdresse.aus(ip), details));
+        } else {
+            for (UUID id : dokumente) {
+                protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer), Optional.of(rolle), aktion,
+                        Optional.of(id), IpAdresse.aus(ip), details));
+            }
+        }
+    }
+
+    public record ZeileDto(UUID markierungId, UUID dokumentId, int version, LocalDate datum, String partner,
+                           String kategorieCode,
+                           String kategorieName, String dokumentPfad, String betrag, String waehrung, String kategorieSumme,
+                           String jahresSumme) {
+        static ZeileDto aus(SteuerUebersichtAbfrage.Zeile zeile) {
+            return new ZeileDto(zeile.markierungId(), zeile.dokumentId(), zeile.version(), zeile.datum(), zeile.partner(),
+                    zeile.kategorieCode(), zeile.kategorieName(), "/dokument/" + zeile.dokumentId(),
+                    zeile.betrag().toPlainString(), zeile.waehrung(),
+                    zeile.kategorieSumme().toPlainString(), zeile.jahresSumme().toPlainString());
+        }
+    }
+}

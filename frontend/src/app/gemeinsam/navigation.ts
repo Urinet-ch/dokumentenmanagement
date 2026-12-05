@@ -67,6 +67,13 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'importe',
   },
   {
+    pfad: '/steuer',
+    text: TEXTE.steuer.titel,
+    aktion: 'A32',
+    gruppe: 'bestand',
+    symbol: 'dokument',
+  },
+  {
     pfad: '/vollstaendigkeit',
     text: TEXTE.menue.vollstaendigkeit,
     aktion: 'VOLLSTAENDIGKEIT',

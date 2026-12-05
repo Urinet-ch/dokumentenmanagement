@@ -335,6 +335,15 @@ components:
           type: boolean
         zugeordnet:
           type: boolean
+    AuswahlDto:
+      type: object
+      properties:
+        dokumentId:
+          $ref: "#/components/schemas/UUID"
+        markierungId:
+          $ref: "#/components/schemas/UUID"
+        etag:
+          type: string
     Auswirkung:
       type: object
       properties:
@@ -3194,6 +3203,24 @@ components:
           type: boolean
           description: Die Steuerfunktion ist für den Mandanten freigeschaltet und
             hat aktive Kategorien (Spec 11)
+    MehrfachDto:
+      type: object
+      properties:
+        markierungen:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuswahlDto"
+        steuerjahr:
+          type: integer
+          format: int32
+        kategorieCode:
+          type: string
+        begruendung:
+          type: string
+          maxLength: 1000
+          minLength: 1
+      required:
+      - begruendung
     OeffentlichesChatBudget:
       type: object
       properties:
@@ -4242,6 +4269,11 @@ components:
           type: string
         detail:
           type: string
+    VerfuegbarkeitDto:
+      type: object
+      properties:
+        aktiv:
+          type: boolean
     VerwaltungRechteFussnote:
       type: object
       required:
@@ -4803,6 +4835,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Wissensversion"
+    ZeileDto:
+      type: object
+      properties:
+        markierungId:
+          $ref: "#/components/schemas/UUID"
+        dokumentId:
+          $ref: "#/components/schemas/UUID"
+        version:
+          type: integer
+          format: int32
+        datum:
+          $ref: "#/components/schemas/LocalDate"
+        partner:
+          type: string
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        dokumentPfad:
+          type: string
+        betrag:
+          type: string
+        waehrung:
+          type: string
+        kategorieSumme:
+          type: string
+        jahresSumme:
+          type: string
     ZugangOptionen:
       type: object
       properties:
@@ -9665,6 +9725,151 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuer/uebersicht/verfuegbar:
+    get:
+      summary: Verfügbarkeit der Steuerfunktion im eigenen Mandanten
+      tags:
+      - Steuerunterlagen
+      responses:
+        "200":
+          description: Mandantenspezifischer Funktionsstand
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerfuegbarkeitDto"
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: Steuerrecht fehlt
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer/uebersicht/{jahr}:
+    get:
+      summary: Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Bestätigte Steuerwerte und Summen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ZeileDto"
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: Steuerübersicht nicht freigegeben
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer/uebersicht/{jahr}/mehrfach:
+    patch:
+      summary: Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MehrfachDto"
+        required: true
+      responses:
+        "204":
+          description: Änderungen gespeichert
+        "400":
+          description: Anfrage ungültig
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: Steuerfunktion nicht freigegeben
+        "412":
+          description: Mindestens ein Stand ist veraltet
+        "428":
+          description: ETag fehlt
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/export/csv:
+    get:
+      summary: Steuerunterlagen als CSV exportieren
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: kategorie
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Direkter CSV-Download
+          content:
+            text/csv: {}
+        "403":
+          description: Steuerzugriff nicht erlaubt
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/export/xlsx:
+    get:
+      summary: Steuerunterlagen als XLSX exportieren
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: kategorie
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Direkter XLSX-Download
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        "403":
+          description: Steuerzugriff nicht erlaubt
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

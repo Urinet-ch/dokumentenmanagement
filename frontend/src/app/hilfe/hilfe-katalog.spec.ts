@@ -75,7 +75,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
   it('führt die Abschnitte in der Reihenfolge von Req 6.1 und Unterabschnitte nur unter ihrem Abschnitt', () => {
     // Req 6.1; die Abschnitte kommen mit 22.5 bis 22.7, darum genügt hier die Reihenfolge der vorhandenen.
     const reihenfolge = ['erste-schritte', 'erfassen', 'eingangskorb', 'stapel', 'suche', 'chat', 'dokument', 'kontakte', 'wissen',
-      'importe', 'quellen', 'vollstaendigkeit', 'jahresexport', 'verwaltung', 'probleme'];
+      'importe', 'quellen', 'vollstaendigkeit', 'steuer', 'jahresexport', 'verwaltung', 'probleme'];
     const abschnitte = HILFE_KATALOG.filter((e) => !e.eltern).map((e) => e.anker);
     expect(abschnitte.every((a) => reihenfolge.includes(a)), abschnitte.join(', ')).toBe(true);
     expect(abschnitte).toEqual(reihenfolge.filter((a) => abschnitte.includes(a)));
@@ -103,6 +103,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
       importe: { eine: ['A12'], pfade: ['/importe'] },
       quellen: { eine: ['A27'], pfade: ['/quellen'] },
       vollstaendigkeit: { eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
+      steuer: { eine: ['A32'], pfade: ['/steuer'] },
       jahresexport: { eine: ['EXPORT'], pfade: ['/export'] },
       verwaltung: { eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },
       'verwaltung-dokumentarten': { eine: ['A11'], eltern: 'verwaltung', pfade: ['/verwaltung/dokumentarten'] },
