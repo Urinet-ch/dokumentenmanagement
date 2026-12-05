@@ -86,19 +86,18 @@ class S3WiederherstellungAntwortTest {
     }
 
     @Test
-    void fehlerBeiObjectLockOderVersionslisteLaesstKeinenZustandZurueck() {
-        assertThat(ziel.leer(MANDANT)).isTrue();
-        server.stubFor(get(urlPathEqualTo(BUCKET))
-                .withQueryParam("object-lock", com.github.tomakehurst.wiremock.client.WireMock.matching(".*"))
-                .willReturn(aResponse().withStatus(403)));
-        assertThatThrownBy(() -> ziel.leer(MANDANT)).isInstanceOf(S3Exception.class);
-        assertThatThrownBy(() -> ziel.schreiben("a", "v", Instant.now(), new ByteArrayInputStream(new byte[0]), 0))
-                .isInstanceOf(IllegalStateException.class);
-        sperre("<ObjectLockEnabled>Enabled</ObjectLockEnabled>");
-        server.stubFor(get(urlPathEqualTo(BUCKET))
-                .withQueryParam("versions", com.github.tomakehurst.wiremock.client.WireMock.matching(".*"))
-                .willReturn(aResponse().withStatus(403)));
-        assertThatThrownBy(() -> ziel.leer(MANDANT)).isInstanceOf(S3Exception.class);
+    void versionierungsabfrage403OhneBodyIstKeinZugriff() {
+        verweigern("versioning");
+    }
+
+    @Test
+    void objectLockAbfrage403OhneBodyIstKeinZugriff() {
+        verweigern("object-lock");
+    }
+
+    @Test
+    void versionsliste403OhneBodyIstKeinZugriff() {
+        verweigern("versions");
     }
 
     @Test
@@ -151,5 +150,18 @@ class S3WiederherstellungAntwortTest {
         server.stubFor(get(urlPathEqualTo(BUCKET)).withQueryParam(parameter,
                         com.github.tomakehurst.wiremock.client.WireMock.matching(".*"))
                 .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/xml").withBody(xml)));
+    }
+
+    private void verweigern(String parameter) {
+        assertThat(ziel.leer(MANDANT)).isTrue();
+        server.stubFor(get(urlPathEqualTo(BUCKET)).withQueryParam(parameter,
+                        com.github.tomakehurst.wiremock.client.WireMock.matching(".*"))
+                .willReturn(aResponse().withStatus(403)));
+        assertThatThrownBy(() -> ziel.leer(MANDANT))
+                .isInstanceOf(WiederherstellungsZielKeinZugriff.class)
+                .hasCauseInstanceOf(S3Exception.class)
+                .satisfies(e -> assertThat(((S3Exception) e.getCause()).statusCode()).isEqualTo(403));
+        assertThatThrownBy(() -> ziel.schreiben("a", "v", Instant.now(), new ByteArrayInputStream(new byte[0]), 0))
+                .isInstanceOf(IllegalStateException.class);
     }
 }

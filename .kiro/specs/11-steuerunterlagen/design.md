@@ -124,8 +124,16 @@ steuer_markierung_version (INSERT-only)
 `status` ist `VORGESCHLAGEN`, `BESTAETIGT` oder `ABGELEHNT`. Eine abgelehnte Markierung bleibt
 historisch sichtbar, zählt aber nirgends. Der aktuelle Stand kommt aus der letzten
 `steuer_markierung_version`; frühere Versionen werden nicht aktualisiert oder gelöscht.
+Manuell angelegte Markierungen beginnen als Vorschlag; jede Änderung erzeugt einen neuen Vorschlag,
+auch nach Bestätigung oder Ablehnung. Bestätigung erfolgt nie automatisch.
 `betrag_quelle` unterscheidet mindestens KI-Vorschlag, aus `dokument_finanz` übernommen und manuelle
-Eingabe. Manuelle Beträge, Teilbeträge und Korrekturen benötigen eine Pflichtbegründung.
+Eingabe. Die Quelle `DOKUMENT` ist nur bei gleichem Betrag und gleicher Währung in `dokument_finanz`
+zulässig. Manuelle Beträge, Teilbeträge und Korrekturen einschliesslich Mehrfachänderungen benötigen
+eine neue Pflichtbegründung.
+
+Das Steuerjahr ist eine Jahreszahl von 1 bis 9999; im Privatmandanten bezeichnet sie ein
+Kalenderjahr, im Firmenmandanten ein Geschäftsjahr. Es muss nicht dem Belegdatum oder dem
+Geschäftsjahr des Dokuments entsprechen.
 
 Datum, Partner, Originalbetrag und Quelldokument-URL werden über das verknüpfte Dokument und
 `dokument_finanz` gelesen, nicht in jeder Markierung dupliziert. Der angesetzte Steuerbetrag ist

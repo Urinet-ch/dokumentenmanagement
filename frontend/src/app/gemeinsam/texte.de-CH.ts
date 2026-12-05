@@ -2171,6 +2171,10 @@ export const TEXTE = {
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
       STAPEL_EMPFANGEN: 'Scan-Stapel empfangen',
       STAPEL_DUBLETTE: 'Scan-Stapel als Dublette erkannt',
+      STEUER_MARKIERUNG_ANLEGEN: 'Steuermarkierung angelegt',
+      STEUER_MARKIERUNG_AENDERN: 'Steuermarkierung geändert',
+      STEUER_MARKIERUNG_BESTAETIGEN: 'Steuermarkierung bestätigt',
+      STEUER_MARKIERUNG_ABLEHNEN: 'Steuermarkierung abgelehnt',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',

@@ -59,18 +59,19 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Folge zu #912: Privater Startkatalog als Seed-Fragment für einen künftig separat
     provisionierten Privatmandanten; Gesundheitskategorien bleiben gesperrt und schützenswert.
 
-- [ ] 33.2 Markierungen, Append-only-Historie und REST-Vertrag [Backend]
+- [x] 33.2 Markierungen, Append-only-Historie und REST-Vertrag [Backend]
   - Mandantenschema, aktuelle Markierungsversion, Statuswechsel, Betragspräzision,
     Pflichtbegründungen für manuelle Beträge, Teilbeträge und Korrekturen, Jahreszuordnung,
     Optimistic Locking, Fehlerantworten und Audit implementieren; keine Änderungen an bestehenden
     Changesets.
   - Nachträgliches manuelles Markieren archivierter Dokumente und gemeinsame Statusmenge
-    umsetzen; Status bei manuellem Anlegen und eine allfällige Rücksetzung bei Änderung einer
-    bestätigten Markierung nach 3.8 festlegen. Privat gilt das Kalenderjahr, für Firmen das
+    umsetzen; nach 3.8 startet die manuelle Markierung als Vorschlag, Änderungen erzeugen
+    einen neuen Vorschlag. Privat gilt das Kalenderjahr, für Firmen das
     Geschäftsjahr; keine unterjährigen MWST-Perioden.
-  - Offen aus Review #912: Entfernen einer Kategorie per Konfigurationsdatei nur ohne bestehende
-    Markierungen erlauben (Req 1.3); insbesondere das Entfernen und Neuanlegen einer besonders
-    schützenswerten Kategorie darf deren Schutz nicht umgehen. Mit dem Schutz aus 33.3 abstimmen.
+  - Review #912 / F904e umgesetzt: Entfernte Kategorien mit Markierungen bleiben als inaktiv
+    nachvollziehbar; besonders schützenswerte Codes bleiben anhand der Konfigurationshistorie
+    geschützt, auch wenn sie entfernt und ohne Schutz neu angelegt werden. Mit Cucumber und JUnit
+    für Req 1.3 abgedeckt.
   - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
