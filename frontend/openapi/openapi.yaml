@@ -9776,6 +9776,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/steuer/uebersicht/{jahr}/mehrfach:
     patch:
       summary: Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern
@@ -9842,6 +9845,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/export/xlsx:
     get:
       summary: Steuerunterlagen als XLSX exportieren
@@ -9870,6 +9876,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

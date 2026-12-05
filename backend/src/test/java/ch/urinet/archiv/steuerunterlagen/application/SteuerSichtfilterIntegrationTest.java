@@ -8,6 +8,7 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.quarkus.security.identity.SecurityIdentity;
 import jakarta.enterprise.inject.Instance;
 import jakarta.persistence.EntityManager;
@@ -39,32 +40,34 @@ class SteuerSichtfilterIntegrationTest {
     @Test
     void jahresvertragPrueftFreigabeUndAlleQuelldokumente() {
         var filter = filter(Set.of("treuhaender"));
-        assertThatCode(() -> filter.pruefen(2025)).doesNotThrowAnyException();
+        assertThatCode(() -> filter.pruefen(SteuerAktion.A32, 2025)).doesNotThrowAnyException();
         assertThat(sql).hasSize(2);
         assertThat(sql.getFirst()).containsIgnoringCase("lock table");
         assertThat(sql.getLast()).contains("steuer_markierung_version", "BESTAETIGT", "ARCHIVIERT");
 
         dokumentSichtbar = false;
-        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
         dokumentSichtbar = true;
         dokumentBestaetigt = false;
-        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
         dokumentBestaetigt = true;
         mindeststufe = Vertraulichkeit.PERSONAL;
-        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
         dokumentstufe = "PERSONAL";
-        assertThatCode(() -> filter.pruefen(2025)).doesNotThrowAnyException();
+        assertThatCode(() -> filter.pruefen(SteuerAktion.A32, 2025)).doesNotThrowAnyException();
         freigabe = false;
-        assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
     }
 
     @Test
     void staerksteRolleUndFreigegebenesJahrSindMassgeblich() {
-        assertThatThrownBy(() -> filter(Set.of("treuhaender")).pruefen(2026)).isInstanceOf(FachFehler.class);
-        assertThatThrownBy(() -> filter(Set.of("treuhaender", "mitarbeiter")).pruefen(2025))
+        assertThatThrownBy(() -> filter(Set.of("treuhaender")).pruefen(SteuerAktion.A32, 2026))
                 .isInstanceOf(FachFehler.class);
-        assertThatThrownBy(() -> filter(Set.of()).pruefen(2025)).isInstanceOf(FachFehler.class);
-        assertThatCode(() -> filter(Set.of("inhaber")).pruefen(2025)).doesNotThrowAnyException();
+        assertThatThrownBy(() -> filter(Set.of("treuhaender", "mitarbeiter")).pruefen(SteuerAktion.A32, 2025))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> filter(Set.of()).pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
+        assertThatCode(() -> filter(Set.of("inhaber")).pruefen(SteuerAktion.A32, 2025))
+                .doesNotThrowAnyException();
     }
 
     private SteuerSichtfilterJahresfreigabe filter(Set<String> rollen) {
@@ -113,7 +116,7 @@ class SteuerSichtfilterIntegrationTest {
             if (!methode.equals("get")) throw new UnsupportedOperationException(methode);
             return em;
         });
-        return new SteuerSichtfilterJahresfreigabe(jahr -> { }, identitaet, sichtpruefung, entityManager);
+        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung, entityManager);
     }
 
     private Dokument dokument() {

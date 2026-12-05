@@ -3,8 +3,7 @@ package ch.urinet.archiv.steuer.adapter.in.rest;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
-import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
-import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerExport;
 import ch.urinet.archiv.steuer.application.SteuerExportZeile;
@@ -47,8 +46,8 @@ public class SteuerExportResource {
     @Path("/csv")
     @Produces("text/csv")
     @Blocking
-    @ErfordertAktion(value = Aktion.A33, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "Steuerunterlagen als CSV exportieren")
     @APIResponse(responseCode = "200", description = "Direkter CSV-Download")
@@ -61,8 +60,8 @@ public class SteuerExportResource {
     @Path("/xlsx")
     @Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     @Blocking
-    @ErfordertAktion(value = Aktion.A33, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "Steuerunterlagen als XLSX exportieren")
     @APIResponse(responseCode = "200", description = "Direkter XLSX-Download")

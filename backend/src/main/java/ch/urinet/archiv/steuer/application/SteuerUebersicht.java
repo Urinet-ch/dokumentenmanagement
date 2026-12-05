@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -27,10 +28,15 @@ public class SteuerUebersicht {
 
     @Transactional
     public List<SteuerUebersichtAbfrage.Zeile> laden(int jahr) {
+        return laden(jahr, SteuerAktion.A32);
+    }
+
+    @Transactional
+    public List<SteuerUebersichtAbfrage.Zeile> laden(int jahr, SteuerAktion aktion) {
         if (jahr < 1 || jahr > 9999) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        sichtfilter.pruefen(jahr);
+        sichtfilter.pruefen(aktion, jahr);
         if (!kategorien.steuerfunktionAktiv()) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
@@ -57,7 +63,7 @@ public class SteuerUebersicht {
         }
         List<SteuerUebersichtAbfrage.Zeile> sichtbar = laden(jahr);
         if (neuesJahr != null) {
-            sichtfilter.pruefen(neuesJahr);
+            sichtfilter.pruefen(SteuerAktion.A30, neuesJahr);
         }
         Set<Auswahl> sichtbareStaende = sichtbar.stream()
                 .map(z -> new Auswahl(z.dokumentId(), z.markierungId(), z.version())).collect(Collectors.toSet());

@@ -253,7 +253,7 @@ class JdbcSteuerMarkierungRepositoryTest {
             }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
-        SteuerUebersicht gemeinsam = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht, service);
+        SteuerUebersicht gemeinsam = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht, service);
         im(URINET, () -> {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""

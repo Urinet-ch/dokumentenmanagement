@@ -17,7 +17,7 @@ class SteuerUebersichtTest {
     @Test
     void verweigertOhneVollstaendigeSichtVorDerSummenabfrage() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerUebersicht service = new SteuerUebersicht(jahr -> {
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }, kategorien(true), jahr -> {
             abgefragt.set(true);
@@ -30,7 +30,7 @@ class SteuerUebersichtTest {
     @Test
     void deaktivierteFunktionGibtKeineSummenFrei() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerUebersicht service = new SteuerUebersicht(jahr -> { }, kategorien(false), jahr -> {
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(false), jahr -> {
             abgefragt.set(true);
             return List.of();
         }, null);

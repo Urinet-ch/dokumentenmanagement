@@ -40,15 +40,15 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
 
     @Override
     @Transactional
-    public void pruefen(int steuerjahr) {
+    public void pruefen(SteuerAktion aktion, int steuerjahr) {
         Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
         if (rolle == Rolle.INHABER) {
             // Der Basis-Platzhalter lässt nur Inhaber durch; Treuhänder prüft diese Dekoration vollständig.
-            basisfilter.pruefen(steuerjahr);
+            basisfilter.pruefen(aktion, steuerjahr);
         }
-        sichtpruefung.berechtigungPruefen(benutzer, SteuerAktion.A32, steuerjahr);
+        sichtpruefung.berechtigungPruefen(benutzer, aktion, steuerjahr);
 
         // Auch Mehrfachänderungen nach der Prüfung dürfen nicht gleichzeitig eine Sperre hochstufen.
         entityManager.get().createNativeQuery("""
@@ -69,6 +69,6 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
         var kandidaten = zeilen.stream()
                 .map(z -> new SteuerSichtpruefung.Kandidat(steuerjahr, (String) z[1], (UUID) z[0]))
                 .toList();
-        sichtpruefung.vollstaendigSichtbar(benutzer, SteuerAktion.A32, steuerjahr, kandidaten);
+        sichtpruefung.vollstaendigSichtbar(benutzer, aktion, steuerjahr, kandidaten);
     }
 }

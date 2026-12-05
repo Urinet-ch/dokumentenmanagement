@@ -12051,7 +12051,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12143,7 +12143,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12181,7 +12181,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
