@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.adapter.in.rest;
 
 import ch.urinet.archiv.ablage.domain.Ansicht;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
+import ch.urinet.archiv.ablage.domain.DateiStrom;
 import ch.urinet.archiv.ablage.domain.VorsignierteUrl;
 import ch.urinet.archiv.dokument.application.Aenderung;
 import ch.urinet.archiv.dokument.application.Bestaetigung;
@@ -54,6 +55,7 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
@@ -538,18 +540,89 @@ public class DokumentResource {
         MandantCode mandant = aufloesung.pruefen();
         DateiRolle rolle = rolle(variante);
         int nummer = nummer(rolle, nr);
-        VorsignierteUrl url = datei.herunterladen(benutzer(identitaet), mandant, id, rolle, nummer,
-                ansicht(ansicht));
+        Benutzer benutzer = benutzer(identitaet);
+        Ansicht dateiansicht = ansicht(ansicht);
+        var sicht = datei.sichtregel(benutzer);
+        if (sicht.jahresfreigabeErforderlich()) {
+            datei.finden(sicht, id, rolle, nummer);
+            if (alsJson(kopf)) {
+                return Response.ok(new DownloadAdresseDto(proxyPfad(id, rolle, nummer, dateiansicht), null, true))
+                        .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+            }
+            return dateiStream(benutzer, mandant, id, rolle, nummer, dateiansicht);
+        }
+        VorsignierteUrl url = datei.herunterladen(sicht, mandant, id, rolle, nummer, dateiansicht);
         Response.ResponseBuilder antwort = alsJson(kopf)
-                ? Response.ok(new DownloadAdresseDto(url.url().toString(), url.gueltigBis()))
+                ? Response.ok(new DownloadAdresseDto(url.url().toString(), url.gueltigBis(), false))
                 : Response.status(Response.Status.FOUND).location(url.url());
         return antwort.header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 
-    @Schema(name = "DownloadAdresse", description = "Vorsignierte URL für genau eine Versions-ID (Req 14.6)")
+    @GET
+    @Path("/{id}/datei/strom")
+    @Produces(MediaType.APPLICATION_OCTET_STREAM)
+    @ErfordertAktion(Aktion.A2)
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN)
+    @Operation(summary = "Dokumentdatei widerrufbar streamen",
+            description = "Prüft die Dokumentensicht bei jedem Abruf und streamt genau die gespeicherte Version. "
+                    + "Für Treuhänder im Privatmandanten.")
+    @APIResponse(responseCode = "200", description = "Dateiinhalt",
+            content = @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM,
+                    schema = @Schema(type = SchemaType.STRING, format = "binary")))
+    @APIResponse(responseCode = "404", description = "Dokument oder Datei nicht sichtbar")
+    public Response dateiStream(@PathParam("id") UUID id,
+                                @QueryParam("variante") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                                        enumeration = {"pdfa", "original", "arbeitsfassung"}, defaultValue = "pdfa"))
+                                String variante,
+                                @QueryParam("ansicht") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                                        enumeration = {"download", "vorschau"}, defaultValue = "download"))
+                                String ansicht,
+                                @QueryParam("nr") @Parameter(description = "Nummer der Datei (nur original und "
+                                        + "arbeitsfassung)", schema = @Schema(type = SchemaType.INTEGER,
+                                        format = "int32", minimum = "1", maximum = "9999")) String nr) {
+        MandantCode mandant = aufloesung.pruefen();
+        return dateiStream(benutzer(identitaet), mandant, id, rolle(variante), nummer(rolle(variante), nr),
+                ansicht(ansicht));
+    }
+
+    private Response dateiStream(Benutzer benutzer, MandantCode mandant, UUID id, DateiRolle rolle, int nummer,
+                                 Ansicht ansicht) {
+        var dateiDownload = datei.oeffnen(benutzer, mandant, id, rolle, nummer);
+        var schluessel = dateiDownload.schluessel();
+        String typ = Ansicht.anzeigbarerTyp(schluessel).orElse("application/octet-stream");
+        boolean inline = ansicht == Ansicht.VORSCHAU && !typ.equals("application/octet-stream");
+        StreamingOutput inhalt = ausgabe -> {
+            try (DateiStrom strom = dateiDownload.strom()) {
+                strom.inhalt().transferTo(ausgabe);
+            }
+        };
+        return Response.ok(inhalt, typ)
+                .header("Content-Disposition", (inline ? "inline" : "attachment") + "; filename=\""
+                        + Ansicht.dateiname(schluessel) + "\"")
+                .header("Content-Length", dateiDownload.strom().laenge())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .build();
+    }
+
+    private static String proxyPfad(UUID id, DateiRolle rolle, int nummer, Ansicht ansicht) {
+        String variante = switch (rolle) {
+            case PDFA -> "pdfa";
+            case ORIGINAL -> "original";
+            case ARBEITSFASSUNG -> "arbeitsfassung";
+        };
+        String basis = "/api/v1/dokumente/" + id + "/datei/strom?variante=" + variante + "&ansicht="
+                + ansicht.name().toLowerCase(java.util.Locale.ROOT);
+        return nummer == 0 ? basis : basis + "&nr=" + nummer;
+    }
+
+    @Schema(name = "DownloadAdresse", description = "Vorsignierte URL oder widerrufbar geschützte Stream-Adresse")
     public record DownloadAdresseDto(
-            @Schema(required = true, description = "nur für GET, bis gueltigBis ein Zugangsschlüssel") String url,
-            @Schema(required = true) Instant gueltigBis) {
+            @Schema(required = true, description = "Adresse für GET; bei proxy wird die Berechtigung erneut geprüft")
+            String url,
+            @Schema(nullable = true, description = "Ablaufzeitpunkt einer vorsignierten URL; leer bei proxy")
+            Instant gueltigBis,
+            @Schema(required = true) boolean proxy) {
 
         @Override
         public String toString() {

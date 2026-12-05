@@ -33,6 +33,18 @@ export class HttpDokumentService extends DokumentPort {
     });
   }
 
+  datei(id: string, variante: Variante, ansicht: Ansicht): Observable<Blob> {
+    return this.dokumente.apiV1DokumenteIdDateiStromGet(
+      id,
+      ansicht,
+      variante === 'original' ? 1 : undefined,
+      variante,
+      'body',
+      false,
+      { httpHeaderAccept: 'application/octet-stream' },
+    );
+  }
+
   vorschau(id: string, seite: number): Observable<Blob> {
     return this.dokumente.apiV1DokumenteIdVorschauGet(id, seite);
   }

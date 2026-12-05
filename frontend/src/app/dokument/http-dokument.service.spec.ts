@@ -25,7 +25,7 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(anfrage.request.params.get('variante')).toBe('pdfa');
     expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
     expect(anfrage.request.params.has('nr')).toBe(false);
-    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z' });
+    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z', proxy: false });
   });
 
   it('holt beim Original die erste Datei', () => {
@@ -34,7 +34,25 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(anfrage.request.params.get('variante')).toBe('original');
     expect(anfrage.request.params.get('nr')).toBe('1');
     expect(anfrage.request.params.get('ansicht')).toBe('download');
-    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z' });
+    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z', proxy: false });
+  });
+
+  it('holt eine widerrufbar geschützte Datei als Blob über den Archiv-Endpunkt', () => {
+    dienst.datei('d1', 'pdfa', 'vorschau').subscribe();
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei/strom');
+    expect(anfrage.request.params.get('variante')).toBe('pdfa');
+    expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
+    expect(anfrage.request.responseType).toBe('blob');
+    anfrage.flush(new Blob(['pdf'], { type: 'application/pdf' }));
+  });
+
+  it('fragt beim Originalstream die erste Datei an', () => {
+    dienst.datei('d1', 'original', 'download').subscribe();
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei/strom');
+    expect(anfrage.request.params.get('variante')).toBe('original');
+    expect(anfrage.request.params.get('ansicht')).toBe('download');
+    expect(anfrage.request.params.get('nr')).toBe('1');
+    anfrage.flush(new Blob(['pdf'], { type: 'application/pdf' }));
   });
 
   it('ändert mit If-Match aus der Version (Req 10.1)', () => {

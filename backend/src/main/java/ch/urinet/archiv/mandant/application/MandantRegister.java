@@ -16,6 +16,11 @@ public interface MandantRegister {
 
     List<Mandant> aktive();
 
+    /** Aktiver Mandant aus dem Register. */
+    default Optional<Mandant> finden(MandantCode code) {
+        return aktive().stream().filter(mandant -> mandant.code().equals(code)).findFirst();
+    }
+
     /**
      * Mandant, der eingetragen, aber noch nie aktiviert wurde (inaktiv, ohne Abbau); leer sonst. Nur so ein Mandant
      * darf die Provisionierung fortsetzen (Req 1.5). Standard leer (fail closed: kein Fortsetzen).

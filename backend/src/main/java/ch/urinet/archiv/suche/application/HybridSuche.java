@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.application.KiVerbrauchPort;
 import ch.urinet.archiv.ki.application.RerankerPort;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.sicherheit.application.SichtregelAnwendung;
 import ch.urinet.archiv.suche.domain.Abschnitttreffer;
 import ch.urinet.archiv.suche.domain.Aktualitaetsranking;
 import ch.urinet.archiv.suche.domain.Aktualitaetsregel;
@@ -75,16 +76,28 @@ public class HybridSuche {
     private final KiVerbrauchPort verbrauch;
     private final SucheTransaktion transaktion;
     private final Clock uhr;
+    private final Function<Benutzer, Sichtregel> sichtregeln;
 
     @Inject
     public HybridSuche(SuchePort volltext, VektorSuchePort vektor, EmbeddingPort embedding, RerankerPort reranker,
+                       KiVerbrauchPort verbrauch, SucheTransaktion transaktion, SichtregelAnwendung sichtregeln) {
+        this(volltext, vektor, embedding, reranker, verbrauch, transaktion, Clock.systemUTC(), sichtregeln::fuer);
+    }
+
+    public HybridSuche(SuchePort volltext, VektorSuchePort vektor, EmbeddingPort embedding, RerankerPort reranker,
                        KiVerbrauchPort verbrauch, SucheTransaktion transaktion) {
-        this(volltext, vektor, embedding, reranker, verbrauch, transaktion, Clock.systemUTC());
+        this(volltext, vektor, embedding, reranker, verbrauch, transaktion, Clock.systemUTC(), Sichtregel::fuer);
     }
 
     /** {@code uhr} bestimmt «heute» der Aktualitätsgewichtung (Spec 03, Req 5.12); in Tests eine feste Uhr. */
     HybridSuche(SuchePort volltext, VektorSuchePort vektor, EmbeddingPort embedding, RerankerPort reranker,
                 KiVerbrauchPort verbrauch, SucheTransaktion transaktion, Clock uhr) {
+        this(volltext, vektor, embedding, reranker, verbrauch, transaktion, uhr, Sichtregel::fuer);
+    }
+
+    private HybridSuche(SuchePort volltext, VektorSuchePort vektor, EmbeddingPort embedding, RerankerPort reranker,
+                        KiVerbrauchPort verbrauch, SucheTransaktion transaktion, Clock uhr,
+                        Function<Benutzer, Sichtregel> sichtregeln) {
         this.volltext = volltext;
         this.vektor = vektor;
         this.embedding = embedding;
@@ -92,11 +105,12 @@ public class HybridSuche {
         this.verbrauch = verbrauch;
         this.transaktion = transaktion;
         this.uhr = uhr;
+        this.sichtregeln = sichtregeln;
     }
 
     /** Suche der PWA: mit Dateinamen in Auszug und Treffer (Req 14.8, 14.9), höchstens {@value #PWA} Treffer. */
     public Hybridergebnis suchen(Benutzer benutzer, Suchanfrage anfrage) {
-        return suchen(anfrage, Sichtregel.fuer(benutzer), true, PWA);
+        return suchen(anfrage, sichtregeln.apply(benutzer), true, PWA);
     }
 
     /**

@@ -10,13 +10,17 @@
 
 
 /**
- * Vorsignierte URL für genau eine Versions-ID (Req 14.6)
+ * Vorsignierte URL oder widerrufbar geschützte Stream-Adresse
  */
 export interface DownloadAdresse { 
     /**
-     * nur für GET, bis gueltigBis ein Zugangsschlüssel
+     * Adresse für GET; bei proxy wird die Berechtigung erneut geprüft
      */
     url: string;
-    gueltigBis: string;
+    /**
+     * Ablaufzeitpunkt einer vorsignierten URL; leer bei proxy
+     */
+    gueltigBis?: string | null;
+    proxy: boolean;
 }
 

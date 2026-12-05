@@ -6,7 +6,10 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.quarkus.security.identity.SecurityIdentity;
@@ -36,6 +39,7 @@ class SteuerSichtfilterIntegrationTest {
     private boolean dokumentBestaetigt = true;
     private Vertraulichkeit mindeststufe = Vertraulichkeit.NORMAL;
     private String dokumentstufe = "NORMAL";
+    private SteuerSichtpruefung sichtpruefung;
 
     @Test
     void jahresvertragPrueftFreigabeUndAlleQuelldokumente() {
@@ -70,6 +74,22 @@ class SteuerSichtfilterIntegrationTest {
                 .doesNotThrowAnyException();
     }
 
+    @Test
+    void einzelmarkierungBleibtOhneFreigabeOderSichtbaresQuelldokumentUnsichtbar() {
+        filter(Set.of("treuhaender"));
+        Benutzer treuhaender = new Benutzer("synthetisch", Rolle.TREUHAENDER);
+
+        assertThat(sichtpruefung.sichtbarWennFreigegeben(treuhaender, SteuerAktion.A32, 2025,
+                "SYNTHETISCH", DOKUMENT_ID)).isTrue();
+        freigabe = false;
+        assertThat(sichtpruefung.sichtbarWennFreigegeben(treuhaender, SteuerAktion.A32, 2025,
+                "SYNTHETISCH", DOKUMENT_ID)).isFalse();
+        freigabe = true;
+        dokumentSichtbar = false;
+        assertThat(sichtpruefung.sichtbarWennFreigegeben(treuhaender, SteuerAktion.A32, 2025,
+                "SYNTHETISCH", DOKUMENT_ID)).isFalse();
+    }
+
     private SteuerSichtfilterJahresfreigabe filter(Set<String> rollen) {
         JahresfreigabeRepository freigaben = new JahresfreigabeRepository() {
             @Override
@@ -94,7 +114,7 @@ class SteuerSichtfilterIntegrationTest {
             if (!methode.equals("finden")) throw new UnsupportedOperationException(methode);
             return dokumentSichtbar ? Optional.of(dokument()) : Optional.empty();
         });
-        SteuerSichtpruefung sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
+        sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
                 new TestSteuerkategorienAbfrage(code -> Optional.of(mindeststufe)));
         SecurityIdentity identitaet = proxy(SecurityIdentity.class, (methode, args) -> switch (methode) {
             case "getRoles" -> rollen;

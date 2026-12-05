@@ -20,6 +20,15 @@ class MandantKommandoArgumenteTest {
     }
 
     @Test
+    void privatmandantIstAusdruecklichKonfigurierbar() {
+        assertThat(MandantKommando.lesen(List.of("anlegen", "probe", "--privatmandant", "true")))
+                .hasValueSatisfying(aufruf -> assertThat(aufruf.privatmandant()).isTrue());
+        assertThat(MandantKommando.gueltig(List.of("anlegen", "probe", "--privatmandant", "nein"))).isFalse();
+        assertThat(MandantKommando.gueltig(List.of("anlegen", "probe", "--privatmandant", "true",
+                "--privatmandant", "false"))).isFalse();
+    }
+
+    @Test
     void ungueltigeRollenWerdenVorDemStartAbgewiesen() {
         for (String rollen : List.of("", "inhaber,", "inhaber,inhaber", "administrator", "inhaber, mitarbeiter",
                 "inhaber".repeat(100))) {

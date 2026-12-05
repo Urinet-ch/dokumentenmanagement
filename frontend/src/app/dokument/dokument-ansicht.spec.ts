@@ -69,21 +69,26 @@ class DokumentAttrappe extends DokumentPort {
   pdfa: Observable<DownloadAdresse> = of({
     url: 'https://s3.example/pdfa?sig=1',
     gueltigBis: zukunft(),
+    proxy: false,
   });
   original: () => DownloadAdresse = () => ({
     url: 'https://s3.example/original',
     gueltigBis: zukunft(),
+    proxy: false,
   });
   /** Adresse der PDF/A-Fassung für den Download (attachment), getrennt von der Vorschau (inline). */
   pdfaDownload: () => DownloadAdresse = () => ({
     url: 'https://s3.example/pdfa-dl?sig=2',
     gueltigBis: zukunft(),
+    proxy: false,
   });
   aufrufe: Variante[] = [];
   ansichten: Ansicht[] = [];
   gelesen = 0;
   bilder: number[] = [];
   bild: Observable<Blob> = of(new Blob(['png'], { type: 'image/png' }));
+  dateiInhalt: Observable<Blob> = of(new Blob(['pdf'], { type: 'application/pdf' }));
+  dateiAufrufe: { variante: Variante; ansicht: Ansicht }[] = [];
   geaendert: Observable<Dokument> = of(DOKUMENT);
   aenderungen: { version: number; aenderung: DokumentAenderung }[] = [];
   arten: Dokumentart[] = [ART];
@@ -104,6 +109,10 @@ class DokumentAttrappe extends DokumentPort {
   }
   kontakte(): Observable<Kontakt[]> {
     return of([]);
+  }
+  datei(_id: string, variante: Variante, ansicht: Ansicht): Observable<Blob> {
+    this.dateiAufrufe.push({ variante, ansicht });
+    return this.dateiInhalt;
   }
   adresse(_id: string, variante: Variante, ansicht: Ansicht): Observable<DownloadAdresse> {
     this.aufrufe.push(variante);
@@ -517,7 +526,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.pdfa = throwError(() => new HttpErrorResponse({ status: 503 }));
     await oeffnen();
 
-    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=1', gueltigBis: zukunft() });
+    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=1', gueltigBis: zukunft(), proxy: false });
     element.querySelector<HTMLButtonElement>('[data-test=vorschau-neu-laden]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -527,11 +536,38 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   });
 
   it('verlinkt keine nicht-http(s)-Adresse als PDF-Vorschau', async () => {
-    port.pdfa = of({ url: 'javascript:alert(1)', gueltigBis: zukunft() });
+    port.pdfa = of({ url: 'javascript:alert(1)', gueltigBis: zukunft(), proxy: false });
     await oeffnen();
 
     expect(element.querySelector('[data-test=pdf-laden]')).toBeNull();
     expect(element.querySelector('[data-test=vorschau-neu-laden]')).not.toBeNull();
+  });
+
+  it('lädt eine widerrufbare PDF-Adresse authentifiziert als Blob für die Vorschau', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:geschuetzt'), revokeObjectURL: vi.fn() });
+    port.pdfa = of({ url: '/api/v1/dokumente/d1/datei/strom', gueltigBis: null, proxy: true });
+
+    await oeffnen();
+
+    const link = element.querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!;
+    expect(link.href).toContain('blob:geschuetzt');
+    expect(port.dateiAufrufe).toEqual([{ variante: 'pdfa', ansicht: 'vorschau' }]);
+  });
+
+  it('holt eine widerrufbare Originaldatei über den authentifizierten Stream', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:original'), revokeObjectURL: vi.fn() });
+    port.pdfa = throwError(() => new HttpErrorResponse({ status: 404 }));
+    port.original = () => ({ url: '/api/v1/dokumente/d1/datei/strom', gueltigBis: null, proxy: true });
+    await oeffnen();
+    vi.spyOn(window, 'open').mockReturnValue(null);
+
+    knopf(TEXTE.dokument.originalHerunterladen).click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const link = element.querySelector<HTMLAnchorElement>('[data-test=datei-bereit] a')!;
+    expect(link.href).toContain('blob:original');
+    expect(port.dateiAufrufe).toContainEqual({ variante: 'original', ansicht: 'download' });
   });
 
   it('bietet nach dem Abruf einen Link als eigene Geste an, falls der Browser das Fenster blockiert', async () => {
@@ -553,6 +589,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.original = () => ({
       url: 'https://s3.example/original',
       gueltigBis: new Date(Date.now() - 1000).toISOString(),
+      proxy: false,
     });
     await oeffnen();
     vi.spyOn(window, 'open').mockReturnValue(null);
@@ -576,10 +613,11 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.pdfa = of({
       url: 'https://s3.example/pdfa?sig=alt',
       gueltigBis: new Date(Date.now() - 1000).toISOString(),
+      proxy: false,
     });
 
     await oeffnen();
-    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft() });
+    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft(), proxy: false });
     const fenster = { opener: 'x', location: { href: '' }, close: vi.fn() };
     const open = vi.spyOn(window, 'open').mockReturnValue(fenster as unknown as Window);
     const klick = new MouseEvent('click', { cancelable: true, bubbles: true });
@@ -596,11 +634,15 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   });
 
   it('behält die angeforderte Seite beim Erneuern des PDF-Links', async () => {
-    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=alt', gueltigBis: '2020-01-01T00:00:00Z' });
+    port.pdfa = of({
+      url: 'https://s3.example/pdfa?sig=alt',
+      gueltigBis: '2020-01-01T00:00:00Z',
+      proxy: false,
+    });
     await oeffnen();
     fixture.componentRef.setInput('seite', '2');
     await fixture.whenStable();
-    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft() });
+    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft(), proxy: false });
     const fenster = { opener: null, location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockReturnValue(fenster as unknown as Window);
     element.querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!
@@ -613,6 +655,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.pdfa = of({
       url: 'https://s3.example/pdfa?sig=alt',
       gueltigBis: new Date(Date.now() - 1000).toISOString(),
+      proxy: false,
     });
     await oeffnen();
     port.pdfa = new Subject<DownloadAdresse>();
@@ -632,9 +675,10 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.pdfa = of({
       url: 'https://s3.example/pdfa?sig=alt',
       gueltigBis: new Date(Date.now() - 1000).toISOString(),
+      proxy: false,
     });
     await oeffnen();
-    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft() });
+    port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft(), proxy: false });
     vi.spyOn(window, 'open').mockReturnValue(null);
     element.querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!.click();
     await fixture.whenStable();
@@ -647,6 +691,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.pdfa = of({
       url: 'https://s3.example/pdfa?sig=alt',
       gueltigBis: new Date(Date.now() - 1000).toISOString(),
+      proxy: false,
     });
     await oeffnen();
     port.pdfa = throwError(() => new HttpErrorResponse({ status: 503 }));

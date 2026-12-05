@@ -58,6 +58,29 @@ Funktionalität: Sichtbarkeit der Dokumente nach Rolle und Vertraulichkeit (Aufg
       | inhaber-vhf-gsk          | V_OFFEN          | 200    | unbestätigt, Recht A7                                                             |
       | inhaber-vhf-gsk          | U_PERSONAL_FREMD | 404    | fremder Mandant (1.4)                                                             |
 
+  @req-2.32
+  Szenario: Die Jahresfreigabe ergänzt die Rollen- und Mandantensicht, ersetzt sie aber nicht
+    Angenommen der Mandant «urinet» ist als Privatmandant markiert
+    Und das Dokument «U_NORMAL» hat das bestätigte Belegdatum «2025-03-14»
+    Und das Dokument «U_INTERN» hat das bestätigte Belegdatum «2024-06-02»
+    Und das Dokument «U_PERSONAL_EIGEN» hat das bestätigte Belegdatum «2025-10-03»
+    Und das Dokument «U_PERSONAL_FREMD» hat das bestätigte Belegdatum «2025-10-04»
+    Und das Dokument «U_FEHLER_FREMD» hat das bestätigte Belegdatum «2025-10-05»
+    Wenn «inhaber-urinet» gibt das Jahr 2025 für «treuhaender-urinet» frei
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Und sehen die Benutzer die Dokumente so:
+      | benutzer                 | dokument         | status | grund                                                        |
+      | treuhaender-urinet       | U_NORMAL         | 200    | bestätigtes Datum im freigegebenen Jahr, A2                  |
+      | treuhaender-urinet       | U_INTERN         | 404    | A3 allein genügt im nicht freigegebenen Jahr nicht           |
+      | treuhaender-urinet       | U_PERSONAL_EIGEN | 200    | freigegebenes Jahr und bestehendes A4                        |
+      | treuhaender-urinet       | U_OFFEN_EIGEN    | 404    | unbestätigt bleibt nach Req 2.21 unsichtbar                   |
+      | treuhaender-urinet       | U_FEHLER_FREMD   | 200    | bestehende A2-Sicht und freigegebenes Jahr                   |
+      | mitarbeiter-urinet       | U_NORMAL         | 200    | bestehende Sicht unabhängig von Treuhänderfreigabe            |
+      | mitarbeiter-urinet       | U_INTERN         | 404    | bestehende A3-Beschränkung bleibt bestehen                    |
+      | inhaber-urinet           | U_INTERN         | 200    | Inhaber-Sicht wird nicht eingeschränkt                        |
+      | geschaeftsstelle-vhf-gsk | V_NORMAL         | 200    | eigener Mandant, kein Jahresfilter des Privatmandanten urinet |
+      | inhaber-urinet           | V_NORMAL         | 404    | Gegenprobe: kein Zugriff auf den fremden Mandanten            |
+
   # Entschieden von Fabian am 11.11.2026 (P45 = nein): Ein unbestätigtes Dokument sehen nur der Erfasser und die Rollen
   # mit Recht A7; person_benutzer wirkt erst nach der Bestätigung. Je Rolle mit Gegenprobe.
   @req-2.21

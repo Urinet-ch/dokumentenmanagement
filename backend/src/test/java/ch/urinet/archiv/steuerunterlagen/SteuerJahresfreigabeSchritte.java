@@ -15,6 +15,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
@@ -32,6 +34,10 @@ public class SteuerJahresfreigabeSchritte {
     private Response antwort;
     private boolean freigabeAngelegt;
     private long protokollStand;
+    private record Testfreigabe(String inhaber, int jahr, String treuhaenderId) {
+    }
+
+    private final List<Testfreigabe> aktiveTestfreigaben = new ArrayList<>();
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
@@ -64,6 +70,34 @@ public class SteuerJahresfreigabeSchritte {
                 .post(PFAD + "/" + jahr + "/" + treuhaenderId + "/widerrufen");
         if (antwort.statusCode() == 204) {
             freigabeAngelegt = false;
+        }
+    }
+
+    @Wenn("«{word}» gibt das Jahr {int} für «{word}» frei")
+    public void treuhaenderFreigeben(String inhaber, int jahr, String treuhaender) {
+        String id = Testanmeldung.sub(treuhaender);
+        antwort = given().auth().oauth2(Testanmeldung.token(inhaber))
+                .contentType("application/json")
+                .body("{\"jahr\":" + jahr + ",\"treuhaenderId\":\"" + id + "\"}")
+                .post(PFAD);
+        if (antwort.statusCode() == 204) {
+            aktiveTestfreigaben.add(new Testfreigabe(inhaber, jahr, id));
+        }
+    }
+
+    @Wenn("«{word}» das Jahr {int} für «{word}» freigibt")
+    public void treuhaenderFreigebenNatuerlicheWortstellung(String inhaber, int jahr, String treuhaender) {
+        treuhaenderFreigeben(inhaber, jahr, treuhaender);
+    }
+
+    @Wenn("«{word}» widerruft das Jahr {int} für «{word}»")
+    public void treuhaenderWiderrufen(String inhaber, int jahr, String treuhaender) {
+        String id = Testanmeldung.sub(treuhaender);
+        antwort = given().auth().oauth2(Testanmeldung.token(inhaber))
+                .post(PFAD + "/" + jahr + "/" + id + "/widerrufen");
+        if (antwort.statusCode() == 204) {
+            aktiveTestfreigaben.removeIf(f -> f.inhaber().equals(inhaber) && f.jahr() == jahr
+                    && f.treuhaenderId().equals(id));
         }
     }
 
@@ -105,6 +139,14 @@ public class SteuerJahresfreigabeSchritte {
             assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
             freigabeAngelegt = false;
         }
+    }
+
+    @After("@spec-01")
+    public void dokumentTestfreigabenWiderrufen() {
+        aktiveTestfreigaben.forEach(freigabe -> given().auth().oauth2(Testanmeldung.token(freigabe.inhaber()))
+                .post(PFAD + "/" + freigabe.jahr() + "/" + freigabe.treuhaenderId() + "/widerrufen")
+                .then().statusCode(204));
+        aktiveTestfreigaben.clear();
     }
 
     private long anzahl(MandantCode mandant, int jahr) throws SQLException {

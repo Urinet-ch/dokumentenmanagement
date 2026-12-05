@@ -99,7 +99,7 @@ class EndpunktWaechterTest {
     // {id} mit optionalem Regex, der selbst Klammern enthalten darf, z. B. {id:[0-9a-f-]{36}}
     private static final String ID = "\\{\\s*id\\s*(:([^{}]|\\{[^{}]*})*)?}";
     private static final Pattern DOKUMENT_ID = Pattern.compile(ID);
-    private static final Pattern HERUNTERLADEN = Pattern.compile(".*" + ID + "/datei/?$");
+    private static final Pattern HERUNTERLADEN = Pattern.compile(".*" + ID + "/datei(?:/strom)?/?$");
     private static final java.nio.file.Path OPENAPI = java.nio.file.Path.of("../frontend/openapi/openapi.json");
     private static final java.nio.file.Path MATRIX = java.nio.file.Path.of("src/test/resources/rechtematrix.json");
     private static final List<String> HTTP_NAMEN = List.of("get", "post", "put", "patch", "delete", "head", "options");

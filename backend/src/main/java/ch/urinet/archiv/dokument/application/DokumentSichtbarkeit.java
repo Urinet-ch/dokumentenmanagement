@@ -1,8 +1,8 @@
 package ch.urinet.archiv.dokument.application;
 
+import ch.urinet.archiv.sicherheit.application.SichtregelAnwendung;
 import ch.urinet.archiv.sicherheit.application.Sichtbarkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
-import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 
 import java.util.UUID;
@@ -15,13 +15,15 @@ import java.util.UUID;
 public class DokumentSichtbarkeit implements Sichtbarkeit {
 
     private final DokumentRepository repository;
+    private final SichtregelAnwendung sichtregeln;
 
-    public DokumentSichtbarkeit(DokumentRepository repository) {
+    public DokumentSichtbarkeit(DokumentRepository repository, SichtregelAnwendung sichtregeln) {
         this.repository = repository;
+        this.sichtregeln = sichtregeln;
     }
 
     @Override
     public boolean sichtbar(Benutzer benutzer, UUID dokumentId) {
-        return repository.sichtbar(dokumentId, Sichtregel.fuer(benutzer));
+        return repository.sichtbar(dokumentId, sichtregeln.fuer(benutzer));
     }
 }

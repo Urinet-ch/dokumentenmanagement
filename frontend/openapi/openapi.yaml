@@ -1692,18 +1692,25 @@ components:
           maxLength: 1000
           description: Änderungsgrund für das Zugriffsprotokoll
     DownloadAdresse:
-      description: Vorsignierte URL für genau eine Versions-ID (Req 14.6)
+      description: Vorsignierte URL oder widerrufbar geschützte Stream-Adresse
       type: object
       required:
       - url
-      - gueltigBis
+      - proxy
       properties:
         url:
           type: string
-          description: "nur für GET, bis gueltigBis ein Zugangsschlüssel"
+          description: Adresse für GET; bei proxy wird die Berechtigung erneut geprüft
         gueltigBis:
-          type: string
-          $ref: "#/components/schemas/Instant"
+          description: Ablaufzeitpunkt einer vorsignierten URL; leer bei proxy
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/Instant"
+          - type: "null"
+        proxy:
+          type: boolean
     DubletteAktion:
       type: string
       enum:
@@ -6911,6 +6918,64 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/dokumente/{id}/datei/strom:
+    get:
+      summary: Dokumentdatei widerrufbar streamen
+      description: Prüft die Dokumentensicht bei jedem Abruf und streamt genau die
+        gespeicherte Version. Für Treuhänder im Privatmandanten.
+      tags:
+      - Dokumente
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - schema:
+          type: string
+          default: download
+          enum:
+          - download
+          - vorschau
+        name: ansicht
+        in: query
+      - description: Nummer der Datei (nur original und arbeitsfassung)
+        schema:
+          maximum: 9999
+          minimum: 1
+          format: int32
+          type: integer
+        name: nr
+        in: query
+      - schema:
+          type: string
+          default: pdfa
+          enum:
+          - pdfa
+          - original
+          - arbeitsfassung
+        name: variante
+        in: query
+      responses:
+        "200":
+          description: Dateiinhalt
+          content:
+            application/octet-stream:
+              schema:
+                format: binary
+                type: string
+        "404":
+          description: Dokument oder Datei nicht sichtbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/dokumente/{id}/steuer-markierungen:
     get:
       summary: Steuermarkierungen eines archivierten Dokuments lesen
@@ -6940,6 +7005,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
     post:
       summary: Steuermarkierung als Vorschlag anlegen
       description: Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN.
@@ -7066,6 +7132,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
     patch:
       summary: Steuermarkierung ändern
       description: Erfordert ein starkes If-Match-ETag. Änderungen an bestätigten
@@ -7253,6 +7320,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
   /api/v1/dokumente/{id}/verwerfen:
     post:
       summary: Dokument verwerfen

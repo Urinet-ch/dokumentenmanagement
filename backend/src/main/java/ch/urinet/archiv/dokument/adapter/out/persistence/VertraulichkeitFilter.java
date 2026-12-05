@@ -24,7 +24,7 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
     }
 
     private static final SichtregelSql.Spalten HQL =
-            new SichtregelSql.Spalten("bestaetigt", "erstelltVon", "vertraulichkeit", "personBenutzer");
+            new SichtregelSql.Spalten("bestaetigt", "erstelltVon", "vertraulichkeit", "personBenutzer", "datum");
 
     /** HQL-Prädikat auf {@link DokumentEintrag} ohne Alias. */
     static VertraulichkeitFilter fuer(Sichtregel regel) {

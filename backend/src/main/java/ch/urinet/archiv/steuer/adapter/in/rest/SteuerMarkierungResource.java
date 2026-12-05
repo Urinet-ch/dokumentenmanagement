@@ -12,12 +12,15 @@ import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen.Angaben;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen.VersionierteMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
+import ch.urinet.archiv.steuerunterlagen.application.SteuerSichtpruefung;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
@@ -63,14 +66,17 @@ public class SteuerMarkierungResource {
     private final SecurityIdentity identitaet;
     private final ZugriffProtokoll protokoll;
     private final HttpServerRequest anfrage;
+    private final SteuerSichtpruefung sichtpruefung;
 
     public SteuerMarkierungResource(SteuerMarkierungen steuerMarkierungen, MandantAufloesung mandant,
-                                    SecurityIdentity identitaet, ZugriffProtokoll protokoll, HttpServerRequest anfrage) {
+                                    SecurityIdentity identitaet, ZugriffProtokoll protokoll, HttpServerRequest anfrage,
+                                    SteuerSichtpruefung sichtpruefung) {
         this.steuerMarkierungen = steuerMarkierungen;
         this.mandant = mandant;
         this.identitaet = identitaet;
         this.protokoll = protokoll;
         this.anfrage = anfrage;
+        this.sichtpruefung = sichtpruefung;
     }
 
     @Schema(name = "SteuerMarkierungAngaben", description = "Vollständiger Stand für Anlegen oder Ändern. "
@@ -150,14 +156,17 @@ public class SteuerMarkierungResource {
     @GET
     @Path("/{id}/steuer-markierungen")
     @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
-    @RolesAllowed("inhaber")
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Steuermarkierungen eines archivierten Dokuments lesen")
     @APIResponse(responseCode = "200", description = "Aktuelle Markierungsstände")
     @APIResponse(responseCode = "404", description = "Dokument nicht gefunden")
     public List<MarkierungDto> fuerDokument(@PathParam("id") UUID dokumentId) {
         mandant.pruefen();
-        return steuerMarkierungen.fuerDokument(dokumentId).stream().map(MarkierungDto::aus).toList();
+        Benutzer benutzer = domainBenutzer();
+        return steuerMarkierungen.fuerDokument(dokumentId).stream()
+                .filter(markierung -> sichtbar(benutzer, markierung))
+                .map(MarkierungDto::aus).toList();
     }
 
     @POST
@@ -189,7 +198,7 @@ public class SteuerMarkierungResource {
     @GET
     @Path("/{id}/steuer-markierungen/{markierungId}")
     @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
-    @RolesAllowed("inhaber")
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Aktuelle Steuermarkierung lesen")
     @APIResponse(responseCode = "200", description = "Aktueller Stand",
@@ -198,13 +207,14 @@ public class SteuerMarkierungResource {
     @APIResponse(responseCode = "404", description = "Markierung nicht gefunden")
     public Response aktuell(@PathParam("id") UUID dokumentId, @PathParam("markierungId") UUID markierungId) {
         mandant.pruefen();
-        return antwort(Response.ok(), steuerMarkierungen.aktuell(dokumentId, markierungId));
+        SteuerMarkierung markierung = steuerMarkierungen.aktuell(dokumentId, markierungId);
+        return antwort(Response.ok(), markierungSichtbar(domainBenutzer(), markierung));
     }
 
     @GET
     @Path("/{id}/steuer-markierungen/{markierungId}/historie")
     @ErfordertAktion(value = Aktion.A32, zusaetzlich = Aktion.A2)
-    @RolesAllowed("inhaber")
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Append-only-Historie einer Steuermarkierung lesen")
     @APIResponse(responseCode = "200", description = "Versionen in aufsteigender Reihenfolge")
@@ -212,7 +222,9 @@ public class SteuerMarkierungResource {
     public List<MarkierungDto> historie(@PathParam("id") UUID dokumentId,
                                         @PathParam("markierungId") UUID markierungId) {
         mandant.pruefen();
-        return steuerMarkierungen.historie(dokumentId, markierungId).stream().map(MarkierungDto::aus).toList();
+        Benutzer benutzer = domainBenutzer();
+        return steuerMarkierungen.historie(dokumentId, markierungId).stream()
+                .map(markierung -> MarkierungDto.aus(markierungSichtbar(benutzer, markierung))).toList();
     }
 
     @PATCH
@@ -325,6 +337,24 @@ public class SteuerMarkierungResource {
 
     private String benutzer() {
         return identitaet.getPrincipal().getName();
+    }
+
+    private Benutzer domainBenutzer() {
+        Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
+                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
+        return new Benutzer(benutzer(), rolle);
+    }
+
+    private boolean sichtbar(Benutzer benutzer, SteuerMarkierung markierung) {
+        return sichtpruefung.sichtbarWennFreigegeben(benutzer, SteuerAktion.A32, markierung.steuerjahr(),
+                markierung.kategorie().code(), markierung.dokumentId());
+    }
+
+    private SteuerMarkierung markierungSichtbar(Benutzer benutzer, SteuerMarkierung markierung) {
+        if (!sichtbar(benutzer, markierung)) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+        return markierung;
     }
 
     private void protokollieren(ProtokollAktion aktion, SteuerMarkierung markierung) {

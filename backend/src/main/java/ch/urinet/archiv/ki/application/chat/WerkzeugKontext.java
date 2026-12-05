@@ -29,7 +29,9 @@ public record WerkzeugKontext(MandantCode mandant, Benutzer benutzer, Rolle roll
         Objects.requireNonNull(sicht, "sicht");
         Objects.requireNonNull(ip, "ip");
         Objects.requireNonNull(modus, "modus");
-        if (rolle != benutzer.rolle() || !sicht.equals(Sichtregel.fuer(benutzer))) {
+        Sichtregel grundregel = new Sichtregel(sicht.benutzer(), sicht.unbestaetigt(), sicht.normal(), sicht.intern(),
+                sicht.personal(), sicht.eingangskorbNurErfasste(), sicht.webseite());
+        if (rolle != benutzer.rolle() || !grundregel.equals(Sichtregel.fuer(benutzer))) {
             throw new IllegalArgumentException("Rolle oder Sichtregel passen nicht zum Benutzer");
         }
     }
