@@ -15,11 +15,10 @@ import java.util.Set;
 public class SicherheitsHeaderRoute {
 
     private static final String URSPRUENGLICHER_PFAD = SicherheitsHeaderRoute.class.getName() + ".pfad";
-    private final String contentSecurityPolicy;
+    private final Config config;
 
     public SicherheitsHeaderRoute(Config config) {
-        this.contentSecurityPolicy = contentSecurityPolicy(
-                config.getValue("quarkus.oidc.auth-server-url", String.class));
+        this.config = config;
     }
 
     static String contentSecurityPolicy(String oidcUrl) {
@@ -32,15 +31,20 @@ public class SicherheitsHeaderRoute {
         String oidcOrigin = scheme.toLowerCase(Locale.ROOT) + "://" + uri.getRawAuthority();
         return "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; "
                 + "form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
-                + "img-src 'self' data:; font-src 'self' data:; connect-src 'self' " + oidcOrigin
+                + "img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' " + oidcOrigin
                 + "; frame-src 'self' " + oidcOrigin;
     }
 
     void einrichten(@Observes Router router) {
-        router.route().order(-400).handler(this::behandeln);
+        if ("kommando".equals(config.getValue("archiv.rolle", String.class))
+                && !config.getOptionalValue("quarkus.http.host-enabled", Boolean.class).orElse(true)) {
+            return;
+        }
+        String richtlinie = contentSecurityPolicy(config.getValue("quarkus.oidc.auth-server-url", String.class));
+        router.route().order(-400).handler(kontext -> behandeln(kontext, richtlinie));
     }
 
-    void behandeln(RoutingContext kontext) {
+    void behandeln(RoutingContext kontext, String richtlinie) {
         String pfad = kontext.get(URSPRUENGLICHER_PFAD);
         if (pfad == null) {
             pfad = kontext.normalizedPath().replaceAll(";[^/]*", "").replaceAll("/{2,}", "/");
@@ -48,7 +52,7 @@ public class SicherheitsHeaderRoute {
         }
         boolean api = pfad.equals("/api") || pfad.startsWith("/api/");
         kontext.addHeadersEndHandler(ignoriert -> {
-            kontext.response().putHeader("Content-Security-Policy", contentSecurityPolicy);
+            kontext.response().putHeader("Content-Security-Policy", richtlinie);
             kontext.response().putHeader("X-Frame-Options", "DENY");
             if (!kontext.response().headers().getAll("X-Content-Type-Options").equals(List.of("nosniff"))) {
                 kontext.response().putHeader("X-Content-Type-Options", "nosniff");

@@ -23,7 +23,7 @@ Then(/^erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand
 Then(
   /^ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
   async function () {
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
 
@@ -136,7 +136,7 @@ Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata
       assert.ok(text.includes(wert), `Fehlender Hinweis: ${wert}`);
     }
     assert.equal(await this.seite.locator('[data-test=vorschlag-vollstaendig]').count(), 0);
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
     for (const breite of [375, 1280]) {
@@ -237,7 +237,7 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis barrieref
   assert.equal(await blase.isVisible(), false);
   await info.click();
   assert.equal(await blase.innerText(), 'Mindestens 2 Zeichen; höchstens 20 Treffer.');
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const bildordner = process.env.EINGANGSKORB_BILDER;
   if (bildordner) await mkdir(bildordner, { recursive: true });
   for (const breite of [375, 1280]) {

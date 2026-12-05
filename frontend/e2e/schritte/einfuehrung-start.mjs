@@ -16,6 +16,7 @@ Given(/^das Branding heisst «(.+)» und hat ein Logo$/, async function (name) {
 });
 
 async function einfuehrungsSchritte(seite, rolle, name) {
+  if (seite.url() === 'about:blank') await seite.goto(basisUrl);
   const quelltexte = await Promise.all([
     'gemeinsam/texte.de-CH.ts',
     'gemeinsam/navigation.ts',
@@ -25,25 +26,29 @@ async function einfuehrungsSchritte(seite, rolle, name) {
     await readFile(new URL(`../../src/app/${pfad}`, import.meta.url), 'utf8'),
     { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
   ).outputText));
-  return seite.evaluate(async ({ quelltexte, rolle, name }) => {
-    const urls = [];
-    const modul = (code) => {
-      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-      urls.push(url);
-      return url;
-    };
-    try {
-      const texte = modul(quelltexte[0]);
-      const navigation = modul(quelltexte[1].replace("'./texte.de-CH'", `'${texte}'`));
-      const rechte = await import(modul(quelltexte[2]));
-      const schrittModul = await import(modul(quelltexte[3]
-        .replace("'../gemeinsam/navigation'", `'${navigation}'`)
-        .replace("'../gemeinsam/texte.de-CH'", `'${texte}'`)));
+  const module = {
+    'texte.mjs': quelltexte[0],
+    'navigation.mjs': quelltexte[1].replace("'./texte.de-CH'", "'./texte.mjs'"),
+    'rechte.mjs': quelltexte[2],
+    'schritte.mjs': quelltexte[3]
+      .replace("'../gemeinsam/navigation'", "'./navigation.mjs'")
+      .replace("'../gemeinsam/texte.de-CH'", "'./texte.mjs'"),
+  };
+  const muster = '**/__e2e_einfuehrung/*.mjs';
+  const handler = (route) => route.fulfill({
+    contentType: 'text/javascript',
+    body: module[new URL(route.request().url()).pathname.split('/').pop()],
+  });
+  await seite.route(muster, handler);
+  try {
+    return await seite.evaluate(async ({ rolle, name }) => {
+      const rechte = await import('/__e2e_einfuehrung/rechte.mjs');
+      const schrittModul = await import('/__e2e_einfuehrung/schritte.mjs');
       return schrittModul.einfuehrungSchritte((aktion) => rechte.darf(rolle, aktion), name, rolle);
-    } finally {
-      urls.forEach((url) => URL.revokeObjectURL(url));
-    }
-  }, { quelltexte, rolle, name });
+    }, { rolle, name });
+  } finally {
+    await seite.unroute(muster, handler);
+  }
 }
 
 Then(/^zeigt die Einführung den Namen «(.+)» und das Logo aus dem Branding$/, async function (name) {

@@ -61,7 +61,7 @@ Then('ist der Nachlaufvorschlag bei 375 und 1280 px in beiden Farbschemata sicht
         + `${JSON.stringify(this.steuerNachlauf.antworten)}`, { cause: fehler });
     }
     assert.match(await vorschlag.innerText(), /Kategorie fehlt/);
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
     for (const breite of [375, 1280]) {

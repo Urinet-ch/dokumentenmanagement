@@ -71,14 +71,17 @@ async function vermerkVon(welt, name, mandant) {
 
 Given('der Vermerk der Einführung ist auf der Startseite geladen', async function () {
   await this.seite.goto(basisUrl);
-  await this.seite.evaluate(
-    async (code) => {
-      const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
-      globalThis.einfuehrungVermerk = await import(url);
-      URL.revokeObjectURL(url);
-    },
-    await modul(),
-  );
+  const muster = '**/__e2e_vermerk.mjs';
+  const code = await modul();
+  const handler = (route) => route.fulfill({ contentType: 'text/javascript', body: code });
+  await this.seite.route(muster, handler);
+  try {
+    await this.seite.evaluate(async () => {
+      globalThis.einfuehrungVermerk = await import('/__e2e_vermerk.mjs');
+    });
+  } finally {
+    await this.seite.unroute(muster, handler);
+  }
   this.anfragenNachLaden = [];
   this.seite.on('request', (anfrage) => {
     if (/^https?:/.test(anfrage.url())) {
