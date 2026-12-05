@@ -36,9 +36,9 @@ export class HttpDokumentService extends DokumentPort {
   datei(id: string, variante: Variante, ansicht: Ansicht): Observable<Blob> {
     return this.dokumente.apiV1DokumenteIdDateiStromGet(
       id,
-      variante,
-      variante === 'original' ? 1 : undefined,
       ansicht,
+      variante === 'original' ? 1 : undefined,
+      variante,
       'body',
       false,
       { httpHeaderAccept: 'application/octet-stream' },

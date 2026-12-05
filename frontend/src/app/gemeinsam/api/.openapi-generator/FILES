@@ -189,6 +189,10 @@ model/stapel-zusammenfassung.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
 model/steuer-jahresfreigabe.ts
+model/steuer-markierung-angaben.ts
+model/steuer-markierung-mehrfach-aendern.ts
+model/steuer-markierung-version.ts
+model/steuer-markierung.ts
 model/suchergebnis.ts
 model/suchtreffer.ts
 model/trennblatt-anfrage.ts

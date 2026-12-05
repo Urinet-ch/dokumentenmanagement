@@ -140,11 +140,11 @@ damit Lohn- und Vertragsdaten geschützt sind.
 | A12 | Kontakte ändern, CSV-Import | erlaubt | 403 | 403 | 403 |
 | A13 | Zugriffsprotokoll einsehen | erlaubt | 403 | 403 | 403 |
 | A14 | API-Tokens verwalten | erlaubt | 403 | 403 | 403 |
-| A30 | Steuermarkierungen anlegen, ändern und KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
 | A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
 | A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | erlaubt (nur lesend) | 403 |
-| A33 | CSV/XLSX anfordern und herunterladen | erlaubt | 403 | erlaubt (nur lesend) | 403 |
-| A34 | PDF-Mappe anfordern und herunterladen | erlaubt | 403 | erlaubt (nur lesend) | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | erlaubt (nur lesend) | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | erlaubt (nur lesend) | 403 |
 | A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | erlaubt (nur lesend) | 403 |
 | A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
 | A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
@@ -167,6 +167,9 @@ A24 ergänzt Spec 02, Requirement 15.5 (Entscheid und Korrektur von Fabian am 22
 Chat-Auswertung ansehen und exportieren. Die Aktion gilt nicht für API-Tokens oder Webseiten-Schlüssel; für `geschaeftsstelle`
 und die übrigen Rollen gilt 403.
 
+Für A32–A35 gilt die 403-Zelle des `treuhaender` nur bis zur Umsetzung der Jahresfreigabe in Spec 11, Aufgabe 33.3;
+danach gelten die durch OD-5 entschiedenen Leserechte für ausdrücklich freigegebene Jahre.
+
 Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen von Lücken) ergänzt Spec 09, Requirement 15.1 (freigegeben mit dem Merge von #745 am 28.11.2026), mit derselben Bedeutung von «erlaubt», «403» und «404» und demselben Vorrang 404 vor 403. Sie stehen nicht in dieser Tabelle; `Aktion` und `RechtematrixSpecTest` übernehmen sie mit Spec 09, Aufgabe 27.2.
 
 ### Folgeänderung aus Spec 11 (OD-5)
@@ -181,6 +184,10 @@ unsichtbar. Diese zusätzliche Bedingung ersetzt keine bestehende Sichtbarkeitsr
 
 Die Rechte sind in Spec 11, Requirement 8.5, für Steuerfunktionen und in dieser Matrix für die REST-Aktionen
 festgehalten. Jahresfreigabe und Dokumentzugriff werden in Spec 01, Aufgabe 36.1, durchgesetzt.
+
+Aufgabe 33.2 setzt die Steuerrechte vorläufig ausschliesslich für `inhaber` um. Schreibaktionen A30
+verlangen zusätzlich A6; Bestätigen und Ablehnen A31 verlangen zusätzlich A7. Die spätere
+Jahresfreigabe für A32 bis A35 setzt die Sichtprüfung nach A2 bis A4 nicht ausser Kraft.
 
 Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 17): Zu A6 gehört auch das Ansehen der Kontakte (Partnerauswahl, Liste und Detailansicht, 17.1–17.5), zu A12 «Kontakte ändern» auch Zusammenführen, als inaktiv markieren und wieder aktivieren (17.6–17.16; Wiederaktivieren vorgeschlagen 14.11.2026, entschieden mit dem Merge des Spec-PR). Der Wortlaut der Zeilen A6 und A12 bleibt, weil `RechtematrixSpecTest` ihn gegen `Aktion.bezeichnung()` prüft.
 

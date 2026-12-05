@@ -9,6 +9,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.sicherheit.application.SichtregelAnwendung;
+import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -62,14 +63,8 @@ public class SteuerSichtpruefung {
     /** Rechteprüfung vor jedem Lesen/Aggregieren; nur A32–A35 sind für Treuhänder freigabefähig. */
     @Transactional
     public void berechtigungPruefen(Benutzer benutzer, SteuerAktion aktion, int jahr) {
-        if (benutzer == null || aktion == null || jahr < 1 || jahr > 9999) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
-        if (benutzer.rolle() == Rolle.INHABER) {
-            return;
-        }
-        if (benutzer.rolle() != Rolle.TREUHAENDER || !aktion.jahresfreigabeErlaubt()
-                || freigaben.letzterStand(jahr, benutzer.id()).filter(stand -> stand.aktiv()).isEmpty()) {
+        parameterPruefen(benutzer, aktion, jahr);
+        if (!steuerrechtErteilt(benutzer, aktion, jahr)) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
     }
@@ -79,6 +74,19 @@ public class SteuerSichtpruefung {
     public boolean sichtbar(Benutzer benutzer, SteuerAktion aktion, int jahr,
                             String kategorieCode, UUID dokumentId) {
         berechtigungPruefen(benutzer, aktion, jahr);
+        return quellDokumentSichtbar(benutzer, jahr, kategorieCode, dokumentId);
+    }
+
+    /** Einzelne Markierungen dürfen bei fehlender Jahresfreigabe nicht von einem 403 auf ihre Existenz schliessen lassen. */
+    @Transactional
+    public boolean sichtbarWennFreigegeben(Benutzer benutzer, SteuerAktion aktion, int jahr,
+                                           String kategorieCode, UUID dokumentId) {
+        parameterPruefen(benutzer, aktion, jahr);
+        return steuerrechtErteilt(benutzer, aktion, jahr)
+                && quellDokumentSichtbar(benutzer, jahr, kategorieCode, dokumentId);
+    }
+
+    private boolean quellDokumentSichtbar(Benutzer benutzer, int jahr, String kategorieCode, UUID dokumentId) {
         if (kategorieCode == null || kategorieCode.isBlank() || dokumentId == null) {
             return false;
         }
@@ -89,11 +97,23 @@ public class SteuerSichtpruefung {
                 && (dokument.datum() == null || dokument.datum().getYear() != jahr)) {
             return false;
         }
-        SteuerkategorienAbfrage.Kategorie kategorie = kategorien.get().finden(kategorieCode)
+        Vertraulichkeit mindestVertraulichkeit = kategorien.get().mindestVertraulichkeit(kategorieCode)
                 .orElseThrow(() -> new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG));
         return Vertraulichkeit.aus(dokument.wirksameVertraulichkeit())
-                .filter(stufe -> stufe.ordinal() >= kategorie.mindestVertraulichkeit().ordinal())
+                .filter(stufe -> stufe.ordinal() >= mindestVertraulichkeit.ordinal())
                 .isPresent();
+    }
+
+    private static void parameterPruefen(Benutzer benutzer, SteuerAktion aktion, int jahr) {
+        if (benutzer == null || aktion == null || jahr < 1 || jahr > 9999) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+    }
+
+    private boolean steuerrechtErteilt(Benutzer benutzer, SteuerAktion aktion, int jahr) {
+        return benutzer.rolle() == Rolle.INHABER
+                || benutzer.rolle() == Rolle.TREUHAENDER && aktion.jahresfreigabeErlaubt()
+                && freigaben.letzterStand(jahr, benutzer.id()).filter(stand -> stand.aktiv()).isPresent();
     }
 
     /** Filtert Listen ohne Zähler oder Daten unsichtbarer Dokumente offenzulegen. */

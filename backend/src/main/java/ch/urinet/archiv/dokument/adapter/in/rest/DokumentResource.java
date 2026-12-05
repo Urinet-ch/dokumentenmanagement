@@ -572,9 +572,15 @@ public class DokumentResource {
                     schema = @Schema(type = SchemaType.STRING, format = "binary")))
     @APIResponse(responseCode = "404", description = "Dokument oder Datei nicht sichtbar")
     public Response dateiStream(@PathParam("id") UUID id,
-                                @QueryParam("variante") String variante,
-                                @QueryParam("ansicht") String ansicht,
-                                @QueryParam("nr") String nr) {
+                                @QueryParam("variante") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                                        enumeration = {"pdfa", "original", "arbeitsfassung"}, defaultValue = "pdfa"))
+                                String variante,
+                                @QueryParam("ansicht") @Parameter(schema = @Schema(type = SchemaType.STRING,
+                                        enumeration = {"download", "vorschau"}, defaultValue = "download"))
+                                String ansicht,
+                                @QueryParam("nr") @Parameter(description = "Nummer der Datei (nur original und "
+                                        + "arbeitsfassung)", schema = @Schema(type = SchemaType.INTEGER,
+                                        format = "int32", minimum = "1", maximum = "9999")) String nr) {
         MandantCode mandant = aufloesung.pruefen();
         return dateiStream(benutzer(identitaet), mandant, id, rolle(variante), nummer(rolle(variante), nr),
                 ansicht(ansicht));

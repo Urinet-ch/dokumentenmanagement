@@ -10,17 +10,17 @@
 
 
 /**
- * Vorsignierte oder authentifiziert abzurufende Adresse einer gespeicherten Dateiversion
+ * Vorsignierte URL oder widerrufbar geschützte Stream-Adresse
  */
 export interface DownloadAdresse { 
     /**
-     * nur für GET, bis gueltigBis ein Zugangsschlüssel
+     * Adresse für GET; bei proxy wird die Berechtigung erneut geprüft
      */
     url: string;
-    gueltigBis: string | null;
     /**
-     * Die Datei muss über den authentifizierten Archiv-Endpunkt geladen werden.
+     * Ablaufzeitpunkt einer vorsignierten URL; leer bei proxy
      */
+    gueltigBis?: string | null;
     proxy: boolean;
 }
 

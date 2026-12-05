@@ -266,7 +266,7 @@ public class SteuerSichtfilterSchritte {
         freigaben.clear();
         benutzer = new Benutzer(rolle == Rolle.TREUHAENDER ? TREUHAENDER : "synthetischer-benutzer", rolle);
         filter = new SteuerSichtpruefung(repository, dokumente,
-                code -> Optional.of(new SteuerkategorienAbfrage.Kategorie(code, mindestVertraulichkeit)));
+                new TestSteuerkategorienAbfrage(code -> Optional.of(mindestVertraulichkeit)));
         verwaltung = new JahresfreigabeVerwaltung(repository,
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
         status = 200;

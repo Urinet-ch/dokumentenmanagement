@@ -86,6 +86,15 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
+  it('beschränkt die Steuerrechte A30 bis A37 bis zum OD-5-Entscheid auf den Inhaber', () => {
+    for (const aktion of ['A30', 'A31', 'A32', 'A33', 'A34', 'A35', 'A36', 'A37'] as const) {
+      expect(darf('inhaber', aktion)).toBe(true);
+      expect(darf('mitarbeiter', aktion)).toBe(false);
+      expect(darf('treuhaender', aktion)).toBe(false);
+      expect(darf('geschaeftsstelle', aktion)).toBe(false);
+    }
+  });
+
   it('zeigt Vollständigkeit nur mit voller Berichtssicht und erlaubt Begründungen nur dem Inhaber', () => {
     for (const rolle of ['inhaber', 'treuhaender', 'geschaeftsstelle'] as const) {
       expect(darf(rolle, 'VOLLSTAENDIGKEIT')).toBe(true);

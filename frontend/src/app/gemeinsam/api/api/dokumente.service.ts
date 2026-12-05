@@ -652,7 +652,7 @@ export class DokumenteService extends BaseService {
      * Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.
      * @endpoint get /api/v1/dokumente/{id}/datei
      * @param id 
-     * @param ansicht
+     * @param ansicht 
      * @param nr Nummer der Datei (nur original und arbeitsfassung)
      * @param variante 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
@@ -741,34 +741,31 @@ export class DokumenteService extends BaseService {
     }
 
     /**
-     * Datei eines Dokuments geschützt laden
-     * Liefert den Dateiinhalt direkt und prüft die Sichtbarkeit bei jedem Abruf erneut.
+     * Dokumentdatei widerrufbar streamen
+     * Prüft die Dokumentensicht bei jedem Abruf und streamt genau die gespeicherte Version. Für Treuhänder im Privatmandanten.
      * @endpoint get /api/v1/dokumente/{id}/datei/strom
-     * @param id
-     * @param variante
-     * @param nr
-     * @param ansicht
+     * @param id 
+     * @param ansicht 
+     * @param nr Nummer der Datei (nur original und arbeitsfassung)
+     * @param variante 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
-    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
-    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
-    public apiV1DokumenteIdDateiStromGet(id: string, variante: 'pdfa' | 'original' | 'arbeitsfassung', nr?: number, ansicht?: 'download' | 'vorschau', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumenteIdDateiStromGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public apiV1DokumenteIdDateiStromGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public apiV1DokumenteIdDateiStromGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public apiV1DokumenteIdDateiStromGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdDateiStromGet.');
-        }
-        if (variante === null || variante === undefined) {
-            throw new Error('Required parameter variante was null or undefined when calling apiV1DokumenteIdDateiStromGet.');
         }
 
         let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'variante',
-            <any>variante,
+            'ansicht',
+            <any>ansicht,
             QueryParamStyle.Form,
             true,
         );
@@ -785,8 +782,8 @@ export class DokumenteService extends BaseService {
 
         localVarQueryParameters = this.addToHttpParams(
             localVarQueryParameters,
-            'ansicht',
-            <any>ansicht,
+            'variante',
+            <any>variante,
             QueryParamStyle.Form,
             true,
         );

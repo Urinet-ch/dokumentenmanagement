@@ -46,6 +46,15 @@ describe('HttpDokumentService (Req 14.6)', () => {
     anfrage.flush(new Blob(['pdf'], { type: 'application/pdf' }));
   });
 
+  it('fragt beim Originalstream die erste Datei an', () => {
+    dienst.datei('d1', 'original', 'download').subscribe();
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei/strom');
+    expect(anfrage.request.params.get('variante')).toBe('original');
+    expect(anfrage.request.params.get('ansicht')).toBe('download');
+    expect(anfrage.request.params.get('nr')).toBe('1');
+    anfrage.flush(new Blob(['pdf'], { type: 'application/pdf' }));
+  });
+
   it('ändert mit If-Match aus der Version (Req 10.1)', () => {
     dienst.aendern('d1', 3, { titel: 'Neu', grund: 'Tippfehler' }).subscribe();
     const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1');
