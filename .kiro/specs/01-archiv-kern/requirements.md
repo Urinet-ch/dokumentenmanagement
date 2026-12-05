@@ -172,15 +172,15 @@ danach gelten die durch OD-5 entschiedenen Leserechte für ausdrücklich freigeg
 
 Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen von Lücken) ergänzt Spec 09, Requirement 15.1 (freigegeben mit dem Merge von #745 am 28.11.2026), mit derselben Bedeutung von «erlaubt», «403» und «404» und demselben Vorrang 404 vor 403. Sie stehen nicht in dieser Tabelle; `Aktion` und `RechtematrixSpecTest` übernehmen sie mit Spec 09, Aufgabe 27.2.
 
-### Geplante Erweiterung (Spec 11, OD-5)
+### Umsetzung Spec 11 (OD-5)
 
 Die Zeilen A30 bis A37 (Steuermarkierungen, Übersicht, Exporte, Chat, Kategorien und Jahresfreigabe) ergänzen Spec 11. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): `inhaber` erhält alle acht Rechte; `treuhaender` erhält A32 bis A35 ausschliesslich für ein aktuell freigegebenes Jahr. Diese Rechte ändern keine Steuermarkierungen oder Kategorien und erweitern A2 bis A4 nicht. `mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.
 
-Die Umsetzung und Aufnahme der Zeilen in die maschinenlesbare Matrix folgen mit Spec 11, Aufgaben 33.3, 33.5 und 33.6.
-
-Aufgabe 33.2 setzt die Steuerrechte vorläufig ausschliesslich für `inhaber` um. Schreibaktionen A30
-verlangen zusätzlich A6; Bestätigen und Ablehnen A31 verlangen zusätzlich A7. Die spätere
-Jahresfreigabe für A32 bis A35 setzt die Sichtprüfung nach A2 bis A4 nicht ausser Kraft.
+Die Zeilen A30–A37 sind mit Spec 11, Aufgabe 33.2 in `Aktion` und `Rechtematrix` aufgenommen.
+A30 setzt zusätzlich A6, A31 zusätzlich A7 voraus; die bestehende Rechtevergabe für A6 und A7
+bleibt unverändert. Aufgabe 33.2 setzt die Steuerrechte vorläufig ausschliesslich für `inhaber` um.
+Die Jahresfreigabe für den Treuhänder folgt mit Aufgaben 33.3, 33.5 und 33.6; sie setzt die
+Sichtprüfung nach A2 bis A4 nicht ausser Kraft.
 
 Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 17): Zu A6 gehört auch das Ansehen der Kontakte (Partnerauswahl, Liste und Detailansicht, 17.1–17.5), zu A12 «Kontakte ändern» auch Zusammenführen, als inaktiv markieren und wieder aktivieren (17.6–17.16; Wiederaktivieren vorgeschlagen 14.11.2026, entschieden mit dem Merge des Spec-PR). Der Wortlaut der Zeilen A6 und A12 bleibt, weil `RechtematrixSpecTest` ihn gegen `Aktion.bezeichnung()` prüft.
 

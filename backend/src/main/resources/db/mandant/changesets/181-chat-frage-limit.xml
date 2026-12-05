@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="181-chat-frage-limit" author="copilot">
+        <sql>
+            create table chat_frage_limit (
+                lauf_id uuid primary key,
+                benutzer text not null,
+                zeit timestamptz not null
+            );
+            create index chat_frage_limit_benutzer_zeit_ix on chat_frage_limit (benutzer, zeit desc);
+            create index chat_frage_limit_zeit_ix on chat_frage_limit (zeit);
+        </sql>
+        <rollback><sql>drop table chat_frage_limit;</sql></rollback>
+    </changeSet>
+</databaseChangeLog>

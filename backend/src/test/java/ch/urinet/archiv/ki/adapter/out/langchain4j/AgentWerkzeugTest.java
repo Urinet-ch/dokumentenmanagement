@@ -159,6 +159,26 @@ class AgentWerkzeugTest {
         }
     }
 
+    @Test
+    void fehlgeschlagenerWerkzeugstartBeendetDenLaufVorDerAusfuehrung() {
+        AgentLauf lauf = new AgentLauf(UUID.randomUUID(), lauf().anfrage(), e -> {
+            if (e instanceof ChatEreignis.WerkzeugStart) throw new IllegalStateException("Test");
+            ereignisse.add(e);
+        }, abbruch, 10);
+        lauf.rundeBeginnt();
+        try {
+            AgentWerkzeug werkzeug = new AgentWerkzeug("steuer_uebersicht", echt, lauf, JSON, 5);
+            assertThatThrownBy(() -> werkzeug.execute(anfrage(), lauf.id())).isInstanceOf(IllegalStateException.class);
+            assertThat(lauf.beendet()).isTrue();
+            assertThatThrownBy(() -> werkzeug.execute(anfrage(), lauf.id()))
+                    .isInstanceOf(AgentWerkzeug.Abgebrochen.class);
+            assertThat(aufrufe).isEmpty();
+            assertThat(ereignisse).containsExactly(new ChatEreignis.Ausfall("IllegalStateException"));
+        } finally {
+            EntkoppeltesModell.verhinderungZuruecksetzen();
+        }
+    }
+
     /** Spec 04, Req 22.9: fällt Wissen während des Durchgangs weg, kein Werkzeug und keine weitere Modellrunde mehr. */
     @Test
     @org.junit.jupiter.api.Tag("req-22.9")
