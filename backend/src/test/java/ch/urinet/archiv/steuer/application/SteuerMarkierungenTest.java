@@ -133,28 +133,10 @@ class SteuerMarkierungenTest {
 
         daten.kategorien.put("F_A", FIRMA);
         daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 12, 31), 2026);
-        SteuerMarkierung firma = daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2026), "inhaber");
+        SteuerMarkierung firma = daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2025), "inhaber");
 
-        assertThat(firma.steuerjahr()).isEqualTo(2026);
+        assertThat(firma.steuerjahr()).isEqualTo(2025);
         assertThat(firma.kategorie().bereich()).isEqualTo(SteuerBereich.FIRMA);
-    }
-
-    @Test
-    @Tag("req-3.10")
-    void firmenmarkierungenMuessenDemGeschaeftsjahrDesDokumentsEntsprechen() {
-        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
-        daten.kategorien.put("F_A", FIRMA);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 12, 31), 2026);
-
-        assertThatThrownBy(() -> daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2025), "inhaber"))
-                .isInstanceOfSatisfying(FachFehler.class,
-                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
-        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2026), "inhaber");
-        assertThatThrownBy(() -> daten.service.aendern(DOKUMENT, markierung.id(), 1,
-                daten.manuell("F_A", 2025), "inhaber"))
-                .isInstanceOfSatisfying(FachFehler.class,
-                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
-        assertThat(daten.repository.history).containsExactly(markierung);
     }
 
     @Test

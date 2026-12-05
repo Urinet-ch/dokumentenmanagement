@@ -340,16 +340,6 @@ werden vor deren Ergebnis festgelegt.
 - Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
   Benutzeraktionen entschieden und umgesetzt werden.
 
-## Umsetzung Aufgabe 34.1
-
-- Die Übersicht bildet die Summen je Kategorie und Währung sowie je Jahr und Währung in SQL.
-  Sie gibt Dezimalbeträge als Zeichenketten aus; unterschiedliche Währungen werden nicht addiert.
-- Bis zur Integration von 33.1 und 33.3 bleiben Katalog und Funktionsschalter geschlossen und
-  der Sichtfilter lässt nur `inhaber` zu. Die vorläufigen REST- und Oberflächenprüfungen mit A11
-  sind bei der Integration durch A30/A32, Dokumentrechte und Jahresfreigabe zu ersetzen.
-- Der Hilfe-Katalog ergänzt den Abschnitt `steuer` nach `vollstaendigkeit`, mit Pfad `/steuer`
-  und vorläufiger Bedingung A11; die Anleitung beschreibt die tatsächlich angebotenen Aktionen.
-
 ## Verweise
 
 - Auftrag Fabian, 03.12.2026; Entscheide OD-1 bis OD-12, 04.12.2026.

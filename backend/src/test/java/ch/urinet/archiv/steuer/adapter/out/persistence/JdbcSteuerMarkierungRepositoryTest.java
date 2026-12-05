@@ -273,6 +273,11 @@ class JdbcSteuerMarkierungRepositoryTest {
         });
         var auswahl = List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
                 new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2));
+        im(URINET, () -> {
+            entityManager.createNativeQuery("update dokument_finanz set betrag = 2.00 where dokument_id = :id")
+                    .setParameter("id", zweitesDokument).executeUpdate();
+            return null;
+        });
         assertThatThrownBy(() -> im(URINET, () -> {
             gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "Jahreskorrektur", "inhaber");
             return null;
@@ -281,7 +286,7 @@ class JdbcSteuerMarkierungRepositoryTest {
         assertThat(im(URINET, () -> repository.historie(zweiteId))).hasSize(2);
 
         im(URINET, () -> {
-            entityManager.createNativeQuery("update dokument set geschaeftsjahr = 2026 where id = :id")
+            entityManager.createNativeQuery("update dokument_finanz set betrag = 1.00 where dokument_id = :id")
                     .setParameter("id", zweitesDokument).executeUpdate();
             gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "Jahreskorrektur", "inhaber");
             return null;

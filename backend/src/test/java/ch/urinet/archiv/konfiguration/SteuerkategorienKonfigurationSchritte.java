@@ -110,12 +110,6 @@ public class SteuerkategorienKonfigurationSchritte {
         UUID dokumentId = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben("urinet", null, "NORMAL", true, "probe", null, "ARCHIVIERT"));
         markierteTestdokumente.add(dokumentId);
-        try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement aendern = verbindung.prepareStatement(
-                     "update m_urinet.dokument set geschaeftsjahr = 2026 where id = ?")) {
-            aendern.setObject(1, dokumentId);
-            aendern.executeUpdate();
-        }
         ObjectNode markierung = JSON.createObjectNode();
         markierung.put("steuerjahr", 2026);
         markierung.put("kategorieCode", testkategorieCode);

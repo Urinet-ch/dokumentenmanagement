@@ -103,6 +103,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
       importe: { eine: ['A12'], pfade: ['/importe'] },
       quellen: { eine: ['A27'], pfade: ['/quellen'] },
       vollstaendigkeit: { eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
+      steuer: { eine: ['A32'], pfade: ['/steuer'] },
       jahresexport: { eine: ['EXPORT'], pfade: ['/export'] },
       verwaltung: { eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },
       'verwaltung-dokumentarten': { eine: ['A11'], eltern: 'verwaltung', pfade: ['/verwaltung/dokumentarten'] },
