@@ -52,6 +52,7 @@ public final class SteuerTabellen {
 
     public static void xlsx(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
         ZipOutputStream zip = new ZipOutputStream(ziel, StandardCharsets.UTF_8);
+        // Provider-Factories sind nicht als threadsicher garantiert; jede Exportausführung erhält ihre eigene.
         XMLOutputFactory factory = XMLOutputFactory.newFactory();
         xmlEintrag(zip, factory, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
         xmlEintrag(zip, factory, "_rels/.rels", SteuerTabellen::paketBeziehungen);
@@ -275,7 +276,7 @@ public final class SteuerTabellen {
         xml.writeEndElement();
     }
 
-    // XMLStreamWriter escaped den Text; unzulässige Codepoints müssen vorher entfernt werden.
+    // Codepoint-Filterung und CR-Entity liegen bewusst hier; XMLStreamWriter escaped XML-Metazeichen.
     private static String xmlText(String text) {
         if (text == null) {
             return "";
