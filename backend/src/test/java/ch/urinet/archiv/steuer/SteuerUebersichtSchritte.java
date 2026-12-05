@@ -81,6 +81,9 @@ public class SteuerUebersichtSchritte {
     private Response dokumentMitarbeiter;
     private Response unbestaetigterExport;
     private Response unbestaetigtAnlegen;
+    private Response treuhaenderUebersicht;
+    private Response treuhaenderCsv;
+    private Response treuhaenderXlsx;
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -136,8 +139,10 @@ public class SteuerUebersichtSchritte {
                 new MandantenBeleg(PRIVAT, "Partner P", "PRIVAT_A", "Privat A", SteuerBereich.PRIVAT))) {
             im(fall.mandant(), () -> {
                 em.get().createNativeQuery("""
-                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
-                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner)
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name,
+                                          vertraulichkeit, bestaetigt, bestaetigt_von)
+                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner,
+                            'NORMAL', now(), 'test')
                     """).setParameter("id", dokument).setParameter("datum", LocalDate.of(jahr - 1, 12, 31))
                     .setParameter("partner", fall.partner())
                     .setParameter("jahr", jahr).executeUpdate();
@@ -294,6 +299,58 @@ public class SteuerUebersichtSchritte {
             given().auth().oauth2(token).get(export + "csv").then().statusCode(403);
             given().auth().oauth2(token).get(export + "xlsx").then().statusCode(403);
         }
+    }
+
+    @Dann("erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export")
+    public void treuhaenderOhneFreigabe() {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        for (String format : List.of("csv", "xlsx")) {
+            given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
+                    .then().statusCode(403);
+        }
+    }
+
+    @Angenommen("ein Inhaber hat das Steuerjahr freigegeben")
+    public void steuerjahrFreigeben() {
+        dokumentAnlegen();
+        markieren();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+    }
+
+    @Wenn("der Treuhänder die Steuerübersicht und den Export dieses Jahres abruft")
+    public void treuhaenderRuftSteuerdatenAb() {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        treuhaenderUebersicht = given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr);
+        treuhaenderCsv = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/csv");
+        treuhaenderXlsx = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/xlsx");
+    }
+
+    @Dann("darf der Treuhänder lesen, aber keine Steuermarkierung ändern oder bestätigen")
+    public void treuhaenderDarfNurLesen() throws IOException {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        treuhaenderUebersicht.then().statusCode(200).body("size()", equalTo(2))
+                .body("[0].dokumentId", equalTo(dokument.toString()))
+                .body("[0].jahresSumme", equalTo("16.00"));
+        assertThat(treuhaenderCsv.then().statusCode(200).extract().asString())
+                .contains("Partner A", dokument.toString(), "12.34", "3.66")
+                .doesNotContain("100.00", "200.00");
+        assertThat(xlsxInhalt(treuhaenderXlsx.then().statusCode(200).extract().asByteArray()))
+                .contains("Partner A", dokument.toString(), "12.34", "3.66")
+                .doesNotContain("100.00", "200.00");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + (jahr - 1)).then().statusCode(403);
+        UUID markierung = im(() -> markierungen.fuerDokument(dokument).stream()
+                .filter(m -> m.status() == SteuerMarkierungStatus.BESTAETIGT).findFirst().orElseThrow().id());
+        String basis = "/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung;
+        given().auth().oauth2(token).header("If-Match", "\"2\"").contentType(ContentType.JSON)
+                .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A", "betrag", "10.00",
+                        "waehrung", "CHF", "betragQuelle", "MANUELL", "teilbetrag", true,
+                        "begruendung", "Synthetische Korrektur"))
+                .patch(basis).then().statusCode(403);
+        given().auth().oauth2(token).header("If-Match", "\"2\"")
+                .post(basis + "/bestaetigen").then().statusCode(403);
     }
 
     @Dann("darf der Inhaber Markierungen anlegen, lesen, bestätigen, ändern und ablehnen")
