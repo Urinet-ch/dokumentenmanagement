@@ -25,9 +25,9 @@ class MailSteuerMappeBenachrichtigungTest {
 
         assertThat(gesendet).singleElement().satisfies(mail -> {
             assertThat(mail.getTo()).containsExactly("stelle@example.invalid");
-            assertThat(mail.getSubject()).isEqualTo(id.toString());
+            assertThat(mail.getSubject()).isEqualTo("UriNet Archiv: Steuer-Mappe " + id + " bereit");
             assertThat(mail.getText()).isEqualTo("Export-ID: " + id + "\nLink: "
-                    + "https://archiv.example.invalid/api/v1/steuerjahre/2026/mappen/" + id + "\n");
+                    + "https://archiv.example.invalid/steuer?mappe=" + id + "\n");
             assertThat(mail.getText()).doesNotContain("Betrag", "Partner", "Kategorie", "Dokument", "PDF");
         });
     }

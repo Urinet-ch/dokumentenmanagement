@@ -269,11 +269,11 @@ public class SteuerMappeSchritte {
         assertThat(antwort.statusCode()).isEqualTo(200);
         try (var pdf = Loader.loadPDF(antwort.asByteArray())) {
             String text = new PDFTextStripper().getText(pdf);
-            assertThat(text.indexOf("Kategorie A (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
-            assertThat(text.indexOf("Kategorie A (A1)"))
-                    .isLessThan(text.indexOf("Kategorie A später (A1)"));
-            assertThat(text.indexOf("Kategorie A später (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
-            assertThat(text.indexOf("Kategorie B (B)")).isLessThan(text.indexOf("Kategorie Z (Z)"));
+            assertThat(kategorieZeilen(text)).containsExactly(
+                    "Kategorie: Kategorie A (A1)",
+                    "Kategorie: Kategorie A später (A1)",
+                    "Kategorie: Kategorie B (B)",
+                    "Kategorie: Kategorie Z (Z)");
             assertThat(text).contains("Seiten: 2- 2", "Seiten: 3- 3", "Seiten: 4- 4");
         }
         assertThat(antwort.getHeader("Content-Disposition")).contains("steuer-mappe-" + steuerjahr);
@@ -286,10 +286,16 @@ public class SteuerMappeSchritte {
     public void sortierungUndMarkierungen() throws Exception {
         try (var pdf = Loader.loadPDF(antwort.asByteArray())) {
             String text = new PDFTextStripper().getText(pdf);
-            assertThat(text).contains("Kategorie A (A1)", "Kategorie Z (Z)", "Kategorie B (B)");
-            assertThat(text.indexOf("Kategorie A (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
-            assertThat(text.indexOf("Kategorie B (B)")).isLessThan(text.indexOf("Kategorie Z (Z)"));
+            assertThat(kategorieZeilen(text)).containsExactly(
+                    "Kategorie: Kategorie A (A1)",
+                    "Kategorie: Kategorie A später (A1)",
+                    "Kategorie: Kategorie B (B)",
+                    "Kategorie: Kategorie Z (Z)");
         }
+    }
+
+    private static List<String> kategorieZeilen(String text) {
+        return text.lines().filter(zeile -> zeile.startsWith("Kategorie: ")).toList();
     }
 
     @Und("nicht bestätigte und nicht archivierte Belege fehlen")
@@ -311,10 +317,11 @@ public class SteuerMappeSchritte {
         assertThat(ids).as(nachrichten.asString()).hasSize(1);
         Response mail = given().baseUri(mailpit).when().get("/api/v1/message/" + ids.getFirst());
         assertThat(mail.jsonPath().<String>getList("To.Address")).containsExactly("inhaber@example.invalid");
-        assertThat(mail.jsonPath().getString("Subject")).isEqualTo(mappeId.toString());
+        assertThat(mail.jsonPath().getString("Subject"))
+                .isEqualTo("UriNet Archiv: Steuer-Mappe " + mappeId + " bereit");
         String text = mail.jsonPath().getString("Text");
         assertThat(text).isEqualToNormalizingNewlines("Export-ID: " + mappeId + "\nLink: "
-                + "http://localhost:8080/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId + "\n");
+                + "http://localhost:8080/steuer?mappe=" + mappeId + "\n");
         assertThat(text).doesNotContain("Synthetischer Partner", "Kategorie", "Betrag", "PDF");
         assertThat(mail.jsonPath().getList("Attachments")).isEmpty();
     }

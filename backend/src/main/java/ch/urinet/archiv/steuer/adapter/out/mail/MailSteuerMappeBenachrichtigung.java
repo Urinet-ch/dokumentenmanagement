@@ -36,12 +36,16 @@ public class MailSteuerMappeBenachrichtigung implements SteuerMappeBenachrichtig
             return;
         }
         try {
-            String link = adresse + "/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId;
-            mailer.send(Mail.withText(empfaenger.get(), mappeId.toString(),
+            String link = adresse + "/steuer?mappe=" + mappeId;
+            mailer.send(Mail.withText(empfaenger.get(), betreff(mappeId),
                     "Export-ID: " + mappeId + "\nLink: " + link + "\n"));
             LOG.infof("Steuer-Mappe %s gemeldet", mappeId);
         } catch (RuntimeException e) {
             LOG.warnf("Meldung zur Steuer-Mappe %s nicht versandt (%s)", mappeId, e.getClass().getName());
         }
+    }
+
+    static String betreff(UUID mappeId) {
+        return "UriNet Archiv: Steuer-Mappe " + mappeId + " bereit";
     }
 }

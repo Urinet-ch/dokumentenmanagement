@@ -37,6 +37,15 @@
             create unique index steuer_mappe_offen_ux on steuer_mappe ((true)) where status = 'OFFEN';
         </sql>
         <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from steuer_mappe) then
+                        raise exception 'Rollback 180-steuer-mappe würde Mappenmetadaten verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
             <sql>drop table steuer_mappe;</sql>
         </rollback>
     </changeSet>

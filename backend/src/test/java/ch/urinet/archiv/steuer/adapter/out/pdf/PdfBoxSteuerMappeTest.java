@@ -40,8 +40,10 @@ class PdfBoxSteuerMappeTest {
             assertThat(ergebnis.seiten()).isEqualTo(3);
             try (var pdf = Loader.loadPDF(ausgabe.toByteArray())) {
                 String text = new PDFTextStripper().getText(pdf);
-                assertThat(text.indexOf("Kategorie A (A1)")).isLessThan(text.indexOf("Kategorie B (B)"));
-                assertThat(text.indexOf("Kategorie B (B)")).isLessThan(text.indexOf("Kategorie C (C)"));
+                assertThat(kategorieZeilen(text)).containsExactly(
+                        "Kategorie: Kategorie A (A1)",
+                        "Kategorie: Kategorie B (B)",
+                        "Kategorie: Kategorie C (C)");
                 assertThat(text).contains("Betrag: CHF 1.00", "Betrag: CHF 2.00", "Betrag: CHF 3.00",
                         "Seiten: 2- 2", "Seiten: 3- 3");
             }
@@ -52,6 +54,10 @@ class PdfBoxSteuerMappeTest {
                 }
             }
         }
+    }
+
+    private static List<String> kategorieZeilen(String text) {
+        return text.lines().filter(zeile -> zeile.startsWith("Kategorie: ")).toList();
     }
 
     private static Path pdf(Path pfad) throws Exception {
