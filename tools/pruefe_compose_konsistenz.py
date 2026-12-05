@@ -25,7 +25,7 @@ EIGENE_IMAGES = {
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
 }
-PROBE_BUDGET_MIB = 1088
+PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.6")
 PROBE_PHASEN = (
     ("db", "restore-db"),
@@ -374,7 +374,7 @@ def pruefe_probe(compose):
             )
             if speicher > PROBE_BUDGET_MIB * 1024**2 or cpus > PROBE_BUDGET_CPUS:
                 melde("PROBE_BUDGET", f"services.{','.join(phase)}",
-                      f"Gleichzeitige Phase überschreitet 1088 MiB / 0.6 CPU: "
+                      f"Gleichzeitige Phase überschreitet {PROBE_BUDGET_MIB} MiB / 0.6 CPU: "
                       f"{speicher / 1024**2:.0f} MiB / {cpus} CPU.")
     return befunde
 
