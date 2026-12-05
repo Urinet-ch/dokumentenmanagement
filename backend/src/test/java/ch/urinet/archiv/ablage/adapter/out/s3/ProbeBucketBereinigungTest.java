@@ -6,6 +6,7 @@ import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,6 +22,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
@@ -108,6 +110,40 @@ class ProbeBucketBereinigungTest {
     }
 
     @Test
+    void sicherheitsabstandHaeltBaldAuslaufendeSperreNochFest() {
+        Instant bis = Instant.now().plus(Duration.ofMinutes(4)).truncatedTo(ChronoUnit.SECONDS);
+        versionen("<IsTruncated>false</IsTruncated><Version><Key>a</Key><VersionId>v1</VersionId></Version>");
+        objektSperre("a", bis.toString(), "OFF");
+
+        assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
+                .isInstanceOfSatisfying(RestoreBucketNochGesperrt.class, e -> {
+                    assertThat(e.anzahl()).isEqualTo(1);
+                    assertThat(e.bis()).isEqualTo(bis);
+                });
+        server.verify(0, deleteRequestedFor(urlMatching(".*")));
+    }
+
+    @Test
+    void bereinigtAbgelaufeneVersionUndBrichtBeiGesperrterVersionAb() {
+        Instant gesperrtBis = Instant.parse("2999-01-02T00:00:00Z");
+        versionen("<IsTruncated>false</IsTruncated>"
+                + "<Version><Key>a</Key><VersionId>v1</VersionId></Version>"
+                + "<Version><Key>b</Key><VersionId>v2</VersionId></Version>");
+        objektSperre("a", "2000-01-01T00:00:00Z", "OFF");
+        objektSperre("b", gesperrtBis.toString(), "OFF");
+        server.stubFor(delete(urlPathEqualTo(BUCKET + "/a")).willReturn(aResponse().withStatus(204)));
+
+        assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
+                .isInstanceOfSatisfying(RestoreBucketNochGesperrt.class, e -> {
+                    assertThat(e.anzahl()).isEqualTo(1);
+                    assertThat(e.bis()).isEqualTo(gesperrtBis);
+                });
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(BUCKET + "/a"))
+                .withQueryParam("versionId", equalTo("v1")).withHeader(BypassVerbot.HEADER, absent()));
+        server.verify(0, deleteRequestedFor(urlPathEqualTo(BUCKET + "/b")));
+    }
+
+    @Test
     void legalHoldUndUnklareFortsetzungBrechenGeschlossenAb() {
         versionen("<IsTruncated>false</IsTruncated><Version><Key>a</Key><VersionId>v1</VersionId></Version>");
         objektSperre("a", "2000-01-01T00:00:00Z", "ON");
@@ -134,6 +170,19 @@ class ProbeBucketBereinigungTest {
                 .willReturn(aResponse().withStatus(403)));
         assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
                 .isInstanceOf(WiederherstellungsZielKeinZugriff.class);
+        server.verify(0, deleteRequestedFor(urlMatching(".*")));
+    }
+
+    @Test
+    void fehlenderBucketIstAlsWiederherstellungszielNichtGeeignet() {
+        server.stubFor(get(urlPathEqualTo(BUCKET)).withQueryParam("versions", matching(".*"))
+                .willReturn(aResponse().withStatus(404).withHeader("Content-Type", "application/xml")
+                        .withBody("<Error><Code>NoSuchBucket</Code></Error>")));
+
+        assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
+                .isInstanceOf(WiederherstellungsZielNichtGeeignet.class)
+                .hasMessageContaining(MANDANT.wert())
+                .hasMessageNotContaining(MANDANT.bucket(Stufenregel.PRAEFIX_STUFE_P));
         server.verify(0, deleteRequestedFor(urlMatching(".*")));
     }
 
