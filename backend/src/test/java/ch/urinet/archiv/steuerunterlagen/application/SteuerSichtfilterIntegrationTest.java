@@ -50,8 +50,9 @@ class SteuerSichtfilterIntegrationTest {
     void jahresvertragPrueftFreigabeUndAlleQuelldokumente() {
         var filter = filter(Set.of("treuhaender"));
         assertThatCode(() -> filter.pruefen(SteuerAktion.A32, 2025)).doesNotThrowAnyException();
-        assertThat(sql).hasSize(2);
-        assertThat(sql.getFirst()).containsIgnoringCase("lock table");
+        assertThat(sql).hasSize(3);
+        assertThat(sql.getFirst()).contains("statement_timeout");
+        assertThat(sql.get(1)).containsIgnoringCase("lock table");
         assertThat(sql.getLast()).contains("steuer_markierung_version", "BESTAETIGT", "ARCHIVIERT");
 
         dokumentSichtbar = false;
@@ -145,6 +146,7 @@ class SteuerSichtfilterIntegrationTest {
         });
         Query query = proxy(Query.class, (methode, args) -> switch (methode) {
             case "executeUpdate" -> 0;
+            case "getSingleResult" -> 0;
             case "setParameter" -> args[2];
             case "getResultList" -> List.<Object[]>of(new Object[]{DOKUMENT_ID, "SYNTHETISCH"});
             default -> throw new UnsupportedOperationException(methode);
