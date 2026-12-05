@@ -168,6 +168,9 @@ class SteuerMarkierungenTest {
         assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, markierung.id(), 1, "inhaber"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STATUS_KONFLIKT));
+        assertThatThrownBy(() -> daten.service.ablehnen(DOKUMENT, markierung.id(), 1, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STATUS_KONFLIKT));
         assertThat(daten.repository.history).hasSize(1);
     }
 

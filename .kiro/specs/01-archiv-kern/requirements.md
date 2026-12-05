@@ -141,6 +141,14 @@ damit Lohn- und Vertragsdaten geschützt sind.
 | A13 | Zugriffsprotokoll einsehen | erlaubt | 403 | 403 | 403 |
 | A14 | API-Tokens verwalten | erlaubt | 403 | 403 | 403 |
 | A24 | Chat-Auswertung ansehen und exportieren | erlaubt | 403 | 403 | 403 |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
+| A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
+| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | 403 | 403 |
+| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | 403 | 403 |
+| A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
+| A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
 
 A11 umfasst das Anlegen, Ändern, Deaktivieren und Löschen von Dokumentarten. Das Lesen der Dokumentarten ist kein
 A11-Verwaltungsrecht (alle Rollen). Das Lesen früherer Konfigurationsversionen gehört dagegen zu A11 (Spec 05,
