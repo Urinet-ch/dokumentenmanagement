@@ -167,6 +167,9 @@ A24 ergänzt Spec 02, Requirement 15.5 (Entscheid und Korrektur von Fabian am 22
 Chat-Auswertung ansehen und exportieren. Die Aktion gilt nicht für API-Tokens oder Webseiten-Schlüssel; für `geschaeftsstelle`
 und die übrigen Rollen gilt 403.
 
+Für A32–A35 gilt die 403-Zelle des `treuhaender` nur bis zur Umsetzung der Jahresfreigabe in Spec 11, Aufgabe 33.3;
+danach gelten die durch OD-5 entschiedenen Leserechte für ausdrücklich freigegebene Jahre.
+
 Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen von Lücken) ergänzt Spec 09, Requirement 15.1 (freigegeben mit dem Merge von #745 am 28.11.2026), mit derselben Bedeutung von «erlaubt», «403» und «404» und demselben Vorrang 404 vor 403. Sie stehen nicht in dieser Tabelle; `Aktion` und `RechtematrixSpecTest` übernehmen sie mit Spec 09, Aufgabe 27.2.
 
 ### Geplante Erweiterung (Spec 11, OD-5)

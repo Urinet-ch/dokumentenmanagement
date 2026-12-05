@@ -126,12 +126,10 @@ class SteuerMarkierungenTest {
 
     @Test
     @Tag("req-3.10")
-    void prueftKalenderjahrUndGeschaeftsjahrNachKategoriebereich() {
+    void erlaubtVerschiedeneSteuerjahreUnabhaengigVomBelegdatum() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
-
-        assertThatThrownBy(() -> daten.service.anlegen(DOKUMENT, daten.manuell("P_A", 2025), "inhaber"))
-                .isInstanceOfSatisfying(FachFehler.class,
-                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(daten.service.anlegen(DOKUMENT, daten.manuell("P_A", 2025), "inhaber").steuerjahr())
+                .isEqualTo(2025);
 
         daten.kategorien.put("F_A", FIRMA);
         daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 12, 31), 2026);
@@ -154,6 +152,65 @@ class SteuerMarkierungenTest {
         assertThatThrownBy(() -> daten.service.anlegen(DOKUMENT, daten.manuell("P_A", 2026), "inhaber"))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
+    }
+
+    @Test
+    @Tag("req-3.11")
+    void dokumentquelleErfordertUebereinstimmendeFinanzdatenAuchBeiKorrekturen() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2026), "inhaber");
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", null, null);
+        assertThatThrownBy(() -> daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2025), "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", null, null,
+                new BigDecimal("12.35"), "CHF");
+        assertThatThrownBy(() -> daten.service.aendern(DOKUMENT, markierung.id(), 1,
+                new SteuerMarkierungen.Angaben(2026, "P_A", new BigDecimal("12.34"), "CHF",
+                        SteuerBetragQuelle.DOKUMENT, false, "Korrektur"), "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", null, null,
+                new BigDecimal("12.34"), "EUR");
+        assertThatThrownBy(() -> daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2026), "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(daten.repository.history).containsExactly(markierung);
+    }
+
+    @Test
+    @Tag("req-3.7")
+    void gemeinsameAenderungPrueftDokumentbetragErneut() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.dokumentBetrag("P_A", 2026), "inhaber");
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null,
+                new BigDecimal("12.35"), "CHF");
+
+        assertThatThrownBy(() -> daten.service.gemeinsamAendern(DOKUMENT,
+                List.of(new SteuerMarkierungen.VersionierteMarkierung(markierung.id(), markierung.version())),
+                2025, null, "Jahreskorrektur", "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        assertThat(daten.repository.history).containsExactly(markierung);
+    }
+
+    @Test
+    void mehrfachkorrekturVerlangtNeueBegruendungUndAblehnenBrauchtKeineAktiveKategorie() {
+        SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
+        SteuerMarkierung markierung = daten.service.anlegen(DOKUMENT, daten.manuell("P_A", 2026), "inhaber");
+        var auswahl = List.of(new SteuerMarkierungen.VersionierteMarkierung(markierung.id(), 1));
+        assertThatThrownBy(() -> daten.service.gemeinsamAendern(DOKUMENT, auswahl, 2025, null, null, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.PFLICHTFELD_FEHLT));
+        SteuerMarkierung geaendert = daten.service.gemeinsamAendern(DOKUMENT, auswahl, 2025, null,
+                "Jahreskorrektur", "inhaber").getFirst();
+        assertThat(geaendert.begruendung()).isEqualTo("Jahreskorrektur");
+        daten.kategorien.clear();
+        assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, markierung.id(), 2, "inhaber"))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
+        assertThat(daten.service.ablehnen(DOKUMENT, markierung.id(), 2, "inhaber").status())
+                .isEqualTo(SteuerMarkierungStatus.ABGELEHNT);
     }
 
     @Test
@@ -207,7 +264,8 @@ class SteuerMarkierungenTest {
         private final Map<String, SteuerKategorie> kategorien = new HashMap<>(Map.of("P_A", PRIVAT));
         private boolean aktiv = true;
         private SteuerDokumente.Stand dokument =
-                new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null);
+                new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null,
+                        new BigDecimal("12.34"), "CHF");
         private final SteuerMarkierungen service = new SteuerMarkierungen(
                 (id, sperren) -> id.equals(DOKUMENT) ? Optional.of(dokument) : Optional.empty(),
                 repository,

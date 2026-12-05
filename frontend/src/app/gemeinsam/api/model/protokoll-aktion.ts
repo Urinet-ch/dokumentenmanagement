@@ -44,6 +44,10 @@ export const ProtokollAktion = {
     WissenAbgeschaltet: 'WISSEN_ABGESCHALTET',
     StapelEmpfangen: 'STAPEL_EMPFANGEN',
     StapelDublette: 'STAPEL_DUBLETTE',
+    SteuerMarkierungAnlegen: 'STEUER_MARKIERUNG_ANLEGEN',
+    SteuerMarkierungAendern: 'STEUER_MARKIERUNG_AENDERN',
+    SteuerMarkierungBestaetigen: 'STEUER_MARKIERUNG_BESTAETIGEN',
+    SteuerMarkierungAblehnen: 'STEUER_MARKIERUNG_ABLEHNEN',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];
 

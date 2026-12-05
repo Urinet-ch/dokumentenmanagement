@@ -84,4 +84,59 @@ describe('SteuerkategorienEditor', () => {
     fixture.detectChanges();
     expect(element.querySelector('[role=status]')?.textContent).toContain('wurde gespeichert');
   });
+
+  it('nimmt neu gesetzten Schutz vor dem Speichern zurück, aber nicht gespeicherten Schutz', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const artikel = element.querySelectorAll('article.kategorie');
+    const schutz = artikel[0].querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    const gespeichert = artikel[1].querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    expect(gespeichert.checked).toBe(true);
+    expect(gespeichert.disabled).toBe(true);
+
+    schutz.click();
+    fixture.detectChanges();
+    expect(schutz.checked).toBe(true);
+    expect(schutz.disabled).toBe(false);
+    expect(artikel[0].textContent).toContain('bis zur Umsetzung des Schutzes');
+    schutz.click();
+    fixture.detectChanges();
+    const status = [...artikel[0].querySelectorAll('select')]
+      .find((auswahl) => [...auswahl.options].some((option) => option.value === 'AKTIV'))!;
+    expect(status.value).toBe('AKTIV');
+
+    element.querySelector<HTMLInputElement>('section.karte input[type=checkbox]')!.click();
+    schutz.click();
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find((button) => button.textContent?.includes('Steuerkonfiguration speichern'))!.click();
+    const anfrage = http.expectOne('/api/v1/konfiguration');
+    expect(anfrage.request.body.steuer.kategorien[0].besondersSchuetzenswert).toBe(true);
+    anfrage.flush({ version: 4, geaendert: true, aenderungen: [] });
+    fixture.detectChanges();
+    expect(schutz.disabled).toBe(true);
+  });
+
+  it('setzt eine neu hinzugefügte geschützte Kategorie beim Zurücknehmen auf inaktiv', () => {
+    const fixture = starten();
+    const element = fixture.nativeElement as HTMLElement;
+    const formular = [...element.querySelectorAll('section.karte')]
+      .find((abschnitt) => abschnitt.querySelector('h3')?.textContent?.includes('Kategorie hinzufügen'))!;
+    const eingaben = formular.querySelectorAll<HTMLInputElement>('input:not([type=checkbox])');
+    eingaben[0].value = 'NEU_TEST';
+    eingaben[0].dispatchEvent(new Event('input'));
+    eingaben[1].value = 'Neue Kategorie';
+    eingaben[1].dispatchEvent(new Event('input'));
+    formular.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    formular.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+
+    const kategorie = [...element.querySelectorAll('article.kategorie')]
+      .find((artikel) => artikel.querySelector('h3')?.textContent?.includes('NEU_TEST'))!;
+    kategorie.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    fixture.detectChanges();
+    const status = [...kategorie.querySelectorAll('select')]
+      .find((auswahl) => [...auswahl.options].some((option) => option.value === 'INAKTIV'))!;
+    expect(status.value).toBe('INAKTIV');
+  });
 });
