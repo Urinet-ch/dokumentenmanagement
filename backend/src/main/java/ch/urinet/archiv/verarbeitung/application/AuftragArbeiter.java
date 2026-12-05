@@ -396,7 +396,7 @@ public class AuftragArbeiter {
                 ursache != null && Ursachen.enthaelt(ursache,
                         ch.urinet.archiv.ki.application.SteuerNachlaufBudgetErschoepft.class)
                         ? Optional.empty() : Wiederholung.nachFehlversuch(versuch);
-        String ursachen = ursache == null ? "-" : Ursachen.kette(ursache);
+        String ursachen = ursache == null ? "-" : Ursachen.ketteMitMeldung(ursache);
         if (!schlange.fehlversuch(auftrag, fehler.text(), wartezeit)) {
             LOG.warnf("Auftrag %d (%s): Fehler %s (%s) nicht gespeichert, Anspruch verloren, ursache=%s",
                     auftrag.id(), auftrag.typ(), fehler.fehlerId(), art, ursachen);

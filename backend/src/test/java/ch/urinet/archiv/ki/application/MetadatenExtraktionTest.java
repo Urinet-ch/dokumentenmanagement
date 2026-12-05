@@ -62,6 +62,25 @@ class MetadatenExtraktionTest {
     }
 
     @Test
+    void bildseitenUndBytezahlGehenInDieAnfrageEin() {
+        List<KiPort.Anfrage> gesendet = new java.util.ArrayList<>();
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), gesendet,
+                vorschlag("PROTOKOLL", Map.of(), Map.of()));
+        byte[] jpeg = {1, 2, 3, 4};
+        MetadatenExtraktion.Eingabe eingabe = new MetadatenExtraktion.Eingabe(UUID.randomUUID(),
+                new MandantCode("test"), "", Optional.empty(),
+                Optional.of(new MetadatenExtraktion.Seitenbild(jpeg, 2)), LocalDate.of(2026, 11, 18),
+                Optional.empty());
+
+        extraktion.vorschlagen(eingabe);
+
+        assertThat(gesendet).singleElement().satisfies(anfrage -> {
+            assertThat(anfrage.bildJpeg()).contains(jpeg);
+            assertThat(anfrage.bildSeiten()).isEqualTo(2);
+        });
+    }
+
+    @Test
     void promptSchemaUndDynamischeWerteStammenAusDerKonfiguration() {
         Map<String, Object> dynamischeWerte = Map.of(
                 "zusatz.sitzung", "2026-11-17",

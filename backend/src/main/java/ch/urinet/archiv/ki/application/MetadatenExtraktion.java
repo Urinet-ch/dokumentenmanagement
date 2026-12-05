@@ -112,15 +112,16 @@ public class MetadatenExtraktion {
      * @param eingang Eingangsdatum in Europe/Zurich (Regel R3)
      */
     public record Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
-                          Optional<byte[]> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
+                          Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel,
                           boolean steuerNachlauf) {
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
                        Optional<byte[]> bild, LocalDate eingang) {
-            this(dokumentId, mandant, text, qr, bild, eingang, Optional.empty(), false);
+            this(dokumentId, mandant, text, qr, bild.map(bytes -> new Seitenbild(bytes, 1)), eingang,
+                    Optional.empty(), false);
         }
 
         public Eingabe(UUID dokumentId, MandantCode mandant, String text, Optional<QrDaten> qr,
-                       Optional<byte[]> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel) {
+                       Optional<Seitenbild> bild, LocalDate eingang, Optional<DateinamenTreffer> dateinameRegel) {
             this(dokumentId, mandant, text, qr, bild, eingang, dateinameRegel, false);
         }
 
@@ -132,6 +133,15 @@ public class MetadatenExtraktion {
             Objects.requireNonNull(bild, "bild");
             Objects.requireNonNull(eingang, "eingang");
             Objects.requireNonNull(dateinameRegel, "dateinameRegel");
+        }
+    }
+
+    public record Seitenbild(byte[] jpeg, int seiten) {
+        public Seitenbild {
+            Objects.requireNonNull(jpeg, "jpeg");
+            if (seiten < 1) {
+                throw new IllegalArgumentException("Ein Seitenbild braucht mindestens eine Seite");
+            }
         }
     }
 
@@ -151,12 +161,12 @@ public class MetadatenExtraktion {
      *
      * @throws IOException wenn eine Seite sonst nicht lesbar ist (Fehlversuch des Auftrags)
      */
-    public Optional<byte[]> bild(UUID dokumentId, List<Path> seiten) throws IOException {
+    public Optional<Seitenbild> bild(UUID dokumentId, List<Path> seiten) throws IOException {
         if (seiten.isEmpty()) {
             return Optional.empty();
         }
         try {
-            return Optional.of(seitenbild.jpeg(seiten));
+            return Optional.of(new Seitenbild(seitenbild.jpeg(seiten), seiten.size()));
         } catch (SeiteUngeeignet e) {
             LOG.warnf("Seitenbild für Dokument %s nicht erstellt (%s): weiter ohne Seitenbild", dokumentId,
                     e.getMessage());
@@ -203,12 +213,13 @@ public class MetadatenExtraktion {
                         .toList());
         String system = grundPrompt;
         Optional<QrDaten> qr = eingabe.qr();
-        Optional<byte[]> bild = eingabe.bild();
+        Optional<Seitenbild> bild = eingabe.bild();
         String text = bild.isPresent() ? "" : ErfassungPrompt.gekuerzt(eingabe.text());
         String auswahl = beispiele.fuer(eingabe.dokumentId(), eingabe.mandant(),
                 ErfassungPrompt.gekuerzt(eingabe.text()), qr.map(QrDaten::iban), mandant);
-        KiPort.Anfrage anfrage = new KiPort.Anfrage(system, ErfassungPrompt.qr(qr), text, bild, Optional.empty(),
-                auswahl, arten, klassifikationen, steuerKategorien);
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(system, ErfassungPrompt.qr(qr), text,
+                bild.map(Seitenbild::jpeg), bild.map(Seitenbild::seiten).orElse(0), Optional.empty(), auswahl, arten,
+                klassifikationen, steuerKategorien);
         String schemaKennung = ki.antwortschemaFuerKennung(anfrage);
         String kennung = ErfassungPrompt.hash(grundPrompt, schemaKennung, ki.artCodes(anfrage),
                 ErfassungPrompt.BILDWEG);

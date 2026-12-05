@@ -58,6 +58,7 @@ public final class TestHandler {
     /** Lässt den nächsten Aufruf des Hooks scheitern (Absturz oder Fehler nach dem Speichern von FEHLER). */
     public static final AtomicBoolean HOOK_SCHEITERT = new AtomicBoolean();
     public static final AtomicBoolean TSA_FEHLER = new AtomicBoolean();
+    public static final AtomicBoolean KI_AUSFALL = new AtomicBoolean();
     public static final Set<Long> UNTERBROCHEN = ConcurrentHashMap.newKeySet();
     /** Auftrags-ID → was der Handler in der Datenbank gesehen hat. */
     public static final Map<Long, Sicht> SICHTEN = new ConcurrentHashMap<>();
@@ -87,6 +88,7 @@ public final class TestHandler {
         NACH_LETZTEM_AUFRUFE.set(0);
         HOOK_SCHEITERT.set(false);
         TSA_FEHLER.set(false);
+        KI_AUSFALL.set(false);
         UNTERBROCHEN.clear();
         SICHTEN.clear();
         STUR_JETZT.clear();
@@ -145,6 +147,9 @@ public final class TestHandler {
 
         @Override
         public void ausfuehren(Auftrag auftrag) throws Exception {
+            if (KI_AUSFALL.getAndSet(false)) {
+                throw new ch.urinet.archiv.ki.application.KiAusfall(UUID.randomUUID(), "HTTP-Status 429");
+            }
             if (TSA_FEHLER.getAndSet(false)) {
                 throw new ZeitstempelPort.ZeitstempelFehler("Zeitstempeldienst nicht erreichbar",
                         new IOException("https://tsa.invalid/endpoint 0123456789abcdef antwortinhalt"));

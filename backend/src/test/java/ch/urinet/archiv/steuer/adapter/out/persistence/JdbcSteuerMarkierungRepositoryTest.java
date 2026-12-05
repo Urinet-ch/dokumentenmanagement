@@ -1,10 +1,11 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
+import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.gemeinsam.Testanmeldung;
-import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
 import ch.urinet.archiv.protokoll.adapter.out.persistence.JdbcZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
@@ -121,8 +122,13 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @AfterEach
-    void workerBeenden() {
-        worker.shutdown();
+    void testdatenBereinigen() throws SQLException {
+        try {
+            Testdokumente.loeschen(datenbank.get(), URINET.wert(), List.of(dokumentId));
+            Testdokumente.loeschen(datenbank.get(), ZWEITER.wert(), List.of(dokumentId));
+        } finally {
+            worker.shutdown();
+        }
     }
 
     @Test
