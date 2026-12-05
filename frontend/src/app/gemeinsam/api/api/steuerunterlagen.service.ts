@@ -18,6 +18,12 @@ import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
 import { SteuerJahresfreigabe } from '../model/steuer-jahresfreigabe';
+// @ts-ignore
+import { SteuerMarkierung } from '../model/steuer-markierung';
+// @ts-ignore
+import { SteuerMarkierungAngaben } from '../model/steuer-markierung-angaben';
+// @ts-ignore
+import { SteuerMarkierungMehrfachAendern } from '../model/steuer-markierung-mehrfach-aendern';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -33,6 +39,564 @@ export class SteuerunterlagenService extends BaseService {
 
     constructor(protected httpClient: HttpClient, @Optional() @Inject(BASE_PATH) basePath: string|string[], @Optional() configuration?: Configuration) {
         super(basePath, configuration);
+    }
+
+    /**
+     * Steuermarkierungen eines archivierten Dokuments lesen
+     * @endpoint get /api/v1/dokumente/{id}/steuer-markierungen
+     * @param id 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenGet(id: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenGet(id: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<SteuerMarkierung>>>;
+    public apiV1DokumenteIdSteuerMarkierungenGet(id: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<SteuerMarkierung>>>;
+    public apiV1DokumenteIdSteuerMarkierungenGet(id: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenGet.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<SteuerMarkierung>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Steuermarkierung ablehnen
+     * @endpoint post /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen
+     * @param id 
+     * @param markierungId 
+     * @param ifMatch Starkes ETag des aktuellen Stands
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost(id: string, markierungId: string, ifMatch: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost(id: string, markierungId: string, ifMatch: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost(id: string, markierungId: string, ifMatch: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost(id: string, markierungId: string, ifMatch: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost.');
+        }
+        if (markierungId === null || markierungId === undefined) {
+            throw new Error('Required parameter markierungId was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost.');
+        }
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdAblehnenPost.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen/${this.configuration.encodeParam({name: "markierungId", value: markierungId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/ablehnen`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<SteuerMarkierung>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Steuermarkierung ausdrücklich bestätigen
+     * @endpoint post /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen
+     * @param id 
+     * @param markierungId 
+     * @param ifMatch Starkes ETag des aktuellen Stands
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost(id: string, markierungId: string, ifMatch: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost(id: string, markierungId: string, ifMatch: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost(id: string, markierungId: string, ifMatch: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost(id: string, markierungId: string, ifMatch: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost.');
+        }
+        if (markierungId === null || markierungId === undefined) {
+            throw new Error('Required parameter markierungId was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost.');
+        }
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdBestaetigenPost.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen/${this.configuration.encodeParam({name: "markierungId", value: markierungId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/bestaetigen`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<SteuerMarkierung>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Aktuelle Steuermarkierung lesen
+     * @endpoint get /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}
+     * @param id 
+     * @param markierungId 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdGet(id: string, markierungId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdGet(id: string, markierungId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdGet(id: string, markierungId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdGet(id: string, markierungId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdGet.');
+        }
+        if (markierungId === null || markierungId === undefined) {
+            throw new Error('Required parameter markierungId was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdGet.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen/${this.configuration.encodeParam({name: "markierungId", value: markierungId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<SteuerMarkierung>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Append-only-Historie einer Steuermarkierung lesen
+     * @endpoint get /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie
+     * @param id 
+     * @param markierungId 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdHistorieGet(id: string, markierungId: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdHistorieGet(id: string, markierungId: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<SteuerMarkierung>>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdHistorieGet(id: string, markierungId: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<SteuerMarkierung>>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdHistorieGet(id: string, markierungId: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdHistorieGet.');
+        }
+        if (markierungId === null || markierungId === undefined) {
+            throw new Error('Required parameter markierungId was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdHistorieGet.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen/${this.configuration.encodeParam({name: "markierungId", value: markierungId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/historie`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<SteuerMarkierung>>('get', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Steuermarkierung ändern
+     * Erfordert ein starkes If-Match-ETag. Änderungen an bestätigten oder abgelehnten Markierungen erzeugen einen neuen VORGESCHLAGEN-Stand. Jede Korrektur benötigt eine Begründung.
+     * @endpoint patch /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}
+     * @param id 
+     * @param markierungId 
+     * @param ifMatch Starkes ETag des aktuellen Stands
+     * @param steuerMarkierungAngaben 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch(id: string, markierungId: string, ifMatch: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch(id: string, markierungId: string, ifMatch: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch(id: string, markierungId: string, ifMatch: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch(id: string, markierungId: string, ifMatch: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch.');
+        }
+        if (markierungId === null || markierungId === undefined) {
+            throw new Error('Required parameter markierungId was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch.');
+        }
+        if (ifMatch === null || ifMatch === undefined) {
+            throw new Error('Required parameter ifMatch was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch.');
+        }
+        if (steuerMarkierungAngaben === null || steuerMarkierungAngaben === undefined) {
+            throw new Error('Required parameter steuerMarkierungAngaben was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMarkierungIdPatch.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+        if (ifMatch !== undefined && ifMatch !== null) {
+            localVarHeaders = localVarHeaders.set('If-Match', String(ifMatch));
+        }
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen/${this.configuration.encodeParam({name: "markierungId", value: markierungId, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<SteuerMarkierung>('patch', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: steuerMarkierungAngaben,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Gemeinsame Steuerfelder mehrerer Markierungen atomar ändern
+     * Jede Markierung nennt ihre aktuelle ETag-Version. Ein ungültiger Wert oder ein Konflikt bricht die ganze Transaktion ab; jeder neue Stand bleibt als Vorschlag historisiert.
+     * @endpoint patch /api/v1/dokumente/{id}/steuer-markierungen/mehrfach
+     * @param id 
+     * @param steuerMarkierungMehrfachAendern 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenMehrfachPatch(id: string, steuerMarkierungMehrfachAendern: SteuerMarkierungMehrfachAendern, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenMehrfachPatch(id: string, steuerMarkierungMehrfachAendern: SteuerMarkierungMehrfachAendern, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<SteuerMarkierung>>>;
+    public apiV1DokumenteIdSteuerMarkierungenMehrfachPatch(id: string, steuerMarkierungMehrfachAendern: SteuerMarkierungMehrfachAendern, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<SteuerMarkierung>>>;
+    public apiV1DokumenteIdSteuerMarkierungenMehrfachPatch(id: string, steuerMarkierungMehrfachAendern: SteuerMarkierungMehrfachAendern, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMehrfachPatch.');
+        }
+        if (steuerMarkierungMehrfachAendern === null || steuerMarkierungMehrfachAendern === undefined) {
+            throw new Error('Required parameter steuerMarkierungMehrfachAendern was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenMehrfachPatch.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen/mehrfach`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<Array<SteuerMarkierung>>('patch', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: steuerMarkierungMehrfachAendern,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
+    }
+
+    /**
+     * Steuermarkierung als Vorschlag anlegen
+     * Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.
+     * @endpoint post /api/v1/dokumente/{id}/steuer-markierungen
+     * @param id 
+     * @param steuerMarkierungAngaben 
+     * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
+     * @param reportProgress flag to report request and response progress.
+     * @param options additional options
+     */
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SteuerMarkierung>;
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SteuerMarkierung>>;
+    public apiV1DokumenteIdSteuerMarkierungenPost(id: string, steuerMarkierungAngaben: SteuerMarkierungAngaben, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+        if (id === null || id === undefined) {
+            throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenPost.');
+        }
+        if (steuerMarkierungAngaben === null || steuerMarkierungAngaben === undefined) {
+            throw new Error('Required parameter steuerMarkierungAngaben was null or undefined when calling apiV1DokumenteIdSteuerMarkierungenPost.');
+        }
+
+        let localVarHeaders = this.defaultHeaders;
+
+        // authentication (SecurityScheme) required
+        localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
+
+        const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
+            'application/json'
+        ]);
+        if (localVarHttpHeaderAcceptSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
+        }
+
+        const localVarHttpContext: HttpContext = options?.context ?? new HttpContext();
+
+        const localVarTransferCache: boolean = options?.transferCache ?? true;
+
+
+        // to determine the Content-Type header
+        const consumes: string[] = [
+            'application/json'
+        ];
+        const httpContentTypeSelected: string | undefined = this.configuration.selectHeaderContentType(consumes);
+        if (httpContentTypeSelected !== undefined) {
+            localVarHeaders = localVarHeaders.set('Content-Type', httpContentTypeSelected);
+        }
+
+        let responseType_: 'text' | 'json' | 'blob' = 'json';
+        if (localVarHttpHeaderAcceptSelected) {
+            if (localVarHttpHeaderAcceptSelected.startsWith('text')) {
+                responseType_ = 'text';
+            } else if (this.configuration.isJsonMime(localVarHttpHeaderAcceptSelected)) {
+                responseType_ = 'json';
+            } else {
+                responseType_ = 'blob';
+            }
+        }
+
+        let localVarPath = `/api/v1/dokumente/${this.configuration.encodeParam({name: "id", value: id, in: "path", style: "simple", explode: false, dataType: "string", dataFormat: "uuid"})}/steuer-markierungen`;
+        const { basePath, withCredentials } = this.configuration;
+        return this.httpClient.request<SteuerMarkierung>('post', `${basePath}${localVarPath}`,
+            {
+                context: localVarHttpContext,
+                body: steuerMarkierungAngaben,
+                responseType: <any>responseType_,
+                ...(withCredentials ? { withCredentials } : {}),
+                headers: localVarHeaders,
+                observe: observe,
+                ...(localVarTransferCache !== undefined ? { transferCache: localVarTransferCache } : {}),
+                reportProgress: reportProgress
+            }
+        );
     }
 
     /**
