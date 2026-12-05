@@ -246,18 +246,47 @@ Formelpräfix einen eigenen Zellstil mit `quotePrefix=1`. Beträge bleiben numer
 ### PDF-Mappe
 
 Die Mappe wird als Auftrag aus archivierten PDF/A-Fassungen erzeugt. Inhaltsverzeichnis und
-Dokumente folgen derselben deterministischen Sortierung: Kategorie, Belegdatum aufsteigend,
-Dokument-ID. Eine Datei mit mehreren bestätigten Markierungen wird einmal aufgenommen; das
-Inhaltsverzeichnis weist jede Markierung einzeln mit Betrag und Seitenbereich aus. Seitenzahlen
-werden nach dem Zusammenführen ermittelt. Es werden nur Dokumente aufgenommen, die der anfordernde
-Benutzer sehen darf.
+Dokumente folgen einer deterministischen Sortierung: Kategorie, Belegdatum aufsteigend,
+Dokument-ID. Eine Datei mit mehreren bestätigten Markierungen wird nach ihrer ersten Kategorie
+einmal aufgenommen; das Inhaltsverzeichnis sortiert dagegen jede Markierung einzeln nach Kategorie,
+Datum und Dokument-ID und weist Betrag und Seitenbereich aus. Seitenzahlen werden nach dem
+Zusammenführen ermittelt. Es werden nur Dokumente aufgenommen, die der anfordernde Benutzer sehen
+darf.
 
 Die Erstellung ist asynchron über die vorhandene PostgreSQL-Auftragsschlange. Status, Fortschritt
-und Fehler werden nach dem Muster von Spec 02 Jahresexport gemeldet. Vor dem Lesen und beim
-Download wird die Berechtigung erneut geprüft. Es gelten die Startgrenzen 200 Dokumente,
-2'000 Seiten, 100 MiB je Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe; bei
-Überschreitung wird kontrolliert abgebrochen. Nach 24 Stunden wird der Download gesperrt; es
-erfolgt keine gesonderte Sicherung der Mappe. Aufbewahrung und Löschung bleiben bis 32.2 offen.
+und Fehler werden nach dem Muster von Spec 02 Jahresexport gemeldet. Beim Anfordern, bei jeder
+Statusabfrage und beim Download wird der Steuer-Sichtfilter aufgerufen. Der Worker liest im
+Mandantenkontext nur bestätigte Markierungen archivierter PDF/A-Fassungen; eine Datei mit mehreren
+Markierungen wird einmal eingefügt. Die Ablage liegt im Mandanten-Bucket unter einem eigenen
+Präfix. Nach 24 Stunden ist der Download gesperrt; es gibt keine gesonderte Sicherung der Mappe
+und bis Aufgabe 32.2 keine physische Löschung.
+
+Der Mappenauftrag wird beim Anfordern protokolliert. Der Worker hält beim Abschluss die tatsächlich
+verwendeten Dokument- und Markierungs-IDs zusammen mit dem Auftrag im Protokoll und in
+`steuer_mappe_quelle` fest; beim Download werden genau diese Quellen protokolliert. Fehlt bei einer
+älteren Mappe mit Dokumenten die Quellenliste, schlägt ihr Download geschlossen fehl; eine neue
+Mappe kann angefordert werden. Bis zur Integration von 33.3 bleibt der Zugriff für Treuhänder
+gesperrt; Freigabe und Sichtprüfung sind vor Abschluss von 34.3 anzuschliessen.
+
+**OD-7 A, beschlossen am 04.12.2026 für Aufgabe 34.3:** höchstens 200 Dokumente, 2'000 Seiten,
+100 MiB je Eingabedatei, 500 MiB für alle Eingaben und 500 MiB für die Ausgabe. Die Grenzen werden
+vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar sind; eine
+Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
+Benachrichtigung enthält nur Export-ID und Statuslink.
+
+Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
+`/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt
+das Jahr aus der mandantengebundenen Mappe und prüft den Steuer-Sichtfilter; der Download verwendet
+den bestehenden jahresgebundenen Endpunkt. Der Status kann manuell aktualisiert werden.
+Nicht darstellbare Zeichen im Inhaltsverzeichnis werden als Unicode-Codepunkte dargestellt,
+Steuerzeichen und Zeilen- bzw. Absatztrenner durch Leerzeichen ersetzt und Formatzeichen entfernt.
+Überlange Wörter werden innerhalb der Satzbreite umgebrochen; Originaldaten bleiben unverändert.
+
+Temporäre PDF-Verarbeitung benötigt im Betrieb begrenzten Arbeitsspeicher und Scratch-Speicher.
+Die Ablage braucht einen separat freizugebenden Lebenszyklus für `steuer-mappen/`; Worker-
+Ressourcen und Lebenszyklusregel sind Gegenstück Infra und werden nicht in dieser Aufgabe
+konfiguriert. Bis zum Entscheid 32.2 gelten für physische Löschung und Sicherung keine zusätzlichen
+Regeln.
 
 ## Chat-Werkzeuge und Quellen
 
