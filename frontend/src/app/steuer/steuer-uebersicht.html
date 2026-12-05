@@ -26,28 +26,30 @@
   @if (stand.length === 0) {
     <p class="leer">{{ texte.leer }}</p>
   } @else {
-    <section class="karte">
-      <h2>{{ texte.mehrfach }}</h2>
-      <div class="felder">
-        <label class="feld" for="neues-steuerjahr">
-          <span>{{ texte.neuesJahr }}</span>
-          <input id="neues-steuerjahr" type="number" min="1" max="9999" [value]="neuesJahr()"
-            [disabled]="laedt()" (input)="feldAendern('jahr', $event)">
-        </label>
-        <label class="feld" for="neue-steuerkategorie">
-          <span>{{ texte.neueKategorie }}</span>
-          <input id="neue-steuerkategorie" type="text" maxlength="100" [value]="neueKategorie()"
-            [disabled]="laedt()" (input)="feldAendern('kategorie', $event)">
-        </label>
-        <label class="feld" for="steuer-begruendung">
-          <span>{{ texte.begruendung }}</span>
-          <input id="steuer-begruendung" type="text" maxlength="1000" [value]="begruendung()"
-            [disabled]="laedt()" (input)="feldAendern('begruendung', $event)">
-        </label>
-      </div>
-      <div><button mat-flat-button type="button" [disabled]="laedt() || ausgewaehlt().size === 0"
-        (click)="gemeinsamAendern()">{{ texte.gemeinsamAendern }}</button></div>
-    </section>
+    @if (darfGemeinsamAendern()) {
+      <section class="karte">
+        <h2>{{ texte.mehrfach }}</h2>
+        <div class="felder">
+          <label class="feld" for="neues-steuerjahr">
+            <span>{{ texte.neuesJahr }}</span>
+            <input id="neues-steuerjahr" type="number" min="1" max="9999" [value]="neuesJahr()"
+              [disabled]="laedt()" (input)="feldAendern('jahr', $event)">
+          </label>
+          <label class="feld" for="neue-steuerkategorie">
+            <span>{{ texte.neueKategorie }}</span>
+            <input id="neue-steuerkategorie" type="text" maxlength="100" [value]="neueKategorie()"
+              [disabled]="laedt()" (input)="feldAendern('kategorie', $event)">
+          </label>
+          <label class="feld" for="steuer-begruendung">
+            <span>{{ texte.begruendung }}</span>
+            <input id="steuer-begruendung" type="text" maxlength="1000" [value]="begruendung()"
+              [disabled]="laedt()" (input)="feldAendern('begruendung', $event)">
+          </label>
+        </div>
+        <div><button mat-flat-button type="button" [disabled]="laedt() || ausgewaehlt().size === 0"
+          (click)="gemeinsamAendern()">{{ texte.gemeinsamAendern }}</button></div>
+      </section>
+    }
     <section class="karte">
       <h2>{{ texte.jahressumme }}</h2>
       @for (summe of jahressummen(); track summe[0]) {
@@ -60,13 +62,20 @@
         <p>{{ texte.kategoriesumme }}: {{ betrag(gruppe[0].kategorieSumme, gruppe[0].waehrung) }}</p>
         <div class="tabelle-rahmen">
           <table class="tabelle">
-            <thead><tr><th>{{ texte.auswahl }}</th><th>{{ texte.datum }}</th><th>{{ texte.partner }}</th><th>{{ texte.betrag }}</th><th>{{ texte.status }}</th><th>{{ texte.quelle }}</th></tr></thead>
+            <thead><tr>
+              @if (darfGemeinsamAendern()) {
+                <th>{{ texte.auswahl }}</th>
+              }
+              <th>{{ texte.datum }}</th><th>{{ texte.partner }}</th><th>{{ texte.betrag }}</th><th>{{ texte.status }}</th><th>{{ texte.quelle }}</th>
+            </tr></thead>
             <tbody>
               @for (zeile of gruppe; track zeile.markierungId) {
                 <tr>
-                  <td><input type="checkbox" [checked]="ausgewaehlt().has(zeile.markierungId)"
-                    [disabled]="laedt()" [attr.aria-label]="texte.auswaehlen(zeile.kategorieName, datum(zeile.datum), zeile.partner)"
-                    (change)="auswahlAendern(zeile, $event)"></td>
+                  @if (darfGemeinsamAendern()) {
+                    <td><input type="checkbox" [checked]="ausgewaehlt().has(zeile.markierungId)"
+                      [disabled]="laedt()" [attr.aria-label]="texte.auswaehlen(zeile.kategorieName, datum(zeile.datum), zeile.partner)"
+                      (change)="auswahlAendern(zeile, $event)"></td>
+                  }
                   <td>{{ datum(zeile.datum) }}</td>
                   <td>{{ zeile.partner }}</td>
                   <td class="zahl">{{ betrag(zeile.betrag, zeile.waehrung) }}</td>

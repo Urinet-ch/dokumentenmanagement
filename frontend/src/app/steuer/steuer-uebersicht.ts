@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { datum } from '../gemeinsam/format';
 import { map } from 'rxjs';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -32,9 +33,12 @@ interface Zeile {
 export class SteuerUebersicht implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly zerstoert = inject(DestroyRef);
+  private readonly anmeldung = inject(AnmeldungService);
   protected readonly texte = TEXTE.steuer;
   protected readonly gruppe = TEXTE.menueGruppen.bestand;
   protected readonly datum = datum;
+  protected readonly darfGemeinsamAendern = computed(() =>
+    (['A30', 'A6', 'A32', 'A2', 'A3', 'A4'] as const).every(aktion => this.anmeldung.darf(aktion)));
   protected readonly jahr = signal(Number(new Intl.DateTimeFormat('en', {
     timeZone: 'Europe/Zurich', year: 'numeric',
   }).format(new Date())));
