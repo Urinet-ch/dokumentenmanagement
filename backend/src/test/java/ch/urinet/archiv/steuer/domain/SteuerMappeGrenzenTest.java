@@ -8,6 +8,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerMappeGrenzenTest {
     @Test
+    void fehlermeldungenNennenEineVerfuegbareHandlung() {
+        for (var grund : SteuerMappeGrenzen.Grund.values()) {
+            assertThat(grund.meldung()).contains("Dokumente in der Steuerübersicht")
+                    .doesNotContain("Auswahl aufteilen", "Auswahl ein", "Mappe aufteilen", "an den Inhaber");
+            if (grund == SteuerMappeGrenzen.Grund.PDF_A_FEHLT) {
+                assertThat(grund.meldung()).contains("prüfen Sie die archivierten Dateien");
+            } else {
+                assertThat(grund.meldung()).contains("Belege einzeln herunter");
+            }
+        }
+    }
+
+    @Test
     void jedeBetriebsgrenzeIstInklusivUndUeberschreitungHatEinenKontrolliertenFehler() {
         assertThatCode(() -> SteuerMappeGrenzen.dokumente(200)).doesNotThrowAnyException();
         assertThatCode(() -> SteuerMappeGrenzen.seiten(2_000)).doesNotThrowAnyException();
