@@ -81,21 +81,25 @@ class SteuerMarkierungenTest {
     }
 
     @Test
-    void vorschlagOhneBelegjahrBleibtUnbestaetigtBisDasArchivierteJahrPasst() {
+    void bestaetigtVorschlaegeMitSteuerjahrAbweichendVomDokumentjahr() {
         SteuerMarkierungenTestDaten daten = new SteuerMarkierungenTestDaten();
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "EINGANGSKORB", null, null, false);
+        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 6, 4), null, true);
         SteuerMarkierungen.Angaben angaben = new SteuerMarkierungen.Angaben(2026, "P_A",
                 new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
 
-        SteuerMarkierung vorschlag = daten.service.vorschlagen(DOKUMENT, angaben, "KI");
-        assertThat(vorschlag.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 6, 4), null, true);
-        assertThatThrownBy(() -> daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber"))
-                .isInstanceOfSatisfying(FachFehler.class,
-                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
-        assertThat(daten.repository.history).containsExactly(vorschlag);
-        daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2026, 6, 4), null, true);
-        assertThat(daten.service.bestaetigen(DOKUMENT, vorschlag.id(), 1, "inhaber").status())
+        SteuerMarkierung privat = daten.service.vorschlagen(DOKUMENT, angaben, "KI");
+        assertThat(daten.service.bestaetigen(DOKUMENT, privat.id(), 1, "inhaber").status())
+                .isEqualTo(SteuerMarkierungStatus.BESTAETIGT);
+
+        SteuerMarkierungenTestDaten firmaDaten = new SteuerMarkierungenTestDaten();
+        firmaDaten.kategorien.put("F_A", FIRMA);
+        firmaDaten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT",
+                LocalDate.of(2025, 12, 31), 2025, true);
+        SteuerMarkierungen.Angaben firmenAngaben = new SteuerMarkierungen.Angaben(2026, "F_A",
+                new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null);
+
+        SteuerMarkierung firma = firmaDaten.service.vorschlagen(DOKUMENT, firmenAngaben, "KI");
+        assertThat(firmaDaten.service.bestaetigen(DOKUMENT, firma.id(), 1, "inhaber").status())
                 .isEqualTo(SteuerMarkierungStatus.BESTAETIGT);
     }
 
