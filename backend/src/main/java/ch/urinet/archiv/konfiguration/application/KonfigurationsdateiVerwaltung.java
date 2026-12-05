@@ -257,13 +257,16 @@ public class KonfigurationsdateiVerwaltung {
                 SteuerkategorienSchutz.historischeKategorien(steuerHistorie, aktuell.steuer());
         Set<String> markierteKategorien = steuerMarkierungen.kategorienMitMarkierungen();
         List<Befund> befunde = new ArrayList<>();
+        Set<String> aktiveDokumentarten = inhalt.arten().stream().filter(Art::aktiv).map(Art::code)
+                .collect(java.util.stream.Collectors.toSet());
         SteuerkategorienSchutz.Erhalten steuerKategorien = SteuerkategorienSchutz.entfernteMitMarkierungenErhalten(
                 aktuell.steuer().kategorien(), inhalt.steuer().kategorien(), historischeSteuerkategorien,
-                markierteKategorien);
+                markierteKategorien, aktiveDokumentarten);
         for (String code : steuerKategorien.nichtNachvollziehbar()) {
             befunde.add(new Befund("steuer.kategorien." + code, "KATEGORIE_NICHT_NACHVOLLZIEHBAR",
                     "Eine Kategorie mit Markierungen kann nicht aus der Konfigurationshistorie rekonstruiert werden."));
         }
+        SteuerkategorienSchutz.dokumentartenBefundeHinzufuegen(befunde, steuerKategorien.dokumentartenUngueltig());
         SteuerKonfiguration steuerZiel = new SteuerKonfiguration(inhalt.steuer().mandantenart(),
                 inhalt.steuer().funktionAktiv(), steuerKategorien.kategorien());
         inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(), inhalt.klassifikationen(),

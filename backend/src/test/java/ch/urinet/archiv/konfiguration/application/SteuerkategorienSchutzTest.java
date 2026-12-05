@@ -26,7 +26,8 @@ class SteuerkategorienSchutzTest {
                 SteuerKategorieStatus.AKTIV);
 
         SteuerkategorienSchutz.Erhalten erhalten = SteuerkategorienSchutz.entfernteMitMarkierungenErhalten(
-                List.of(kategorie), List.of(), Map.of(kategorie.code(), kategorie), Set.of(kategorie.code()));
+                List.of(kategorie), List.of(), Map.of(kategorie.code(), kategorie), Set.of(kategorie.code()),
+                Set.of());
 
         assertThat(erhalten.nichtNachvollziehbar()).isEmpty();
         assertThat(erhalten.kategorien()).singleElement()
@@ -34,6 +35,29 @@ class SteuerkategorienSchutzTest {
                     assertThat(gespeichert.code()).isEqualTo(kategorie.code());
                     assertThat(gespeichert.status()).isEqualTo(SteuerKategorieStatus.INAKTIV);
                 });
+    }
+
+    @Test
+    @Tag("req-1.3")
+    void erhalteneKategorieMitInaktiverDokumentartLeertDieEinschraenkungUndMeldetBefund() {
+        SteuerkategorieEinstellung kategorie = new SteuerkategorieEinstellung("MIT_ART", "Test", null,
+                SteuerAnwendungsbereich.FIRMA, SteuerKategorieStatus.AKTIV, SteuerVertraulichkeit.NORMAL,
+                false, 1, List.of("INAKTIVE_ART"));
+        SteuerkategorienSchutz.Erhalten erhalten = SteuerkategorienSchutz.entfernteMitMarkierungenErhalten(
+                List.of(kategorie), List.of(), Map.of(kategorie.code(), kategorie), Set.of(kategorie.code()),
+                Set.of());
+        List<Konfiguration.Befund> befunde = new ArrayList<>();
+
+        SteuerkategorienSchutz.dokumentartenBefundeHinzufuegen(befunde, erhalten.dokumentartenUngueltig());
+
+        assertThat(erhalten.kategorien()).singleElement().satisfies(gespeichert -> {
+            assertThat(gespeichert.status()).isEqualTo(SteuerKategorieStatus.INAKTIV);
+            assertThat(gespeichert.dokumentarten()).isEmpty();
+        });
+        assertThat(befunde).singleElement().satisfies(befund -> {
+            assertThat(befund.code()).isEqualTo("DOKUMENTART_UNGUELTIG");
+            assertThat(befund.meldung()).contains("wurde die Einschränkung entfernt");
+        });
     }
 
     @Test
