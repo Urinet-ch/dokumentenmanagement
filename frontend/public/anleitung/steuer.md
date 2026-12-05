@@ -20,3 +20,8 @@ Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nich
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.
 Ein Tabellenexport ist auf 5'000 Zeilen begrenzt. Ist der Export zu gross, wählen Sie eine
 Kategorie mit höchstens 5'000 Zeilen.
+
+Als Inhaber können Sie unter «PDF-Steuermappe» für das gewählte Jahr eine Mappe anfordern.
+Über «Status aktualisieren» sehen Sie den Fortschritt; sobald die Mappe fertig ist, können Sie
+sie herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status direkt.
+Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine neue Mappe an.

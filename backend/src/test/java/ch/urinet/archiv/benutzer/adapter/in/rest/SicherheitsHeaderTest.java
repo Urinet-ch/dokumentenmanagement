@@ -68,6 +68,18 @@ class SicherheitsHeaderTest {
         assertThat(index.header("Cache-Control")).isEqualTo("no-cache");
     }
 
+    @Test
+    void scannerWorkerErhaeltEigeneCspUndDieUebrigenSicherheitsHeader() {
+        Response worker = given().get("/worker-OTI2IWZW.js");
+        assertThat(worker.header("Content-Security-Policy"))
+                .contains("script-src 'self' 'unsafe-eval';")
+                .contains("img-src 'self' data: blob:;");
+        assertThat(worker.header("Permissions-Policy"))
+                .isEqualTo("camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
+        assertThat(worker.header("Cross-Origin-Opener-Policy")).isEqualTo("same-origin");
+        assertThat(worker.header("Cross-Origin-Resource-Policy")).isEqualTo("same-origin");
+    }
+
     private static void pruefeHeader(Response antwort, int status, boolean ohneCorp) {
         assertThat(antwort.statusCode()).isEqualTo(status);
         pruefeCsp(antwort);
@@ -96,9 +108,11 @@ class SicherheitsHeaderTest {
                 .contains("frame-ancestors 'none'")
                 .contains("form-action 'self'")
                 .contains("script-src 'self'")
+                .contains("img-src 'self' data: blob:")
                 .contains("connect-src 'self' " + oidcOrigin)
                 .contains("frame-src 'self' " + oidcOrigin)
                 .doesNotContain("script-src 'unsafe-inline'")
+                .doesNotContain("'unsafe-eval'")
                 .doesNotContain("*");
         assertThat(antwort.header("X-Frame-Options")).isEqualTo("DENY");
     }
