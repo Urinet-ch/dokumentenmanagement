@@ -1,20 +1,18 @@
-Dieser Abschnitt ist ein Entwurf für Fragen zu Steuerunterlagen. Das Steuerwerkzeug steht erst zur Verfügung, wenn die abhängigen Oberflächen freigegeben sind.
+Dieser Abschnitt ist ein Entwurf für Fragen zu Steuerunterlagen. Das Steuerwerkzeug steht erst nach Freigabe von 34.4 und den nötigen Abhängigkeiten zur Verfügung.
 
 > **Hinweis:** Das Archiv bietet keine Steuerberatung. Es berechnet keine Steuer und ersetzt keine fachliche Prüfung.
 
 ## Textentwurf für die Einführung
 
-«Fragen Sie nach bestätigten Steuerunterlagen und prüfen Sie die Quellen. Ihre Steuerfragen werden nicht gespeichert; das Archiv bietet keine Steuerberatung.»
+«Fragen Sie nach bestätigten Steuerunterlagen und prüfen Sie die Quellen. Wird das Steuerwerkzeug eingesetzt, wird dieser Chat-Durchgang nicht gespeichert; das Archiv bietet keine Steuerberatung.»
 
-[Platzhalter: Diesen Text im Einführungshinweis zum Chat ergänzen, wenn das Steuerwerkzeug umgesetzt ist.]
+[Platzhalter: Diesen Text im Einführungshinweis zum Chat ergänzen, sobald 34.4 freigegeben ist.]
 
 ## Steuerfragen
 
-Das vorgesehene Steuerwerkzeug kann bestätigte Markierungen eines Steuerjahrs auflisten oder summieren. Antworten sollen auf die zugänglichen Quelldokumente verweisen. Prüfen Sie die Angaben immer anhand der Quelle.
+Nach Freigabe von 34.4 können Sie im bestehenden Chat unter «Frage» nach einem Steuerjahr fragen und «Senden» wählen. Das Steuerwerkzeug kann bestätigte Markierungen auflisten und Summen je Kategorie und Währung liefern. Öffnen Sie die angezeigten «Quellen» in der Antwort und prüfen Sie die Angaben anhand der Belege.
 
-[Platzhalter: Bildschirmbezug für die Steuerfrage und die Quellen in der Chat-Antwort ergänzen, wenn das Steuerwerkzeug umgesetzt ist.]
-
-Nach dem Steuer-Chat-Einsatz gilt: Steuerfragen, Antworten, Quellen und Werkzeugparameter werden nicht gespeichert. Sie erscheinen weder im Gesprächsverlauf noch im Bewertungsexport und können nicht als Wissensvorschlag übernommen werden.
+Wenn bei einer Frage das Steuerwerkzeug eingesetzt wird, werden diese Frage, die Antwort, Quellen und Werkzeugparameter nicht gespeichert. Sie erscheinen weder im Gesprächsverlauf noch im Bewertungsexport und können nicht als Wissensvorschlag übernommen werden.
 
 ## Keine Steuerberatung
 

@@ -1,4 +1,4 @@
-Dieser Abschnitt ist teilweise ein Entwurf. Die Steuerkategorien können bereits in den Einstellungen gepflegt werden; die übrigen Bedienwege gelten erst, wenn die jeweiligen Oberflächen freigegeben sind.
+Dieser Abschnitt ist teilweise ein Entwurf. Die Steuerkategorien können bereits in den Einstellungen gepflegt werden. Die unten beschriebenen Bedienwege für Vorschläge und Übersicht gelten erst, wenn die jeweiligen Änderungen freigegeben sind.
 
 ## Textentwurf für die Einführung
 
@@ -20,33 +20,35 @@ Im Reiter «Steuerkategorien» ändern Sie Name, Beschreibung, Bereich, Mindest-
 
 Prüfen Sie Jahr, Kategorie und Betrag jedes Vorschlags. KI-Vorschläge werden nie automatisch bestätigt. Nur bestätigte Markierungen archivierter Dokumente zählen in der Übersicht, in Tabellenexporten, in der PDF-Mappe und im Chat.
 
-Für ausgewählte archivierte Dokumente kann der Inhaber einen KI-Nachlauf auslösen. Auch dessen Ergebnisse bleiben Vorschläge und müssen geprüft und bestätigt werden.
+Sobald der Eingangskorb die Änderung aus 33.4 enthält, zeigt eine Karte vorhandene «Steuer-Vorschläge» mit Jahr, Kategorie und Betrag. Fehlende Angaben und unsichere Vorschläge sind gekennzeichnet. Die Bestätigung des Dokuments bestätigt die Steuervorschläge nicht.
 
-[Platzhalter: Bildschirmbezüge für Markierungen, Bestätigung und den KI-Nachlauf ergänzen, wenn diese Ansichten umgesetzt sind.]
+Sobald der KI-Nachlauf aus 33.4 verfügbar ist, öffnen Sie ein archiviertes Dokument und wählen «KI-Steuervorschläge erstellen». Der Nachlauf wird eingereiht; seine Ergebnisse bleiben unbestätigte Vorschläge. Der Knopf erscheint nur mit den nötigen Rechten.
 
-Ein Beleg kann mehrere eigenständige steuerliche Werte enthalten. Erfassen Sie für jeden Wert eine eigene Markierung. Manuelle Beträge und Teilbeträge sind möglich; geben Sie für jede manuelle Abweichung eine Begründung an.
+[Platzhalter: Die Bedienfläche zum Erfassen und Bestätigen einzelner Markierungen folgt mit der entsprechenden Oberfläche; sie ist noch nicht vorhanden.]
+
+Ein Beleg kann mehrere eigenständige steuerliche Werte enthalten. Für jeden Wert ist eine eigene Markierung vorgesehen. Manuelle Beträge und Teilbeträge sind möglich; jede manuelle Abweichung braucht eine Begründung.
 
 ## Steuerjahr
 
 Ordnen Sie jede Markierung einem Jahr zu. Im Privatmandanten gilt das Kalenderjahr; im Firmenmandanten gilt das konfigurierte Geschäftsjahr. Unterjährige MWST-Perioden werden nicht geführt.
 
-[Platzhalter: Bildschirmbezug für die Jahreszuordnung ergänzen, wenn die Markierungsansicht umgesetzt ist.]
+[Platzhalter: Der Bildschirmbezug für die Jahreszuordnung folgt mit der Markierungsansicht.]
 
 ## Übersicht und Exporte
 
-Nach Freigabe der Steuerübersicht wählen Sie dort ein Steuerjahr und «Anzeigen». Die Übersicht zeigt bestätigte Markierungen archivierter Dokumente nach Kategorie und Währung, mit Datum, Partner, Betrag und Quelldokument. Jahres- und Kategoriesummen werden aus diesen Markierungen berechnet. Mit «Dokument öffnen» gelangen Sie zum Beleg.
+Nach Freigabe der Steuerübersicht aus 34.1 wählen Sie dort ein Steuerjahr und «Anzeigen». Die Übersicht zeigt bestätigte Markierungen archivierter Dokumente nach Kategorie und Währung, mit Datum, Partner, Betrag und Quelldokument. Jahres- und Kategoriesummen werden aus diesen Markierungen berechnet. Mit «Dokument öffnen» gelangen Sie zum Beleg.
 
 Sie können bis zu 100 Markierungen auswählen, ein neues Jahr oder einen Kategoriecode sowie eine Begründung eingeben und «Auswahl ändern» wählen. Die geänderten Markierungen müssen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 CSV- und XLSX-Exporte enthalten dieselben sichtbaren, bestätigten Markierungen wie die Übersicht. Ein Bedienweg für den Export ist noch nicht freigegeben.
 
-[Platzhalter: Bildschirmbezug für CSV- und XLSX-Export ergänzen, wenn die Bedienfläche umgesetzt ist.]
+[Platzhalter: Die Bedienfläche für CSV- und XLSX-Export folgt mit 34.2.]
 
 ## PDF-Mappe
 
 Die PDF-Mappe wird im Hintergrund erstellt. Der Download ist 24 Stunden verfügbar. Pro Mappe gelten diese Grenzen: höchstens 200 Dokumente, 2'000 Seiten, 100 MiB je Eingabedatei sowie je 500 MiB für alle Eingaben und für die Ausgabe. Bei einer Überschreitung wird die Erstellung kontrolliert abgebrochen.
 
-[Platzhalter: Bildschirmbezüge für Mappenauftrag, Fortschritt, Fehlermeldung und Download ergänzen, wenn diese Ansicht umgesetzt ist.]
+[Platzhalter: Die Bedienfläche für Mappenauftrag, Fortschritt, Fehlermeldung und Download folgt mit 34.3.]
 
 Die Aufbewahrung und Löschung von Markierungen, Historie und Steuerdateien ist noch fachlich zu prüfen. Bis zu diesem Entscheid löscht die Steuerfunktion keine solchen Daten eigenständig.
 
@@ -54,4 +56,4 @@ Die Aufbewahrung und Löschung von Markierungen, Historie und Steuerdateien ist 
 
 Der Treuhänder kann bestätigte Steuerunterlagen nur lesen, wenn der Inhaber das betreffende Jahr freigegeben hat. Die Freigabe kann widerrufen werden. Sie verleiht keine Schreibrechte und ersetzt nicht die Berechtigung auf das Quelldokument.
 
-[Platzhalter: Bildschirmbezüge für die Jahresfreigabe und den Widerruf ergänzen, wenn die Verwaltungsseite umgesetzt ist.]
+[Platzhalter: Die Bedienfläche für Jahresfreigabe und Widerruf folgt mit der entsprechenden Verwaltungsseite.]

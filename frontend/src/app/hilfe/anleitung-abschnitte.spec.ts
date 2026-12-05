@@ -177,6 +177,10 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
     expect(text).toContain('Ein Bedienweg für den Export ist noch nicht freigegeben');
+    expect(text).toContain('«KI-Steuervorschläge erstellen»');
+    expect(text).toContain('Die Bedienfläche für CSV- und XLSX-Export folgt mit 34.2');
+    expect(text).toContain('Die Bedienfläche für Mappenauftrag, Fortschritt, Fehlermeldung und Download folgt mit 34.3');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wenn bei einer Frage das Steuerwerkzeug eingesetzt wird');
   });
 
   it('zeigt die Markierung einer Wissensquelle nur Rollen mit diesem Recht', () => {
