@@ -22,6 +22,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Collection;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,6 +64,10 @@ public class SteuerSichtfilterSchritte {
             (proxy, methode, argumente) -> {
                 if (!methode.getName().equals("finden")) {
                     throw new UnsupportedOperationException(methode.getName());
+                }
+                if (argumente[0] instanceof Collection<?> ids) {
+                    return dokument == null ? List.of()
+                            : ids.stream().filter(id -> dokument.id().equals(id)).map(id -> dokument).toList();
                 }
                 return dokument != null && dokument.id().equals(argumente[0])
                         ? Optional.of(dokument) : Optional.empty();

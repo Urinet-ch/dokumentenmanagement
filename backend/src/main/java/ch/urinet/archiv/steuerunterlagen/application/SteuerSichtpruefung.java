@@ -17,8 +17,12 @@ import jakarta.transaction.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.function.Supplier;
 
 /**
@@ -101,8 +105,25 @@ public class SteuerSichtpruefung {
     public void vollstaendigSichtbar(Benutzer benutzer, SteuerAktion aktion, int jahr,
                                     Collection<Kandidat> kandidaten) {
         berechtigungPruefen(benutzer, aktion, jahr);
-        if (kandidaten.stream().filter(k -> k.jahr() == jahr)
-                .anyMatch(k -> !sichtbar(benutzer, aktion, jahr, k.kategorieCode(), k.dokumentId()))) {
+        List<Kandidat> passend = kandidaten.stream().filter(k -> k.jahr() == jahr).toList();
+        if (passend.isEmpty()) {
+            return;
+        }
+        SteuerkategorienAbfrage kategorienAbfrage = kategorien.get();
+        Map<String, Vertraulichkeit> mindeststufen = passend.stream().map(Kandidat::kategorieCode).distinct()
+                .collect(Collectors.toMap(Function.identity(), code -> kategorienAbfrage.mindestVertraulichkeit(code)
+                        .orElseThrow(() -> new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG))));
+        Set<UUID> dokumentIds = passend.stream().map(Kandidat::dokumentId).collect(Collectors.toSet());
+        Map<UUID, Dokument> sichtbareDokumente = dokumente.finden(dokumentIds, Sichtregel.fuer(benutzer)).stream()
+                .filter(Dokument::bestaetigtesDokument)
+                .collect(Collectors.toMap(Dokument::id, Function.identity()));
+        boolean vollstaendig = passend.stream().allMatch(kandidat -> {
+            Dokument dokument = sichtbareDokumente.get(kandidat.dokumentId());
+            return dokument != null && Vertraulichkeit.aus(dokument.wirksameVertraulichkeit())
+                    .filter(stufe -> stufe.ordinal() >= mindeststufen.get(kandidat.kategorieCode()).ordinal())
+                    .isPresent();
+        });
+        if (!vollstaendig) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
     }

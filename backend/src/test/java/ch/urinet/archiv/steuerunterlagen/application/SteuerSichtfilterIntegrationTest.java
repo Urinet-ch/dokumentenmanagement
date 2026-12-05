@@ -6,6 +6,8 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
@@ -19,6 +21,7 @@ import java.lang.reflect.Proxy;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -36,6 +39,9 @@ class SteuerSichtfilterIntegrationTest {
     private boolean dokumentBestaetigt = true;
     private Vertraulichkeit mindeststufe = Vertraulichkeit.NORMAL;
     private String dokumentstufe = "NORMAL";
+    private int batchFindenAufrufe;
+    private int kategorienAbfragen;
+    private SteuerSichtpruefung sichtpruefung;
 
     @Test
     void jahresvertragPrueftFreigabeUndAlleQuelldokumente() {
@@ -70,6 +76,21 @@ class SteuerSichtfilterIntegrationTest {
                 .doesNotThrowAnyException();
     }
 
+    @Test
+    void vollstaendigkeitLaedtDokumenteUndKategorienGebundelt() {
+        filter(Set.of("treuhaender"));
+        UUID zweitesDokument = UUID.randomUUID();
+
+        assertThatCode(() -> sichtpruefung.vollstaendigSichtbar(new Benutzer("synthetisch", Rolle.TREUHAENDER),
+                SteuerAktion.A32, 2025,
+                List.of(new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", DOKUMENT_ID),
+                        new SteuerSichtpruefung.Kandidat(2025, "SYNTHETISCH", zweitesDokument),
+                        new SteuerSichtpruefung.Kandidat(2025, "ANDERE", UUID.randomUUID()))))
+                .doesNotThrowAnyException();
+        assertThat(batchFindenAufrufe).isEqualTo(1);
+        assertThat(kategorienAbfragen).isEqualTo(2);
+    }
+
     private SteuerSichtfilterJahresfreigabe filter(Set<String> rollen) {
         JahresfreigabeRepository freigaben = new JahresfreigabeRepository() {
             @Override
@@ -92,10 +113,18 @@ class SteuerSichtfilterIntegrationTest {
         };
         DokumentRepository dokumente = proxy(DokumentRepository.class, (methode, args) -> {
             if (!methode.equals("finden")) throw new UnsupportedOperationException(methode);
+            if (args[0] instanceof Collection<?>) {
+                batchFindenAufrufe++;
+                return dokumentSichtbar ? ((Collection<?>) args[0]).stream()
+                        .map(id -> dokument((UUID) id)).toList() : List.of();
+            }
             return dokumentSichtbar ? Optional.of(dokument()) : Optional.empty();
         });
-        SteuerSichtpruefung sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
-                new TestSteuerkategorienAbfrage(code -> Optional.of(mindeststufe)));
+        sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,
+                new TestSteuerkategorienAbfrage(code -> {
+                    kategorienAbfragen++;
+                    return Optional.of(mindeststufe);
+                }));
         SecurityIdentity identitaet = proxy(SecurityIdentity.class, (methode, args) -> switch (methode) {
             case "getRoles" -> rollen;
             case "getPrincipal" -> (Principal) () -> "synthetisch";
@@ -120,7 +149,11 @@ class SteuerSichtfilterIntegrationTest {
     }
 
     private Dokument dokument() {
-        return new Dokument(DOKUMENT_ID, "SYNTHETISCH", null, null, null, null, List.of(),
+        return dokument(DOKUMENT_ID);
+    }
+
+    private Dokument dokument(UUID id) {
+        return new Dokument(id, "SYNTHETISCH", null, null, null, null, List.of(),
                 dokumentstufe, null, "synthetisch", DokumentStatus.ARCHIVIERT,
                 dokumentBestaetigt ? Instant.EPOCH : null, null, null, null, false, null, 1, null,
                 false, null, null, null, null, null, null, null, null, null, null, null, null);

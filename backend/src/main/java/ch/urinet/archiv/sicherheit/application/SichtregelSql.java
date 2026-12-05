@@ -48,7 +48,54 @@ public final class SichtregelSql {
 
     /** SQL-Prädikat auf {@code dokument} unter dem Alias {@code alias}. */
     public static Ausdruck dokument(Sichtregel regel, String alias) {
-        return praedikat(regel, Spalten.sql(alias));
+        Ausdruck sicht = praedikat(regel, Spalten.sql(alias));
+        if (!regel.jahresfreigabeDokumente()) {
+            return sicht;
+        }
+        String jahresfreigabe = """
+                (
+                    coalesce((select inhalt #>> '{steuer,mandantenart}'
+                              from konfiguration_version order by version desc limit 1), 'FIRMA') <> 'PRIVAT'
+                    or (
+                        exists (
+                            select 1 from steuer_markierung m
+                            where m.dokument_id = %1$s.id
+                        )
+                        and not exists (
+                            select 1
+                            from steuer_markierung m
+                            left join lateral (
+                                select v.steuerjahr, v.status
+                                from steuer_markierung_version v
+                                where v.markierung_id = m.id
+                                order by v.version desc
+                                limit 1
+                            ) stand on true
+                            where m.dokument_id = %1$s.id
+                              and (
+                                  stand.status is distinct from 'BESTAETIGT'
+                                  or not exists (
+                                      select 1
+                                      from steuer_jahresfreigabe f
+                                      where f.jahr = stand.steuerjahr
+                                        and f.treuhaender_id = :jahresfreigabeBenutzer
+                                        and f.widerrufen_am is null
+                                        and not exists (
+                                            select 1
+                                            from steuer_jahresfreigabe neuer
+                                            where neuer.jahr = f.jahr
+                                              and neuer.treuhaender_id = f.treuhaender_id
+                                              and neuer.id > f.id
+                                        )
+                                  )
+                              )
+                        )
+                    )
+                )
+                """.formatted(alias);
+        Map<String, Object> parameter = new HashMap<>(sicht.parameter());
+        parameter.put("jahresfreigabeBenutzer", regel.benutzer());
+        return new Ausdruck("(" + sicht.bedingung() + " and " + jahresfreigabe + ")", parameter);
     }
 
     /** Prädikat über die angegebenen Spalten; der feste Filter der Webseite gehört nicht dazu. */

@@ -3,9 +3,14 @@ package ch.urinet.archiv.export.application;
 import ch.urinet.archiv.export.domain.Export;
 import ch.urinet.archiv.export.domain.ExportStatus;
 import ch.urinet.archiv.konfiguration.application.Funktionen;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -16,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Reihenfolge und Begrenzung der Liste liegen im SQL von {@code JdbcExportRepository.neueste}; sie prüft
@@ -66,10 +72,32 @@ class ExportVerwaltungTest {
         Konfiguration.Art art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
                 null, "NORMAL", new Konfiguration.Aufbewahrung(null, null, null), false, true);
         Funktionen funktionen = new Funktionen(() -> new Konfiguration(1, null, List.of(art)));
-        List<Export> ergebnis = new ExportVerwaltung(repository, null, null, null, null, funktionen, Clock.systemUTC())
+        List<Export> ergebnis = new ExportVerwaltung(repository, null, null, null, null, funktionen,
+                () -> new Konfiguration(1, null, List.of()), Clock.systemUTC())
                 .liste(new Benutzer("synthetischer-benutzer", Rolle.INHABER));
 
         assertThat(angeforderteGrenzen).containsExactly(ExportVerwaltung.LISTE);
         assertThat(ergebnis).isSameAs(neuesteZuerst);
+    }
+
+    @Test
+    void jahresexportIstFuerTreuhanderImPrivatmandantenFailClosed() {
+        Konfiguration privat = new Konfiguration(1, null, List.of(), List.of(), List.of(), Konfiguration.KiTexte.LEER, List.of(),
+                new SteuerKonfiguration(SteuerMandantenart.PRIVAT, false, List.of()));
+        KonfigurationLesen konfiguration = () -> privat;
+        Berechtigung berechtigung = new Berechtigung(null, null) {
+            @Override
+            public void ohneZugang(Optional<String> benutzerId, Optional<Rolle> rolle,
+                                   Optional<ch.urinet.archiv.sicherheit.domain.Aktion> aktion) {
+                throw new FachFehler(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+            }
+        };
+        ExportVerwaltung verwaltung = new ExportVerwaltung(null, null, null, null, berechtigung,
+                new Funktionen(() -> new Konfiguration(1, null, List.of())), konfiguration, Clock.systemUTC());
+
+        assertThatThrownBy(() -> verwaltung.pruefen(new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER)))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
     }
 }

@@ -4,6 +4,10 @@ import ch.urinet.archiv.dokument.application.DokumentRepository;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.SichtregelSql;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
@@ -24,9 +28,11 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Proxy;
 import java.security.Principal;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -93,6 +99,47 @@ class SteuerSichtfilterDatenbankTest {
                     """).setParameter("id", markierung).executeUpdate();
             assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
         });
+    }
+
+    @Test
+    void firmenmandantOhneSteuerabschnittBleibtSichtbar() throws SQLException {
+        String schema = "test_i916d_" + UUID.randomUUID().toString().replace("-", "");
+        UUID dokument = UUID.randomUUID();
+        try (Connection verbindung = datenbank.getConnection(); Statement sql = verbindung.createStatement()) {
+            sql.execute("create schema " + schema);
+            try {
+                sql.execute("create table " + schema
+                        + ".dokument (id uuid, bestaetigt timestamptz, erstellt_von text, "
+                        + "vertraulichkeit text, person_benutzer text)");
+                sql.execute("create table " + schema + ".konfiguration_version (version int, inhalt jsonb)");
+                sql.execute("create table " + schema + ".steuer_markierung (id uuid, dokument_id uuid)");
+                sql.execute("create table " + schema
+                        + ".steuer_markierung_version (markierung_id uuid, version int, steuerjahr int, status text)");
+                sql.execute("create table " + schema
+                        + ".steuer_jahresfreigabe (id bigint, jahr int, treuhaender_id text, widerrufen_am timestamptz)");
+                sql.execute("set search_path to " + schema);
+                sql.execute("insert into konfiguration_version values (1, '{\"version\":1,\"einstellungen\":{}}')");
+                try (PreparedStatement einfuegen = verbindung.prepareStatement(
+                        "insert into dokument values (?, now(), 'synthetisch', 'NORMAL', null)")) {
+                    einfuegen.setObject(1, dokument);
+                    einfuegen.executeUpdate();
+                }
+
+                var regel = SichtregelSql.dokument(
+                        Sichtregel.fuer(new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER)), "d");
+                String praedikat = regel.bedingung().replace(":jahresfreigabeBenutzer", "?");
+                try (PreparedStatement abfrage = verbindung.prepareStatement(
+                        "select count(*) from dokument d where " + praedikat)) {
+                    abfrage.setString(1, "synthetischer-treuhaender");
+                    try (var ergebnis = abfrage.executeQuery()) {
+                        assertThat(ergebnis.next()).isTrue();
+                        assertThat(ergebnis.getInt(1)).isEqualTo(1);
+                    }
+                }
+            } finally {
+                sql.execute("drop schema " + schema + " cascade");
+            }
+        }
     }
 
     @Test
@@ -208,7 +255,9 @@ class SteuerSichtfilterDatenbankTest {
         DokumentRepository dokumente = (DokumentRepository) Proxy.newProxyInstance(
                 DokumentRepository.class.getClassLoader(), new Class<?>[]{DokumentRepository.class},
                 (proxy, methode, args) -> {
-                    if (methode.getName().equals("finden")) return Optional.empty();
+                    if (methode.getName().equals("finden")) {
+                        return args[0] instanceof Collection<?> ? List.of() : Optional.empty();
+                    }
                     throw new UnsupportedOperationException(methode.getName());
                 });
         var sichtpruefung = new SteuerSichtpruefung(freigaben, dokumente,

@@ -608,8 +608,8 @@ export class SteuerunterlagenService extends BaseService {
     /**
      * Widerrufen
      * @endpoint post /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen
-     * @param jahr 
-     * @param treuhaenderId 
+     * @param jahr
+     * @param treuhaenderId
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
@@ -670,7 +670,7 @@ export class SteuerunterlagenService extends BaseService {
     /**
      * Freigeben
      * @endpoint post /api/v1/steuer/jahresfreigaben
-     * @param steuerJahresfreigabe 
+     * @param steuerJahresfreigabe
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options

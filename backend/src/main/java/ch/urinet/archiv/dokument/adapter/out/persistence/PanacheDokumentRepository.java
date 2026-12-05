@@ -23,6 +23,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.Query;
 
 import java.time.ZoneOffset;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -94,6 +95,31 @@ public class PanacheDokumentRepository implements DokumentRepository {
         VertraulichkeitFilter filter = VertraulichkeitFilter.fuer(regel).und("id = :id", Map.of("id", id));
         return DokumentEintrag.<DokumentEintrag>find(filter.bedingung(), filter.parameter()).firstResultOptional()
                 .map(e -> dokument(e, DokumentFinanzEintrag.findById(e.id), DokumentVertragEintrag.findById(e.id)));
+    }
+
+    @Override
+    public List<Dokument> finden(Collection<UUID> ids, Sichtregel regel) {
+        List<UUID> eindeutigeIds = ids.stream().distinct().toList();
+        if (eindeutigeIds.isEmpty()) {
+            return List.of();
+        }
+        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
+                .und("d.id in (:ids)", Map.of("ids", eindeutigeIds));
+        Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
+                "select d.* from dokument d where " + sicht.bedingung(), DokumentEintrag.class);
+        sicht.parameter().forEach(abfrage::setParameter);
+        @SuppressWarnings("unchecked")
+        List<DokumentEintrag> zeilen = abfrage.getResultList();
+        List<UUID> sichtbareIds = zeilen.stream().map(e -> e.id).toList();
+        Map<UUID, DokumentFinanzEintrag> finanz = new HashMap<>();
+        Map<UUID, DokumentVertragEintrag> vertrag = new HashMap<>();
+        if (!sichtbareIds.isEmpty()) {
+            DokumentFinanzEintrag.<DokumentFinanzEintrag>list("dokumentId in ?1", sichtbareIds)
+                    .forEach(f -> finanz.put(f.dokumentId, f));
+            DokumentVertragEintrag.<DokumentVertragEintrag>list("dokumentId in ?1", sichtbareIds)
+                    .forEach(v -> vertrag.put(v.dokumentId, v));
+        }
+        return zeilen.stream().map(e -> dokument(e, finanz.get(e.id), vertrag.get(e.id))).toList();
     }
 
     @Override

@@ -24,6 +24,8 @@ import ch.urinet.archiv.dokument.domain.KiSicherheit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
@@ -106,13 +108,15 @@ public class DokumentResource {
     private final DokumentKlassifikationenPort klassifikationen;
     private final KlassifikationVerwaltung klassifikationVerwaltung;
     private final WissenLesen wissenLesen;
+    private final KonfigurationLesen konfiguration;
 
     public DokumentResource(DokumentLesen lesen, DokumentDatei datei, DokumentAendern aendern,
                             DokumentBestaetigen bestaetigen, DokumentVerwerfen verwerfen,
                             DokumentWiederholen wiederholen, MandantAufloesung aufloesung,
                             Berechtigung berechtigung, SecurityIdentity identitaet, ObjectMapper json,
                             DokumentKlassifikationenPort klassifikationen,
-                            KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen) {
+                            KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen,
+                            KonfigurationLesen konfiguration) {
         this.lesen = lesen;
         this.datei = datei;
         this.aendern = aendern;
@@ -126,6 +130,7 @@ public class DokumentResource {
         this.klassifikationen = klassifikationen;
         this.klassifikationVerwaltung = klassifikationVerwaltung;
         this.wissenLesen = wissenLesen;
+        this.konfiguration = konfiguration;
     }
 
     @Schema(name = "Warnung", description = "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)")
@@ -515,16 +520,17 @@ public class DokumentResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN)
     @Operation(summary = "Datei eines Dokuments herunterladen",
-            description = "Treuhänder erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; "
-                    + "ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Andere Rollen erhalten "
-                    + "wie bisher eine vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage "
-                    + "ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. "
+            description = "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als "
+                    + "geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. "
+                    + "Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens "
+                    + "5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), "
+                    + "kommt diese Adresse als JSON mit 200. "
                     + "variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). "
                     + "ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder "
                     + "vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, "
                     + "sonst attachment). "
                     + "Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.")
-    @APIResponse(responseCode = "200", description = "Geschützter Stream für Treuhänder oder URL als JSON",
+    @APIResponse(responseCode = "200", description = "Geschützter Stream oder URL als JSON",
             content = {@Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = DownloadAdresseDto.class)),
                     @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM)})
@@ -544,7 +550,8 @@ public class DokumentResource {
         int nummer = nummer(rolle, nr);
         Benutzer akteur = benutzer(identitaet);
         Ansicht darstellung = ansicht(ansicht);
-        if (akteur.rolle() == Rolle.TREUHAENDER) {
+        if (akteur.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT) {
             DokumentDatei.DateiDownload download = datei.streamen(akteur, mandant, id, rolle, nummer, darstellung);
             DateiStrom strom = download.strom();
             boolean inline = darstellung == Ansicht.VORSCHAU

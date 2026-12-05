@@ -82,13 +82,15 @@ class VertraulichkeitFilterTest {
 
     @Test
     void treuhaenderSqlFilterVerlangtImPrivatmandantenFreigegebeneBestaetigteJahresmarkierungen() {
-        VertraulichkeitFilter sql = VertraulichkeitFilter.sql(
-                Sichtregel.fuer(new Benutzer("treuhänder", Rolle.TREUHAENDER)), "d");
+        Sichtregel regel = Sichtregel.fuer(new Benutzer("treuhänder", Rolle.TREUHAENDER));
+        VertraulichkeitFilter sql = VertraulichkeitFilter.sql(regel, "d");
         assertThat(sql.bedingung()).contains("'{steuer,mandantenart}'", "'PRIVAT'", "'FIRMA'",
                 "steuer_markierung_version", "BESTAETIGT", "steuer_jahresfreigabe", "widerrufen_am",
                 "order by v.version desc")
+                .contains("coalesce")
                 .doesNotContain("is distinct from 'PRIVAT'");
         assertThat(sql.parameter()).containsEntry("jahresfreigabeBenutzer", "treuhänder");
+        assertThat(SichtregelSql.dokument(regel, "d").bedingung()).contains("steuer_jahresfreigabe");
 
         VertraulichkeitFilter inhaber = VertraulichkeitFilter.sql(
                 Sichtregel.fuer(new Benutzer("inhaber", Rolle.INHABER)), "d");
