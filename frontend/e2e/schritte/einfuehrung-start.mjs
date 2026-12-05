@@ -2,9 +2,9 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
+import { moduleLaden } from '../hilfen/module-im-browser.mjs';
 
 Given(/^das Branding heisst «(.+)» und hat ein Logo$/, async function (name) {
   const logo = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=';
@@ -16,39 +16,21 @@ Given(/^das Branding heisst «(.+)» und hat ein Logo$/, async function (name) {
 });
 
 async function einfuehrungsSchritte(seite, rolle, name) {
-  if (seite.url() === 'about:blank') await seite.goto(basisUrl);
-  const quelltexte = await Promise.all([
-    'gemeinsam/texte.de-CH.ts',
-    'gemeinsam/navigation.ts',
-    'gemeinsam/anmeldung/rechte.ts',
-    'hilfe/einfuehrung-schritte.ts',
-  ].map(async (pfad) => ts.transpileModule(
-    await readFile(new URL(`../../src/app/${pfad}`, import.meta.url), 'utf8'),
-    { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
-  ).outputText));
-  const module = {
-    'texte.mjs': quelltexte[0],
-    'navigation.mjs': quelltexte[1].replace("'./texte.de-CH'", "'./texte.mjs'"),
-    'rechte.mjs': quelltexte[2],
-    'schritte.mjs': quelltexte[3]
-      .replace("'../gemeinsam/navigation'", "'./navigation.mjs'")
-      .replace("'../gemeinsam/texte.de-CH'", "'./texte.mjs'"),
+  const pfade = {
+    'texte.de-CH': 'gemeinsam/texte.de-CH.ts',
+    navigation: 'gemeinsam/navigation.ts',
+    rechte: 'gemeinsam/anmeldung/rechte.ts',
+    'einfuehrung-schritte': 'hilfe/einfuehrung-schritte.ts',
   };
-  const muster = '**/__e2e_einfuehrung/*.mjs';
-  const handler = (route) => route.fulfill({
-    contentType: 'text/javascript',
-    body: module[new URL(route.request().url()).pathname.split('/').pop()],
-  });
-  await seite.route(muster, handler);
-  try {
-    return await seite.evaluate(async ({ rolle, name }) => {
-      const rechte = await import('/__e2e_einfuehrung/rechte.mjs');
-      const schrittModul = await import('/__e2e_einfuehrung/schritte.mjs');
-      return schrittModul.einfuehrungSchritte((aktion) => rechte.darf(rolle, aktion), name, rolle);
-    }, { rolle, name });
-  } finally {
-    await seite.unroute(muster, handler);
-  }
+  const quelltexte = Object.fromEntries(await Promise.all(Object.entries(pfade).map(async ([name, pfad]) => [
+    name,
+    await readFile(new URL(`../../src/app/${pfad}`, import.meta.url), 'utf8'),
+  ])));
+  await moduleLaden(seite, 'einfuehrungStart', quelltexte);
+  return seite.evaluate(({ rolle, name }) => {
+    const m = globalThis.einfuehrungStart;
+    return m['einfuehrung-schritte'].einfuehrungSchritte((aktion) => m.rechte.darf(rolle, aktion), name, rolle);
+  }, { rolle, name });
 }
 
 Then(/^zeigt die Einführung den Namen «(.+)» und das Logo aus dem Branding$/, async function (name) {

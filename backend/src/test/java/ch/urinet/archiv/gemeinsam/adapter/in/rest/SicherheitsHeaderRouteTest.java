@@ -1,10 +1,10 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 
 import io.smallrye.config.SmallRyeConfigBuilder;
-import org.eclipse.microprofile.config.Config;
 import org.junit.jupiter.api.Test;
 
-import java.util.Map;
+import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -12,51 +12,72 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SicherheitsHeaderRouteTest {
 
     @Test
-    void kommandomodusBenoetigtKeineOidcKonfigurationUndRegistriertKeineRoute() {
-        Config config = new SmallRyeConfigBuilder().withDefaultValues(Map.of(
-                "archiv.rolle", "kommando", "quarkus.http.host-enabled", "false")).build();
-
-        new SicherheitsHeaderRoute(config).einrichten(null);
-    }
-
-    @Test
-    void dienstOhneOidcKonfigurationWirdAbgelehnt() {
-        Config config = new SmallRyeConfigBuilder().withDefaultValues(Map.of("archiv.rolle", "api")).build();
-        assertThatThrownBy(() -> new SicherheitsHeaderRoute(config).einrichten(null))
-                .isInstanceOf(java.util.NoSuchElementException.class);
-    }
-
-    @Test
-    void kommandomodusMitHttpBenoetigtOidcKonfiguration() {
-        Config config = new SmallRyeConfigBuilder().withDefaultValues(Map.of("archiv.rolle", "kommando")).build();
-        assertThatThrownBy(() -> new SicherheitsHeaderRoute(config).einrichten(null))
-                .isInstanceOf(java.util.NoSuchElementException.class);
-    }
-
-    @Test
     void contentSecurityPolicyBeschraenktRessourcenAufArchivUndIdentitaetsdienst() {
         String richtlinie = SicherheitsHeaderRoute.contentSecurityPolicy(
-                "https://auth.example.invalid/realms/archiv");
+                Optional.of("https://auth.example.invalid/realms/archiv"));
 
         assertThat(richtlinie)
                 .contains("default-src 'self'")
                 .contains("object-src 'none'")
-                .contains("script-src 'self'")
+                .contains("script-src 'self';")
+                .contains("img-src 'self' data: blob:;")
                 .contains("style-src 'self' 'unsafe-inline'")
-                .contains("img-src 'self' data: blob:")
                 .contains("connect-src 'self' https://auth.example.invalid")
                 .contains("frame-src 'self' https://auth.example.invalid")
                 .doesNotContain("realms/archiv")
+                .doesNotContain("'unsafe-eval'")
                 .doesNotContain("script-src 'unsafe-inline'")
                 .doesNotContain("*");
     }
 
     @Test
+    void ohneOidcAdresseErlaubtDieRichtlinieNurDenEigenenUrsprung() {
+        var config = new SmallRyeConfigBuilder().build();
+
+        String richtlinie = new SicherheitsHeaderRoute(config).contentSecurityPolicy("/");
+
+        assertThat(richtlinie)
+                .contains("connect-src 'self';")
+                .endsWith("frame-src 'self'")
+                .contains("script-src 'self';")
+                .doesNotContain("http");
+    }
+
+    @Test
+    void nurDerScannerWorkerDarfEvalVerwenden() {
+        var route = new SicherheitsHeaderRoute(new SmallRyeConfigBuilder()
+                .withDefaultValue("quarkus.oidc.auth-server-url", "https://auth.example.invalid/realms/archiv")
+                .build());
+
+        assertThat(route.contentSecurityPolicy("/worker-OTI2IWZW.js"))
+                .contains("script-src 'self' 'unsafe-eval';")
+                .contains("connect-src 'self' https://auth.example.invalid")
+                .contains("object-src 'none'");
+        for (String pfad : List.of("/", "/index.html", "/main-VRKZ4CIP.js", "/ngsw-worker.js", "/worker-basic.min.js",
+                "/api/worker-OTI2IWZW.js", "/worker-OTI2IWZW.js.map")) {
+            assertThat(route.contentSecurityPolicy(pfad)).as(pfad)
+                    .contains("script-src 'self';")
+                    .doesNotContain("unsafe-eval");
+        }
+    }
+
+    @Test
+    void eineUngueltigeOidcAdresseBrichtDenStartAb() {
+        var config = new SmallRyeConfigBuilder()
+                .withDefaultValue("quarkus.oidc.auth-server-url", "kein uri")
+                .build();
+
+        assertThatThrownBy(() -> new SicherheitsHeaderRoute(config))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("quarkus.oidc.auth-server-url");
+    }
+
+    @Test
     void contentSecurityPolicyLehntUnsichereIdentitaetsdienstAdressenAb() {
-        assertThatThrownBy(() -> SicherheitsHeaderRoute.contentSecurityPolicy("file:///tmp/realm"))
+        assertThatThrownBy(() -> SicherheitsHeaderRoute.contentSecurityPolicy(Optional.of("file:///tmp/realm")))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> SicherheitsHeaderRoute.contentSecurityPolicy(
-                "https://benutzer@auth.example.invalid/realm"))
+                Optional.of("https://benutzer@auth.example.invalid/realm")))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

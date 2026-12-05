@@ -6,20 +6,12 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
+import { moduleLaden } from '../hilfen/module-im-browser.mjs';
 
 const MODUL = new URL('../../src/app/hilfe/einfuehrung-vermerk-speicher.ts', import.meta.url);
 const SCHLUESSEL = 'archiv.einfuehrung';
 
-let modulCode;
-
-async function modul() {
-  modulCode ??= ts.transpileModule(await readFile(MODUL, 'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-  }).outputText;
-  return modulCode;
-}
 
 function person(welt, name) {
   welt.personen ??= new Map();
@@ -71,17 +63,10 @@ async function vermerkVon(welt, name, mandant) {
 
 Given('der Vermerk der Einführung ist auf der Startseite geladen', async function () {
   await this.seite.goto(basisUrl);
-  const muster = '**/__e2e_vermerk.mjs';
-  const code = await modul();
-  const handler = (route) => route.fulfill({ contentType: 'text/javascript', body: code });
-  await this.seite.route(muster, handler);
-  try {
-    await this.seite.evaluate(async () => {
-      globalThis.einfuehrungVermerk = await import('/__e2e_vermerk.mjs');
-    });
-  } finally {
-    await this.seite.unroute(muster, handler);
-  }
+  await moduleLaden(this.seite, 'einfuehrungModule', { speicher: await readFile(MODUL, 'utf8') });
+  await this.seite.evaluate(() => {
+    globalThis.einfuehrungVermerk = globalThis.einfuehrungModule.speicher;
+  });
   this.anfragenNachLaden = [];
   this.seite.on('request', (anfrage) => {
     if (/^https?:/.test(anfrage.url())) {
