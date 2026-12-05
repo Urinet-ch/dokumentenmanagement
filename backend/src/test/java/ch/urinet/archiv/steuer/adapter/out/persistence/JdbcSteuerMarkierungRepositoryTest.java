@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -38,6 +39,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +63,7 @@ class JdbcSteuerMarkierungRepositoryTest {
     private static final Instant ZEIT = Instant.parse("2026-12-04T09:00:00Z");
     private UUID dokumentId;
     private UUID markierungId;
+    private final List<UUID> weitereDokumente = new ArrayList<>();
 
     @Inject
     JdbcSteuerMarkierungRepository repository;
@@ -98,6 +101,7 @@ class JdbcSteuerMarkierungRepositoryTest {
     void mandantenBereitstellen() throws SQLException {
         dokumentId = UUID.randomUUID();
         markierungId = UUID.randomUUID();
+        weitereDokumente.clear();
         worker = Executors.newSingleThreadExecutor();
         for (MandantCode code : List.of(URINET, ZWEITER)) {
             if (!vorhanden(code)) {
@@ -127,8 +131,14 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @AfterEach
-    void workerBeenden() {
-        worker.shutdown();
+    void workerBeenden() throws SQLException {
+        try {
+            Testdokumente.loeschen(datenbank.get(), URINET.wert(), List.of(dokumentId));
+            Testdokumente.loeschen(datenbank.get(), ZWEITER.wert(), List.of(dokumentId));
+            Testdokumente.loeschen(datenbank.get(), URINET.wert(), weitereDokumente);
+        } finally {
+            worker.shutdown();
+        }
     }
 
     @Test
@@ -220,6 +230,7 @@ class JdbcSteuerMarkierungRepositoryTest {
         UUID b = UUID.randomUUID();
         UUID erstesDokument = a.compareTo(b) < 0 ? a : b;
         UUID zweitesDokument = a.compareTo(b) < 0 ? b : a;
+        weitereDokumente.addAll(List.of(erstesDokument, zweitesDokument));
         UUID ersteId = UUID.randomUUID();
         UUID zweiteId = UUID.randomUUID();
         SteuerKategorie privat = new SteuerKategorie("MULTI_PRIVAT", "Privat", SteuerBereich.PRIVAT, "v1");
@@ -244,6 +255,10 @@ class JdbcSteuerMarkierungRepositoryTest {
                         values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr)
                         """).setParameter("id", id).setParameter("datum", LocalDate.of(2026, 12, 31))
                         .setParameter("jahr", id.equals(erstesDokument) ? 2026 : 2027).executeUpdate();
+                entityManager.createNativeQuery("""
+                        insert into dokument_finanz (dokument_id, betrag, waehrung)
+                        values (:id, 1.00, 'CHF')
+                        """).setParameter("id", id).executeUpdate();
             }
             for (var eintrag : List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
                     new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2))) {
@@ -328,14 +343,14 @@ class JdbcSteuerMarkierungRepositoryTest {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
-                return Optional.of(new SteuerKategorie(code, "Synthetisch", SteuerBereich.FIRMA, "v1"));
+                return Optional.of(new SteuerKategorie(code, "Synthetisch", SteuerBereich.PRIVAT, "v1"));
             }
         }, SteuerkategorienAbfrageKonfiguration.class);
         try {
             String token = Testanmeldung.token("inhaber-urinet");
             String basis = "/api/v1/dokumente/" + dokumentId + "/steuer-markierungen";
             String angaben = """
-                    {"steuerjahr":2026,"kategorieCode":"TEST","betrag":12.34,"waehrung":"CHF",
+                    {"steuerjahr":2025,"kategorieCode":"TEST","betrag":12.34,"waehrung":"CHF",
                      "betragQuelle":"MANUELL","teilbetrag":false,"begruendung":"Erfassung"}
                     """;
             String id = given().auth().oauth2(token).contentType("application/json").body(angaben)
@@ -360,7 +375,7 @@ class JdbcSteuerMarkierungRepositoryTest {
             String mehrfach = """
                     {"markierungen":[{"markierungId":"%s","etag":"\\"4\\""},
                                      {"markierungId":"%s","etag":"\\"1\\""}],
-                     "steuerjahr":2026,"begruendung":"Jahreskorrektur"}
+                     "steuerjahr":2024,"begruendung":"Jahreskorrektur"}
                     """.formatted(id, zweiteId);
             given().auth().oauth2(token).contentType("application/json").body(mehrfach)
                     .patch(basis + "/mehrfach").then().statusCode(200);

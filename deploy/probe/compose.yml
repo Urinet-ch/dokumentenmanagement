@@ -113,9 +113,13 @@ services:
       ARCHIV_MANIFEST_ZEITPLAN: "off"
       ARCHIV_ALARM_EMPFAENGER_URINET: ""
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "4"
+      # Probe-Lauf 13: Kernel-OOM bei 256m. Lokal (probe-lokal, memory.peak) vorher 253.7 MiB,
+      # mit Arena-Grenze und C1 statt C2 233.3 MiB; Metaspace 112m ist nötig (96m: OutOfMemoryError).
+      MALLOC_ARENA_MAX: "2"
       JAVA_OPTS_APPEND: >-
         -Djava.util.logging.manager=org.jboss.logmanager.LogManager
         -Xmx64m -XX:MaxMetaspaceSize=112m -XX:ReservedCodeCacheSize=8m -XX:MaxDirectMemorySize=8m
+        -XX:TieredStopAtLevel=1 -XX:CICompilerCount=1
         -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app

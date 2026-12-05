@@ -43,6 +43,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
@@ -51,6 +52,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,23 +112,17 @@ public class SteuerUebersichtSchritte {
     }
 
     @After("@steuer-uebersicht")
-    public void beenden() {
-        if (nichtArchiviertesDokument != null) {
-            try {
-                Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(nichtArchiviertesDokument));
-            } catch (SQLException e) {
-                throw new IllegalStateException("Nicht archiviertes Testdokument konnte nicht entfernt werden", e);
-            }
-            if (nurImMandanten != null) {
-                try {
-                    Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), List.of(nurImMandanten));
-                } catch (SQLException e) {
-                    throw new IllegalStateException("Mandanten-Testdokument konnte nicht entfernt werden", e);
-                }
-            }
+    public void beenden() throws SQLException {
+        try {
+            Testdokumente.loeschen(datenbank.get(), MANDANT.wert(),
+                    Stream.of(dokument, unbestaetigtesDokument, nichtArchiviertesDokument, nurImMandanten)
+                            .filter(Objects::nonNull).toList());
+            Testdokumente.loeschen(datenbank.get(), VERBAND.wert(), List.of(dokument));
+            Testdokumente.loeschen(datenbank.get(), PRIVAT.wert(), List.of(dokument));
+        } finally {
+            if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
+            if (worker != null) worker.shutdown();
         }
-        if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
-        if (worker != null) worker.shutdown();
     }
 
     @Angenommen("ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres")

@@ -47,7 +47,7 @@ public class SteuerExportResource {
     @Path("/csv")
     @Produces("text/csv")
     @Blocking
-    @ErfordertAktion(Aktion.A33)
+    @ErfordertAktion(value = Aktion.A33, zusaetzlich = Aktion.A32)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "Steuerunterlagen als CSV exportieren")
@@ -61,7 +61,7 @@ public class SteuerExportResource {
     @Path("/xlsx")
     @Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     @Blocking
-    @ErfordertAktion(Aktion.A33)
+    @ErfordertAktion(value = Aktion.A33, zusaetzlich = Aktion.A32)
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "Steuerunterlagen als XLSX exportieren")
