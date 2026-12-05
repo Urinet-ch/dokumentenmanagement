@@ -44,6 +44,15 @@ class FehlercodeSpecTest {
         }
     }
 
+    @Test
+    void hilfetexteVerweisenNeutralAufZustaendigePerson() {
+        for (Fehlercode fehlercode : List.of(Fehlercode.MANDANT_FEHLT, Fehlercode.NICHT_ERLAUBT,
+                Fehlercode.ESKALATION_VERBOTEN, Fehlercode.DUBLETTE_PRUEFUNG_AUSSTEHEND)) {
+            assertThat(fehlercode.detail()).as(fehlercode.name())
+                    .contains("zuständige Person").doesNotContain("Inhaber");
+        }
+    }
+
     static Map<String, Integer> lesen(List<String> zeilen) {
         int start = zeilen.indexOf(KOPF);
         assertThat(start).as("Tabelle der Fehlercodes in design.md").isNotNegative();
