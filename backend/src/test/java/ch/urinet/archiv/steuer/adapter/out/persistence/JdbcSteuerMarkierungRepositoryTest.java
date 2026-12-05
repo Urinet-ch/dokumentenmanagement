@@ -1,11 +1,11 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
+import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
-import ch.urinet.archiv.steuer.application.SteuerUebersicht;
-import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
@@ -13,6 +13,9 @@ import ch.urinet.archiv.protokoll.adapter.out.persistence.JdbcZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
+import ch.urinet.archiv.steuer.application.SteuerUebersicht;
+import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
@@ -38,6 +41,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -61,6 +65,8 @@ class JdbcSteuerMarkierungRepositoryTest {
     private static final Instant ZEIT = Instant.parse("2026-12-04T09:00:00Z");
     private UUID dokumentId;
     private UUID markierungId;
+    private final List<UUID> urinetDokumente = new ArrayList<>();
+    private final List<UUID> zweiteMandantDokumente = new ArrayList<>();
 
     @Inject
     JdbcSteuerMarkierungRepository repository;
@@ -115,6 +121,7 @@ class JdbcSteuerMarkierungRepositoryTest {
                         .executeUpdate();
                 return null;
             });
+            (code.equals(URINET) ? urinetDokumente : zweiteMandantDokumente).add(dokumentId);
         }
         im(URINET, () -> {
             repository.anlegen(markierung("Privat A"));
@@ -127,8 +134,13 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @AfterEach
-    void workerBeenden() {
-        worker.shutdown();
+    void workerBeenden() throws SQLException {
+        try {
+            Testdokumente.loeschen(datenbank.get(), URINET.wert(), urinetDokumente);
+            Testdokumente.loeschen(datenbank.get(), ZWEITER.wert(), zweiteMandantDokumente);
+        } finally {
+            if (worker != null) worker.shutdown();
+        }
     }
 
     @Test
@@ -220,10 +232,12 @@ class JdbcSteuerMarkierungRepositoryTest {
         UUID b = UUID.randomUUID();
         UUID erstesDokument = a.compareTo(b) < 0 ? a : b;
         UUID zweitesDokument = a.compareTo(b) < 0 ? b : a;
+        urinetDokumente.addAll(List.of(erstesDokument, zweitesDokument));
         UUID ersteId = UUID.randomUUID();
         UUID zweiteId = UUID.randomUUID();
         SteuerKategorie privat = new SteuerKategorie("MULTI_PRIVAT", "Privat", SteuerBereich.PRIVAT, "v1");
         SteuerKategorie firma = new SteuerKategorie("MULTI_FIRMA", "Firma", SteuerBereich.FIRMA, "v1");
+        SteuerKategorie entfernt = new SteuerKategorie("MULTI_ENTFERNT", "Entfernt", SteuerBereich.PRIVAT, "v1");
         SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
             @Override
             public boolean steuerfunktionAktiv() {
@@ -232,7 +246,8 @@ class JdbcSteuerMarkierungRepositoryTest {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
-                return code.equals(firma.code()) ? Optional.of(firma) : Optional.empty();
+                if (code.equals(firma.code())) return Optional.of(firma);
+                return code.equals(privat.code()) ? Optional.of(privat) : Optional.empty();
             }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
@@ -241,15 +256,16 @@ class JdbcSteuerMarkierungRepositoryTest {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""
                         insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr)
-                        values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr)
+                        values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026)
                         """).setParameter("id", id).setParameter("datum", LocalDate.of(2026, 12, 31))
-                        .setParameter("jahr", id.equals(erstesDokument) ? 2026 : 2027).executeUpdate();
+                        .executeUpdate();
             }
             for (var eintrag : List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
                     new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2))) {
                 SteuerMarkierung markierung = SteuerMarkierung.neu(eintrag.markierungId(), eintrag.dokumentId(),
-                        2026, privat, new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.DOKUMENT, false,
-                        null, "inhaber", ZEIT);
+                        2026, eintrag.dokumentId().equals(erstesDokument) ? privat : entfernt,
+                        new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                        "Synthetische Erfassung", "inhaber", ZEIT);
                 repository.anlegen(markierung);
                 repository.versionAnhaengen(markierung.statusSetzen(
                         SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1)), 1);
@@ -259,16 +275,15 @@ class JdbcSteuerMarkierungRepositoryTest {
         var auswahl = List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
                 new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2));
         assertThatThrownBy(() -> im(URINET, () -> {
-            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "inhaber");
+            gemeinsam.gemeinsamAendern(2026, auswahl, 2025, null, "Korrektur", "inhaber");
             return null;
-        })).isInstanceOf(ch.urinet.archiv.gemeinsam.domain.FachFehler.class);
+        })).isInstanceOfSatisfying(FachFehler.class,
+                fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
         assertThat(im(URINET, () -> repository.historie(ersteId))).hasSize(2);
         assertThat(im(URINET, () -> repository.historie(zweiteId))).hasSize(2);
 
         im(URINET, () -> {
-            entityManager.createNativeQuery("update dokument set geschaeftsjahr = 2026 where id = :id")
-                    .setParameter("id", zweitesDokument).executeUpdate();
-            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "inhaber");
+            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "Korrektur", "inhaber");
             return null;
         });
         assertThat(im(URINET, () -> repository.aktuelle(ersteId, false))).get()

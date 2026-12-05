@@ -44,6 +44,7 @@ export class SteuerUebersicht implements OnInit {
   protected readonly ausgewaehlt = signal<ReadonlySet<string>>(new Set());
   protected readonly neuesJahr = signal('');
   protected readonly neueKategorie = signal('');
+  protected readonly begruendung = signal('');
   protected readonly meldung = signal<string | null>(null);
   protected readonly kategorien = computed(() => {
     const gruppen = new Map<string, Zeile[]>();
@@ -114,10 +115,11 @@ export class SteuerUebersicht implements OnInit {
     this.ausgewaehlt.set(auswahl);
   }
 
-  protected feldAendern(feld: 'jahr' | 'kategorie', event: Event): void {
+  protected feldAendern(feld: 'jahr' | 'kategorie' | 'begruendung', event: Event): void {
     if (!(event.target instanceof HTMLInputElement)) return;
     if (feld === 'jahr') this.neuesJahr.set(event.target.value);
-    else this.neueKategorie.set(event.target.value);
+    else if (feld === 'kategorie') this.neueKategorie.set(event.target.value);
+    else this.begruendung.set(event.target.value);
   }
 
   protected gemeinsamAendern(): void {
@@ -126,7 +128,7 @@ export class SteuerUebersicht implements OnInit {
     const jahrText = this.neuesJahr().trim();
     const kategorie = this.neueKategorie().trim();
     const jahr = jahrText ? Number(jahrText) : null;
-    if (!ausgewaehlt.length || ausgewaehlt.length > 100 || (!jahrText && !kategorie)
+    if (!ausgewaehlt.length || ausgewaehlt.length > 100 || (!jahrText && !kategorie) || !this.begruendung().trim()
       || (jahr !== null && (!Number.isInteger(jahr) || jahr < 1 || jahr > 9999))) {
       this.fehler.set(this.texte.auswahlFehler);
       return;
@@ -140,11 +142,13 @@ export class SteuerUebersicht implements OnInit {
       })),
       steuerjahr: jahr,
       kategorieCode: kategorie || null,
+      begruendung: this.begruendung().trim(),
     }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => {
         this.laedt.set(false);
         this.neuesJahr.set('');
         this.neueKategorie.set('');
+        this.begruendung.set('');
         this.meldung.set(this.texte.geaendert);
         this.laden();
       },

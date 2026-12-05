@@ -16,7 +16,7 @@ export class SteuerFunktion {
   constructor() {
     effect(() => {
       const benutzer = this.anmeldung.benutzer();
-      const schluessel = this.anmeldung.darf('A11') && benutzer?.mandant
+      const schluessel = this.anmeldung.darf('A32') && benutzer?.mandant
         ? `${benutzer.mandant}|${benutzer.id}` : null;
       untracked(() => this.fuer(schluessel));
     });

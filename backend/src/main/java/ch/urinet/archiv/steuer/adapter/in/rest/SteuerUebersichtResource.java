@@ -58,7 +58,7 @@ public class SteuerUebersichtResource {
     @GET
     @Path("/verfuegbar")
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A11)
+    @ErfordertAktion(value = Aktion.A32, zusaetzlich = {Aktion.A2, Aktion.A3, Aktion.A4})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Verfügbarkeit der Steuerfunktion im eigenen Mandanten")
     @APIResponse(responseCode = "200", description = "Mandantenspezifischer Funktionsstand")
@@ -75,7 +75,7 @@ public class SteuerUebersichtResource {
     @GET
     @Path("/{jahr}")
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A32)
+    @ErfordertAktion(value = Aktion.A32, zusaetzlich = {Aktion.A2, Aktion.A3, Aktion.A4})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung")
     @APIResponse(responseCode = "200", description = "Bestätigte Steuerwerte und Summen")
@@ -93,14 +93,17 @@ public class SteuerUebersichtResource {
     @Path("/{jahr}/mehrfach")
     @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed("inhaber")
-    @ErfordertAktion(Aktion.A11)
-    @Protokolliert(aktion = ProtokollAktion.AENDERN, manuell = true)
+    @ErfordertAktion(value = Aktion.A30, zusaetzlich = {
+            Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4
+    })
+    @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_AENDERN, manuell = true)
     @Operation(summary = "Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern")
     @APIResponse(responseCode = "204", description = "Änderungen gespeichert")
     @APIResponse(responseCode = "400", description = "Anfrage ungültig")
     @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
     @APIResponse(responseCode = "403", description = "Steuerfunktion nicht freigegeben")
     @APIResponse(responseCode = "412", description = "Mindestens ein Stand ist veraltet")
+    @APIResponse(responseCode = "422", description = "Begründung oder Kategorie ungültig")
     @APIResponse(responseCode = "428", description = "ETag fehlt")
     public Response gemeinsamAendern(@PathParam("jahr") int jahr, MehrfachDto dto,
                                      @HeaderParam("X-Real-Ip") String ip) {
@@ -111,17 +114,22 @@ public class SteuerUebersichtResource {
         }
         var auswahl = dto.markierungen().stream().map(a -> new SteuerUebersicht.Auswahl(
                 a.dokumentId(), a.markierungId(), Versionskopf.version(a.etag()))).toList();
-        uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(),
+        uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(), dto.begruendung(),
                 identitaet.getPrincipal().getName());
-        protokollieren(ProtokollAktion.AENDERN, jahr, auswahl.stream()
-                .map(SteuerUebersicht.Auswahl::dokumentId).distinct().toList(), ip);
+        for (SteuerUebersicht.Auswahl eintrag : auswahl) {
+            protokoll.schreiben(new ZugriffEintrag(Optional.of(identitaet.getPrincipal().getName()),
+                    Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name),
+                    ProtokollAktion.STEUER_MARKIERUNG_AENDERN, Optional.of(eintrag.dokumentId()),
+                    IpAdresse.aus(ip), ProtokollDetails.steuerMarkierung(eintrag.markierungId())));
+        }
         return Response.noContent().build();
     }
 
     public record AuswahlDto(UUID dokumentId, UUID markierungId, String etag) {
     }
 
-    public record MehrfachDto(List<AuswahlDto> markierungen, Integer steuerjahr, String kategorieCode) {
+    public record MehrfachDto(List<AuswahlDto> markierungen, Integer steuerjahr, String kategorieCode,
+                             String begruendung) {
     }
 
     private void protokollieren(ProtokollAktion aktion, int jahr, List<UUID> dokumente, String ip) {

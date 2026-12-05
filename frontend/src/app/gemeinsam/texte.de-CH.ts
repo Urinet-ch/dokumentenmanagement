@@ -21,11 +21,12 @@ export const TEXTE = {
     mehrfach: 'Markierungen gemeinsam ändern',
     neuesJahr: 'Neues Steuerjahr (optional)',
     neueKategorie: 'Neuer Kategoriecode (optional)',
+    begruendung: 'Begründung',
     gemeinsamAendern: 'Auswahl ändern',
     auswahl: 'Auswahl',
     auswaehlen: (kategorie: string, datum: string, partner: string | null) =>
       `${kategorie}, ${datum}${partner ? `, ${partner}` : ''} auswählen`,
-    auswahlFehler: 'Wählen Sie bis zu 100 Markierungen und ein gültiges Jahr oder einen Kategoriecode.',
+    auswahlFehler: 'Wählen Sie bis zu 100 Markierungen, ein gültiges Jahr oder einen Kategoriecode und eine Begründung.',
     aendernFehler: 'Die Auswahl konnte nicht geändert werden. Laden Sie die Übersicht neu und prüfen Sie die Angaben.',
     geaendert: 'Die Markierungen wurden geändert und müssen erneut bestätigt werden.',
   },
