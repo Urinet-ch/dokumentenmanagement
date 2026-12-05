@@ -36,7 +36,7 @@ public class MailSteuerMappeBenachrichtigung implements SteuerMappeBenachrichtig
             return;
         }
         try {
-            String link = adresse + "/steuer";
+            String link = adresse + "/steuer?mappe=" + mappeId;
             mailer.send(Mail.withText(empfaenger.get(), betreff(mappeId),
                     "Export-ID: " + mappeId + "\nLink: " + link + "\n"));
             LOG.infof("Steuer-Mappe %s gemeldet", mappeId);

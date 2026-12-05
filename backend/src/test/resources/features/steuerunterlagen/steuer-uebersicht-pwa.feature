@@ -27,3 +27,12 @@ Funktionalität: Steuerübersicht in der PWA
     Wenn ich im Menü «Steuerübersicht» wähle
     Und ich beide Steuerwerte gemeinsam ändere
     Dann übermittelt die PWA beide Versionen und zeigt den Versionskonflikt
+
+  @teilnachweis-5.5 @teilnachweis-6.5
+  Szenario: Der Mail-Link öffnet den Status und den Download der Mappe nach Anmeldung
+    Angenommen die Steuerübersicht enthält zwei synthetische Werte
+    Und eine fertige synthetische Steuermappe ist verfügbar
+    Und Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Und ich öffne die Seite «/steuer?mappe=288f8fb7-43dd-45d5-a040-9a9d8b8b8506» vor der Anmeldung
+    Wenn ich mich anmelde
+    Dann zeigt der Mappenlink Status und authentifizierten Download

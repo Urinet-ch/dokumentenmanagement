@@ -280,6 +280,11 @@ public class SteuerMappeSchritte {
         Response status = status("inhaber-urinet", mappeId, steuerjahr);
         assertThat(status.jsonPath().getInt("anzahlDokumente")).isEqualTo(dokumenteErwartet);
         assertThat(status.jsonPath().getInt("seiten")).isEqualTo(seitenErwartet);
+        Response idStatus = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/steuer-mappen/" + mappeId);
+        assertThat(idStatus.statusCode()).isEqualTo(200);
+        assertThat(idStatus.jsonPath().getInt("steuerjahr")).isEqualTo(steuerjahr);
+        assertThat(idStatus.jsonPath().getString("status")).isEqualTo("FERTIG");
     }
 
     @Und("das Inhaltsverzeichnis ist nach Kategorie sortiert und zeigt beide Markierungen")
@@ -321,7 +326,7 @@ public class SteuerMappeSchritte {
                 .isEqualTo("UriNet Archiv: Steuer-Mappe " + mappeId + " bereit");
         String text = mail.jsonPath().getString("Text");
         assertThat(text).isEqualToNormalizingNewlines("Export-ID: " + mappeId + "\nLink: "
-                + "http://localhost:8080/steuer\n");
+                + "http://localhost:8080/steuer?mappe=" + mappeId + "\n");
         assertThat(text).doesNotContain("Synthetischer Partner", "Kategorie", "Betrag", "PDF");
         assertThat(mail.jsonPath().getList("Attachments")).isEmpty();
     }
@@ -337,6 +342,8 @@ public class SteuerMappeSchritte {
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
         assertThat(download.statusCode()).isEqualTo(404);
+        assertThat(given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get("/api/v1/steuer-mappen/" + mappeId).statusCode()).isEqualTo(404);
     }
 
     @Und("die Abruffrist der Mappe ist abgelaufen")
@@ -447,6 +454,8 @@ public class SteuerMappeSchritte {
     public void andereRollenVerboten() {
         String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
         for (String rolle : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
+            assertThat(given().auth().oauth2(Testanmeldung.token(rolle))
+                    .when().get("/api/v1/steuer-mappen/" + mappeId).statusCode()).isEqualTo(403);
             String token = Testanmeldung.token(rolle);
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
             given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);

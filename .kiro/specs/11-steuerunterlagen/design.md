@@ -265,10 +265,13 @@ vor dem Lesen bzw. Schreiben geprüft, soweit die benötigten Angaben verfügbar
 Überschreitung beendet den Auftrag kontrolliert. Die Mappe ist 24 Stunden abrufbar. Die
 Benachrichtigung enthält nur Export-ID und Statuslink.
 
-Bis eine Mappenansicht den Statuslink verarbeitet, führt die Benachrichtigung stattdessen auf
-die Steuerübersicht ohne Mappenparameter; die Export-ID steht weiterhin separat in der Mail.
-Nicht darstellbare Zeichen im Inhaltsverzeichnis werden durch «?» ersetzt, Steuerzeichen durch
-Leerzeichen; die Originaldaten bleiben unverändert.
+Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
+`/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt
+das Jahr aus der mandantengebundenen Mappe und prüft den Steuer-Sichtfilter; der Download verwendet
+den bestehenden jahresgebundenen Endpunkt. Der Status kann manuell aktualisiert werden.
+Nicht darstellbare Zeichen im Inhaltsverzeichnis werden als Unicode-Codepunkte dargestellt,
+Steuerzeichen und Zeilen- bzw. Absatztrenner durch Leerzeichen ersetzt und Formatzeichen entfernt.
+Überlange Wörter werden innerhalb der Satzbreite umgebrochen; Originaldaten bleiben unverändert.
 
 Temporäre PDF-Verarbeitung benötigt im Betrieb begrenzten Arbeitsspeicher und Scratch-Speicher.
 Die Ablage braucht einen separat freizugebenden Lebenszyklus für `steuer-mappen/`; Worker-

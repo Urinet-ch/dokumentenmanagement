@@ -9689,6 +9689,32 @@ paths:
         - inhaber
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuer-mappen/{id}:
+    get:
+      summary: PDF-Steuermappe anhand ihrer ID abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "404":
+          description: Mappe nicht gefunden oder nicht sichtbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/steuer/uebersicht/verfuegbar:
     get:
       summary: Verfügbarkeit der Steuerfunktion im eigenen Mandanten

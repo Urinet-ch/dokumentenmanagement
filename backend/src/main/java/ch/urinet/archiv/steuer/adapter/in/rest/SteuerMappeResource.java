@@ -50,7 +50,6 @@ public class SteuerMappeResource {
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final SteuerMappeProtokoll protokoll;
-    private final Clock uhr = Clock.systemUTC();
 
     public SteuerMappeResource(SteuerMappeVerwaltung verwaltung, AblagePort ablage, MandantAufloesung aufloesung,
                                SecurityIdentity identitaet, SteuerMappeProtokoll protokoll) {
@@ -124,7 +123,8 @@ public class SteuerMappeResource {
                 .header(HttpHeaders.CACHE_CONTROL, "no-store").build();
     }
 
-    private SteuerMappeDto dto(SteuerMappe mappe) {
+    static SteuerMappeDto dto(SteuerMappe mappe) {
+        Clock uhr = Clock.systemUTC();
         return new SteuerMappeDto(mappe.id(), mappe.steuerjahr(), mappe.status(uhr.instant()).name(),
                 mappe.erstellt().orElseThrow(), mappe.fertig().orElse(null), mappe.gueltigBis().orElse(null),
                 mappe.fortschrittDokumente(), mappe.anzahlDokumente(), mappe.seiten(),
@@ -136,7 +136,7 @@ public class SteuerMappeResource {
                 Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow());
     }
 
-    private static UUID uuid(String id) {
+    static UUID uuid(String id) {
         try {
             return UUID.fromString(id);
         } catch (IllegalArgumentException e) {

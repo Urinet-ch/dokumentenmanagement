@@ -56,6 +56,13 @@ public class SteuerMappeVerwaltung {
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
     }
 
+    public SteuerMappe status(Benutzer benutzer, UUID id) {
+        SteuerMappe mappe = repository.laden(id)
+                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        pruefen(benutzer, mappe.steuerjahr());
+        return mappe;
+    }
+
     public Download download(Benutzer benutzer, int steuerjahr, UUID id) {
         SteuerMappe mappe = status(benutzer, steuerjahr, id);
         if (!mappe.herunterladbar(uhr.instant())) {
