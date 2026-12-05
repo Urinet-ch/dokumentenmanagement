@@ -23,8 +23,11 @@ public final class SteuerTabellen {
     }
 
     public static void csv(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
+        ziel.write(0xEF);
+        ziel.write(0xBB);
+        ziel.write(0xBF);
         CSVPrinter drucker = new CSVPrinter(new OutputStreamWriter(ziel, StandardCharsets.UTF_8),
-                CSVFormat.DEFAULT.builder().setDelimiter(';').get());
+                CSVFormat.DEFAULT.builder().setDelimiter(';').setRecordSeparator("\r\n").get());
         drucker.printRecord((Object[]) SPALTEN);
         for (SteuerExportZeile zeile : zeilen) {
             drucker.printRecord(zeile.steuerjahr(), sicher(zeile.kategorieCode()), sicher(zeile.kategorieName()), datum(zeile),
@@ -73,13 +76,13 @@ public final class SteuerTabellen {
     }
 
     private static String referenz(SteuerExportZeile zeile) {
-        return "/dokumente/" + zeile.dokumentId();
+        return "/dokument/" + zeile.dokumentId();
     }
 
     private static String sicher(String text) {
         if (text == null || text.isEmpty()) {
             return "";
         }
-        return "=+-@\t".indexOf(text.charAt(0)) >= 0 ? "'" + text : text;
+        return "=+-@\t\r".indexOf(text.charAt(0)) >= 0 ? "'" + text : text;
     }
 }

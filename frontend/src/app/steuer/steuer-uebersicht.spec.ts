@@ -96,10 +96,10 @@ describe('Steuerübersicht', () => {
       .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!;
     button.click();
     fixture.detectChanges();
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.auswahlFehler);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.begruendungFehlt);
     http.expectNone(`${url}/mehrfach`);
-    const begruendung = element.querySelector<HTMLInputElement>('#steuer-aenderungsgrund')!;
-    begruendung.value = 'Korrektur';
+    const begruendung = element.querySelector<HTMLInputElement>('#steuer-begruendung')!;
+    begruendung.value = 'Jahreskorrektur';
     begruendung.dispatchEvent(new Event('input'));
     fixture.detectChanges();
     button.click();
@@ -107,12 +107,44 @@ describe('Steuerübersicht', () => {
     expect(aendern.request.method).toBe('PATCH');
     expect(aendern.request.body).toEqual({
       markierungen: [{ dokumentId: 'd1', markierungId: 'm1', etag: '"2"' }],
-      steuerjahr: null, kategorieCode: 'NEU', begruendung: 'Korrektur',
+      steuerjahr: null, kategorieCode: 'NEU', begruendung: 'Jahreskorrektur',
     });
     aendern.flush(null, { status: 412, statusText: 'Konflikt' });
     fixture.detectChanges();
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.aendernFehler);
     expect(checkbox.checked).toBe(true);
+    http.verify();
+  });
+
+  it('verlangt eine Begründung vor der gemeinsamen Änderung', () => {
+    TestBed.configureTestingModule({
+      imports: [SteuerUebersicht],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+    const url = laden.request.url;
+    laden.flush([{
+      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
+      kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
+      kategorieSumme: '12.34', jahresSumme: '12.34',
+    }]);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    const kategorie = element.querySelector<HTMLInputElement>('#neue-steuerkategorie')!;
+    kategorie.value = 'NEU';
+    kategorie.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    [...element.querySelectorAll('button')]
+      .find(b => b.textContent?.trim() === TEXTE.steuer.gemeinsamAendern)!.click();
+    fixture.detectChanges();
+    http.expectNone(`${url}/mehrfach`);
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.begruendungFehlt);
     http.verify();
   });
 });

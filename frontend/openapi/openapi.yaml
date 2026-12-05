@@ -3217,6 +3217,10 @@ components:
           type: string
         begruendung:
           type: string
+          maxLength: 1000
+          minLength: 1
+      required:
+      - begruendung
     OeffentlichesChatBudget:
       type: object
       properties:

@@ -28,6 +28,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -120,7 +121,8 @@ public class SteuerUebersichtResource {
             protokoll.schreiben(new ZugriffEintrag(Optional.of(identitaet.getPrincipal().getName()),
                     Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name),
                     ProtokollAktion.STEUER_MARKIERUNG_AENDERN, Optional.of(eintrag.dokumentId()),
-                    IpAdresse.aus(ip), ProtokollDetails.steuerMarkierung(eintrag.markierungId())));
+                    IpAdresse.aus(ip), new ProtokollDetails("Steuerjahr " + jahr, null, null, null, null,
+                    null, null, null, null, null, null, null, eintrag.markierungId())));
         }
         return Response.noContent().build();
     }
@@ -129,7 +131,7 @@ public class SteuerUebersichtResource {
     }
 
     public record MehrfachDto(List<AuswahlDto> markierungen, Integer steuerjahr, String kategorieCode,
-                             String begruendung) {
+                              @Schema(required = true, minLength = 1, maxLength = 1000) String begruendung) {
     }
 
     private void protokollieren(ProtokollAktion aktion, int jahr, List<UUID> dokumente, String ip) {

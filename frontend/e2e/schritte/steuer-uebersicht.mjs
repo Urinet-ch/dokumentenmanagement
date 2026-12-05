@@ -51,7 +51,7 @@ When('ich beide Steuerwerte gemeinsam ändere', async function () {
   await this.seite.locator('tbody input[type=checkbox]').nth(0).check();
   await this.seite.locator('tbody input[type=checkbox]').nth(1).check();
   await this.seite.getByLabel('Neuer Kategoriecode (optional)').fill('NEU');
-  await this.seite.getByLabel('Begründung', { exact: true }).fill('Korrektur');
+  await this.seite.getByLabel('Begründung der gemeinsamen Änderung', { exact: true }).fill('Korrektur');
   await this.seite.getByRole('button', { name: 'Auswahl ändern', exact: true }).click();
 });
 

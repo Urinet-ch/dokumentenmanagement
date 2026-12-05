@@ -43,7 +43,10 @@ public class SteuerUebersicht {
 
     @Transactional
     public void gemeinsamAendern(int jahr, List<Auswahl> auswahl, Integer neuesJahr, String kategorie,
-                                String begruendung, String benutzer) {
+                                 String begruendung, String benutzer) {
+        if (begruendung == null || begruendung.isBlank()) {
+            throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
+        }
         if (auswahl == null || auswahl.isEmpty() || auswahl.size() > 100
                 || auswahl.stream().anyMatch(a -> a == null || a.markierungId() == null || a.dokumentId() == null)
                 || auswahl.stream().map(Auswahl::markierungId).distinct().count() != auswahl.size()
