@@ -252,9 +252,9 @@ public class KonfigurationsdateiVerwaltung {
                     inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(),
                     aktuell.steuer());
         }
-        List<KonfigurationsVersion> versionen = konfiguration.versionen();
+        var steuerHistorie = konfiguration.steuerkategorienHistorisch();
         Map<String, SteuerkategorieEinstellung> historischeSteuerkategorien =
-                SteuerkategorienSchutz.historischeKategorien(versionen, aktuell.steuer());
+                SteuerkategorienSchutz.historischeKategorien(steuerHistorie, aktuell.steuer());
         Set<String> markierteKategorien = steuerMarkierungen.kategorienMitMarkierungen();
         List<Befund> befunde = new ArrayList<>();
         SteuerkategorienSchutz.Erhalten steuerKategorien = SteuerkategorienSchutz.entfernteMitMarkierungenErhalten(
@@ -275,7 +275,7 @@ public class KonfigurationsdateiVerwaltung {
                     "Die Mandantenart kann nicht über eine Konfigurationsdatei geändert werden."));
         }
         SteuerkategorienSchutz.schutzPruefen(befunde,
-                SteuerkategorienSchutz.historischGeschuetzteCodes(versionen, aktuell.steuer()), ziel.steuer());
+                SteuerkategorienSchutz.historischGeschuetzteCodes(steuerHistorie, aktuell.steuer()), ziel.steuer());
         // Massgeblich ist die Tabelle ki_texte, nicht das gespeicherte Abbild (Req 6.6, 8.4).
         if (datei.inhalt().kiTexte().kiFreigegeben() != kiTexte.lesen().kiFreigegeben()) {
             befunde.add(new Befund("kiTexte.kiFreigegeben", "KI_FREIGABE_UNGUELTIG",
