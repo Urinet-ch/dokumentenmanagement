@@ -328,7 +328,7 @@ export class Chat {
       case 'fertig':
         this.gespraechId.set(ereignis.gespraechId);
         this.antwortAendern((n) => ({ ...n, id: ereignis.nachrichtId, status: 'OK' }));
-        if (ereignis.nachrichtId && this.anmeldung.darf('A18')) {
+        if (this.anmeldung.darf('A18')) {
           this.analyseStatusLaden(ereignis.gespraechId);
         }
         break;
