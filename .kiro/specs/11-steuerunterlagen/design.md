@@ -222,6 +222,17 @@ gesichert. Benachrichtigungen enthalten nur Link und Export-ID. Die fachliche Au
 Löschbehandlung aller Artefakte bleibt OD-8 und wird in 32.2 mit Spec 08 geprüft; bis dahin erfolgt
 keine physische Löschung.
 
+Die JDBC-Abfrage der Übersicht setzt je Transaktion ein `statement_timeout` von 30 Sekunden und
+liefert höchstens 5'000 Zeilen. Bei einer grösseren Treffermenge werden Übersicht und Tabellenexport
+vor der Ausgabe mit HTTP 413 `STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
+Die Grenze gilt für das gesamte Steuerjahr vor einem optionalen Kategoriefilter des Tabellenexports;
+auch ein Export einer einzelnen Kategorie wird bei Überschreitung der Jahresgrenze abgelehnt.
+
+Der XLSX-Export schreibt das OOXML-Paket mit `ZipOutputStream` und `XMLStreamWriter` direkt in den
+Antwortstrom. FastExcel 0.20.3 stellt kein `quotePrefix` bereit; deshalb erhalten Zellen mit
+Formelpräfix einen eigenen Zellstil mit `quotePrefix=1`. Beträge bleiben numerische Zellen mit
+`BigDecimal`-Textwerten, ohne temporäre Arbeitsmappe.
+
 ### PDF-Mappe
 
 Die Mappe wird als Auftrag aus archivierten PDF/A-Fassungen erzeugt. Inhaltsverzeichnis und
@@ -376,6 +387,7 @@ werden vor deren Ergebnis festgelegt.
   rechtlich geprüfte Datenort- und Aufbewahrungsbehandlung aufnehmen.
 - Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
   Benutzeraktionen entschieden und umgesetzt werden.
+
 
 ## Verweise
 
