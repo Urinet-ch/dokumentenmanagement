@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
 import ch.urinet.archiv.konfiguration.application.KonfigurationVersionsRepository;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
@@ -87,15 +88,23 @@ public class PanacheKonfigurationVersionsRepository implements KonfigurationVers
                 """).getResultList();
         return zeilen.stream().map(wert -> {
             Object[] zeile = (Object[]) wert;
-            try {
-                SteuerkategorieEinstellung kategorie = json.readValue((String) zeile[1],
-                        SteuerkategorieEinstellung.class);
-                return new KonfigurationVersionsRepository.SteuerkategorieHistorie(
-                        ((Number) zeile[0]).intValue(), kategorie);
-            } catch (JsonProcessingException e) {
-                throw new IllegalStateException("Historische Steuerkategorie nicht lesbar", e);
-            }
+            return historischeKategorieLesen(((Number) zeile[0]).intValue(), (String) zeile[1]);
         }).toList();
+    }
+
+    KonfigurationVersionsRepository.SteuerkategorieHistorie historischeKategorieLesen(int version, String inhalt) {
+        try {
+            SteuerkategorieEinstellung kategorie = json.readValue(inhalt, SteuerkategorieEinstellung.class);
+            if (kategorie != null) {
+                return new KonfigurationVersionsRepository.SteuerkategorieHistorie(version, kategorie);
+            }
+        } catch (JsonProcessingException e) {
+            // Keine Inhalte oder Parserdetails an die Fehlermeldung weitergeben.
+        }
+        throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund(
+                "steuer.kategorien", "HISTORIE_UNLESBAR",
+                "Eine Steuerkategorie in Konfigurationsversion " + version
+                        + " ist nicht lesbar. Bitte wenden Sie sich an den Betreiber.")));
     }
 
     @Override
