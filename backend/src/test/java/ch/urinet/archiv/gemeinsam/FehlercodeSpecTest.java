@@ -45,9 +45,9 @@ class FehlercodeSpecTest {
     }
 
     @Test
-    void hilfetexteVerweisenNichtNurAufDenInhaber() {
+    void hilfetexteVerweisenNeutralAufZustaendigePerson() {
         for (Fehlercode fehlercode : List.of(Fehlercode.MANDANT_FEHLT, Fehlercode.NICHT_ERLAUBT,
-                Fehlercode.ESKALATION_VERBOTEN)) {
+                Fehlercode.ESKALATION_VERBOTEN, Fehlercode.DUBLETTE_PRUEFUNG_AUSSTEHEND)) {
             assertThat(fehlercode.detail()).as(fehlercode.name())
                     .contains("zuständige Person").doesNotContain("Inhaber");
         }

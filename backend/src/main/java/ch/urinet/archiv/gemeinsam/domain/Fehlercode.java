@@ -41,7 +41,7 @@ public enum Fehlercode {
     DUBLETTE_OFFEN(409, "Dublette offen",
             "Für dieses Dokument ist eine sichere Dublette offen. Bitte entscheiden Sie zuerst über den Treffer."),
     DUBLETTE_PRUEFUNG_AUSSTEHEND(409, "Dublettenprüfung ausstehend",
-            "Die Dublettenprüfung ist noch nicht abgeschlossen. Bitte versuchen Sie es später erneut oder wenden Sie sich bei anhaltendem Fehler an den Inhaber."),
+            "Die Dublettenprüfung ist noch nicht abgeschlossen. Bitte versuchen Sie es später erneut oder wenden Sie sich bei anhaltendem Fehler an die zuständige Person."),
     DUBLETTE_STATUS(409, "Dublette bereits entschieden",
             "Diese Dublette wurde inzwischen entschieden. Bitte laden Sie die Liste neu."),
     FRIST_ABGELAUFEN(409, "Frist abgelaufen",
