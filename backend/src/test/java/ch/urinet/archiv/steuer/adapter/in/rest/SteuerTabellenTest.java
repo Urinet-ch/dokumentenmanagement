@@ -94,6 +94,13 @@ class SteuerTabellenTest {
         }
     }
 
+    @Test
+    void xlsxSchliesstDenAntwortstromNicht() throws Exception {
+        TrackingOutputStream ausgabe = new TrackingOutputStream();
+        SteuerTabellen.xlsx(ausgabe, List.of(zeile("Partner")));
+        assertThat(ausgabe.geschlossen).isFalse();
+    }
+
     private static SteuerExportZeile zeile(String partner) {
         return new SteuerExportZeile(2026, "CODE", "Kategorie", LocalDate.of(2026, 1, 2), partner,
                 new BigDecimal("1234567890.12"), "CHF", "BESTAETIGT", DOKUMENT, true, "=Begründung",
@@ -110,5 +117,14 @@ class SteuerTabellenTest {
         }
         reader.close();
         return texte;
+    }
+
+    private static final class TrackingOutputStream extends ByteArrayOutputStream {
+        private boolean geschlossen;
+
+        @Override
+        public void close() {
+            geschlossen = true;
+        }
     }
 }

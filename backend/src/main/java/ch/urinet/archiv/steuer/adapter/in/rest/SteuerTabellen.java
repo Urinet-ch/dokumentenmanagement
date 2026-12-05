@@ -50,14 +50,15 @@ public final class SteuerTabellen {
     }
 
     public static void xlsx(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
-        try (ZipOutputStream zip = new ZipOutputStream(ziel, StandardCharsets.UTF_8)) {
-            xmlEintrag(zip, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
-            xmlEintrag(zip, "_rels/.rels", SteuerTabellen::paketBeziehungen);
-            xmlEintrag(zip, "xl/workbook.xml", SteuerTabellen::arbeitsmappe);
-            xmlEintrag(zip, "xl/_rels/workbook.xml.rels", SteuerTabellen::arbeitsmappenBeziehungen);
-            xmlEintrag(zip, "xl/styles.xml", SteuerTabellen::stile);
-            xmlEintrag(zip, "xl/worksheets/sheet1.xml", xml -> blatt(xml, zeilen));
-        }
+        ZipOutputStream zip = new ZipOutputStream(ziel, StandardCharsets.UTF_8);
+        xmlEintrag(zip, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
+        xmlEintrag(zip, "_rels/.rels", SteuerTabellen::paketBeziehungen);
+        xmlEintrag(zip, "xl/workbook.xml", SteuerTabellen::arbeitsmappe);
+        xmlEintrag(zip, "xl/_rels/workbook.xml.rels", SteuerTabellen::arbeitsmappenBeziehungen);
+        xmlEintrag(zip, "xl/styles.xml", SteuerTabellen::stile);
+        xmlEintrag(zip, "xl/worksheets/sheet1.xml", xml -> blatt(xml, zeilen));
+        zip.finish();
+        zip.flush();
     }
 
     private static void inhaltstypen(XMLStreamWriter xml) throws XMLStreamException {
@@ -112,10 +113,10 @@ public final class SteuerTabellen {
         xml.writeStartElement("fonts");
         xml.writeAttribute("count", "1");
         xml.writeStartElement("font");
-        xml.writeEmptyElement("sz");
-        xml.writeAttribute("val", "11");
         xml.writeEmptyElement("name");
         xml.writeAttribute("val", "Calibri");
+        xml.writeEmptyElement("sz");
+        xml.writeAttribute("val", "11");
         xml.writeEndElement();
         xml.writeEndElement();
         xml.writeStartElement("fills");
