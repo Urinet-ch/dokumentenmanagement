@@ -182,7 +182,7 @@ public class SteuerUebersichtSchritte {
 
     @Wenn("ich die Steuerübersicht für das Geschäftsjahr lese")
     public void lesen() {
-        ergebnis = im(() -> uebersicht.laden(jahr));
+        ergebnis = im(() -> uebersicht.laden(jahr, null, 0, 100));
         restAntwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/steuer/uebersicht/" + jahr);
     }
@@ -210,16 +210,16 @@ public class SteuerUebersichtSchritte {
     @Dann("enthält sie nur die beiden bestätigten Werte und ihre SQL-Summen")
     public void summenPruefen() {
         restAntwort.then().statusCode(200)
-                .body("size()", equalTo(2))
-                .body("[0].dokumentId", equalTo(dokument.toString()))
-                .body("[0].dokumentPfad", equalTo("/dokument/" + dokument))
-                .body("[0].partner", equalTo("Partner A"))
-                .body("[0].datum", equalTo((jahr - 1) + "-12-31"))
-                .body("[0].kategorieCode", equalTo("FIRMA_A"))
-                .body("[0].betrag", anyOf(equalTo("12.34"), equalTo("3.66")))
-                .body("[0].waehrung", equalTo("CHF"))
-                .body("[0].kategorieSumme", equalTo("16.00"))
-                .body("[0].jahresSumme", equalTo("16.00"));
+                .body("zeilen.size()", equalTo(2))
+                .body("zeilen[0].dokumentId", equalTo(dokument.toString()))
+                .body("zeilen[0].dokumentPfad", equalTo("/dokument/" + dokument))
+                .body("zeilen[0].partner", equalTo("Partner A"))
+                .body("zeilen[0].datum", equalTo((jahr - 1) + "-12-31"))
+                .body("zeilen[0].kategorieCode", equalTo("FIRMA_A"))
+                .body("zeilen[0].betrag", anyOf(equalTo("12.34"), equalTo("3.66")))
+                .body("zeilen[0].waehrung", equalTo("CHF"))
+                .body("zeilen[0].kategorieSumme", equalTo("16.00"))
+                .body("zeilen[0].jahresSumme", equalTo("16.00"));
         assertThat(ergebnis).hasSize(2).allSatisfy(zeile -> {
             assertThat(zeile.kategorieSumme()).isEqualByComparingTo("16.00");
             assertThat(zeile.jahresSumme()).isEqualByComparingTo("16.00");
@@ -227,7 +227,7 @@ public class SteuerUebersichtSchritte {
             assertThat(zeile.dokumentId()).isEqualTo(dokument);
             assertThat(zeile.partner()).isEqualTo("Partner A");
         });
-        assertThat(im(() -> uebersicht.laden(jahr - 1))).noneMatch(z -> z.dokumentId().equals(dokument));
+        assertThat(im(() -> uebersicht.laden(jahr - 1, null, 0, 100))).noneMatch(z -> z.dokumentId().equals(dokument));
     }
 
     @Und("CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz")
@@ -276,7 +276,7 @@ public class SteuerUebersichtSchritte {
                     .setParameter("datum", LocalDate.of(jahr, 1, 1)).setParameter("id", dokument).executeUpdate();
             return null;
         });
-        assertThat(im(() -> uebersicht.laden(jahr))).allSatisfy(zeile -> {
+        assertThat(im(() -> uebersicht.laden(jahr, null, 0, 100))).allSatisfy(zeile -> {
             assertThat(zeile.partner()).isEqualTo("Partner B");
             assertThat(zeile.datum()).isEqualTo(LocalDate.of(jahr, 1, 1));
         });
@@ -331,9 +331,9 @@ public class SteuerUebersichtSchritte {
     @Dann("darf der Treuhänder lesen, aber keine Steuermarkierung ändern oder bestätigen")
     public void treuhaenderDarfNurLesen() throws IOException {
         String token = Testanmeldung.token("treuhaender-urinet");
-        treuhaenderUebersicht.then().statusCode(200).body("size()", equalTo(2))
-                .body("[0].dokumentId", equalTo(dokument.toString()))
-                .body("[0].jahresSumme", equalTo("16.00"));
+        treuhaenderUebersicht.then().statusCode(200).body("zeilen.size()", equalTo(2))
+                .body("zeilen[0].dokumentId", equalTo(dokument.toString()))
+                .body("zeilen[0].jahresSumme", equalTo("16.00"));
         assertThat(treuhaenderCsv.then().statusCode(200).extract().asString())
                 .contains("Partner A", dokument.toString(), "12.34", "3.66")
                 .doesNotContain("100.00", "200.00");
@@ -445,11 +445,11 @@ public class SteuerUebersichtSchritte {
         String privat = Testanmeldung.token("inhaber-steuer-privat");
         UUID markierung = ergebnis.getFirst().markierungId();
         given().auth().oauth2(fremder).get("/api/v1/steuer/uebersicht/" + jahr)
-                .then().statusCode(200).body("size()", equalTo(2))
-                .body("[0].partner", equalTo("Partner V"));
+                .then().statusCode(200).body("zeilen.size()", equalTo(2))
+                .body("zeilen[0].partner", equalTo("Partner V"));
         given().auth().oauth2(privat).get("/api/v1/steuer/uebersicht/" + jahr)
-                .then().statusCode(200).body("size()", equalTo(2))
-                .body("[0].partner", equalTo("Partner P"));
+                .then().statusCode(200).body("zeilen.size()", equalTo(2))
+                .body("zeilen[0].partner", equalTo("Partner P"));
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/dokumente/" + dokument + "/steuer-markierungen/" + markierung)
                 .then().statusCode(200);

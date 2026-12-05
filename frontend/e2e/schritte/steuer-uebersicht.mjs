@@ -21,7 +21,8 @@ Given('die Steuerübersicht enthält zwei synthetische Werte', async function ()
       && url.pathname !== `${pfad}verfuegbar`, async (route) => {
     const anfrage = route.request();
     if (anfrage.method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(werte) });
+      return route.fulfill({ status: 200, contentType: 'application/json',
+        body: JSON.stringify({ zeilen: werte, summen: [werte[0]], seite: 0, weitere: false }) });
     }
     if (anfrage.method() === 'PATCH' && new URL(anfrage.url()).pathname.endsWith('/mehrfach')) {
       this.steuerAenderungen.push(anfrage.postDataJSON());

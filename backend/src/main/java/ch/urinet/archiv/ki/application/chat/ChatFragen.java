@@ -224,6 +224,10 @@ public class ChatFragen {
                         if (!steuerVorgemerkt.get()) {
                             kontext.mit(annahme.anfrage().mandant(), () -> speicher.steuerwerkzeugVormerken(id));
                             steuerVorgemerkt.set(true);
+                            if (ereignis instanceof ChatEreignis.WerkzeugErgebnis && !abbruch.gesetzt()) {
+                                // Bei überschrittener Rundengrenze gibt es keinen Werkzeugstart.
+                                strom.accept(new ChatAusgabe.Werkzeug(WerkzeugAuswahl.STEUER_UEBERSICHT));
+                            }
                         }
                     }
                 }

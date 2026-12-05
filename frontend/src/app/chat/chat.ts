@@ -111,6 +111,7 @@ export class Chat {
   protected readonly fehler = signal<string | null>(null);
   protected readonly analyseFehler = signal<string | null>(null);
   protected readonly analyseSendet = signal<string | null>(null);
+  protected readonly steuerinteraktion = signal(false);
   /**
    * Die Ansicht zeigt Nachrichten, zu denen die Seite keine `gespraechId` kennt (erste Frage ohne `fertig` oder `fehler`
    * beendet, 404): Die nächste Frage beginnt beim Archiv ein neues Gespräch, darum leert die Seite dann die Ansicht.
@@ -252,6 +253,7 @@ export class Chat {
     this.gespraechId.set(null);
     this.modus.set('ARCHIV');
     this.nachrichten.set([]);
+    this.steuerinteraktion.set(false);
     this.neuBeginnen.set(false);
     this.fehler.set(null);
     this.analyseFehler.set(null);
@@ -270,6 +272,7 @@ export class Chat {
       next: (liste) => {
         this.gespraechId.set(kopf.id);
         this.modus.set(kopf.modus);
+        this.steuerinteraktion.set(false);
         this.neuBeginnen.set(false);
         this.nachrichten.set(
           liste.map((n) => ({
@@ -309,6 +312,9 @@ export class Chat {
   private verarbeiten(ereignis: ChatEreignis): void {
     switch (ereignis.typ) {
       case 'werkzeug':
+        if (ereignis.name === 'steuer_uebersicht') {
+          this.steuerinteraktion.set(true);
+        }
         this.hinweis.set(werkzeugHinweis(ereignis.name));
         break;
       case 'text':
@@ -368,7 +374,7 @@ export class Chat {
   }
 
   protected vorschlagen(nachricht: Nachricht): void {
-    if (!nachricht.id || !nachricht.analyseMoeglich || this.analyseSendet()) return;
+    if (this.steuerinteraktion() || !nachricht.id || !nachricht.analyseMoeglich || this.analyseSendet()) return;
     const id = nachricht.id;
     this.analyseFehler.set(null);
     this.analyseSendet.set(id);
