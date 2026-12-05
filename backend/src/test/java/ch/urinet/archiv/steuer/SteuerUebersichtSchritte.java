@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
@@ -122,8 +123,10 @@ public class SteuerUebersichtSchritte {
     public void dokumentAnlegen() {
         im(() -> {
             em.get().createNativeQuery("""
-                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
-                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, 'Partner A')
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name,
+                                          vertraulichkeit, bestaetigt, bestaetigt_von)
+                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, 'Partner A',
+                            'NORMAL', now(), 'test')
                     """).setParameter("id", dokument).setParameter("datum", LocalDate.of(jahr - 1, 12, 31))
                     .setParameter("jahr", jahr).executeUpdate();
             return null;
@@ -175,6 +178,11 @@ public class SteuerUebersichtSchritte {
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.empty();
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return code.equals("FIRMA_A") ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         };
     }
