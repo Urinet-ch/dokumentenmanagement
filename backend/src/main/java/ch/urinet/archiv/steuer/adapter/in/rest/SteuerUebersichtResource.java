@@ -95,7 +95,7 @@ public class SteuerUebersichtResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @RolesAllowed("inhaber")
     @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
-    @Protokolliert(aktion = ProtokollAktion.AENDERN, manuell = true)
+    @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_AENDERN, manuell = true)
     @Operation(summary = "Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern")
     @APIResponse(responseCode = "204", description = "Änderungen gespeichert")
     @APIResponse(responseCode = "400", description = "Anfrage ungültig")
@@ -114,7 +114,7 @@ public class SteuerUebersichtResource {
                 a.dokumentId(), a.markierungId(), Versionskopf.version(a.etag()))).toList();
         uebersicht.gemeinsamAendern(jahr, auswahl, dto.steuerjahr(), dto.kategorieCode(), dto.begruendung(),
                 identitaet.getPrincipal().getName());
-        protokollieren(ProtokollAktion.AENDERN, jahr, auswahl.stream()
+        protokollieren(ProtokollAktion.STEUER_MARKIERUNG_AENDERN, jahr, auswahl.stream()
                 .map(SteuerUebersicht.Auswahl::dokumentId).distinct().toList(), ip);
         return Response.noContent().build();
     }
