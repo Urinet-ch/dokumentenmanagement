@@ -109,7 +109,7 @@ Then('zeigt die Wissensquellenliste Titel, Art, Markierungsdatum und Ingest-Stat
   await liste.getByRole('button', {
     name: `Wissensquelle entfernen: «${dokument.titel}»`,
   }).waitFor();
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   await pruefenAnsichten(this.seite);
 });
 
@@ -178,7 +178,7 @@ When('ich die Wissensoberfläche auf 375 Pixeln öffne', async function () {
   await this.seite.getByRole('navigation', { name: 'Hauptnavigation' })
     .getByRole('link', { name: 'Wissen', exact: true }).click();
   await this.seite.getByRole('heading', { name: 'Wissen', exact: true }).waitFor();
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
 });
 
 async function pruefen(seite) {
@@ -255,7 +255,7 @@ Then('stehen Wissensseiten mit Titel, Typ und Beschreibung über den Dokumenttre
     const wissensBereich = await wissen.boundingBox();
     const dokumentBereich = await this.seite.locator('[aria-labelledby=treffer-titel]').boundingBox();
     assert.ok(wissensBereich.y + wissensBereich.height <= dokumentBereich.y);
-    await this.seite.addScriptTag({ content: axe.source });
+    await this.seite.evaluate(axe.source);
     await pruefen(this.seite);
     const link = wissen.getByRole('link', { name: zeile.titel });
     assert.equal(await link.getAttribute('href'), `/wissen/${zeile.pfad}`);

@@ -36,7 +36,7 @@ async function pruefen(seite, ort) {
 async function aufzeichnungStarten(welt) {
   const seite = welt.seite;
   await seite.waitForLoadState('networkidle');
-  await seite.addScriptTag({ content: axe.source });
+  await seite.evaluate(axe.source);
   welt.hilfeAnfragen = [];
   seite.on('request', (anfrage) => {
     const url = new URL(anfrage.url());

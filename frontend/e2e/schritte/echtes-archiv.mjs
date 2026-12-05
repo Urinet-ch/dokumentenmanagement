@@ -158,7 +158,7 @@ Then('ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich', 
     probe.remove();
     return getComputedStyle(element.querySelector('.mat-mdc-menu-item-text')).color === farbe;
   }), 'Widerruf ist nicht in Gefahrfarbe');
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
     runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
   })).violations.map(({ id }) => id));
