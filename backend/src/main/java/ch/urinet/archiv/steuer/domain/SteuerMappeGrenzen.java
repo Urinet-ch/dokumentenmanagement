@@ -36,12 +36,12 @@ public final class SteuerMappeGrenzen {
     }
 
     public enum Grund {
-        DOKUMENTE("Die Mappe überschreitet die Grenze von 200 Dokumenten. Bitte teilen Sie die Auswahl auf."),
-        SEITEN("Die Mappe überschreitet die Grenze von 2'000 Seiten. Bitte schränken Sie die Auswahl ein."),
-        EINGABEDATEI("Eine PDF/A-Datei überschreitet 100 MiB. Bitte wenden Sie sich an den Inhaber."),
-        EINGABEN("Die PDF/A-Eingaben überschreiten zusammen 500 MiB. Bitte teilen Sie die Mappe auf."),
-        AUSGABE("Die fertige Mappe würde 500 MiB überschreiten. Bitte teilen Sie die Mappe auf."),
-        PDF_A_FEHLT("Eine bestätigte Markierung hat keine archivierte PDF/A-Datei. Bitte wenden Sie sich an den Inhaber.");
+        DOKUMENTE("Die Mappe überschreitet die Grenze von 200 Dokumenten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        SEITEN("Die Mappe überschreitet die Grenze von 2'000 Seiten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        EINGABEDATEI("Eine PDF/A-Datei überschreitet 100 MiB. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        EINGABEN("Die PDF/A-Eingaben überschreiten zusammen 500 MiB. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        AUSGABE("Die fertige Mappe würde 500 MiB überschreiten. Öffnen Sie die Dokumente in der Steuerübersicht und laden Sie die Belege einzeln herunter."),
+        PDF_A_FEHLT("Eine bestätigte Markierung hat keine archivierte PDF/A-Datei. Öffnen Sie die Dokumente in der Steuerübersicht und prüfen Sie die archivierten Dateien.");
 
         private final String meldung;
 
