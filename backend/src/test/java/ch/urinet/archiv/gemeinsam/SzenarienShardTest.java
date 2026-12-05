@@ -94,6 +94,18 @@ class SzenarienShardTest {
     }
 
     @Test
+    void offeneJahresfreigabeLaeuftNichtImMarkierungenRunner() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        Expression markierungenRunner = TagExpressionParser.parse(
+                SteuerMarkierungenSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        List<List<String>> offen = szenarien.stream()
+                .filter(tags -> tags.contains("@spec-11") && tags.contains("@offen-33.3")).toList();
+
+        assertThat(offen).isNotEmpty().noneMatch(markierungenRunner::evaluate);
+        assertThat(markierungenRunner.evaluate(List.of("@spec-11"))).isTrue();
+    }
+
+    @Test
     void gegenprobe() {
         List<List<String>> szenarien = List.of(
                 List.of("@spec-01", "@req-1.1"),            // Shard 1
@@ -107,7 +119,8 @@ class SzenarienShardTest {
                 List.of("@spec-04", "@wissen-sichtbarkeit"), // eigene Klasse
                 List.of("@spec-03", "@wordpress"),           // eigener Runner
                 List.of("@spec-03", "@webseiten-datei-messfall"), // eigener Runner
-                List.of("@spec-01", "@google-oidc")); // eigener Runner
+                List.of("@spec-01", "@google-oidc"),          // eigener Runner
+                List.of("@spec-11", "@offen-33.3"));          // bis zur Abhängigkeit ausgeschlossen
 
         assertThat(fehler(szenarien)).isEmpty();
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(3);
