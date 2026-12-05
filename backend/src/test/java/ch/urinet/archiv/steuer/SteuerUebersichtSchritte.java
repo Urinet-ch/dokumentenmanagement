@@ -18,6 +18,7 @@ import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
 import io.agroal.api.AgroalDataSource;
+import org.apache.commons.csv.CSVFormat;
 import io.cucumber.java.After;
 import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
@@ -35,6 +36,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 import java.io.IOException;
+import java.io.StringReader;
 import java.math.BigDecimal;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
@@ -46,6 +48,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -197,6 +200,44 @@ public class SteuerUebersichtSchritte {
             assertThat(zeile.partner()).isEqualTo("Partner A");
         });
         assertThat(im(() -> uebersicht.laden(jahr - 1))).noneMatch(z -> z.dokumentId().equals(dokument));
+    }
+
+    @Und("CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz")
+    public void tabellenexportMitUebersichtVergleichen() throws IOException {
+        byte[] csv = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/csv").then().statusCode(200)
+                .extract().asByteArray();
+        assertThat(csv).startsWith((byte) 0xEF, (byte) 0xBB, (byte) 0xBF);
+        var records = CSVFormat.DEFAULT.builder().setDelimiter(';').get()
+                .parse(new StringReader(new String(csv, StandardCharsets.UTF_8).substring(1))).getRecords();
+        assertThat(records).hasSize(ergebnis.size() + 1);
+        for (Zeile zeile : ergebnis) {
+            String datum = DateTimeFormatter.ofPattern("dd.MM.uuuu").format(zeile.datum());
+            assertThat(records).anySatisfy(record -> {
+                assertThat(record.get(0)).isEqualTo(Integer.toString(jahr));
+                assertThat(record.get(1)).isEqualTo(zeile.kategorieCode());
+                assertThat(record.get(2)).isEqualTo(zeile.kategorieName());
+                assertThat(record.get(3)).isEqualTo(datum);
+                assertThat(record.get(4)).isEqualTo(zeile.partner());
+                assertThat(record.get(5)).isEqualTo(zeile.betrag().toPlainString());
+                assertThat(record.get(6)).isEqualTo(zeile.waehrung());
+                assertThat(record.get(7)).isEqualTo("BESTAETIGT");
+                assertThat(record.get(8)).isEqualTo("/dokument/" + zeile.dokumentId());
+            });
+        }
+
+        byte[] xlsx = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + jahr + "/export/xlsx").then().statusCode(200)
+                .extract().asByteArray();
+        String arbeitsmappe = xlsxInhalt(xlsx);
+        assertThat(arbeitsmappe.split("<row r=").length - 1).isEqualTo(ergebnis.size() + 1);
+        for (Zeile zeile : ergebnis) {
+            assertThat(arbeitsmappe).contains(Integer.toString(jahr), zeile.kategorieCode(),
+                    zeile.kategorieName(), DateTimeFormatter.ofPattern("dd.MM.uuuu").format(zeile.datum()),
+                    zeile.partner(), zeile.betrag().toPlainString(), zeile.waehrung(), "BESTAETIGT",
+                    "/dokument/" + zeile.dokumentId());
+        }
+        assertThat(arbeitsmappe).doesNotContain("100.00", "200.00");
     }
 
     @Und("geänderte Belegangaben erscheinen in der Übersicht")
