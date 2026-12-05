@@ -8,8 +8,9 @@ ersten echten Läufen; für den vollständigen Restore-Ablauf gilt weiterhin die
 1. Das Lauf-Manifest des jüngsten vollständigen Sicherungslaufs auswählen und seine Prüfsummen im Register abgleichen.
 2. Alle benötigten Chiffrate aus der Zweitkopie holen und einzeln beim Probe-Gate mit ihrer SHA-256 registrieren.
 3. Die Probe erst starten, wenn das Gate alle erwarteten Artefakte angenommen hat.
-4. Vor der Prüfung des Probe-Buckets abgelaufene und ungesperrte Versionen ohne Legal Hold sowie Löschmarken
-   bereinigen; danach Datenbanken, Realm und Bucket wiederherstellen, Sperren prüfen und die Anmeldung testen.
+4. Datenbanken und Realm wiederherstellen und die Anmeldung testen; anschliessend bereinigt `restore` vor der
+   Prüfung des Probe-Buckets abgelaufene und ungesperrte Versionen ohne Legal Hold sowie Löschmarken, stellt die
+   Bucket-Kette wieder her und prüft die Sperren.
 5. Den Prüflauf ausführen; Ergebnis und Alarm enthalten nur IDs und Zähler.
 
 ## Lokal vor dem VPS-Lauf
@@ -44,6 +45,7 @@ noch laufende Sperren. Die Probe bricht ab; nach Ablauf der spätesten Sperre er
 hat kein Ablaufdatum und führt ebenfalls zum Abbruch; seine Ursache muss getrennt geklärt werden. Die App umgeht
 keine Sperren. Unvollständige Versionslisten und fehlende Berechtigungen brechen die Bereinigung ebenfalls ab.
 Die Bereinigung in der App beruht auf dem Entscheid von Fabian vom 04.12.2026.
+Die maintenance-Allowlist für Phase und Diagnosezeile ist in maintenance#31 nachgeführt.
 
 | Fehlerbild | Ort | Befehl oder Filter | Bekannte Ursache und Verweis |
 | --- | --- | --- | --- |
