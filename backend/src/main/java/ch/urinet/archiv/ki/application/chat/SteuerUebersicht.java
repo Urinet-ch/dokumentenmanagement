@@ -58,13 +58,18 @@ public class SteuerUebersicht {
                 summen.putIfAbsent(List.of(z.kategorie(), z.waehrung()), new Summe(z.kategorie(), z.waehrung(),
                         Werteformat.betrag(z.summe(), z.waehrung()), z.anzahl()));
             }
-            List<Treffer> treffer = zeilen.stream().map(z -> new Treffer(z.id().toString(),
+            List<Treffer> treffer = zeilen.stream().filter(z -> z.id() != null).map(z -> new Treffer(z.id().toString(),
                     z.titel() == null ? "" : z.titel(), "/dokument/" + z.id(), z.kategorie(), z.kategorieName(),
                     Werteformat.betrag(z.betrag(), z.waehrung()), Werteformat.datum(z.datum()), z.partner())).toList();
             int belege = zeilen.isEmpty() ? 0 : Math.toIntExact(zeilen.getFirst().belege());
+            String hinweis = zeilen.isEmpty() ? "Keine bestätigten Steuerunterlagen gefunden."
+                    : zeilen.getFirst().trefferGesamt() > SteuerChatAbfrage.MAX_TREFFER
+                    ? "Die Trefferliste ist auf " + SteuerChatAbfrage.MAX_TREFFER
+                    + " Einträge begrenzt; Summen und Anzahl umfassen alle Treffer."
+                    : null;
             return new Antwort(treffer, List.copyOf(summen.values()),
                     new FristenAbfrage.Datenstand(Werteformat.zeitpunkt(Instant.now()), belege),
-                    zeilen.isEmpty() ? "Keine bestätigten Steuerunterlagen gefunden." : null);
+                    hinweis);
         });
     }
 }

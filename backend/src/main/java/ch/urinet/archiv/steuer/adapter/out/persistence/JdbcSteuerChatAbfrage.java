@@ -10,6 +10,7 @@ import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
 import java.sql.Date;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -17,6 +18,7 @@ import java.util.UUID;
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)
 public class JdbcSteuerChatAbfrage implements SteuerChatAbfrage {
+    private static final Duration ABFRAGEZEITGRENZE = Duration.ofSeconds(30);
     private final Instance<EntityManager> datenbank;
 
     public JdbcSteuerChatAbfrage(Instance<EntityManager> datenbank) {
@@ -40,30 +42,37 @@ public class JdbcSteuerChatAbfrage implements SteuerChatAbfrage {
                     select kategorie_code, waehrung, sum(betrag_uebernommen) summe, count(*) anzahl
                     from basis group by kategorie_code, waehrung
                 ), stand as (select count(distinct id) belege,
-                                    count(*) filter (where bestaetigt is null) verborgen from basis)
-                select b.id, b.titel, b.kategorie_code, b.kategorie_name, b.betrag_uebernommen, b.waehrung,
-                       s.summe, s.anzahl, stand.belege, false, b.datum, b.partner_name
-                from basis b join summen s on s.kategorie_code = b.kategorie_code and s.waehrung = b.waehrung
+                                    count(*) treffer,
+                                    count(*) filter (where bestaetigt is null) verborgen from basis),
+                treffer as (select * from basis order by kategorie_code, waehrung, id limit :maxTreffer)
+                select b.id, b.titel, s.kategorie_code, b.kategorie_name, b.betrag_uebernommen, s.waehrung,
+                       s.summe, s.anzahl, stand.belege, stand.treffer, false, b.datum, b.partner_name
+                from summen s left join treffer b
+                  on s.kategorie_code = b.kategorie_code and s.waehrung = b.waehrung
                 cross join stand
                 where :alle or stand.verborgen = 0
                 union all
-                select null, null, null, null, null, null, null, null, null, true, null, null
+                select null, null, null, null, null, null, null, null, null, null, true, null, null
                 from stand where not :alle and stand.verborgen > 0
                 order by 3, 6, 1
                 """;
-        var abfrage = datenbank.get().createNativeQuery(sql).setParameter("jahr", jahr)
+        EntityManager em = datenbank.get();
+        em.createNativeQuery("select set_config('statement_timeout', :ms, true)")
+                .setParameter("ms", Long.toString(ABFRAGEZEITGRENZE.toMillis())).getSingleResult();
+        var abfrage = em.createNativeQuery(sql).setParameter("jahr", jahr)
+                .setParameter("maxTreffer", SteuerChatAbfrage.MAX_TREFFER)
                 .setParameter("alle", alleUnbestaetigtenSichtbar);
         if (kategorie != null) {
             abfrage.setParameter("kategorie", kategorie);
         }
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = abfrage.getResultList();
-        if (!zeilen.isEmpty() && Boolean.TRUE.equals(zeilen.getFirst()[9])) {
+        if (!zeilen.isEmpty() && Boolean.TRUE.equals(zeilen.getFirst()[10])) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         return zeilen.stream().map(z -> new Zeile((UUID) z[0], (String) z[1], (String) z[2], (String) z[3],
                 (BigDecimal) z[4], ((String) z[5]).strip(), (BigDecimal) z[6], ((Number) z[7]).longValue(),
-                ((Number) z[8]).longValue(), z[10] == null ? null
-                : z[10] instanceof LocalDate datum ? datum : ((Date) z[10]).toLocalDate(), (String) z[11])).toList();
+                ((Number) z[8]).longValue(), ((Number) z[9]).longValue(), z[11] == null ? null
+                : z[11] instanceof LocalDate datum ? datum : ((Date) z[11]).toLocalDate(), (String) z[12])).toList();
     }
 }

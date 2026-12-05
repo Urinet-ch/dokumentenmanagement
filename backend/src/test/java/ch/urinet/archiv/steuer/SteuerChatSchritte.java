@@ -34,6 +34,7 @@ import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -50,6 +51,7 @@ public class SteuerChatSchritte {
     private static final int JAHR = 2091;
     private final String kategorie = "TEST_" + UUID.randomUUID().toString().replace("-", "");
     private final UUID dokument = UUID.randomUUID();
+    private final List<UUID> dokumenteA = new ArrayList<>();
 
     @Inject MandantKontext kontext;
     @Inject Instance<EntityManager> em;
@@ -75,6 +77,7 @@ public class SteuerChatSchritte {
             markieren("80.00", SteuerMarkierungStatus.ABGELEHNT);
             return null;
         }));
+        dokumenteA.add(dokument);
         dokumentAAngelegt = true;
         im(B, () -> QuarkusTransaction.requiringNew().call(() -> {
             dokumentAnlegen();
@@ -87,7 +90,7 @@ public class SteuerChatSchritte {
     @After("@steuer-chat-fixture")
     public void testdatenEntfernen() throws SQLException {
         try {
-            if (dokumentAAngelegt) Testdokumente.loeschen(datenbank.get(), A.wert(), List.of(dokument));
+            if (dokumentAAngelegt) Testdokumente.loeschen(datenbank.get(), A.wert(), dokumenteA);
         } finally {
             if (dokumentBAngelegt) Testdokumente.loeschen(datenbank.get(), B.wert(), List.of(dokument));
         }
@@ -97,6 +100,36 @@ public class SteuerChatSchritte {
     public void werkzeugAufrufen() throws Exception {
         antwortA = laden(A, Rolle.INHABER, kategorie);
         antwortB = laden(B, Rolle.INHABER, kategorie);
+    }
+
+    @Angenommen("51 synthetische bestätigte Steuerbelege derselben Kategorie")
+    public void vieleBelegeAnlegen() throws Exception {
+        List<UUID> ids = java.util.stream.IntStream.range(0, 51).mapToObj(i -> UUID.randomUUID()).toList();
+        dokumenteA.addAll(ids);
+        dokumentAAngelegt = true;
+        im(A, () -> QuarkusTransaction.requiringNew().call(() -> {
+            for (UUID id : ids) {
+                dokumentAnlegen(id);
+                markieren(id, "1.00", SteuerMarkierungStatus.BESTAETIGT);
+            }
+            return null;
+        }));
+    }
+
+    @Wenn("der Inhaber die Steuerübersicht dieser Kategorie aufruft")
+    public void begrenzteUebersichtAufrufen() throws Exception {
+        antwortA = laden(A, Rolle.INHABER, kategorie);
+    }
+
+    @Dann("sind höchstens 50 Treffer sichtbar und die SQL-Summen vollständig")
+    public void trefferBegrenztSummenVollstaendig() {
+        assertThat(antwortA.treffer()).hasSize(50);
+        assertThat(antwortA.summen()).singleElement().satisfies(s -> {
+            assertThat(s.betrag()).isEqualTo("CHF 51.00");
+            assertThat(s.anzahl()).isEqualTo(51);
+        });
+        assertThat(antwortA.datenstand().anzahl()).isEqualTo(51);
+        assertThat(antwortA.hinweis()).contains("50", "alle Treffer");
     }
 
     @Dann("liefert das Werkzeug die SQL-Summen und Quellen nur des jeweiligen Mandanten")
@@ -145,14 +178,22 @@ public class SteuerChatSchritte {
     }
 
     private void dokumentAnlegen() {
+        dokumentAnlegen(dokument);
+    }
+
+    private void dokumentAnlegen(UUID id) {
         em.get().createNativeQuery("""
                 insert into dokument (id, quelle, erstellt_von, status, titel, datum, partner_name, bestaetigt)
                 values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', 'Synthetischer Beleg', :datum, 'Testpartner', now())
-                """).setParameter("id", dokument).setParameter("datum", LocalDate.of(JAHR, 1, 1)).executeUpdate();
+                """).setParameter("id", id).setParameter("datum", LocalDate.of(JAHR, 1, 1)).executeUpdate();
     }
 
     private void markieren(String betrag, SteuerMarkierungStatus status) {
-        SteuerMarkierung neu = SteuerMarkierung.neu(UUID.randomUUID(), dokument, JAHR,
+        markieren(dokument, betrag, status);
+    }
+
+    private void markieren(UUID id, String betrag, SteuerMarkierungStatus status) {
+        SteuerMarkierung neu = SteuerMarkierung.neu(UUID.randomUUID(), id, JAHR,
                 new SteuerKategorie(kategorie, "Synthetische Kategorie", SteuerBereich.PRIVAT, "test"),
                 new BigDecimal(betrag), "CHF", SteuerBetragQuelle.DOKUMENT, false, null, "test", Instant.now());
         markierungen.anlegen(neu);

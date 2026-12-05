@@ -14,6 +14,12 @@ Funktionalität: Steuerwerkzeug im Chat
     Und verweigert das Steuerwerkzeug Rollen ohne Steuerrecht und ohne Jahresfreigabe
     Und liefert eine injizierte Kategorie ein ausdrückliches Leer-Ergebnis
 
+  @steuer-chat-fixture @req-7.1 @req-7.2
+  Szenario: Die Trefferbegrenzung ändert vollständige SQL-Summen nicht
+    Angenommen 51 synthetische bestätigte Steuerbelege derselben Kategorie
+    Wenn der Inhaber die Steuerübersicht dieser Kategorie aufruft
+    Dann sind höchstens 50 Treffer sichtbar und die SQL-Summen vollständig
+
   @req-7.5 @req-7.3
   Szenario: Ein Steuerdurchgang bleibt aus Verlauf, Analyse und Bewertungsexport ausgeschlossen
     Wenn «inhaber-urinet» die Frage «Normale Frage» stellt
