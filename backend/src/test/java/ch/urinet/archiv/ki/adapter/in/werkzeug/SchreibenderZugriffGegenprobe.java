@@ -34,4 +34,10 @@ public class SchreibenderZugriffGegenprobe {
             konfiguration.modell();
         }
     }
+
+    public static class SteuerKonfigurationZugriff {
+        void benutzen(ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage konfiguration) {
+            konfiguration.aktiveKategorie("synthetisch");
+        }
+    }
 }

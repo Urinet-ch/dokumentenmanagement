@@ -1,9 +1,10 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { datum } from '../gemeinsam/format';
 import { map } from 'rxjs';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
@@ -32,9 +33,12 @@ interface Zeile {
 export class SteuerUebersicht implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly zerstoert = inject(DestroyRef);
+  private readonly anmeldung = inject(AnmeldungService);
   protected readonly texte = TEXTE.steuer;
   protected readonly gruppe = TEXTE.menueGruppen.bestand;
   protected readonly datum = datum;
+  protected readonly darfGemeinsamAendern = computed(() =>
+    (['A30', 'A6', 'A32', 'A2', 'A3', 'A4'] as const).every(aktion => this.anmeldung.darf(aktion)));
   protected readonly jahr = signal(Number(new Intl.DateTimeFormat('en', {
     timeZone: 'Europe/Zurich', year: 'numeric',
   }).format(new Date())));
@@ -100,9 +104,13 @@ export class SteuerUebersicht implements OnInit {
           this.zeilen.set(zeilen);
           this.laedt.set(false);
         },
-        error: () => {
+        error: (fehler: unknown) => {
           this.laedt.set(false);
-          this.fehler.set(this.texte.ladeFehler);
+          const problem: unknown = fehler instanceof HttpErrorResponse ? fehler.error : null;
+          this.fehler.set(fehler instanceof HttpErrorResponse && fehler.status === 413
+            && typeof problem === 'object' && problem !== null && 'fehlercode' in problem
+            && problem.fehlercode === 'STEUER_UEBERSICHT_ZU_GROSS'
+            ? this.texte.uebersichtZuGross : this.texte.ladeFehler);
         },
       });
   }

@@ -14,6 +14,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
+import ch.urinet.archiv.steuer.application.SteuerExport;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
@@ -245,6 +246,64 @@ class JdbcSteuerMarkierungRepositoryTest {
             return null;
         });
         assertThat(im(URINET, () -> uebersicht.laden(8531))).isEmpty();
+    }
+
+    @Test
+    void uebersichtBegrenztZeilenUndSetztStatementTimeout() {
+        int steuerjahr = im(URINET, () -> ((Number) entityManager.createNativeQuery("""
+                select g from generate_series(2477, 9999) g
+                where not exists (select 1 from steuer_markierung_version v where v.steuerjahr = g)
+                  and not exists (select 1 from m_vhf_gsk.steuer_markierung_version v where v.steuerjahr = g)
+                order by g limit 1
+                """).getSingleResult()).intValue());
+        String partner = "K908-LIMIT-" + UUID.randomUUID();
+
+        im(URINET, () -> {
+            assertThat(uebersicht.laden(steuerjahr)).isEmpty();
+            assertThat(entityManager.createNativeQuery("select current_setting('statement_timeout')")
+                    .getSingleResult()).isEqualTo("30s");
+            @SuppressWarnings("unchecked")
+            List<String> dokumente = entityManager.createNativeQuery("""
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
+                    select gen_random_uuid(), 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner
+                    from generate_series(1, :anzahl)
+                    returning id::text
+                    """).setParameter("datum", LocalDate.of(steuerjahr, 1, 1))
+                    .setParameter("jahr", steuerjahr).setParameter("partner", partner)
+                    .setParameter("anzahl", JdbcSteuerUebersicht.MAX_ZEILEN + 1).getResultList();
+            weitereDokumente.addAll(dokumente.stream().map(UUID::fromString).toList());
+            entityManager.createNativeQuery("""
+                    insert into steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
+                    select gen_random_uuid(), d.id, 'test', :zeit from dokument d where d.partner_name = :partner
+                    """).setParameter("zeit", ZEIT).setParameter("partner", partner).executeUpdate();
+            entityManager.createNativeQuery("""
+                    insert into steuer_markierung_version (markierung_id, version, steuerjahr, kategorie_code,
+                        kategorie_name, kategorie_bereich, status, status_vorher, betrag_uebernommen, waehrung,
+                        betrag_quelle, teilbetrag, begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                    select m.id, 1, :jahr, 'K908_LIMIT', 'Synthetische Grenze', 'FIRMA', 'BESTAETIGT', null,
+                        1.00, 'CHF', 'DOKUMENT', false, null, 'v1', 'test', :zeit
+                    from steuer_markierung m join dokument d on d.id = m.dokument_id
+                    where d.partner_name = :partner
+                    """).setParameter("jahr", steuerjahr).setParameter("zeit", ZEIT)
+                    .setParameter("partner", partner).executeUpdate();
+            return null;
+        });
+
+        assertThatThrownBy(() -> im(URINET, () -> uebersicht.laden(steuerjahr)))
+                .isInstanceOfSatisfying(FachFehler.class, fehler -> {
+                    assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
+                    assertThat(fehler.code().detail()).contains("5'000");
+                });
+        SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> { },
+                new SteuerkategorienAbfrageKonfiguration(null) {
+                    @Override
+                    public boolean steuerfunktionAktiv() {
+                        return true;
+                    }
+                }, uebersicht, null));
+        assertThatThrownBy(() -> im(URINET, () -> export.laden(steuerjahr, "KEINE_TREFFER")))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS));
     }
 
     @Test

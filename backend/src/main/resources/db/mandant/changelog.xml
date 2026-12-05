@@ -92,5 +92,6 @@
     <include file="changesets/176-steuerkategorien.xml" relativeToChangelogFile="true"/>
     <include file="changesets/177-steuermarkierung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/180-steuer-mappe.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/181-chat-frage-limit.xml" relativeToChangelogFile="true"/>
     <include file="changesets/182-steuer-mappe-quellen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

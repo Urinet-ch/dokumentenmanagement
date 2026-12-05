@@ -68,6 +68,15 @@ class RechtematrixSpecTest {
     }
 
     @Test
+    void steueruebersichtUndExportEntsprechenDemDesign() throws IOException {
+        String design = Files.readString(Path.of("../.kiro/specs/11-steuerunterlagen/design.md"));
+        assertThat(design)
+                .contains("| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |")
+                .contains("| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |")
+                .contains("`treuhaender` erhält A32–A35 ausschliesslich für ein freigegebenes,");
+    }
+
+    @Test
     void maschinenlesbareMatrixEntsprichtSpecsUndHttpErgebnissen() throws IOException {
         JsonNode json = JSON.readTree(MASCHINENLESBARE_MATRIX.toFile());
         assertThat(json.path("nichtAngemeldet").asText()).isEqualTo("401");

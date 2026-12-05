@@ -52,9 +52,13 @@ public class SteuerTabellenSchritte {
         try {
             Files.write(datei, xlsx);
             try (ZipFile zip = new ZipFile(datei.toFile());
-                 var blatt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
+                 var blatt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"));
+                 var stile = zip.getInputStream(zip.getEntry("xl/styles.xml"))) {
                 assertThat(new String(blatt.readAllBytes(), StandardCharsets.UTF_8))
-                        .contains("&apos;=1+1", "<v>12.34</v>").doesNotContain("<f>");
+                        .contains("<c r=\"E2\" t=\"inlineStr\" s=\"1\">",
+                                "<t xml:space=\"preserve\">=1+1</t>", "<v>12.34</v>")
+                        .doesNotContain("<f>");
+                assertThat(new String(stile.readAllBytes(), StandardCharsets.UTF_8)).contains("quotePrefix=\"1\"");
             }
         } finally {
             Files.delete(datei);
