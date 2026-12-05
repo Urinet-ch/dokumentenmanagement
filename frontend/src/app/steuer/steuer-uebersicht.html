@@ -35,6 +35,9 @@
       @if (stand.status === 'FEHLER' && stand.fehlermeldung) {
         <p>{{ stand.fehlermeldung }}</p>
       }
+      @if (mappePollingBeendet()) {
+        <p>{{ texte.mappePollingBeendet }}</p>
+      }
       <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeAktualisieren()">{{ texte.mappeAktualisieren }}</button>
       @if (stand.status === 'FERTIG') {
         <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeHerunterladen()">{{ texte.mappeDownload }}</button>

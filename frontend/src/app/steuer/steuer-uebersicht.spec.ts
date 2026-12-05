@@ -137,6 +137,65 @@ describe('Steuerübersicht', () => {
     http.verify();
   });
 
+  it('aktualisiert offene Mappen und beendet das Polling bei Endstatus und Seitenwechsel', () => {
+    const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
+    const parameter = new BehaviorSubject(convertToParamMap({ mappe: id }));
+    konfigurieren(new Set(['A32', 'A34']), 'inhaber', parameter);
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    vi.useFakeTimers();
+    try {
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'OFFEN' });
+      vi.advanceTimersByTime(4_999);
+      http.expectNone(`/api/v1/steuer-mappen/${id}`);
+      vi.advanceTimersByTime(1);
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'FERTIG' });
+      vi.advanceTimersByTime(10_000);
+      http.expectNone(`/api/v1/steuer-mappen/${id}`);
+      parameter.next(convertToParamMap({ mappe: id }));
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ id, steuerjahr: 2025, status: 'OFFEN' });
+      fixture.destroy();
+      vi.advanceTimersByTime(10_000);
+      http.expectNone(`/api/v1/steuer-mappen/${id}`);
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('begrenzt das Polling und erlaubt danach eine manuelle Aktualisierung', () => {
+    const id = '288f8fb7-43dd-45d5-a040-9a9d8b8b8506';
+    konfigurieren(new Set(['A32', 'A34']), 'inhaber', new BehaviorSubject(convertToParamMap({ mappe: id })));
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([]));
+    vi.useFakeTimers();
+    try {
+      const offen = { id, steuerjahr: 2025, status: 'OFFEN', fortschrittDokumente: 0, anzahlDokumente: 1 };
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush(offen);
+      for (let i = 0; i < 60; i++) {
+        vi.advanceTimersByTime(5_000);
+        http.expectOne(`/api/v1/steuer-mappen/${id}`).flush(offen);
+      }
+      vi.advanceTimersByTime(10_000);
+      http.expectNone(`/api/v1/steuer-mappen/${id}`);
+      fixture.detectChanges();
+      const element = fixture.nativeElement as HTMLElement;
+      expect(element.textContent).toContain(TEXTE.steuer.mappePollingBeendet);
+      [...element.querySelectorAll('button')].find(b => b.textContent?.trim() === TEXTE.steuer.mappeAktualisieren)!.click();
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush(offen);
+      vi.advanceTimersByTime(5_000);
+      http.expectOne(`/api/v1/steuer-mappen/${id}`).flush({ ...offen, status: 'FEHLER' });
+      fixture.destroy();
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('besteht die axe-Prüfung mit Auswahl und Summen', async () => {
     konfigurieren();
     const http = TestBed.inject(HttpTestingController);

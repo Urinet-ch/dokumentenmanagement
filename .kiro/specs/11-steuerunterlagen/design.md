@@ -268,7 +268,9 @@ Benachrichtigung enthält nur Export-ID und Statuslink.
 Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
 `/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt
 das Jahr aus der mandantengebundenen Mappe und prüft den Steuer-Sichtfilter; der Download verwendet
-den bestehenden jahresgebundenen Endpunkt. Der Status kann manuell aktualisiert werden.
+den bestehenden jahresgebundenen Endpunkt. Solange die Mappe offen ist, wird der Status alle fünf
+Sekunden höchstens 60-mal aktualisiert; bei Endstatus, Fehler, Seitenwechsel oder neuer Mappe
+endet das Polling. Der Status kann jederzeit manuell aktualisiert werden.
 Nicht darstellbare Zeichen im Inhaltsverzeichnis werden als Unicode-Codepunkte dargestellt,
 Steuerzeichen und Zeilen- bzw. Absatztrenner durch Leerzeichen ersetzt und Formatzeichen entfernt.
 Überlange Wörter werden innerhalb der Satzbreite umgebrochen; Originaldaten bleiben unverändert.

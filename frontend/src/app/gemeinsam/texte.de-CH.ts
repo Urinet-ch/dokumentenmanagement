@@ -42,6 +42,7 @@ export const TEXTE = {
     mappeStatus: (jahr: number, status: 'OFFEN' | 'FERTIG' | 'ABGELAUFEN' | 'FEHLER') =>
       `Steuermappe ${jahr}: ${{ OFFEN: 'In Bearbeitung', FERTIG: 'Bereit', ABGELAUFEN: 'Abgelaufen', FEHLER: 'Fehlgeschlagen' }[status]}`,
     mappeAbgelaufen: 'Der Download ist nicht mehr verfügbar. Fordern Sie bei Bedarf eine neue Mappe an.',
+    mappePollingBeendet: 'Die automatische Aktualisierung ist beendet. Aktualisieren Sie den Status bei Bedarf manuell.',
     mappeFortschritt: (fertig: number, gesamt: number) => `Dokumente verarbeitet: ${fertig} von ${gesamt}`,
     mappeAnfordernFehler: 'Die Mappe konnte nicht angefordert werden. Prüfen Sie das Steuerjahr und versuchen Sie es erneut.',
     mappeStatusFehler: 'Der Mappenstatus konnte nicht geladen werden. Prüfen Sie den Link und versuchen Sie es erneut.',
