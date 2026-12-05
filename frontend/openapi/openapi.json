@@ -803,6 +803,14 @@
           "fristAbgelaufenAkzeptiert" : {
             "type" : "boolean",
             "description" : "Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req 9.8)"
+          },
+          "steuerMarkierungen" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/SteuerAuswahl"
+            },
+            "description" : "Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version; nur mit A31 und A7",
+            "maxItems" : 100
           }
         }
       },
@@ -4349,6 +4357,20 @@
           "anzahl" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "SteuerAuswahl" : {
+        "type" : "object",
+        "required" : [ "id", "version" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
           }
         }
       },

@@ -36,6 +36,8 @@ import {
   DokumenteService,
   Kontakt,
   KontakteService,
+  SteuerMarkierung,
+  SteuerunterlagenService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
@@ -139,6 +141,7 @@ const IM_FORMULAR: Record<string, string> = {
 export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly api = inject(DokumenteService);
   private readonly kontakte = inject(KontakteService);
+  private readonly steuerApi = inject(SteuerunterlagenService);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly entwurfSpeicher = inject(EingangskorbEntwurfSpeicher);
@@ -204,9 +207,50 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
+  protected readonly darfSteuerBestaetigen = computed(
+    () => this.darfBestaetigen() && this.anmeldung.darf('A31') && this.anmeldung.darf('A32'),
+  );
+  private readonly steuerLadeAnfrage = computed(() =>
+    this.darfSteuerBestaetigen() && this.steuerVorschlaege().length > 0 ? this.id() : '',
+  );
+  protected readonly steuerMarkierungen = toSignal(
+    toObservable(this.steuerLadeAnfrage).pipe(
+      distinctUntilChanged(),
+      switchMap((id): Observable<{ status: 'ok' | 'fehler' | 'laedt'; daten: SteuerMarkierung[] }> =>
+        id
+          ? this.steuerApi.apiV1DokumenteIdSteuerMarkierungenGet(id).pipe(
+              map((daten) => ({ status: 'ok' as const, daten })),
+              catchError(() => of({ status: 'fehler' as const, daten: [] })),
+              startWith({ status: 'laedt' as const, daten: [] }),
+            )
+          : of({ status: 'ok' as const, daten: [] }),
+      ),
+    ),
+    { initialValue: { status: 'laedt' as const, daten: [] } },
+  );
+  protected readonly steuerAuswahl = linkedSignal<ReadonlySet<string>>(() => {
+    this.dokument();
+    return new Set<string>();
+  });
+  protected readonly steuerPruefbar = computed(() =>
+    this.steuerMarkierungen().daten.filter(
+      (m) => m.status === 'VORGESCHLAGEN' && m.betragQuelle === 'KI_VORSCHLAG'
+        && !!m.id && m.version !== undefined,
+    ),
+  );
   protected readonly darfAendern = computed(
     () => this.darfBestaetigen() && this.anmeldung.darf('A6'),
   );
+
+  protected steuerAuswaehlen(id: string, ereignis: Event): void {
+    const ausgewaehlt = (ereignis.target as HTMLInputElement).checked;
+    this.steuerAuswahl.update((bisher) => {
+      const neu = new Set(bisher);
+      if (ausgewaehlt) neu.add(id);
+      else neu.delete(id);
+      return neu;
+    });
+  }
   protected readonly darfVertraulichkeit = computed(() => this.anmeldung.darf('A8'));
   protected readonly darfVerwerfen = computed(
     () => (this.imKorb() || this.status() === 'FEHLER') && this.anmeldung.darf('A9'),
@@ -658,6 +702,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected bestaetigen(zusatz: Zusatz = {}): void {
+    if (this.steuerAuswahl().size !== this.steuerPruefbar()
+      .filter((m) => m.id && this.steuerAuswahl().has(m.id)).length) {
+      this.imFormular(this.texte.steuerLadenFehler, []);
+      return;
+    }
     if (this.klassifikationenStatus().status !== 'ok') {
       this.imFormular(this.texte.klassifikationenFehler, []);
       return;
@@ -733,7 +782,16 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
           this.api.apiV1DokumenteIdBestaetigenPost(
             this.id(),
             `"${this.aktuelleVersion()}"`,
-            bestaetigungAus(entwurf, this.dokument(), { ...zusatz, mitFinanz: this.mitFinanz() }),
+            {
+              ...bestaetigungAus(entwurf, this.dokument(), { ...zusatz, mitFinanz: this.mitFinanz() }),
+              ...(this.steuerAuswahl().size > 0
+                ? {
+                    steuerMarkierungen: this.steuerPruefbar()
+                      .filter((m) => m.id && this.steuerAuswahl().has(m.id))
+                      .map((m) => ({ id: m.id!, version: m.version! })),
+                  }
+                : {}),
+            },
           ),
         ),
       ),

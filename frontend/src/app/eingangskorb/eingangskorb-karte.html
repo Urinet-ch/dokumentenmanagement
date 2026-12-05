@@ -78,6 +78,27 @@
           }
         </ul>
         <p>{{ texte.steuerVorschlagNichtBestaetigt }}</p>
+        @if (darfSteuerBestaetigen()) {
+          @if (steuerMarkierungen().status === 'fehler') {
+            <p class="hinweis gefahr" role="alert">{{ texte.steuerLadenFehler }}</p>
+          }
+          @if (steuerPruefbar().length > 0) {
+            <p>{{ texte.steuerAuswahlHinweis }}</p>
+            <ul>
+              @for (markierung of steuerPruefbar(); track markierung.id) {
+                <li>
+                  <label>
+                    <input type="checkbox" [checked]="steuerAuswahl().has(markierung.id!)"
+                      (change)="steuerAuswaehlen(markierung.id!, $event)" />
+                    {{ texte.steuerAuswaehlen }}:
+                    {{ markierung.steuerjahr }} · {{ markierung.kategorieName ?? markierung.kategorieCode }} ·
+                    {{ betragAnzeige('' + markierung.betrag, markierung.waehrung ?? 'CHF') }}
+                  </label>
+                </li>
+              }
+            </ul>
+          }
+        }
       </section>
     }
 

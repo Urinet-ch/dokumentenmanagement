@@ -357,6 +357,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         },
       }),
     );
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
 
     expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('2026');
     expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('BANKZINS');
@@ -377,12 +378,38 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
         },
       }),
     );
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
     const text = element.querySelector('[data-test=steuer-vorschlaege]')?.textContent;
     expect(text).toContain(T.steuerjahrFehlt);
     expect(text).toContain(T.steuerkategorieFehlt);
     expect(text).toContain(T.steuerbetragFehlt);
     expect(text).toContain(T.bittePruefen);
     expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
+  });
+
+  it('bestätigt nur ausdrücklich ausgewählte Steuerpositionen mit ihrer Version', async () => {
+    await zeigen(dokument({
+      ...MIT_VORSCHLAG,
+      vorschlag: {
+        ...MIT_VORSCHLAG.vorschlag,
+        steuerVorschlaege: [{ steuerjahr: '2026', kategorieCode: 'TEST', betrag: 12.35, bittePruefen: true }],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([
+      { id: 'm1', version: 2, status: 'VORGESCHLAGEN', betragQuelle: 'KI_VORSCHLAG',
+        steuerjahr: 2026, kategorieCode: 'TEST', betrag: 12.35, waehrung: 'CHF' },
+      { id: 'm2', version: 1, status: 'VORGESCHLAGEN', betragQuelle: 'KI_VORSCHLAG',
+        steuerjahr: 2026, kategorieCode: 'TEST', betrag: 8, waehrung: 'CHF' },
+    ]);
+    await fixture.whenStable();
+    const auswahl = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]');
+    expect(auswahl).toHaveLength(2);
+    expect(auswahl[0].checked).toBe(false);
+    auswahl[0].click();
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    const anfrage = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(anfrage.body.steuerMarkierungen).toEqual([{ id: 'm1', version: 2 }]);
   });
 
   it('zählt die unsicheren Felder in einer Pille, nicht nur über die Farbe (Req 8.1)', async () => {

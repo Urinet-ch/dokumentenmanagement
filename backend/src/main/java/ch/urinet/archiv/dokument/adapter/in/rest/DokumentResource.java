@@ -27,13 +27,20 @@ import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
+import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
+import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.wissen.application.WissenLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -41,7 +48,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.ObjectReader;
 import io.quarkus.security.identity.SecurityIdentity;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
+import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
@@ -73,6 +82,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -106,13 +116,18 @@ public class DokumentResource {
     private final DokumentKlassifikationenPort klassifikationen;
     private final KlassifikationVerwaltung klassifikationVerwaltung;
     private final WissenLesen wissenLesen;
+    private final SteuerMarkierungen steuerMarkierungen;
+    private final ZugriffProtokoll protokoll;
+    private final HttpServerRequest anfrage;
 
     public DokumentResource(DokumentLesen lesen, DokumentDatei datei, DokumentAendern aendern,
                             DokumentBestaetigen bestaetigen, DokumentVerwerfen verwerfen,
                             DokumentWiederholen wiederholen, MandantAufloesung aufloesung,
                             Berechtigung berechtigung, SecurityIdentity identitaet, ObjectMapper json,
                             DokumentKlassifikationenPort klassifikationen,
-                            KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen) {
+                            KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen,
+                            SteuerMarkierungen steuerMarkierungen, ZugriffProtokoll protokoll,
+                            HttpServerRequest anfrage) {
         this.lesen = lesen;
         this.datei = datei;
         this.aendern = aendern;
@@ -126,6 +141,9 @@ public class DokumentResource {
         this.klassifikationen = klassifikationen;
         this.klassifikationVerwaltung = klassifikationVerwaltung;
         this.wissenLesen = wissenLesen;
+        this.steuerMarkierungen = steuerMarkierungen;
+        this.protokoll = protokoll;
+        this.anfrage = anfrage;
     }
 
     @Schema(name = "Warnung", description = "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)")
@@ -171,6 +189,9 @@ public class DokumentResource {
             @Schema(description = "Ohne PDF/A bestätigen, wenn die PDF/A-Fassung fehlt (Req 5.9)") boolean ohnePdfa,
             @Schema(description = "Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req 9.8)")
             boolean fristAbgelaufenAkzeptiert,
+            @Schema(nullable = true, maxItems = 100, description = "Ausdrücklich geprüfte KI-Steuervorschläge "
+                    + "mit aktueller Version; nur mit A31 und A7")
+            List<SteuerAuswahlDto> steuerMarkierungen,
             // nur, um das Feld zu erkennen und abzulehnen (Req 3.14); auch ein JSON-null kommt als NullNode an
             @Schema(hidden = true) JsonNode dateiname) {
 
@@ -180,6 +201,11 @@ public class DokumentResource {
                     gueltigBis, kuendigungsfrist, naechsteFrist, ohnePdfa, fristAbgelaufenAkzeptiert,
                     DokumentResource.klassifikationen(klassifikationen));
         }
+    }
+
+    @Schema(name = "SteuerAuswahl")
+    public record SteuerAuswahlDto(@Schema(required = true, format = "uuid") UUID id,
+                                  @Schema(required = true, minimum = "1") Integer version) {
     }
 
     @Schema(name = "DokumentAenderung", description = "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die "
@@ -427,6 +453,7 @@ public class DokumentResource {
     @ErfordertAktion(Aktion.A7)
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.BESTAETIGEN)
+    @Transactional
     @Operation(summary = "Dokument bestätigen und archivieren",
             description = "Nur aus EINGANGSKORB (sonst 409 STATUS_KONFLIKT). Pflichtfelder der Art fehlen → 422 "
                     + "PFLICHTFELD_FEHLT mit felder; Partner unbekannt → 422 PARTNER_UNBEKANNT; Belegnummer einer "
@@ -451,7 +478,31 @@ public class DokumentResource {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         Benutzer benutzer = benutzer(identitaet);
+        List<SteuerAuswahlDto> auswahl = angaben.steuerMarkierungen() == null
+                ? List.of() : angaben.steuerMarkierungen();
+        if (auswahl.size() > 100 || auswahl.stream().anyMatch(a -> a == null || a.id() == null
+                || a.version() == null || a.version() < 1)
+                || auswahl.stream().map(SteuerAuswahlDto::id).distinct().count() != auswahl.size()) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        if (!auswahl.isEmpty()) {
+            berechtigung.dokumentAktion(benutzer, Aktion.A31, id);
+        }
         bestaetigen.bestaetigen(benutzer, id, version, angaben.bestaetigung());
+        for (SteuerAuswahlDto eintrag : auswahl) {
+            SteuerMarkierung bisher = steuerMarkierungen.aktuell(id, eintrag.id());
+            if (bisher.version() != eintrag.version()) {
+                throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
+            }
+            if (bisher.betragQuelle() != SteuerBetragQuelle.KI_VORSCHLAG) {
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            }
+            SteuerMarkierung markierung = steuerMarkierungen.bestaetigen(id, eintrag.id(), eintrag.version(),
+                    benutzer.id());
+            protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer.id()), Optional.of(benutzer.rolle().name()),
+                    ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN, Optional.of(id),
+                    IpAdresse.aus(anfrage.getHeader("X-Real-Ip")), ProtokollDetails.steuerMarkierung(markierung.id())));
+        }
         DokumentLesen.Ansicht ansicht = lesen.ansicht(benutzer, id);
         Dokument dokument = ansicht.dokument();
         Map<String, List<String>> klassifikationswerte = klassifikationen.laden(id);

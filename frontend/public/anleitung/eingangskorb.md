@@ -9,7 +9,7 @@ Wenn Sie Recht A25 haben und ein Stapel angehalten wurde, erscheint hier ein Hin
 - Treuhänder sehen nur bestätigte Dokumente, die für sie sichtbar sind. Unbestätigte Dokumente bleiben ausgeblendet; ein leerer Eingangskorb bedeutet, dass keine für sie sichtbaren Dokumente darin liegen.
 - Jede Karte zeigt die erste Seite, den Titel, den Zustand und das Datum des Eingangs. Fehlt ein Titel, steht dort «Ohne Titel» und, falls vorhanden, der Dateiname.
 - Unsichere Angaben im Vorschlag sind mit «bitte prüfen» markiert. Dazu zählt auch eine Belegnummer aus dem Dateinamen, wenn sie im erkannten Text fehlt. Unten auf der Karte steht, wie viele unsichere Felder es gibt, oder «Vorschlag vollständig».
-- Wenn Steuervorschläge angezeigt werden, kennzeichnet die Karte fehlende oder ungültige Werte und zeigt «bitte prüfen». Sie sind nicht bestätigt; die Bestätigung des Dokuments bestätigt sie nicht automatisch.
+- Wenn Steuervorschläge angezeigt werden, kennzeichnet die Karte fehlende oder ungültige Werte und zeigt «bitte prüfen». Prüfen Sie Jahr, Kategorie und Betrag und wählen Sie die gespeicherten Steuerpositionen aus, die Sie zusammen mit dem Dokument bestätigen möchten. Ohne Auswahl bleibt jede Position unbestätigt. Bei einem Konflikt wird weder das Dokument noch eine ausgewählte Position bestätigt; laden Sie den Eingangskorb neu.
 - Hat das Archiv einen Partner erkannt, den es noch keinem Kontakt zuordnen konnte, steht der erkannte Name mit dem Zusatz «noch keinem Kontakt zugeordnet» dabei.
 - Ist die Prüfung der Scanqualität aktiv, zeigt die Karte markierte Seiten mit Vorschau und Grund. Details stehen unter «Scanqualität prüfen».
 

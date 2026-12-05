@@ -752,7 +752,11 @@ export const TEXTE = {
     steuerkategorieFehlt: 'Kategorie fehlt',
     steuerbetragFehlt: 'Betrag fehlt',
     steuerVorschlagNichtBestaetigt:
-      'Diese Angaben sind nur Vorschläge. Eine Steuermarkierung wird erst durch eine separate ausdrückliche Bestätigung bestätigt.',
+      'Diese Angaben sind nur Vorschläge und werden nicht automatisch bestätigt.',
+    steuerAuswahlHinweis:
+      'Prüfen Sie Jahr, Kategorie und Betrag. Nur ausgewählte Positionen werden zusammen mit dem Dokument bestätigt.',
+    steuerAuswaehlen: 'Diese Steuerposition bestätigen',
+    steuerLadenFehler: 'Steuerpositionen konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
     status: {
       EINGANGSKORB: 'Zu prüfen',
       FEHLER: 'Fehler bei der Verarbeitung',

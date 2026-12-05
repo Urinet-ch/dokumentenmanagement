@@ -191,6 +191,7 @@ model/stapel-seite.ts
 model/stapel-zusammenfassung.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
+model/steuer-auswahl.ts
 model/steuer-markierung-angaben.ts
 model/steuer-markierung-mehrfach-aendern.ts
 model/steuer-markierung-version.ts
