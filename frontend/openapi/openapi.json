@@ -12047,6 +12047,7 @@
             "type" : "string"
           }
         }, {
+          "description" : "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage",
           "name" : "X-Real-Ip",
           "in" : "header",
           "schema" : {
@@ -12091,6 +12092,7 @@
             "type" : "string"
           }
         }, {
+          "description" : "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage",
           "name" : "X-Real-Ip",
           "in" : "header",
           "schema" : {

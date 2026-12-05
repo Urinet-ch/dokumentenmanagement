@@ -21,6 +21,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -56,6 +57,7 @@ public class SteuerExportResource {
     @APIResponse(responseCode = "200", description = "Direkter CSV-Download")
     @APIResponse(responseCode = "403", description = "Steuerzugriff nicht erlaubt")
     public Response csv(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie,
+                        @Parameter(description = "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage")
                         @HeaderParam("X-Real-Ip") String ip) {
         return antwort(jahr, kategorie, false, ip);
     }
@@ -71,6 +73,7 @@ public class SteuerExportResource {
     @APIResponse(responseCode = "200", description = "Direkter XLSX-Download")
     @APIResponse(responseCode = "403", description = "Steuerzugriff nicht erlaubt")
     public Response xlsx(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie,
+                         @Parameter(description = "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage")
                          @HeaderParam("X-Real-Ip") String ip) {
         return antwort(jahr, kategorie, true, ip);
     }
