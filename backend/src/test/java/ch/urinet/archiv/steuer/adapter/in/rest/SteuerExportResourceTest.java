@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -68,23 +69,28 @@ class SteuerExportResourceTest {
                 given().auth().oauth2(token).get(pfad + "csv").then().statusCode(403);
                 given().auth().oauth2(token).get(pfad + "xlsx").then().statusCode(403);
             }
-            byte[] csv = given().auth().oauth2(inhaber).get(pfad + "csv").then().statusCode(200)
+            byte[] csv = given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
+                    .get(pfad + "csv").then().statusCode(200)
                     .extract().asByteArray();
             assertThat(new String(csv, StandardCharsets.UTF_8)).contains("'=Testpartner", "12.34", "Teilposition");
-            byte[] xlsx = given().auth().oauth2(inhaber).get(pfad + "xlsx").then().statusCode(200)
+            byte[] xlsx = given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
+                    .get(pfad + "xlsx").then().statusCode(200)
                     .extract().asByteArray();
             assertThat(xlsx).startsWith((byte) 'P', (byte) 'K');
             try (Connection c = datenbank.getConnection();
                  PreparedStatement s = c.prepareStatement("""
-                         select details->>'grund', dokument_id from m_urinet.zugriff_protokoll
+                         select details->>'grund', dokument_id, ip::text from m_urinet.zugriff_protokoll
                          where aktion = 'EXPORTIEREN' and details->>'grund' like ?
                          """)) {
                 s.setString(1, "steuerjahr=" + jahr + ";ergebnis=%");
                 try (var r = s.executeQuery()) {
                     int gestartet = 0;
                     int abgeschlossen = 0;
+                    List<String> auditzeilen = new ArrayList<>();
                     while (r.next()) {
+                        auditzeilen.add(r.getString(1) + " ip=" + r.getString(3));
                         assertThat(r.getObject(2)).isNotNull();
+                        assertThat(r.getString(3)).isEqualTo("192.0.2.17/32");
                         assertThat(r.getString(1)).doesNotContain("Testpartner", "12.34");
                         if (r.getString(1).endsWith("GESTARTET")) {
                             gestartet++;
@@ -92,8 +98,8 @@ class SteuerExportResourceTest {
                             abgeschlossen++;
                         }
                     }
-                    assertThat(gestartet).isEqualTo(2);
-                    assertThat(abgeschlossen).isEqualTo(2);
+                    assertThat(gestartet).as("Auditzeilen: %s", auditzeilen).isEqualTo(2);
+                    assertThat(abgeschlossen).as("Auditzeilen: %s", auditzeilen).isEqualTo(2);
                 }
             }
         } finally {

@@ -9766,6 +9766,10 @@ paths:
         in: query
         schema:
           type: string
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
       responses:
         "200":
           description: Direkter CSV-Download
@@ -9792,6 +9796,10 @@ paths:
           format: int32
       - name: kategorie
         in: query
+        schema:
+          type: string
+      - name: X-Real-Ip
+        in: header
         schema:
           type: string
       responses:

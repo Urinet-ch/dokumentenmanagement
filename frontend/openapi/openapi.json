@@ -12046,6 +12046,12 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "X-Real-Ip",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -12081,6 +12087,12 @@
         }, {
           "name" : "kategorie",
           "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "X-Real-Ip",
+          "in" : "header",
           "schema" : {
             "type" : "string"
           }
