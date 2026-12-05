@@ -75,28 +75,31 @@ public class LangChain4jKiAdapter implements KiPort {
         zaehler.zuruecksetzen();
         long start = System.nanoTime();
         String schema = null;
+        int benutzerZeichen = 0;
         try {
+            String benutzer = benutzertext(anfrage);
+            benutzerZeichen = benutzer.length();
             schema = antwortschema(anfrage);
-            ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema));
+            ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema, benutzer));
             String roh = ergebnis == null || ergebnis.aiMessage() == null ? null : ergebnis.aiMessage().text();
             TokenUsage tokenUsage = ergebnis == null ? null : ergebnis.tokenUsage();
             Verbrauch verbrauch = tokenUsage == null || tokenUsage.inputTokenCount() == null
                     || tokenUsage.outputTokenCount() == null
                     ? verbrauch(null) : verbrauch(tokenUsage, modell.modell());
             if (roh == null) {
-                diagnose(anfrage, schema, "leere Antwort", start);
+                diagnose(anfrage, schema, benutzerZeichen, "leere Antwort", start);
                 return new Schemafehler("leere Antwort", verbrauch);
             }
             roh = steuerwerteBereinigen(roh, schema);
             if (!AntwortSchema.gueltig(roh, schema)) {
-                diagnose(anfrage, schema, "Schemafehler", start);
+                diagnose(anfrage, schema, benutzerZeichen, "Schemafehler", start);
                 return new Schemafehler("Antwort ausserhalb des Schemas", verbrauch);
             }
             return new Gueltig(roh(roh), verbrauch);
         } catch (RuntimeException e) {
             Verbrauch verbrauch = verbrauch(null);
             String grund = KiFehler.grund(e);
-            diagnose(anfrage, schema, grund, start);
+            diagnose(anfrage, schema, benutzerZeichen, grund, start);
             return KiFehler.istSchemafehler(e) ? new Schemafehler(grund, verbrauch)
                     : new Ausfall(grund, verbrauch);
         } finally {
@@ -184,15 +187,9 @@ public class LangChain4jKiAdapter implements KiPort {
         }
     }
 
-    private ChatRequest aufbau(Anfrage anfrage, String schema) {
+    private ChatRequest aufbau(Anfrage anfrage, String schema, String text) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(SystemMessage.from(anfrage.systemPrompt()));
-        String text = (anfrage.beispiele().isEmpty() ? ""
-                : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
-                + benutzernachricht(anfrage);
-        if (anfrage.fehler().isPresent()) {
-            text += ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().get());
-        }
         if (anfrage.bildJpeg().isPresent()) {
             Image bild = Image.builder().base64Data(Base64.getEncoder().encodeToString(anfrage.bildJpeg().get()))
                     .mimeType("image/jpeg").build();
@@ -214,19 +211,16 @@ public class LangChain4jKiAdapter implements KiPort {
                 .build();
     }
 
-    private static String benutzernachricht(Anfrage anfrage) {
+    private static String benutzertext(Anfrage anfrage) {
         String vorlage = anfrage.bildJpeg().isPresent() ? ErfassungPrompt.BENUTZER_K1 : ErfassungPrompt.BENUTZER;
-        return vorlage.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text());
+        return (anfrage.beispiele().isEmpty() ? ""
+                : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
+                + vorlage.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text())
+                + anfrage.fehler().map(fehler -> ErfassungPrompt.NACHFRAGE.replace("{fehler}", fehler)).orElse("");
     }
 
-    private void diagnose(Anfrage anfrage, String schema, String grund, long start) {
-        String beispiele = anfrage.beispiele().isEmpty() ? ""
-                : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele());
-        String benutzer = beispiele + benutzernachricht(anfrage);
-        if (anfrage.fehler().isPresent()) {
-            benutzer += ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().get());
-        }
-        long zeichen = (long) anfrage.systemPrompt().length() + benutzer.length()
+    private void diagnose(Anfrage anfrage, String schema, int benutzerZeichen, String grund, long start) {
+        long zeichen = (long) anfrage.systemPrompt().length() + benutzerZeichen
                 + (schema == null ? 0 : schema.length());
         int bildBytes = anfrage.bildJpeg().map(bytes -> bytes.length).orElse(0);
         LOG.warnf("KI-Aufruf fehlgeschlagen: grund=%s dauer-ms=%d modell=%s eingabe-zeichen=%d bild-bytes=%d "
