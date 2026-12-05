@@ -22,6 +22,7 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Optional;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
@@ -104,6 +105,20 @@ class ProbeBucketBereinigungTest {
                 .isInstanceOfSatisfying(RestoreBucketNochGesperrt.class, e -> {
                     assertThat(e.anzahl()).isEqualTo(2);
                     assertThat(e.bis()).isEqualTo(Instant.parse("2999-01-02T00:00:00Z"));
+                });
+        server.verify(0, deleteRequestedFor(urlMatching(".*")));
+    }
+
+    @Test
+    void sicherheitsabstandHaeltBaldAuslaufendeSperreNochFest() {
+        Instant bis = Instant.now().plus(Duration.ofMinutes(4)).truncatedTo(ChronoUnit.SECONDS);
+        versionen("<IsTruncated>false</IsTruncated><Version><Key>a</Key><VersionId>v1</VersionId></Version>");
+        objektSperre("a", bis.toString(), "OFF");
+
+        assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
+                .isInstanceOfSatisfying(RestoreBucketNochGesperrt.class, e -> {
+                    assertThat(e.anzahl()).isEqualTo(1);
+                    assertThat(e.bis()).isEqualTo(bis);
                 });
         server.verify(0, deleteRequestedFor(urlMatching(".*")));
     }

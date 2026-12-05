@@ -25,6 +25,7 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
@@ -39,6 +40,7 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
     private static final String OBJEKT_TYP = "application/octet-stream";
     private static final int SEITENGROESSE = 100;
     private static final int MAX_SEITEN = 1000;
+    private static final Duration PROBE_SICHERHEITSABSTAND = Duration.ofMinutes(5);
 
     private final S3Client s3;
     private final AblageEinstellungen einstellungen;
@@ -159,6 +161,7 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
         int gesperrt = 0;
         Instant spaetesteSperre = null;
         Instant jetzt = Instant.now();
+        Instant sicherBis = jetzt.minus(PROBE_SICHERHEITSABSTAND);
         try {
             for (int seite = 0; seite < MAX_SEITEN; seite++) {
                 String keyAb = keyMarker;
@@ -175,7 +178,7 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
                     if (legalHold) {
                         throw new IllegalStateException("Probe-Bucket enthält Version mit Legal Hold");
                     }
-                    if (bis != null && !bis.isBefore(jetzt)) {
+                    if (bis != null && !bis.isBefore(sicherBis)) {
                         gesperrt++;
                         if (spaetesteSperre == null || bis.isAfter(spaetesteSperre)) {
                             spaetesteSperre = bis;
