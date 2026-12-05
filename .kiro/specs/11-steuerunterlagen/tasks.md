@@ -143,7 +143,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
-  - [offen: Erkennung des Durchgangs mit Steuerwerkzeug ohne persistierte Nachricht; siehe Spec 04, 38.1.]
+  - Erkennung ohne persistierte Nachricht: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` wird `verlauf_vollstaendig = false` dauerhaft am Gespräch gesetzt; damit bleiben auch frühere Antworten für Analysevorschläge gesperrt (Spec 04, design.md, «Umsetzung 38.1»).
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 
