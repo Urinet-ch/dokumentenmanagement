@@ -104,6 +104,7 @@ public class ChatSchritte {
     private JsonNode abgerufen;
     private boolean benutzt;
     private long antwortVorSteuer;
+    private long wissensentwuerfeVorher;
     private io.restassured.response.Response analyseAntwort;
 
     @Before
@@ -198,6 +199,11 @@ public class ChatSchritte {
         antwortVorSteuer = Long.parseLong(ereignis("fertig").daten().path("nachrichtId").asText());
     }
 
+    @Angenommen("die Zahl der Wissensentwürfe im Mandanten wird festgehalten")
+    public void wissensentwuerfeFesthalten() throws SQLException {
+        wissensentwuerfeVorher = zahl("select count(*) from m_urinet.wissens_entwurf");
+    }
+
     @Angenommen("der Inhaber bewertet die normale Antwort")
     public void normaleAntwortBewerten() {
         io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
@@ -246,6 +252,14 @@ public class ChatSchritte {
     public void steuerAnalyseAbgelehnt() {
         assertThat(analyseAntwort.statusCode()).isEqualTo(422);
         assertThat(analyseAntwort.jsonPath().getString("fehlercode")).isEqualTo("ANALYSE_NICHT_MOEGLICH");
+    }
+
+    @Dann("enthält der Analysefehler keine Steuerdaten und entsteht kein Wissensentwurf")
+    public void steuerDatenAusFehlerUndEntwurf() throws SQLException {
+        assertThat(analyseAntwort.jsonPath().getString("detail"))
+                .isEqualTo("Aus diesem Gespräch kann kein Analyse-Vorschlag entstehen.")
+                .doesNotContain("SYNTH-STEUER", "steuer_uebersicht");
+        assertThat(zahl("select count(*) from m_urinet.wissens_entwurf")).isEqualTo(wissensentwuerfeVorher);
     }
 
     @Wenn("«{word}» im Gespräch von «{word}» die Frage «{}» stellt")

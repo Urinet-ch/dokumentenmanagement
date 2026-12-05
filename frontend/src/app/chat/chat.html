@@ -120,7 +120,7 @@
               </ul>
             </div>
           }
-          @if (anmeldung.darf('A18') && n.id && n.analyseMoeglich) {
+          @if (!steuerinteraktion() && anmeldung.darf('A18') && n.id && n.analyseMoeglich) {
             @if (n.entwurfId) {
               <a [routerLink]="['/wissen/entwuerfe/meine', n.entwurfId]">{{ texte.analyseVorgeschlagen }}</a>
             } @else {
