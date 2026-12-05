@@ -20,17 +20,23 @@ function konfigurieren(rechte: ReadonlySet<Aktion> = new Set(SCHREIBRECHTE)): vo
   });
 }
 
+function antwort<T extends {
+  kategorieCode: string; kategorieName: string; waehrung: string; kategorieSumme: string; jahresSumme: string;
+}>(zeilen: T[], seite = 0, weitere = false) {
+  return { zeilen, summen: zeilen, seite, weitere };
+}
+
 describe('Steuerübersicht', () => {
   it('besteht die axe-Prüfung mit Auswahl und Summen', async () => {
     konfigurieren();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush([{
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
       markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
       kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
       kategorieSumme: '12.34', jahresSumme: '12.34',
-    }]);
+    }]));
     fixture.detectChanges();
     const ergebnis = await axe.run(fixture.nativeElement as HTMLElement, {
       runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
@@ -44,11 +50,11 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush([{
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
       markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
       kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
       kategorieSumme: '12345678901234567.89', jahresSumme: '12345678901234567.89',
-    }]);
+    }]));
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.textContent).toContain("CHF 12'345'678'901'234'567.89");
@@ -62,10 +68,10 @@ describe('Steuerübersicht', () => {
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush([{
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
       markierungId: 'm1', dokumentId: 'd1', version: 2, kategorieCode: 'TEST', kategorieName: 'Test',
       betrag: '12.34', waehrung: 'CHF', kategorieSumme: 'invalid', jahresSumme: '12.34',
-    }]);
+    }]));
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.ladeFehler);
@@ -73,23 +79,37 @@ describe('Steuerübersicht', () => {
     http.verify();
   });
 
-  it('erklärt die Überschreitung der Jahresgrenze und unterscheidet andere Fehler', () => {
+  it('zeigt vollständige Summen und wechselt die Seite ohne alte Auswahl', () => {
     konfigurieren();
     const http = TestBed.inject(HttpTestingController);
     const fixture = TestBed.createComponent(SteuerUebersicht);
     fixture.detectChanges();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
-      { fehlercode: 'STEUER_UEBERSICHT_ZU_GROSS' }, { status: 413, statusText: 'Zu gross' });
+    const erste = {
+      markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
+      kategorieCode: 'A', kategorieName: 'Kategorie A', betrag: '1.00', waehrung: 'CHF',
+      kategorieSumme: '5000.00', jahresSumme: '5001.00',
+    };
+    const zweite = { ...erste, markierungId: 'm2', dokumentId: 'd2', kategorieCode: 'B',
+      kategorieName: 'Kategorie B', kategorieSumme: '1.00' };
+    const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+    expect(laden.request.params.get('seite')).toBe('0');
+    laden.flush({ zeilen: [erste], summen: [erste, zweite], seite: 0, weitere: true });
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.uebersichtZuGross);
-    const anzeigen = [...element.querySelectorAll('button')]
-      .find(button => button.textContent?.trim() === TEXTE.steuer.anzeigen)!;
-    anzeigen.click();
-    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
-      { fehlercode: 'DATEI_ZU_GROSS' }, { status: 413, statusText: 'Zu gross' });
+    expect(element.textContent).toContain("CHF 5'001.00");
+    expect(element.textContent).toContain('Kategorie B');
+    const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    checkbox.checked = true;
+    checkbox.dispatchEvent(new Event('change'));
+    [...element.querySelectorAll('button')]
+      .find(button => button.textContent?.trim() === TEXTE.steuer.naechsteSeite)!.click();
+    const naechste = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
+    expect(naechste.request.params.get('seite')).toBe('1');
+    naechste.flush({ zeilen: [zweite], summen: [erste, zweite], seite: 1, weitere: false });
     fixture.detectChanges();
-    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.ladeFehler);
+    expect(element.textContent).toContain('Seite 2');
+    expect(element.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);
+    expect(element.textContent).toContain("CHF 5'001.00");
     http.verify();
   });
 
@@ -100,11 +120,11 @@ describe('Steuerübersicht', () => {
     fixture.detectChanges();
     const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
     const url = laden.request.url;
-    laden.flush([{
+    laden.flush(antwort([{
       markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
       kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
       kategorieSumme: '12.34', jahresSumme: '12.34',
-    }]);
+    }]));
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -145,11 +165,11 @@ describe('Steuerübersicht', () => {
     fixture.detectChanges();
     const laden = http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/'));
     const url = laden.request.url;
-    laden.flush([{
+    laden.flush(antwort([{
       markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
       kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
       kategorieSumme: '12.34', jahresSumme: '12.34',
-    }]);
+    }]));
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const checkbox = element.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -174,11 +194,11 @@ describe('Steuerübersicht', () => {
       const http = TestBed.inject(HttpTestingController);
       const fixture = TestBed.createComponent(SteuerUebersicht);
       fixture.detectChanges();
-      http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush([{
+      http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(antwort([{
         markierungId: 'm1', dokumentId: 'd1', version: 2, datum: '2026-01-03', partner: 'Partner A',
         kategorieCode: 'TEST', kategorieName: 'Test', betrag: '12.34', waehrung: 'CHF',
         kategorieSumme: '12.34', jahresSumme: '12.34',
-      }]);
+      }]));
       fixture.detectChanges();
       const element = fixture.nativeElement as HTMLElement;
       expect(element.querySelector('input[type=checkbox]')).toBeNull();
