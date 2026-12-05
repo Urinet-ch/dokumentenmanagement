@@ -18,8 +18,7 @@ public class SteuerExport {
         if (jahr < 1 || jahr > 9999 || kategorie != null && (kategorie.isBlank() || kategorie.length() > 100)) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        return uebersicht.laden(jahr).stream()
-                .filter(zeile -> kategorie == null || kategorie.equals(zeile.kategorieCode()))
+        return uebersicht.exportieren(jahr, kategorie).stream()
                 .map(zeile -> new SteuerExportZeile(jahr, zeile.kategorieCode(), zeile.kategorieName(),
                         zeile.datum(), zeile.partner(), zeile.betrag(), zeile.waehrung(), "BESTAETIGT",
                         zeile.dokumentId(), zeile.teilbetrag(), zeile.begruendung(), zeile.kategorieSumme(),

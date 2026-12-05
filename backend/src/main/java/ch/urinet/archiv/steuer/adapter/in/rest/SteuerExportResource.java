@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer.adapter.in.rest;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
@@ -12,6 +13,7 @@ import io.quarkus.security.identity.SecurityIdentity;
 import io.smallrye.common.annotation.Blocking;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -19,6 +21,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
@@ -53,8 +56,11 @@ public class SteuerExportResource {
     @Operation(summary = "Steuerunterlagen als CSV exportieren")
     @APIResponse(responseCode = "200", description = "Direkter CSV-Download")
     @APIResponse(responseCode = "403", description = "Steuerzugriff nicht erlaubt")
-    public Response csv(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie) {
-        return antwort(jahr, kategorie, false);
+    @APIResponse(responseCode = "413", description = "Gefilterter Export enthält mehr als 5'000 Zeilen")
+    public Response csv(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie,
+                        @Parameter(description = "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage")
+                        @HeaderParam("X-Real-Ip") String ip) {
+        return antwort(jahr, kategorie, false, ip);
     }
 
     @GET
@@ -67,17 +73,27 @@ public class SteuerExportResource {
     @Operation(summary = "Steuerunterlagen als XLSX exportieren")
     @APIResponse(responseCode = "200", description = "Direkter XLSX-Download")
     @APIResponse(responseCode = "403", description = "Steuerzugriff nicht erlaubt")
-    public Response xlsx(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie) {
-        return antwort(jahr, kategorie, true);
+    @APIResponse(responseCode = "413", description = "Gefilterter Export enthält mehr als 5'000 Zeilen")
+    public Response xlsx(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie,
+                         @Parameter(description = "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage")
+                         @HeaderParam("X-Real-Ip") String ip) {
+        return antwort(jahr, kategorie, true, ip);
     }
 
-    private Response antwort(int jahr, String kategorie, boolean xlsx) {
+    private Response antwort(int jahr, String kategorie, boolean xlsx, String ipHeader) {
         mandant.pruefen();
-        List<SteuerExportZeile> zeilen = export.laden(jahr, kategorie);
         UUID id = UUID.randomUUID();
         String benutzer = identitaet.getPrincipal().getName();
         Optional<String> rolle = Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name);
-        protokoll.schreiben(id, jahr, benutzer, rolle, "GESTARTET");
+        Optional<IpAdresse> ip = IpAdresse.aus(ipHeader);
+        protokoll.schreiben(id, jahr, benutzer, rolle, ip, "GESTARTET");
+        List<SteuerExportZeile> zeilen;
+        try {
+            zeilen = export.laden(jahr, kategorie);
+        } catch (RuntimeException e) {
+            fehlgeschlagen(id, jahr, benutzer, rolle, ip, e);
+            throw e;
+        }
         StreamingOutput strom = ziel -> {
             try {
                 if (xlsx) {
@@ -85,13 +101,9 @@ public class SteuerExportResource {
                 } else {
                     SteuerTabellen.csv(ziel, zeilen);
                 }
-                protokoll.schreiben(id, jahr, benutzer, rolle, "ABGESCHLOSSEN");
+                protokoll.schreiben(id, jahr, benutzer, rolle, ip, "ABGESCHLOSSEN");
             } catch (IOException | RuntimeException e) {
-                try {
-                    protokoll.schreiben(id, jahr, benutzer, rolle, "FEHLGESCHLAGEN");
-                } catch (RuntimeException protokollfehler) {
-                    e.addSuppressed(protokollfehler);
-                }
+                fehlgeschlagen(id, jahr, benutzer, rolle, ip, e);
                 throw e;
             }
         };
@@ -101,5 +113,15 @@ public class SteuerExportResource {
         return Response.ok(strom).type(typ)
                 .header("Content-Disposition", "attachment; filename=\"steuerunterlagen-" + jahr + "." + endung + "\"")
                 .header("Cache-Control", "no-store").build();
+    }
+
+    private void fehlgeschlagen(UUID id, int jahr, String benutzer, Optional<String> rolle,
+                               Optional<IpAdresse> ip, Exception fehler) {
+        try {
+            protokoll.schreiben(id, jahr, benutzer, rolle, ip, "FEHLGESCHLAGEN");
+        } catch (RuntimeException protokollfehler) {
+            protokollfehler.addSuppressed(fehler);
+            throw protokollfehler;
+        }
     }
 }

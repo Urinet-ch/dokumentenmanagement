@@ -3768,6 +3768,22 @@ components:
           type: string
         frage:
           type: string
+    SeiteDto:
+      type: object
+      properties:
+        zeilen:
+          type: array
+          items:
+            $ref: "#/components/schemas/ZeileDto"
+        summen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummeDto"
+        seite:
+          type: integer
+          format: int32
+        weitere:
+          type: boolean
     Stand:
       type: object
       properties:
@@ -4157,6 +4173,19 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Fundstelle"
           - type: "null"
+    SummeDto:
+      type: object
+      properties:
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        waehrung:
+          type: string
+        kategorieSumme:
+          type: string
+        jahresSumme:
+          type: string
     TrennblattAnfrage:
       type: object
       required:
@@ -5694,13 +5723,14 @@ paths:
         \ in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein\
         \ «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen:\
         \ {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig»\
-        \ {gespraechId, nachrichtId, tokens: {ein, aus}}; «fehler» {meldung, gespraechId}\
-        \ beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG,\
-        \ 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN\
-        \ mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr\
-        \ als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After\
-        \ höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream\
-        \ nicht."
+        \ {gespraechId, nachrichtId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug\
+        \ fehlt die nachrichtId, da der Durchgang nicht gespeichert wird. «fehler»\
+        \ {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream:\
+        \ 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gesprä\
+        ch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem\
+        \ Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon\
+        \ eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte\
+        \ Client liest den Stream nicht."
       tags:
       - Chat
       requestBody:
@@ -9690,6 +9720,13 @@ paths:
         schema:
           type: integer
           format: int32
+      - description: Seitennummer ab 0
+        name: seite
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
       - name: X-Real-Ip
         in: header
         schema:
@@ -9700,9 +9737,9 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ZeileDto"
+                $ref: "#/components/schemas/SeiteDto"
+        "400":
+          description: Steuerjahr oder Seitennummer ungültig
         "401":
           description: Anmeldung erforderlich
         "403":
@@ -9766,6 +9803,11 @@ paths:
         in: query
         schema:
           type: string
+      - description: Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
+        name: X-Real-Ip
+        in: header
+        schema:
+          type: string
       responses:
         "200":
           description: Direkter CSV-Download
@@ -9773,6 +9815,8 @@ paths:
             text/csv: {}
         "403":
           description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
         "401":
           description: Not Authorized
       security:
@@ -9794,6 +9838,11 @@ paths:
         in: query
         schema:
           type: string
+      - description: Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
+        name: X-Real-Ip
+        in: header
+        schema:
+          type: string
       responses:
         "200":
           description: Direkter XLSX-Download
@@ -9801,6 +9850,8 @@ paths:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
         "403":
           description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
         "401":
           description: Not Authorized
       security:

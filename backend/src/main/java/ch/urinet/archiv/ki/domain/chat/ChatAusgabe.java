@@ -58,6 +58,18 @@ public sealed interface ChatAusgabe {
         }
     }
 
+    record FertigOhneNachricht(UUID gespraechId, ChatEreignis.Ende tokens) implements ChatAusgabe {
+        public FertigOhneNachricht {
+            Objects.requireNonNull(gespraechId, "gespraechId");
+            Objects.requireNonNull(tokens, "tokens");
+        }
+
+        @Override
+        public String name() {
+            return "fertig";
+        }
+    }
+
     record Fehler(String meldung, UUID gespraechId) implements ChatAusgabe {
         public Fehler {
             Objects.requireNonNull(meldung, "meldung");
@@ -72,6 +84,6 @@ public sealed interface ChatAusgabe {
 
     /** Beendet diese Ausgabe den Stream? */
     default boolean letzte() {
-        return this instanceof Fertig || this instanceof Fehler;
+        return this instanceof Fertig || this instanceof FertigOhneNachricht || this instanceof Fehler;
     }
 }

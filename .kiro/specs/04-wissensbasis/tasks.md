@@ -330,9 +330,9 @@ Anlass: Ein Ingest eines 17-seitigen, tabellenreichen PDF (internes Konzeptpapie
   - _Abhängig von: 25.5_
 
 ## Welle 38 — Folgeänderungen aus Spec 11 (OD-11)
-- [ ] 38.1 Steuerinteraktionen vom Analyse-Vorschlag ausschliessen [Backend] [Frontend] [QA]
+- [x] 38.1 Steuerinteraktionen vom Analyse-Vorschlag ausschliessen [Backend] [Frontend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11)
-  - Aufrufe eines Steuerwerkzeugs in der Prüfung von `POST /wissensentwuerfe/analyse` ausschliessen und die Aktion «Als Analyse vorschlagen» für solche Gespräche ausblenden; nachweisen, dass kein Wissensentwurf daraus entsteht. [offen: Erkennung des Durchgangs ohne persistierte Nachricht.]
+  - Aufrufe eines Steuerwerkzeugs in der Prüfung von `POST /wissensentwuerfe/analyse` ausschliessen und die Aktion «Als Analyse vorschlagen» für solche Gespräche ausblenden; Nachweis in `chat-analyse.feature` (`@req-12.4`, `@req-16.6`) und `chat.spec.ts`. Ohne persistierte Nachricht gilt die dauerhafte Gesprächsmarkierung `verlauf_vollstaendig = false`; damit werden vorsorglich auch alle früheren Antworten ausgeschlossen.
   - _Anforderungen: 12.4, 16.6_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 

@@ -12,6 +12,8 @@ import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class SteuerUebersicht {
+    public static final int SEITENGROESSE = 100;
+    public static final int EXPORTGRENZE = 5_000;
     private final SteuerSichtfilter sichtfilter;
     private final SteuerkategorienAbfrage kategorien;
     private final SteuerUebersichtAbfrage abfrage;
@@ -26,7 +28,29 @@ public class SteuerUebersicht {
     }
 
     @Transactional
-    public List<SteuerUebersichtAbfrage.Zeile> laden(int jahr) {
+    public Seite seite(int jahr, int seite) {
+        if (seite < 0 || seite > (Integer.MAX_VALUE - SEITENGROESSE) / SEITENGROESSE) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        pruefen(jahr);
+        var daten = abfrage.seite(jahr, seite * SEITENGROESSE, SEITENGROESSE + 1);
+        var zeilen = daten.zeilen();
+        boolean weitere = zeilen.size() > SEITENGROESSE;
+        return new Seite(weitere ? zeilen.subList(0, SEITENGROESSE) : zeilen,
+                daten.summen(), seite, weitere);
+    }
+
+    @Transactional
+    public List<SteuerUebersichtAbfrage.Zeile> exportieren(int jahr, String kategorie) {
+        pruefen(jahr);
+        var zeilen = abfrage.laden(jahr, kategorie, 0, EXPORTGRENZE + 1);
+        if (zeilen.size() > EXPORTGRENZE) {
+            throw new FachFehler(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
+        }
+        return zeilen;
+    }
+
+    private void pruefen(int jahr) {
         if (jahr < 1 || jahr > 9999) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
@@ -34,7 +58,6 @@ public class SteuerUebersicht {
         if (!kategorien.steuerfunktionAktiv()) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
-        return abfrage.laden(jahr);
     }
 
     public boolean verfuegbar() {
@@ -55,7 +78,9 @@ public class SteuerUebersicht {
                 || neuesJahr == null && (kategorie == null || kategorie.isBlank())) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        List<SteuerUebersichtAbfrage.Zeile> sichtbar = laden(jahr);
+        pruefen(jahr);
+        List<SteuerUebersichtAbfrage.Zeile> sichtbar = abfrage.auswahl(jahr,
+                auswahl.stream().map(Auswahl::markierungId).toList());
         if (neuesJahr != null) {
             sichtfilter.pruefen(neuesJahr);
         }
@@ -75,5 +100,9 @@ public class SteuerUebersicht {
     }
 
     public record Auswahl(UUID dokumentId, UUID markierungId, int version) {
+    }
+
+    public record Seite(List<SteuerUebersichtAbfrage.Zeile> zeilen, List<SteuerUebersichtAbfrage.Summe> summen,
+                        int seite, boolean weitere) {
     }
 }

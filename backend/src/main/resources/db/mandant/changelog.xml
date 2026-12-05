@@ -91,4 +91,5 @@
     <include file="changesets/175-dokument-seite-vermerk.xml" relativeToChangelogFile="true"/>
     <include file="changesets/176-steuerkategorien.xml" relativeToChangelogFile="true"/>
     <include file="changesets/177-steuermarkierung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/181-chat-frage-limit.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

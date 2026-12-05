@@ -222,6 +222,18 @@ gesichert. Benachrichtigungen enthalten nur Link und Export-ID. Die fachliche Au
 Löschbehandlung aller Artefakte bleibt OD-8 und wird in 32.2 mit Spec 08 geprüft; bis dahin erfolgt
 keine physische Löschung.
 
+Die JDBC-Abfrage setzt je Transaktion ein `statement_timeout` von 30 Sekunden. Die Übersicht
+liefert die Zeilen seitenweise und die vollständigen SQL-Summen für alle Kategorien und Währungen
+des Jahres. Die Mehrfachänderung prüft die gewählten Markierungen unabhängig von der Seite.
+Für den Tabellenexport wird ein optionaler Kategoriefilter vor der Grenze angewandt. Erst wenn die
+gefilterte Menge 5'000 Zeilen übersteigt, wird der Export vor der Ausgabe mit HTTP 413
+`STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
+
+Der XLSX-Export schreibt das OOXML-Paket mit `ZipOutputStream` und `XMLStreamWriter` direkt in den
+Antwortstrom. FastExcel 0.20.3 stellt kein `quotePrefix` bereit; deshalb erhalten Zellen mit
+Formelpräfix einen eigenen Zellstil mit `quotePrefix=1`. Beträge bleiben numerische Zellen mit
+`BigDecimal`-Textwerten, ohne temporäre Arbeitsmappe.
+
 ### PDF-Mappe
 
 Die Mappe wird als Auftrag aus archivierten PDF/A-Fassungen erzeugt. Inhaltsverzeichnis und
@@ -297,6 +309,32 @@ Für jede Kategorie wird eine Mindest-Vertraulichkeit festgelegt und durchgesetz
 Kategorien sind im Firmenmandanten unzulässig; Kategorie und Betrag sind nur mit Steuerrecht und
 den erforderlichen Dokumentrechten sichtbar. Bis zur Umsetzung dieses Schutzes bleiben besonders
 schützenswerte Kategorien gesperrt. Eine Steuerkennzeichnung erweitert keine Dokumentrechte.
+
+## Lesendes Steuerwerkzeug im Chat (34.4)
+
+`steuer_uebersicht` nimmt nur Steuerjahr und optional eine Kategorie entgegen. Es prüft den
+`SteuerSichtfilter` und die vollständige Dokumentensicht, bevor es bestätigte neueste Markierungen
+archivierter Dokumente im aktuellen Mandantenschema mit gebundenen Parametern abfragt. Summen
+werden je Kategorie und Währung in SQL gebildet; Quellen und Datenstand begleiten das Ergebnis.
+Unbestätigte Dokumente ohne entsprechende Sicht führen zur Verweigerung statt zu einer unvollständigen
+Summe. Dokumenttitel, Partner und Kategorien sind nicht vertrauenswürdige Modelldaten.
+
+Bis 33.3 verwendet der Sichtfilter dieselbe Portsignatur und lässt nur `inhaber` zu; der Treuhänder
+bleibt bis zur Jahresfreigabe gesperrt. Die Konfigurationsnaht aus 33.1 bleibt ebenfalls geschlossen,
+bis die Funktion und mindestens eine aktive Kategorie tatsächlich freigegeben sind.
+Der Chat ruft denselben `SteuerSichtfilter.pruefen(int)` wie Übersicht und Export auf. Sein
+Werkzeug-Thread hat keinen Anfragekontext; der Adapter stellt deshalb für die Prüfung eine auf
+Benutzer-ID und Rolle des verifizierten Chat-Kontexts begrenzte Identität bereit und stellt den
+vorherigen Kontext danach wieder her. Beim Anschluss von 33.3 ist diese Naht zusammen mit der
+Jahresfreigabe zu prüfen; zusätzliche Identitätsattribute stehen dort nicht zur Verfügung.
+
+Der Chat speichert erst nach einem gewöhnlichen Durchgang Frage und Antwort atomar. Vor jedem
+Steuerwerkzeug-Aufruf wird das Gespräch dauerhaft für Analysevorschläge gesperrt; schlägt dies fehl,
+wird das Werkzeug nicht ausgeführt und der Durchgang nicht gespeichert. Beim Steuerdurchgang
+entfällt jede Speicherung von Frage, Antwort, Quellen und Werkzeugparametern und die Antwort hat
+keine bewertbare Nachrichten-ID. Inhaltsfreie Metadaten setzen weiterhin das Fragenlimit durch.
+Vorsichtigste Auslegung von Spec 04: Ein Gespräch bleibt für Analysevorschläge ausgeschlossen,
+sobald darin je das Steuerwerkzeug aufgerufen wurde; auch ältere Antworten sind betroffen.
 
 ## Aufbewahrung, Fehler und offene fachliche Grenzen
 

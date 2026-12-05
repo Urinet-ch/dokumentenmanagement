@@ -18,23 +18,34 @@ class SteuerUebersichtTest {
         AtomicBoolean abgefragt = new AtomicBoolean();
         SteuerUebersicht service = new SteuerUebersicht(jahr -> {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
-        }, kategorien(true), jahr -> {
+        }, kategorien(true), new SteuerAbfrageStub(jahr -> {
             abgefragt.set(true);
             return List.of();
-        }, null);
-        assertThatThrownBy(() -> service.laden(2026)).isInstanceOf(FachFehler.class);
+        }), null);
+        assertThatThrownBy(() -> service.seite(2026, 0)).isInstanceOf(FachFehler.class);
         assertThat(abgefragt).isFalse();
     }
 
     @Test
     void deaktivierteFunktionGibtKeineSummenFrei() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerUebersicht service = new SteuerUebersicht(jahr -> { }, kategorien(false), jahr -> {
+        SteuerUebersicht service = new SteuerUebersicht(jahr -> { }, kategorien(false), new SteuerAbfrageStub(jahr -> {
             abgefragt.set(true);
             return List.of();
-        }, null);
-        assertThatThrownBy(() -> service.laden(2026)).isInstanceOf(FachFehler.class);
+        }), null);
+        assertThatThrownBy(() -> service.seite(2026, 0)).isInstanceOf(FachFehler.class);
         assertThat(abgefragt).isFalse();
+    }
+
+    @Test
+    void ungueltigeSeitenWerdenVorDerAbfrageAbgelehnt() {
+        SteuerUebersicht service = new SteuerUebersicht(jahr -> { }, kategorien(true),
+                new SteuerAbfrageStub(jahr -> { throw new AssertionError("Abfrage darf nicht laufen"); }), null);
+        for (int seite : List.of(-1, Integer.MAX_VALUE)) {
+            assertThatThrownBy(() -> service.seite(2026, seite))
+                    .isInstanceOfSatisfying(FachFehler.class,
+                            fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
+        }
     }
 
     private static SteuerkategorienAbfrage kategorien(boolean aktiv) {
