@@ -108,7 +108,7 @@ public class StapelResource {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
             }
         });
-        return stapel.listen(filter).stream().map(ZusammenfassungDto::aus).toList();
+        return stapel.listen(filter, benutzer()).stream().map(ZusammenfassungDto::aus).toList();
     }
 
     @GET

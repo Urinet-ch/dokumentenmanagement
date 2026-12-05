@@ -20,6 +20,7 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | direkt         | 2026 | synthetischer-treuhaender   | nein     |
       | stapelseite    | 2026 | synthetischer-treuhaender   | nein     |
       | register       | 2026 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
     Wenn der Inhaber das Jahr 2025 freigibt
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
@@ -35,6 +36,7 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | direkt         | 2026 | synthetischer-treuhaender   | nein     |
       | stapelseite    | 2026 | synthetischer-treuhaender   | nein     |
       | register       | 2026 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
     Wenn das erste Dokument zusätzlich für das Jahr 2026 bestätigt markiert wird
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
@@ -42,6 +44,7 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
       | register       | 2025 | synthetischer-treuhaender   | nein     |
       | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
     Wenn der Inhaber das Jahr 2026 freigibt
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
@@ -49,6 +52,7 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | stapelseite    | 2025 | synthetischer-treuhaender   | ja       |
       | register       | 2025 | synthetischer-treuhaender   | ja       |
       | quelllaeufe    | 2025 | synthetischer-treuhaender   | ja       |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
     Wenn der Inhaber das Jahr 2025 widerruft
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
@@ -56,6 +60,7 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
       | register       | 2025 | synthetischer-treuhaender   | nein     |
       | direkt         | 2026 | synthetischer-treuhaender   | ja       |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente
     Wenn der Inhaber das Jahr 2026 widerruft
     Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
       | zugriff        | jahr | benutzer                    | sichtbar |
@@ -68,3 +73,4 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | stapelseite    | 2025 | synthetischer-treuhaender   | nein     |
       | register       | 2025 | synthetischer-treuhaender   | nein     |
       | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
+    Dann die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente

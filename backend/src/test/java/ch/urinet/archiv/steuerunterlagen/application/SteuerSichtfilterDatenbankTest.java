@@ -213,6 +213,13 @@ class SteuerSichtfilterDatenbankTest {
                                     }
                                 }
                                 case "setParameter" -> query;
+                                case "getSingleResult" -> {
+                                    try (Statement sql = verbindung.createStatement();
+                                         var zeilen = sql.executeQuery(text)) {
+                                        assertThat(zeilen.next()).isTrue();
+                                        yield zeilen.getObject(1);
+                                    }
+                                }
                                 case "getResultList" -> {
                                     try (var sql = verbindung.prepareStatement(text.replace(":jahr", "?"))) {
                                         sql.setInt(1, 2025);

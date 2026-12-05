@@ -41,6 +41,9 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     private record Cleanup(String sql, Object wert) {
     }
 
+    private record Stapelbereich(UUID dokument, int seite) {
+    }
+
     private static final String MANDANT = "urinet";
     private static final String SCHEMA = new MandantCode(MANDANT).schema();
     private static final String TREUHAENDER = Testanmeldung.sub("treuhaender-urinet");
@@ -66,6 +69,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     private int konfigurationsversion;
     private boolean freigegeben;
     private boolean freigegeben2026;
+    private boolean markiert2025Auch2026;
     private boolean vorbereitet;
     private UUID stapel;
     private String stapelSchluessel;
@@ -115,6 +119,33 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     @Wenn("das erste Dokument zusätzlich für das Jahr {int} bestätigt markiert wird")
     public void weiteresJahrMarkieren(int jahr) throws SQLException {
         markierungAnlegen(dokument2025, jahr);
+        markiert2025Auch2026 = true;
+    }
+
+    @Dann("die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente")
+    public void stapelSichtbarkeitPruefen() {
+        int erwartet = freigegeben2026 ? 1 : 0;
+        if (freigegeben && (!markiert2025Auch2026 || freigegeben2026)) {
+            erwartet++;
+        }
+        Response liste = anfrage("treuhaender-urinet", "/api/v1/stapel");
+        assertThat(liste.statusCode()).as(liste.asString()).isEqualTo(200);
+        if (erwartet == 0) {
+            assertThat(ids(liste, "id")).doesNotContain(stapel.toString());
+            assertThat(anfrage("treuhaender-urinet", "/api/v1/stapel/" + stapel).statusCode()).isEqualTo(404);
+            return;
+        }
+        assertThat(ids(liste, "id")).containsExactly(stapel.toString());
+        assertThat(liste.jsonPath().getInt("[0].dokumente")).isEqualTo(erwartet);
+        assertThat(liste.jsonPath().getInt("[0].seiten")).isEqualTo(erwartet);
+        assertThat(liste.jsonPath().getInt("[0].inhalt")).isEqualTo(erwartet);
+
+        Response protokoll = anfrage("treuhaender-urinet", "/api/v1/stapel/" + stapel);
+        assertThat(protokoll.statusCode()).as(protokoll.asString()).isEqualTo(200);
+        assertThat(protokoll.jsonPath().getList("dokumente.id", String.class)).hasSize(erwartet);
+        assertThat(protokoll.jsonPath().getList("seiten")).hasSize(erwartet);
+        assertThat(protokoll.jsonPath().getInt("stapel.dokumente")).isEqualTo(erwartet);
+        assertThat(protokoll.jsonPath().getInt("stapel.seiten")).isEqualTo(erwartet);
     }
 
     @Wenn("der Inhaber das Jahr {int} widerruft")
@@ -367,6 +398,18 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                             : nr == 3 ? dokumentOhneMarkierung : null);
                     p.setObject(4, nr == 4 ? null : 1);
                     p.executeUpdate();
+                }
+            }
+            for (Stapelbereich zuordnung : List.of(new Stapelbereich(dokument2025, 1),
+                    new Stapelbereich(dokument2026, 2), new Stapelbereich(dokumentOhneMarkierung, 3))) {
+                try (PreparedStatement p = c.prepareStatement("""
+                        update %s.dokument set stapel_id = ?, stapel_von = ?, stapel_bis = ? where id = ?
+                        """.formatted(SCHEMA))) {
+                    p.setObject(1, stapel);
+                    p.setInt(2, zuordnung.seite());
+                    p.setInt(3, zuordnung.seite());
+                    p.setObject(4, zuordnung.dokument());
+                    assertThat(p.executeUpdate()).isEqualTo(1);
                 }
             }
             quelleAnlegen(c, quelle2025, lauf2025, dokument2025, quellenCode + "-a");

@@ -27,6 +27,8 @@ import java.util.UUID;
 @Decorator
 @Priority(1)
 public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
+    private static final String ZEITGRENZE = "select set_config('statement_timeout', '30s', true)";
+
     private final SteuerSichtfilter basisfilter;
     private final SecurityIdentity identitaet;
     private final SteuerSichtpruefung sichtpruefung;
@@ -68,6 +70,7 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
         }
         sichtpruefung.berechtigungPruefen(benutzer, aktion, steuerjahr);
 
+        entityManager.get().createNativeQuery(ZEITGRENZE).getSingleResult();
         // Auch Mehrfachänderungen nach der Prüfung dürfen nicht gleichzeitig eine Sperre hochstufen.
         entityManager.get().createNativeQuery("""
                 lock table dokument, konfiguration_version, steuer_jahresfreigabe,
