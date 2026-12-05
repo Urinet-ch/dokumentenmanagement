@@ -88,7 +88,7 @@ describe('HttpDokumentService (Req 14.6)', () => {
     const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
     expect(anfrage.request.headers.get('Accept')).toBe('application/json');
     expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
-    const adresse = { url: '/datei', gueltigBis: '2026-11-08T10:05:00Z' };
+    const adresse = { url: '/datei', gueltigBis: null, proxy: true };
     anfrage.flush(new Blob([JSON.stringify(adresse)], { type: 'application/json' }), {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     });

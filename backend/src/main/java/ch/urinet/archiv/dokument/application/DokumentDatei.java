@@ -62,17 +62,6 @@ public class DokumentDatei {
         return sichtregeln.apply(benutzer);
     }
 
-    /**
-     * Öffnet für den Treuhänder die gespeicherte Version erst nach erneuter Sichtprüfung. Ein direkter Object-Storage-
-     * Link könnte nach einem Widerruf weiterverwendet werden und wird darum für diese Rolle nicht ausgestellt.
-     */
-    public DateiDownload streamen(Benutzer benutzer, MandantCode mandant, UUID id, DateiRolle rolle, int nr,
-                                  Ansicht ansicht) {
-        Dateiort ort = finden(Sichtregel.fuer(benutzer), id, rolle, nr);
-        return new DateiDownload(ablage.oeffnen(mandant, ort.ort(), ort.schluessel(), ort.versionId()),
-                ort.schluessel(), ansicht);
-    }
-
     /** Wie oben für eine beliebige Sicht, z. B. die der Webseiten-Schnittstelle (Spec 03, Aufgabe 11.2). */
     public VorsignierteUrl herunterladen(Sichtregel sicht, MandantCode mandant, UUID id, DateiRolle rolle, int nr,
                                          Ansicht ansicht) {

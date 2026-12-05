@@ -61,7 +61,7 @@ public class SteuerUebersichtResource {
 
     @GET
     @Path("/verfuegbar")
-    @RolesAllowed("inhaber")
+    @RolesAllowed({"inhaber", "treuhaender"})
     @ErfordertAktion(value = Aktion.A32, zusaetzlich = {Aktion.A2, Aktion.A3, Aktion.A4})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN)
     @Operation(summary = "Verfügbarkeit der Steuerfunktion im eigenen Mandanten")

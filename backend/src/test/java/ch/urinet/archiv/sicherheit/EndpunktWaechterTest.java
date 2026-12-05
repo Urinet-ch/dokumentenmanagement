@@ -207,7 +207,8 @@ class EndpunktWaechterTest {
                     zelle.path("http").forEach(status -> erwarteteStatus.add(status.asText()));
                     assertThat(erwarteteStatus).as(schluessel + " " + rolle.code() + " HTTP")
                             .isEqualTo(RechtematrixSpecTest.httpErgebnisse(ergebnis));
-                    if (ergebnis.zugaenglich() || dokumentbezogen) {
+                    if (ergebnis.zugaenglich() || ergebnis == Ergebnis.NUR_MIT_JAHRESFREIGABE
+                            || dokumentbezogen) {
                         erwarteteRollen.add(rolle.code());
                     }
                     if (ergebnis == Ergebnis.VERBOTEN) {
@@ -424,7 +425,7 @@ class EndpunktWaechterTest {
                         + (erklaert == null ? "keiner" : erklaert.aktion()));
             }
             Set<String> erwartet = new LinkedHashSet<>(alle || dokumentbezogen ? ALLE
-                    : Rechtematrix.zugelassen(aktion.value()).stream().map(Rolle::code).collect(Collectors.toSet()));
+                    : rollenMitJahresfreigabe(aktion.value()).stream().map(Rolle::code).collect(Collectors.toSet()));
             ErlaubtScope scope = methode.getAnnotation(ErlaubtScope.class);
             if (scope != null) {
                 boolean post = deklarationen.stream().anyMatch(m -> m.isAnnotationPresent(POST.class));
@@ -444,6 +445,15 @@ class EndpunktWaechterTest {
             }
         }
         return verstoesse;
+    }
+
+    private static Set<Rolle> rollenMitJahresfreigabe(Aktion aktion) {
+        return Arrays.stream(Rolle.values())
+                .filter(rolle -> {
+                    Ergebnis ergebnis = Rechtematrix.ergebnis(rolle, aktion);
+                    return ergebnis.zugaenglich() || ergebnis == Ergebnis.NUR_MIT_JAHRESFREIGABE;
+                })
+                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** Pfad ohne doppelte und abschliessende Schrägstriche. */

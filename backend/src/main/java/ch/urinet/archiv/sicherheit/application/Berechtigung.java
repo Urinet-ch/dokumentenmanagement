@@ -34,6 +34,8 @@ public class Berechtigung {
             EnumSet.of(Aktion.A1, Aktion.A2, Aktion.A3, Aktion.A4, Aktion.A5, Aktion.A6, Aktion.A7, Aktion.A8,
                     Aktion.A10));
 
+    private static final Set<Aktion> JAHRESAKTIONEN = Set.of(Aktion.A32, Aktion.A34);
+
     private final Sichtbarkeit sichtbarkeit;
     private final VerweigerungMelder melder;
 
@@ -42,9 +44,10 @@ public class Berechtigung {
         this.melder = melder;
     }
 
-    /** Aktion ohne Dokumentbezug (z. B. A1, A11–A14). */
+    /** Aktion ohne Dokumentbezug (z. B. A1, A11–A14). Jahresrechte prüft der Anwendungsfall mit konkretem Jahr. */
     public void aktion(Benutzer benutzer, Aktion aktion) {
-        if (!Rechtematrix.ergebnis(benutzer.rolle(), aktion).zugaenglich()) {
+        Ergebnis ergebnis = Rechtematrix.ergebnis(benutzer.rolle(), aktion);
+        if (!ergebnis.zugaenglich() && !jahrespruefungImAnwendungsfall(ergebnis, aktion)) {
             verweigern(benutzer, aktion, Optional.empty(), Verweigerung.Grund.NICHT_ERLAUBT);
         }
     }
@@ -107,9 +110,13 @@ public class Berechtigung {
         if (ergebnis == Ergebnis.NICHT_SICHTBAR || !sichtbarkeit.sichtbar(benutzer, dokumentId)) {
             verweigern(benutzer, aktion, Optional.of(dokumentId), Verweigerung.Grund.NICHT_GEFUNDEN);
         }
-        if (!ergebnis.zugaenglich()) {
+        if (!ergebnis.zugaenglich() && !jahrespruefungImAnwendungsfall(ergebnis, aktion)) {
             verweigern(benutzer, aktion, Optional.of(dokumentId), Verweigerung.Grund.NICHT_ERLAUBT);
         }
+    }
+
+    private static boolean jahrespruefungImAnwendungsfall(Ergebnis ergebnis, Aktion aktion) {
+        return ergebnis == Ergebnis.NUR_MIT_JAHRESFREIGABE && JAHRESAKTIONEN.contains(aktion);
     }
 
     /** Dokument-ID, die keine gültige ID ist: gilt wie ein unsichtbares Dokument als nicht vorhanden (404). */

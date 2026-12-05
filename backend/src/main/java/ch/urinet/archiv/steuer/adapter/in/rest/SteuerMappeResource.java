@@ -62,8 +62,8 @@ public class SteuerMappeResource {
 
     @POST
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @ErfordertAktion(Aktion.A34)
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Transactional
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "PDF-Steuermappe anfordern")
@@ -81,8 +81,8 @@ public class SteuerMappeResource {
     @GET
     @Path("/{id}")
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @ErfordertAktion(Aktion.A34)
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Operation(summary = "Status der PDF-Steuermappe abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")
@@ -96,8 +96,8 @@ public class SteuerMappeResource {
     @Path("/{id}/download")
     @Produces("application/pdf")
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @ErfordertAktion(Aktion.A34)
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Transactional
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN, manuell = true)
     @Operation(summary = "PDF-Steuermappe herunterladen")

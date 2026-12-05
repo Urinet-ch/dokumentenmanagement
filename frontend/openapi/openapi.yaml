@@ -9794,6 +9794,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
   /api/v1/steuer/jahresfreigaben:
     post:
       tags:
@@ -9865,6 +9866,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
   /api/v1/steuer/uebersicht/{jahr}:
     get:
       summary: Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung
@@ -10045,6 +10047,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
   /api/v1/steuerjahre/{jahr}/mappen/{id}:
     get:
       summary: Status der PDF-Steuermappe abfragen
@@ -10077,6 +10080,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
   /api/v1/steuerjahre/{jahr}/mappen/{id}/download:
     get:
       summary: PDF-Steuermappe herunterladen
@@ -10108,6 +10112,7 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - treuhaender
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

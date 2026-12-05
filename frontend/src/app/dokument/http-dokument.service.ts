@@ -50,16 +50,21 @@ export class HttpDokumentService extends DokumentPort {
             if (antwort.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
               return from(blob.text()).pipe(map((text): DownloadAdresse => {
                 const wert: unknown = JSON.parse(text);
+                const gueltigBis = typeof wert === 'object' && wert !== null && 'gueltigBis' in wert
+                  ? wert.gueltigBis
+                  : undefined;
                 if (typeof wert !== 'object' || wert === null || !('url' in wert) || typeof wert.url !== 'string'
-                    || !('gueltigBis' in wert) || typeof wert.gueltigBis !== 'string') {
+                    || (gueltigBis !== undefined && gueltigBis !== null && typeof gueltigBis !== 'string')
+                    || !('proxy' in wert) || typeof wert.proxy !== 'boolean') {
                   throw new Error('Download-Adresse ist ungültig');
                 }
-                return { url: wert.url, gueltigBis: wert.gueltigBis };
+                return { url: wert.url, gueltigBis, proxy: wert.proxy };
               }));
             }
             return of({
               url: URL.createObjectURL(blob),
               gueltigBis: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+              proxy: false,
             });
           }),
         );

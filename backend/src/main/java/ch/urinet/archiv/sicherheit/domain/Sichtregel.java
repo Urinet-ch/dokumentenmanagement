@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.domain;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Welche Dokumente ein Benutzer sieht, abgeleitet aus den Zeilen A2–A5 und A7 der Rechtematrix (Req 2.3, 2.21, 2.24).
