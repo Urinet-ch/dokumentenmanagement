@@ -91,6 +91,17 @@ Kategorie vorhanden ist. Er ist unabhängig von `Funktionen.finanzVerfuegbar()` 
 Markierungen referenzieren Kategoriecode und Konfigurationsversion, damit frühere Anzeigen nach
 einer Umbenennung nachvollziehbar bleiben.
 
+Für Req 1.3 bleiben Konfigurationsversionen unverändert in der Historie. Wird eine Kategorie mit
+bestehenden Markierungen aus dem aktuellen Abbild entfernt, übernimmt das Archiv ihren letzten
+historischen Stand als inaktive Kategorie; sie wird nicht stillschweigend gelöscht. Ein Code, der
+historisch als besonders schützenswert markiert war, bleibt geschützt, auch wenn er zwischenzeitlich
+entfernt und später neu angelegt wird. Bei einer erhaltenen Kategorie werden Einschränkungen auf
+Dokumentarten geleert, falls eine dieser Arten im Zielstand fehlt oder inaktiv ist; die Prüfung
+meldet dafür `DOKUMENTART_UNGUELTIG` mit einem Hinweis, die Kategorie zu prüfen und die Datei erneut
+einzuspielen. So bleibt die erhaltene Kategorie nachvollziehbar, ohne eine veraltete
+Dokumentart-Referenz zu übernehmen. Die Prüfung liest für diese Regeln nur die historischen
+Steuerkategorie-Einträge aus der Konfigurationshistorie, nicht die vollständigen Versionsabbilder.
+
 Steuerdaten verwenden die bestehende Snapshot-, Hash- und Historienmechanik. Changeset 176
 ergänzt bei bestehenden Mandanten einmalig einen nicht leeren Steuerabschnitt aus dem jeweiligen
 Mandantenseed als neue Version; ältere Abbilder bleiben unverändert. Ein leerer Steuerabschnitt
