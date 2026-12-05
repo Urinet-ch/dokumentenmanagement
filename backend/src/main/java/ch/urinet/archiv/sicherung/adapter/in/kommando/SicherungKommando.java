@@ -277,6 +277,17 @@ public class SicherungKommando {
         }
     }
 
+    void probeZieleBereinigen(List<MandantCode> mandanten) {
+        if (ablageStub) {
+            throw new IllegalStateException("Restore-Probe ist im Ablage-Stub nicht möglich.");
+        }
+        WiederherstellungsZiel ziel = wiederherstellungsZiel.get()
+                .orElseThrow(() -> new IllegalStateException("Wiederherstellungsziel ist nicht angebunden."));
+        for (MandantCode mandant : mandanten) {
+            ziel.probeBereinigen(mandant);
+        }
+    }
+
     private int wiederherstellen(Aufruf aufruf, PrintStream aus, PrintStream fehler) {
         Ergebnis ergebnis;
         if (ablageStub) {
