@@ -143,8 +143,12 @@ Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata
       await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
       await this.seite.waitForFunction((viewport) => {
         const navigation = document.querySelector('mat-sidenav');
-        return navigation && !navigation.classList.contains('mat-drawer-animating') &&
-          (viewport < 960 || navigation.classList.contains('mat-drawer-opened'));
+        const modus = viewport < 960 ? 'mat-drawer-over' : 'mat-drawer-side';
+        return (
+          navigation &&
+          navigation.classList.contains(modus) &&
+          !navigation.classList.contains('mat-drawer-animating')
+        );
       }, breite);
       for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
