@@ -60,7 +60,6 @@ const SOLL: readonly Soll[] = [
   { anker: 'importe', titel: 'Importe', eine: ['A12'], pfade: ['/importe'] },
   { anker: 'quellen', titel: 'Quellen', eine: ['A27'], pfade: ['/quellen'] },
   { anker: 'vollstaendigkeit', titel: 'Vollständigkeit', eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
-  // Spec 11, Aufgabe 34.1: bis zur Rechteintegration nur für A11
   { anker: 'steuer', titel: 'Steuerübersicht', eine: ['A32'], pfade: ['/steuer'] },
   { anker: 'jahresexport', titel: 'Jahresexport', eine: ['EXPORT'], pfade: ['/export'] },
   { anker: 'verwaltung', titel: 'Verwaltung', eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },

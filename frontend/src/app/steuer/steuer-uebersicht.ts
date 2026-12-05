@@ -127,10 +127,15 @@ export class SteuerUebersicht implements OnInit {
     const ausgewaehlt = (this.zeilen() ?? []).filter(z => this.ausgewaehlt().has(z.markierungId));
     const jahrText = this.neuesJahr().trim();
     const kategorie = this.neueKategorie().trim();
+    const begruendung = this.begruendung().trim();
     const jahr = jahrText ? Number(jahrText) : null;
-    if (!ausgewaehlt.length || ausgewaehlt.length > 100 || (!jahrText && !kategorie) || !this.begruendung().trim()
+    if (!ausgewaehlt.length || ausgewaehlt.length > 100 || (!jahrText && !kategorie)
       || (jahr !== null && (!Number.isInteger(jahr) || jahr < 1 || jahr > 9999))) {
       this.fehler.set(this.texte.auswahlFehler);
+      return;
+    }
+    if (!begruendung || Array.from(begruendung).length > 1000) {
+      this.fehler.set(this.texte.begruendungFehlt);
       return;
     }
     this.fehler.set(null);
@@ -142,7 +147,7 @@ export class SteuerUebersicht implements OnInit {
       })),
       steuerjahr: jahr,
       kategorieCode: kategorie || null,
-      begruendung: this.begruendung().trim(),
+      begruendung,
     }).pipe(takeUntilDestroyed(this.zerstoert)).subscribe({
       next: () => {
         this.laedt.set(false);

@@ -39,9 +39,9 @@
           <input id="neue-steuerkategorie" type="text" maxlength="100" [value]="neueKategorie()"
             [disabled]="laedt()" (input)="feldAendern('kategorie', $event)">
         </label>
-        <label class="feld" for="steuer-aenderungsgrund">
+        <label class="feld" for="steuer-begruendung">
           <span>{{ texte.begruendung }}</span>
-          <input id="steuer-aenderungsgrund" type="text" required [value]="begruendung()"
+          <input id="steuer-begruendung" type="text" maxlength="1000" [value]="begruendung()"
             [disabled]="laedt()" (input)="feldAendern('begruendung', $event)">
         </label>
       </div>
