@@ -189,6 +189,29 @@ class ZugangFilterScopeTest {
     }
 
     @Test
+    void steueruebersichtVerlangtAlleSteuerUndDokumentrechte() {
+        for (String name : List.of("verfuegbar", "laden", "gemeinsamAendern")) {
+            Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            List<Aktion> rechte = name.equals("gemeinsamAendern")
+                    ? List.of(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)
+                    : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
+            for (Aktion fehlend : rechte) {
+                List<Aktion> geprueft = new ArrayList<>();
+                assertThatThrownBy(() -> steuerFilter(fehlend, geprueft, UUID.randomUUID())
+                        .pruefen(ressource(methode), anfrage()))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class,
+                                v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+                assertThat(geprueft).contains(fehlend);
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).containsExactlyElementsOf(rechte);
+        }
+    }
+
+    @Test
     void steuerLesenVerlangtA32UndA2SowieDokumentsichtbarkeit() {
         UUID dokumentId = UUID.randomUUID();
         for (String name : List.of("fuerDokument", "aktuell", "historie")) {
@@ -212,11 +235,11 @@ class ZugangFilterScopeTest {
     }
 
     @Test
-    void steueruebersichtUndVerfuegbarkeitVerlangenA32UndA2() {
+    void steueruebersichtUndVerfuegbarkeitVerlangenA32UndA2BisA4() {
         for (String name : List.of("verfuegbar", "laden")) {
             Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
                     .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
-            for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2)) {
+            for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)) {
                 assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
                         .pruefen(ressource(methode), anfrage()))
                         .as("%s ohne %s", name, fehlend)
@@ -225,15 +248,15 @@ class ZugangFilterScopeTest {
             }
             List<Aktion> geprueft = new ArrayList<>();
             steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
-            assertThat(geprueft).as(name).containsExactly(Aktion.A32, Aktion.A2);
+            assertThat(geprueft).as(name).containsExactly(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
         }
     }
 
     @Test
-    void steueruebersichtMehrfachaenderungVerlangtA30UndA6() {
+    void steueruebersichtMehrfachaenderungVerlangtA30A6A32UndA2BisA4() {
         Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
                 .filter(m -> m.getName().equals("gemeinsamAendern")).findFirst().orElseThrow();
-        for (Aktion fehlend : List.of(Aktion.A30, Aktion.A6)) {
+        for (Aktion fehlend : List.of(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)) {
             assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
                     .pruefen(ressource(methode), anfrage()))
                     .as("gemeinsamAendern ohne %s", fehlend)
@@ -242,7 +265,7 @@ class ZugangFilterScopeTest {
         }
         List<Aktion> geprueft = new ArrayList<>();
         steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
-        assertThat(geprueft).containsExactly(Aktion.A30, Aktion.A6);
+        assertThat(geprueft).containsExactly(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
     }
 
     @Test

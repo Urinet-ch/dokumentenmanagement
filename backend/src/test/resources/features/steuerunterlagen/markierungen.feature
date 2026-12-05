@@ -34,6 +34,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und geänderte Belegangaben erscheinen in der Übersicht
     Und ohne vollständiges Steuerrecht werden keine Summen geliefert
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
+    Und eine Mehrfachänderung protokolliert jede Markierung einzeln
 
   @steuer-uebersicht @req-8.5
   Szenario: Inhaber darf die verfügbaren Steueraktionen ausführen

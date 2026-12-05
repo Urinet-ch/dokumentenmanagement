@@ -88,6 +88,8 @@ class SicherungWiederherstellungKommandoTest {
         assertThat(exit).isZero();
         assertThat(json.readTree(stdout.toByteArray()).path("versionen").asLong()).isEqualTo(2);
         assertThat(ziel.geschriebene).containsExactly("archiv/a@v1", "archiv/b@v2");
+        assertThat(ziel.bereinigungen).isZero();
+        assertThat(SicherungKommando.lesen(List.of("bereinigen", "--mandant", "probe"))).isEmpty();
         assertThat(stderr.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
@@ -300,6 +302,7 @@ class SicherungWiederherstellungKommandoTest {
         private final List<String> geschriebene = new ArrayList<>();
         private final String praefix;
         private final boolean nichtGeeignet;
+        private int bereinigungen;
 
         private InMemoryZiel() {
             this("urinet-archiv-p-", false);
@@ -348,6 +351,11 @@ class SicherungWiederherstellungKommandoTest {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
             return true;
+        }
+
+        @Override
+        public void probeBereinigen(MandantCode mandant) {
+            bereinigungen++;
         }
     }
 }

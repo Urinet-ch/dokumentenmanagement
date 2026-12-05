@@ -287,6 +287,11 @@ class JsonKonfigurationsdateiCodecTest {
             }
 
             @Override
+            public List<KonfigurationVersionsRepository.SteuerkategorieHistorie> steuerkategorienHistorisch() {
+                return List.of();
+            }
+
+            @Override
             public KonfigurationsVersion anlegen(int nummer, String wer, String grund, KonfigurationQuelle quelle,
                                                   ch.urinet.archiv.konfiguration.domain.Konfiguration inhalt) {
                 throw new UnsupportedOperationException();

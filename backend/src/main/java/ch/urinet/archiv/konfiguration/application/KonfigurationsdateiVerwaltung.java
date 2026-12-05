@@ -54,22 +54,6 @@ public class KonfigurationsdateiVerwaltung {
     private final VerwaltungGrenzen grenzen;
     private final SteuerMarkierungsAbfrage steuerMarkierungen;
 
-    public KonfigurationsdateiVerwaltung(KonfigurationsdateiCodec codec, KonfigurationVerwaltung konfiguration,
-                                         DokumentartRepository dokumentarten,
-                                         DokumentartPruefung dokumentartPruefung,
-                                         DokumentZaehlerPort dokumentZaehler,
-                                         KlassifikationRepository klassifikationen, RegelRepository regeln,
-                                         KiTexteRepository kiTexte,
-                                         KonfigurationsEinstellungenSpeichern einstellungenSpeichern,
-                                         RegelProtokollPort regelProtokoll,
-                                         EinstellungsAenderungsPruefung einstellungsPruefung,
-                                         VerwaltungGrenzen grenzen) {
-        this(codec, konfiguration, dokumentarten, dokumentartPruefung, dokumentZaehler, klassifikationen, regeln,
-                kiTexte, einstellungenSpeichern, regelProtokoll, einstellungsPruefung, grenzen, () -> {
-                    throw new IllegalStateException("Steuermarkierungsabfrage ist nicht konfiguriert");
-                });
-    }
-
     @Inject
     public KonfigurationsdateiVerwaltung(KonfigurationsdateiCodec codec, KonfigurationVerwaltung konfiguration,
                                          DokumentartRepository dokumentarten,
@@ -268,18 +252,21 @@ public class KonfigurationsdateiVerwaltung {
                     inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(),
                     aktuell.steuer());
         }
-        List<KonfigurationsVersion> versionen = konfiguration.versionen();
+        var steuerHistorie = konfiguration.steuerkategorienHistorisch();
         Map<String, SteuerkategorieEinstellung> historischeSteuerkategorien =
-                SteuerkategorienSchutz.historischeKategorien(versionen, aktuell.steuer());
+                SteuerkategorienSchutz.historischeKategorien(steuerHistorie, aktuell.steuer());
         Set<String> markierteKategorien = steuerMarkierungen.kategorienMitMarkierungen();
         List<Befund> befunde = new ArrayList<>();
+        Set<String> aktiveDokumentarten = inhalt.arten().stream().filter(Art::aktiv).map(Art::code)
+                .collect(java.util.stream.Collectors.toSet());
         SteuerkategorienSchutz.Erhalten steuerKategorien = SteuerkategorienSchutz.entfernteMitMarkierungenErhalten(
                 aktuell.steuer().kategorien(), inhalt.steuer().kategorien(), historischeSteuerkategorien,
-                markierteKategorien);
+                markierteKategorien, aktiveDokumentarten);
         for (String code : steuerKategorien.nichtNachvollziehbar()) {
             befunde.add(new Befund("steuer.kategorien." + code, "KATEGORIE_NICHT_NACHVOLLZIEHBAR",
                     "Eine Kategorie mit Markierungen kann nicht aus der Konfigurationshistorie rekonstruiert werden."));
         }
+        SteuerkategorienSchutz.dokumentartenBefundeHinzufuegen(befunde, steuerKategorien.dokumentartenUngueltig());
         SteuerKonfiguration steuerZiel = new SteuerKonfiguration(inhalt.steuer().mandantenart(),
                 inhalt.steuer().funktionAktiv(), steuerKategorien.kategorien());
         inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(), inhalt.klassifikationen(),
@@ -291,7 +278,7 @@ public class KonfigurationsdateiVerwaltung {
                     "Die Mandantenart kann nicht über eine Konfigurationsdatei geändert werden."));
         }
         SteuerkategorienSchutz.schutzPruefen(befunde,
-                SteuerkategorienSchutz.historischGeschuetzteCodes(versionen, aktuell.steuer()), ziel.steuer());
+                SteuerkategorienSchutz.historischGeschuetzteCodes(steuerHistorie, aktuell.steuer()), ziel.steuer());
         // Massgeblich ist die Tabelle ki_texte, nicht das gespeicherte Abbild (Req 6.6, 8.4).
         if (datei.inhalt().kiTexte().kiFreigegeben() != kiTexte.lesen().kiFreigegeben()) {
             befunde.add(new Befund("kiTexte.kiFreigegeben", "KI_FREIGABE_UNGUELTIG",

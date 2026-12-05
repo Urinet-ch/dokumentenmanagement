@@ -2,6 +2,8 @@ package ch.urinet.archiv.steuer.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -137,7 +139,7 @@ class JdbcSteuerMarkierungRepositoryTest {
             Testdokumente.loeschen(datenbank.get(), ZWEITER.wert(), List.of(dokumentId));
             Testdokumente.loeschen(datenbank.get(), URINET.wert(), weitereDokumente);
         } finally {
-            worker.shutdown();
+            if (worker != null) worker.shutdown();
         }
     }
 
@@ -222,6 +224,72 @@ class JdbcSteuerMarkierungRepositoryTest {
             return null;
         });
         assertThat(im(URINET, () -> uebersicht.laden(8531))).isEmpty();
+    }
+
+    @Test
+    void mehrfachaenderungBeiEntfernterKategorieIstAtomar() {
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID erstesDokument = a.compareTo(b) < 0 ? a : b;
+        UUID zweitesDokument = a.compareTo(b) < 0 ? b : a;
+        weitereDokumente.addAll(List.of(erstesDokument, zweitesDokument));
+        UUID ersteId = UUID.randomUUID();
+        UUID zweiteId = UUID.randomUUID();
+        SteuerKategorie privat = new SteuerKategorie("MULTI_PRIVAT", "Privat", SteuerBereich.PRIVAT, "v1");
+        SteuerKategorie firma = new SteuerKategorie("MULTI_FIRMA", "Firma", SteuerBereich.FIRMA, "v1");
+        SteuerKategorie entfernt = new SteuerKategorie("MULTI_ENTFERNT", "Entfernt", SteuerBereich.PRIVAT, "v1");
+        SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
+            @Override
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+
+            @Override
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                if (code.equals(firma.code())) return Optional.of(firma);
+                return code.equals(privat.code()) ? Optional.of(privat) : Optional.empty();
+            }
+        };
+        SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
+        SteuerUebersicht gemeinsam = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht, service);
+        im(URINET, () -> {
+            for (UUID id : List.of(erstesDokument, zweitesDokument)) {
+                entityManager.createNativeQuery("""
+                        insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr)
+                        values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, 2026)
+                        """).setParameter("id", id).setParameter("datum", LocalDate.of(2026, 12, 31))
+                        .executeUpdate();
+            }
+            for (var eintrag : List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
+                    new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2))) {
+                SteuerMarkierung markierung = SteuerMarkierung.neu(eintrag.markierungId(), eintrag.dokumentId(),
+                        2026, eintrag.dokumentId().equals(erstesDokument) ? privat : entfernt,
+                        new BigDecimal("1.00"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                        "Synthetische Erfassung", "inhaber", ZEIT);
+                repository.anlegen(markierung);
+                repository.versionAnhaengen(markierung.statusSetzen(
+                        SteuerMarkierungStatus.BESTAETIGT, "inhaber", ZEIT.plusSeconds(1)), 1);
+            }
+            return null;
+        });
+        var auswahl = List.of(new SteuerUebersicht.Auswahl(erstesDokument, ersteId, 2),
+                new SteuerUebersicht.Auswahl(zweitesDokument, zweiteId, 2));
+        assertThatThrownBy(() -> im(URINET, () -> {
+            gemeinsam.gemeinsamAendern(2026, auswahl, 2025, null, "Korrektur", "inhaber");
+            return null;
+        })).isInstanceOfSatisfying(FachFehler.class,
+                fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.KONFIGURATION_UNGUELTIG));
+        assertThat(im(URINET, () -> repository.historie(ersteId))).hasSize(2);
+        assertThat(im(URINET, () -> repository.historie(zweiteId))).hasSize(2);
+
+        im(URINET, () -> {
+            gemeinsam.gemeinsamAendern(2026, auswahl, null, firma.code(), "Korrektur", "inhaber");
+            return null;
+        });
+        assertThat(im(URINET, () -> repository.aktuelle(ersteId, false))).get()
+                .extracting(SteuerMarkierung::status).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        assertThat(im(URINET, () -> repository.aktuelle(zweiteId, false))).get()
+                .extracting(SteuerMarkierung::status).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
     }
 
     @Test

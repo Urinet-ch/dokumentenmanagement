@@ -72,7 +72,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
     nachvollziehbar; besonders schützenswerte Codes bleiben anhand der Konfigurationshistorie
     geschützt, auch wenn sie entfernt und ohne Schutz neu angelegt werden. Mit Cucumber und JUnit
     für Req 1.3 abgedeckt.
-  - _Anforderungen: 3.1–3.11, 10.1–10.3, 11.1–11.3_
+  - _Anforderungen: 1.3, 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
 - [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]

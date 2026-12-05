@@ -482,6 +482,33 @@ public class SteuerUebersichtSchritte {
         assertThat(im(PRIVAT, () -> markierungen.historie(privateMarkierung))).hasSize(2);
     }
 
+    @Und("eine Mehrfachänderung protokolliert jede Markierung einzeln")
+    public void mehrfachaenderungProtokollieren() {
+        String token = Testanmeldung.token("inhaber-urinet");
+        var auswahl = ergebnis.stream().map(zeile -> Map.of(
+                "dokumentId", dokument, "markierungId", zeile.markierungId(), "etag", "\"2\"")).toList();
+        String pfad = "/api/v1/steuer/uebersicht/" + jahr + "/mehrfach";
+        given().auth().oauth2(token).contentType(ContentType.JSON)
+                .body(Map.of("markierungen", auswahl, "steuerjahr", jahr))
+                .patch(pfad).then().statusCode(422);
+        for (Zeile zeile : ergebnis) {
+            assertThat(im(() -> markierungen.historie(zeile.markierungId()))).hasSize(2);
+        }
+        given().auth().oauth2(token).contentType(ContentType.JSON)
+                .body(Map.of("markierungen", auswahl, "steuerjahr", jahr, "begruendung", "Korrektur"))
+                .patch(pfad).then().statusCode(204);
+        for (Zeile zeile : ergebnis) {
+            assertThat(im(() -> markierungen.historie(zeile.markierungId()))).hasSize(3);
+            Number protokolle = im(() -> (Number) em.get().createNativeQuery("""
+                    select count(*) from zugriff_protokoll
+                    where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_AENDERN'
+                      and details ->> 'steuerMarkierungId' = :markierung
+                    """).setParameter("dokument", dokument)
+                    .setParameter("markierung", zeile.markierungId().toString()).getSingleResult());
+            assertThat(protokolle.intValue()).isEqualTo(1);
+        }
+    }
+
     private <T> T im(Supplier<T> arbeit) {
         return im(MANDANT, arbeit);
     }
