@@ -44,7 +44,7 @@ Given('die Einstellungen liefern synthetische Daten', async function () {
 
 Then('sind die Einstellungen ohne Überlauf und axe-Befund sichtbar', async function () {
   await this.seite.getByRole('heading', { name: 'Chat-Aufbewahrung' }).waitFor();
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const ergebnis = await this.seite.evaluate(async () => ({
     ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),

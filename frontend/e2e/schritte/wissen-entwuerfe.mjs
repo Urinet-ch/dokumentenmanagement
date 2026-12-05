@@ -92,7 +92,7 @@ Then('die Entwurfsansicht hat keinen horizontalen Überlauf und keinen axe-Befun
   } else {
     assert.ok(neu.x >= alt.x + alt.width, 'Diff steht am Desktop nicht nebeneinander');
   }
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const breite = await this.seite.evaluate(() => ({
     inhalt: document.documentElement.scrollWidth, fenster: document.documentElement.clientWidth,
   }));

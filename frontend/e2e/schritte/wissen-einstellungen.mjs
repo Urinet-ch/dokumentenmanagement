@@ -28,7 +28,7 @@ Given('die Wissenseinstellungen liefern synthetische Daten', async function () {
 Then('sind die Wissenseinstellungen ohne Überlauf und axe-Befund sichtbar', async function () {
   await this.seite.getByRole('heading', { name: 'Wissensbasis: Einstellungen und Export' }).waitFor();
   await this.seite.getByLabel('Monatliches Tokenbudget').waitFor();
-  await this.seite.addScriptTag({ content: axe.source });
+  await this.seite.evaluate(axe.source);
   const ergebnis = await this.seite.evaluate(async () => ({
     ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),

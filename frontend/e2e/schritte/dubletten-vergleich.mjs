@@ -88,7 +88,7 @@ Then('zeigt die Dokumentansicht die verknüpfte Fassung und den Anhang', async f
 });
 
 async function pruefen(welt, name, selektor) {
-  await welt.seite.addScriptTag({ content: axe.source });
+  await welt.seite.evaluate(axe.source);
   const bildordner = process.env.DUBLETTEN_BILDER;
   if (bildordner) await mkdir(bildordner, { recursive: true });
   for (const breite of [375, 1280]) {
