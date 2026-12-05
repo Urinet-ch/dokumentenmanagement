@@ -12,6 +12,8 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugAuswahl;
 import ch.urinet.archiv.ki.application.chat.WerkzeugFehler;
 import ch.urinet.archiv.ki.application.chat.Werkzeuglauf;
 import ch.urinet.archiv.ki.application.chat.WissenWerkzeuge;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -262,6 +264,11 @@ public class ArchivWerkzeuge {
             LOG.debugf("Werkzeug %s: %s", werkzeug, e.getMessage());
             return fehler(e);
         } catch (Exception e) {
+            if (e instanceof FachFehler fachFehler && fachFehler.code() == Fehlercode.NICHT_ERLAUBT) {
+                WerkzeugFehler verweigert = new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
+                LOG.debugf("Werkzeug %s: %s", werkzeug, verweigert.getMessage());
+                return fehler(verweigert);
+            }
             // auch ein Commit, der am Zugriffsprotokoll scheitert (Req 10.8): kein Inhalt, nur der Fehler
             LOG.errorf("Werkzeug %s gescheitert: %s", werkzeug, e.getClass().getName());
             return fehler(new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR));
