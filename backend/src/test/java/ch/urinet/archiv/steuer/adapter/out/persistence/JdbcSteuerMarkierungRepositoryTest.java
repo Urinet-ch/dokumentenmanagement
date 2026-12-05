@@ -162,6 +162,19 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @Test
+    void bereinigungEntferntMarkierungenUndHistorieInBeidenMandanten() throws SQLException {
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            assertThat(im(code, () -> repository.aktuelle(markierungId, false))).isPresent();
+            assertThat(im(code, () -> repository.historie(markierungId))).hasSize(1);
+
+            Testdokumente.loeschen(datenbank.get(), code.wert(), List.of(dokumentId));
+
+            assertThat(im(code, () -> repository.aktuelle(markierungId, false))).isEmpty();
+            assertThat(im(code, () -> repository.historie(markierungId))).isEmpty();
+        }
+    }
+
+    @Test
     void uebersichtSummiertNurAktuelleBestaetigteTeilbetraegeArchivierterDokumenteImMandanten() {
         im(URINET, () -> {
             SteuerMarkierung erste = SteuerMarkierung.neu(UUID.randomUUID(), dokumentId, 8531,
