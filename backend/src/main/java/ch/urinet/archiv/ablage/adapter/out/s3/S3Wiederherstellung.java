@@ -5,7 +5,7 @@ import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
 import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.sicherung.application.ProbeBucketNochGesperrt;
+import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
@@ -189,7 +189,7 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
             }
             if (!antwort.isTruncated()) {
                 if (gesperrt > 0) {
-                    throw new ProbeBucketNochGesperrt(gesperrt, spaetesteSperre);
+                    throw new RestoreBucketNochGesperrt(gesperrt, spaetesteSperre);
                 }
                 return;
             }

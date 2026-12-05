@@ -10,7 +10,7 @@ import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
-import ch.urinet.archiv.sicherung.application.ProbeBucketNochGesperrt;
+import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
@@ -379,11 +379,11 @@ class RestoreProbeKommandoTest {
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
             void probeZieleBereinigen(List<MandantCode> mandanten) {
-                throw new ProbeBucketNochGesperrt(2, Instant.parse("2026-12-05T21:00:00Z"));
+                throw new RestoreBucketNochGesperrt(2, Instant.parse("2026-12-05T21:00:00Z"));
             }
         };
         assertThat(bucketFehler(temp, sicherung))
-                .contains("Phase «Probe-Bucket bereinigen», Fehlerklasse «ProbeBucketNochGesperrt»",
+                .contains("Phase «Probe-Bucket bereinigen», Fehlerklasse «RestoreBucketNochGesperrt»",
                         "Restore-Probe Bereinigung: 2 Versionen gesperrt bis 2026-12-05T21:00:00Z");
     }
 

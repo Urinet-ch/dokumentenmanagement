@@ -4,11 +4,11 @@ import java.time.Instant;
 import java.util.Objects;
 
 /** Verbleibende Versionen mit noch laufender Aufbewahrungsfrist. */
-public class ProbeBucketNochGesperrt extends IllegalStateException {
+public class RestoreBucketNochGesperrt extends IllegalStateException {
     private final int anzahl;
     private final Instant bis;
 
-    public ProbeBucketNochGesperrt(int anzahl, Instant bis) {
+    public RestoreBucketNochGesperrt(int anzahl, Instant bis) {
         super("Probe-Bucket enthält noch gesperrte Versionen");
         if (anzahl <= 0) {
             throw new IllegalArgumentException("Anzahl muss positiv sein");

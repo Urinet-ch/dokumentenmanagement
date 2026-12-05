@@ -4,7 +4,7 @@ import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
 import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.sicherung.application.ProbeBucketNochGesperrt;
+import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import org.junit.jupiter.api.AfterEach;
@@ -100,7 +100,7 @@ class ProbeBucketBereinigungTest {
         objektSperre("b", "2999-01-02T00:00:00Z", "OFF");
 
         assertThatThrownBy(() -> ziel("P", Stufenregel.PRAEFIX_STUFE_P).probeBereinigen(MANDANT))
-                .isInstanceOfSatisfying(ProbeBucketNochGesperrt.class, e -> {
+                .isInstanceOfSatisfying(RestoreBucketNochGesperrt.class, e -> {
                     assertThat(e.anzahl()).isEqualTo(2);
                     assertThat(e.bis()).isEqualTo(Instant.parse("2999-01-02T00:00:00Z"));
                 });

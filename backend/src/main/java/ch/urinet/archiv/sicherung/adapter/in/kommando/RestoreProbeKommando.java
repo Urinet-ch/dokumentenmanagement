@@ -5,7 +5,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
-import ch.urinet.archiv.sicherung.application.ProbeBucketNochGesperrt;
+import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -154,7 +154,7 @@ public class RestoreProbeKommando {
             } else {
                 fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Fehlerklasse «%s».%n",
                         phase, e.getClass().getSimpleName());
-                if (e instanceof ProbeBucketNochGesperrt gesperrt) {
+                if (e instanceof RestoreBucketNochGesperrt gesperrt) {
                     fehler.printf("Restore-Probe Bereinigung: %d Versionen gesperrt bis %s%n",
                             gesperrt.anzahl(), gesperrt.bis());
                 }
