@@ -35,6 +35,7 @@ import { HilfeLeisteAnsicht } from './hilfe/hilfe-leiste';
 import { HilfeLeiste } from './hilfe/hilfe-leiste.service';
 import { Abmeldung } from './konto/abmeldung';
 import { hilfeKontext } from './hilfe/hilfe-kontext';
+import { SteuerFunktion } from './steuer/steuer-funktion';
 
 export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN', {
   providedIn: 'root',
@@ -72,6 +73,7 @@ export class App {
   private readonly seiteNeuLaden = inject(SEITE_NEU_LADEN);
   private readonly hilfeKatalog = inject(HILFE_EINTRAEGE);
   private readonly funktionen = inject(MandantFunktionen);
+  private readonly steuer = inject(SteuerFunktion);
 
   protected readonly mobil = toSignal(
     inject(BreakpointObserver)
@@ -79,7 +81,8 @@ export class App {
       .pipe(map((zustand) => zustand.matches)),
     { initialValue: true },
   );
-  protected readonly menue = computed(() => MENUE.filter((punkt) => this.anmeldung.darf(punkt.aktion)));
+  protected readonly menue = computed(() => MENUE.filter((punkt) =>
+    this.anmeldung.darf(punkt.aktion) && (punkt.pfad !== '/steuer' || this.steuer.verfuegbar())));
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((ereignis) => ereignis instanceof NavigationEnd),

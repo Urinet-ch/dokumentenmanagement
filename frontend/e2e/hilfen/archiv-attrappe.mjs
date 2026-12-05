@@ -70,6 +70,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     wissenAus: new Set(),
     funktionenStatus: 200,
     funktionenAbfragen: 0,
+    steuerAktiv: false,
   };
   welt.archiv = archiv;
   const origin = new URL(basisUrl).origin;
@@ -78,6 +79,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     (url.pathname === '/api/v1/eingangskorb' ||
     url.pathname === '/api/v1/stapel' ||
       url.pathname === '/api/v1/dubletten' ||
+      url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
       url.pathname === '/api/v1/mandant/funktionen' ||
       url.pathname === '/api/v1/wissensentwuerfe' ||
       url.pathname === '/api/v1/dokumentarten' ||
@@ -95,6 +97,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     const url = new URL(anfrage.url());
     if (!(await anfrage.headerValue('authorization'))?.startsWith('Bearer ')) {
       return json(route, 401, { fehlercode: 'NICHT_ANGEMELDET' });
+    }
+    if (url.pathname === '/api/v1/steuer/uebersicht/verfuegbar') {
+      return json(route, 200, { aktiv: archiv.steuerAktiv });
     }
     if (url.pathname === '/api/v1/mandant/funktionen') {
       archiv.funktionenAbfragen++;
@@ -116,6 +121,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     }
     if (url.pathname === '/api/v1/dubletten') {
       return json(route, 200, []);
+    }
+    if (url.pathname === '/api/v1/steuer/uebersicht/verfuegbar') {
+      return json(route, 200, { aktiv: false });
     }
     if (url.pathname === '/api/v1/wissensentwuerfe') {
       return json(route, 200, []);

@@ -244,6 +244,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/vollstaendigkeit'],
   },
   {
+    anker: 'steuer',
+    titel: TEXTE.hilfe.abschnitte['steuer'],
+    datei: '/anleitung/steuer.md',
+    bedingung: { eine: ['A32'] },
+    pfade: ['/steuer'],
+  },
+  {
     anker: 'jahresexport',
     titel: TEXTE.hilfe.abschnitte['jahresexport'],
     datei: '/anleitung/jahresexport.md',
