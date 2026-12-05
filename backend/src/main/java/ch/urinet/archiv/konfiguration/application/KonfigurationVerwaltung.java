@@ -92,6 +92,11 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
         return repository.alle();
     }
 
+    public List<KonfigurationVersionsRepository.SteuerkategorieHistorie> steuerkategorienHistorisch() {
+        basisSicherstellen();
+        return repository.steuerkategorienHistorisch();
+    }
+
     public KonfigurationsVersion version(int nummer) {
         basisSicherstellen();
         return repository.version(nummer).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));

@@ -454,7 +454,7 @@ class FehlerInjektionTest {
         KonfigurationsdateiVerwaltung original = ClientProxy.unwrap(konfigurationsdatei);
         AtomicInteger getroffen = new AtomicInteger();
         QuarkusMock.installMockForType(new KonfigurationsdateiVerwaltung(
-                null, null, null, null, null, null, null, null, null, null, null, null) {
+                null, null, null, null, null, null, null, null, null, null, null, null, Set::of) {
             private IllegalStateException ausfall() {
                 getroffen.incrementAndGet();
                 return fehler(ausfall);
