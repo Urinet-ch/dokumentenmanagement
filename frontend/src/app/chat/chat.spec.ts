@@ -525,6 +525,34 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
   });
 
+  it('behält die Analysesperre bei fehlgeschlagenem Gesprächswechsel und setzt sie bei Erfolg zurück', async () => {
+    const geeignet: GespeicherteNachricht = {
+      id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true,
+    };
+    port.verlauf.set('g1', [geeignet]);
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[0].click();
+    await fixture.whenStable();
+    expect(knopf(t.analyseVorschlagen)).not.toBeUndefined();
+
+    await senden('Steuerfrage');
+    await ereignis({ typ: 'werkzeug', name: 'steuer_uebersicht' });
+    await ereignis({ typ: 'fertig', gespraechId: 'g1' });
+    port.fragen_.at(-1)!.strom.complete();
+    await fixture.whenStable();
+    expect(knopf(t.analyseVorschlagen)).toBeUndefined();
+
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
+    await fixture.whenStable();
+    expect(element.querySelector('.gespraech > [role=alert]')!.textContent).toBe(t.fehler['NICHT_GEFUNDEN']);
+    expect(knopf(t.analyseVorschlagen)).toBeUndefined();
+    expect(antworten()).toContain('Geeignet');
+
+    port.verlauf.set('g2', [geeignet]);
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[1].click();
+    await fixture.whenStable();
+    expect(knopf(t.analyseVorschlagen)).not.toBeUndefined();
+  });
+
   it('meldet ein Gespräch, das es nicht mehr gibt', async () => {
     (element.querySelectorAll('[data-test=gespraech]')[1] as HTMLButtonElement).click();
     await fixture.whenStable();

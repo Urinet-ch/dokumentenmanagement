@@ -266,13 +266,13 @@ export class Chat {
     }
     this.laden?.unsubscribe();
     this.fehler.set(null);
-    this.steuerinteraktion.set(false);
     this.laedt.set(true);
     this.mobilSchliessen();
     this.laden = this.port.gespraech(kopf.id).subscribe({
       next: (liste) => {
         this.gespraechId.set(kopf.id);
         this.modus.set(kopf.modus);
+        this.steuerinteraktion.set(false);
         this.neuBeginnen.set(false);
         this.nachrichten.set(
           liste.map((n) => ({

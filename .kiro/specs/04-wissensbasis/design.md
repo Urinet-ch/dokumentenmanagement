@@ -399,7 +399,7 @@ flowchart LR
   - Zulässig nur, wenn `chat_nachricht.werkzeuge` des Gesprächs bis zu dieser Nachricht ausschliesslich
     `dokumente_suchen`, `dokument_zeigen`, `wissen_index` und `wissen_seite_zeigen` enthalten; sonst 422
     `ANALYSE_NICHT_MOEGLICH`.
-    Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Ein Durchgang mit Steuerwerkzeug ist immer unzulässig; auch eine teilweise oder indirekte Übernahme seiner Antwort, Quellen oder Parameter in einen Wissensentwurf ist ausgeschlossen. Die Chat-Oberfläche bietet dafür keine Vorschlagsaktion an. [offen: Wie die API den Durchgang erkennt, wenn seine Nachricht nicht persistiert wird (Spec 02, Requirement 5.4).]
+    Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Ein Durchgang mit Steuerwerkzeug ist immer unzulässig; auch eine teilweise oder indirekte Übernahme seiner Antwort, Quellen oder Parameter in einen Wissensentwurf ist ausgeschlossen. Die Chat-Oberfläche bietet dafür keine Vorschlagsaktion an. Zur Erkennung ohne persistierte Nachricht siehe «Umsetzung 38.1».
   - Inhalt = Antworttext; Quelleneinträge aus den Dokument- und Seitenquellen der Nachricht, Dokumentquellen ohne
     Seite (Befund `SEITE_FEHLT`), Fussnoten fehlen (Befund `AUSSAGE_OHNE_BELEG`). Annehmbar erst nach Bearbeitung
     durch A17.
@@ -947,7 +947,8 @@ den Status eigener Vorschläge. Der Vorschlag selbst löst keinen KI-Aufruf aus.
 Beim ersten Start oder Ergebnis von `steuer_uebersicht` wird das Gespräch dauerhaft als unvollständig markiert, bevor
 der Steuerdurchgang fortgesetzt wird. Weil die Steuerantwort nicht gespeichert wird, gilt diese Markierung auch für
 frühere Nachrichten: Die Analyseprüfung lehnt sie mit `422 ANALYSE_NICHT_MOEGLICH` ab, und der laufende Chat blendet
-die Vorschlagsaktion unmittelbar aus. Beim Wiederöffnen liefern die gespeicherten Eignungsflags keine Vorschlagsaktion.
+die Vorschlagsaktion unmittelbar aus. Kommt wegen der Rundengrenze nur ein Werkzeugergebnis, meldet der Server nach
+der Markierung ebenfalls ein Werkzeugereignis. Beim Wiederöffnen liefern die gespeicherten Eignungsflags keine Vorschlagsaktion.
 Vorsorglich wird bei einem solchen Durchgang das ganze Gespräch ausgeschlossen; ein Steuerrücklauf ohne persistierte
 Antwort lässt sich sonst nicht verlässlich einer Nachrichten-ID zuordnen.
 

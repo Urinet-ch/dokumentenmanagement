@@ -377,17 +377,6 @@ werden vor deren Ergebnis festgelegt.
 - Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
   Benutzeraktionen entschieden und umgesetzt werden.
 
-## Umsetzung Aufgabe 34.1
-
-- Die Übersicht bildet die Summen je Kategorie und Währung sowie je Jahr und Währung in SQL.
-  Sie gibt Dezimalbeträge als Zeichenketten aus; unterschiedliche Währungen werden nicht addiert.
-- Der Katalog und Funktionsschalter stammen aus 33.1. Bis zur Integration von 33.3 lässt der
-  gemeinsame Sichtfilter von Übersicht und Export nur `inhaber` zu. REST prüft für die Übersicht
-  A32 und A2–A4, für die Mehrfachänderung zusätzlich A30 und A6; Jahresfreigabe und vollständige
-  Sichtprüfung sind in 33.3 durchgängig anzuschliessen.
-- Der Hilfe-Katalog ergänzt den Abschnitt `steuer` nach `vollstaendigkeit`, mit Pfad `/steuer`
-  und Bedingung A32; die Anleitung beschreibt die tatsächlich angebotenen Aktionen.
-
 ## Verweise
 
 - Auftrag Fabian, 03.12.2026; Entscheide OD-1 bis OD-12, 04.12.2026.

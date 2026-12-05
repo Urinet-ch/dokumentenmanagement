@@ -5,8 +5,10 @@ import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.konfiguration.application.Funktionen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.domain.Ergebnis;
+import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
-import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -90,8 +92,7 @@ public class WerkzeugAuswahl {
         if (vollstaendigkeitErlaubt(kontext.sicht())) {
             namen.add(VOLLSTAENDIGKEIT);
         }
-        if ((kontext.rolle() == Rolle.INHABER || kontext.rolle() == Rolle.TREUHAENDER)
-                && vollstaendigkeitErlaubt(kontext.sicht()) && steuer(kontext.mandant())) {
+        if (steuerUebersichtErlaubt(kontext) && steuer(kontext.mandant())) {
             namen.add(STEUER_UEBERSICHT);
         }
         if (wissen) {
@@ -112,6 +113,12 @@ public class WerkzeugAuswahl {
      */
     public static boolean vollstaendigkeitErlaubt(Sichtregel sicht) {
         return sicht.normal() && sicht.intern() && sicht.personal() == Sichtregel.Personal.ALLE;
+    }
+
+    private static boolean steuerUebersichtErlaubt(WerkzeugKontext kontext) {
+        return Rechtematrix.ergebnis(kontext.rolle(), Aktion.A32) == Ergebnis.ERLAUBT
+                && Rechtematrix.ergebnis(kontext.rolle(), Aktion.A35) == Ergebnis.ERLAUBT
+                && vollstaendigkeitErlaubt(kontext.sicht());
     }
 
     /** Fail closed: Scheitert die Frage, gibt es die Wissenswerkzeuge nicht (Spec 04, Requirement 22.7). */

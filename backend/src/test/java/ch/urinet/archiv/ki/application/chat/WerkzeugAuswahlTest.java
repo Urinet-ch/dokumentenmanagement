@@ -30,8 +30,11 @@ class WerkzeugAuswahlTest {
         WerkzeugAuswahl inaktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> false);
         for (Rolle rolle : Rolle.values()) {
             WerkzeugKontext kontext = WerkzeugKontext.fuer(URINET, new Benutzer("b", rolle), null);
+            boolean rechte = Rechtematrix.ergebnis(rolle, Aktion.A32) == Ergebnis.ERLAUBT
+                    && Rechtematrix.ergebnis(rolle, Aktion.A35) == Ergebnis.ERLAUBT
+                    && WerkzeugAuswahl.vollstaendigkeitErlaubt(kontext.sicht());
             assertThat(aktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT))
-                    .as(rolle.name()).isEqualTo(rolle == Rolle.INHABER || rolle == Rolle.TREUHAENDER);
+                    .as(rolle.name()).isEqualTo(rechte);
             assertThat(inaktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isFalse();
         }
     }
