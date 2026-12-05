@@ -18,6 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import java.text.BreakIterator;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -155,7 +156,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
     private record Seitenbereich(int von, int bis) {
     }
 
-    private static final class PageWriter {
+    static final class PageWriter {
         private final PDDocument dokument;
         private final PDFont schrift;
         private final int steuerjahr;
@@ -203,7 +204,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
             inhalt.close();
         }
 
-        private static List<String> umbrechen(String text, PDFont schrift, float groesse, float breite)
+        static List<String> umbrechen(String text, PDFont schrift, float groesse, float breite)
                 throws IOException {
             StringBuilder darstellbar = new StringBuilder();
             for (int codepunkt : text.codePoints().toArray()) {
@@ -235,10 +236,9 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                         result.add(zeile.toString());
                     }
                     zeile.setLength(0);
-                    for (int codepunkt : wort.codePoints().toArray()) {
-                        String zeichen = new String(Character.toChars(codepunkt));
+                    for (String zeichen : grapheme(wort)) {
                         if (schrift.getStringWidth(zeichen) * groesse / 1000 > breite) {
-                            throw new IOException("PDF-Zeichen breiter als Satzbreite");
+                            throw new IOException("PDF-Zeichengruppe breiter als Satzbreite");
                         }
                         if (!zeile.isEmpty()
                                 && schrift.getStringWidth(zeile + zeichen) * groesse / 1000 > breite) {
@@ -253,6 +253,17 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                 result.add(zeile.toString());
             }
             return result.isEmpty() ? List.of("") : result;
+        }
+
+        static List<String> grapheme(String wort) {
+            BreakIterator iterator = BreakIterator.getCharacterInstance(Locale.ROOT);
+            iterator.setText(wort);
+            List<String> result = new ArrayList<>();
+            for (int anfang = iterator.first(), ende = iterator.next(); ende != BreakIterator.DONE;
+                 anfang = ende, ende = iterator.next()) {
+                result.add(wort.substring(anfang, ende));
+            }
+            return result;
         }
     }
 }

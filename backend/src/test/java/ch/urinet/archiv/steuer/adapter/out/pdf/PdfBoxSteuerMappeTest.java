@@ -2,6 +2,8 @@ package ch.urinet.archiv.steuer.adapter.out.pdf;
 
 import ch.urinet.archiv.steuer.application.SteuerMappeInhalt;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,19 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PdfBoxSteuerMappeTest {
+    @Test
+    void umbruchTrenntKeinKombinierendesZeichenVomGrundzeichen() throws Exception {
+        try (PDDocument dokument = new PDDocument();
+             var font = PDDocument.class.getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
+            assertThat(font).isNotNull();
+            var schrift = PDType0Font.load(dokument, font, true);
+            float breite = schrift.getStringWidth("Wa") * 10 / 1000;
+            assertThat(PdfBoxSteuerMappe.PageWriter.grapheme("WWa\u0301")).containsExactly("W", "W", "a\u0301");
+            assertThat(PdfBoxSteuerMappe.PageWriter.umbrechen("WWa\u0301", schrift, 10, breite))
+                    .containsExactly("W", "Wa\u0301");
+        }
+    }
+
     @Test
     void langeWoerterBleibenInnerhalbDesSeitenrands(@TempDir Path arbeit) throws Exception {
         UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
