@@ -133,9 +133,9 @@ class SteuerMarkierungenTest {
 
         daten.kategorien.put("F_A", FIRMA);
         daten.dokument = new SteuerDokumente.Stand(DOKUMENT, "ARCHIVIERT", LocalDate.of(2025, 12, 31), 2026);
-        SteuerMarkierung firma = daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2026), "inhaber");
+        SteuerMarkierung firma = daten.service.anlegen(DOKUMENT, daten.manuell("F_A", 2025), "inhaber");
 
-        assertThat(firma.steuerjahr()).isEqualTo(2026);
+        assertThat(firma.steuerjahr()).isEqualTo(2025);
         assertThat(firma.kategorie().bereich()).isEqualTo(SteuerBereich.FIRMA);
     }
 

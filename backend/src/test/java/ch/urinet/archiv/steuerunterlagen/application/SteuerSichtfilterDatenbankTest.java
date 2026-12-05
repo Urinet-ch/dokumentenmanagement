@@ -5,14 +5,16 @@ import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
+import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterPlatzhalter;
 import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
 import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.arc.Arc;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.security.identity.SecurityIdentity;
 import io.quarkus.test.junit.QuarkusTest;
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.decorator.Decorator;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
@@ -49,18 +51,11 @@ class SteuerSichtfilterDatenbankTest {
     AgroalDataSource datenbank;
 
     @Test
-    void cdiWaehltDenEchtenAdapter() {
+    void cdiVerwendetDenKanonischenSichtfilter() {
         assertThat(Arc.container().beanManager().getBeans(SteuerSichtfilter.class))
-                .anyMatch(bean -> bean.getBeanClass().equals(Platzhalter.class));
-        assertThat(eingesteckterFilter).isInstanceOf(SteuerSichtfilterJahresfreigabe.class);
-    }
-
-    @ApplicationScoped
-    public static class Platzhalter implements SteuerSichtfilter {
-        @Override
-        public void pruefen(int steuerjahr) {
-            throw new IllegalStateException("Der Platzhalter darf nicht gewählt werden");
-        }
+                .anyMatch(bean -> bean.getBeanClass().equals(SteuerSichtfilterPlatzhalter.class));
+        assertThat(SteuerSichtfilterJahresfreigabe.class.isAnnotationPresent(Decorator.class)).isTrue();
+        assertThat(eingesteckterFilter).isNotNull();
     }
 
     @Test
@@ -92,11 +87,11 @@ class SteuerSichtfilterDatenbankTest {
                         (:id, 2, 2025, 'ABGELEHNT', 'SYNTHETISCH')
                     """).setParameter("id", markierung).executeUpdate();
             var filter = filter();
-            assertThatCode(() -> filter.pruefen(2025)).doesNotThrowAnyException();
+            assertThatCode(() -> filter.pruefen(SteuerAktion.A32, 2025)).doesNotThrowAnyException();
             em.createNativeQuery("""
                     insert into steuer_markierung_version values (:id, 3, 2025, 'BESTAETIGT', 'SYNTHETISCH')
                     """).setParameter("id", markierung).executeUpdate();
-            assertThatThrownBy(() -> filter.pruefen(2025)).isInstanceOf(FachFehler.class);
+            assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
         });
     }
 
@@ -135,7 +130,7 @@ class SteuerSichtfilterDatenbankTest {
             try (Statement sql = verbindung.createStatement()) {
                 sql.execute("set local search_path to " + schema);
                 sql.execute("set local lock_timeout = '8s'");
-                filter(jdbcEntityManager(verbindung)).pruefen(2025);
+                filter(jdbcEntityManager(verbindung)).pruefen(SteuerAktion.A32, 2025);
                 geprueft.countDown();
                 geprueft.await(2, TimeUnit.SECONDS);
                 sql.execute("insert into steuer_markierung_version values ('" + UUID.randomUUID()
@@ -225,6 +220,6 @@ class SteuerSichtfilterDatenbankTest {
                     case "getPrincipal" -> (Principal) () -> "synthetisch";
                     default -> throw new UnsupportedOperationException(methode.getName());
                 });
-        return new SteuerSichtfilterJahresfreigabe(identitaet, sichtpruefung, em);
+        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung, em);
     }
 }

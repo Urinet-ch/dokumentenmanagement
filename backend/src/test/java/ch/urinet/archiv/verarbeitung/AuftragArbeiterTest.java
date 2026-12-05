@@ -242,6 +242,21 @@ class AuftragArbeiterTest {
     }
 
     @Test
+    void reichtKiAusfallGrundInAuftragUndLogWeiter() throws Exception {
+        TestHandler.KI_AUSFALL.set(true);
+        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        AuftragArbeiter worker = arbeiter(schlange, 1);
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            starten(worker, 1);
+            warten();
+
+            assertThat(hilfe.zeile(id).fehler()).contains("HTTP-Status 429");
+            assertThat(log.volltext()).contains("HTTP-Status 429").doesNotContain("Beleg");
+        }
+    }
+
+    @Test
     void fehlerBeimSpeichernGibtDenPlatzNichtFrei() throws Exception {
         StoerbareSchlange stoerbar = new StoerbareSchlange(schlange);
         stoerbar.fehlversuchScheitert = true;

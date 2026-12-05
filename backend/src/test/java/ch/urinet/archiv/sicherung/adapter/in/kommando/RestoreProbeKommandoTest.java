@@ -4,11 +4,13 @@ import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.adapter.out.s3.BypassVerbot;
 import ch.urinet.archiv.ablage.adapter.out.s3.S3Wiederherstellung;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
+import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
+import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
@@ -40,6 +42,7 @@ import java.time.Clock;
 import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -60,6 +63,12 @@ class RestoreProbeKommandoTest {
     void stelltAlleArtefakteWiederHerUndFuehrtSperrpruefungVorPrueflaufAus(@TempDir Path temp) throws Exception {
         List<String> schritte = new ArrayList<>();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+                assertThat(mandanten).containsExactly(new MandantCode("probe"));
+                schritte.add("bucket-bereinigen");
+            }
+
             @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
                 assertThat(mandanten).containsExactly(new MandantCode("probe"));
@@ -115,7 +124,7 @@ class RestoreProbeKommandoTest {
         int exit = kommando.ausfuehren(List.of(), stream(ausgabe), stream(fehler));
 
         assertThat(exit).isZero();
-        assertThat(schritte).containsExactly("bucket-leer", "restore", "sperren", "prueflauf");
+        assertThat(schritte).containsExactly("bucket-bereinigen", "bucket-leer", "restore", "sperren", "prueflauf");
         assertThat(ausgabe.toString(StandardCharsets.UTF_8))
                 .contains("\"laufId\"", "\"zaehler\"", "\"abweichungen\":0");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
@@ -125,6 +134,11 @@ class RestoreProbeKommandoTest {
     void unvollstaendigeArtefaktsammlungBrichtVorDemBucketzugriffAb(@TempDir Path temp) throws Exception {
         int[] bucketZugriffe = {0};
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+                bucketZugriffe[0]++;
+            }
+
             @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
                 bucketZugriffe[0]++;
@@ -193,6 +207,10 @@ class RestoreProbeKommandoTest {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+            }
+
+            @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
                 var fehler = new IllegalStateException("synthetische Geheiminformation");
                 fehler.setStackTrace(new StackTraceElement[]{
@@ -224,6 +242,9 @@ class RestoreProbeKommandoTest {
         WiederherstellungsZiel ziel = (WiederherstellungsZiel) Proxy.newProxyInstance(
                 WiederherstellungsZiel.class.getClassLoader(), new Class<?>[]{WiederherstellungsZiel.class},
                 (proxy, methode, args) -> {
+                    if (methode.getName().equals("probeBereinigen")) {
+                        return null;
+                    }
                     if (methode.getName().equals("leer")) {
                         throw new WiederherstellungsZielKeinZugriff(ursache);
                     }
@@ -248,16 +269,20 @@ class RestoreProbeKommandoTest {
                 .httpClientBuilder(UrlConnectionHttpClient.builder())
                 .overrideConfiguration(o -> o.addExecutionInterceptor(new BypassVerbot())
                         .retryStrategy(r -> r.maxAttempts(1))).build()) {
-            server.stubFor(head(urlPathEqualTo("/archiv-test-probe")).willReturn(aResponse().withStatus(403)));
-            var einstellungen = new AblageEinstellungen("archiv-test-", Optional.empty(), Sperrmodus.GOVERNANCE,
+            String bucketPfad = "/" + new MandantCode("probe").bucket(Stufenregel.PRAEFIX_STUFE_P);
+            server.stubFor(head(urlPathEqualTo(bucketPfad)).willReturn(aResponse().withStatus(403)));
+            server.stubFor(com.github.tomakehurst.wiremock.client.WireMock.get(urlPathEqualTo(bucketPfad))
+                    .willReturn(aResponse().withStatus(200).withHeader("Content-Type", "application/xml")
+                            .withBody("<ListVersionsResult><IsTruncated>false</IsTruncated></ListVersionsResult>")));
+            var einstellungen = new AblageEinstellungen(Stufenregel.PRAEFIX_STUFE_P, Optional.empty(), Sperrmodus.GOVERNANCE,
                     Optional.empty(), Duration.ofMinutes(5), temp);
-            var ziel = new S3Wiederherstellung(s3, einstellungen);
+            var ziel = new S3Wiederherstellung(s3, einstellungen, Optional.of("P"));
             var sicherung = new SicherungKommando(null, null, new ObjectMapper(), ziel, Clock.systemUTC());
 
             assertThat(bucketFehler(temp, sicherung))
                     .contains("Fehlerklasse «WiederherstellungsZielKeinZugriff»")
                     .containsPattern("Restore-Probe S3: HTTP 403, Code «(ohne|unbekannt)»")
-                    .doesNotContain("archiv-test-probe", server.baseUrl());
+                    .doesNotContain(bucketPfad, server.baseUrl());
         } finally {
             server.stop();
         }
@@ -271,6 +296,10 @@ class RestoreProbeKommandoTest {
                     .errorMessage("vertrauliche Nachricht").build());
             var ursache = builder.build();
             SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+                @Override
+                void probeZieleBereinigen(List<MandantCode> mandanten) {
+                }
+
                 @Override
                 public void probeZieleLeer(List<MandantCode> mandanten) {
                     throw ursache;
@@ -311,6 +340,10 @@ class RestoreProbeKommandoTest {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+            }
+
+            @Override
             public void probeZieleLeer(List<MandantCode> mandanten) {
             }
 
@@ -339,6 +372,19 @@ class RestoreProbeKommandoTest {
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(1);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
                 .isEqualTo("Restore-Probe fehlgeschlagen: Wissenszählvergleich abweichend.\n");
+    }
+
+    @Test
+    void gesperrteVersionMeldetNurAnzahlUndDatum(@TempDir Path temp) throws Exception {
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+                throw new RestoreBucketNochGesperrt(2, Instant.parse("2026-12-05T21:00:00Z"));
+            }
+        };
+        assertThat(bucketFehler(temp, sicherung))
+                .contains("Phase «Probe-Bucket bereinigen», Fehlerklasse «RestoreBucketNochGesperrt»",
+                        "Restore-Probe Bereinigung: 2 Versionen gesperrt bis 2026-12-05T21:00:00Z");
     }
 
     @Test

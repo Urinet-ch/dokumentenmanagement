@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit.adapter.in.rest;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantAusAnmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
@@ -12,11 +13,14 @@ import ch.urinet.archiv.sicherheit.application.Verweigerung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.steuer.adapter.in.rest.SteuerExportResource;
 import ch.urinet.archiv.steuer.adapter.in.rest.SteuerMarkierungResource;
+import ch.urinet.archiv.steuer.adapter.in.rest.SteuerUebersichtResource;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.container.ContainerRequestContext;
 import jakarta.ws.rs.container.ResourceInfo;
 import jakarta.ws.rs.core.MultivaluedHashMap;
@@ -31,6 +35,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -187,6 +192,29 @@ class ZugangFilterScopeTest {
     }
 
     @Test
+    void steueruebersichtVerlangtAlleSteuerUndDokumentrechte() {
+        for (String name : List.of("verfuegbar", "gemeinsamAendern")) {
+            Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            List<Aktion> rechte = name.equals("gemeinsamAendern")
+                    ? List.of(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)
+                    : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
+            for (Aktion fehlend : rechte) {
+                List<Aktion> geprueft = new ArrayList<>();
+                assertThatThrownBy(() -> steuerFilter(fehlend, geprueft, UUID.randomUUID())
+                        .pruefen(ressource(methode), anfrage()))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class,
+                                v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+                assertThat(geprueft).contains(fehlend);
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).containsExactlyElementsOf(rechte);
+        }
+    }
+
+    @Test
     void steuerLesenVerlangtA32UndA2SowieDokumentsichtbarkeit() {
         UUID dokumentId = UUID.randomUUID();
         for (String name : List.of("fuerDokument", "aktuell", "historie")) {
@@ -206,6 +234,65 @@ class ZugangFilterScopeTest {
                     .pruefen(ressource(methode), anfrage(dokumentId)))
                     .isInstanceOfSatisfying(Verweigerung.class,
                             v -> assertThat(v.code()).isEqualTo(Fehlercode.NICHT_GEFUNDEN));
+        }
+    }
+
+    @Test
+    void steueruebersichtVerfuegbarkeitVerlangtAlleRechte() {
+        Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                .filter(m -> m.getName().equals("verfuegbar")).findFirst().orElseThrow();
+        for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)) {
+            assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
+                    .pruefen(ressource(methode), anfrage()))
+                    .as("verfuegbar ohne %s", fehlend)
+                    .isInstanceOfSatisfying(Verweigerung.class, v ->
+                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+        }
+        List<Aktion> geprueft = new ArrayList<>();
+        steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+        assertThat(geprueft).containsExactly(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
+    }
+
+    @Test
+    void steueruebersichtLaedtMitJahresfreigabePruefung() {
+        Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                .filter(m -> m.getName().equals("laden")).findFirst().orElseThrow();
+        assertThat(methode.isAnnotationPresent(AlleArchivRollen.class)).isTrue();
+        assertThat(Set.of(methode.getAnnotation(RolesAllowed.class).value()))
+                .containsExactlyInAnyOrder("inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle");
+        List<Aktion> geprueft = new ArrayList<>();
+        steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+        assertThat(geprueft).isEmpty();
+    }
+
+    @Test
+    void steueruebersichtMehrfachaenderungVerlangtA30UndA6() {
+        Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                .filter(m -> m.getName().equals("gemeinsamAendern")).findFirst().orElseThrow();
+        for (Aktion fehlend : List.of(Aktion.A30, Aktion.A6)) {
+            assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
+                    .pruefen(ressource(methode), anfrage()))
+                    .as("gemeinsamAendern ohne %s", fehlend)
+                    .isInstanceOfSatisfying(Verweigerung.class, v ->
+                            assertThat(new ProblemAbbildung().fachFehler(v).getStatus()).isEqualTo(403));
+        }
+        List<Aktion> geprueft = new ArrayList<>();
+        steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+        assertThat(geprueft).containsExactly(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
+    }
+
+    @Test
+    void steuerexportLaesstJahresfreigabeDemSichtfilterUeber() {
+        UUID dokumentId = UUID.randomUUID();
+        for (String name : List.of("csv", "xlsx")) {
+            Method methode = java.util.Arrays.stream(SteuerExportResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            assertThat(methode.isAnnotationPresent(AlleArchivRollen.class)).isTrue();
+            assertThat(Set.of(methode.getAnnotation(RolesAllowed.class).value()))
+                    .containsExactlyInAnyOrder("inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle");
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, dokumentId).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).isEmpty();
         }
     }
 
