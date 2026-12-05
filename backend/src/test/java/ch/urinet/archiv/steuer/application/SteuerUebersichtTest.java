@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer.application;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
@@ -16,7 +17,7 @@ class SteuerUebersichtTest {
     @Test
     void verweigertOhneVollstaendigeSichtVorDerSummenabfrage() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerUebersicht service = new SteuerUebersicht(jahr -> {
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }, kategorien(true), jahr -> {
             abgefragt.set(true);
@@ -29,7 +30,7 @@ class SteuerUebersichtTest {
     @Test
     void deaktivierteFunktionGibtKeineSummenFrei() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerUebersicht service = new SteuerUebersicht(jahr -> { }, kategorien(false), jahr -> {
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien(false), jahr -> {
             abgefragt.set(true);
             return List.of();
         }, null);
@@ -46,6 +47,11 @@ class SteuerUebersichtTest {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
                 return Optional.empty();
             }
         };

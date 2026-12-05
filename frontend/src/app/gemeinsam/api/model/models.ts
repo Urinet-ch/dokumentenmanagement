@@ -162,6 +162,7 @@ export * from './stapel-seite';
 export * from './stapel-zusammenfassung';
 export * from './status-ansicht';
 export * from './sterne-dto';
+export * from './steuer-jahresfreigabe';
 export * from './steuer-markierung';
 export * from './steuer-markierung-angaben';
 export * from './steuer-markierung-mehrfach-aendern';

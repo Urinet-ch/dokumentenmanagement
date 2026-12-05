@@ -3894,6 +3894,14 @@ components:
         anzahl:
           type: integer
           format: int64
+    SteuerJahresfreigabe:
+      type: object
+      properties:
+        jahr:
+          type: integer
+          format: int32
+        treuhaenderId:
+          type: string
     SteuerMarkierung:
       type: object
       properties:
@@ -6839,15 +6847,16 @@ paths:
   /api/v1/dokumente/{id}/datei:
     get:
       summary: Datei eines Dokuments herunterladen
-      description: "Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte\
-        \ Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrü\
-        cklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen\
-        \ als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard,\
-        \ ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download\
-        \ (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder\
-        \ vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur\
-        \ für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende\
-        \ Dateien → 404 NICHT_GEFUNDEN."
+      description: "Treuhänder erhalten die gespeicherte Version nach Sichtprüfung\
+        \ als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf\
+        \ weiter verwendbar. Andere Rollen erhalten wie bisher eine vorsignierte URL\
+        \ für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «\
+        Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante\
+        \ pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard\
+        \ 1). ansicht download (Standard, Content-Disposition attachment mit sicherem\
+        \ Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige\
+        \ in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene\
+        \ oder fehlende Dateien → 404 NICHT_GEFUNDEN."
       tags:
       - Dokumente
       parameters:
@@ -6883,11 +6892,12 @@ paths:
         in: query
       responses:
         "200":
-          description: "Vorsignierte URL als JSON (nur mit Accept: application/json)"
+          description: Geschützter Stream für Treuhänder oder URL als JSON
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DownloadAdresse"
+            application/octet-stream: {}
         "302":
           description: Weiterleitung auf die vorsignierte URL
           headers:
@@ -9659,6 +9669,64 @@ paths:
         - inhaber
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuer/jahresfreigaben:
+    post:
+      tags:
+      - Steuerunterlagen
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SteuerJahresfreigabe"
+        required: true
+      responses:
+        "204":
+          description: Jahresfreigabe erteilt
+        "400":
+          description: Jahr oder Treuhänder-Kennung ungültig
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben erteilen
+        "401":
+          description: Not Authorized
+      summary: Freigeben
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen:
+    post:
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: treuhaenderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Jahresfreigabe widerrufen
+        "400":
+          description: Jahr oder Treuhänder-Kennung ungültig
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben widerrufen
+        "401":
+          description: Not Authorized
+      summary: Widerrufen
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/steuer/uebersicht/verfuegbar:
     get:
       summary: Verfügbarkeit der Steuerfunktion im eigenen Mandanten
@@ -9710,6 +9778,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/steuer/uebersicht/{jahr}/mehrfach:
     patch:
       summary: Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern
@@ -9778,6 +9849,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/export/xlsx:
     get:
       summary: Steuerunterlagen als XLSX exportieren
@@ -9806,6 +9880,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

@@ -75,7 +75,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 1.3, 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
-- [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
+- [x] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
   - Bestehende Rechtematrix aus Spec 01 und Vertraulichkeit vor Listen, Summen, Quellen,
     Exporten und Downloads anwenden; widerrufbare Jahresfreigabe für A32–A35 des Treuhänders,
     ohne Schreibrechte, nur mit nötigen Dokument- und Chatrechten. `mitarbeiter` und

@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -270,9 +271,14 @@ class JdbcSteuerMarkierungRepositoryTest {
                 if (code.equals(firma.code())) return Optional.of(firma);
                 return code.equals(privat.code()) ? Optional.of(privat) : Optional.empty();
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
+            }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
-        SteuerUebersicht gemeinsam = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht, service);
+        SteuerUebersicht gemeinsam = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht, service);
         im(URINET, () -> {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""
@@ -334,9 +340,14 @@ class JdbcSteuerMarkierungRepositoryTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return code.equals(firma.code()) ? Optional.of(firma) : Optional.empty();
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
+            }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
-        SteuerUebersicht gemeinsam = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht, service);
+        SteuerUebersicht gemeinsam = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht, service);
         im(URINET, () -> {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""

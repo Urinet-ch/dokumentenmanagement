@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
@@ -103,6 +104,8 @@ public class SteuerUebersichtSchritte {
                 select g from generate_series(2477, 9999) g
                 where not exists (select 1 from steuer_markierung_version v where v.steuerjahr = g)
                   and not exists (select 1 from m_vhf_gsk.steuer_markierung_version v where v.steuerjahr = g)
+                  and not exists (select 1 from steuer_jahresfreigabe f where f.jahr = g)
+                  and not exists (select 1 from m_vhf_gsk.steuer_jahresfreigabe f where f.jahr = g)
                 order by g limit 1
                 """).getSingleResult()).intValue());
         original = ClientProxy.unwrap(kategorien);
@@ -123,8 +126,10 @@ public class SteuerUebersichtSchritte {
     public void dokumentAnlegen() {
         im(() -> {
             em.get().createNativeQuery("""
-                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
-                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, 'Partner A')
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name,
+                                          vertraulichkeit, bestaetigt, bestaetigt_von)
+                    values (:id, 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, 'Partner A',
+                            'NORMAL', now(), 'test')
                     """).setParameter("id", dokument).setParameter("datum", LocalDate.of(jahr - 1, 12, 31))
                     .setParameter("jahr", jahr).executeUpdate();
             return null;
@@ -179,6 +184,11 @@ public class SteuerUebersichtSchritte {
                 return "FIRMA_A".equals(code)
                         ? Optional.of(new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"))
                         : Optional.empty();
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return code.equals("FIRMA_A") ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         };
     }
@@ -268,6 +278,21 @@ public class SteuerUebersichtSchritte {
             given().auth().oauth2(Testanmeldung.token(benutzer))
                     .get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
         }
+    }
+
+    @Und("eine aktive Jahresfreigabe erlaubt dem Treuhänder die Übersicht und Exporte")
+    public void treuhaenderMitFreigabe() {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        String token = Testanmeldung.token("treuhaender-urinet");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr)
+                .then().statusCode(200).body("size()", equalTo(2));
+        String csv = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/csv")
+                .then().statusCode(200).extract().asString();
+        assertThat(csv).contains("Partner B");
+        given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/xlsx")
+                .then().statusCode(200);
     }
 
     @Und("ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen")

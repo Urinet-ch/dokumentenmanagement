@@ -153,6 +153,9 @@ class MandantenIsolationOpenApiTest {
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "austrittEinerFremdenBenutzerkennungIstWieEineUnbekannteKennung",
                 "POST /api/v1/protokoll/benutzer/{benutzer}/austritt");
+        belege(nachweise, "ch.urinet.archiv.steuerunterlagen.SteuerJahresfreigabeSchritte",
+                "mandantenschemaPruefen",
+                "POST /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "wissensseitenBleibenBeimMandantenAusDerAnmeldung",
                 "GET /api/v1/wissensseiten/{id}",

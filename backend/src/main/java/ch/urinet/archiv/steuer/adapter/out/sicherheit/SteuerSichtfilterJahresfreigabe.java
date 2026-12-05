@@ -1,0 +1,74 @@
+package ch.urinet.archiv.steuer.adapter.out.sicherheit;
+
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuer.application.SteuerSichtfilter;
+import ch.urinet.archiv.steuerunterlagen.application.SteuerSichtpruefung;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
+import io.quarkus.security.identity.SecurityIdentity;
+import jakarta.annotation.Priority;
+import jakarta.decorator.Decorator;
+import jakarta.decorator.Delegate;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+
+import java.util.List;
+import java.util.UUID;
+
+/** Ergänzt den kanonischen Sichtfilter um die vollständige Jahresfreigabe-Prüfung. */
+@Decorator
+@Priority(1)
+public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
+    private final SteuerSichtfilter basisfilter;
+    private final SecurityIdentity identitaet;
+    private final SteuerSichtpruefung sichtpruefung;
+    private final Instance<EntityManager> entityManager;
+
+    @Inject
+    public SteuerSichtfilterJahresfreigabe(@Delegate SteuerSichtfilter basisfilter, SecurityIdentity identitaet,
+                                          SteuerSichtpruefung sichtpruefung,
+                                          Instance<EntityManager> entityManager) {
+        this.basisfilter = basisfilter;
+        this.identitaet = identitaet;
+        this.sichtpruefung = sichtpruefung;
+        this.entityManager = entityManager;
+    }
+
+    @Override
+    @Transactional
+    public void pruefen(SteuerAktion aktion, int steuerjahr) {
+        Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
+                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
+        Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
+        if (rolle == Rolle.INHABER) {
+            // Der Basis-Platzhalter lässt nur Inhaber durch; Treuhänder prüft diese Dekoration vollständig.
+            basisfilter.pruefen(aktion, steuerjahr);
+        }
+        sichtpruefung.berechtigungPruefen(benutzer, aktion, steuerjahr);
+
+        // Auch Mehrfachänderungen nach der Prüfung dürfen nicht gleichzeitig eine Sperre hochstufen.
+        entityManager.get().createNativeQuery("""
+                lock table dokument, konfiguration_version, steuer_jahresfreigabe,
+                    steuer_markierung, steuer_markierung_version in share row exclusive mode
+                """).executeUpdate();
+        @SuppressWarnings("unchecked")
+        List<Object[]> zeilen = entityManager.get().createNativeQuery("""
+                select d.id, v.kategorie_code
+                from steuer_markierung m
+                join dokument d on d.id = m.dokument_id
+                join lateral (
+                    select * from steuer_markierung_version
+                    where markierung_id = m.id order by version desc limit 1
+                ) v on true
+                where v.steuerjahr = :jahr and v.status = 'BESTAETIGT' and d.status = 'ARCHIVIERT'
+                """).setParameter("jahr", steuerjahr).getResultList();
+        var kandidaten = zeilen.stream()
+                .map(z -> new SteuerSichtpruefung.Kandidat(steuerjahr, (String) z[1], (UUID) z[0]))
+                .toList();
+        sichtpruefung.vollstaendigSichtbar(benutzer, aktion, steuerjahr, kandidaten);
+    }
+}

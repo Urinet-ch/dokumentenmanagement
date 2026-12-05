@@ -40,7 +40,62 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
     static VertraulichkeitFilter sql(Sichtregel regel, String alias) {
         SichtregelSql.Ausdruck ausdruck = SichtregelSql.dokument(regel, alias);
         VertraulichkeitFilter sicht = new VertraulichkeitFilter(ausdruck.bedingung(), ausdruck.parameter());
-        return regel.webseite() == null ? sicht : webseite(sicht, regel.webseite(), alias);
+        if (regel.webseite() != null) {
+            sicht = webseite(sicht, regel.webseite(), alias);
+        }
+        return regel.jahresfreigabeDokumente() ? jahresfreigabe(sicht, regel, alias) : sicht;
+    }
+
+    /**
+     * Im Privatmandanten ordnet nur eine aktuelle, bestätigte Steuermarkierung ein Dokument einem Steuerjahr zu.
+     * Jedes aktuelle Jahr des Dokuments muss freigegeben sein; fehlende oder nicht bestätigte Zuordnungen bleiben
+     * unsichtbar. Ein Belegdatum wird nicht als Steuerjahr ausgelegt (Req 2.32).
+     */
+    private static VertraulichkeitFilter jahresfreigabe(VertraulichkeitFilter sicht, Sichtregel regel, String alias) {
+        String bedingung = """
+                (
+                    coalesce((select inhalt #>> '{steuer,mandantenart}'
+                              from konfiguration_version order by version desc limit 1), '') = 'FIRMA'
+                    or (
+                        (select inhalt #>> '{steuer,mandantenart}'
+                         from konfiguration_version order by version desc limit 1) = 'PRIVAT'
+                        and exists (
+                            select 1 from steuer_markierung m
+                            where m.dokument_id = %1$s.id
+                        )
+                        and not exists (
+                            select 1
+                            from steuer_markierung m
+                            left join lateral (
+                                select v.steuerjahr, v.status
+                                from steuer_markierung_version v
+                                where v.markierung_id = m.id
+                                order by v.version desc
+                                limit 1
+                            ) stand on true
+                            where m.dokument_id = %1$s.id
+                              and (
+                                  stand.status is distinct from 'BESTAETIGT'
+                                  or not exists (
+                                      select 1
+                                      from steuer_jahresfreigabe f
+                                      where f.jahr = stand.steuerjahr
+                                        and f.treuhaender_id = :jahresfreigabeBenutzer
+                                        and f.widerrufen_am is null
+                                        and not exists (
+                                            select 1
+                                            from steuer_jahresfreigabe neuer
+                                            where neuer.jahr = f.jahr
+                                              and neuer.treuhaender_id = f.treuhaender_id
+                                              and neuer.id > f.id
+                                        )
+                                  )
+                              )
+                        )
+                    )
+                )
+                """.formatted(alias);
+        return sicht.und(bedingung, Map.of("jahresfreigabeBenutzer", regel.benutzer()));
     }
 
     /**

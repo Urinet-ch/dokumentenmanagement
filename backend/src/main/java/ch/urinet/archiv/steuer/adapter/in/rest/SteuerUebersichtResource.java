@@ -10,6 +10,7 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
+import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -40,7 +41,6 @@ import java.util.UUID;
 @Path("/steuer/uebersicht")
 @Produces(MediaType.APPLICATION_JSON)
 @Tag(name = "Steuerunterlagen")
-@RolesAllowed("inhaber")
 @Transactional
 public class SteuerUebersichtResource {
     private final SteuerUebersicht uebersicht;
@@ -75,8 +75,8 @@ public class SteuerUebersichtResource {
 
     @GET
     @Path("/{jahr}")
-    @RolesAllowed("inhaber")
-    @ErfordertAktion(value = Aktion.A32, zusaetzlich = {Aktion.A2, Aktion.A3, Aktion.A4})
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung")
     @APIResponse(responseCode = "200", description = "Bestätigte Steuerwerte und Summen")
