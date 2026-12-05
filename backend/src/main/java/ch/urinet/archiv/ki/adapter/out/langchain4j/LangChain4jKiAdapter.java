@@ -28,6 +28,7 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.service.output.JsonSchemas;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
+import org.jboss.logging.Logger;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +54,8 @@ import java.util.Objects;
 @Typed(LangChain4jKiAdapter.class)
 public class LangChain4jKiAdapter implements KiPort {
 
+    private static final Logger LOG = Logger.getLogger(LangChain4jKiAdapter.class);
+
     private final TokenZaehler zaehler;
     private final KiModell modell;
     private final Wissensfreischaltung freischaltung;
@@ -69,8 +72,10 @@ public class LangChain4jKiAdapter implements KiPort {
             return new OhneZugang(new Verbrauch(modell.modell(), 0, 0));
         }
         zaehler.zuruecksetzen();
+        long start = System.nanoTime();
+        String schema = null;
         try {
-            String schema = antwortschema(anfrage);
+            schema = antwortschema(anfrage);
             ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema));
             String roh = ergebnis == null || ergebnis.aiMessage() == null ? null : ergebnis.aiMessage().text();
             TokenUsage tokenUsage = ergebnis == null ? null : ergebnis.tokenUsage();
@@ -78,16 +83,20 @@ public class LangChain4jKiAdapter implements KiPort {
                     || tokenUsage.outputTokenCount() == null
                     ? verbrauch(null) : verbrauch(tokenUsage, modell.modell());
             if (roh == null) {
+                diagnose(anfrage, schema, "leere Antwort", start);
                 return new Schemafehler("leere Antwort", verbrauch);
             }
             if (!AntwortSchema.gueltig(roh, schema)) {
+                diagnose(anfrage, schema, "Schemafehler", start);
                 return new Schemafehler("Antwort ausserhalb des Schemas", verbrauch);
             }
             return new Gueltig(roh(roh), verbrauch);
         } catch (RuntimeException e) {
             Verbrauch verbrauch = verbrauch(null);
-            return KiFehler.istSchemafehler(e) ? new Schemafehler(KiFehler.grund(e), verbrauch)
-                    : new Ausfall(KiFehler.grund(e), verbrauch);
+            String grund = KiFehler.grund(e);
+            diagnose(anfrage, schema, grund, start);
+            return KiFehler.istSchemafehler(e) ? new Schemafehler(grund, verbrauch)
+                    : new Ausfall(grund, verbrauch);
         } finally {
             zaehler.zuruecksetzen();
         }
@@ -177,6 +186,22 @@ public class LangChain4jKiAdapter implements KiPort {
     private static String benutzernachricht(Anfrage anfrage) {
         String vorlage = anfrage.bildJpeg().isPresent() ? ErfassungPrompt.BENUTZER_K1 : ErfassungPrompt.BENUTZER;
         return vorlage.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text());
+    }
+
+    private void diagnose(Anfrage anfrage, String schema, String grund, long start) {
+        String beispiele = anfrage.beispiele().isEmpty() ? ""
+                : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele());
+        String benutzer = beispiele + benutzernachricht(anfrage);
+        if (anfrage.fehler().isPresent()) {
+            benutzer += ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().get());
+        }
+        long zeichen = (long) anfrage.systemPrompt().length() + benutzer.length()
+                + (schema == null ? 0 : schema.length());
+        int bildBytes = anfrage.bildJpeg().map(bytes -> bytes.length).orElse(0);
+        LOG.warnf("KI-Aufruf fehlgeschlagen: grund=%s dauer-ms=%d modell=%s eingabe-zeichen=%d bild-bytes=%d "
+                        + "bild-seiten=%d", grund, java.util.concurrent.TimeUnit.NANOSECONDS
+                        .toMillis(System.nanoTime() - start), modell.modell(), zeichen, bildBytes,
+                anfrage.bildSeiten());
     }
 
     /** Tokens aus dem Listener (auch bei nicht parsebarer Antwort), sonst aus dem Ergebnis. */
