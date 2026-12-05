@@ -178,7 +178,7 @@ public class KiVorschlagHandler implements AuftragHandler {
             String layout = ocr.layoutText(datei, rest(ende));
             String text = layout.isBlank() ? stand.volltext() : layout;
             Optional<QrDaten> qr = Optional.empty();
-            Optional<byte[]> bild = Optional.empty();
+            Optional<MetadatenExtraktion.Seitenbild> bild = Optional.empty();
             try {
                 if (!sperre.tryAcquire(rest(ende).toMillis(), TimeUnit.MILLISECONDS)) {
                     throw new TimeoutException("Rendern für Dokument " + stand.id() + " nicht innerhalb der Frist frei");
