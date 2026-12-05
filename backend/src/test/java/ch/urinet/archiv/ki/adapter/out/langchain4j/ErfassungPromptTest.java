@@ -211,8 +211,15 @@ class ErfassungPromptTest {
                 new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1"));
 
         JsonNode schema = new ObjectMapper().readTree(ErfassungAntwortSchema.json(List.of(art), List.of(), kategorien));
-        JsonNode steuerposition = schema.path("properties").path("steuerVorschlaege").path("items");
+        JsonNode steuerliste = schema.path("properties").path("steuerVorschlaege");
+        JsonNode steuerposition = steuerliste.path("items");
 
+        String position = "{\"steuerjahr\":null,\"kategorieCode\":null,\"betrag\":null,"
+                + "\"sicherheitSteuerjahr\":null,\"sicherheitKategorie\":null,\"sicherheitBetrag\":null}";
+        assertThat(AntwortSchema.gueltig("[" + String.join(",", java.util.Collections.nCopies(100, position)) + "]",
+                steuerliste.toString())).isTrue();
+        assertThat(AntwortSchema.gueltig("[" + String.join(",", java.util.Collections.nCopies(101, position)) + "]",
+                steuerliste.toString())).isFalse();
         assertThat(steuerposition.path("properties").path("kategorieCode").path("enum").toString())
                 .isEqualTo("[\"AKTIV\",null]");
         assertThat(steuerposition.path("additionalProperties").asBoolean()).isFalse();

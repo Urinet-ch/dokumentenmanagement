@@ -158,5 +158,14 @@ class KiZugangTest {
         assertThat(adapter.metadaten(anfrage)).isInstanceOf(KiPort.Schemafehler.class);
         antwort.set(grundantwort.replace("\"steuerjahr\":\"falsch\"", "\"unerlaubt\":true"));
         assertThat(adapter.metadaten(anfrage)).isInstanceOf(KiPort.Schemafehler.class);
+        String position = "{\"steuerjahr\":\"2026\",\"kategorieCode\":\"AKTIV\",\"betrag\":1,"
+                + "\"sicherheitSteuerjahr\":1,\"sicherheitKategorie\":1,\"sicherheitBetrag\":1}";
+        String anfang = grundantwort.substring(0, grundantwort.indexOf("\"steuerVorschlaege\":"))
+                + "\"steuerVorschlaege\":[";
+        antwort.set(anfang + String.join(",", java.util.Collections.nCopies(100, position)) + "]}");
+        assertThat(adapter.metadaten(anfrage)).isInstanceOfSatisfying(KiPort.Gueltig.class, gueltig ->
+                assertThat(gueltig.vorschlag().steuerVorschlaege()).hasSize(100));
+        antwort.set(anfang + String.join(",", java.util.Collections.nCopies(101, position)) + "]}");
+        assertThat(adapter.metadaten(anfrage)).isInstanceOf(KiPort.Schemafehler.class);
     }
 }

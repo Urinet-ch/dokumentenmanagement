@@ -127,13 +127,16 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 5.1–5.5_
   - _Abhängig von: 34.1_
 
-- [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Infra] [QA]
+- [ ] 34.3 Asynchrone PDF-Mappe und Betriebsgrenzen [Backend] [Frontend] [Infra] [QA]
   - Auftrag, Inhaltsverzeichnis, stabile Reihenfolge, archivierte PDF/A-Dateien,
     Mandantenschutz, Statusabfrage, Downloadberechtigung, 24-Stunden-Download, Benachrichtigung
     nur mit Link und Export-ID sowie die Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je
     Eingabedatei, je 500 MiB für Eingaben gesamt und Ausgabe. Nach 24 Stunden Download sperren,
     keine gesonderte Sicherung der Mappe; bis 32.2 keine physische Löschung.
     Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
+  - Teilstand: Inhaber mit A32 und A34 können die Mappe in der Steuerübersicht anfordern, ihren
+    Status über den Mail-Link oder nach der Anforderung anzeigen und sie herunterladen. Treuhänder
+    bleiben bis zur Integration der Jahresfreigabe und Sichtprüfung aus 33.3 gesperrt.
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 33.2, 33.3_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
@@ -143,11 +146,10 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
+  - Erkennung ohne persistierte Nachricht: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` wird `verlauf_vollstaendig = false` dauerhaft am Gespräch gesetzt; damit bleiben auch frühere Antworten für Analysevorschläge gesperrt (Spec 04, design.md, «Umsetzung 38.1»).
   - Der Backend-Anteil für den `inhaber` ist umgesetzt. Bis zur Integration von 33.3 (#916) bleibt
     A35 für `treuhaender` gemäss Rechtematrix verboten; das Werkzeug wird fail-closed nicht angeboten.
     Die Aufgabe bleibt bis zur Jahresfreigabe offen.
-  - Der Schutz vor Analysevorschlägen bei Steuerdurchgängen ist im Backend umgesetzt; Spec 04,
-    Aufgabe 38.1 dokumentiert die offenen Frontend- und Datenschutzhinweis-Teile.
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 

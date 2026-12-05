@@ -13,6 +13,7 @@ import java.lang.reflect.Proxy;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -35,6 +36,31 @@ class ChatSteuerDurchgangTest {
         }, aufrufe, false);
         assertThat(aufrufe).containsExactly("steuerwerkzeugVormerken");
         assertThat(ausgaben).last().isInstanceOf(ChatAusgabe.FertigOhneNachricht.class);
+    }
+
+    @Test
+    void steuerergebnisOhneStartMeldetDieSperreVorWeiteremText() throws Exception {
+        List<String> aufrufe = new ArrayList<>();
+        List<ChatAusgabe> ausgaben = ausfuehren((anfrage, ausgabe, abbruch) -> {
+            ausgabe.accept(new ChatEreignis.WerkzeugErgebnis("steuer_uebersicht", Map.of(), List.of(), Optional.empty()));
+            ausgabe.accept(new ChatEreignis.Text("Antwort"));
+            ausgabe.accept(new ChatEreignis.Ende(2, 1));
+        }, aufrufe, false);
+        assertThat(aufrufe).containsExactly("steuerwerkzeugVormerken");
+        assertThat(ausgaben).hasSize(4);
+        assertThat(ausgaben.getFirst()).isEqualTo(new ChatAusgabe.Werkzeug("steuer_uebersicht"));
+        assertThat(ausgaben.get(1)).isEqualTo(new ChatAusgabe.Text("Antwort"));
+        assertThat(ausgaben.getLast()).isInstanceOf(ChatAusgabe.FertigOhneNachricht.class);
+    }
+
+    @Test
+    void steuerergebnisOhneStartBeiFehlgeschlagenerVormerkungWirdNichtGemeldet() throws Exception {
+        List<String> aufrufe = new ArrayList<>();
+        List<ChatAusgabe> ausgaben = ausfuehren((anfrage, ausgabe, abbruch) ->
+            ausgabe.accept(new ChatEreignis.WerkzeugErgebnis("steuer_uebersicht", Map.of(), List.of(), Optional.empty())),
+                aufrufe, true);
+        assertThat(aufrufe).containsExactly("steuerwerkzeugVormerken");
+        assertThat(ausgaben).singleElement().isInstanceOf(ChatAusgabe.Fehler.class);
     }
 
     @Test

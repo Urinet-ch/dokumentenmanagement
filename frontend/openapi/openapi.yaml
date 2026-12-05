@@ -3829,6 +3829,22 @@ components:
           type: string
         frage:
           type: string
+    SeiteDto:
+      type: object
+      properties:
+        zeilen:
+          type: array
+          items:
+            $ref: "#/components/schemas/ZeileDto"
+        summen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummeDto"
+        seite:
+          type: integer
+          format: int32
+        weitere:
+          type: boolean
     Stand:
       type: object
       properties:
@@ -4249,6 +4265,19 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Fundstelle"
           - type: "null"
+    SummeDto:
+      type: object
+      properties:
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        waehrung:
+          type: string
+        kategorieSumme:
+          type: string
+        jahresSumme:
+          type: string
     TrennblattAnfrage:
       type: object
       required:
@@ -9773,6 +9802,32 @@ paths:
         - inhaber
         - treuhaender
         - geschaeftsstelle
+  /api/v1/steuer-mappen/{id}:
+    get:
+      summary: PDF-Steuermappe anhand ihrer ID abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "404":
+          description: Mappe nicht gefunden oder nicht sichtbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/steuer-nachlaeufe:
     post:
       requestBody:
@@ -9973,6 +10028,13 @@ paths:
         schema:
           type: integer
           format: int32
+      - description: Seitennummer ab 0
+        name: seite
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
       - name: X-Real-Ip
         in: header
         schema:
@@ -9983,9 +10045,9 @@ paths:
           content:
             application/json:
               schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/ZeileDto"
+                $ref: "#/components/schemas/SeiteDto"
+        "400":
+          description: Steuerjahr oder Seitennummer ungültig
         "401":
           description: Anmeldung erforderlich
         "403":
@@ -10061,6 +10123,8 @@ paths:
             text/csv: {}
         "403":
           description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
         "401":
           description: Not Authorized
       security:
@@ -10094,8 +10158,95 @@ paths:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
         "403":
           description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
         "401":
           description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/mappen:
+    post:
+      summary: PDF-Steuermappe anfordern
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "202":
+          description: Asynchroner Mappe-Auftrag eingereiht
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/mappen/{id}:
+    get:
+      summary: Status der PDF-Steuermappe abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "404":
+          description: Mappe nicht gefunden oder nicht sichtbar
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/mappen/{id}/download:
+    get:
+      summary: PDF-Steuermappe herunterladen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: "PDF-Datei, nicht zwischenspeichern"
+          content:
+            application/pdf: {}
+        "404":
+          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber

@@ -125,7 +125,7 @@ final class ErfassungAntwortSchema {
         }
         ArrayNode required = item.putArray("required");
         felder.fieldNames().forEachRemaining(required::add);
-        ObjectNode liste = JSON.createObjectNode().put("type", "array");
+        ObjectNode liste = JSON.createObjectNode().put("type", "array").put("maxItems", 100);
         liste.set("items", item);
         return liste;
     }

@@ -1,5 +1,6 @@
 # language: de
 @spec-11
+@steuer-chat
 Funktionalität: Steuerwerkzeug im Chat
   Alle Angaben sind synthetisch; der Testagent simuliert den Werkzeugdurchgang.
 

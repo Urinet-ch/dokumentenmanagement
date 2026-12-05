@@ -187,6 +187,12 @@ class MandantenIsolationOpenApiTest {
                 "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie",
                 "GET /api/v1/steuerjahre/{jahr}/export/csv",
                 "GET /api/v1/steuerjahre/{jahr}/export/xlsx");
+        belege(nachweise, "ch.urinet.archiv.steuer.application.SteuerMappeSchritte", "mappeMandantAusToken",
+                "POST /api/v1/steuerjahre/{jahr}/mappen");
+        belege(nachweise, "ch.urinet.archiv.steuer.application.SteuerMappeSchritte", "mappeVerborgen",
+                "GET /api/v1/steuerjahre/{jahr}/mappen/{id}",
+                "GET /api/v1/steuer-mappen/{id}",
+                "GET /api/v1/steuerjahre/{jahr}/mappen/{id}/download");
         return Map.copyOf(nachweise);
     }
 

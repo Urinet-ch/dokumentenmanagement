@@ -22,19 +22,19 @@ class SteuerExportTest {
         AtomicBoolean abgefragt = new AtomicBoolean();
         SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
-        }, kategorien(true), jahr -> {
+        }, kategorien(true), new SteuerAbfrageStub(jahr -> {
             abgefragt.set(true);
             return List.of();
-        }, null));
+        }), null));
         assertThatThrownBy(() -> export.laden(2026, null))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
         assertThat(abgefragt).isFalse();
         SteuerExport sichtbarerExport = new SteuerExport(new SteuerUebersicht(jahr -> { },
-                kategorien(true), jahr -> {
+                kategorien(true), new SteuerAbfrageStub(jahr -> {
                     abgefragt.set(true);
                     return List.of(zeile("A"), zeile("B"));
-                }, null));
+                }), null));
         assertThat(sichtbarerExport.laden(2026, "A")).hasSize(1)
                 .singleElement().satisfies(exportZeile -> {
                     assertThat(exportZeile.teilbetrag()).isTrue();
@@ -49,7 +49,9 @@ class SteuerExportTest {
     @Test
     void ausgeschalteteSteuerfunktionBleibtAuchFuerInhaberGesperrt() {
         SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> { },
-                kategorien(false), jahr -> { throw new AssertionError("Abfrage darf nicht laufen"); }, null));
+                kategorien(false), new SteuerAbfrageStub(jahr -> {
+                    throw new AssertionError("Abfrage darf nicht laufen");
+                }), null));
         assertThatThrownBy(() -> export.laden(2026, null))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
