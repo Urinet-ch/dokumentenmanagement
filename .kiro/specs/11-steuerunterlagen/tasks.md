@@ -154,6 +154,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
 ## Welle 35 — Integration, Dokumentation und Gate
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
+  - Teilstand (PR #918): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle` und Export nachgewiesen; offen bis 33.3/34.3: Treuhänder-Fälle (`@offen-33.3`, Req 8.3/8.5), widerrufene Jahresfreigaben, Req 9.3 und Mappe.
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, erteilte und widerrufene Jahresfreigaben sowie unzulässige Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_
