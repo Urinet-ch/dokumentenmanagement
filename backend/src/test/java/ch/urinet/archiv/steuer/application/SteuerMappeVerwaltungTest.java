@@ -2,9 +2,11 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -31,6 +33,11 @@ class SteuerMappeVerwaltungTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.empty();
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
+            }
         };
         SteuerMappeRepository repository = (SteuerMappeRepository) java.lang.reflect.Proxy.newProxyInstance(
                 SteuerMappeRepository.class.getClassLoader(), new Class<?>[]{SteuerMappeRepository.class},
@@ -42,7 +49,7 @@ class SteuerMappeVerwaltungTest {
                     throw new AssertionError("Unerwarteter Repositoryaufruf: " + methode.getName());
                 });
         SteuerMappeVerwaltung verwaltung =
-                new SteuerMappeVerwaltung(repository, jahr -> { }, kategorien, null, Clock.systemUTC());
+                new SteuerMappeVerwaltung(repository, (aktion, jahr) -> { }, kategorien, null, Clock.systemUTC());
         Benutzer benutzer = new Benutzer("synthetisch", Rolle.INHABER);
         UUID id = UUID.randomUUID();
 
@@ -58,7 +65,8 @@ class SteuerMappeVerwaltungTest {
     @Test
     void jedeOperationPrueftDenKanonischenSichtfilterVorDemZugriff() {
         AtomicInteger aufrufe = new AtomicInteger();
-        SteuerSichtfilter filter = jahr -> {
+        SteuerSichtfilter filter = (aktion, jahr) -> {
+            assertThat(aktion).isEqualTo(SteuerAktion.A34);
             assertThat(jahr).isEqualTo(2026);
             aufrufe.incrementAndGet();
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
