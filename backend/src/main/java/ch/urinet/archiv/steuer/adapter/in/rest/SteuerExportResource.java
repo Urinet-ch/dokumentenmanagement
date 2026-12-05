@@ -80,12 +80,18 @@ public class SteuerExportResource {
 
     private Response antwort(int jahr, String kategorie, boolean xlsx, String ipHeader) {
         mandant.pruefen();
-        List<SteuerExportZeile> zeilen = export.laden(jahr, kategorie);
         UUID id = UUID.randomUUID();
         String benutzer = identitaet.getPrincipal().getName();
         Optional<String> rolle = Rolle.ausRealmRollen(identitaet.getRoles()).map(Rolle::name);
         Optional<IpAdresse> ip = IpAdresse.aus(ipHeader);
         protokoll.schreiben(id, jahr, benutzer, rolle, ip, "GESTARTET");
+        List<SteuerExportZeile> zeilen;
+        try {
+            zeilen = export.laden(jahr, kategorie);
+        } catch (RuntimeException e) {
+            fehlgeschlagen(id, jahr, benutzer, rolle, ip, e);
+            throw e;
+        }
         StreamingOutput strom = ziel -> {
             try {
                 if (xlsx) {
@@ -95,11 +101,7 @@ public class SteuerExportResource {
                 }
                 protokoll.schreiben(id, jahr, benutzer, rolle, ip, "ABGESCHLOSSEN");
             } catch (IOException | RuntimeException e) {
-                try {
-                    protokoll.schreiben(id, jahr, benutzer, rolle, ip, "FEHLGESCHLAGEN");
-                } catch (RuntimeException protokollfehler) {
-                    e.addSuppressed(protokollfehler);
-                }
+                fehlgeschlagen(id, jahr, benutzer, rolle, ip, e);
                 throw e;
             }
         };
@@ -109,5 +111,15 @@ public class SteuerExportResource {
         return Response.ok(strom).type(typ)
                 .header("Content-Disposition", "attachment; filename=\"steuerunterlagen-" + jahr + "." + endung + "\"")
                 .header("Cache-Control", "no-store").build();
+    }
+
+    private void fehlgeschlagen(UUID id, int jahr, String benutzer, Optional<String> rolle,
+                               Optional<IpAdresse> ip, Exception fehler) {
+        try {
+            protokoll.schreiben(id, jahr, benutzer, rolle, ip, "FEHLGESCHLAGEN");
+        } catch (RuntimeException protokollfehler) {
+            protokollfehler.addSuppressed(fehler);
+            throw protokollfehler;
+        }
     }
 }

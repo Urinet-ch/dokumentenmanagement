@@ -15,3 +15,5 @@ zugewiesen sind. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.
+Bei mehr als 5'000 bestätigten Zeilen im Steuerjahr wird die Übersicht nicht angezeigt; wenden Sie
+sich in diesem Fall an die zuständige Person.

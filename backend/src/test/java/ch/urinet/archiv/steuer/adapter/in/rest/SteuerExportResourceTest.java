@@ -1,8 +1,11 @@
 package ch.urinet.archiv.steuer.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.steuer.adapter.out.persistence.JdbcSteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
@@ -20,6 +23,7 @@ import java.sql.PreparedStatement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
@@ -31,6 +35,7 @@ class SteuerExportResourceTest {
     @Inject AgroalDataSource datenbank;
     @Inject SteuerkategorienAbfrage kategorien;
     @Inject JdbcSteuerUebersicht abfrage;
+    @Inject SteuerExportProtokoll protokoll;
 
     @Test
     void exportUndAuditNurFuerSichtbareRolle() throws Exception {
@@ -43,7 +48,8 @@ class SteuerExportResourceTest {
         }
         SteuerkategorienAbfrage originalKategorien = ClientProxy.unwrap(kategorien);
         JdbcSteuerUebersicht originalAbfrage = ClientProxy.unwrap(abfrage);
-        int jahr = java.util.concurrent.ThreadLocalRandom.current().nextInt(9000, 9999);
+        SteuerExportProtokoll originalProtokoll = ClientProxy.unwrap(protokoll);
+        int jahr = java.util.concurrent.ThreadLocalRandom.current().nextInt(9000, 9998);
         UUID dokument = UUID.randomUUID();
         QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
             @Override
@@ -102,9 +108,63 @@ class SteuerExportResourceTest {
                     assertThat(abgeschlossen).as("Auditzeilen: %s", auditzeilen).isEqualTo(2);
                 }
             }
+            int fehlerjahr = jahr + 1;
+            QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
+                @Override
+                public List<Zeile> laden(int steuerjahr) {
+                    if (steuerjahr == fehlerjahr) {
+                        throw new FachFehler(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
+                    }
+                    throw new IllegalStateException("Synthetischer Abfragefehler");
+                }
+            }, JdbcSteuerUebersicht.class);
+            for (String format : List.of("csv", "xlsx")) {
+                given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
+                        .queryParam("kategorie", "KEINE_TREFFER")
+                        .get("/api/v1/steuerjahre/" + fehlerjahr + "/export/" + format).then().statusCode(413);
+                given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
+                        .get("/api/v1/steuerjahre/" + (fehlerjahr + 1) + "/export/" + format).then().statusCode(500);
+            }
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement("""
+                         select dokument_id, details->>'grund', ip::text from m_urinet.zugriff_protokoll
+                         where aktion = 'EXPORTIEREN' and details->>'grund' like ?
+                         order by dokument_id, details->>'grund'
+                         """)) {
+                for (int gesuchtesJahr : List.of(fehlerjahr, fehlerjahr + 1)) {
+                    s.setString(1, "steuerjahr=" + gesuchtesJahr + ";ergebnis=%");
+                    try (var r = s.executeQuery()) {
+                        int anzahl = 0;
+                        while (r.next()) {
+                            UUID id = (UUID) r.getObject(1);
+                            assertThat(id).isNotNull();
+                            assertThat(r.getString(2)).endsWith("FEHLGESCHLAGEN");
+                            assertThat(r.getString(3)).isEqualTo("192.0.2.17/32");
+                            assertThat(r.next()).isTrue();
+                            assertThat(r.getObject(1)).isEqualTo(id);
+                            assertThat(r.getString(2)).endsWith("GESTARTET");
+                            assertThat(r.getString(3)).isEqualTo("192.0.2.17/32");
+                            anzahl++;
+                        }
+                        assertThat(anzahl).isEqualTo(2);
+                    }
+                }
+            }
+            QuarkusMock.installMockForType(new SteuerExportProtokoll(null) {
+                @Override
+                public void schreiben(UUID id, int steuerjahr, String benutzer, Optional<String> rolle,
+                                      Optional<IpAdresse> ip, String ergebnis) {
+                    if ("FEHLGESCHLAGEN".equals(ergebnis)) {
+                        throw new IllegalStateException("Synthetischer Protokollfehler");
+                    }
+                }
+            }, SteuerExportProtokoll.class);
+            given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
+                    .get("/api/v1/steuerjahre/" + fehlerjahr + "/export/csv").then().statusCode(500);
         } finally {
             QuarkusMock.installMockForType(originalKategorien, SteuerkategorienAbfrage.class);
             QuarkusMock.installMockForType(originalAbfrage, JdbcSteuerUebersicht.class);
+            QuarkusMock.installMockForType(originalProtokoll, SteuerExportProtokoll.class);
         }
     }
 }

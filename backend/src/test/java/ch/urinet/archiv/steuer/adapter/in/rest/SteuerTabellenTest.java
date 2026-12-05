@@ -75,6 +75,21 @@ class SteuerTabellenTest {
     }
 
     @Test
+    void xlsxFiltertUngueltigeCodepointsUndSchuetztDanachFormeln(@TempDir Path temp) throws Exception {
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        SteuerTabellen.xlsx(ausgabe, List.of(zeile("A\u0001B\u000BC\uFFFED\uFFFF\t\n\r\uD83D\uDE00\uD800Z"),
+                zeile("\u0001=1+1")));
+        Path datei = temp.resolve("zeichen.xlsx");
+        Files.write(datei, ausgabe.toByteArray());
+        try (ZipFile zip = new ZipFile(datei.toFile());
+             var inhalt = zip.getInputStream(zip.getEntry("xl/worksheets/sheet1.xml"))) {
+            String blatt = new String(inhalt.readAllBytes(), StandardCharsets.UTF_8);
+            assertThat(textZellen(blatt)).contains("ABCD\t\n\r\uD83D\uDE00Z", "=1+1");
+            assertThat(blatt).contains("<c r=\"E3\" t=\"inlineStr\" s=\"1\">");
+        }
+    }
+
+    @Test
     void negativeBetraegeBleibenPraeziseUndCsvWirdNeutralisiert(@TempDir Path temp) throws Exception {
         SteuerExportZeile negativ = new SteuerExportZeile(2026, "CODE", "Kategorie",
                 LocalDate.of(2026, 1, 2), "Test", new BigDecimal("-0.01"), "CHF", "BESTAETIGT",
@@ -99,6 +114,15 @@ class SteuerTabellenTest {
         TrackingOutputStream ausgabe = new TrackingOutputStream();
         SteuerTabellen.xlsx(ausgabe, List.of(zeile("Partner")));
         assertThat(ausgabe.geschlossen).isFalse();
+    }
+
+    @Test
+    void xlsxHatDeterministischeBytes() throws Exception {
+        ByteArrayOutputStream erste = new ByteArrayOutputStream();
+        ByteArrayOutputStream zweite = new ByteArrayOutputStream();
+        SteuerTabellen.xlsx(erste, List.of(zeile("Partner")));
+        SteuerTabellen.xlsx(zweite, List.of(zeile("Partner")));
+        assertThat(erste.toByteArray()).isEqualTo(zweite.toByteArray());
     }
 
     private static SteuerExportZeile zeile(String partner) {

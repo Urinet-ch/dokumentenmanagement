@@ -14,6 +14,7 @@ import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
+import ch.urinet.archiv.steuer.application.SteuerExport;
 import ch.urinet.archiv.steuer.application.SteuerUebersicht;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
@@ -293,6 +294,16 @@ class JdbcSteuerMarkierungRepositoryTest {
                     assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
                     assertThat(fehler.code().detail()).contains("5'000");
                 });
+        SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> { },
+                new SteuerkategorienAbfrageKonfiguration(null) {
+                    @Override
+                    public boolean steuerfunktionAktiv() {
+                        return true;
+                    }
+                }, uebersicht, null));
+        assertThatThrownBy(() -> im(URINET, () -> export.laden(steuerjahr, "KEINE_TREFFER")))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS));
     }
 
     @Test

@@ -73,6 +73,26 @@ describe('Steuerübersicht', () => {
     http.verify();
   });
 
+  it('erklärt die Überschreitung der Jahresgrenze und unterscheidet andere Fehler', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
+      { fehlercode: 'STEUER_UEBERSICHT_ZU_GROSS' }, { status: 413, statusText: 'Zu gross' });
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.uebersichtZuGross);
+    const anzeigen = [...element.querySelectorAll('button')]
+      .find(button => button.textContent?.trim() === TEXTE.steuer.anzeigen)!;
+    anzeigen.click();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
+      { fehlercode: 'DATEI_ZU_GROSS' }, { status: 413, statusText: 'Zu gross' });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.steuer.ladeFehler);
+    http.verify();
+  });
+
   it('sendet ausgewählte Markierungen mit ihren Versionen und zeigt Konflikte', () => {
     konfigurieren();
     const http = TestBed.inject(HttpTestingController);

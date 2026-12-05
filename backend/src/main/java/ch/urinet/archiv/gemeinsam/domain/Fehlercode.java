@@ -72,7 +72,7 @@ public enum Fehlercode {
     BEWERTUNG_EXPORT_ZU_GROSS(413, "Auswertung zu gross",
             "Der Export enthält mehr als 5'000 Bewertungen. Bitte verkleinern Sie den Zeitraum oder schränken Sie den Sternebereich ein."),
     STEUER_UEBERSICHT_ZU_GROSS(413, "Steuerübersicht zu gross",
-            "Die Steuerübersicht enthält mehr als 5'000 Zeilen und wurde nicht geladen. Bitte wenden Sie sich an den Inhaber."),
+            "Die Steuerübersicht enthält mehr als 5'000 Zeilen und wurde nicht geladen. Bitte wenden Sie sich an die zuständige Person."),
     DATEITYP_UNBEKANNT(415, "Dateityp nicht unterstützt",
             "Dieser Dateityp wird nicht unterstützt. Bitte senden Sie ein PDF oder ein Bild (JPEG, PNG, HEIC, TIFF)."),
     MEDIENTYP_FALSCH(415, "Format der Anfrage nicht unterstützt",

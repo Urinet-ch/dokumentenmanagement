@@ -225,6 +225,8 @@ keine physische Löschung.
 Die JDBC-Abfrage der Übersicht setzt je Transaktion ein `statement_timeout` von 30 Sekunden und
 liefert höchstens 5'000 Zeilen. Bei einer grösseren Treffermenge werden Übersicht und Tabellenexport
 vor der Ausgabe mit HTTP 413 `STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
+Die Grenze gilt für das gesamte Steuerjahr vor einem optionalen Kategoriefilter des Tabellenexports;
+auch ein Export einer einzelnen Kategorie wird bei Überschreitung der Jahresgrenze abgelehnt.
 
 Der XLSX-Export schreibt das OOXML-Paket mit `ZipOutputStream` und `XMLStreamWriter` direkt in den
 Antwortstrom. FastExcel 0.20.3 stellt kein `quotePrefix` bereit; deshalb erhalten Zellen mit

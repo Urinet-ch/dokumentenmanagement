@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -51,12 +52,13 @@ public final class SteuerTabellen {
 
     public static void xlsx(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
         ZipOutputStream zip = new ZipOutputStream(ziel, StandardCharsets.UTF_8);
-        xmlEintrag(zip, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
-        xmlEintrag(zip, "_rels/.rels", SteuerTabellen::paketBeziehungen);
-        xmlEintrag(zip, "xl/workbook.xml", SteuerTabellen::arbeitsmappe);
-        xmlEintrag(zip, "xl/_rels/workbook.xml.rels", SteuerTabellen::arbeitsmappenBeziehungen);
-        xmlEintrag(zip, "xl/styles.xml", SteuerTabellen::stile);
-        xmlEintrag(zip, "xl/worksheets/sheet1.xml", xml -> blatt(xml, zeilen));
+        XMLOutputFactory factory = XMLOutputFactory.newFactory();
+        xmlEintrag(zip, factory, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
+        xmlEintrag(zip, factory, "_rels/.rels", SteuerTabellen::paketBeziehungen);
+        xmlEintrag(zip, factory, "xl/workbook.xml", SteuerTabellen::arbeitsmappe);
+        xmlEintrag(zip, factory, "xl/_rels/workbook.xml.rels", SteuerTabellen::arbeitsmappenBeziehungen);
+        xmlEintrag(zip, factory, "xl/styles.xml", SteuerTabellen::stile);
+        xmlEintrag(zip, factory, "xl/worksheets/sheet1.xml", xml -> blatt(xml, zeilen));
         zip.finish();
         zip.flush();
     }
@@ -140,13 +142,13 @@ public final class SteuerTabellen {
         xml.writeEndElement();
         xml.writeStartElement("cellStyleXfs");
         xml.writeAttribute("count", "1");
-        format(xml, 0, false);
+        format(xml, 0, false, false);
         xml.writeEndElement();
         xml.writeStartElement("cellXfs");
         xml.writeAttribute("count", "3");
-        format(xml, 0, false);
-        format(xml, 0, true);
-        format(xml, 164, false);
+        format(xml, 0, false, true);
+        format(xml, 0, true, true);
+        format(xml, 164, false, true);
         xml.writeEndElement();
         xml.writeStartElement("cellStyles");
         xml.writeAttribute("count", "1");
@@ -195,10 +197,13 @@ public final class SteuerTabellen {
         xml.writeEndElement();
     }
 
-    private static void xmlEintrag(ZipOutputStream zip, String pfad, XmlSchreiber schreiber) throws IOException {
-        zip.putNextEntry(new ZipEntry(pfad));
+    private static void xmlEintrag(ZipOutputStream zip, XMLOutputFactory factory, String pfad,
+                                   XmlSchreiber schreiber) throws IOException {
+        ZipEntry eintrag = new ZipEntry(pfad);
+        eintrag.setTimeLocal(LocalDateTime.of(1980, 1, 1, 0, 0));
+        zip.putNextEntry(eintrag);
         try {
-            XMLStreamWriter xml = XMLOutputFactory.newFactory().createXMLStreamWriter(zip, StandardCharsets.UTF_8.name());
+            XMLStreamWriter xml = factory.createXMLStreamWriter(zip, StandardCharsets.UTF_8.name());
             xml.writeStartDocument(StandardCharsets.UTF_8.name(), "1.0");
             schreiber.schreiben(xml);
             xml.writeEndDocument();
@@ -230,13 +235,16 @@ public final class SteuerTabellen {
         xml.writeAttribute("Target", ziel);
     }
 
-    private static void format(XMLStreamWriter xml, int format, boolean quotePrefix) throws XMLStreamException {
+    private static void format(XMLStreamWriter xml, int format, boolean quotePrefix, boolean zellformat)
+            throws XMLStreamException {
         xml.writeEmptyElement("xf");
         xml.writeAttribute("numFmtId", Integer.toString(format));
         xml.writeAttribute("fontId", "0");
         xml.writeAttribute("fillId", "0");
         xml.writeAttribute("borderId", "0");
-        xml.writeAttribute("xfId", "0");
+        if (zellformat) {
+            xml.writeAttribute("xfId", "0");
+        }
         if (format != 0) {
             xml.writeAttribute("applyNumberFormat", "1");
         }
@@ -251,7 +259,7 @@ public final class SteuerTabellen {
     }
 
     private static void textzelle(XMLStreamWriter xml, String bezug, String text) throws XMLStreamException {
-        String wert = text == null ? "" : text;
+        String wert = xmlText(text);
         xml.writeStartElement("c");
         xml.writeAttribute("r", bezug);
         xml.writeAttribute("t", "inlineStr");
@@ -265,6 +273,18 @@ public final class SteuerTabellen {
         xml.writeEndElement();
         xml.writeEndElement();
         xml.writeEndElement();
+    }
+
+    // XMLStreamWriter escaped den Text; unzulässige Codepoints müssen vorher entfernt werden.
+    private static String xmlText(String text) {
+        if (text == null) {
+            return "";
+        }
+        StringBuilder gueltig = new StringBuilder(text.length());
+        text.codePoints().filter(c -> c == '\t' || c == '\n' || c == '\r'
+                || c >= 0x20 && c <= 0xD7FF || c >= 0xE000 && c <= 0xFFFD
+                || c >= 0x10000 && c <= 0x10FFFF).forEach(gueltig::appendCodePoint);
+        return gueltig.toString();
     }
 
     private static void textSchreiben(XMLStreamWriter xml, String wert) throws XMLStreamException {
