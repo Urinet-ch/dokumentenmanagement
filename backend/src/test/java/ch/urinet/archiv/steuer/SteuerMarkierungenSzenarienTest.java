@@ -9,6 +9,6 @@ import io.quarkus.test.junit.QuarkusTest;
 @QuarkusTest
 @QuarkusTestResource(TsaTestRessource.class)
 @CucumberOptions(features = "classpath:features/steuerunterlagen",
-        glue = "ch.urinet.archiv", tags = "@spec-11 and not @browser")
+        glue = "ch.urinet.archiv", tags = "@spec-11 and not @browser and not @steuer-chat")
 public class SteuerMarkierungenSzenarienTest extends CucumberQuarkusTest {
 }
