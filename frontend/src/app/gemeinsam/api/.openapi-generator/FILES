@@ -181,6 +181,7 @@ model/reihe.ts
 model/rolle.ts
 model/rollen-aenderung.ts
 model/schlechte-antwort-dto.ts
+model/seite-dto.ts
 model/stand.ts
 model/stapel-dokument.ts
 model/stapel-einstellungen.ts
@@ -197,6 +198,7 @@ model/steuer-markierung-version.ts
 model/steuer-markierung.ts
 model/suchergebnis.ts
 model/suchtreffer.ts
+model/summe-dto.ts
 model/trennblatt-anfrage.ts
 model/trennblatt-wunsch.ts
 model/typ.ts

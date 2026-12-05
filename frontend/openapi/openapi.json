@@ -4180,6 +4180,30 @@
           }
         }
       },
+      "SeiteDto" : {
+        "type" : "object",
+        "properties" : {
+          "zeilen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ZeileDto"
+            }
+          },
+          "summen" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SummeDto"
+            }
+          },
+          "seite" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "weitere" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Stand" : {
         "type" : "object",
         "properties" : {
@@ -4643,6 +4667,26 @@
             }, {
               "type" : "null"
             } ]
+          }
+        }
+      },
+      "SummeDto" : {
+        "type" : "object",
+        "properties" : {
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "kategorieName" : {
+            "type" : "string"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "kategorieSumme" : {
+            "type" : "string"
+          },
+          "jahresSumme" : {
+            "type" : "string"
           }
         }
       },
@@ -12024,6 +12068,15 @@
             "format" : "int32"
           }
         }, {
+          "description" : "Seitennummer ab 0",
+          "name" : "seite",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 0
+          }
+        }, {
           "name" : "X-Real-Ip",
           "in" : "header",
           "schema" : {
@@ -12036,13 +12089,13 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/ZeileDto"
-                  }
+                  "$ref" : "#/components/schemas/SeiteDto"
                 }
               }
             }
+          },
+          "400" : {
+            "description" : "Steuerjahr oder Seitennummer ungültig"
           },
           "401" : {
             "description" : "Anmeldung erforderlich"
@@ -12149,6 +12202,9 @@
           "403" : {
             "description" : "Steuerzugriff nicht erlaubt"
           },
+          "413" : {
+            "description" : "Gefilterter Export enthält mehr als 5'000 Zeilen"
+          },
           "401" : {
             "description" : "Not Authorized"
           }
@@ -12193,6 +12249,9 @@
           },
           "403" : {
             "description" : "Steuerzugriff nicht erlaubt"
+          },
+          "413" : {
+            "description" : "Gefilterter Export enthält mehr als 5'000 Zeilen"
           },
           "401" : {
             "description" : "Not Authorized"

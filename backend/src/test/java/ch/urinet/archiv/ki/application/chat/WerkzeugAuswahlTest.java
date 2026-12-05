@@ -28,13 +28,16 @@ class WerkzeugAuswahlTest {
     void steuerwerkzeugNurMitSteuerrechtUndAktiverFunktion() {
         WerkzeugAuswahl aktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> true);
         WerkzeugAuswahl inaktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> false);
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.INHABER), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("INHABER").isTrue();
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.TREUHAENDER), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("TREUHAENDER").isFalse();
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.MITARBEITER), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("MITARBEITER").isFalse();
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.GESCHAEFTSSTELLE), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("GESCHAEFTSSTELLE").isFalse();
         for (Rolle rolle : Rolle.values()) {
             WerkzeugKontext kontext = WerkzeugKontext.fuer(URINET, new Benutzer("b", rolle), null);
-            boolean rechte = Rechtematrix.ergebnis(rolle, Aktion.A32) == Ergebnis.ERLAUBT
-                    && Rechtematrix.ergebnis(rolle, Aktion.A35) == Ergebnis.ERLAUBT
-                    && WerkzeugAuswahl.vollstaendigkeitErlaubt(kontext.sicht());
-            assertThat(aktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT))
-                    .as(rolle.name()).isEqualTo(rechte);
             assertThat(inaktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isFalse();
         }
     }

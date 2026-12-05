@@ -21,6 +21,8 @@ import { MehrfachDto } from '../model/mehrfach-dto';
 // @ts-ignore
 import { SteuerJahresfreigabe } from '../model/steuer-jahresfreigabe';
 // @ts-ignore
+import { SeiteDto } from '../model/seite-dto';
+// @ts-ignore
 import { SteuerMarkierung } from '../model/steuer-markierung';
 // @ts-ignore
 import { SteuerMarkierungAngaben } from '../model/steuer-markierung-angaben';
@@ -28,8 +30,6 @@ import { SteuerMarkierungAngaben } from '../model/steuer-markierung-angaben';
 import { SteuerMarkierungMehrfachAendern } from '../model/steuer-markierung-mehrfach-aendern';
 // @ts-ignore
 import { VerfuegbarkeitDto } from '../model/verfuegbarkeit-dto';
-// @ts-ignore
-import { ZeileDto } from '../model/zeile-dto';
 
 // @ts-ignore
 import { BASE_PATH, COLLECTION_FORMATS }                     from '../variables';
@@ -739,18 +739,30 @@ export class SteuerunterlagenService extends BaseService {
      * Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung
      * @endpoint get /api/v1/steuer/uebersicht/{jahr}
      * @param jahr
+     * @param seite Seitennummer ab 0
      * @param xRealIp
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1SteuerUebersichtJahrGet(jahr: number, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<ZeileDto>>;
-    public apiV1SteuerUebersichtJahrGet(jahr: number, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<ZeileDto>>>;
-    public apiV1SteuerUebersichtJahrGet(jahr: number, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<ZeileDto>>>;
-    public apiV1SteuerUebersichtJahrGet(jahr: number, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1SteuerUebersichtJahrGet(jahr: number, seite?: number, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<SeiteDto>;
+    public apiV1SteuerUebersichtJahrGet(jahr: number, seite?: number, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<SeiteDto>>;
+    public apiV1SteuerUebersichtJahrGet(jahr: number, seite?: number, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<SeiteDto>>;
+    public apiV1SteuerUebersichtJahrGet(jahr: number, seite?: number, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (jahr === null || jahr === undefined) {
             throw new Error('Required parameter jahr was null or undefined when calling apiV1SteuerUebersichtJahrGet.');
         }
+
+        let localVarQueryParameters = new OpenApiHttpParams(this.encoder);
+
+        localVarQueryParameters = this.addToHttpParams(
+            localVarQueryParameters,
+            'seite',
+            <any>seite,
+            QueryParamStyle.Form,
+            true,
+        );
+
 
         let localVarHeaders = this.defaultHeaders;
         if (xRealIp !== undefined && xRealIp !== null) {
@@ -785,9 +797,10 @@ export class SteuerunterlagenService extends BaseService {
 
         let localVarPath = `/api/v1/steuer/uebersicht/${this.configuration.encodeParam({name: "jahr", value: jahr, in: "path", style: "simple", explode: false, dataType: "number", dataFormat: "int32"})}`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Array<ZeileDto>>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<SeiteDto>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
+                params: localVarQueryParameters.toHttpParams(),
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

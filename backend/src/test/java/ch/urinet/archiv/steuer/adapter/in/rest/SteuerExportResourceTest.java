@@ -61,7 +61,7 @@ class SteuerExportResourceTest {
         UUID markierung = UUID.randomUUID();
         QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
             @Override
-            public List<Zeile> laden(int steuerjahr) {
+            public List<Zeile> laden(int steuerjahr, String kategorie, int offset, int limit) {
                 return List.of(new Zeile(markierung, dokument, 1, LocalDate.of(2026, 1, 1), "=Testpartner", "CODE",
                         "Test", new BigDecimal("12.34"), "CHF", new BigDecimal("12.34"), new BigDecimal("12.34"),
                         true, "Teilposition"));
@@ -113,7 +113,7 @@ class SteuerExportResourceTest {
             int fehlerjahr = jahr + 1;
             QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
                 @Override
-                public List<Zeile> laden(int steuerjahr) {
+                public List<Zeile> laden(int steuerjahr, String kategorie, int offset, int limit) {
                     if (steuerjahr == fehlerjahr) {
                         throw new FachFehler(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
                     }
@@ -122,7 +122,7 @@ class SteuerExportResourceTest {
             }, JdbcSteuerUebersicht.class);
             for (String format : List.of("csv", "xlsx")) {
                 given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
-                        .queryParam("kategorie", "KEINE_TREFFER")
+                        .queryParam("kategorie", "GROSSE_KATEGORIE")
                         .get("/api/v1/steuerjahre/" + fehlerjahr + "/export/" + format).then().statusCode(413);
                 given().auth().oauth2(inhaber).header("X-Real-Ip", "192.0.2.17")
                         .get("/api/v1/steuerjahre/" + (fehlerjahr + 1) + "/export/" + format).then().statusCode(500);

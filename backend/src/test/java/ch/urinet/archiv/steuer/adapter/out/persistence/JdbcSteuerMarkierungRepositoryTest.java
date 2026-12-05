@@ -224,7 +224,7 @@ class JdbcSteuerMarkierungRepositoryTest {
             return null;
         });
 
-        var zeilen = im(URINET, () -> uebersicht.laden(8531));
+        var zeilen = im(URINET, () -> uebersicht.laden(8531, null, 0, 100));
         assertThat(zeilen).hasSize(4);
         assertThat(zeilen).filteredOn(z -> z.waehrung().equals("CHF") && z.kategorieCode().equals("PRIVAT_A"))
                 .hasSize(2).allSatisfy(z -> {
@@ -239,14 +239,25 @@ class JdbcSteuerMarkierungRepositoryTest {
             assertThat(z.kategorieSumme()).isEqualByComparingTo("2.50");
             assertThat(z.jahresSumme()).isEqualByComparingTo("2.50");
         });
-        assertThat(im(ZWEITER, () -> uebersicht.laden(8531))).isEmpty();
-        assertThat(im(URINET, () -> uebersicht.laden(2025))).isEmpty();
+        var summen = im(URINET, () -> uebersicht.seite(8531, 0, 100).summen());
+        assertThat(summen).hasSize(3);
+        assertThat(summen).filteredOn(s -> s.waehrung().equals("CHF") && s.kategorieCode().equals("PRIVAT_A"))
+                .singleElement().satisfies(s -> {
+                    assertThat(s.kategorieSumme()).isEqualByComparingTo("16.00");
+                    assertThat(s.jahresSumme()).isEqualByComparingTo("23.00");
+                });
+        assertThat(summen).filteredOn(s -> s.waehrung().equals("USD")).singleElement().satisfies(s -> {
+            assertThat(s.kategorieSumme()).isEqualByComparingTo("2.50");
+            assertThat(s.jahresSumme()).isEqualByComparingTo("2.50");
+        });
+        assertThat(im(ZWEITER, () -> uebersicht.laden(8531, null, 0, 100))).isEmpty();
+        assertThat(im(URINET, () -> uebersicht.laden(2025, null, 0, 100))).isEmpty();
         im(URINET, () -> {
             entityManager.createNativeQuery("update dokument set status = 'ARCHIVIERUNG' where id = :id")
                     .setParameter("id", dokumentId).executeUpdate();
             return null;
         });
-        assertThat(im(URINET, () -> uebersicht.laden(8531))).isEmpty();
+        assertThat(im(URINET, () -> uebersicht.laden(8531, null, 0, 100))).isEmpty();
     }
 
     @Test
@@ -260,7 +271,7 @@ class JdbcSteuerMarkierungRepositoryTest {
         String partner = "K908-LIMIT-" + UUID.randomUUID();
 
         im(URINET, () -> {
-            assertThat(uebersicht.laden(steuerjahr)).isEmpty();
+            assertThat(uebersicht.laden(steuerjahr, null, 0, 100)).isEmpty();
             assertThat(entityManager.createNativeQuery("select current_setting('statement_timeout')")
                     .getSingleResult()).isEqualTo("30s");
             @SuppressWarnings("unchecked")
@@ -271,7 +282,7 @@ class JdbcSteuerMarkierungRepositoryTest {
                     returning id::text
                     """).setParameter("datum", LocalDate.of(steuerjahr, 1, 1))
                     .setParameter("jahr", steuerjahr).setParameter("partner", partner)
-                    .setParameter("anzahl", JdbcSteuerUebersicht.MAX_ZEILEN + 1).getResultList();
+                    .setParameter("anzahl", SteuerUebersicht.EXPORTGRENZE + 1).getResultList();
             weitereDokumente.addAll(dokumente.stream().map(UUID::fromString).toList());
             entityManager.createNativeQuery("""
                     insert into steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
@@ -281,8 +292,10 @@ class JdbcSteuerMarkierungRepositoryTest {
                     insert into steuer_markierung_version (markierung_id, version, steuerjahr, kategorie_code,
                         kategorie_name, kategorie_bereich, status, status_vorher, betrag_uebernommen, waehrung,
                         betrag_quelle, teilbetrag, begruendung, konfigurationsversion, geaendert_von, zeit_utc)
-                    select m.id, 1, :jahr, 'K908_LIMIT', 'Synthetische Grenze', 'FIRMA', 'BESTAETIGT', null,
-                        1.00, 'CHF', 'DOKUMENT', false, null, 'v1', 'test', :zeit
+                    select m.id, 1, :jahr,
+                        case when row_number() over (order by d.id) = 1 then 'Z_KLEIN' else 'K908_LIMIT' end,
+                        case when row_number() over (order by d.id) = 1 then 'Klein' else 'Synthetische Grenze' end,
+                        'FIRMA', 'BESTAETIGT', null, 1.00, 'CHF', 'MANUELL', false, 'Synthetisch', 'v1', 'test', :zeit
                     from steuer_markierung m join dokument d on d.id = m.dokument_id
                     where d.partner_name = :partner
                     """).setParameter("jahr", steuerjahr).setParameter("zeit", ZEIT)
@@ -290,19 +303,97 @@ class JdbcSteuerMarkierungRepositoryTest {
             return null;
         });
 
-        assertThatThrownBy(() -> im(URINET, () -> uebersicht.laden(steuerjahr)))
-                .isInstanceOfSatisfying(FachFehler.class, fehler -> {
-                    assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
-                    assertThat(fehler.code().detail()).contains("5'000");
+        SteuerkategorienAbfrageKonfiguration kategorien = new SteuerkategorienAbfrageKonfiguration(null) {
+            @Override
+            public boolean steuerfunktionAktiv() {
+                return true;
+            }
+
+            @Override
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return Optional.of(new SteuerKategorie(code, "Synthetisch", SteuerBereich.FIRMA, "v1"));
+            }
+        };
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht,
+                new SteuerMarkierungen(dokumente, repository, kategorien));
+        var erste = im(URINET, () -> service.seite(steuerjahr, 0));
+        assertThat(erste.zeilen()).hasSize(100);
+        assertThat(erste.weitere()).isTrue();
+        assertThat(erste.summen()).hasSize(2).allSatisfy(s -> {
+            assertThat(s.jahresSumme()).isEqualByComparingTo("5001.00");
+            assertThat(s.kategorieSumme()).isEqualByComparingTo(
+                    s.kategorieCode().equals("Z_KLEIN") ? "1.00" : "5000.00");
+        });
+        var letzte = im(URINET, () -> service.seite(steuerjahr, 50));
+        assertThat(letzte.zeilen()).hasSize(1);
+        assertThat(letzte.weitere()).isFalse();
+        SteuerkategorienAbfrageKonfiguration originalKategorien = ClientProxy.unwrap(this.kategorien);
+        QuarkusMock.installMockForType(kategorien, SteuerkategorienAbfrageKonfiguration.class);
+        try {
+            String token = Testanmeldung.token("inhaber-urinet");
+            String pfad = "/api/v1/steuer/uebersicht/" + steuerjahr;
+            given().auth().oauth2(token).queryParam("seite", 0).get(pfad).then().statusCode(200)
+                    .body("zeilen.size()", org.hamcrest.Matchers.equalTo(100))
+                    .body("summen.size()", org.hamcrest.Matchers.equalTo(2))
+                    .body("summen.jahresSumme", org.hamcrest.Matchers.everyItem(
+                            org.hamcrest.Matchers.equalTo("5001.00")))
+                    .body("weitere", org.hamcrest.Matchers.equalTo(true));
+            given().auth().oauth2(token).queryParam("seite", 50).get(pfad).then().statusCode(200)
+                    .body("zeilen.size()", org.hamcrest.Matchers.equalTo(1))
+                    .body("zeilen[0].kategorieCode", org.hamcrest.Matchers.equalTo("Z_KLEIN"))
+                    .body("weitere", org.hamcrest.Matchers.equalTo(false));
+            given().auth().oauth2(token).queryParam("seite", -1).get(pfad).then().statusCode(400);
+        } finally {
+            QuarkusMock.installMockForType(originalKategorien, SteuerkategorienAbfrageKonfiguration.class);
+        }
+        SteuerExport export = new SteuerExport(service);
+        assertThat(im(URINET, () -> export.laden(steuerjahr, "Z_KLEIN")))
+                .singleElement().satisfies(z -> {
+                    assertThat(z.kategorieSumme()).isEqualByComparingTo("1.00");
+                    assertThat(z.jahresSumme()).isEqualByComparingTo("5001.00");
                 });
-        SteuerExport export = new SteuerExport(new SteuerUebersicht((aktion, jahr) -> { },
-                new SteuerkategorienAbfrageKonfiguration(null) {
-                    @Override
-                    public boolean steuerfunktionAktiv() {
-                        return true;
-                    }
-                }, uebersicht, null));
-        assertThatThrownBy(() -> im(URINET, () -> export.laden(steuerjahr, "KEINE_TREFFER")))
+        assertThat(im(URINET, () -> export.laden(steuerjahr, "K908_LIMIT"))).hasSize(5000);
+        assertThat(im(URINET, () -> export.laden(steuerjahr, "KEINE_TREFFER"))).isEmpty();
+        assertThatThrownBy(() -> im(URINET, () -> export.laden(steuerjahr, null)))
+                .isInstanceOfSatisfying(FachFehler.class,
+                        fehler -> {
+                            assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
+                            assertThat(fehler.code().detail()).contains("Kategorie", "5'000");
+                        });
+        var ausgewaehlt = letzte.zeilen().getFirst();
+        assertThatThrownBy(() -> im(URINET, () -> {
+            service.gemeinsamAendern(steuerjahr, List.of(new SteuerUebersicht.Auswahl(
+                    ausgewaehlt.dokumentId(), ausgewaehlt.markierungId(), ausgewaehlt.version() + 1)),
+                    steuerjahr - 1, null, "Synthetische Korrektur", "test");
+            return null;
+        })).isInstanceOfSatisfying(FachFehler.class,
+                fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.VERSION_KONFLIKT));
+        im(URINET, () -> {
+            service.gemeinsamAendern(steuerjahr, List.of(new SteuerUebersicht.Auswahl(
+                    ausgewaehlt.dokumentId(), ausgewaehlt.markierungId(), ausgewaehlt.version())),
+                    steuerjahr - 1, null, "Synthetische Korrektur", "test");
+            return null;
+        });
+        assertThat(im(URINET, () -> repository.aktuelle(ausgewaehlt.markierungId(), false)))
+                .get().extracting(SteuerMarkierung::status).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
+        im(URINET, () -> {
+            UUID id = UUID.randomUUID();
+            entityManager.createNativeQuery("""
+                    insert into steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
+                    values (:id, :dokument, 'test', :zeit)
+                    """).setParameter("id", id).setParameter("dokument", ausgewaehlt.dokumentId())
+                    .setParameter("zeit", ZEIT).executeUpdate();
+            entityManager.createNativeQuery("""
+                    insert into steuer_markierung_version (markierung_id, version, steuerjahr, kategorie_code,
+                        kategorie_name, kategorie_bereich, status, status_vorher, betrag_uebernommen, waehrung,
+                        betrag_quelle, teilbetrag, begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                    values (:id, 1, :jahr, 'K908_LIMIT', 'Synthetische Grenze', 'FIRMA', 'BESTAETIGT', null,
+                        1.00, 'CHF', 'MANUELL', false, 'Synthetisch', 'v1', 'test', :zeit)
+                    """).setParameter("id", id).setParameter("jahr", steuerjahr).setParameter("zeit", ZEIT)
+                    .executeUpdate();
+            return null;
+        });
+        assertThatThrownBy(() -> im(URINET, () -> export.laden(steuerjahr, "K908_LIMIT")))
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS));
     }

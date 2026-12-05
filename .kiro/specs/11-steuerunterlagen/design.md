@@ -231,11 +231,12 @@ gesichert. Benachrichtigungen enthalten nur Link und Export-ID. Die fachliche Au
 Löschbehandlung aller Artefakte bleibt OD-8 und wird in 32.2 mit Spec 08 geprüft; bis dahin erfolgt
 keine physische Löschung.
 
-Die JDBC-Abfrage der Übersicht setzt je Transaktion ein `statement_timeout` von 30 Sekunden und
-liefert höchstens 5'000 Zeilen. Bei einer grösseren Treffermenge werden Übersicht und Tabellenexport
-vor der Ausgabe mit HTTP 413 `STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
-Die Grenze gilt für das gesamte Steuerjahr vor einem optionalen Kategoriefilter des Tabellenexports;
-auch ein Export einer einzelnen Kategorie wird bei Überschreitung der Jahresgrenze abgelehnt.
+Die JDBC-Abfrage setzt je Transaktion ein `statement_timeout` von 30 Sekunden. Die Übersicht
+liefert die Zeilen seitenweise und die vollständigen SQL-Summen für alle Kategorien und Währungen
+des Jahres. Die Mehrfachänderung prüft die gewählten Markierungen unabhängig von der Seite.
+Für den Tabellenexport wird ein optionaler Kategoriefilter vor der Grenze angewandt. Erst wenn die
+gefilterte Menge 5'000 Zeilen übersteigt, wird der Export vor der Ausgabe mit HTTP 413
+`STEUER_UEBERSICHT_ZU_GROSS` abgelehnt.
 
 Der XLSX-Export schreibt das OOXML-Paket mit `ZipOutputStream` und `XMLStreamWriter` direkt in den
 Antwortstrom. FastExcel 0.20.3 stellt kein `quotePrefix` bereit; deshalb erhalten Zellen mit
@@ -396,7 +397,6 @@ werden vor deren Ergebnis festgelegt.
   rechtlich geprüfte Datenort- und Aufbewahrungsbehandlung aufnehmen.
 - Benutzeroberfläche, Hilfe und Einführung gemäss Spec 07 nachführen, sobald die konkreten
   Benutzeraktionen entschieden und umgesetzt werden.
-
 
 ## Verweise
 

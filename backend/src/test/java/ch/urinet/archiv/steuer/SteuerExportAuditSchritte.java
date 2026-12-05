@@ -68,7 +68,7 @@ public class SteuerExportAuditSchritte {
         }, SteuerkategorienAbfrage.class);
         QuarkusMock.installMockForType(new JdbcSteuerUebersicht(null) {
             @Override
-            public List<Zeile> laden(int steuerjahr) {
+            public List<Zeile> laden(int steuerjahr, String kategorie, int offset, int limit) {
                 return List.of(new Zeile(UUID.randomUUID(), UUID.randomUUID(), 1,
                         LocalDate.of(2026, 1, 1), PARTNER, "CODE", "Test", new BigDecimal(BETRAG), "CHF",
                         new BigDecimal(BETRAG), new BigDecimal(BETRAG), true, "Teilposition"));

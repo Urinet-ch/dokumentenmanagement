@@ -55,6 +55,7 @@ public class SteuerExportResource {
     @Operation(summary = "Steuerunterlagen als CSV exportieren")
     @APIResponse(responseCode = "200", description = "Direkter CSV-Download")
     @APIResponse(responseCode = "403", description = "Steuerzugriff nicht erlaubt")
+    @APIResponse(responseCode = "413", description = "Gefilterter Export enthält mehr als 5'000 Zeilen")
     public Response csv(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie,
                         @Parameter(description = "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage")
                         @HeaderParam("X-Real-Ip") String ip) {
@@ -71,6 +72,7 @@ public class SteuerExportResource {
     @Operation(summary = "Steuerunterlagen als XLSX exportieren")
     @APIResponse(responseCode = "200", description = "Direkter XLSX-Download")
     @APIResponse(responseCode = "403", description = "Steuerzugriff nicht erlaubt")
+    @APIResponse(responseCode = "413", description = "Gefilterter Export enthält mehr als 5'000 Zeilen")
     public Response xlsx(@PathParam("jahr") int jahr, @QueryParam("kategorie") String kategorie,
                          @Parameter(description = "Vom Reverse Proxy gesetzte IP-Adresse der Anfrage")
                          @HeaderParam("X-Real-Ip") String ip) {
