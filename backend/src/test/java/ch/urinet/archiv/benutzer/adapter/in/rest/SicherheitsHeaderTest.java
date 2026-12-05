@@ -46,23 +46,42 @@ class SicherheitsHeaderTest {
 
     @Test
     void sicherheitsHeaderAuchBeiErfolgUndFehlern() {
-        pruefeHeader(given().queryParam("domain", "beispiel.test.invalid").get("/api/v1/branding"), 200, true);
-        pruefeHeader(given().get("/api/v1/benutzer"), 401, true);
-        pruefeHeader(given().get("/api/v1/public/v1/dokumente"), 404, true);
-        pruefeHeader(given().get("/public/v1/dokumente"), 401, false);
+        pruefeHeader(given().queryParam("domain", "beispiel.test.invalid").get("/api/v1/branding"), 200, false);
+        pruefeHeader(given().get("/api/v1/benutzer"), 401, false);
+        pruefeHeader(given().get("/api/v1/public/v1/dokumente"), 404, false);
+        pruefeHeader(given().get("/public/v1/dokumente"), 401, true);
         pruefeHeader(given().get("/q/health/ready"), 200, false);
     }
 
-    private static void pruefeHeader(Response antwort, int status, boolean api) {
+    @Test
+    void pwaAntwortenErhaltenRessourcenUndCacheHeader() {
+        Response startseite = given().get("/");
+        pruefeHeader(startseite, startseite.statusCode(), false);
+        assertThat(startseite.header("Cache-Control")).isEqualTo("no-cache");
+
+        Response manifest = given().get("/manifest.webmanifest");
+        pruefeHeader(manifest, manifest.statusCode(), false);
+        assertThat(manifest.header("Content-Type")).isEqualTo("application/manifest+json");
+
+        Response index = given().get("/index.html");
+        pruefeHeader(index, index.statusCode(), false);
+        assertThat(index.header("Cache-Control")).isEqualTo("no-cache");
+    }
+
+    private static void pruefeHeader(Response antwort, int status, boolean ohneCorp) {
         assertThat(antwort.statusCode()).isEqualTo(status);
         pruefeCsp(antwort);
         assertThat(antwort.headers().getList("X-Content-Type-Options"))
                 .extracting(io.restassured.http.Header::getValue).containsExactly("nosniff");
-        if (api) {
+        assertThat(antwort.header("Permissions-Policy"))
+                .isEqualTo("camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
+        assertThat(antwort.header("Cross-Origin-Opener-Policy")).isEqualTo("same-origin");
+        assertThat(antwort.header("Cross-Origin-Embedder-Policy")).isNull();
+        if (ohneCorp) {
+            assertThat(antwort.headers().getList("Cross-Origin-Resource-Policy")).isEmpty();
+        } else {
             assertThat(antwort.headers().getList("Cross-Origin-Resource-Policy"))
                     .extracting(io.restassured.http.Header::getValue).containsExactly("same-origin");
-        } else {
-            assertThat(antwort.headers().getList("Cross-Origin-Resource-Policy")).isEmpty();
         }
     }
 
