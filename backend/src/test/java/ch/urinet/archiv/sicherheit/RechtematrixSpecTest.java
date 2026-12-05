@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Die Rechtematrix der Domain stimmt Zelle für Zelle mit den Tabellen der Specs überein: Spec 01, Req 2.6 (A1–A14,
- * A24), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29) und Spec 11 (A30–A37); die
- * {@code requirements.md} dieser Specs und Spec 11 {@code design.md} sind die Quellen. Unbekannter Zellentext,
+ * A24, A30–A37), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29);
+ * Spec 11 {@code design.md} wiederholt A30–A37 und wird damit verglichen. Unbekannter Zellentext,
  * eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
@@ -52,7 +52,7 @@ class RechtematrixSpecTest {
         Map<Aktion, Map<Rolle, Ergebnis>> verwaltung = lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> produktivimport = lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> steuer = lesen(Files.readAllLines(STEUER_DESIGN));
-        List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport, steuer);
+        List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport);
         for (int i = 0; i < quellen.size(); i++) {
             for (int j = i + 1; j < quellen.size(); j++) {
                 assertThat(quellen.get(i).keySet()).doesNotContainAnyElementsOf(quellen.get(j).keySet());
@@ -62,6 +62,7 @@ class RechtematrixSpecTest {
                 Aktion.A29);
         assertThat(steuer.keySet()).containsExactly(Aktion.A30, Aktion.A31, Aktion.A32, Aktion.A33, Aktion.A34,
                 Aktion.A35, Aktion.A36, Aktion.A37);
+        steuer.forEach((aktion, rollen) -> assertThat(spec.get(aktion)).as(aktion.toString()).isEqualTo(rollen));
         spec.putAll(wissen);
         spec.putAll(verwaltung);
         spec.putAll(produktivimport);
@@ -192,9 +193,6 @@ class RechtematrixSpecTest {
         }
         if (aktion.compareTo(Aktion.A25) >= 0 && aktion.compareTo(Aktion.A29) <= 0) {
             return "Spec 09, Req 15.1";
-        }
-        if (aktion.compareTo(Aktion.A30) >= 0 && aktion.compareTo(Aktion.A37) <= 0) {
-            return "Spec 11, Design";
         }
         return "Spec 01, Req 2.6";
     }

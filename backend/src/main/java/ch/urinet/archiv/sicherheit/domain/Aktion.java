@@ -35,7 +35,7 @@ public enum Aktion {
     A27("Quellenregister und Quellläufe ansehen"),
     A28("Quellen pflegen (Status, Bemerkung, Konfiguration, Geheimnis, Lauf starten)"),
     A29("Lücken begründen und Begründung zurückziehen"),
-    A30("Markierung manuell anlegen und ändern, Mehrfachänderung und KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente auslösen; zusätzlich A6"),
+    A30("Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen"),
     A31("Steuermarkierungen bestätigen oder ablehnen"),
     A32("Steuerübersicht und Summen lesen"),
     A33("Steuer-Tabellenexport anfordern und herunterladen"),

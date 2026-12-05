@@ -189,7 +189,8 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
             if (bisher.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
                 jahrPruefen(bisher.steuerjahr(), kategorie, dokument);
             }
-        } else if (!"EINGANGSKORB".equals(dokument.status())) {
+        } else if (!"EINGANGSKORB".equals(dokument.status())
+                || bisher.betragQuelle() != SteuerBetragQuelle.KI_VORSCHLAG) {
             archiviertPruefen(dokument);
         }
         SteuerMarkierung neu;

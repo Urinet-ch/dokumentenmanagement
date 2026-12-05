@@ -278,7 +278,7 @@ Die Steuerrechte ersetzen die zusätzlich nötigen Dokumentrechte nicht:
 
 | Nr. | Aktion | `inhaber` | `mitarbeiter` | `treuhaender` | `geschaeftsstelle` ¹ |
 | --- | --- | --- | --- | --- | --- |
-| A30 | Markierung manuell anlegen und ändern, Mehrfachänderung und KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente auslösen; zusätzlich A6 | erlaubt | 403 | 403 | 403 |
+| A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
 | A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
 | A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
 | A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
