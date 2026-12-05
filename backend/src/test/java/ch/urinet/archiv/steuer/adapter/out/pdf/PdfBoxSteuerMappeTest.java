@@ -21,20 +21,28 @@ class PdfBoxSteuerMappeTest {
     @Test
     void nichtDarstellbareZeichenUndSteuerzeichenBrechenDieMappeNichtAb(@TempDir Path arbeit) throws Exception {
         UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID andereId = UUID.fromString("00000000-0000-0000-0000-000000000002");
         Path datei = pdf(arbeit.resolve("beleg.pdf"));
         SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
-                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), "Müller 李 😀\tAG\u0000Ende", 1,
+                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1),
+                        "Müller 李 😀\tAG\u0000Ende\u2028Zeile\u2029Absatz\u202Eabc\u202D\u200B\u200D\uFEFF", 1,
                         "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
-                        List.of(markierung("A", "Kategorie 李", "A-1", "1.00")))));
+                        List.of(markierung("A", "Kategorie 李", "A-1", "1.00"))),
+                new SteuerMappeInhalt.Beleg(andereId, LocalDate.of(2026, 3, 2), "王", 1,
+                        "archiv/2026/" + andereId + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("B", "Kategorie B", "B-1", "1.00")))));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
 
-        var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit);
+        var ergebnis = new PdfBoxSteuerMappe().erstellen(2026, inhalt,
+                Map.of(id, datei, andereId, datei), ausgabe, arbeit);
 
-        assertThat(ergebnis.dokumente()).isEqualTo(1);
-        assertThat(ergebnis.seiten()).isEqualTo(2);
+        assertThat(ergebnis.dokumente()).isEqualTo(2);
+        assertThat(ergebnis.seiten()).isEqualTo(3);
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             String text = new PDFTextStripper().getText(dokument);
-            assertThat(text).contains("Kategorie: Kategorie ? (A)", "Partner: Müller ? ? AG Ende");
+            assertThat(text).contains("Kategorie: Kategorie [U+674E] (A)",
+                    "Partner: Müller [U+674E] [U+1F600] AG Ende Zeile Absatzabc", "Partner: [U+738B]");
+            assertThat(text).doesNotContain("\u202E", "\u202D", "\u200B", "\u200D", "\uFEFF");
         }
     }
 

@@ -207,7 +207,10 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                 throws IOException {
             StringBuilder darstellbar = new StringBuilder();
             for (int codepunkt : text.codePoints().toArray()) {
-                if (Character.isISOControl(codepunkt)) {
+                if (Character.getType(codepunkt) == Character.FORMAT) {
+                    continue;
+                }
+                if (Character.isISOControl(codepunkt) || codepunkt == 0x2028 || codepunkt == 0x2029) {
                     darstellbar.append(' ');
                 } else {
                     String zeichen = new String(Character.toChars(codepunkt));
@@ -215,7 +218,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                         schrift.encode(zeichen);
                         darstellbar.append(zeichen);
                     } catch (IllegalArgumentException e) {
-                        darstellbar.append('?');
+                        darstellbar.append(String.format(Locale.ROOT, "[U+%04X]", codepunkt));
                     }
                 }
             }
