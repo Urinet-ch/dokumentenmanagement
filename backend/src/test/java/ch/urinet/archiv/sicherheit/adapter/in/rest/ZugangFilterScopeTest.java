@@ -192,6 +192,29 @@ class ZugangFilterScopeTest {
     }
 
     @Test
+    void steueruebersichtVerlangtAlleSteuerUndDokumentrechte() {
+        for (String name : List.of("verfuegbar", "gemeinsamAendern")) {
+            Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
+                    .filter(m -> m.getName().equals(name)).findFirst().orElseThrow();
+            List<Aktion> rechte = name.equals("gemeinsamAendern")
+                    ? List.of(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)
+                    : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
+            for (Aktion fehlend : rechte) {
+                List<Aktion> geprueft = new ArrayList<>();
+                assertThatThrownBy(() -> steuerFilter(fehlend, geprueft, UUID.randomUUID())
+                        .pruefen(ressource(methode), anfrage()))
+                        .as("%s ohne %s", name, fehlend)
+                        .isInstanceOfSatisfying(Verweigerung.class,
+                                v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
+                assertThat(geprueft).contains(fehlend);
+            }
+            List<Aktion> geprueft = new ArrayList<>();
+            steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
+            assertThat(geprueft).containsExactlyElementsOf(rechte);
+        }
+    }
+
+    @Test
     void steuerLesenVerlangtA32UndA2SowieDokumentsichtbarkeit() {
         UUID dokumentId = UUID.randomUUID();
         for (String name : List.of("fuerDokument", "aktuell", "historie")) {
@@ -215,10 +238,10 @@ class ZugangFilterScopeTest {
     }
 
     @Test
-    void steueruebersichtVerfuegbarkeitVerlangtA32UndA2() {
+    void steueruebersichtVerfuegbarkeitVerlangtAlleRechte() {
         Method methode = java.util.Arrays.stream(SteuerUebersichtResource.class.getDeclaredMethods())
                 .filter(m -> m.getName().equals("verfuegbar")).findFirst().orElseThrow();
-        for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2)) {
+        for (Aktion fehlend : List.of(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4)) {
             assertThatThrownBy(() -> steuerFilter(fehlend, new ArrayList<>(), UUID.randomUUID())
                     .pruefen(ressource(methode), anfrage()))
                     .as("verfuegbar ohne %s", fehlend)
@@ -227,7 +250,7 @@ class ZugangFilterScopeTest {
         }
         List<Aktion> geprueft = new ArrayList<>();
         steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
-        assertThat(geprueft).containsExactly(Aktion.A32, Aktion.A2);
+        assertThat(geprueft).containsExactly(Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
     }
 
     @Test
@@ -255,7 +278,7 @@ class ZugangFilterScopeTest {
         }
         List<Aktion> geprueft = new ArrayList<>();
         steuerFilter(null, geprueft, UUID.randomUUID()).pruefen(ressource(methode), anfrage());
-        assertThat(geprueft).containsExactly(Aktion.A30, Aktion.A6);
+        assertThat(geprueft).containsExactly(Aktion.A30, Aktion.A6, Aktion.A32, Aktion.A2, Aktion.A3, Aktion.A4);
     }
 
     @Test

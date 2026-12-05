@@ -4,6 +4,7 @@ import ch.urinet.archiv.konfiguration.application.KonfigurationVersionsRepositor
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationsVersion;
+import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -72,6 +73,29 @@ public class PanacheKonfigurationVersionsRepository implements KonfigurationVers
     public List<KonfigurationsVersion> alle() {
         return KonfigurationVersionEintrag.<KonfigurationVersionEintrag>findAll(Sort.ascending("version"))
                 .list().stream().map(this::domain).toList();
+    }
+
+    @Override
+    public List<KonfigurationVersionsRepository.SteuerkategorieHistorie> steuerkategorienHistorisch() {
+        List<?> zeilen = em().createNativeQuery("""
+                select version, eintrag.kategorie::text
+                from konfiguration_version
+                cross join lateral jsonb_array_elements(
+                    coalesce(inhalt #> '{steuer,kategorien}', '[]'::jsonb)
+                ) as eintrag(kategorie)
+                order by version
+                """).getResultList();
+        return zeilen.stream().map(wert -> {
+            Object[] zeile = (Object[]) wert;
+            try {
+                SteuerkategorieEinstellung kategorie = json.readValue((String) zeile[1],
+                        SteuerkategorieEinstellung.class);
+                return new KonfigurationVersionsRepository.SteuerkategorieHistorie(
+                        ((Number) zeile[0]).intValue(), kategorie);
+            } catch (JsonProcessingException e) {
+                throw new IllegalStateException("Historische Steuerkategorie nicht lesbar", e);
+            }
+        }).toList();
     }
 
     @Override
