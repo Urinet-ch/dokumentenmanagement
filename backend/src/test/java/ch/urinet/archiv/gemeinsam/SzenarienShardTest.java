@@ -5,6 +5,8 @@ import ch.urinet.archiv.SzenarienShards;
 import ch.urinet.archiv.SzenarienTest;
 import ch.urinet.archiv.GoogleAnmeldungSzenarienTest;
 import ch.urinet.archiv.integration.WebseitenDateiMessfallTest;
+import ch.urinet.archiv.steuer.SteuerChatSzenarienTest;
+import ch.urinet.archiv.steuer.SteuerMarkierungenSzenarienTest;
 import io.cucumber.gherkin.GherkinParser;
 import io.cucumber.messages.types.Envelope;
 import io.cucumber.messages.types.Pickle;
@@ -77,6 +79,30 @@ class SzenarienShardTest {
                 .isEqualTo("@google-oidc");
         assertThat(WebseitenDateiMessfallTest.class.getAnnotation(CucumberOptions.class).tags())
                 .isEqualTo(SzenarienShards.SHARD_3);
+    }
+
+    @Test
+    void steuerChatLaeuftNurImEigenenRunner() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        Expression chatRunner = TagExpressionParser.parse(
+                SteuerChatSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        Expression markierungenRunner = TagExpressionParser.parse(
+                SteuerMarkierungenSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        List<List<String>> steuerChat = szenarien.stream().filter(tags -> tags.contains("@steuer-chat")).toList();
+
+        assertThat(steuerChat).isNotEmpty().allMatch(chatRunner::evaluate).noneMatch(markierungenRunner::evaluate);
+    }
+
+    @Test
+    void offeneJahresfreigabeLaeuftNichtImMarkierungenRunner() throws IOException {
+        List<List<String>> szenarien = szenarien(FEATURES);
+        Expression markierungenRunner = TagExpressionParser.parse(
+                SteuerMarkierungenSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
+        List<List<String>> offen = szenarien.stream()
+                .filter(tags -> tags.contains("@spec-11") && tags.contains("@offen-33.3")).toList();
+
+        assertThat(offen).isNotEmpty().noneMatch(markierungenRunner::evaluate);
+        assertThat(markierungenRunner.evaluate(List.of("@spec-11"))).isTrue();
     }
 
     @Test
