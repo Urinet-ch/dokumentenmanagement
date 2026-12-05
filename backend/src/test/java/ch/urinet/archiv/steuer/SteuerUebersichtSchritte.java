@@ -86,6 +86,7 @@ public class SteuerUebersichtSchritte {
     private Response treuhaenderUebersicht;
     private Response treuhaenderCsv;
     private Response treuhaenderXlsx;
+    private final Map<String, Long> verweigerungenVorher = new java.util.HashMap<>();
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -335,6 +336,42 @@ public class SteuerUebersichtSchritte {
             given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
                     .then().statusCode(403);
         }
+    }
+
+    @Wenn("Mitarbeiter und Treuhänder ohne Jahresfreigabe Steuerzugriffe versuchen")
+    public void verweigerteSteuerzugriffe() {
+        for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
+            for (String aktion : List.of("A32", "A33", "A37")) {
+                verweigerungenVorher.put(benutzer + aktion, anzahlVerweigerungen(benutzer, aktion));
+            }
+            String token = Testanmeldung.token(benutzer);
+            given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+            for (String format : List.of("csv", "xlsx")) {
+                given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
+                        .then().statusCode(403);
+            }
+            given().auth().oauth2(token).contentType(ContentType.JSON)
+                    .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                    .post("/api/v1/steuer/jahresfreigaben").then().statusCode(403);
+        }
+    }
+
+    @Dann("werden die Verweigerungen mit der jeweiligen Aktion protokolliert")
+    public void verweigerungenProtokolliert() {
+        for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
+            for (String aktion : List.of("A32", "A33", "A37")) {
+                long neu = anzahlVerweigerungen(benutzer, aktion) - verweigerungenVorher.get(benutzer + aktion);
+                assertThat(neu).as(benutzer + " " + aktion).isEqualTo(aktion.equals("A33") ? 2 : 1);
+            }
+        }
+    }
+
+    private long anzahlVerweigerungen(String benutzer, String aktion) {
+        return im(() -> ((Number) em.get().createNativeQuery("""
+                select count(*) from zugriff_protokoll
+                where benutzer = :benutzer and aktion = 'VERWEIGERT' and details ->> 'grund' = :aktion
+                """).setParameter("benutzer", Testanmeldung.sub(benutzer))
+                .setParameter("aktion", aktion).getSingleResult()).longValue());
     }
 
     @Angenommen("ein Inhaber hat das Steuerjahr freigegeben")

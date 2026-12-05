@@ -11985,7 +11985,7 @@
         },
         "summary" : "Freigeben",
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },
@@ -12024,7 +12024,7 @@
         },
         "summary" : "Widerrufen",
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },

@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.SichtregelSql;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
@@ -269,6 +270,7 @@ class SteuerSichtfilterDatenbankTest {
                     case "getPrincipal" -> (Principal) () -> "synthetisch";
                     default -> throw new UnsupportedOperationException(methode.getName());
                 });
-        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung, em);
+        var berechtigung = new Berechtigung((benutzer, id) -> true, (benutzer, rolle, aktion, id, grund) -> { });
+        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung, em, berechtigung);
     }
 }

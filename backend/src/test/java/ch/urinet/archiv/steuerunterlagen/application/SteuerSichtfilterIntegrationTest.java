@@ -6,6 +6,8 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.adapter.out.sicherheit.SteuerSichtfilterJahresfreigabe;
@@ -34,6 +36,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SteuerSichtfilterIntegrationTest {
     private static final UUID DOKUMENT_ID = UUID.randomUUID();
     private final List<String> sql = new ArrayList<>();
+    private final List<Aktion> verweigerungen = new ArrayList<>();
     private boolean freigabe = true;
     private boolean dokumentSichtbar = true;
     private boolean dokumentBestaetigt = true;
@@ -91,6 +94,16 @@ class SteuerSichtfilterIntegrationTest {
         assertThat(kategorienAbfragen).isEqualTo(2);
     }
 
+    @Test
+    void verweigerungenWerdenMitDerJeweiligenAktionGemeldet() {
+        freigabe = false;
+        for (SteuerAktion aktion : List.of(SteuerAktion.A32, SteuerAktion.A33, SteuerAktion.A35)) {
+            assertThatThrownBy(() -> filter(Set.of("treuhaender")).pruefen(aktion, 2025))
+                    .isInstanceOf(FachFehler.class);
+        }
+        assertThat(verweigerungen).containsExactly(Aktion.A32, Aktion.A33, Aktion.A35);
+    }
+
     private SteuerSichtfilterJahresfreigabe filter(Set<String> rollen) {
         JahresfreigabeRepository freigaben = new JahresfreigabeRepository() {
             @Override
@@ -145,7 +158,10 @@ class SteuerSichtfilterIntegrationTest {
             if (!methode.equals("get")) throw new UnsupportedOperationException(methode);
             return em;
         });
-        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung, entityManager);
+        var berechtigung = new Berechtigung((benutzer, id) -> true,
+                (benutzer, rolle, aktion, id, grund) -> verweigerungen.add(aktion.orElseThrow()));
+        return new SteuerSichtfilterJahresfreigabe((aktion, jahr) -> { }, identitaet, sichtpruefung,
+                entityManager, berechtigung);
     }
 
     private Dokument dokument() {
