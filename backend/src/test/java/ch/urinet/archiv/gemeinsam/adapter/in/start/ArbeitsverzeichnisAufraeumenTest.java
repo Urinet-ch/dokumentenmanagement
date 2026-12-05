@@ -64,6 +64,31 @@ class ArbeitsverzeichnisAufraeumenTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("archiv.arbeit.verzeichnis");
     }
 
+    @Test
+    void startRaeumtVerwaisteMappenAuchInSeparaterZwischenablageAuf() throws IOException {
+        Path arbeit = wurzel.resolve("arbeit");
+        Path ablage = Files.createDirectories(wurzel.resolve("separate-ablage"));
+        Path alt = Files.createDirectories(ablage.resolve("steuer-mappe-alt/zwischenstand"));
+        datei(alt.resolve("beleg.pdf"), ALT);
+        Files.setLastModifiedTime(alt, ALT);
+        Files.setLastModifiedTime(alt.getParent(), ALT);
+        Path jung = Files.createDirectories(ablage.resolve("steuer-mappe-jung"));
+        Path aktiveDatei = datei(jung.resolve("beleg.pdf"), JUNG);
+        Path andererOrdner = Files.createDirectories(ablage.resolve("anderer-auftrag"));
+        Path andereDatei = datei(andererOrdner.resolve("beleg.pdf"), ALT);
+        Path andereDateiMitPraefix = datei(ablage.resolve("steuer-mappe-datei"), ALT);
+        Path link = Files.createSymbolicLink(ablage.resolve("steuer-mappe-link"), andererOrdner);
+
+        new ArbeitsverzeichnisAufraeumen().beimStart(null, arbeit, ablage, Duration.ofHours(1));
+
+        assertThat(alt.getParent()).doesNotExist();
+        assertThat(aktiveDatei).exists();
+        assertThat(andereDatei).exists();
+        assertThat(andereDateiMitPraefix).exists();
+        assertThat(link).isSymbolicLink();
+        assertThat(arbeit).isDirectory();
+    }
+
     private static Path datei(Path pfad, FileTime zeit) throws IOException {
         Files.writeString(pfad, "x");
         Files.setLastModifiedTime(pfad, zeit);
