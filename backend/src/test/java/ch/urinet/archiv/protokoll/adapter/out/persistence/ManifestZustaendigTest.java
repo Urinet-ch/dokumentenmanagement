@@ -134,6 +134,17 @@ class ManifestZustaendigTest {
     }
 
     @Test
+    void sperrpruefstandLiestDiePersistierteHistorischeSperre() {
+        LocalDate datum = LocalDate.parse("2001-01-01");
+        Instant sperreBis = Instant.parse("2011-01-01T12:00:00Z");
+        Optional<ManifestDaten.Sperrpruefstand> stand = zurueckgerollt(() -> {
+            manifest(datum, null, T1, sperreBis);
+            return daten.sperrpruefstaende(Optional.of(datum.minusDays(1)), 1).stream().findFirst();
+        });
+        assertThat(stand).map(ManifestDaten.Sperrpruefstand::sperreBis).contains(Optional.of(sperreBis));
+    }
+
+    @Test
     void manifestEnthaeltWissensversionenUndLog() {
         ManifestSpeichern.Sammlung sammlung = zurueckgerollt(() -> speichern.sammeln(MANDANT,
                 ManifestFenster.fuer(LocalDate.parse("2001-01-02"), null)));
@@ -237,9 +248,13 @@ class ManifestZustaendigTest {
     }
 
     private void manifest(LocalDate datum, Instant von, Instant bis) {
+        manifest(datum, von, bis, null);
+    }
+
+    private void manifest(LocalDate datum, Instant von, Instant bis, Instant sperreBis) {
         ausfuehren("insert into " + MANDANT.schema() + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
-                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version) values (?, ?, ?, ?, ?, 0, "
-                + "'{}'::jsonb, ?, 'v1', ?, 's1')", p -> {
+                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version, sperre_bis) "
+                + "values (?, ?, ?, ?, ?, 0, '{}'::jsonb, ?, 'v1', ?, 's1', ?)", p -> {
             p.setObject(1, datum);
             p.setObject(2, von == null ? null : von.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
             p.setObject(3, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
@@ -247,6 +262,8 @@ class ManifestZustaendigTest {
             p.setString(5, von == null ? null : sha());
             p.setString(6, "manifest/" + datum + ".json");
             p.setString(7, sha());
+            p.setObject(8, sperreBis == null ? null : sperreBis.atOffset(ZoneOffset.UTC),
+                    Types.TIMESTAMP_WITH_TIMEZONE);
         });
     }
 
