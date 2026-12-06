@@ -29,14 +29,14 @@ public class ChatSteuerBewertungen {
     }
 
     @Transactional
-    public void speichern(UUID laufId, Benutzer benutzer, int sterne, ChatBewertung.Grund grund, String freitext) {
+    public void speichern(UUID laufId, Benutzer benutzer, int sterne, ChatBewertung.Grund grund) {
         if (!speicher.steuerlaufBewertungSperren(laufId, benutzer.id())) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         Instant jetzt = Instant.now();
         ChatSteuerBewertung bewertung;
         try {
-            bewertung = new ChatSteuerBewertung(laufId, benutzer.rolle().name(), sterne, grund, freitext,
+            bewertung = new ChatSteuerBewertung(laufId, benutzer.rolle().name(), sterne, grund,
                     jetzt.atZone(ZUERICH).toLocalDate().atStartOfDay(ZUERICH).toInstant());
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);

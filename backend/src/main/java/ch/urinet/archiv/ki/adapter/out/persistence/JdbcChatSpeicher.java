@@ -123,13 +123,13 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Transactional(Transactional.TxType.MANDATORY)
     public void steuerBewertungSpeichern(ChatSteuerBewertung bewertung) {
         aendern("insert into " + schema() + ".chat_steuer_bewertung "
-                        + "(lauf_id, rolle, kennzeichen, sterne, grund, freitext, zeit) "
-                        + "values (?, ?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
+                        + "(lauf_id, rolle, kennzeichen, sterne, grund, zeit) "
+                        + "values (?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
                         + "rolle = excluded.rolle, kennzeichen = excluded.kennzeichen, sterne = excluded.sterne, "
-                        + "grund = excluded.grund, freitext = excluded.freitext",
+                        + "grund = excluded.grund",
                 bewertung.laufId(), bewertung.rolle(), ChatSteuerBewertung.KENNZEICHEN,
                 bewertung.sterne(), bewertung.grund() == null ? null : bewertung.grund().name(),
-                bewertung.freitext(), Timestamp.from(bewertung.zeit()));
+                Timestamp.from(bewertung.zeit()));
     }
 
     @Override

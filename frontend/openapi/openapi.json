@@ -7152,7 +7152,7 @@
     "/api/v1/chat/laeufe/{laufId}/bewertung" : {
       "put" : {
         "summary" : "Nicht persistierte Steuerantwort bewerten",
-        "description" : "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.",
+        "description" : "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.",
         "tags" : [ "Chat" ],
         "parameters" : [ {
           "name" : "laufId",

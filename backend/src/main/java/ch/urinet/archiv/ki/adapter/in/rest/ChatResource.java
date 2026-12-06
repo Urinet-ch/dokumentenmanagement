@@ -325,7 +325,7 @@ public class ChatResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "Nicht persistierte Steuerantwort bewerten",
             description = "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung "
-                    + "aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
+                    + "aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
                     + "stammt aus dem abgeschlossenen Chat-Durchgang.")
     @RequestBody(required = true, description = "Bewertung ohne Steuerinhalte",
             content = @Content(schema = @Schema(implementation = BewertungEingabeDto.class)))
@@ -338,7 +338,10 @@ public class ChatResource {
     public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
         aufloesung.pruefen();
         BewertungEingabe eingabe = bewertungEingabe(bewertungKoerper(body));
-        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund(), eingabe.freitext());
+        if (eingabe.freitext() != null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund());
         return Response.noContent().build();
     }
 

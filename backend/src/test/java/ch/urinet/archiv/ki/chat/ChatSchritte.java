@@ -260,7 +260,7 @@ public class ChatSchritte {
         assertThat(zeilen("select rolle, kennzeichen, sterne, freitext from m_urinet.chat_steuer_bewertung "
                 + "where lauf_id = ?", lauf)).singleElement().satisfies(zeile -> {
             assertThat(zeile).containsEntry("rolle", "INHABER").containsEntry("kennzeichen", "STEUERANTWORT")
-                    .containsEntry("freitext", "SYNTH-BEWERTUNGSTEXT");
+                    .containsEntry("freitext", null);
             assertThat(zeile.get("sterne")).isInstanceOf(Number.class);
             assertThat(((Number) zeile.get("sterne")).intValue()).isEqualTo(2);
         });
@@ -289,13 +289,19 @@ public class ChatSchritte {
                 Timestamp.from(steuerBewertungZeit), lauf);
     }
 
-    @Dann("ist genau eine Steuerbewertung mit {int} Sternen und Freitext «{}» gespeichert")
-    public void steuerBewertungUpsert(int sterne, String freitext) throws SQLException {
+    @Dann("ist genau eine Steuerbewertung mit {int} Sternen ohne Freitext gespeichert")
+    public void steuerBewertungUpsert(int sterne) throws SQLException {
         UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
         assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isEqualTo(1);
         assertThat(zeilen("select sterne, freitext from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf))
                 .singleElement().satisfies(zeile -> assertThat(zeile).containsEntry("sterne", sterne)
-                        .containsEntry("freitext", freitext));
+                        .containsEntry("freitext", null));
+    }
+
+    @Dann("ist keine Steuerbewertung gespeichert")
+    public void keineSteuerbewertung() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isZero();
     }
 
     @Dann("enthält die Steuerbewertungsanfrage den Fehlercode «{word}»")

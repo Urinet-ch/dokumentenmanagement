@@ -16,13 +16,13 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
       | ende     |                   |           |        |                                   | 5/2                    |
     Wenn «inhaber-urinet» die Frage «SYNTH-STEUERFRAGE» stellt
     Dann endet der Stream mit «fertig»
-    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2,"freitext":"SYNTH-BEWERTUNGSTEXT"}»
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
     Und ist nur die Steuerbewertung ohne Chat-Inhalte gespeichert
     Angenommen der ursprüngliche Bewertungszeitpunkt wird festgehalten
-    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"freitext":"SYNTH-NEUE-BEWERTUNG"}»
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
-    Und ist genau eine Steuerbewertung mit 4 Sternen und Freitext «SYNTH-NEUE-BEWERTUNG» gespeichert
+    Und ist genau eine Steuerbewertung mit 4 Sternen ohne Freitext gespeichert
     Und ist der ursprüngliche Bewertungszeitpunkt erhalten
     Wenn «mitarbeiter-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":1}»
     Dann ist die Steuerbewertungsanfrage mit Status 404 beantwortet
@@ -60,10 +60,29 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
     Angenommen die bestehende Bewertung stammt vom vorigen Tag
-    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"freitext":"SYNTH-NEUE-BEWERTUNG"}»
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
-    Und ist genau eine Steuerbewertung mit 4 Sternen und Freitext «SYNTH-NEUE-BEWERTUNG» gespeichert
+    Und ist genau eine Steuerbewertung mit 4 Sternen ohne Freitext gespeichert
     Und ist der ursprüngliche Bewertungszeitpunkt erhalten
+
+  Szenario: Steuerbewertung ohne Freitext
+    Angenommen der Testagent liefert diese Folge:
+      | art      | name              | dokumente | belege | parameter | wert          |
+      | werkzeug | steuer_uebersicht |           |        |           |               |
+      | ergebnis | steuer_uebersicht |           | 0      |           |               |
+      | text     |                   |           |        |           | SYNTH-ANTWORT |
+      | ende     |                   |           |        |           | 5/2           |
+    Wenn «inhaber-urinet» die Frage «SYNTH-FRAGE» stellt
+    Dann endet der Stream mit «fertig»
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2,"freitext":"SYNTH-TEXT"}»
+    Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Und ist keine Steuerbewertung gespeichert
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2,"grund":"FALSCH","freitext":null}»
+    Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
+    Und ist nur die Steuerbewertung ohne Chat-Inhalte gespeichert
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"freitext":""}»
+    Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Und ist genau eine Steuerbewertung mit 2 Sternen ohne Freitext gespeichert
 
   Szenario: Steuerbewertungen sind nach 200 Versuchen pro Stunde begrenzt
     Angenommen «inhaber-urinet» hat bereits 200 Bewertungsversuche innerhalb der letzten Stunde
