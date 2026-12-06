@@ -185,9 +185,8 @@ Strukturen und Schemafehler ausserhalb der Steuerwerte bleiben Schemafehler.
 Eine KI-Antwort darf höchstens 100 Steuervorschläge je Dokument enthalten; eine grössere Antwort
 ist ein Schemafehler und wird nicht abgeschnitten. Dies begrenzt nur die KI-Antwort, nicht die
 Anzahl manuell erfasster Markierungen. Weitere Positionen sind gegebenenfalls manuell zu erfassen.
-Fehlt bei einem Dokument im Eingangskorb das gespeicherte Beleg- oder Geschäftsjahr, darf ein
-vollständiger KI-Vorschlag vorläufig als unbestätigte Markierung abgelegt werden. Vor der
-Bestätigung wird sein Jahr erneut gegen das bestätigte Dokument geprüft.
+Ein vollständiger KI-Vorschlag wird unabhängig vom Beleg- oder Geschäftsjahr des Dokuments
+als unbestätigte Markierung abgelegt; das Steuerjahr muss im gültigen Bereich 1 bis 9999 liegen.
 
 Die KI darf keine Steuermarkierung bestätigen. Die bisherige Bestätigung im Eingangskorb bleibt
 massgeblich; bei archivierten Dokumenten erfolgt die Prüfung ausserhalb des Eingangskorbs.

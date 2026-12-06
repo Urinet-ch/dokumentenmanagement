@@ -105,12 +105,7 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
                 unvollstaendig.add(vorschlag);
                 continue;
             }
-            Integer erwartetesJahr = switch (kategorie.get().bereich()) {
-                case PRIVAT -> dokument.datum() == null ? null : dokument.datum().getYear();
-                case FIRMA -> dokument.geschaeftsjahr();
-            };
-            if (erwartetesJahr == null && !"EINGANGSKORB".equals(dokument.status())
-                    || erwartetesJahr != null && jahr != erwartetesJahr) {
+            if (jahr < 1 || jahr > 9999) {
                 unvollstaendig.add(vorschlag);
                 continue;
             }

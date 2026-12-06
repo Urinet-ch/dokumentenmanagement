@@ -22,6 +22,8 @@ import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -106,10 +108,11 @@ class SteuerVorschlagAblageAdapterTest {
                 vorschlagOhneWaehrung("2026", "PRIVAT_A", "5.00"),
                 vorschlag("2026", "PRIVAT_A", "1.234", "CHF")));
 
-        assertThat(unvollstaendig).hasSize(4)
+        assertThat(unvollstaendig).hasSize(3)
                 .extracting(SteuerVorschlag::kategorieCode)
-                .containsExactly("NICHT_AKTIV", "PRIVAT_A", "PRIVAT_A", "PRIVAT_A");
-        assertThat(gespeichert).singleElement().satisfies(markierung -> {
+                .containsExactly("NICHT_AKTIV", "PRIVAT_A", "PRIVAT_A");
+        assertThat(gespeichert).hasSize(2);
+        assertThat(gespeichert.getFirst()).satisfies(markierung -> {
             assertThat(markierung.dokumentId()).isEqualTo(dokumentId);
             assertThat(markierung.steuerjahr()).isEqualTo(2026);
             assertThat(markierung.kategorie()).isEqualTo(kategorie);
@@ -118,6 +121,36 @@ class SteuerVorschlagAblageAdapterTest {
             assertThat(markierung.betragQuelle().name()).isEqualTo("KI_VORSCHLAG");
             assertThat(markierung.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
             assertThat(markierung.statusVorher()).isNull();
+        });
+        assertThat(gespeichert.get(1).steuerjahr()).isEqualTo(2025);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"EINGANGSKORB, PRIVAT", "EINGANGSKORB, FIRMA", "ARCHIVIERT, PRIVAT", "ARCHIVIERT, FIRMA"})
+    @Tag("req-3.10")
+    void speichertAbweichendesSteuerjahrInEingangskorbUndNachlauf(String status, SteuerBereich bereich) {
+        UUID id = UUID.randomUUID();
+        SteuerKategorie kategorie = new SteuerKategorie("AKTIV", "Aktiv", bereich, "v1");
+        List<SteuerMarkierung> gespeichert = new ArrayList<>();
+        SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
+            public boolean steuerfunktionAktiv() { return true; }
+            public List<SteuerKategorie> aktiveKategorien() { return List.of(kategorie); }
+            public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return kategorie.code().equals(code) ? Optional.of(kategorie) : Optional.empty();
+            }
+        };
+        SteuerDokumente dokumente = (dokumentId, sperren) -> Optional.of(
+                new SteuerDokumente.Stand(dokumentId, status, LocalDate.of(2026, 1, 1), 2026, false));
+        SteuerVorschlagAblageAdapter adapter = new SteuerVorschlagAblageAdapter(kategorien, dokumente,
+                new SteuerMarkierungen(dokumente, repository(gespeichert), kategorien), null);
+        var ungueltig = List.of(vorschlag("0", "AKTIV", "1.00", "CHF"),
+                vorschlag("10000", "AKTIV", "1.00", "CHF"));
+
+        assertThat(adapter.vorschlaegeSpeichern(id, List.of(vorschlag("2025", "AKTIV", "1.00", "CHF"),
+                ungueltig.get(0), ungueltig.get(1)))).containsExactlyElementsOf(ungueltig);
+        assertThat(gespeichert).singleElement().satisfies(markierung -> {
+            assertThat(markierung.steuerjahr()).isEqualTo(2025);
+            assertThat(markierung.status()).isEqualTo(SteuerMarkierungStatus.VORGESCHLAGEN);
         });
     }
 
