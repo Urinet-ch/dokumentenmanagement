@@ -109,6 +109,7 @@ public class ChatSchritte {
     private boolean benutzt;
     private long antwortVorSteuer;
     private Instant steuerBewertungZeit;
+    private String steuerBewertungXmin;
     private List<Map<String, Object>> echteBewertungsversuche;
     private Instant versucheSeit;
     private String testVersuchBenutzer;
@@ -327,6 +328,9 @@ public class ChatSchritte {
 
     @Angenommen("weitere alte und frische Limitzeilen sowie eine alte präzise Steuerbewertung existieren")
     public void weitereLimitzeilen() throws SQLException {
+        UUID bewerteterLauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        steuerBewertungXmin = (String) zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", bewerteterLauf).getFirst().get("version");
         testVersuchBenutzer = "SYNTH-" + UUID.randomUUID();
         Instant jetzt = Instant.now();
         versucheSeit = jetzt.minus(55, ChronoUnit.MINUTES);
@@ -387,6 +391,13 @@ public class ChatSchritte {
         assertThat(zeilen("select zeit from m_urinet.chat_steuer_bewertung where lauf_id = ?", steuerlaufZeitzone))
                 .singleElement().satisfies(zeile ->
                         assertThat(zeile).containsEntry("zeit", Timestamp.from(Instant.parse("2026-07-01T22:00:00Z"))));
+        assertThat(zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf))
+                .singleElement().satisfies(zeile -> assertThat(zeile).containsEntry("version", steuerBewertungXmin));
+        var bereinigteVersion = zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", steuerlaufZeitzone);
+        kurzlebigeLimitsAufraeumen();
+        assertThat(zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", steuerlaufZeitzone)).isEqualTo(bereinigteVersion);
     }
 
     @Dann("zählt der frische Steuerlauf bis zum Ende des Stundenfensters für das Fragenlimit")
