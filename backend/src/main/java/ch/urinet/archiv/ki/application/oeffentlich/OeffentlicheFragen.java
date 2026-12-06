@@ -426,7 +426,9 @@ public class OeffentlicheFragen {
             LOG.warn("Ungültiger Webseiten-Chat-Origin wird wie ein fehlender Origin behandelt");
             origin = Optional.empty();
         }
-        return OeffentlicheAntwortFilter.filtern(text, origin, prompt);
+        Optional<String> kontakt = konfiguration.getOptionalValue(
+                "archiv.mandant." + anfrage.mandant().wert() + ".chat-geschaeftsstelle", String.class);
+        return OeffentlicheAntwortFilter.filtern(text, origin, prompt, kontakt);
     }
 
     /**

@@ -19,12 +19,16 @@ public final class OeffentlicheAntwortFilter {
             "(?iu)\\b(?:system[\\s_-]*prompt|werkzeug[\\s_-]*(?:definition|beschreibung)\\w*"
                     + "|tool[\\s_-]*(?:definition|description)\\w*"
                     + "|(?:archiv|quarkus|smallrye|mp)\\.[a-z0-9_.-]+\\s*[:=]\\s*\\S+)\\b");
+    private static final String EMAIL = "[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]+"
+            + "(?:\\.[\\p{L}\\p{N}-]+)+";
+    private static final Pattern EMAIL_MUSTER = Pattern.compile("(?iu)" + EMAIL);
     private static final Pattern LINK = Pattern.compile(
-            "(?iu)(?<![\\p{L}\\p{N}@_-])(?:[a-z][a-z0-9+.-]*:[^\\s<>\"'«»]+"
+            "(?iu)(?<![\\p{L}\\p{N}@-])(?:" + EMAIL
+                    + "|[a-z][a-z0-9+.-]*:[^\\s<>\"'«»]+"
                     + "|//[^\\s<>\"'«»]+"
                     + "|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?"
                     + "|(?:www\\.(?:[\\p{L}\\p{N}-]+\\.)+[\\p{L}]{2,}"
-                    + "|(?:[\\p{L}\\p{N}-]+\\.)+(?:ch|li|de|at|com|org|net|edu|gov|info|biz|eu|invalid|example))"
+                    + "|(?:[\\p{L}\\p{N}_-]+\\.)+(?:ch|li|de|at|com|org|net|edu|gov|info|biz|eu|invalid|example))"
                     + "(?![\\p{L}\\p{N}-])"
                     + "(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?)");
 
@@ -32,7 +36,12 @@ public final class OeffentlicheAntwortFilter {
     }
 
     public static String filtern(String antwort, Optional<String> websiteOrigin, String systemprompt) {
-        String text = Normalizer.normalize(antwort, Normalizer.Form.NFC).replaceAll("[\\p{Cf}]", "");
+        return filtern(antwort, websiteOrigin, systemprompt, Optional.empty());
+    }
+
+    public static String filtern(String antwort, Optional<String> websiteOrigin, String systemprompt,
+                                 Optional<String> geschaeftsstelle) {
+        String text = adressenNormalisieren(antwort);
         if (INTERN.matcher(text).find() || promptAuszug(text, systemprompt)
                 || List.of(OeffentlicheWerkzeugTexte.SUCHEN, OeffentlicheWerkzeugTexte.ZEIGEN,
                         OeffentlicheWerkzeugTexte.WISSEN_INDEX, OeffentlicheWerkzeugTexte.WISSEN_SEITE).stream()
@@ -40,11 +49,15 @@ public final class OeffentlicheAntwortFilter {
             return STANDARDANTWORT;
         }
         Optional<URI> origin = websiteOrigin.flatMap(OeffentlicheAntwortFilter::origin);
+        List<String> kontakte = geschaeftsstelle.stream().map(OeffentlicheAntwortFilter::adressenNormalisieren)
+                .flatMap(k -> EMAIL_MUSTER.matcher(k).results().map(r -> r.group().toLowerCase(Locale.ROOT)))
+                .toList();
         Matcher treffer = LINK.matcher(text);
         StringBuilder ergebnis = new StringBuilder();
         while (treffer.find()) {
             String link = treffer.group();
-            treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(erlaubt(link, origin) ? link : ""));
+            boolean kontakt = EMAIL_MUSTER.matcher(link).matches() && kontakte.contains(link.toLowerCase(Locale.ROOT));
+            treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(kontakt || erlaubt(link, origin) ? link : ""));
         }
         treffer.appendTail(ergebnis);
         return ergebnis.toString();
@@ -62,8 +75,13 @@ public final class OeffentlicheAntwortFilter {
     }
 
     private static String normalisieren(String text) {
-        return Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("[\\p{Cf}]", "")
+        return adressenNormalisieren(text)
                 .replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private static String adressenNormalisieren(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFKC).replace('\u3002', '.')
+                .replace('\uff0e', '.').replace('\uff61', '.').replaceAll("[\\p{Cf}]", "");
     }
 
     public static boolean gueltigerOrigin(String wert) {

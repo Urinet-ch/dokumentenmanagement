@@ -71,4 +71,18 @@ class OeffentlicheAntwortFilterTest {
         String text = "Siehe Jahresbericht.pdf auf Seite 3. Kapitel 3.Abschnitt und Art.Nr 5.";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
     }
+
+    @Test
+    void verschleierteAdressenUndFremdeEmailsWerdenEntfernt() {
+        String domain = ORIGIN.substring("https://".length());
+        String kontakt = "kontakt@" + domain;
+        String fremd = "fremd@" + domain;
+        String text = kontakt + " " + fremd + " _" + domain + "/pfad "
+                + domain.replace('.', '\u3002') + " " + domain.replace('.', '\uff0e')
+                + " " + domain.replace('.', '\uff61');
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of(ORIGIN), PROMPT, Optional.of(kontakt)))
+                .isEqualTo(kontakt + "     ");
+        assertThat(OeffentlicheAntwortFilter.filtern(fremd, Optional.of(ORIGIN), PROMPT, Optional.empty()))
+                .doesNotContain(fremd);
+    }
 }
