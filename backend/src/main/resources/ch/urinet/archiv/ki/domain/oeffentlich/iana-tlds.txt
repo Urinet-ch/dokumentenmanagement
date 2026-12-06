@@ -1,5 +1,6 @@
 # Quelle: https://data.iana.org/TLD/tlds-alpha-by-domain.txt
 # Version 2026120600, Last Updated Sun Dec  6 07:07:01 2026 UTC
+# Halbjährlich manuell aktualisieren; die Anwendung lädt diese Liste nie zur Laufzeit.
 AAA
 AARP
 ABB
