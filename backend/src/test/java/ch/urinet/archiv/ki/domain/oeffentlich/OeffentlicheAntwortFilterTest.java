@@ -174,8 +174,13 @@ class OeffentlicheAntwortFilterTest {
 
     @Test
     void werkzeugbeschreibungVerarbeitetLangeWiederholungen() {
-        assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
-                OeffentlicheAntwortFilter.filtern("Werkzeugbeschreibung ".repeat(1000), Optional.empty(), PROMPT));
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            Pattern muster = Pattern.compile("(?iu)\\b(?:" + OeffentlicheAntwortFilter.WERKZEUGBESCHREIBUNG + ")\\b");
+            for (String text : List.of("Werkzeugbeschreibung ".repeat(1000),
+                    "Werkzeug" + " ".repeat(20000), "Werkzeugbeschreibung" + " ".repeat(20000))) {
+                assertThat(muster.matcher(text).find()).isFalse();
+            }
+        });
     }
 
     @Test
