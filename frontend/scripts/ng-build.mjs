@@ -38,6 +38,21 @@ export function defines(env, pom, jetzt = new Date()) {
   }).map(([name, text]) => `--define=${name}=${JSON.stringify(text)}`);
 }
 
+export function istEntwicklungsBuild(buildArgs) {
+  const konfigurationsArgument = buildArgs.findIndex(
+    (arg) => arg === '--configuration' || arg === '-c',
+  );
+  const inlineKonfiguration = buildArgs.find(
+    (arg) => arg.startsWith('--configuration=') || arg.startsWith('-c='),
+  );
+  const konfiguration = inlineKonfiguration
+    ? inlineKonfiguration.slice(inlineKonfiguration.indexOf('=') + 1)
+    : konfigurationsArgument >= 0
+      ? buildArgs[konfigurationsArgument + 1]
+      : undefined;
+  return konfiguration?.split(',').includes('development') ?? false;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const buildArgs = process.argv.slice(2);
   const args = [
@@ -51,17 +66,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     process.exit(status);
   }
 
-  const konfigurationsArgument = buildArgs.findIndex(
-    (arg) => arg === '--configuration' || arg === '-c',
-  );
-  const inlineKonfiguration = buildArgs.find((arg) => arg.startsWith('--configuration='));
-  const konfigurierung = inlineKonfiguration
-    ? inlineKonfiguration.split('=')[1]
-    : konfigurationsArgument >= 0
-      ? buildArgs[konfigurationsArgument + 1]
-      : undefined;
-  const entwicklungsBuild = konfigurierung?.split(',').includes('development') ?? false;
-  if (!entwicklungsBuild) {
+  if (!istEntwicklungsBuild(buildArgs)) {
     pruefeScannerWorker(resolve('dist/frontend/browser'));
   }
 }
