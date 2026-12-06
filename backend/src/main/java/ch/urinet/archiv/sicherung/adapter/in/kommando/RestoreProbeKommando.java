@@ -56,6 +56,7 @@ public class RestoreProbeKommando {
     private final Wissenszaehlvergleich wissenszaehlvergleich;
     private final Path verzeichnis;
     private final boolean stufeP;
+    private final Optional<String> quellstufe;
 
     @Inject
     public RestoreProbeKommando(SicherungKommando sicherung, SperrpruefungKommando sperrpruefung,
@@ -63,7 +64,8 @@ public class RestoreProbeKommando {
                                 ManifestSchluessel manifestSchluessel, Wissenszaehlvergleich wissenszaehlvergleich,
                                 @ConfigProperty(name = "archiv.restore.verzeichnis", defaultValue = "/run/restore")
                                 Path verzeichnis,
-                                @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
+                                @ConfigProperty(name = "archiv.stufe") Optional<String> stufe,
+                                @ConfigProperty(name = "archiv.restore.quellstufe") Optional<String> quellstufe) {
         this.sicherung = sicherung;
         this.sperrpruefung = sperrpruefung;
         this.prueflauf = prueflauf;
@@ -73,6 +75,7 @@ public class RestoreProbeKommando {
         this.wissenszaehlvergleich = wissenszaehlvergleich;
         this.verzeichnis = verzeichnis;
         this.stufeP = stufe.filter("P"::equals).isPresent();
+        this.quellstufe = quellstufe;
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
@@ -84,6 +87,11 @@ public class RestoreProbeKommando {
             fehler.println("Restore ist nur in Stufe P zulässig.");
             return 3;
         }
+        if (quellstufe.filter(stufe -> stufe.equals("A") || stufe.equals("B")).isEmpty()) {
+            fehler.println("Restore-Probe fehlgeschlagen: Phase «Quellstufe prüfen», Exit-Code 3.");
+            return 3;
+        }
+        boolean stufeA = quellstufe.filter("A"::equals).isPresent();
         String phase = "Artefakte prüfen";
         try {
             Path wurzel = verzeichnis.toAbsolutePath().normalize();
@@ -129,8 +137,9 @@ public class RestoreProbeKommando {
             phase = "Sperren prüfen";
             for (var eintrag : mandanten) {
                 int exit = aufrufen(sperrpruefung::ausfuehren,
-                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()), phase, aus, fehler);
-                if (exit != 0) {
+                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()),
+                        phase, aus, fehler, !stufeA);
+                if (exit != 0 && !(stufeA && exit == 1)) {
                     return exit;
                 }
             }
@@ -232,6 +241,11 @@ public class RestoreProbeKommando {
 
     private static int aufrufen(Kommando kommando, List<String> argumente, String phase,
                                 PrintStream aus, PrintStream fehler) {
+        return aufrufen(kommando, argumente, phase, aus, fehler, true);
+    }
+
+    private static int aufrufen(Kommando kommando, List<String> argumente, String phase,
+                                PrintStream aus, PrintStream fehler, boolean exitEinsMelden) {
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehlermeldung = new ByteArrayOutputStream();
         int exit = kommando.ausfuehren(argumente, new PrintStream(ausgabe, true, StandardCharsets.UTF_8),
@@ -241,7 +255,7 @@ public class RestoreProbeKommando {
         }
         if (fehlermeldung.size() > 0) {
             fehler.print(fehlermeldung.toString(StandardCharsets.UTF_8));
-        } else if (exit != 0) {
+        } else if (exit != 0 && (exit != 1 || exitEinsMelden)) {
             fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Exit-Code %d.%n", phase, exit);
         }
         if (aus.checkError()) {

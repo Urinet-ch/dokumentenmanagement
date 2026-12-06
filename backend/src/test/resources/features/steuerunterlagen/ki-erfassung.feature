@@ -32,7 +32,7 @@ Funktionalität: Steuer-Vorschläge bei der KI-Erfassung
     Wenn der Worker die Aufträge bearbeitet
     Dann bleiben der Belegtext Daten und die Steuerkategorien des Mandanten verbindlich
 
-  @req-2.6 @steuer-nachlauf-durchlauf
+  @req-2.6 @req-10.1 @steuer-nachlauf-durchlauf
   Szenario: Ein ausdrücklicher Nachlauf verarbeitet nur die Auswahl und bleibt innerhalb von Rechten und Budget
     Angenommen zwei synthetische Bestandsdokumente sind archiviert
     Und das Sprachmodell schlägt Steuerjahr "2026", Kategorie "NICHT_ERLAUBT" und Betrag "12.34" vor
@@ -41,3 +41,5 @@ Funktionalität: Steuer-Vorschläge bei der KI-Erfassung
     Dann ist nur die Auswahl durch das Modell verarbeitet und der Verbrauch erfasst
     Und wird das unvollständige Ergebnis begründet korrigiert und ausdrücklich bestätigt
     Und verhindert ein ausgeschöpftes Budget einen weiteren Nachlauf
+    Und der Inhaber setzt einen wegen Budget erschöpften Steuer-Nachlauf fort
+    Dann sind Start und Fortsetzen ohne Dokument-ID und Inhalte protokolliert

@@ -45,6 +45,7 @@ final class AgentLauf {
     private final CompletableFuture<Void> fertig = new CompletableFuture<>();
     private final ChatMemory speicher;
     private int runde;
+    private int werkzeugAnfragen;
     private long tokensEin;
     private long tokensAus;
     private boolean beendet;
@@ -132,6 +133,15 @@ final class AgentLauf {
 
     synchronized int runde() {
         return runde;
+    }
+
+    /** Zählt auch unbekannte Werkzeuge und mehrere Aufrufe derselben Modellantwort. */
+    synchronized boolean werkzeugAnfragenZulassen(int anzahl, int grenze) {
+        if (anzahl > grenze - werkzeugAnfragen) {
+            return false;
+        }
+        werkzeugAnfragen += anzahl;
+        return true;
     }
 
     /** Tokens eines Modellaufrufs (jede Runde und die Schlussantwort). */
