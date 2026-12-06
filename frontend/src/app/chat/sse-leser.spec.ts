@@ -87,6 +87,12 @@ describe('SSE-Leser (Spec 02, Aufgabe 7.4)', () => {
     });
     expect(chatEreignis({ name: 'fertig', daten: '{"gespraechId":"g1","nachrichtId":"9223372036854775807"}' }))
       .toEqual({ typ: 'fertig', gespraechId: 'g1', nachrichtId: '9223372036854775807' });
+    expect(chatEreignis({
+      name: 'fertig',
+      daten: '{"gespraechId":"g1","laufId":"00000000-0000-4000-8000-000000000001"}',
+    })).toEqual({
+      typ: 'fertig', gespraechId: 'g1', laufId: '00000000-0000-4000-8000-000000000001',
+    });
     expect(chatEreignis({ name: 'fertig', daten: '{"gespraechId":"g1","nachrichtId":12}' }))
       .toEqual({ typ: 'fertig', gespraechId: 'g1' });
     expect(

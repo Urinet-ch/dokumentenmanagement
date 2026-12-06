@@ -2,7 +2,7 @@
 <databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                    xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
-    <changeSet id="187-steuer-nachlauf-protokoll" author="copilot">
+    <changeSet id="188-steuer-nachlauf-protokoll" author="copilot">
         <sql>
             alter table zugriff_protokoll drop constraint zugriff_protokoll_aktion_ck;
             alter table zugriff_protokoll add constraint zugriff_protokoll_aktion_ck

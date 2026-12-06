@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.application.chat.ChatWerkzeugDokument;
 import ch.urinet.archiv.ki.domain.chat.Aufgeraeumt;
 import ch.urinet.archiv.ki.domain.chat.ChatAntwort;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
+import ch.urinet.archiv.ki.domain.chat.ChatSteuerBewertung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
 import ch.urinet.archiv.ki.domain.chat.ChatRolle;
@@ -97,11 +98,36 @@ public class JdbcChatSpeicher implements ChatSpeicher {
 
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
-    public void steuerwerkzeugVormerken(UUID gespraech) {
+    public void steuerwerkzeugVormerken(UUID gespraech, UUID lauf) {
+        String s = schema();
         if (aendern("update " + schema() + ".chat_gespraech set verlauf_vollstaendig = false where id = ?",
                 gespraech) != 1) {
             throw new IllegalStateException("Gespräch nicht vorhanden");
         }
+        if (aendern("update " + s + ".chat_frage_limit set steuerantwort = true where lauf_id = ?", lauf) != 1) {
+            throw new IllegalStateException("Chat-Lauf nicht vorhanden");
+        }
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public boolean steuerlaufBewertungSperren(UUID lauf, String benutzer) {
+        return !abfragen("select lauf_id from " + schema()
+                        + ".chat_frage_limit where lauf_id = ? and benutzer = ? and steuerantwort for update",
+                rs -> rs.getObject(1, UUID.class), lauf, benutzer).isEmpty();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void steuerBewertungSpeichern(ChatSteuerBewertung bewertung) {
+        aendern("insert into " + schema() + ".chat_steuer_bewertung "
+                        + "(lauf_id, rolle, kennzeichen, sterne, grund, freitext, zeit) "
+                        + "values (?, ?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
+                        + "rolle = excluded.rolle, kennzeichen = excluded.kennzeichen, sterne = excluded.sterne, "
+                        + "grund = excluded.grund, freitext = excluded.freitext, zeit = excluded.zeit",
+                bewertung.laufId(), bewertung.rolle(), ChatSteuerBewertung.KENNZEICHEN,
+                bewertung.sterne(), bewertung.grund() == null ? null : bewertung.grund().name(),
+                bewertung.freitext(), Timestamp.from(bewertung.zeit()));
     }
 
     @Override
@@ -384,6 +410,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
         int nachrichten = aendern("delete from " + s + ".chat_nachricht where zeit < ?", Timestamp.from(grenze));
         int gespraeche = aendern("delete from " + s + ".chat_gespraech g where g.geaendert < ? and not exists "
                 + "(select 1 from " + s + ".chat_nachricht n where n.gespraech_id = g.id)", Timestamp.from(grenze));
+        aendern("delete from " + s + ".chat_steuer_bewertung where zeit < ?", Timestamp.from(grenze));
         aendern("delete from " + s + ".chat_frage_limit where zeit < ?", Timestamp.from(grenze));
         return new Aufgeraeumt(nachrichten, gespraeche);
     }

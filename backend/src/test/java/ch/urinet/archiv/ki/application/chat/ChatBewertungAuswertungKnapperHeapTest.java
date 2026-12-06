@@ -43,6 +43,11 @@ class ChatBewertungAuswertungKnapperHeapTest {
                     }
 
                     @Override
+                    public long steuerAntwortBewertungen() {
+                        return 0;
+                    }
+
+                    @Override
                     public List<List<String>> kontaktUndPartnerNamensgruppen() {
                         return List.of();
                     }
