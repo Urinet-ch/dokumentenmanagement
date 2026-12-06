@@ -385,7 +385,7 @@ export class ChatService extends BaseService {
      * Nicht persistierte Steuerantwort bewerten
      * Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.
      * @endpoint put /api/v1/chat/laeufe/{laufId}/bewertung
-     * @param laufId
+     * @param laufId 
      * @param chatBewertungEingabe Bewertung ohne Steuerinhalte
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
