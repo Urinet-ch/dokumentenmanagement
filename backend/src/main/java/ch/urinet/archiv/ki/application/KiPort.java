@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki.application;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 
 import java.util.List;
 import java.util.Objects;
@@ -54,7 +55,7 @@ public interface KiPort {
      */
     record Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg, int bildSeiten,
                    Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
-                   List<KiKlassifikation> klassifikationen) {
+                   List<KiKlassifikation> klassifikationen, List<SteuerKategorie> steuerKategorien) {
         public Anfrage {
             Objects.requireNonNull(systemPrompt, "systemPrompt");
             Objects.requireNonNull(qr, "qr");
@@ -64,6 +65,7 @@ public interface KiPort {
             Objects.requireNonNull(beispiele, "beispiele");
             arten = List.copyOf(arten);
             klassifikationen = List.copyOf(klassifikationen);
+            steuerKategorien = List.copyOf(steuerKategorien);
             if (bildSeiten < 0 || bildJpeg.isEmpty() && bildSeiten != 0) {
                 throw new IllegalArgumentException("Ungültige Bildseitenzahl");
             }
@@ -73,23 +75,37 @@ public interface KiPort {
                        Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
                        List<KiKlassifikation> klassifikationen) {
             this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, beispiele, arten,
-                    klassifikationen);
+                    klassifikationen, List.of());
+        }
+
+        public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg, int bildSeiten,
+                       Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                       List<KiKlassifikation> klassifikationen) {
+            this(systemPrompt, qr, text, bildJpeg, bildSeiten, fehler, beispiele, arten, klassifikationen, List.of());
+        }
+
+        public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
+                       Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                       List<KiKlassifikation> klassifikationen, List<SteuerKategorie> steuerKategorien) {
+            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, beispiele, arten,
+                    klassifikationen, steuerKategorien);
         }
 
         public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
                        Optional<String> fehler, String beispiele) {
             this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, beispiele, List.of(),
-                    List.of());
+                    List.of(), List.of());
         }
 
         public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
                        Optional<String> fehler) {
-            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, "", List.of(), List.of());
+            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, "", List.of(), List.of(),
+                    List.of());
         }
 
         public Anfrage nachfrage(String grund) {
             return new Anfrage(systemPrompt, qr, text, bildJpeg, bildSeiten, Optional.of(grund), beispiele, arten,
-                    klassifikationen);
+                    klassifikationen, steuerKategorien);
         }
     }
 

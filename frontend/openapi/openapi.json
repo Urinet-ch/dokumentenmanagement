@@ -124,6 +124,19 @@
         "type" : "string",
         "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29", "A30", "A31", "A32", "A33", "A34", "A35", "A36", "A37" ]
       },
+      "Anfrage" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            }
+          }
+        }
+      },
       "Ansicht" : {
         "type" : "object",
         "properties" : {
@@ -184,6 +197,18 @@
         }
       },
       "Antwort1" : {
+        "type" : "object",
+        "properties" : {
+          "auftraege" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "Antwort2" : {
         "type" : "object",
         "properties" : {
           "entwurfId" : {
@@ -792,6 +817,14 @@
           "fristAbgelaufenAkzeptiert" : {
             "type" : "boolean",
             "description" : "Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req 9.8)"
+          },
+          "steuerMarkierungen" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/SteuerAuswahl"
+            },
+            "description" : "Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version; nur mit A31 und A7",
+            "maxItems" : 100
           }
         }
       },
@@ -2276,6 +2309,29 @@
           }
         }
       },
+      "FortschrittAntwort" : {
+        "type" : "object",
+        "properties" : {
+          "auftragId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "abgeschlossen" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fortsetzbar" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Fundstelle" : {
         "description" : "Bester Abschnitt des Dokuments aus dem Vektor-Teil der Hybridsuche (Spec 02, Req 2.2; Spec 03, Req 5.7)",
         "type" : "object",
@@ -3524,6 +3580,35 @@
           }
         }
       },
+      "Korrektur" : {
+        "type" : "object",
+        "properties" : {
+          "steuerjahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "begruendung" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KorrekturAntwort" : {
+        "type" : "object",
+        "properties" : {
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }
+      },
       "LetzteAktion" : {
         "type" : "object",
         "properties" : {
@@ -4389,6 +4474,20 @@
           }
         }
       },
+      "SteuerAuswahl" : {
+        "type" : "object",
+        "required" : [ "id", "version" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }
+      },
       "SteuerMarkierung" : {
         "type" : "object",
         "properties" : {
@@ -4524,6 +4623,35 @@
           "etag" : {
             "type" : "string",
             "description" : "Starkes ETag des aktuellen Stands"
+          }
+        }
+      },
+      "SteuerVorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "steuerjahr" : {
+            "type" : "string"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "sicherheitSteuerjahr" : {
+            "type" : "number"
+          },
+          "sicherheitKategorie" : {
+            "type" : "number"
+          },
+          "sicherheitBetrag" : {
+            "type" : "number"
+          },
+          "bittePruefen" : {
+            "type" : "boolean"
+          },
+          "waehrung" : {
+            "type" : "string"
           }
         }
       },
@@ -4728,6 +4856,21 @@
         "type" : "string",
         "format" : "uuid",
         "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+      },
+      "UnvollstaendigesErgebnis" : {
+        "type" : "object",
+        "properties" : {
+          "auftragId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/VorschlagStand"
+            }
+          }
+        }
       },
       "UploadErgebnis" : {
         "description" : "Ergebnis einer Datei (Req 3.2, 3.4, 3.8)",
@@ -4948,6 +5091,21 @@
             "items" : {
               "$ref" : "#/components/schemas/Kategorie1"
             }
+          }
+        }
+      },
+      "VorschlagStand" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vorschlag" : {
+            "$ref" : "#/components/schemas/SteuerVorschlag"
+          },
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
           }
         }
       },
@@ -8293,7 +8451,7 @@
       },
       "post" : {
         "summary" : "Steuermarkierung als Vorschlag anlegen",
-        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.",
+        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Im Eingangskorb kann ein unvollständiger KI-Vorschlag korrigiert werden; manuelle Beträge benötigen eine Begründung.",
         "tags" : [ "Steuerunterlagen" ],
         "parameters" : [ {
           "name" : "id",
@@ -11979,6 +12137,246 @@
         } ]
       }
     },
+    "/api/v1/steuer-nachlaeufe" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Anfrage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Nachlaufauftrag angenommen",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Antwort1"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Anfrage ungültig"
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigeschaltet"
+          },
+          "404" : {
+            "description" : "Dokument nicht gefunden"
+          },
+          "409" : {
+            "description" : "Steuer-Nachlauf bereits aktiv"
+          },
+          "429" : {
+            "description" : "Steuer-Nachlaufbudget erschöpft"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Starten",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Unvollständige Nachlaufvorschläge",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnvollstaendigesErgebnis"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Archiviertes Dokument nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Vorschlaege",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "position",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Korrektur"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Unbestätigte Markierung aus der Korrektur angelegt",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KorrekturAntwort"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigeschaltet oder Recht fehlt"
+          },
+          "404" : {
+            "description" : "Nachlaufvorschlag nicht gefunden"
+          },
+          "409" : {
+            "description" : "Nachlaufvorschlag bereits korrigiert"
+          },
+          "422" : {
+            "description" : "Pflichtfeld oder Korrektur ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Korrigieren",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/{auftragId}" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Nachlaufstatus ohne Dokumentinhalte",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FortschrittAntwort"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Nachlauf nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Fortschritt",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Budget-Nachlauf wird fortgesetzt"
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigeschaltet"
+          },
+          "404" : {
+            "description" : "Nachlauf nicht gefunden"
+          },
+          "409" : {
+            "description" : "Nachlauf ist nicht wegen Budget erschöpft oder läuft bereits"
+          },
+          "429" : {
+            "description" : "Monatsbudget ist weiterhin erschöpft"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Fortsetzen",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
     "/api/v1/steuer/uebersicht/verfuegbar" : {
       "get" : {
         "summary" : "Verfügbarkeit der Steuerfunktion im eigenen Mandanten",
@@ -12943,7 +13341,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Antwort1"
+                  "$ref" : "#/components/schemas/Antwort2"
                 }
               }
             }

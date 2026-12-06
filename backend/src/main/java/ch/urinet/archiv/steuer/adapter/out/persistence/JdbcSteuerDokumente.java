@@ -29,7 +29,8 @@ public class JdbcSteuerDokumente implements SteuerDokumente {
         List<Object[]> zeilen = entityManager.get().createNativeQuery(
                         "select id, status, datum, geschaeftsjahr, "
                                 + "(select betrag from dokument_finanz f where f.dokument_id = d.id), "
-                                + "(select waehrung from dokument_finanz f where f.dokument_id = d.id) "
+                                + "(select waehrung from dokument_finanz f where f.dokument_id = d.id), "
+                                + "bestaetigt is not null "
                                 + "from dokument d where id = :id"
                                 + (sperren ? " for update" : ""))
                 .setParameter("id", dokumentId).getResultList();
@@ -40,6 +41,6 @@ public class JdbcSteuerDokumente implements SteuerDokumente {
         LocalDate datum = zeile[2] instanceof Date sqlDatum ? sqlDatum.toLocalDate() : (LocalDate) zeile[2];
         Integer geschaeftsjahr = zeile[3] == null ? null : ((Number) zeile[3]).intValue();
         return Optional.of(new Stand((UUID) zeile[0], (String) zeile[1], datum, geschaeftsjahr,
-                (BigDecimal) zeile[4], (String) zeile[5]));
+                (BigDecimal) zeile[4], (String) zeile[5], (Boolean) zeile[6]));
     }
 }

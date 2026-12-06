@@ -56,6 +56,11 @@ class SteuerUebersichtTest {
             }
 
             @Override
+            public List<SteuerKategorie> aktiveKategorien() {
+                return List.of();
+            }
+
+            @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.empty();
             }

@@ -1,6 +1,7 @@
 # language: de
 @spec-11
 Funktionalität: Manuelle Steuermarkierungen
+  Der durchgängige Nachweis zu 2.6 steht in ki-erfassung.feature.
 
   @req-3.1 @req-3.3 @req-3.4 @req-3.10 @req-3.11
   Szenario: Mehrere manuelle Werte ohne Dokumentfinanzbetrag bleiben Vorschläge
@@ -23,8 +24,43 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn ich beide gemeinsam ändere und die zweite Version veraltet ist
     Dann bleiben beide Markierungshistorien unverändert
 
+  @teilnachweis-3.2
+  Szenario: Ein KI-Vorschlag im Eingangskorb wird ausdrücklich abgelehnt
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Wenn ich den Steuervorschlag ausdrücklich ablehne
+    Dann ist die Ablehnung historisiert und das Dokument bleibt unbestätigt
+
+  @req-2.4
+  Szenario: Ein KI-Steuervorschlag bleibt bis zur ausdrücklichen Prüfung unbestätigt
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Dann bleibt der KI-Steuervorschlag unbestätigt
+
+  @req-3.2
+  Szenario: Einen unvollständigen KI-Vorschlag im Eingangskorb manuell korrigieren
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Wenn ich eine begründete manuelle Korrektur für diesen Vorschlag anlege
+    Dann bleibt die Korrektur ein unbestätigter Vorschlag und der Beleg unbestätigt
+
+  @teilnachweis-3.9
+  Szenario: Ein bestätigter Vorschlag zählt erst nach abgeschlossener Archivierung
+    Angenommen ein unbestätigtes Privatdokument mit einem KI-Steuervorschlag
+    Wenn das Dokument bestätigt ist und ich den Steuervorschlag bestätige
+    Dann zählt die Markierung erst nach erfolgreicher Archivierung
+
+  @teilnachweis-2.6 @steuer-nachlauf-isolation
+  Szenario: Ein Nachlauf darf kein Dokument eines anderen Mandanten auswählen
+    Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
+    Wenn beide Inhaber das fremde Dokument für einen Steuer-Nachlauf auswählen
+    Dann wird jede fremde Auswahl als nicht gefunden abgewiesen
+
+  @teilnachweis-2.6 @steuer-nachlauf-isolation
+  Szenario: Der Nachlaufstatus bleibt auf den eigenen Mandanten beschränkt
+    Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
+    Wenn beide Inhaber je einen eigenen Steuer-Nachlauf haben
+    Dann sehen beide Inhaber nur ihren eigenen Nachlaufstatus
+
   @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5
-  @req-1.4 @req-9.1 @req-9.2 @req-5.1 @req-5.5
+  @req-1.4 @req-2.4 @req-9.1 @req-9.2 @req-5.1 @req-5.5
   Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert

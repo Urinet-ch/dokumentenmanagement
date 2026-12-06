@@ -8,6 +8,7 @@ import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.UUID;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,6 +26,11 @@ class SteuerMappeVerwaltungTest {
             @Override
             public boolean steuerfunktionAktiv() {
                 return aktiv.get();
+            }
+
+            @Override
+            public List<SteuerKategorie> aktiveKategorien() {
+                throw new AssertionError("Unerwartete Kategorienabfrage");
             }
 
             @Override

@@ -76,6 +76,7 @@ import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -675,13 +676,14 @@ public class WebseitenErfassungResource {
                 dokument.version());
     }
 
-    private DetailsDto detailsDto(Dokument d, String referenz) {
+    DetailsDto detailsDto(Dokument d, String referenz) {
         JsonNode zusatz = json(d.zusatz());
         return new DetailsDto(d.id(), referenz, d.art(), d.titel(), d.datum(), d.eingang(), d.quelle(), d.tags(),
                 d.wirksameVertraulichkeit(), d.personBenutzer(), d.erstelltVon(), d.status().name(), d.bestaetigt(),
                 d.geschaeftsjahr(), d.aufbewahrenBis(), d.sperreBis(), d.fristAbgelaufen(), zusatz, d.version(),
                 fehlercode(d), d.pdfaFehlt(), d.seiten(), d.partnerId(), d.partnerName(),
-                json(d.kiVorschlag()), json(d.kiSicherheit()), d.projekt(), text(zusatz, "zugriff"),
+                SteuerVorschlagFilter.ohneSteuerdaten(json(d.kiVorschlag())),
+                SteuerVorschlagFilter.ohneSteuerdaten(json(d.kiSicherheit())), d.projekt(), text(zusatz, "zugriff"),
                 bool(zusatz, "veroeffentlicht"), d.finanz(), d.vertrag());
     }
 
