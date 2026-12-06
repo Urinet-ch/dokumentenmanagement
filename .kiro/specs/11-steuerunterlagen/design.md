@@ -282,10 +282,12 @@ Sekunden höchstens 60-mal aktualisiert; bei Endstatus, Fehler, Seitenwechsel od
 endet das Polling. Der Status kann jederzeit manuell aktualisiert werden.
 Nicht darstellbare Zeichen im Inhaltsverzeichnis werden als Unicode-Codepunkte dargestellt.
 Wörtliche eckige Klammern und Rückstriche werden sichtbar mit Rückstrich maskiert, damit sie nicht
-mit Ersatzdarstellungen verwechselt werden; der Text jeder betroffenen Zeile steht zusätzlich als
-PDF-Marked-Content mit `/ActualText` bereit. Steuerzeichen und Zeilen- bzw. Absatztrenner werden
-durch Leerzeichen ersetzt und Formatzeichen entfernt. Überlange Wörter werden an Graphemgrenzen
-innerhalb der Satzbreite umgebrochen; Originaldaten bleiben unverändert.
+mit Ersatzdarstellungen verwechselt werden; der bereinigte und formatierte Text jeder betroffenen
+Zeile steht zusätzlich als PDF-Marked-Content mit `/ActualText` bereit. Darin sind Steuerzeichen
+und Zeilen- bzw. Absatztrenner durch Leerzeichen ersetzt und Formatzeichen entfernt. Datum und
+Betrag erscheinen im Inhaltsverzeichnis als `dd.MM.yyyy` beziehungsweise mit Tausenderapostroph und
+zwei Dezimalstellen. Überlange Wörter werden an Graphemgrenzen innerhalb der Satzbreite
+umgebrochen; Originaldaten bleiben unverändert.
 
 Temporäre PDF-Verarbeitung benötigt im Betrieb begrenzten Arbeitsspeicher und Scratch-Speicher.
 Die Ablage braucht einen separat freizugebenden Lebenszyklus für `steuer-mappen/`; Worker-

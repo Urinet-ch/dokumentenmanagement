@@ -20,9 +20,14 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
 import java.text.BreakIterator;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -38,6 +43,8 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
     private static final float RAND = 42;
     private static final float ZEILENABSTAND = 14;
     private static final float SCHRIFTGROESSE = 10;
+    private static final DateTimeFormatter DATUM_FORMAT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT);
 
     @Override
     public Ergebnis erstellen(int steuerjahr, SteuerMappeInhalt inhalt, Map<UUID, Path> dateien, OutputStream ziel,
@@ -135,7 +142,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                         : "Seiten: " + String.format(Locale.ROOT, "%4d-%4d", bereich.von(), bereich.bis());
                 writer.zeile("Kategorie: " + markierung.kategorieName() + " (" + markierung.kategorieCode() + ")");
                 writer.zeile("Datum: " + datum(beleg.datum()) + " | Partner: " + partner(beleg.partner()));
-                writer.zeile("Betrag: " + markierung.waehrung() + " " + markierung.betrag().toPlainString()
+                writer.zeile("Betrag: " + markierung.waehrung() + " " + betrag(markierung.betrag())
                         + " | " + seitenText);
                 writer.zeile("");
             }
@@ -149,7 +156,16 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
     }
 
     private static String datum(LocalDate datum) {
-        return datum == null ? "ohne Datum" : datum.toString();
+        return datum == null ? "ohne Datum" : datum.format(DATUM_FORMAT);
+    }
+
+    private static String betrag(BigDecimal betrag) {
+        DecimalFormatSymbols symbole = DecimalFormatSymbols.getInstance(Locale.ROOT);
+        symbole.setGroupingSeparator('\'');
+        symbole.setDecimalSeparator('.');
+        DecimalFormat format = new DecimalFormat("#,##0.00", symbole);
+        format.setRoundingMode(RoundingMode.UNNECESSARY);
+        return format.format(betrag);
     }
 
     private static String partner(String partner) {

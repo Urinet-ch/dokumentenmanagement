@@ -32,7 +32,7 @@ class PdfBoxSteuerMappeTest {
         SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
                 new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), "李", 1,
                         "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
-                        List.of(markierung("A", "Kategorie", "A-1", "1.00"))),
+                        List.of(markierung("A", "Kategorie", "A-1", "1234.50"))),
                 new SteuerMappeInhalt.Beleg(andereId, LocalDate.of(2026, 3, 2), "[U+674E]", 1,
                         "archiv/2026/" + andereId + "/pdfa.pdf", "version", "0".repeat(64),
                         List.of(markierung("B", "Kategorie", "B-1", "1.00")))));
@@ -41,14 +41,15 @@ class PdfBoxSteuerMappeTest {
 
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             String text = new PDFTextStripper().getText(dokument);
-            assertThat(text).contains("Partner: 李", "Partner: [U+674E]");
+            assertThat(text).contains("Datum: 01.03.2026 | Partner: 李",
+                    "Betrag: CHF 1'234.50 | Seiten: 2- 2", "Partner: [U+674E]");
             var extractor = new PDFMarkedContentExtractor();
             extractor.processPage(dokument.getPage(0));
             assertThat(extractor.getMarkedContents()).extracting(m -> m.getActualText())
-                    .contains("Datum: 2026-03-01 | Partner: 李", "Datum: 2026-03-02 | Partner: [U+674E]");
+                    .contains("Datum: 01.03.2026 | Partner: 李", "Datum: 02.03.2026 | Partner: [U+674E]");
             assertThat(extractor.getMarkedContents()).extracting(PdfBoxSteuerMappeTest::sichtbar)
-                    .contains("Datum: 2026-03-01 | Partner: [U+674E]",
-                            "Datum: 2026-03-02 | Partner: \\[U+674E\\]");
+                    .contains("Datum: 01.03.2026 | Partner: [U+674E]",
+                            "Datum: 02.03.2026 | Partner: \\[U+674E\\]");
         }
     }
 
@@ -140,14 +141,18 @@ class PdfBoxSteuerMappeTest {
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             String text = new PDFTextStripper().getText(dokument);
             assertThat(text).contains("Kategorie: Kategorie 李 (A)",
-                    "Partner: Müller 李 😀 AG Ende Zeile Absatzabc", "Partner: 王");
+                    "Datum: 01.03.2026 | Partner: Müller 李 😀 AG Ende Zeile Absatzabc", "Partner: 王");
             assertThat(text).doesNotContain("\u202E", "\u202D", "\u200B", "\u200D", "\uFEFF");
             var extractor = new PDFMarkedContentExtractor();
             extractor.processPage(dokument.getPage(0));
+            assertThat(extractor.getMarkedContents()).extracting(m -> m.getActualText())
+                    .contains("Datum: 01.03.2026 | Partner: Müller 李 😀 AG Ende Zeile Absatzabc")
+                    .allSatisfy(actualText ->
+                            assertThat(actualText).doesNotContain("\u202E", "\u202D", "\u200B", "\u200D", "\uFEFF"));
             assertThat(extractor.getMarkedContents()).extracting(PdfBoxSteuerMappeTest::sichtbar)
                     .contains("Kategorie: Kategorie [U+674E] (A)",
-                            "Datum: 2026-03-01 | Partner: Müller [U+674E] [U+1F600] AG Ende Zeile Absatzabc",
-                            "Datum: 2026-03-02 | Partner: [U+738B]");
+                            "Datum: 01.03.2026 | Partner: Müller [U+674E] [U+1F600] AG Ende Zeile Absatzabc",
+                            "Datum: 02.03.2026 | Partner: [U+738B]");
         }
     }
 
