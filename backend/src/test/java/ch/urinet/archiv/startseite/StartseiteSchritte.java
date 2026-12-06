@@ -42,6 +42,11 @@ public class StartseiteSchritte {
                 .delete(PFAD);
     }
 
+    @Wenn("«{word}» die Startseite ohne If-Match zurücksetzt")
+    public void startseiteZuruecksetzenOhneEtag(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).delete(PFAD);
+    }
+
     @Dann("ist die Startseitenantwort HTTP {int} mit ETag «{word}»")
     public void antwortMitEtag(int status, String etag) {
         assertThat(antwort.statusCode()).isEqualTo(status);
