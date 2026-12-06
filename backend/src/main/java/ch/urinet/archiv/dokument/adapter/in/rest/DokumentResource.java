@@ -39,7 +39,6 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMarkierungen;
-import ch.urinet.archiv.steuer.domain.SteuerBetragQuelle;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.wissen.application.WissenLesen;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -493,9 +492,6 @@ public class DokumentResource {
             SteuerMarkierung bisher = steuerMarkierungen.aktuell(id, eintrag.id());
             if (bisher.version() != eintrag.version()) {
                 throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
-            }
-            if (bisher.betragQuelle() != SteuerBetragQuelle.KI_VORSCHLAG) {
-                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
             }
             SteuerMarkierung markierung = steuerMarkierungen.bestaetigen(id, eintrag.id(), eintrag.version(),
                     benutzer.id());

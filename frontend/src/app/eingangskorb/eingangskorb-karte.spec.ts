@@ -389,7 +389,9 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
 
   it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
     await zeigen(dokument({
+      ...MIT_VORSCHLAG,
       vorschlag: {
+        ...MIT_VORSCHLAG.vorschlag,
         steuerVorschlaege: [
           { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
         ],
@@ -427,6 +429,11 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     });
     expect(element.querySelectorAll('[data-test=steuer-vorschlaege] input[type=checkbox]')).toHaveLength(1);
     expect(erledigt).toEqual([T.steuerKorrekturGespeichert]);
+    element.querySelector<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]')!.click();
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    const bestaetigung = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(bestaetigung.body.steuerMarkierungen).toEqual([{ id: 'm1', version: 1 }]);
   });
 
   it('bestätigt nur ausdrücklich ausgewählte Steuerpositionen mit ihrer Version', async () => {

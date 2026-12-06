@@ -583,9 +583,10 @@ class JdbcSteuerMarkierungRepositoryTest {
     }
 
     @Test
-    void dokumentUndAusgewaehlteKiMarkierungenWerdenAtomarBestaetigt() {
+    void dokumentUndAusgewaehlteKiUndManuelleMarkierungenWerdenAtomarBestaetigt() {
         UUID erste = UUID.randomUUID();
         UUID zweite = UUID.randomUUID();
+        UUID korrektur = UUID.randomUUID();
         im(URINET, () -> {
             entityManager.createNativeQuery("""
                     update dokument set status = 'EINGANGSKORB', erstellt_von = 'inhaber-urinet',
@@ -596,6 +597,10 @@ class JdbcSteuerMarkierungRepositoryTest {
                         new SteuerKategorie("TEST", "Synthetisch", SteuerBereich.FIRMA, "v1"),
                         new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.KI_VORSCHLAG, false, null, "KI", ZEIT));
             }
+            repository.anlegen(SteuerMarkierung.neu(korrektur, dokumentId, 2025,
+                    new SteuerKategorie("TEST", "Synthetisch", SteuerBereich.FIRMA, "v1"),
+                    new BigDecimal("12.34"), "CHF", SteuerBetragQuelle.MANUELL, false,
+                    "Korrektur geprüft", "inhaber-urinet", ZEIT));
             return null;
         });
         SteuerkategorienAbfrageKonfiguration original = ClientProxy.unwrap(kategorien);
@@ -618,16 +623,19 @@ class JdbcSteuerMarkierungRepositoryTest {
                     """;
             String ersteAuswahl = "{\"id\":\"" + erste + "\",\"version\":1}";
             String zweiteVeraltet = "{\"id\":\"" + zweite + "\",\"version\":2}";
+            String korrekturAuswahl = "{\"id\":\"" + korrektur + "\",\"version\":1}";
             int version = im(URINET, () -> ((Number) entityManager.createNativeQuery(
                     "select version from dokument where id = :id").setParameter("id", dokumentId)
                     .getSingleResult()).intValue());
             given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).header("If-Match", "\"" + version + "\"")
-                    .contentType("application/json").body(grund.formatted(ersteAuswahl + "," + zweiteVeraltet))
+                    .contentType("application/json")
+                    .body(grund.formatted(ersteAuswahl + "," + korrekturAuswahl + "," + zweiteVeraltet))
                     .post(pfad).then().statusCode(412);
             assertThat(im(URINET, () -> dokumente.laden(dokumentId, false)).orElseThrow().status())
                     .isEqualTo("EINGANGSKORB");
             assertThat(im(URINET, () -> repository.historie(erste))).hasSize(1);
             assertThat(im(URINET, () -> repository.historie(zweite))).hasSize(1);
+            assertThat(im(URINET, () -> repository.historie(korrektur))).hasSize(1);
 
             JdbcZugriffProtokoll protokollOriginal = ClientProxy.unwrap(jdbcProtokoll);
             QuarkusMock.installMockForType(new JdbcZugriffProtokoll(null, null, null, null) {
@@ -651,7 +659,7 @@ class JdbcSteuerMarkierungRepositoryTest {
             assertThat(im(URINET, () -> repository.historie(erste))).hasSize(1);
 
             given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).header("If-Match", "\"" + version + "\"")
-                    .contentType("application/json").body(grund.formatted(ersteAuswahl))
+                    .contentType("application/json").body(grund.formatted(ersteAuswahl + "," + korrekturAuswahl))
                     .post(pfad).then().statusCode(202);
             assertThat(im(URINET, () -> dokumente.laden(dokumentId, false)).orElseThrow().status())
                     .isEqualTo("ARCHIVIERUNG");
@@ -659,6 +667,9 @@ class JdbcSteuerMarkierungRepositoryTest {
                     .extracting(SteuerMarkierung::status)
                     .containsExactly(SteuerMarkierungStatus.VORGESCHLAGEN, SteuerMarkierungStatus.BESTAETIGT);
             assertThat(im(URINET, () -> repository.historie(zweite))).hasSize(1);
+            assertThat(im(URINET, () -> repository.historie(korrektur)))
+                    .extracting(SteuerMarkierung::status)
+                    .containsExactly(SteuerMarkierungStatus.VORGESCHLAGEN, SteuerMarkierungStatus.BESTAETIGT);
             Number protokolliert = im(URINET, () -> (Number) entityManager.createNativeQuery("""
                     select count(*) from zugriff_protokoll
                     where dokument_id = :dokument and aktion = 'STEUER_MARKIERUNG_BESTAETIGEN'
