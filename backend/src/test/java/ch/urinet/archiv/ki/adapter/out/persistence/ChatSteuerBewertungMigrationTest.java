@@ -31,6 +31,7 @@ class ChatSteuerBewertungMigrationTest {
                 config.getValue("quarkus.datasource.jdbc.url", String.class),
                 config.getValue("quarkus.datasource.username", String.class),
                 config.getValue("quarkus.datasource.password", String.class))) {
+            verbindung.setAutoCommit(false);
             for (int mandant = 0; mandant < 2; mandant++) {
                 String schema = "test_steuer_bewertung_" + UUID.randomUUID().toString().replace("-", "");
                 try {
@@ -40,14 +41,18 @@ class ChatSteuerBewertungMigrationTest {
                         sql.execute("create table chat_steuer_bewertung (sterne integer, freitext text)");
                         sql.execute("insert into chat_steuer_bewertung values (2, 'SYNTH-TEXT'), (4, null)");
                     }
+                    verbindung.commit();
                     aendern(verbindung, schema, "updateCount");
+                    verbindung.commit();
                     pruefen(verbindung, schema);
                     aendern(verbindung, schema, "rollbackCount");
+                    verbindung.commit();
                     pruefen(verbindung, schema);
                 } finally {
                     try (Statement sql = verbindung.createStatement()) {
                         sql.execute("drop schema if exists " + schema + " cascade");
                     }
+                    verbindung.commit();
                 }
             }
         }
