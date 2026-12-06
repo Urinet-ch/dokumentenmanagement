@@ -1,0 +1,63 @@
+# language: de
+@spec-12
+Funktionalität: Persönliche Startseite
+  Die Schnellansicht wird je Benutzer im Schema seines Mandanten angepasst. Die Rechte der Kacheln bleiben massgeblich.
+
+  Hintergrund:
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+
+  @req-5.4
+  Szenariogrundriss: Jede Archiv-Rolle darf die eigene Startseite lesen
+    Wenn «<benutzer>» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+
+    Beispiele:
+      | benutzer                 |
+      | inhaber-urinet           |
+      | mitarbeiter-urinet       |
+      | treuhaender-urinet       |
+      | geschaeftsstelle-vhf-gsk |
+
+  @req-6.1 @req-6.2 @req-6.3
+  Szenario: Anpassungen bleiben je Benutzer und Mandant getrennt
+    Wenn «inhaber-urinet» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+    Wenn «inhaber-urinet» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «1»
+    Wenn «inhaber-urinet» die Startseite abfragt
+    Dann enthält die Startseitenantwort das Element «suche» als «FAVORIT» an Position 1
+    Wenn «mitarbeiter-urinet» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+    Wenn «inhaber-vhf-gsk» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+
+  @req-5.2
+  Szenario: Ein Element ohne Rollenrecht lässt sich nicht speichern
+    Wenn «mitarbeiter-urinet» das Element «verwaltung-benutzer» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 403 mit Fehlercode «NICHT_ERLAUBT»
+    Wenn «mitarbeiter-urinet» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+
+  @req-6.3
+  Szenario: Fehlendes und veraltetes If-Match werden abgelehnt
+    Wenn «inhaber-urinet» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «1»
+    Wenn «inhaber-urinet» das Element «chat» als Favorit an Position 1 ohne If-Match speichert
+    Dann ist die Startseitenantwort HTTP 428 mit Fehlercode «VERSION_FEHLT»
+    Wenn «inhaber-urinet» das Element «chat» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 412 mit Fehlercode «VERSION_KONFLIKT»
+
+  @req-5.4
+  Szenario: API-Tokens dürfen die persönliche Startseite nicht lesen oder ändern
+    Angenommen für «urinet» gibt es das Token «startseite» mit Scope «import»
+    Wenn das Token «startseite» GET «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+
+  @req-4.4
+  Szenario: Zurücksetzen löscht die Anpassung mit passender Version
+    Wenn «inhaber-urinet» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «1»
+    Wenn «inhaber-urinet» die Startseite mit ETag «1» zurücksetzt
+    Dann ist die Startseitenantwort HTTP 204
+    Wenn «inhaber-urinet» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»

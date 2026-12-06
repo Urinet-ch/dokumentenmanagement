@@ -7,12 +7,15 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ProtokollDetails.Verwaltungsgrund;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
+import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,6 +39,51 @@ class BenutzerLoeschenTest {
     void deaktivierterInhaberDarfBeiVerbleibendemAktivenInhaberGeloeschtWerden() {
         assertThatCode(() -> loeschen(1).pruefen(MANDANT, AKTEUR, ZIEL)).doesNotThrowAnyException();
         assertThatCode(() -> loeschen(2).pruefen(MANDANT, AKTEUR, ZIEL)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void abschlussEntferntPersoenlicheDatenNebenDemBenutzerstatus() {
+        List<String> aufrufe = new ArrayList<>();
+        TokenWiderruf widerruf = new TokenWiderruf() {
+            @Override
+            public boolean widerrufen(String benutzer, Instant ausgestellt) {
+                return false;
+            }
+
+            @Override
+            public void setzen(String benutzer, Instant ab) {
+                aufrufe.add("widerruf:" + benutzer);
+            }
+
+            @Override
+            public int aufraeumen(Instant vor) {
+                return 0;
+            }
+        };
+        BenutzerStatusSpeicher status = new BenutzerStatusSpeicher() {
+            @Override
+            public Optional<Eintrag> lesen(String benutzer) {
+                return Optional.empty();
+            }
+
+            @Override
+            public void setzen(String benutzer, Eintrag eintrag) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public boolean entfernen(String benutzer) {
+                aufrufe.add("status:" + benutzer);
+                return true;
+            }
+        };
+        BenutzerLoeschen loeschen = new BenutzerLoeschen(null, status, null, null, null,
+                new Berechtigung(null, null), null, widerruf, benutzer -> aufrufe.add("persoenlich:" + benutzer),
+                Duration.ofDays(30), Duration.ofHours(72));
+
+        loeschen.abschluss(ZIEL);
+
+        assertThat(aufrufe).containsExactly("widerruf:ziel", "persoenlich:ziel", "status:ziel");
     }
 
     private static BenutzerLoeschen loeschen(long aktiveInhaber) {
@@ -69,6 +117,6 @@ class BenutzerLoeschenTest {
             }
         };
         return new BenutzerLoeschen(identitaet, status, null, null, null, new Berechtigung(null, null),
-                null, null, Duration.ofDays(30), Duration.ofHours(72));
+                null, null, benutzer -> { }, Duration.ofDays(30), Duration.ofHours(72));
     }
 }

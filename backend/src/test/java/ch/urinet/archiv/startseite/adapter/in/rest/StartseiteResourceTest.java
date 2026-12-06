@@ -1,0 +1,221 @@
+package ch.urinet.archiv.startseite.adapter.in.rest;
+
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import io.agroal.api.AgroalDataSource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
+import jakarta.inject.Inject;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+
+import static io.restassured.RestAssured.given;
+import static org.assertj.core.api.Assertions.assertThat;
+
+@QuarkusTest
+class StartseiteResourceTest {
+
+    private static final String PFAD = "/api/v1/ich/startseite";
+    private static final String INHABER = "inhaber-urinet";
+    private static final String MITARBEITER = "mitarbeiter-urinet";
+
+    @Inject
+    AgroalDataSource datenbank;
+
+    @Inject
+    MandantProvisionierung provisionierung;
+
+    @BeforeEach
+    void mandantenUndAusgangszustand() throws Exception {
+        mandantSicherstellen("urinet");
+        mandantSicherstellen("vhf-gsk");
+        anpassungEntfernen(INHABER);
+        anpassungEntfernen(MITARBEITER);
+    }
+
+    @AfterEach
+    void aufraeumen() {
+        anpassungEntfernen(INHABER);
+        anpassungEntfernen(MITARBEITER);
+    }
+
+    @Test
+    void etagMandantentrennungRollenUndProtokollierung() throws Exception {
+        String inhToken = Testanmeldung.token(INHABER);
+        String sub = Testanmeldung.sub(INHABER);
+        long protokollVorher = protokolle("m_urinet", sub);
+
+        Response initial = given().auth().oauth2(inhToken).get(PFAD);
+        assertThat(initial.statusCode()).isEqualTo(200);
+        assertThat(initial.getHeader("ETag")).isEqualTo("\"0\"");
+        assertThat(initial.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(initial.<List<Map<String, Object>>>path("elemente")).isEmpty();
+
+        Response gespeichert = speichern(inhToken, "\"0\"", "suche");
+        assertThat(gespeichert.statusCode()).isEqualTo(200);
+        assertThat(gespeichert.getHeader("ETag")).isEqualTo("\"1\"");
+        assertThat(gespeichert.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(gespeichert.<Boolean>path("angepasst")).isTrue();
+        assertThat(gespeichert.<List<Map<String, Object>>>path("elemente"))
+                .singleElement().satisfies(element -> {
+                    assertThat(element.get("id")).isEqualTo("suche");
+                    assertThat(element.get("zustand")).isEqualTo("FAVORIT");
+                });
+
+        assertThat(anpassungen("m_urinet", sub)).isEqualTo(1);
+        assertThat(anpassungen("m_vhf_gsk", sub)).isZero();
+
+        Response fremderBenutzer = given().auth().oauth2(Testanmeldung.token(MITARBEITER)).get(PFAD);
+        assertThat(fremderBenutzer.statusCode()).isEqualTo(200);
+        assertThat(fremderBenutzer.getHeader("ETag")).isEqualTo("\"0\"");
+        Response andererMandant = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk")).get(PFAD);
+        assertThat(andererMandant.statusCode()).isEqualTo(200);
+        assertThat(andererMandant.getHeader("ETag")).isEqualTo("\"0\"");
+
+        assertThat(speichern(inhToken, "\"0\"", "chat").statusCode()).isEqualTo(412);
+        assertThat(given().auth().oauth2(inhToken).contentType("application/json")
+                .body(Map.of("elemente", List.of())).put(PFAD).statusCode()).isEqualTo(428);
+
+        Response forbidden = speichern(Testanmeldung.token(MITARBEITER), "\"0\"", "verwaltung-benutzer");
+        assertThat(forbidden.statusCode()).isEqualTo(403);
+
+        Response reset = given().auth().oauth2(inhToken).header("If-Match", "\"1\"").delete(PFAD);
+        assertThat(reset.statusCode()).isEqualTo(204);
+        assertThat(reset.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(anpassungen("m_urinet", sub)).isZero();
+        assertThat(protokolle("m_urinet", sub)).isEqualTo(protokollVorher);
+    }
+
+    @Test
+    void alleVierArchivRollenKoennenLesen() {
+        for (String benutzer : List.of("inhaber-urinet", "mitarbeiter-urinet", "treuhaender-urinet",
+                "geschaeftsstelle-vhf-gsk")) {
+            assertThat(given().auth().oauth2(Testanmeldung.token(benutzer)).get(PFAD).statusCode())
+                    .as(benutzer).isEqualTo(200);
+        }
+    }
+
+    @Test
+    void nichtSichtbareZustaendeBleibenBeimSpeichernErhalten() throws Exception {
+        String sub = Testanmeldung.sub(MITARBEITER);
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement anpassung = verbindung.prepareStatement(
+                     "insert into m_urinet.startseite_anpassung (benutzer, version) values (?, 1)");
+             PreparedStatement element = verbindung.prepareStatement(
+                     "insert into m_urinet.startseite_element (benutzer, element, zustand, position) "
+                             + "values (?, 'verwaltung-benutzer', 'FAVORIT', 1)")) {
+            anpassung.setString(1, sub);
+            anpassung.executeUpdate();
+            element.setString(1, sub);
+            element.executeUpdate();
+        }
+
+        Response gespeichert = given().auth().oauth2(Testanmeldung.token(MITARBEITER))
+                .header("If-Match", "\"1\"").contentType("application/json")
+                .body(Map.of("elemente", List.of())).put(PFAD);
+
+        assertThat(gespeichert.statusCode()).isEqualTo(200);
+        assertThat(gespeichert.getHeader("ETag")).isEqualTo("\"2\"");
+        assertThat(gespeichert.<List<Map<String, Object>>>path("elemente")).isEmpty();
+        assertThat(elemente("m_urinet", sub)).containsExactly("verwaltung-benutzer");
+    }
+
+    @Test
+    void datenmodellEnthaeltNurDieVorgesehenenSpalten() throws Exception {
+        assertThat(spalten("m_urinet", "startseite_anpassung"))
+                .containsExactlyInAnyOrder("benutzer", "version", "geaendert_am");
+        assertThat(spalten("m_urinet", "startseite_element"))
+                .containsExactlyInAnyOrder("benutzer", "element", "zustand", "position");
+    }
+
+    private Response speichern(String token, String etag, String element) {
+        return given().auth().oauth2(token).header("If-Match", etag).contentType("application/json")
+                .body(Map.of("elemente", List.of(Map.of("id", element, "zustand", "FAVORIT", "position", 1))))
+                .put(PFAD);
+    }
+
+    private void anpassungEntfernen(String benutzer) {
+        String token = Testanmeldung.token(benutzer);
+        Response aktuell = given().auth().oauth2(token).get(PFAD);
+        if (aktuell.statusCode() == 200 && !"\"0\"".equals(aktuell.getHeader("ETag"))) {
+            given().auth().oauth2(token).header("If-Match", aktuell.getHeader("ETag")).delete(PFAD);
+        }
+    }
+
+    private void mandantSicherstellen(String code) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select 1 from public.mandant where code = ?")) {
+            abfrage.setString(1, code);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    provisionierung.anlegen(code, null, null);
+                }
+            }
+        }
+    }
+
+    private int anpassungen(String schema, String benutzer) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + schema + ".startseite_anpassung where benutzer = ?")) {
+            abfrage.setString(1, benutzer);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getInt(1);
+            }
+        }
+    }
+
+    private List<String> elemente(String schema, String benutzer) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select element from " + schema + ".startseite_element where benutzer = ?")) {
+            abfrage.setString(1, benutzer);
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                List<String> elemente = new java.util.ArrayList<>();
+                while (zeilen.next()) {
+                    elemente.add(zeilen.getString(1));
+                }
+                return elemente;
+            }
+        }
+    }
+
+    private Set<String> spalten(String schema, String tabelle) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select column_name from information_schema.columns "
+                             + "where table_schema = ? and table_name = ?")) {
+            abfrage.setString(1, schema);
+            abfrage.setString(2, tabelle);
+            try (ResultSet zeilen = abfrage.executeQuery()) {
+                Set<String> spalten = new TreeSet<>();
+                while (zeilen.next()) {
+                    spalten.add(zeilen.getString(1));
+                }
+                return spalten;
+            }
+        }
+    }
+
+    private long protokolle(String schema, String benutzer) throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + schema + ".zugriff_protokoll where benutzer = ?")) {
+            abfrage.setString(1, benutzer);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getLong(1);
+            }
+        }
+    }
+}

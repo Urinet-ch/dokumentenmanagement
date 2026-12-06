@@ -13,6 +13,7 @@ api/exporte.service.ts
 api/importe.service.ts
 api/konfiguration.service.ts
 api/kontakte.service.ts
+api/mein-konto.service.ts
 api/protokoll.service.ts
 api/quellen.service.ts
 api/stapel.service.ts
@@ -195,6 +196,12 @@ model/stapel-meldung.ts
 model/stapel-protokoll.ts
 model/stapel-seite.ts
 model/stapel-zusammenfassung.ts
+model/startseite-aenderung.ts
+model/startseite.ts
+model/startseiten-element-id.ts
+model/startseiten-element.ts
+model/startseiten-katalogelement.ts
+model/startseiten-zustand.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
 model/steuer-auswahl.ts

@@ -36,12 +36,13 @@ public class BenutzerLoeschen {
     private final Berechtigung berechtigung;
     private final StepUp stepUp;
     private final TokenWiderruf widerruf;
+    private final PersoenlicheDatenEntfernen persoenlicheDaten;
     private final Duration frist;
     private final Duration antragGueltigkeit;
 
     public BenutzerLoeschen(IdentitaetsDienst identitaet, BenutzerStatusSpeicher status, BenutzerVerweise verweise,
                             VerwaltungAntragSpeicher antraege, VerwaltungVorgang vorgang, Berechtigung berechtigung,
-                            StepUp stepUp, TokenWiderruf widerruf,
+                            StepUp stepUp, TokenWiderruf widerruf, PersoenlicheDatenEntfernen persoenlicheDaten,
                             @ConfigProperty(name = "archiv.verwaltung.loeschfrist", defaultValue = "P30D")
                             Duration frist,
                             @ConfigProperty(name = "archiv.verwaltung.antrag-gueltigkeit", defaultValue = "PT72H")
@@ -57,6 +58,7 @@ public class BenutzerLoeschen {
         this.berechtigung = berechtigung;
         this.stepUp = stepUp;
         this.widerruf = widerruf;
+        this.persoenlicheDaten = persoenlicheDaten;
         this.frist = frist;
         this.antragGueltigkeit = antragGueltigkeit;
     }
@@ -133,6 +135,7 @@ public class BenutzerLoeschen {
 
     void abschluss(String id) {
         widerruf.setzen(id, Instant.now());
+        persoenlicheDaten.entfernen(id);
         status.entfernen(id);
     }
 
