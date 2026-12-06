@@ -15,6 +15,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Vergaberegeln;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Duration;
@@ -36,13 +37,13 @@ public class BenutzerLoeschen {
     private final Berechtigung berechtigung;
     private final StepUp stepUp;
     private final TokenWiderruf widerruf;
-    private final PersoenlicheDatenEntfernen persoenlicheDaten;
+    private final Instance<PersoenlicheDatenEntfernen> persoenlicheDaten;
     private final Duration frist;
     private final Duration antragGueltigkeit;
 
     public BenutzerLoeschen(IdentitaetsDienst identitaet, BenutzerStatusSpeicher status, BenutzerVerweise verweise,
                             VerwaltungAntragSpeicher antraege, VerwaltungVorgang vorgang, Berechtigung berechtigung,
-                            StepUp stepUp, TokenWiderruf widerruf, PersoenlicheDatenEntfernen persoenlicheDaten,
+                            StepUp stepUp, TokenWiderruf widerruf, Instance<PersoenlicheDatenEntfernen> persoenlicheDaten,
                             @ConfigProperty(name = "archiv.verwaltung.loeschfrist", defaultValue = "P30D")
                             Duration frist,
                             @ConfigProperty(name = "archiv.verwaltung.antrag-gueltigkeit", defaultValue = "PT72H")
@@ -135,7 +136,9 @@ public class BenutzerLoeschen {
 
     void abschluss(String id) {
         widerruf.setzen(id, Instant.now());
-        persoenlicheDaten.entfernen(id);
+        for (PersoenlicheDatenEntfernen daten : persoenlicheDaten) {
+            daten.entfernen(id);
+        }
         status.entfernen(id);
     }
 
