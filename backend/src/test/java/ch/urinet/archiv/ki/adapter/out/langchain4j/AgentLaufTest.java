@@ -111,6 +111,15 @@ class AgentLaufTest {
     }
 
     @Test
+    void werkzeugAnfragenZaehlenUeberRundenUndLehnenEineZuGrosseAntwortAb() {
+        AgentLauf lauf = lauf(List.of(), 10);
+        assertThat(lauf.werkzeugAnfragenZulassen(3, 5)).isTrue();
+        assertThat(lauf.werkzeugAnfragenZulassen(3, 5)).isFalse();
+        assertThat(lauf.werkzeugAnfragenZulassen(2, 5)).isTrue();
+        assertThat(lauf.werkzeugAnfragenZulassen(1, 5)).isFalse();
+    }
+
+    @Test
     void nachDerGesamtfristWirdDerLaufendeModellaufrufBeendetUndDerDurchgangIstBeendet() throws Exception {
         AgentLauf lauf = lauf(List.of(), 10);
         java.util.concurrent.atomic.AtomicInteger abgebrochen = new java.util.concurrent.atomic.AtomicInteger();
