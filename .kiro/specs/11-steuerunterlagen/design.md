@@ -199,7 +199,13 @@ geändert werden; jede Erstellung und Änderung erzeugt Historie und Audit. Das 
 Bestandsimport 2026 nach Spec 09, Welle 30, und für Generator-Dokumente nötig, die ohne KI
 direkt in `ARCHIVIERUNG` gelangen. Ein KI-Nachlauf ist für ausdrücklich ausgewählte archivierte
 Dokumente einschliesslich des Bestandsimports 2026 zulässig; A30 und A6 lösen ihn aus. Verbrauch
-und Budget richten sich nach Spec 01. Ergebnisse bleiben Vorschläge und werden nie automatisch bestätigt. Bei ausgeschöpftem Budget endet
+erfasst das Archiv nach Spec 01. Das Monatsbudget beträgt CHF 10 (Entscheid Fabian 06.12.2026):
+`archiv.steuer.nachlauf.monatsbudget-tokens=13000000` rundet CHF 10 / CHF 0.75 je Million
+Ausgabe-Tokens (Infomaniak-Preisliste 08.11.2026, exkl. MWST) von 13.33 Mio. auf 13 Mio. ab
+und entspricht konservativ CHF 9.75. Die Summe aus Eingabe- und Ausgabe-Tokens wird
+vor jedem Dokument geprüft; ein bereits gestarteter Aufruf einschliesslich Schema-Nachfrage kann
+die Grenze überschreiten, sie ist keine harte Kostengarantie. Ergebnisse bleiben Vorschläge und werden
+nie automatisch bestätigt. Bei ausgeschöpftem Budget endet
 ein angefangener Nachlauf als Fehler ohne automatischen Neustart; bereits gespeicherte Vorschläge
 bleiben unbestätigt. Die Fortschrittsmaske in der Auftragsnutzlast wird zusammen mit den Vorschlägen
 je ausgewähltem Dokument atomar gespeichert. Unvollständige oder ungültige Positionen liegen
@@ -422,7 +428,7 @@ behandelt.
 | OD-6 | A – Nur Jahreszuordnung: privat Kalenderjahr, Firma Geschäftsjahr; keine MWST-Perioden. |
 | OD-7 | A – CSV/XLSX direkt streamen; PDF-Mappe asynchron mit 24 Stunden Downloadfrist, Benachrichtigung nur mit Link und Export-ID; Grenzen 200 Dokumente, 2'000 Seiten, 100 MiB je Eingabedatei sowie je 500 MiB für Eingaben gesamt und Ausgabe. |
 | OD-8 | A – Gesamte fachliche Prüfung von Historie, CSV/XLSX, Mappe und Sicherungen vor Freigabe; Ergebnis in Spec 08 (32.2); bis dahin keine physische Löschung. |
-| OD-9 | B – KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026, ausgelöst durch A30/A6; Verbrauch und Budget nach Spec 01; Ergebnisse bleiben Vorschläge. |
+| OD-9 | B – KI-Nachlauf für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026, ausgelöst durch A30/A6; Verbrauch nach Spec 01, Budget CHF 10 pro Monat (Entscheid Fabian 06.12.2026, Umsetzung siehe oben); Ergebnisse bleiben Vorschläge. |
 | OD-10 | A – Schutz je Kategorie: Mindest-Vertraulichkeit, keine privaten Kategorien im Firmenmandanten, Kategorie und Betrag nur mit Steuer- und Dokumentrechten. |
 | OD-11 | A – Steuerfragen, Antworten, Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport noch als Wissensbasis-Vorschlag. |
 | OD-12 | A – Eigener Schalter je Mandant, nur mit mindestens einer freigegebenen aktiven Kategorie. |

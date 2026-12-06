@@ -227,6 +227,20 @@ class SteuerNachlaufIsolationTest {
                     }
                 }
                 budgetErschoepftMarkieren(auftrag);
+                long weitererAuftrag = nachlauf(fall.token(), List.of(fall.eigen()))
+                        .then().statusCode(202).extract().jsonPath().getLong("auftraege[0]");
+                auftraege.add(weitererAuftrag);
+                given().auth().oauth2(fall.token()).post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen")
+                        .then().statusCode(409);
+                budgetErschoepftMarkieren(weitererAuftrag);
+                var ersteFortsetzung = CompletableFuture.supplyAsync(() -> given().auth().oauth2(fall.token())
+                        .post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen"));
+                var zweiteFortsetzung = CompletableFuture.supplyAsync(() -> given().auth().oauth2(fall.token())
+                        .post("/api/v1/steuer-nachlaeufe/" + weitererAuftrag + "/fortsetzen"));
+                assertThat(List.of(ersteFortsetzung.join().statusCode(), zweiteFortsetzung.join().statusCode()))
+                        .containsExactlyInAnyOrder(202, 409);
+                budgetErschoepftMarkieren(auftrag);
+                budgetErschoepftMarkieren(weitererAuftrag);
                 given().auth().oauth2(fall.token()).get("/api/v1/steuer-nachlaeufe/" + auftrag)
                         .then().statusCode(200).body("status", equalTo("BUDGET_ERSCHOEPFT"))
                         .body("abgeschlossen", equalTo(1)).body("gesamt", equalTo(1))

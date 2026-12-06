@@ -103,8 +103,11 @@ ich Belege im Eingangskorb effizient einordnen kann.
    (`@req-2.5`, synthetischer Prompt-Injection-Beleg).
 6. WENN ein Benutzer mit A30 und A6 ausdrücklich archivierte Bestandsdokumente einschliesslich
    Dokumente aus dem Bestandsimport 2026 für einen KI-Nachlauf auswählt und startet, DANN SOLL das
-   Archiv den Nachlauf nur für diese Auswahl ausführen und Verbrauch sowie Budget nach Spec 01
-   behandeln. Ergebnisse SOLLEN ausschliesslich Vorschläge bleiben und nach 3.8, 3.9 und 10.1
+   Archiv den Nachlauf nur für diese Auswahl ausführen und den Verbrauch nach Spec 01 behandeln.
+   Für den Nachlauf gilt ein Monatsbudget von CHF 10 (Entscheid Fabian 06.12.2026), umgesetzt
+   als Grenze von 13'000'000 Tokens bei CHF 0.75 je Million Ausgabe-Tokens exkl. MWST.
+   Die Prüfung vor jedem Dokument kann durch einen bereits gestarteten Aufruf überschritten werden.
+   Ergebnisse SOLLEN ausschliesslich Vorschläge bleiben und nach 3.8, 3.9 und 10.1
    geprüft und protokolliert werden. Nachweis: Dokument und Cucumber (`@req-2.6`,
    synthetischer Bestand, Kosten- und Berechtigungsgrenzen).
 

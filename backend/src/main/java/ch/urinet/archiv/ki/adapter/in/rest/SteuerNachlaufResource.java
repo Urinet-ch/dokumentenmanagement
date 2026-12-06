@@ -221,6 +221,7 @@ public class SteuerNachlaufResource {
     @POST
     @Path("/{auftragId}/fortsetzen")
     @Consumes(MediaType.WILDCARD)
+    @Transactional
     @RolesAllowed("inhaber")
     @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @NichtDokumentbezogen
@@ -243,6 +244,9 @@ public class SteuerNachlaufResource {
         }
         if (!budget.darfFortsetzen()) {
             return Response.status(429).build();
+        }
+        if (auftraege.offen(SteuerKiNachlaufHandler.TYP, Optional.empty(), true).isPresent()) {
+            return Response.status(Response.Status.CONFLICT).build();
         }
         if (!nachlauf.wiederaufnehmen(auftragId, mandantCode)) {
             return Response.status(Response.Status.CONFLICT).build();

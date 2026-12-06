@@ -293,8 +293,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       && Number(korrektur.steuerjahr) >= 1
       && Number(korrektur.steuerjahr) <= 9999
       && korrektur.kategorieCode.trim().length > 0
-      && /^\d{1,10}(?:\.\d{1,2})?$/.test(korrektur.betrag)
-      && Number(korrektur.betrag) > 0
+      && /^-?\d{1,10}(?:\.\d{1,2})?$/.test(korrektur.betrag)
       && /^[A-Z]{3}$/.test(korrektur.waehrung)
       && korrektur.begruendung.trim().length > 0;
   }
