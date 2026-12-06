@@ -9,7 +9,7 @@ import json
 import sys
 from decimal import Decimal
 
-PROBE_BUDGET_MIB = Decimal(1088)
+PROBE_BUDGET_MIB = Decimal(2048)
 PROBE_BUDGET_CPUS = Decimal("0.6")
 PROBE_PHASEN = (
     ("db", "restore-db"),

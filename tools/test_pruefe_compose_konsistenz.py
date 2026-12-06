@@ -370,7 +370,7 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertEqual("archiv-probe", daten["name"])
         self.assertNotIn("PROBE_BUDGET", {b["code"] for b in pruefung.pruefe_probe(daten)})
 
-        for name, feld, wert in (("api", "mem_limit", "384m"), ("restore", "cpus", "0.3")):
+        for name, feld, wert in (("api", "mem_limit", "448m"), ("restore", "cpus", "0.3")):
             with self.subTest(dienst=name, feld=feld):
                 fehlerhaft = copy.deepcopy(daten)
                 fehlerhaft["services"][name][feld] = wert

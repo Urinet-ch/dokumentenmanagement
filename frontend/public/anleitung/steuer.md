@@ -22,6 +22,7 @@ Ein Tabellenexport ist auf 5'000 Zeilen begrenzt. Ist der Export zu gross, wähl
 Kategorie mit höchstens 5'000 Zeilen.
 
 Als Inhaber können Sie unter «PDF-Steuermappe» für das gewählte Jahr eine Mappe anfordern.
-Über «Status aktualisieren» sehen Sie den Fortschritt; sobald die Mappe fertig ist, können Sie
+Der Status wird während der Bearbeitung alle fünf Sekunden höchstens 60-mal automatisch aktualisiert. Danach
+können Sie ihn über «Status aktualisieren» erneut laden; sobald die Mappe fertig ist, können Sie
 sie herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status direkt.
 Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine neue Mappe an.
