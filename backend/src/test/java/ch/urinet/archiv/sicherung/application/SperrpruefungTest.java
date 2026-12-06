@@ -40,7 +40,11 @@ import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.OB
 import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.OBJEKT_UEBERZAEHLIG;
 import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.SPERRE_FEHLT;
 import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.SPERRE_ZU_KURZ;
+import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.ORIGINAL_OHNE_SPERRE;
+import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.ORIGINAL_ZU_KURZ;
+import static ch.urinet.archiv.sicherung.application.Sperrpruefung.Abweichung.ORIGINAL_MODUS_ABWEICHEND;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SperrpruefungTest {
 
@@ -50,6 +54,59 @@ class SperrpruefungTest {
 
     @TempDir
     Path arbeitsverzeichnis;
+
+    @Test
+    @Tag("req-16.27")
+    void originalWirdUngekapptGegenSollGeprueft() throws Exception {
+        String key = "archiv/test";
+        Instant soll = Instant.parse("2030-01-01T23:00:00Z");
+        Fixture fixture = fixture(List.of(dokumentBis(key, "ziel", LocalDate.of(2030, 1, 1))), List.of(),
+                Map.of(new Kennung(key, "ziel"), new SicherungsSperre("GOVERNANCE", JETZT.plusSeconds(86400))));
+        for (long abweichung : List.of(-1L, 0L, 1L)) {
+            OriginalSperren originale = new OriginalSperren();
+            originale.erfassen(key, "ziel", Optional.of(new SicherungsSperre("GOVERNANCE",
+                    soll.plusSeconds(abweichung))));
+            try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(originale))) {
+                assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isEqualTo(abweichung < 0 ? 1 : 0);
+                assertThat(ergebnis.zaehler().get(SPERRE_ZU_KURZ)).isZero();
+                assertThat(ergebnis.ohneAbweichung()).isEqualTo(abweichung >= 0);
+            }
+        }
+        OriginalSperren ohne = new OriginalSperren();
+        ohne.erfassen(key, "ziel", Optional.empty());
+        try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(ohne))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_OHNE_SPERRE)).isEqualTo(1);
+        }
+        OriginalSperren falsch = new OriginalSperren();
+        falsch.erfassen(key, "ziel", Optional.of(new SicherungsSperre("COMPLIANCE", soll.minusSeconds(1))));
+        try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(falsch))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isEqualTo(1);
+            assertThat(ergebnis.zaehler().get(ORIGINAL_MODUS_ABWEICHEND)).isEqualTo(1);
+        }
+        assertThatThrownBy(() -> fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis,
+                Optional.of(new OriginalSperren()))).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    @Tag("req-16.27")
+    void auchManifestOriginalWirdUngekapptGeprueft() throws Exception {
+        LocalDate datum = LocalDate.of(2026, 11, 15);
+        String key = "manifest/" + datum + ".json";
+        var datei = new ExportBelege.Manifestdatei(datum, "json", key, "ziel", "hash");
+        var stand = new ManifestDaten.Sperrpruefstand(datum, Optional.empty(), JETZT);
+        var manifest = new SperrpruefungDaten.Pruefmanifest(stand,
+                new ManifestDaten.Fristen(0, false, Optional.empty()), List.of(datei));
+        Fixture fixture = fixture(List.of(), List.of(manifest), Map.of(new Kennung(key, "ziel"),
+                new SicherungsSperre("COMPLIANCE", JETZT.plusSeconds(86400))));
+        OriginalSperren originale = new OriginalSperren();
+        originale.erfassen(key, "ziel", Optional.of(new SicherungsSperre("GOVERNANCE",
+                JETZT.plusSeconds(2 * 86400))));
+        try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(originale))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isEqualTo(1);
+            assertThat(ergebnis.zaehler().get(ORIGINAL_MODUS_ABWEICHEND)).isEqualTo(1);
+            assertThat(Files.readString(ergebnis.manifestIds())).contains(datum.toString());
+        }
+    }
 
     @Test
     @Tag("req-16.27")

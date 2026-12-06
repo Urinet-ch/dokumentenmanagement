@@ -4,13 +4,24 @@ import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.adapter.out.s3.BypassVerbot;
 import ch.urinet.archiv.ablage.adapter.out.s3.S3Wiederherstellung;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.Dateipruefung;
+import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.Sperrfrist;
+import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
+import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.ablage.domain.Stufenregel;
+import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort;
+import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
 import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
+import ch.urinet.archiv.sicherung.application.OriginalSperren;
+import ch.urinet.archiv.sicherung.application.Sperrpruefung;
+import ch.urinet.archiv.sicherung.application.SperrpruefungDaten;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
@@ -43,6 +54,7 @@ import java.lang.reflect.Proxy;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -76,7 +88,9 @@ class RestoreProbeKommandoTest {
             }
 
             @Override
-            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+            int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                           Optional<OriginalSperren> originalSperren) {
+                assertThat(originalSperren).isPresent();
                 schritte.add("restore");
                 assertThat(argumente).contains("wiederherstellen", "--mandant", "probe", "--kappen");
                 assertThat(argumente).containsSubsequence("--inventar", "--strom");
@@ -86,7 +100,9 @@ class RestoreProbeKommandoTest {
         SperrpruefungKommando sperrpruefung =
                 new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
                     @Override
-                    public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                    int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                                   Optional<OriginalSperren> originalSperren) {
+                        assertThat(originalSperren).isPresent();
                         schritte.add("sperren");
                         assertThat(argumente).containsExactly("sperren-pruefen", "--mandant", "probe");
                         return 0;
@@ -349,13 +365,15 @@ class RestoreProbeKommandoTest {
             }
 
             @Override
-            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+            int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                           Optional<OriginalSperren> originalSperren) {
                 return 0;
             }
         };
         SperrpruefungKommando sperren = new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
             @Override
-            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+            int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                           Optional<OriginalSperren> originalSperren) {
                 return 0;
             }
         };
@@ -422,7 +440,7 @@ class RestoreProbeKommandoTest {
 
         assertThat(exit).isZero();
         assertThat(ausgabe.toString(StandardCharsets.UTF_8))
-                .contains("\"SPERRE_FEHLT\":2", "\"laufId\"", "\"zaehler\"");
+                .contains("\"SPERRE_FEHLT\":2", "\"ORIGINAL_ZU_KURZ\":1", "\"laufId\"", "\"zaehler\"");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
@@ -450,6 +468,86 @@ class RestoreProbeKommandoTest {
         assertThat(exit).isEqualTo(1);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
                 .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Sperren prüfen», Exit-Code 1.\n");
+    }
+
+    @Test
+    @Tag("req-16.27")
+    void originalsperreSteuertDasErgebnisDerRestoreProbe(@TempDir Path temp) throws Exception {
+        LocalDate bis = LocalDate.now(Sperrfrist.ZUERICH).plusYears(2);
+        Instant soll = Sperrfrist.tagesende(bis);
+        for (String stufe : List.of("A", "B")) {
+            for (boolean kurz : List.of(true, false)) {
+                Path fall = Files.createDirectory(temp.resolve(stufe + kurz));
+                KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+                String key = "archiv/synthetisch";
+                Instant originalBis = kurz ? soll.minusSeconds(1) : soll;
+                SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+                    @Override
+                    void probeZieleBereinigen(List<MandantCode> mandanten) { }
+                    @Override
+                    public void probeZieleLeer(List<MandantCode> mandanten) { }
+                    @Override
+                    int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                                   Optional<OriginalSperren> originalSperren) {
+                        originalSperren.orElseThrow().erfassen(key, "ziel",
+                                Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
+                        return 0;
+                    }
+                };
+                var dokument = new DokumentPrueflaufPort.Pruefdokument(UUID.randomUUID(), DokumentStatus.ARCHIVIERT,
+                        Sperrvorgabe.bis(bis), Optional.of(Instant.now()), List.of(
+                        new DokumentPrueflaufPort.Datei(key, Optional.of("ziel"), Optional.of("hash"),
+                                "original", 1, true)));
+                SperrpruefungDaten daten = new SperrpruefungDaten() {
+                    @Override
+                    public List<DokumentPrueflaufPort.Pruefdokument> dokumente(MandantCode m, Optional<UUID> nach,
+                                                                                int anzahl) {
+                        return nach.isEmpty() ? List.of(dokument) : List.of();
+                    }
+                    @Override
+                    public List<Pruefmanifest> manifeste(MandantCode m, Optional<LocalDate> nach, int anzahl) {
+                        return List.of();
+                    }
+                    @Override
+                    public java.util.Set<DokumentPrueflaufPort.Bekannt> bekannteDokumente(
+                            MandantCode m, java.util.Collection<String> keys) {
+                        return java.util.Set.of(new DokumentPrueflaufPort.Bekannt(key, "ziel"));
+                    }
+                    @Override
+                    public java.util.Set<Version> bekannteManifeste(
+                            MandantCode m, java.util.Collection<ch.urinet.archiv.ablage.domain.Objektversion> v) {
+                        return java.util.Set.of();
+                    }
+                };
+                Instant zielBis = Instant.now().plusSeconds(86000);
+                AblagePort ablage = (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),
+                        new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> switch (methode.getName()) {
+                            case "versionen" -> new Versionsseite(List.of(), Optional.empty());
+                            case "pruefen" -> Optional.of(new Dateipruefung("hash", 1, Optional.of(zielBis)));
+                            case "sicherungsSperre" -> Optional.of(new SicherungsSperre("GOVERNANCE", zielBis));
+                            case "loeschprobe" -> false;
+                            default -> throw new AssertionError(methode.getName());
+                        });
+                SperrpruefungKommando sperren = new SperrpruefungKommando(new Sperrpruefung(ablage, daten),
+                        mandanten(), new ObjectMapper(), Stufenregel.PRAEFIX_STUFE_P, fall);
+                PrueflaufProbe prueflauf = new PrueflaufProbe(null, null) {
+                    @Override
+                    public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
+                        return new PrueflaufHandler.ErgebnisProbe(UUID.randomUUID(), Zaehler.NULL, false);
+                    }
+                };
+                var kommando = new RestoreProbeKommando(sicherung, sperren, prueflauf, mandanten(),
+                        new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true),
+                        artefakteAnlegen(fall, schluessel), Optional.of("P"), Optional.of(stufe));
+                ByteArrayOutputStream aus = new ByteArrayOutputStream();
+                ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+                assertThat(kommando.ausfuehren(List.of(), stream(aus), stream(fehler)))
+                        .isEqualTo(kurz && stufe.equals("B") ? 1 : 0);
+                assertThat(aus.toString(StandardCharsets.UTF_8))
+                        .contains("\"ORIGINAL_ZU_KURZ\":" + (kurz ? 1 : 0))
+                        .doesNotContain(key);
+            }
+        }
     }
 
     @Test
@@ -514,7 +612,8 @@ class RestoreProbeKommandoTest {
             }
 
             @Override
-            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+            int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                           Optional<OriginalSperren> originalSperren) {
                 aus.println("Synthetische Ausgabe");
                 if (!meldung.isEmpty()) {
                     fehler.println(meldung);
@@ -524,9 +623,11 @@ class RestoreProbeKommandoTest {
         };
         SperrpruefungKommando sperren = new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
             @Override
-            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+            int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                           Optional<OriginalSperren> originalSperren) {
                 if (sperrenExit == 1) {
-                    aus.println("{\"zaehler\":{\"SPERRE_FEHLT\":2,\"LOESCHEN_MOEGLICH\":1}}");
+                    aus.println("{\"zaehler\":{\"SPERRE_FEHLT\":2,\"LOESCHEN_MOEGLICH\":1,"
+                            + "\"ORIGINAL_ZU_KURZ\":1}}");
                 }
                 return sperrenExit;
             }

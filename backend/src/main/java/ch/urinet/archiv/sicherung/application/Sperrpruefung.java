@@ -46,7 +46,10 @@ public class Sperrpruefung {
         SPERRE_ZU_KURZ,
         OBJEKT_FEHLT,
         OBJEKT_UEBERZAEHLIG,
-        LOESCHEN_MOEGLICH
+        LOESCHEN_MOEGLICH,
+        ORIGINAL_OHNE_SPERRE,
+        ORIGINAL_ZU_KURZ,
+        ORIGINAL_MODUS_ABWEICHEND
     }
 
     private final AblagePort ablage;
@@ -65,6 +68,11 @@ public class Sperrpruefung {
     }
 
     public Ergebnis pruefen(Mandant mandant, int stichprobe, Path arbeitsverzeichnis) throws IOException {
+        return pruefen(mandant, stichprobe, arbeitsverzeichnis, Optional.empty());
+    }
+
+    public Ergebnis pruefen(Mandant mandant, int stichprobe, Path arbeitsverzeichnis,
+                            Optional<OriginalSperren> originalSperren) throws IOException {
         if (stichprobe < 0 || stichprobe > 50) {
             throw new IllegalArgumentException("Stichprobe muss zwischen 0 und 50 liegen");
         }
@@ -78,8 +86,10 @@ public class Sperrpruefung {
             inventarAbgleichen(mandant.code(), MANIFEST, zaehler);
             try (BufferedWriter dokumente = Files.newBufferedWriter(ids.dokumente(), StandardCharsets.UTF_8);
                  BufferedWriter manifeste = Files.newBufferedWriter(ids.manifeste(), StandardCharsets.UTF_8)) {
-                dokumentePruefen(mandant.code(), jetzt, archivKandidaten, probe.archiv(), zaehler, dokumente);
-                manifestePruefen(mandant, jetzt, manifestKandidaten, probe.manifest(), zaehler, manifeste);
+                dokumentePruefen(mandant.code(), jetzt, archivKandidaten, probe.archiv(), zaehler, dokumente,
+                        originalSperren);
+                manifestePruefen(mandant, jetzt, manifestKandidaten, probe.manifest(), zaehler, manifeste,
+                        originalSperren);
             }
             return ids.ergebnis(zaehler);
         }
@@ -142,16 +152,17 @@ public class Sperrpruefung {
     }
 
     private void dokumentePruefen(MandantCode mandant, Instant jetzt, long gesamt, int stichprobe,
-                                   EnumMap<Abweichung, Long> zaehler, BufferedWriter ids) throws IOException {
+                                   EnumMap<Abweichung, Long> zaehler, BufferedWriter ids,
+                                   Optional<OriginalSperren> originalSperren) throws IOException {
         long kandidat = 0;
         Optional<UUID> nach = Optional.empty();
         for (List<DokumentPrueflaufPort.Pruefdokument> seite; !(seite = daten.dokumente(mandant, nach,
                 SEITENGROESSE)).isEmpty(); ) {
             for (var dokument : seite) {
                 boolean betroffen = false;
+                Optional<Instant> originalSoll = Sperrfrist.retainUntil(dokument.vorgabe(), jetzt, Optional.empty());
                 Optional<Instant> soll = untergrenze(Sperrfrist.retainUntil(dokument.vorgabe(), jetzt,
-                        Optional.of(P_HOECHSTFRIST)),
-                        Sperrfrist.retainUntil(dokument.vorgabe(), jetzt, Optional.empty()), jetzt);
+                        Optional.of(P_HOECHSTFRIST)), originalSoll, jetzt);
                 for (var datei : dokument.dateien()) {
                     boolean kandidatAktuell = soll.isPresent() && datei.versionId().isPresent();
                     Optional<String> versionId = datei.versionId();
@@ -161,6 +172,10 @@ public class Sperrpruefung {
                         zaehler.merge(Abweichung.OBJEKT_FEHLT, 1L, Long::sum);
                         betroffen = true;
                     } else if (soll.isPresent()) {
+                        if (originalSperren.isPresent()) {
+                            betroffen |= originalPruefen(originalSperren.orElseThrow(), datei.schluessel(),
+                                    versionId.orElseThrow(), originalSoll.orElseThrow(), "GOVERNANCE", zaehler);
+                        }
                         Optional<SicherungsSperre> ist = ablage.sicherungsSperre(mandant,
                                 new Objektversion(datei.schluessel(), versionId.orElseThrow(), false));
                         boolean aktiv = ist.filter(s -> Sperrpflege.entscheiden(Stufe.P,
@@ -208,14 +223,17 @@ public class Sperrpruefung {
     }
 
     private void manifestePruefen(Mandant mandant, Instant jetzt, long gesamt, int stichprobe,
-                                   EnumMap<Abweichung, Long> zaehler, BufferedWriter ids) throws IOException {
+                                   EnumMap<Abweichung, Long> zaehler, BufferedWriter ids,
+                                   Optional<OriginalSperren> originalSperren) throws IOException {
         long kandidat = 0;
         Optional<java.time.LocalDate> nach = Optional.empty();
         for (List<SperrpruefungDaten.Pruefmanifest> seite; !(seite = daten.manifeste(mandant.code(), nach,
                 SEITENGROESSE)).isEmpty(); ) {
             for (var manifest : seite) {
                 boolean betroffen = false;
-                Optional<Instant> soll = manifestSoll(mandant, manifest, jetzt);
+                Optional<Instant> soll = manifestSoll(mandant, manifest, jetzt, Optional.of(P_HOECHSTFRIST));
+                Optional<Instant> originalSoll = manifestSoll(mandant, manifest, jetzt, Optional.empty());
+                soll = untergrenze(soll, originalSoll, jetzt);
                 for (var datei : manifest.dateien()) {
                     boolean vorhanden = ablage.pruefen(mandant.code(), datei.schluessel(),
                             datei.versionId()).isPresent();
@@ -223,6 +241,10 @@ public class Sperrpruefung {
                         zaehler.merge(Abweichung.OBJEKT_FEHLT, 1L, Long::sum);
                         betroffen = true;
                     } else if (soll.isPresent()) {
+                        if (originalSperren.isPresent()) {
+                            betroffen |= originalPruefen(originalSperren.orElseThrow(), datei.schluessel(),
+                                    datei.versionId(), originalSoll.orElseThrow(), "COMPLIANCE", zaehler);
+                        }
                         Optional<SicherungsSperre> ist = ablage.sicherungsSperre(mandant.code(),
                                 new Objektversion(datei.schluessel(), datei.versionId(), false));
                         boolean aktiv = ist.filter(s -> Sperrpflege.entscheiden(Stufe.P,
@@ -263,11 +285,34 @@ public class Sperrpruefung {
     }
 
     private Optional<Instant> manifestSoll(Mandant mandant, SperrpruefungDaten.Pruefmanifest manifest, Instant jetzt) {
+        return manifestSoll(mandant, manifest, jetzt, Optional.of(P_HOECHSTFRIST));
+    }
+
+    private Optional<Instant> manifestSoll(Mandant mandant, SperrpruefungDaten.Pruefmanifest manifest, Instant jetzt,
+                                           Optional<Duration> hoechstfrist) {
         var fristBis = ManifestErzeugen.sperre(manifest.fristen(),
                 ch.urinet.archiv.protokoll.domain.ManifestFenster.tag(jetzt), manifest.stand().datum(),
                 mandant.geschaeftsjahresende().monatTag());
-        return untergrenze(Optional.of(Sperrfrist.manifest(fristBis, jetzt, Optional.of(P_HOECHSTFRIST))),
-                Optional.of(Sperrfrist.manifest(fristBis, jetzt, Optional.empty())), jetzt);
+        return Optional.of(Sperrfrist.manifest(fristBis, jetzt, hoechstfrist));
+    }
+
+    private static boolean originalPruefen(OriginalSperren originalSperren, String schluessel, String version,
+                                           Instant soll, String modus, EnumMap<Abweichung, Long> zaehler) {
+        Optional<SicherungsSperre> original = originalSperren.lesen(schluessel, version);
+        if (original.isEmpty()) {
+            zaehler.merge(Abweichung.ORIGINAL_OHNE_SPERRE, 1L, Long::sum);
+            return true;
+        }
+        boolean abweichend = false;
+        if (original.orElseThrow().retainUntil().isBefore(soll)) {
+            zaehler.merge(Abweichung.ORIGINAL_ZU_KURZ, 1L, Long::sum);
+            abweichend = true;
+        }
+        if (!original.orElseThrow().modus().equals(modus)) {
+            zaehler.merge(Abweichung.ORIGINAL_MODUS_ABWEICHEND, 1L, Long::sum);
+            abweichend = true;
+        }
+        return abweichend;
     }
 
     /**
