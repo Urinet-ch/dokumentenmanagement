@@ -31,6 +31,7 @@ import jakarta.ws.rs.core.Response;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -153,7 +154,8 @@ public class StartseiteResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "Persönliche Startseite lesen")
     @APIResponse(responseCode = "200", description = "Sichtbare Anpassung und Element-Katalog",
-            headers = @Header(name = "ETag", description = "Starke Anpassungsversion; ohne Anpassung \"0\""))
+            headers = @Header(name = "ETag", description = "Starke Anpassungsversion; ohne Anpassung \"0\""),
+            content = @Content(schema = @Schema(implementation = StartseiteDto.class)))
     @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
     @APIResponse(responseCode = "403", description = "MANDANT_FEHLT oder NICHT_ERLAUBT")
     public Response lesen() {
@@ -168,7 +170,8 @@ public class StartseiteResource {
     @Operation(summary = "Persönliche Startseite speichern",
             description = "Ersetzt den sichtbaren Zustand; SICHTBAR wird durch Weglassen ausgedrückt.")
     @APIResponse(responseCode = "200", description = "Gespeicherte Startseite",
-            headers = @Header(name = "ETag", description = "Neue starke Anpassungsversion"))
+            headers = @Header(name = "ETag", description = "Neue starke Anpassungsversion"),
+            content = @Content(schema = @Schema(implementation = StartseiteDto.class)))
     @APIResponse(responseCode = "400", description = "ANFRAGE_UNGUELTIG")
     @APIResponse(responseCode = "401", description = "Anmeldung erforderlich")
     @APIResponse(responseCode = "403", description = "MANDANT_FEHLT oder NICHT_ERLAUBT")

@@ -17,6 +17,8 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
+import { Startseite } from '../model/startseite';
+// @ts-ignore
 import { StartseiteAenderung } from '../model/startseite-aenderung';
 
 // @ts-ignore
@@ -103,9 +105,9 @@ export class MeinKontoService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1IchStartseiteGet(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1IchStartseiteGet(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1IchStartseiteGet(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1IchStartseiteGet(observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Startseite>;
+    public apiV1IchStartseiteGet(observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Startseite>>;
+    public apiV1IchStartseiteGet(observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Startseite>>;
     public apiV1IchStartseiteGet(observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
@@ -138,7 +140,7 @@ export class MeinKontoService extends BaseService {
 
         let localVarPath = `/api/v1/ich/startseite`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<any>('get', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Startseite>('get', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 responseType: <any>responseType_,
@@ -161,9 +163,9 @@ export class MeinKontoService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Startseite>;
+    public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Startseite>>;
+    public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Startseite>>;
     public apiV1IchStartseitePut(ifMatch: string, startseiteAenderung: StartseiteAenderung, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (ifMatch === null || ifMatch === undefined) {
             throw new Error('Required parameter ifMatch was null or undefined when calling apiV1IchStartseitePut.');
@@ -214,7 +216,7 @@ export class MeinKontoService extends BaseService {
 
         let localVarPath = `/api/v1/ich/startseite`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<any>('put', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Startseite>('put', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 body: startseiteAenderung,

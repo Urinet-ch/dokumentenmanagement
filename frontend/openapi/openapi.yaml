@@ -8018,12 +8018,13 @@ paths:
       responses:
         "200":
           description: Gespeicherte Startseite
-          content:
-            application/json:
-              schema: {}
           headers:
             ETag:
               description: Neue starke Anpassungsversion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Startseite"
         "400":
           description: ANFRAGE_UNGUELTIG
         "401":
@@ -8047,12 +8048,13 @@ paths:
       responses:
         "200":
           description: Sichtbare Anpassung und Element-Katalog
-          content:
-            application/json:
-              schema: {}
           headers:
             ETag:
               description: Starke Anpassungsversion; ohne Anpassung "0"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Startseite"
         "401":
           description: Anmeldung erforderlich
         "403":

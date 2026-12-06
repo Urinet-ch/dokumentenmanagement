@@ -9638,14 +9638,16 @@
         "responses" : {
           "200" : {
             "description" : "Gespeicherte Startseite",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
-              }
-            },
             "headers" : {
               "ETag" : {
                 "description" : "Neue starke Anpassungsversion"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Startseite"
+                }
               }
             }
           },
@@ -9675,14 +9677,16 @@
         "responses" : {
           "200" : {
             "description" : "Sichtbare Anpassung und Element-Katalog",
-            "content" : {
-              "application/json" : {
-                "schema" : { }
-              }
-            },
             "headers" : {
               "ETag" : {
                 "description" : "Starke Anpassungsversion; ohne Anpassung \"0\""
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Startseite"
+                }
               }
             }
           },
