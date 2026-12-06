@@ -4,7 +4,33 @@ import { TEXTE } from './texte.de-CH';
 
 export type Menuegruppe = keyof typeof TEXTE.menueGruppen;
 
+export const STARTSEITEN_ELEMENTE = [
+  'eingangskorb',
+  'erfassen',
+  'suche',
+  'chat',
+  'trennblaetter',
+  'stapel',
+  'kontakte',
+  'wissen',
+  'wissen-entwuerfe',
+  'importe',
+  'steuer',
+  'vollstaendigkeit',
+  'jahresexport',
+  'verwaltung-einstellungen',
+  'verwaltung-benutzer',
+  'verwaltung-dokumentarten',
+  'verwaltung-protokoll',
+  'chat-auswertung',
+  'verwaltung-api-tokens',
+  'quellen',
+] as const;
+
+export type StartseitenElementId = (typeof STARTSEITEN_ELEMENTE)[number];
+
 export interface Menuepunkt {
+  element: StartseitenElementId;
   pfad: string;
   text: string;
   aktion: Aktion;
@@ -18,6 +44,7 @@ export interface Menuepunkt {
 // Gruppen und Reihenfolge nach dem Prototyp der Oberfläche (docs/oberflaeche/, Entscheid Fabian 20.11.2026).
 export const MENUE: readonly Menuepunkt[] = [
   {
+    element: 'eingangskorb',
     pfad: '/eingangskorb',
     text: TEXTE.menue.eingangskorb,
     aktion: 'A5',
@@ -26,32 +53,64 @@ export const MENUE: readonly Menuepunkt[] = [
     eingangskorbZaehler: true,
   },
   {
+    element: 'erfassen',
     pfad: '/erfassen',
     text: TEXTE.menue.erfassen,
     aktion: 'A1',
     gruppe: 'archiv',
     symbol: 'erfassen',
   },
-  { pfad: '/suche', text: TEXTE.menue.suche, aktion: 'A2', gruppe: 'archiv', symbol: 'suche' },
-  { pfad: '/chat', text: TEXTE.menue.chat, aktion: 'A2', gruppe: 'archiv', symbol: 'chat' },
+  {
+    element: 'suche',
+    pfad: '/suche',
+    text: TEXTE.menue.suche,
+    aktion: 'A2',
+    gruppe: 'archiv',
+    symbol: 'suche',
+  },
+  {
+    element: 'chat',
+    pfad: '/chat',
+    text: TEXTE.menue.chat,
+    aktion: 'A2',
+    gruppe: 'archiv',
+    symbol: 'chat',
+  },
   // Spec 09, Aufgabe 27.5: Trennblätter erzeugen gehört zu A1 (Req 15.1)
   {
+    element: 'trennblaetter',
     pfad: '/trennblaetter',
     text: TEXTE.menue.trennblaetter,
     aktion: 'A1',
     gruppe: 'archiv',
     symbol: 'dokument',
   },
-  { pfad: '/stapel', text: TEXTE.menue.stapel, aktion: 'A25', gruppe: 'archiv', symbol: 'dokument' },
   {
+    element: 'stapel',
+    pfad: '/stapel',
+    text: TEXTE.menue.stapel,
+    aktion: 'A25',
+    gruppe: 'archiv',
+    symbol: 'dokument',
+  },
+  {
+    element: 'kontakte',
     pfad: '/kontakte',
     text: TEXTE.menue.kontakte,
     aktion: 'A6',
     gruppe: 'bestand',
     symbol: 'kontakte',
   },
-  { pfad: '/wissen', text: TEXTE.menue.wissen, aktion: 'A15', gruppe: 'bestand', symbol: 'wissen' },
   {
+    element: 'wissen',
+    pfad: '/wissen',
+    text: TEXTE.menue.wissen,
+    aktion: 'A15',
+    gruppe: 'bestand',
+    symbol: 'wissen',
+  },
+  {
+    element: 'wissen-entwuerfe',
     pfad: '/wissen/entwuerfe',
     text: TEXTE.wissen.entwuerfe.titel,
     aktion: 'A17',
@@ -60,6 +119,7 @@ export const MENUE: readonly Menuepunkt[] = [
     wissensentwurfZaehler: true,
   },
   {
+    element: 'importe',
     pfad: '/importe',
     text: TEXTE.menue.importe,
     aktion: 'A12',
@@ -67,6 +127,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'importe',
   },
   {
+    element: 'steuer',
     pfad: '/steuer',
     text: TEXTE.steuer.titel,
     aktion: 'A32',
@@ -74,6 +135,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'dokument',
   },
   {
+    element: 'vollstaendigkeit',
     pfad: '/vollstaendigkeit',
     text: TEXTE.menue.vollstaendigkeit,
     aktion: 'VOLLSTAENDIGKEIT',
@@ -81,6 +143,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'dokument',
   },
   {
+    element: 'jahresexport',
     pfad: '/export',
     text: TEXTE.menue.export,
     aktion: 'EXPORT',
@@ -88,6 +151,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'export',
   },
   {
+    element: 'verwaltung-einstellungen',
     pfad: '/verwaltung/einstellungen',
     text: TEXTE.menue.einstellungen,
     aktion: 'A20',
@@ -95,6 +159,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'dokumentarten',
   },
   {
+    element: 'verwaltung-benutzer',
     pfad: '/verwaltung/benutzer',
     text: TEXTE.menue.benutzer,
     aktion: 'A21',
@@ -102,6 +167,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'kontakte',
   },
   {
+    element: 'verwaltung-dokumentarten',
     pfad: '/verwaltung/dokumentarten',
     text: TEXTE.menue.dokumentarten,
     aktion: 'A11',
@@ -109,6 +175,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'dokumentarten',
   },
   {
+    element: 'verwaltung-protokoll',
     pfad: '/verwaltung/protokoll',
     text: TEXTE.menue.protokoll,
     aktion: 'A13',
@@ -116,6 +183,7 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'protokoll',
   },
   {
+    element: 'chat-auswertung',
     pfad: '/chat/auswertung',
     text: TEXTE.chat.auswertung.titel,
     aktion: 'A24',
@@ -123,13 +191,21 @@ export const MENUE: readonly Menuepunkt[] = [
     symbol: 'chat',
   },
   {
+    element: 'verwaltung-api-tokens',
     pfad: '/verwaltung/api-tokens',
     text: TEXTE.menue.apiTokens,
     aktion: 'A14',
     gruppe: 'verwaltung',
     symbol: 'schluessel',
   },
-  { pfad: '/quellen', text: TEXTE.menue.quellen, aktion: 'A27', gruppe: 'verwaltung', symbol: 'importe' },
+  {
+    element: 'quellen',
+    pfad: '/quellen',
+    text: TEXTE.menue.quellen,
+    aktion: 'A27',
+    gruppe: 'verwaltung',
+    symbol: 'importe',
+  },
 ];
 
 export interface Menueabschnitt {

@@ -1,0 +1,81 @@
+import axe from 'axe-core';
+import { TestBed } from '@angular/core/testing';
+import { MENUE } from '../gemeinsam/navigation';
+import { StartseiteDto } from './startseite-anpassung.service';
+import { StartseiteBearbeiten } from './startseite-bearbeiten';
+import { startseiteLayout } from './startseite-layout';
+
+describe('StartseiteBearbeiten', () => {
+  const punkt = (id: string) => MENUE.find((eintrag) => eintrag.element === id)!;
+  const stand: StartseiteDto = {
+    angepasst: true,
+    geaendertAm: '2026-12-01T12:00:00Z',
+    elemente: [{ id: 'suche', zustand: 'FAVORIT', position: 0 }],
+    katalog: [
+      { id: 'suche', eingefuehrt: 'Bestand' },
+      { id: 'erfassen', eingefuehrt: 'Bestand' },
+    ],
+  };
+
+  it('bietet Favorit, Ausblenden und Tastaturknöpfe zum Sortieren samt Fokusziel', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout([punkt('suche'), punkt('erfassen')], stand, 'inhaber'),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const favorit = element.querySelector<HTMLButtonElement>('[aria-label="Suche als Favorit"]')!;
+    expect(favorit.getAttribute('aria-pressed')).toBe('true');
+    expect(favorit.getAttribute('data-aktion')).toBe('favorit');
+    expect(
+      element.querySelector('[aria-label="Suche nach oben"]')?.getAttribute('aria-disabled'),
+    ).toBe('true');
+    expect(
+      element.querySelector('[aria-label="Suche nach unten"]')?.getAttribute('data-verschieben'),
+    ).toBe('suche');
+    expect(element.querySelector('[aria-label="Suche ausblenden"]')).not.toBeNull();
+    expect(
+      element.querySelector('[aria-label="Suche ausblenden"]')?.getAttribute('data-aktion'),
+    ).toBe('ausblenden');
+    expect(element.querySelector('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  it('meldet Statusaktionen und Ausblenden über Tastaturbedienbare Knöpfe', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout([punkt('suche'), punkt('erfassen')], stand, 'inhaber'),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const component = fixture.componentInstance;
+    const favorit = vi.fn();
+    const ausblenden = vi.fn();
+    component.favorit.subscribe(favorit);
+    component.ausblenden.subscribe(ausblenden);
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>('[aria-label="Erfassen als Favorit"]')!.click();
+    element.querySelector<HTMLButtonElement>('[aria-label="Suche ausblenden"]')!.click();
+    expect(favorit).toHaveBeenCalledWith('erfassen');
+    expect(ausblenden).toHaveBeenCalledWith('suche');
+  });
+
+  it('hat in der Bearbeitungsansicht keine axe-Befunde', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout([punkt('suche'), punkt('erfassen')], stand, 'inhaber'),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const ergebnis = await axe.run(fixture.nativeElement as HTMLElement, {
+      rules: { region: { enabled: false } },
+    });
+    expect(ergebnis.violations).toEqual([]);
+  });
+});
