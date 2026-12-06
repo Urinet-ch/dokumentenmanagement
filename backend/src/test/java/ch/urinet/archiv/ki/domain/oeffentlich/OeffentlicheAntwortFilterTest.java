@@ -116,11 +116,19 @@ class OeffentlicheAntwortFilterTest {
 
     @Test
     void emailErkennungBleibtAuchKnappUnterDerGrenzeSchnell() {
+        // Kein hartes Millisekundenlimit (geteilte CI-Runner, GC-Pausen): grosszügige Obergrenze gegen
+        // katastrophales Zurücksuchen plus Wachstumsprüfung – doppelte Länge darf nicht ~4-fach dauern.
         for (String wiederholung : List.of("_.", "a.", ".a", "-.")) {
             String text = wiederholung.repeat(3999);
+            String halb = wiederholung.repeat(2000);
             OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT);
-            assertTimeoutPreemptively(Duration.ofMillis(200),
+            assertTimeoutPreemptively(Duration.ofSeconds(2),
                     () -> OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT), wiederholung);
+            long kurz = besteLaufzeitNanos(halb);
+            long lang = besteLaufzeitNanos(text);
+            if (lang > Duration.ofMillis(20).toNanos()) {
+                assertThat((double) lang / Math.max(kurz, 1)).as("Wachstum bei %s", wiederholung).isLessThan(3.0);
+            }
         }
         assertThat(OeffentlicheAntwortFilter.filtern("a.".repeat(33) + "evil.io", Optional.empty(), PROMPT))
                 .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
@@ -257,5 +265,15 @@ class OeffentlicheAntwortFilterTest {
                 }
             }
         });
+    }
+
+    private static long besteLaufzeitNanos(String text) {
+        long beste = Long.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            long start = System.nanoTime();
+            OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT);
+            beste = Math.min(beste, System.nanoTime() - start);
+        }
+        return beste;
     }
 }
