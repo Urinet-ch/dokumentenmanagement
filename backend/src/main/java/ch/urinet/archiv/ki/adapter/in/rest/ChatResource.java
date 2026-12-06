@@ -23,6 +23,7 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -349,11 +350,9 @@ public class ChatResource {
     @APIResponse(responseCode = "413", description = "Bewertung zu gross")
     @APIResponse(responseCode = "429", description = "Bewertungslimit erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
-    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, SteuerBewertungEingabeDto eingabe) {
+    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
         aufloesung.pruefen();
-        if (eingabe == null || eingabe.sterne() == null) {
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
-        }
+        SteuerBewertungEingabeDto eingabe = steuerBewertungEingabe(bewertungKoerper(body));
         ChatBewertung.Grund grund;
         try {
             grund = eingabe.grund() == null ? null : ChatBewertung.Grund.valueOf(eingabe.grund());
@@ -406,6 +405,28 @@ public class ChatResource {
     }
 
     private record BewertungEingabe(int sterne, ChatBewertung.Grund grund, String freitext) {
+    }
+
+    static SteuerBewertungEingabeDto steuerBewertungEingabe(String body) throws IOException {
+        try (JsonParser parser = JSON.getFactory().createParser(body)
+                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)) {
+            JsonNode wurzel = JSON.readTree(parser);
+            if (wurzel == null || !wurzel.isObject()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            if (parser.nextToken() != null) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            JsonNode sterne = wurzel.get("sterne");
+            JsonNode grund = wurzel.get("grund");
+            if (sterne == null || !sterne.isIntegralNumber() || !sterne.canConvertToInt()
+                    || grund != null && !grund.isNull() && !grund.isTextual()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            return JSON.treeToValue(wurzel, SteuerBewertungEingabeDto.class);
+        } catch (JsonProcessingException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     /**

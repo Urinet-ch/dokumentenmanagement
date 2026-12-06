@@ -84,6 +84,15 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"unbekannt":true}»
     Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":"5"}»
+    Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4.7}»
+    Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"grund":123}»
+    Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit einem Körper von 8 KiB plus 1 Byte
+    Dann ist die Steuerbewertungsanfrage mit Status 413 beantwortet
+    Und enthält die Steuerbewertungsanfrage den Fehlercode «DATEI_ZU_GROSS»
     Und ist genau eine Steuerbewertung mit 2 Sternen ohne Freitext gespeichert
 
   Szenario: Steuerbewertungen sind nach 200 Versuchen pro Stunde begrenzt
