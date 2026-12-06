@@ -188,7 +188,11 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
    verwenden; es SOLL keine zusätzliche Kopie von Frage und Antwort anlegen. Die Bewertung SOLL mit der Nachricht nach 12 Monaten
    gelöscht werden (Requirement 5.4) und bei Löschung der Nachricht oder des Gesprächs mitgelöscht werden. Folgeänderung aus Spec 11,
    Entscheid Fabian 04.12.2026 (OD-11): Steuerfragen, -antworten, -quellen und -werkzeugparameter SOLLEN nicht in den Bewertungsexport
-   übernommen werden.
+   übernommen werden. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine nicht persistierte Steuerantwort SOLL separat bewertbar sein.
+   Dafür SOLL der abgeschlossene Chat-Durchgang eine Laufkennung ausgeben; die mandantenlokale Bewertung speichert nur Bewertung,
+   Zeitpunkt, Rolle und Kennzeichen `STEUERANTWORT`. Der Mandant stammt ausschliesslich aus dem verifizierten Token. Frage, Antwort,
+   Quellen, Werkzeugparameter und Benutzerkennung SOLLEN nicht in dieser Bewertung gespeichert werden. Die Bewertung SOLL nach
+   derselben mandantenbezogenen Aufbewahrungsfrist wie Chatnachrichten gelöscht werden.
 4. Das Archiv SOLL die Zahl der Bewertungen begrenzen (höchstens 200 je Benutzer und Stunde, HTTP 429) und den Freitext als Text speichern
    und anzeigen (kein Markup, keine Ausführung), Steuerzeichen entfernen.
 5. Das Archiv SOLL für Benutzer mit dem neuen Recht **A24** (A20 bis A23 sind in Spec 06 vergeben; Korrektur 22.11.2026) (Rolle Inhaber; Geschäftsstelle 403; API-Tokens und Webseiten-Schlüssel 403,
@@ -202,8 +206,9 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
    (Typ Dokument oder Wissensseite, Kennung als Hash, Rang, Ähnlichkeit), Suchweg (hybrid, Volltext, Wissensseiten), Zeit bis zum ersten
    Text, Tokens, Modellkennung und Version des Systemprompts. Keine Benutzerkennung, keine Mandantenkennung, keine Dateinamen.
    Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Der Export SOLL für eine Nachricht, bei der ein Steuerwerkzeug
-   verwendet wurde, keine Bewertungszeile mit Steuerfrage, -antwort, -quellen oder -werkzeugparametern erzeugen.
-   [offen: Ob eine Bewertung einer Steuerwerkzeug-Antwort ohne gespeicherte Gesprächsnachricht separat gespeichert werden darf.]
+   verwendet wurde, keine Bewertungszeile mit Steuerfrage, -antwort, -quellen oder -werkzeugparametern erzeugen. Entscheid Fabian
+   06.12.2026 (Auftrag I371): Bewertungen nicht persistierter Steuerantworten SOLLEN im Export ausschliesslich als Zähler und mit
+   Kennzeichen `STEUERANTWORT` in der README erscheinen; einzelne Bewertungen und Metadaten werden nicht als Zeilen exportiert.
 7. Der Export SOLL den Schalter «Personendaten schwärzen» haben, **standardmässig an**: Das Archiv SOLL E-Mail-Adressen, Telefonnummern, IBAN,
    UID, AHV-Nummer, Geldbeträge, Datumsangaben von Personen und die Namen der Partner und Kontakte des Mandanten in Frage, Antwort und
    Freitext durch Platzhalter ersetzen (`[E-MAIL]`, `[IBAN]`, `[PARTNER-3]` …, gleiche Person gleicher Platzhalter innerhalb der Datei);

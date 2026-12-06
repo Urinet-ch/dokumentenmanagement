@@ -101,6 +101,8 @@ class MandantenIsolationOpenApiTest {
                 "DELETE /api/v1/chat/nachrichten/{id}/bewertung",
                 "GET /api/v1/chat/nachrichten/{id}/bewertung",
                 "PUT /api/v1/chat/nachrichten/{id}/bewertung");
+        belege(nachweise, "ch.urinet.archiv.ki.chat.ChatSchritte", "steuerBewertungFremderMandant",
+                "PUT /api/v1/chat/laeufe/{laufId}/bewertung");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "konfigurationsRessourcenSindWieUnbekannteIDsIsoliert",
                 "GET /api/v1/dokumentarten/{art}/klassifikationen",

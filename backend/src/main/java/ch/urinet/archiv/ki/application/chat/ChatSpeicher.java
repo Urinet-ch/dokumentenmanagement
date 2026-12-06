@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki.application.chat;
 import ch.urinet.archiv.ki.domain.chat.Aufgeraeumt;
 import ch.urinet.archiv.ki.domain.chat.ChatAntwort;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
+import ch.urinet.archiv.ki.domain.chat.ChatSteuerBewertung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
@@ -39,7 +40,13 @@ public interface ChatSpeicher {
     void frageRegistrieren(UUID lauf, UUID gespraech, String benutzer, Instant zeit);
 
     /** Sperrt Analyse-Vorschläge für das gesamte Gespräch vor der Ausführung eines Steuerwerkzeugs. */
-    void steuerwerkzeugVormerken(UUID gespraech);
+    void steuerwerkzeugVormerken(UUID gespraech, UUID lauf);
+
+    /** Sperrt einen nicht persistierten Steuerlauf nur, wenn er dem Benutzer gehört und als Steuerlauf markiert ist. */
+    boolean steuerlaufBewertungSperren(UUID lauf, String benutzer);
+
+    /** Legt eine Bewertung eines Steuerlaufs an oder ersetzt sie. */
+    void steuerBewertungSpeichern(ChatSteuerBewertung bewertung);
 
     /** Speichert einen nicht steuerlichen Durchgang atomar und ersetzt dessen Rate-Limit-Eintrag. */
     long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
