@@ -10,7 +10,6 @@ import ch.urinet.archiv.sicherheit.domain.Ergebnis;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
-import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitRecht;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
@@ -113,7 +112,7 @@ public class WerkzeugAuswahl {
      * Nur dann gibt es {@code vollstaendigkeit}, damit gefilterte Lücken keine falschen Lücken zeigen (Req 4.2, 5.2).
      */
     public static boolean vollstaendigkeitErlaubt(Sichtregel sicht) {
-        return VollstaendigkeitRecht.erlaubt(sicht);
+        return sicht.normal() && sicht.intern() && sicht.personal() == Sichtregel.Personal.ALLE;
     }
 
     private static boolean steuerUebersichtErlaubt(WerkzeugKontext kontext) {

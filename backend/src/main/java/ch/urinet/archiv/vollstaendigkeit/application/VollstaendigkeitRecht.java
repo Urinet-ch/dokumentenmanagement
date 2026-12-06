@@ -1,6 +1,5 @@
 package ch.urinet.archiv.vollstaendigkeit.application;
 
-import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 
 import java.util.Set;
@@ -17,7 +16,4 @@ public final class VollstaendigkeitRecht {
         return ERLAUBT.contains(rolle);
     }
 
-    public static boolean erlaubt(Sichtregel sicht) {
-        return sicht.normal() && sicht.intern() && sicht.personal() == Sichtregel.Personal.ALLE;
-    }
 }
