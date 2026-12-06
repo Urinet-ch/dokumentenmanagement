@@ -383,7 +383,7 @@ export class ChatService extends BaseService {
 
     /**
      * Nicht persistierte Steuerantwort bewerten
-     * Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.
+     * Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.
      * @endpoint put /api/v1/chat/laeufe/{laufId}/bewertung
      * @param laufId 
      * @param chatBewertungEingabe Bewertung ohne Steuerinhalte
@@ -649,7 +649,7 @@ export class ChatService extends BaseService {
 
     /**
      * Frage an den Chat
-     * Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig» {gespraechId, nachrichtId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug fehlt die nachrichtId, da der Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream nicht.
+     * Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream nicht.
      * @endpoint post /api/v1/chat
      * @param chatFrage 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.

@@ -342,6 +342,9 @@ def pruefe_probe(compose):
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
+        if name == "restore" and umgebung.get("ARCHIV_RESTORE_QUELLSTUFE") != "A":
+            melde("PROBE_RESTORE_QUELLSTUFE", f"{ort}.environment.ARCHIV_RESTORE_QUELLSTUFE",
+                  "Restore-Quellstufe muss in der Probe A sein.")
         if (image.startswith("archiv:")
                 and not image.startswith(("archiv:kc-", "archiv:db-"))
                 and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien

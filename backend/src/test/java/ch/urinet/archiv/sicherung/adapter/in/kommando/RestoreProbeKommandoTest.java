@@ -58,6 +58,8 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 
 class RestoreProbeKommandoTest {
 
+    private static final List<String> sperrArgumente = new java.util.ArrayList<>();
+
     @Test
     @Tag("req-4.7")
     void stelltAlleArtefakteWiederHerUndFuehrtSperrpruefungVorPrueflaufAus(@TempDir Path temp) throws Exception {
@@ -88,7 +90,7 @@ class RestoreProbeKommandoTest {
                     @Override
                     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
                         schritte.add("sperren");
-                        assertThat(argumente).containsExactly("sperren-pruefen", "--mandant", "probe");
+                        assertThat(argumente).containsExactly("sperren-pruefen", "--mandant", "probe", "--stichprobe", "0");
                         return 0;
                     }
                 };
@@ -117,7 +119,7 @@ class RestoreProbeKommandoTest {
         Path artefakte = artefakteAnlegen(temp, schluessel);
         Files.writeString(artefakte.resolve(".beginn"), "Sammelbeginn");
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperrpruefung, prueflauf, mandanten,
-                new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"));
+                new ObjectMapper(), manifest, zaehlvergleich(true), artefakte, Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
@@ -161,7 +163,7 @@ class RestoreProbeKommandoTest {
                     public java.security.PublicKey oeffentlich() {
                         throw new AssertionError();
                     }
-                }, null, artefakte, Optional.of("P"));
+                }, null, artefakte, Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
@@ -223,7 +225,8 @@ class RestoreProbeKommandoTest {
         };
         Path artefakte = artefakteAnlegen(temp, schluessel);
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, mandanten(),
-                new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true), artefakte, Optional.of("P"));
+                new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true), artefakte,
+                Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
@@ -316,7 +319,7 @@ class RestoreProbeKommandoTest {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, null, null, mandanten(),
                 new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(true),
-                artefakteAnlegen(temp, schluessel), Optional.of("P"));
+                artefakteAnlegen(temp, schluessel), Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
         return fehler.toString(StandardCharsets.UTF_8);
@@ -325,7 +328,7 @@ class RestoreProbeKommandoTest {
     @Test
     void verweigertRestoreAusserhalbStufePVorDemDateizugriff(@TempDir Path temp) {
         RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null, null, null, null,
-                temp.resolve("nicht-vorhanden"), Optional.of("A"));
+                temp.resolve("nicht-vorhanden"), Optional.of("A"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
@@ -366,7 +369,7 @@ class RestoreProbeKommandoTest {
         };
         RestoreProbeKommando kommando = new RestoreProbeKommando(sicherung, sperren, prueflauf, mandanten(),
                 new ObjectMapper(), manifestSchluessel(schluessel), zaehlvergleich(false),
-                artefakteAnlegen(temp, schluessel), Optional.of("P"));
+                artefakteAnlegen(temp, schluessel), Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(1);
@@ -411,6 +414,66 @@ class RestoreProbeKommandoTest {
     }
 
     @Test
+    void sperrabweichungAufStufeAIstNurMeldungUndDieProbeLaeuftWeiter(@TempDir Path temp) throws Exception {
+        RestoreProbeKommando kommando = diagnoseKommando(temp,
+                new PrueflaufHandler.ErgebnisProbe(UUID.randomUUID(), Zaehler.NULL, false), 0, 1, "");
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(ausgabe), stream(fehler));
+
+        assertThat(exit).isZero();
+        assertThat(ausgabe.toString(StandardCharsets.UTF_8))
+                .contains("\"SPERRE_FEHLT\":2", "\"laufId\"", "\"zaehler\"");
+        // Stufe A: keine Löschprobe, sonst löscht sie ungesperrte Versionen vor dem Prüflauf.
+        assertThat(sperrArgumente).containsSequence("--stichprobe", "0");
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
+    }
+
+    @Test
+    void sperrprueffehlerAufStufeABrichtDieProbeAb(@TempDir Path temp) throws Exception {
+        RestoreProbeKommando kommando = diagnoseKommando(temp, null, 0, 3, "");
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Sperren prüfen», Exit-Code 3.\n");
+    }
+
+    @Test
+    void sperrabweichungAufStufeBBrichtMitBisherigerMeldungAb(@TempDir Path temp) throws Exception {
+        RestoreProbeKommando kommando = diagnoseKommando(temp,
+                new PrueflaufHandler.ErgebnisProbe(UUID.randomUUID(), Zaehler.NULL, false),
+                0, 1, "", Optional.of("B"));
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+        assertThat(exit).isEqualTo(1);
+        assertThat(fehler.toString(StandardCharsets.UTF_8))
+                .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Sperren prüfen», Exit-Code 1.\n");
+        assertThat(sperrArgumente).doesNotContain("--stichprobe");
+    }
+
+    @Test
+    void fehlendeOderUngueltigeQuellstufeBrichtMitBisherigerMeldungsformAb(@TempDir Path temp) {
+        for (Optional<String> quellstufe : List.<Optional<String>>of(
+                Optional.empty(), Optional.of("P"), Optional.of("a"))) {
+            RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, null, null,
+                    null, null, temp.resolve("nicht-vorhanden"), Optional.of("P"), quellstufe);
+            ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+            int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+            assertThat(exit).isEqualTo(3);
+            assertThat(fehler.toString(StandardCharsets.UTF_8))
+                    .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Quellstufe prüfen», Exit-Code 3.\n");
+        }
+    }
+
+    @Test
     void vorhandeneFehlermeldungDesTeilkommandosBleibtErhalten(@TempDir Path temp) throws Exception {
         RestoreProbeKommando kommando = diagnoseKommando(temp, null, 3, 0, "Wiederherstellung fehlgeschlagen.");
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
@@ -438,6 +501,13 @@ class RestoreProbeKommandoTest {
     private static RestoreProbeKommando diagnoseKommando(Path temp, PrueflaufHandler.ErgebnisProbe ergebnis,
                                                         int restoreExit, int sperrenExit, String meldung)
             throws Exception {
+        return diagnoseKommando(temp, ergebnis, restoreExit, sperrenExit, meldung, Optional.of("A"));
+    }
+
+    private static RestoreProbeKommando diagnoseKommando(Path temp, PrueflaufHandler.ErgebnisProbe ergebnis,
+                                                        int restoreExit, int sperrenExit, String meldung,
+                                                        Optional<String> quellstufe)
+            throws Exception {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override
@@ -460,6 +530,11 @@ class RestoreProbeKommandoTest {
         SperrpruefungKommando sperren = new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
             @Override
             public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                sperrArgumente.clear();
+                sperrArgumente.addAll(argumente);
+                if (sperrenExit == 1) {
+                    aus.println("{\"zaehler\":{\"SPERRE_FEHLT\":2,\"LOESCHEN_MOEGLICH\":1}}");
+                }
                 return sperrenExit;
             }
         };
@@ -471,7 +546,7 @@ class RestoreProbeKommandoTest {
         };
         return new RestoreProbeKommando(sicherung, sperren, prueflauf, mandanten(), new ObjectMapper(),
                 manifestSchluessel(schluessel), zaehlvergleich(true), artefakteAnlegen(temp, schluessel),
-                Optional.of("P"));
+                Optional.of("P"), quellstufe);
     }
 
     @Test
@@ -493,7 +568,7 @@ class RestoreProbeKommandoTest {
         KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
         RestoreProbeKommando kommando = new RestoreProbeKommando(null, null, null, mandanten(), new ObjectMapper(),
                 manifestSchluessel(schluessel), new Wissenszaehlvergleich(null),
-                artefakteAnlegen(temp, schluessel), Optional.of("P"));
+                artefakteAnlegen(temp, schluessel), Optional.of("P"), Optional.of("A"));
         ByteArrayOutputStream fehler = new ByteArrayOutputStream();
 
         assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
@@ -501,7 +576,8 @@ class RestoreProbeKommandoTest {
     }
 
     private static RestoreProbeKommando pruefKommando(Path artefakte) {
-        return new RestoreProbeKommando(null, null, null, null, null, null, null, artefakte, Optional.of("P"));
+        return new RestoreProbeKommando(null, null, null, null, null, null, null, artefakte,
+                Optional.of("P"), Optional.of("A"));
     }
 
     private static Wissenszaehlvergleich zaehlvergleich(boolean stimmt) {

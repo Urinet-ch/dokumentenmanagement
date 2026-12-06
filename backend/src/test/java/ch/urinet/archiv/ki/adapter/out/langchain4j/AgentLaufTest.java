@@ -12,6 +12,8 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.agent.tool.ToolSpecification;
+import dev.langchain4j.model.chat.request.ChatRequest;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -108,6 +110,28 @@ class AgentLaufTest {
         assertThat(lauf.rundeBeginnt()).isEqualTo(2);
         assertThat(lauf.runde()).isEqualTo(2);
         assertThat(lauf.tokens()).containsExactly(0, 0);
+    }
+
+    @Test
+    void werkzeugAnfragenZaehlenUeberRundenUndLehnenEineZuGrosseAntwortAb() {
+        AgentLauf lauf = lauf(List.of(), 10);
+        assertThat(lauf.werkzeugAnfragenZulassen(3, 5)).isTrue();
+        assertThat(lauf.werkzeugAnfragenZulassen(3, 5)).isFalse();
+        assertThat(lauf.werkzeugAnfragenZulassen(2, 5)).isTrue();
+        assertThat(lauf.werkzeugAnfragenZulassen(1, 5)).isFalse();
+    }
+
+    @Test
+    void eingabeschaetzungUmfasstAuchVerlaufUndWerkzeugbeschreibungen() {
+        AgentLauf lauf = lauf(List.of(), 10);
+        lauf.oeffentlicheAbrechnungAktivieren();
+        String text = "ä".repeat(3000);
+        String beschreibung = "W".repeat(4000);
+        var werkzeug = ToolSpecification.builder().name("probe").description(beschreibung).build();
+        var anfrage = ChatRequest.builder().messages(UserMessage.from(text))
+                .toolSpecifications(List.of(werkzeug)).build();
+        assertThat(lauf.modellGestartet(anfrage)).isTrue();
+        assertThat(lauf.ausstehendeEingabe()).isGreaterThan(6000 + beschreibung.length());
     }
 
     @Test
