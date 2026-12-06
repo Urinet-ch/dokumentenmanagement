@@ -78,6 +78,53 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void fachtextMitPunktOhneLeerschlagBleibtErhalten() {
+        for (String text : List.of("Passhöhe St.Gotthard", "Dr.med. Hans Muster",
+                "vgl. Bd.II, S.45", "im Jahr 1890.Die Gemeinde")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        }
+    }
+
+    @Test
+    void echteTldsAuchBeiDateiendungenUndInternationalenDomainsEntfernen() {
+        for (String link : List.of("bit.ly", "evil.io", "evil.swiss", "evil.zip", "evil.nr",
+                "probe.xn--p1ai", "probe.рф", "ｅｖｉｌ．ｉｏ", "evil。io",
+                "evil\u200b.io", "//evil.io", "192.0.2.1", "verband.ch@evil.io",
+                "www.evil.invalid", "evil.invalid/pfad")) {
+            String ergebnis = OeffentlicheAntwortFilter.filtern(link, Optional.empty(), PROMPT);
+            assertThat(ergebnis).as(link).satisfies(s -> assertThat(s.isEmpty()
+                    || s.equals(OeffentlicheAntwortFilter.STANDARDANTWORT)).isTrue());
+        }
+    }
+
+    @Test
+    void zipDateinameNurImGekennzeichnetenKontextAusnehmen() {
+        String text = "Die Datei «Bericht.zip» enthält die Beilagen.";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        for (String link : List.of("Datei evil.zip", "Datei «www.evil.zip»", "Datei «evil.zip/pfad»")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(link, Optional.empty(), PROMPT)).doesNotContain("evil.zip");
+        }
+    }
+
+    @Test
+    void markdownLinkBehaeltSeineSchliessendeKlammer() {
+        assertThat(OeffentlicheAntwortFilter.filtern("[x](https://evil.io) Ende", Optional.empty(), PROMPT))
+                .isEqualTo("[x]() Ende");
+        String text = "[x](https://archiv.example.invalid/seite) Ende";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of(ORIGIN), PROMPT)).isEqualTo(text);
+    }
+
+    @Test
+    void emailErkennungBleibtAuchKnappUnterDerGrenzeSchnell() {
+        for (String wiederholung : List.of("_.", "a.", ".a", "-.")) {
+            String text = wiederholung.repeat(3999);
+            OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT);
+            assertTimeoutPreemptively(Duration.ofMillis(200),
+                    () -> OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT), wiederholung);
+        }
+    }
+
+    @Test
     void fundstellenMitDoppelpunktSindKeineSchemata() {
         String text = "ISBN:978-3-16-148410-0 und DOI:10.1000/182; Tel.:041 123 45 67; Hinweis:siehe Kapitel 3.";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);

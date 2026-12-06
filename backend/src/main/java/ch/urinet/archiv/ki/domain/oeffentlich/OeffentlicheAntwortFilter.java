@@ -1,15 +1,24 @@
 package ch.urinet.archiv.ki.domain.oeffentlich;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
+import java.net.IDN;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /** Prüft den vollständigen Modelltext vor der öffentlichen Ausgabe. */
 public final class OeffentlicheAntwortFilter {
@@ -25,20 +34,19 @@ public final class OeffentlicheAntwortFilter {
                     + "|" + WERKZEUGBESCHREIBUNG
                     + "|archiv\\.(?:ki|webseite|mandant|wissen)\\.[a-z0-9_.-]+"
                     + "|(?:archiv|quarkus|smallrye|mp)\\.[a-z0-9_.-]+\\s*[:=]\\s*\\S+)\\b");
-    private static final String EMAIL = "[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]+"
+    private static final String EMAIL = "(?<![\\p{L}\\p{N}._%+@-])[\\p{L}\\p{N}._%+-]++@[\\p{L}\\p{N}-]+"
             + "(?:\\.[\\p{L}\\p{N}-]+)+";
     private static final Pattern EMAIL_MUSTER = Pattern.compile("(?iu)" + EMAIL);
     private static final Pattern WERKZEUGNAME = Pattern.compile(
             "(?iu)(?:name\\s*[\"']?\\s*[:=]\\s*[\"']?|@tool\\s*\\([^)]*)"
                     + "(?:dokumente_suchen|dokument_zeigen|wissen_index_oeffentlich|wissen_seite_zeigen_oeffentlich)\\b");
-    private static final Set<String> DATEIENDUNGEN_UND_FUNDSTELLEN = Set.of(
-            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
-            "txt", "csv", "rtf", "zip", "jpg", "jpeg", "png", "gif", "webp", "svg",
-            "mp3", "mp4", "nr", "abschnitt");
+    private static final Set<String> TLDS = ladeTlds();
     static final String SCHEMA_LINK = "(?:https?|ftp|mailto|data|javascript|file|vbscript):[^\\s<>\"'«»]++"
             + "|[a-z][a-z0-9+.-]{0,62}+://[^\\s<>\"'«»]++";
     static final String DOMAIN_LINK = "(?:[\\p{L}\\p{N}_-]{1,63}+\\.(?=[\\p{L}\\p{N}_-])){1,127}+"
-            + "[\\p{L}]{2,63}+(?![\\p{L}\\p{N}_-])(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?";
+            + "(?:[\\p{L}]{2,63}+|xn--[a-z0-9-]{1,59}+)(?![\\p{L}\\p{N}_-])"
+            + "(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?";
+    private static final Pattern DOMAIN_MUSTER = Pattern.compile("(?iu)" + DOMAIN_LINK);
     private static final Pattern LINK = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}@-])(?:" + EMAIL
                     + "|" + SCHEMA_LINK
@@ -106,16 +114,24 @@ public final class OeffentlicheAntwortFilter {
             i = naechster;
         }
         List<String> entfernbareLinks = new ArrayList<>();
+        List<String> erkannteLinks = new ArrayList<>();
         Matcher vorpruefung = LINK.matcher(pruefkopie);
         while (vorpruefung.find()) {
-            if (!zulaessig(vorpruefung.group(), origin, kontakte)) {
-                entfernbareLinks.add(adressenNormalisieren(vorpruefung.group()));
+            int end = linkEnde(vorpruefung, pruefkopie);
+            String link = pruefkopie.substring(vorpruefung.start(), end);
+            String original = antwort.substring(anfang[vorpruefung.start()], ende[end - 1]);
+            erkannteLinks.add(adressenNormalisieren(link));
+            if (!zulaessig(link, origin, kontakte, pruefkopie, vorpruefung.start(), end, !original.equals(link))) {
+                entfernbareLinks.add(adressenNormalisieren(link));
             }
         }
         Matcher normalisierteLinks = LINK.matcher(text);
         while (normalisierteLinks.find()) {
-            String link = normalisierteLinks.group();
-            if (!zulaessig(link, origin, kontakte) && !entfernbareLinks.remove(link)) {
+            int end = linkEnde(normalisierteLinks, text);
+            String link = text.substring(normalisierteLinks.start(), end);
+            boolean bekannt = erkannteLinks.remove(link);
+            if (!bekannt || !zulaessig(link, origin, kontakte, text, normalisierteLinks.start(), end, false)
+                    && !entfernbareLinks.remove(link)) {
                 return STANDARDANTWORT;
             }
         }
@@ -123,34 +139,77 @@ public final class OeffentlicheAntwortFilter {
         StringBuilder ergebnis = new StringBuilder();
         int position = 0;
         while (treffer.find()) {
-            String link = treffer.group();
+            int linkEnd = linkEnde(treffer, pruefkopie);
+            String link = pruefkopie.substring(treffer.start(), linkEnd);
             int start = anfang[treffer.start()];
-            int end = ende[treffer.end() - 1];
+            int end = ende[linkEnd - 1];
             ergebnis.append(antwort, position, start);
-            if (zulaessig(link, origin, kontakte)) {
+            if (zulaessig(link, origin, kontakte, pruefkopie, treffer.start(), linkEnd,
+                    !antwort.substring(start, end).equals(link))) {
                 ergebnis.append(antwort, start, end);
             }
             position = end;
         }
         ergebnis.append(antwort, position, antwort.length());
-        Matcher nachpruefung = LINK.matcher(adressenNormalisieren(ergebnis.toString()));
+        String ausgabe = adressenNormalisieren(ergebnis.toString());
+        Matcher nachpruefung = LINK.matcher(ausgabe);
         while (nachpruefung.find()) {
-            if (!zulaessig(nachpruefung.group(), origin, kontakte)) {
+            int end = linkEnde(nachpruefung, ausgabe);
+            if (!zulaessig(ausgabe.substring(nachpruefung.start(), end), origin, kontakte, ausgabe,
+                    nachpruefung.start(), end, false)) {
                 return STANDARDANTWORT;
             }
         }
         return ergebnis.toString();
     }
 
-    private static boolean zulaessig(String link, Optional<URI> origin, List<String> kontakte) {
+    private static int linkEnde(Matcher treffer, CharSequence text) {
+        int end = treffer.end();
+        return treffer.start() >= 2 && text.charAt(treffer.start() - 2) == ']'
+                && text.charAt(treffer.start() - 1) == '(' && text.charAt(end - 1) == ')' ? end - 1 : end;
+    }
+
+    private static boolean zulaessig(String link, Optional<URI> origin, List<String> kontakte,
+                                     CharSequence text, int start, int end, boolean verschleiert) {
         String adresse = link.regionMatches(true, 0, "mailto:", 0, 7) ? link.substring(7) : link;
-        int punkt = link.lastIndexOf('.');
-        boolean dateiOderFundstelle = punkt >= 0 && link.indexOf('/') < 0 && link.indexOf(':') < 0
-                && link.indexOf('@') < 0
-                && DATEIENDUNGEN_UND_FUNDSTELLEN.contains(link.substring(punkt + 1).toLowerCase(Locale.ROOT));
-        return dateiOderFundstelle || EMAIL_MUSTER.matcher(adresse).matches()
+        boolean nackteDomain = link.indexOf('/') < 0 && link.indexOf(':') < 0 && link.indexOf('@') < 0
+                && DOMAIN_MUSTER.matcher(link).matches();
+        boolean fachstelle = link.equals("Dr.med") && end + 2 < text.length() && text.charAt(end) == '.'
+                && Character.isWhitespace(text.charAt(end + 1)) && Character.isUpperCase(text.charAt(end + 2))
+                || link.equals("Art.Nr") && end + 1 < text.length() && Character.isWhitespace(text.charAt(end))
+                && Character.isDigit(text.charAt(end + 1));
+        boolean dateiname = link.indexOf('.') == link.lastIndexOf('.') && link.toLowerCase(Locale.ROOT).endsWith(".zip")
+                && start >= 7 && text.subSequence(start - 7, start).toString().equals("Datei «")
+                && end < text.length() && text.charAt(end) == '»';
+        return nackteDomain && !verschleiert && (fachstelle || dateiname
+                || !link.regionMatches(true, 0, "www.", 0, 4)
+                && !echteTld(link)) || EMAIL_MUSTER.matcher(adresse).matches()
                 && kontakte.stream().anyMatch(adresse::equalsIgnoreCase)
                 || erlaubt(link, origin);
+    }
+
+    private static boolean echteTld(String link) {
+        String endung = link.substring(link.lastIndexOf('.') + 1);
+        try {
+            return TLDS.contains(IDN.toASCII(endung, IDN.USE_STD3_ASCII_RULES).toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return true;
+        }
+    }
+
+    private static Set<String> ladeTlds() {
+        InputStream quelle = Objects.requireNonNull(OeffentlicheAntwortFilter.class.getResourceAsStream("iana-tlds.txt"),
+                "IANA-TLD-Liste fehlt");
+        try (BufferedReader leser = new BufferedReader(new InputStreamReader(quelle, StandardCharsets.US_ASCII))) {
+            Set<String> tlds = leser.lines().filter(zeile -> !zeile.startsWith("#") && !zeile.isBlank())
+                    .collect(Collectors.toUnmodifiableSet());
+            if (!tlds.contains("CH") || !tlds.contains("COM")) {
+                throw new IllegalStateException("IANA-TLD-Liste ist unvollständig");
+            }
+            return tlds;
+        } catch (IOException e) {
+            throw new UncheckedIOException("IANA-TLD-Liste kann nicht gelesen werden", e);
+        }
     }
 
     private static boolean promptAuszug(String text, String prompt) {
