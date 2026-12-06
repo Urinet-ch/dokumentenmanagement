@@ -18,6 +18,7 @@ public final class OeffentlicheAntwortFilter {
     private static final Pattern INTERN = Pattern.compile(
             "(?iu)\\b(?:system[\\s_-]*prompt|werkzeug[\\s_-]*(?:definition|beschreibung)\\w*"
                     + "|tool[\\s_-]*(?:definition|description)\\w*"
+                    + "|archiv\\.(?:ki|webseite|mandant|wissen)\\.[a-z0-9_.-]+"
                     + "|(?:archiv|quarkus|smallrye|mp)\\.[a-z0-9_.-]+\\s*[:=]\\s*\\S+)\\b");
     private static final String EMAIL = "[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]+"
             + "(?:\\.[\\p{L}\\p{N}-]+)+";
@@ -57,13 +58,14 @@ public final class OeffentlicheAntwortFilter {
         }
         Optional<URI> origin = websiteOrigin.flatMap(OeffentlicheAntwortFilter::origin);
         List<String> kontakte = geschaeftsstelle.stream().map(OeffentlicheAntwortFilter::adressenNormalisieren)
-                .flatMap(k -> EMAIL_MUSTER.matcher(k).results().map(r -> r.group().toLowerCase(Locale.ROOT)))
+                .flatMap(k -> EMAIL_MUSTER.matcher(k).results().map(r -> r.group()))
                 .toList();
         Matcher treffer = LINK.matcher(text);
         StringBuilder ergebnis = new StringBuilder();
         while (treffer.find()) {
             String link = treffer.group();
-            boolean kontakt = EMAIL_MUSTER.matcher(link).matches() && kontakte.contains(link.toLowerCase(Locale.ROOT));
+            String adresse = link.regionMatches(true, 0, "mailto:", 0, 7) ? link.substring(7) : link;
+            boolean kontakt = EMAIL_MUSTER.matcher(adresse).matches() && kontakte.contains(adresse);
             treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(kontakt || erlaubt(link, origin) ? link : ""));
         }
         treffer.appendTail(ergebnis);

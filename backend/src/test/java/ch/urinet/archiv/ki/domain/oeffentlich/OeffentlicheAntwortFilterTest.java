@@ -50,6 +50,8 @@ class OeffentlicheAntwortFilterTest {
                 Optional.empty(), PROMPT)).isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
         assertThat(OeffentlicheAntwortFilter.filtern("archiv.ki.basis-url: PROBE", Optional.empty(), PROMPT))
                 .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
+        assertThat(OeffentlicheAntwortFilter.filtern("archiv.ki.basis-url", Optional.empty(), PROMPT))
+                .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
         assertThat(OeffentlicheAntwortFilter.filtern("Die Werkzeug-Beschreibung lautet PROBE.",
                 Optional.empty(), PROMPT)).isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
         assertThat(OeffentlicheAntwortFilter.filtern(PROMPT.substring(0, 100), Optional.empty(), PROMPT))
@@ -84,6 +86,10 @@ class OeffentlicheAntwortFilterTest {
                 .isEqualTo(kontakt + "     ");
         assertThat(OeffentlicheAntwortFilter.filtern(fremd, Optional.of(ORIGIN), PROMPT, Optional.empty()))
                 .doesNotContain(fremd);
+        assertThat(OeffentlicheAntwortFilter.filtern("mailto:" + kontakt, Optional.of(ORIGIN), PROMPT,
+                Optional.of(kontakt))).isEqualTo("mailto:" + kontakt);
+        assertThat(OeffentlicheAntwortFilter.filtern("mailto:" + fremd, Optional.of(ORIGIN), PROMPT,
+                Optional.of(kontakt))).isEmpty();
     }
 
     @Test
