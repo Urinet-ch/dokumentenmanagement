@@ -51,7 +51,9 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
   afterEach(() => http.verify());
 
   function laden(etag = '"0"'): void {
-    const anfrage = http.expectOne({ method: 'GET', url: '/api/v1/ich/startseite' });
+    const anfrage = http.expectOne(
+      (request) => request.method === 'GET' && request.url.endsWith('/api/v1/ich/startseite'),
+    );
     anfrage.flush(dto, { headers: { ETag: etag } });
   }
 
@@ -63,7 +65,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
   });
 
   it('behandelt 404 als stillen Standardlayout-Fallback', () => {
-    const anfrage = http.expectOne('/api/v1/ich/startseite');
+    const anfrage = http.expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'));
     anfrage.flush({}, { status: 404, statusText: 'Not Found' });
     expect(dienst.geladen()).toBe(true);
     expect(dienst.ladefehler()).toBe(false);
@@ -81,7 +83,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
       elemente: aenderung,
     };
     const ergebnis = dienst.speichern(aenderung);
-    const anfrage = http.expectOne('/api/v1/ich/startseite');
+    const anfrage = http.expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'));
     expect(anfrage.request.method).toBe('PUT');
     expect(anfrage.request.headers.get('If-Match')).toBe('"0"');
     expect(anfrage.request.body).toEqual({ elemente: aenderung });
@@ -94,10 +96,14 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
   it.each([412, 428])('meldet Status %s als Konflikt und lädt den Stand neu', async (status) => {
     laden();
     const ergebnis = dienst.speichern([]);
-    http.expectOne('/api/v1/ich/startseite').flush({}, { status, statusText: 'Conflict' });
+    http
+      .expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'))
+      .flush({}, { status, statusText: 'Conflict' });
     await expect(ergebnis).resolves.toBe('konflikt');
     const neu = { ...dto, angepasst: true };
-    const nachladen = http.expectOne({ method: 'GET', url: '/api/v1/ich/startseite' });
+    const nachladen = http.expectOne(
+      (request) => request.method === 'GET' && request.url.endsWith('/api/v1/ich/startseite'),
+    );
     nachladen.flush(neu, { headers: { ETag: '"2"' } });
     expect(dienst.etag()).toBe('"2"');
   });
@@ -105,7 +111,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
   it('setzt mit If-Match zurück und zeigt das Standardlayout', async () => {
     laden('"2"');
     const ergebnis = dienst.zuruecksetzen();
-    const anfrage = http.expectOne('/api/v1/ich/startseite');
+    const anfrage = http.expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'));
     expect(anfrage.request.method).toBe('DELETE');
     expect(anfrage.request.headers.get('If-Match')).toBe('"2"');
     anfrage.flush(null, { status: 204, statusText: 'No Content' });
@@ -119,7 +125,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     benutzer.set({ id: 'u2', name: 'Zweit', mandant: 'm1', rolle: 'inhaber' });
     TestBed.tick();
     expect(dienst.stand()).toBeNull();
-    const anfrage = http.expectOne('/api/v1/ich/startseite');
+    const anfrage = http.expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'));
     anfrage.flush(dto, { headers: { ETag: '"0"' } });
     expect(dienst.bereit()).toBe(true);
   });

@@ -1,6 +1,7 @@
-import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Subscription, firstValueFrom, timeout } from 'rxjs';
+import { MeinKontoService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { StartseitenElementId } from '../gemeinsam/navigation';
 import { ONLINE } from '../gemeinsam/online';
@@ -10,7 +11,7 @@ export type StartseitenZustand = 'FAVORIT' | 'AUSGEBLENDET';
 export interface StartseiteElement {
   id: StartseitenElementId;
   zustand: StartseitenZustand;
-  position: number | null;
+  position?: number | null;
 }
 
 export interface StartseiteDto {
@@ -27,11 +28,9 @@ export interface StartseiteAenderungDto {
 export type StartseiteAktionsergebnis =
   'gespeichert' | 'konflikt' | 'rechte' | 'fehler' | 'nicht-verfuegbar';
 
-const ENDPOINT = '/api/v1/ich/startseite';
-
 @Injectable({ providedIn: 'root' })
 export class StartseiteAnpassungService {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(MeinKontoService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly online = inject(ONLINE);
   private readonly standIntern = signal<StartseiteDto | null>(null);
@@ -78,14 +77,9 @@ export class StartseiteAnpassungService {
     this.speichertIntern.set(true);
     try {
       const antwort = await firstValueFrom(
-        this.http.put<StartseiteDto>(
-          ENDPOINT,
-          { elemente },
-          {
-            observe: 'response',
-            headers: new HttpHeaders({ 'If-Match': etag }),
-          },
-        ),
+        this.api.apiV1IchStartseitePut(etag, { elemente }, 'response', false, {
+          transferCache: false,
+        }),
       );
       const neuerEtag = antwort.headers.get('ETag');
       if (!antwort.body || !neuerEtag) return 'fehler';
@@ -105,9 +99,7 @@ export class StartseiteAnpassungService {
     this.speichertIntern.set(true);
     try {
       await firstValueFrom(
-        this.http.delete<void>(ENDPOINT, {
-          headers: new HttpHeaders({ 'If-Match': etag }),
-        }),
+        this.api.apiV1IchStartseiteDelete(etag, 'response', false, { transferCache: false }),
       );
       const katalog = this.standIntern()?.katalog ?? [];
       this.standIntern.set({ angepasst: false, geaendertAm: null, elemente: [], katalog });
@@ -143,8 +135,8 @@ export class StartseiteAnpassungService {
     const folge = ++this.folge;
     this.geladenIntern.set(false);
     this.ladefehlerIntern.set(false);
-    this.anfrage = this.http
-      .get<StartseiteDto>(ENDPOINT, { observe: 'response' })
+    this.anfrage = this.api
+      .apiV1IchStartseiteGet('response', false, { transferCache: false })
       .pipe(timeout({ first: 1500 }))
       .subscribe({
         next: (antwort) => {
