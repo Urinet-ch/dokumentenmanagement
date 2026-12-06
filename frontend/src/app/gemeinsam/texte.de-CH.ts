@@ -2445,6 +2445,8 @@ export const TEXTE = {
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
       STAPEL_EMPFANGEN: 'Scan-Stapel empfangen',
       STAPEL_DUBLETTE: 'Scan-Stapel als Dublette erkannt',
+      STEUER_NACHLAUF_STARTEN: 'Steuer-Nachlauf gestartet',
+      STEUER_NACHLAUF_FORTSETZEN: 'Steuer-Nachlauf fortgesetzt',
       STEUER_MARKIERUNG_ANLEGEN: 'Steuermarkierung angelegt',
       STEUER_MARKIERUNG_AENDERN: 'Steuermarkierung geändert',
       STEUER_MARKIERUNG_BESTAETIGEN: 'Steuermarkierung bestätigt',

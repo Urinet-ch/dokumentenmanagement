@@ -479,7 +479,9 @@ class EndpunktWaechterTest {
     @Test
     void steuerNachlaufStartWirdAlsAuftragsstartProtokolliert() {
         assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe", false))
-                .contains(ProtokollAktion.AENDERN);
+                .contains(ProtokollAktion.STEUER_NACHLAUF_STARTEN);
+        assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe/{auftragId}/fortsetzen", false))
+                .contains(ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN);
         assertThat(erwartetesProtokoll(Aktion.A30, "/dokumente/{id}/steuer-markierungen/{markierungId}", false))
                 .contains(ProtokollAktion.STEUER_MARKIERUNG_AENDERN);
         assertThat(erwartetesProtokoll(Aktion.A30,
@@ -506,7 +508,8 @@ class EndpunktWaechterTest {
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;
             case A30 -> lesend ? null
-                    : normalisiert(pfad).equals("/steuer-nachlaeufe") ? ProtokollAktion.AENDERN
+                    : normalisiert(pfad).equals("/steuer-nachlaeufe") ? ProtokollAktion.STEUER_NACHLAUF_STARTEN
+                    : normalisiert(pfad).endsWith("/fortsetzen") ? ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN
                     : normalisiert(pfad).endsWith("/steuer-markierungen")
                     || (normalisiert(pfad).startsWith("/steuer-nachlaeufe/dokumente/")
                     && normalisiert(pfad).endsWith("/korrigieren"))
