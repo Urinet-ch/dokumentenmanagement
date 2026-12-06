@@ -192,8 +192,8 @@ damit sie den Datenschutz nach revDSG nicht belastet.
 
 #### Acceptance Criteria
 1. Die Anpassung SOLL nur Benutzerkennung (`sub`), Element-IDs, Zustand, Reihenfolge der Favoriten, Version und Zeitpunkt
-   der letzten Speicherung enthalten; keine Namen, E-Mail-Adressen, Dokumente, Zähler oder Geräteangaben. Nachweis:
-   Dokument (Datenmodell) und JUnit (Schema).
+   der letzten Speicherung enthalten; keine Namen, E-Mail-Adressen, Dokumente, Zähler oder Geräteangaben.
+   Nachweis: Dokument (Datenmodell) und JUnit (Schema).
 2. WENN ein Benutzer nach Spec 06, 3.12 gelöscht wird, DANN SOLL das Archiv seine Anpassung im selben Abschluss löschen.
    Beim Deaktivieren bleibt sie erhalten. Beim Abbau eines Mandanten (Spec 03, 8.3) entfällt sie mit dessen Schema.
 3. Das Archiv SOLL Lesen, Speichern und Zurücksetzen der Anpassung weder im Zugriffsprotokoll noch im Protokoll der

@@ -51,6 +51,13 @@ class LiquibaseChangelogIndexTest {
                 .containsExactly("082->060", "090->070", "130->121");
     }
 
+    @Test
+    void startseitenRollbackEntferntAbhaengigeTabelleZuerst() throws IOException {
+        String inhalt = Files.readString(DB.resolve("mandant/changesets/190-startseite-anpassung.xml"));
+        assertThat(inhalt).containsPattern("(?s)<rollback>\\s*<sql>\\s*drop table startseite_element;"
+                + "\\s*drop table startseite_anpassung;\\s*</sql>\\s*</rollback>");
+    }
+
     private static List<Changeset> changesets(String scope) throws IOException {
         String master = Files.readString(DB.resolve(scope).resolve("changelog.xml"));
         Matcher includes = INCLUDE.matcher(master);
