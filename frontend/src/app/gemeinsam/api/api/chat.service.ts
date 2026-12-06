@@ -31,6 +31,8 @@ import { ChatGespraech } from '../model/chat-gespraech';
 // @ts-ignore
 import { ChatGespraechAnlegen } from '../model/chat-gespraech-anlegen';
 // @ts-ignore
+import { ChatSteuerBewertungEingabe } from '../model/chat-steuer-bewertung-eingabe';
+// @ts-ignore
 import { ChatVerlauf } from '../model/chat-verlauf';
 
 // @ts-ignore
@@ -386,20 +388,20 @@ export class ChatService extends BaseService {
      * Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.
      * @endpoint put /api/v1/chat/laeufe/{laufId}/bewertung
      * @param laufId 
-     * @param chatBewertungEingabe Bewertung ohne Steuerinhalte
+     * @param chatSteuerBewertungEingabe Bewertung ohne Steuerinhalte
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatBewertungEingabe: ChatBewertungEingabe, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
-    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatBewertungEingabe: ChatBewertungEingabe, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
-    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatBewertungEingabe: ChatBewertungEingabe, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
-    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatBewertungEingabe: ChatBewertungEingabe, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatSteuerBewertungEingabe: ChatSteuerBewertungEingabe, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any>;
+    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatSteuerBewertungEingabe: ChatSteuerBewertungEingabe, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<any>>;
+    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatSteuerBewertungEingabe: ChatSteuerBewertungEingabe, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<any>>;
+    public apiV1ChatLaeufeLaufIdBewertungPut(laufId: string, chatSteuerBewertungEingabe: ChatSteuerBewertungEingabe, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: undefined, context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (laufId === null || laufId === undefined) {
             throw new Error('Required parameter laufId was null or undefined when calling apiV1ChatLaeufeLaufIdBewertungPut.');
         }
-        if (chatBewertungEingabe === null || chatBewertungEingabe === undefined) {
-            throw new Error('Required parameter chatBewertungEingabe was null or undefined when calling apiV1ChatLaeufeLaufIdBewertungPut.');
+        if (chatSteuerBewertungEingabe === null || chatSteuerBewertungEingabe === undefined) {
+            throw new Error('Required parameter chatSteuerBewertungEingabe was null or undefined when calling apiV1ChatLaeufeLaufIdBewertungPut.');
         }
 
         let localVarHeaders = this.defaultHeaders;
@@ -443,7 +445,7 @@ export class ChatService extends BaseService {
         return this.httpClient.request<any>('put', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
-                body: chatBewertungEingabe,
+                body: chatSteuerBewertungEingabe,
                 responseType: <any>responseType_,
                 ...(withCredentials ? { withCredentials } : {}),
                 headers: localVarHeaders,

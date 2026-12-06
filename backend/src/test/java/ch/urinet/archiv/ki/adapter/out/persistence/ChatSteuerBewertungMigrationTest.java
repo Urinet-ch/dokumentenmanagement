@@ -15,11 +15,13 @@ import org.junit.jupiter.api.Test;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
 class ChatSteuerBewertungMigrationTest {
@@ -58,7 +60,90 @@ class ChatSteuerBewertungMigrationTest {
         }
     }
 
+    @Test
+    void verbietetFreitextUndIndiziertNurPraeziseZeitenInJedemMandanten() throws Exception {
+        var config = ConfigProvider.getConfig();
+        try (Connection verbindung = DriverManager.getConnection(
+                config.getValue("quarkus.datasource.jdbc.url", String.class),
+                config.getValue("quarkus.datasource.username", String.class),
+                config.getValue("quarkus.datasource.password", String.class))) {
+            verbindung.setAutoCommit(false);
+            for (int mandant = 0; mandant < 2; mandant++) {
+                String schema = "test_steuer_schutz_" + UUID.randomUUID().toString().replace("-", "");
+                try {
+                    try (Statement sql = verbindung.createStatement()) {
+                        sql.execute("create schema " + schema);
+                        sql.execute("set search_path to " + schema);
+                        sql.execute("create table chat_steuer_bewertung (lauf_id uuid primary key, freitext text, "
+                                + "zeit timestamptz not null)");
+                        sql.execute("insert into chat_steuer_bewertung values "
+                                + "('00000000-0000-0000-0000-000000000001', null, '2026-07-01 22:30:45+00'), "
+                                + "('00000000-0000-0000-0000-000000000002', null, '2026-07-01 22:00:00+00')");
+                    }
+                    verbindung.commit();
+                    aendern(verbindung, schema, "updateCount", "191-steuerbewertung-schutz.xml");
+                    verbindung.commit();
+                    try (Statement sql = verbindung.createStatement()) {
+                        var savepoint = verbindung.setSavepoint();
+                        assertThatThrownBy(() -> sql.execute("update chat_steuer_bewertung set freitext = 'SYNTH'"))
+                                .isInstanceOfSatisfying(SQLException.class,
+                                        fehler -> assertThat(fehler.getSQLState()).isEqualTo("23514"));
+                        verbindung.rollback(savepoint);
+                        assertThatThrownBy(() -> sql.execute("insert into chat_steuer_bewertung values "
+                                + "('00000000-0000-0000-0000-000000000003', 'SYNTH', now())"))
+                                .isInstanceOfSatisfying(SQLException.class,
+                                        fehler -> assertThat(fehler.getSQLState()).isEqualTo("23514"));
+                        verbindung.rollback(savepoint);
+                        sql.execute("set enable_seqscan = off");
+                        try (ResultSet plan = sql.executeQuery("explain select lauf_id from chat_steuer_bewertung "
+                                + "where zeit <> (date_trunc('day', zeit at time zone 'Europe/Zurich') "
+                                + "at time zone 'Europe/Zurich')")) {
+                            assertThat(plan.next()).isTrue();
+                            assertThat(plan.getString(1)).contains("chat_steuer_bewertung_praezise_ix");
+                        }
+                        try (ResultSet zeilen = sql.executeQuery("select count(*) from chat_steuer_bewertung "
+                                + "where zeit <> (date_trunc('day', zeit at time zone 'Europe/Zurich') "
+                                + "at time zone 'Europe/Zurich')")) {
+                            assertThat(zeilen.next()).isTrue();
+                            assertThat(zeilen.getInt(1)).isEqualTo(1);
+                        }
+                        try (ResultSet zeilen = sql.executeQuery("select count(*) from (values "
+                                + "('2026-03-29 00:30:00+00'::timestamptz), "
+                                + "('2026-03-29 01:30:00+00'::timestamptz), "
+                                + "('2026-10-25 00:30:00+00'::timestamptz), "
+                                + "('2026-10-25 01:30:00+00'::timestamptz)) t(zeit) "
+                                + "where date_trunc('day', zeit, 'Europe/Zurich') <> "
+                                + "(date_trunc('day', zeit at time zone 'Europe/Zurich') "
+                                + "at time zone 'Europe/Zurich')")) {
+                            assertThat(zeilen.next()).isTrue();
+                            assertThat(zeilen.getInt(1)).isZero();
+                        }
+                        sql.execute("reset enable_seqscan");
+                    }
+                    verbindung.commit();
+                    aendern(verbindung, schema, "rollbackCount", "191-steuerbewertung-schutz.xml");
+                    verbindung.commit();
+                    try (Statement sql = verbindung.createStatement()) {
+                        assertThat(sql.executeUpdate("update chat_steuer_bewertung set freitext = 'SYNTH'"))
+                                .isEqualTo(2);
+                    }
+                    verbindung.commit();
+                } finally {
+                    verbindung.rollback();
+                    try (Statement sql = verbindung.createStatement()) {
+                        sql.execute("drop schema if exists " + schema + " cascade");
+                    }
+                    verbindung.commit();
+                }
+            }
+        }
+    }
+
     private static void aendern(Connection verbindung, String schema, String kommando) throws Exception {
+        aendern(verbindung, schema, kommando, "189-steuerbewertung-freitext-leeren.xml");
+    }
+
+    private static void aendern(Connection verbindung, String schema, String kommando, String changelog) throws Exception {
         var datenbank = DatabaseFactory.getInstance().findCorrectDatabaseImplementation(new JdbcConnection(verbindung));
         datenbank.setDefaultSchemaName(schema);
         datenbank.setLiquibaseSchemaName(schema);
@@ -70,7 +155,7 @@ class ChatSteuerBewertungMigrationTest {
                         .addArgumentValue("count", 1)
                         .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, datenbank)
                         .addArgumentValue(UpdateCommandStep.CHANGELOG_FILE_ARG,
-                                "db/mandant/changesets/189-steuerbewertung-freitext-leeren.xml")
+                                "db/mandant/changesets/" + changelog)
                         .execute());
     }
 

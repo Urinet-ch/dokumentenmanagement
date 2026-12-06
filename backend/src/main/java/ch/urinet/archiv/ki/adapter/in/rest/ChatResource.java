@@ -181,6 +181,11 @@ public class ChatResource {
                                       @Schema(nullable = true, maxLength = ChatBewertung.MAX_FREITEXT) String freitext) {
     }
 
+    @Schema(name = "ChatSteuerBewertungEingabe")
+    public record SteuerBewertungEingabeDto(@Schema(required = true, minimum = "1", maximum = "5") Integer sterne,
+                                            @Schema(nullable = true) String grund) {
+    }
+
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
@@ -328,7 +333,7 @@ public class ChatResource {
                     + "aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
                     + "stammt aus dem abgeschlossenen Chat-Durchgang.")
     @RequestBody(required = true, description = "Bewertung ohne Steuerinhalte",
-            content = @Content(schema = @Schema(implementation = BewertungEingabeDto.class)))
+            content = @Content(schema = @Schema(implementation = SteuerBewertungEingabeDto.class)))
     @APIResponse(responseCode = "204", description = "Bewertung gespeichert")
     @APIResponse(responseCode = "400", description = "Bewertung ungültig")
     @APIResponse(responseCode = "404", description = "Steuerlauf nicht gefunden")
