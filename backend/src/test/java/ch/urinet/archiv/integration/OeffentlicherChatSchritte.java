@@ -190,6 +190,14 @@ public class OeffentlicherChatSchritte {
 
     // ---- Vorbereitung
 
+    @Angenommen("das simulierte Sprachmodell sucht mit {int} Zeichen")
+    public void sprachmodellSuchtMitZeichen(int anzahl) {
+        String argumente = "{\"frage\":\"" + "X".repeat(anzahl) + "\"}";
+        KiWireMock.chatFolge(List.of(
+                KiWireMock.ChatAntwort.werkzeuge(10, 1, new KiWireMock.ChatAufruf("dokumente_suchen", argumente)),
+                KiWireMock.ChatAntwort.text("Keine Ergebnisse.", 20, 2)));
+    }
+
     @Angenommen("eine freigegebene öffentliche Wissensseite belegt das Chatbot-Dokument «{word}»")
     public void oeffentlicheWissensseite(String name) throws SQLException {
         Dokument dokument = dokumente.get(name);
@@ -924,6 +932,34 @@ public class OeffentlicherChatSchritte {
         assertThat(namen.stream().filter("quellen"::equals).count()).isEqualTo(1);
     }
 
+    @Dann("zeigt der Stream des Chatbots {int} Werkzeugaufrufe")
+    public void werkzeugaufrufe(int anzahl) {
+        assertThat(ereignisse.stream().filter(e -> "werkzeug".equals(e.name())).count()).isEqualTo(anzahl);
+    }
+
+    @Dann("enthält die Chatbot-Antwort keine IDs der Dokumente «{}»")
+    public void keineDokumentIds(String namen) {
+        for (String name : namen.split(",")) {
+            assertThat(antwort.asString()).doesNotContain(dokumente.get(name.strip()).id().toString());
+        }
+    }
+
+    @Dann("enthalten die Werkzeugergebnisse der Anfrage {int} keine IDs der Dokumente «{}»")
+    public void werkzeugergebnisseOhneDokumentIds(int nummer, String namen) throws IOException {
+        JsonNode nachrichten = JSON.readTree(KiWireMock.chatAnfragen().get(nummer - 1)).path("messages");
+        List<String> ergebnisse = new ArrayList<>();
+        nachrichten.forEach(n -> {
+            if ("tool".equals(n.path("role").asText())) {
+                ergebnisse.add(n.path("content").asText());
+            }
+        });
+        assertThat(ergebnisse).isNotEmpty();
+        for (String name : namen.split(",")) {
+            String id = dokumente.get(name.strip()).id().toString();
+            assertThat(ergebnisse).noneMatch(e -> e.contains(id));
+        }
+    }
+
     @Dann("meldet der Stream des Chatbots «fehler» «{}» und weder «quellen» noch «fertig»")
     public void streamFehler(String meldung) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
@@ -994,6 +1030,15 @@ public class OeffentlicherChatSchritte {
         assertThat(quelle.path("ausgabe").asText()).isEqualTo(ausgabe);
         assertThat(quelle.path("jahr").asInt()).isEqualTo(jahr);
         assertThat(quelle.path("fundstelle").path("seite").asText()).isEqualTo(seite);
+    }
+
+    @Dann("nennt die Quelle «{word}» die echte ID und die Reihe «{word}»")
+    public void quelleIdUndReihe(String name, String reiheCode) {
+        Dokument dokument = dokumente.get(name);
+        JsonNode quelle = quellenKnoten().stream().filter(q -> q.path("titel").asText().equals(dokument.titel()))
+                .findFirst().orElseThrow();
+        assertThat(quelle.path("dokumentId").asText()).isEqualTo(dokument.id().toString());
+        assertThat(quelle.path("reihe").path("code").asText()).isEqualTo(reiheCode);
     }
 
     private List<JsonNode> quellenKnoten() {
