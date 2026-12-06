@@ -98,5 +98,6 @@
     <include file="changesets/187-chat-steuer-bewertung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/188-steuer-nachlauf-protokoll.xml" relativeToChangelogFile="true"/>
     <include file="changesets/189-steuerbewertung-freitext-leeren.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

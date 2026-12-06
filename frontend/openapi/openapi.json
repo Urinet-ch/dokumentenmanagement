@@ -4459,6 +4459,86 @@
           }
         }
       },
+      "Startseite" : {
+        "type" : "object",
+        "required" : [ "angepasst", "geaendertAm", "elemente", "katalog" ],
+        "properties" : {
+          "angepasst" : {
+            "type" : "boolean"
+          },
+          "geaendertAm" : {
+            "type" : [ "string", "null" ],
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Instant"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "elemente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StartseitenElement"
+            }
+          },
+          "katalog" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StartseitenKatalogelement"
+            }
+          }
+        }
+      },
+      "StartseiteAenderung" : {
+        "type" : "object",
+        "required" : [ "elemente" ],
+        "properties" : {
+          "elemente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StartseitenElement"
+            },
+            "maxItems" : 20
+          }
+        }
+      },
+      "StartseitenElement" : {
+        "type" : "object",
+        "required" : [ "id", "zustand" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/StartseitenElementId"
+          },
+          "zustand" : {
+            "$ref" : "#/components/schemas/StartseitenZustand"
+          },
+          "position" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Position nur für Favoriten"
+          }
+        }
+      },
+      "StartseitenElementId" : {
+        "type" : "string",
+        "enum" : [ "eingangskorb", "erfassen", "suche", "chat", "trennblaetter", "stapel", "kontakte", "wissen", "wissen-entwuerfe", "importe", "steuer", "vollstaendigkeit", "jahresexport", "verwaltung-einstellungen", "verwaltung-benutzer", "verwaltung-dokumentarten", "verwaltung-protokoll", "chat-auswertung", "verwaltung-api-tokens", "quellen" ]
+      },
+      "StartseitenKatalogelement" : {
+        "type" : "object",
+        "required" : [ "id", "eingefuehrt" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/StartseitenElementId"
+          },
+          "eingefuehrt" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }
+      },
+      "StartseitenZustand" : {
+        "type" : "string",
+        "enum" : [ "FAVORIT", "AUSGEBLENDET" ]
+      },
       "StatusAnsicht" : {
         "type" : "object",
         "properties" : {
@@ -5775,6 +5855,8 @@
     "name" : "Konfiguration"
   }, {
     "name" : "Kontakte"
+  }, {
+    "name" : "Mein Konto"
   }, {
     "name" : "Protokoll"
   }, {
@@ -9514,6 +9596,128 @@
           },
           "403" : {
             "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/ich/startseite" : {
+      "delete" : {
+        "summary" : "Persönliche Startseite auf Standard zurücksetzen",
+        "tags" : [ "Mein Konto" ],
+        "parameters" : [ {
+          "required" : true,
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Anpassung und Elementzustände gelöscht"
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "MANDANT_FEHLT oder NICHT_ERLAUBT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      },
+      "put" : {
+        "summary" : "Persönliche Startseite speichern",
+        "description" : "Ersetzt den sichtbaren Zustand; SICHTBAR wird durch Weglassen ausgedrückt.",
+        "tags" : [ "Mein Konto" ],
+        "parameters" : [ {
+          "required" : true,
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartseiteAenderung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Gespeicherte Startseite",
+            "headers" : {
+              "ETag" : {
+                "description" : "Neue starke Anpassungsversion"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Startseite"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "MANDANT_FEHLT oder NICHT_ERLAUBT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Persönliche Startseite lesen",
+        "tags" : [ "Mein Konto" ],
+        "responses" : {
+          "200" : {
+            "description" : "Sichtbare Anpassung und Element-Katalog",
+            "headers" : {
+              "ETag" : {
+                "description" : "Starke Anpassungsversion; ohne Anpassung \"0\""
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Startseite"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "MANDANT_FEHLT oder NICHT_ERLAUBT"
           }
         },
         "security" : [ {
