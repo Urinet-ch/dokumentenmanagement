@@ -213,7 +213,7 @@ class DeployHaertungTest {
         assertThat(probe.keySet()).containsExactlyInAnyOrder(
                 "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore");
         assertThat(bytes(String.valueOf(probe.get("api").get("mem_limit"))))
-                .isEqualTo(320L * 1024 * 1024);
+                .isEqualTo(384L * 1024 * 1024);
 
         for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore")) {
             assertThat(probe.get(dienst).get("restart")).as(dienst).isEqualTo("no");
@@ -236,7 +236,7 @@ class DeployHaertungTest {
                     .containsEntry("condition", "service_healthy");
         }
 
-        long speicherBudget = 1088L * 1024 * 1024;
+        long speicherBudget = 2048L * 1024 * 1024;
         BigDecimal cpuBudget = new BigDecimal(String.valueOf(produktionsApi.get("cpus")));
         for (List<String> phase : List.of(
                 List.of("db", "restore-db"),

@@ -294,10 +294,17 @@ Benachrichtigung enthält nur Export-ID und Statuslink.
 Die Steuerübersicht bietet Inhabern mit A32 und A34 Anforderung, Status und Download. Der Mail-Link
 `/steuer?mappe=<id>` öffnet die Ansicht nach der Anmeldung. Ein jahrunabhängiger Statusabruf ermittelt
 das Jahr aus der mandantengebundenen Mappe und prüft den Steuer-Sichtfilter; der Download verwendet
-den bestehenden jahresgebundenen Endpunkt. Der Status kann manuell aktualisiert werden.
-Nicht darstellbare Zeichen im Inhaltsverzeichnis werden als Unicode-Codepunkte dargestellt,
-Steuerzeichen und Zeilen- bzw. Absatztrenner durch Leerzeichen ersetzt und Formatzeichen entfernt.
-Überlange Wörter werden innerhalb der Satzbreite umgebrochen; Originaldaten bleiben unverändert.
+den bestehenden jahresgebundenen Endpunkt. Solange die Mappe offen ist, wird der Status alle fünf
+Sekunden höchstens 60-mal aktualisiert; bei Endstatus, Fehler, Seitenwechsel oder neuer Mappe
+endet das Polling. Der Status kann jederzeit manuell aktualisiert werden.
+Nicht darstellbare Zeichen im Inhaltsverzeichnis werden als Unicode-Codepunkte dargestellt.
+Wörtliche eckige Klammern und Rückstriche werden sichtbar mit Rückstrich maskiert, damit sie nicht
+mit Ersatzdarstellungen verwechselt werden; der bereinigte und formatierte Text jeder betroffenen
+Zeile steht zusätzlich als PDF-Marked-Content mit `/ActualText` bereit. Darin sind Steuerzeichen
+und Zeilen- bzw. Absatztrenner durch Leerzeichen ersetzt und Formatzeichen entfernt. Datum und
+Betrag erscheinen im Inhaltsverzeichnis als `dd.MM.yyyy` beziehungsweise mit Tausenderapostroph und
+zwei Dezimalstellen. Überlange Wörter werden an Graphemgrenzen innerhalb der Satzbreite
+umgebrochen; Originaldaten bleiben unverändert.
 
 Temporäre PDF-Verarbeitung benötigt im Betrieb begrenzten Arbeitsspeicher und Scratch-Speicher.
 Die Ablage braucht einen separat freizugebenden Lebenszyklus für `steuer-mappen/`; Worker-

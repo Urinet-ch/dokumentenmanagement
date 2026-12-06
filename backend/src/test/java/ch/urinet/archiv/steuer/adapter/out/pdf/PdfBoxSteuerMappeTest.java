@@ -2,6 +2,10 @@ package ch.urinet.archiv.steuer.adapter.out.pdf;
 
 import ch.urinet.archiv.steuer.application.SteuerMappeInhalt;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDMarkedContent;
+import org.apache.pdfbox.pdmodel.font.PDType0Font;
+import org.apache.pdfbox.text.PDFMarkedContentExtractor;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.Test;
@@ -19,6 +23,72 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class PdfBoxSteuerMappeTest {
+    @Test
+    void ersatzUndWoertlicherCodeSindUnterscheidbarUndOriginaltextIstHinterlegt(@TempDir Path arbeit)
+            throws Exception {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID andereId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        Path datei = pdf(arbeit.resolve("beleg.pdf"));
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), "李", 1,
+                        "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie", "A-1", "1234.50"))),
+                new SteuerMappeInhalt.Beleg(andereId, LocalDate.of(2026, 3, 2), "[U+674E]", 1,
+                        "archiv/2026/" + andereId + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("B", "Kategorie", "B-1", "1.00")))));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei, andereId, datei), ausgabe, arbeit);
+
+        try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
+            String text = new PDFTextStripper().getText(dokument);
+            assertThat(text).contains("Datum: 01.03.2026 | Partner: 李",
+                    "Betrag: CHF 1'234.50 | Seiten: 2- 2", "Partner: [U+674E]");
+            var extractor = new PDFMarkedContentExtractor();
+            extractor.processPage(dokument.getPage(0));
+            assertThat(extractor.getMarkedContents()).extracting(m -> m.getActualText())
+                    .contains("Datum: 01.03.2026 | Partner: 李", "Datum: 02.03.2026 | Partner: [U+674E]");
+            assertThat(extractor.getMarkedContents()).extracting(PdfBoxSteuerMappeTest::sichtbar)
+                    .contains("Datum: 01.03.2026 | Partner: [U+674E]",
+                            "Datum: 02.03.2026 | Partner: \\[U+674E\\]");
+        }
+    }
+
+    @Test
+    void originaltextBleibtBeimUmbruchUndMaskiertenBackslashErhalten(@TempDir Path arbeit) throws Exception {
+        UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        Path datei = pdf(arbeit.resolve("beleg.pdf"));
+        String partner = "W".repeat(90) + "李\\[U+674E]" + "W".repeat(90);
+        SteuerMappeInhalt inhalt = new SteuerMappeInhalt(List.of(
+                new SteuerMappeInhalt.Beleg(id, LocalDate.of(2026, 3, 1), partner, 1,
+                        "archiv/2026/" + id + "/pdfa.pdf", "version", "0".repeat(64),
+                        List.of(markierung("A", "Kategorie", "A-1", "1.00")))));
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        new PdfBoxSteuerMappe().erstellen(2026, inhalt, Map.of(id, datei), ausgabe, arbeit);
+
+        try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
+            var extractor = new PDFMarkedContentExtractor();
+            extractor.processPage(dokument.getPage(0));
+            assertThat(extractor.getMarkedContents()).extracting(m -> m.getActualText())
+                    .anySatisfy(text -> assertThat(text).contains("李\\[U+674E]"));
+            assertThat(extractor.getMarkedContents()).extracting(PdfBoxSteuerMappeTest::sichtbar)
+                    .anySatisfy(text -> assertThat(text).contains("[U+674E]\\\\\\[U+674E\\]"));
+            assertThat(new PDFTextStripper().getText(dokument)).contains("李\\[U+674E]");
+        }
+    }
+
+    @Test
+    void umbruchTrenntKeinKombinierendesZeichenVomGrundzeichen() throws Exception {
+        try (PDDocument dokument = new PDDocument();
+             var font = PDDocument.class.getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
+            assertThat(font).isNotNull();
+            var schrift = PDType0Font.load(dokument, font, true);
+            float breite = schrift.getStringWidth("Wa") * 10 / 1000;
+            assertThat(PdfBoxSteuerMappe.PageWriter.grapheme("WWa\u0301")).containsExactly("W", "W", "a\u0301");
+            assertThat(PdfBoxSteuerMappe.PageWriter.umbrechen("WWa\u0301", schrift, 10, breite))
+                    .containsExactly("W", "Wa\u0301");
+        }
+    }
+
     @Test
     void langeWoerterBleibenInnerhalbDesSeitenrands(@TempDir Path arbeit) throws Exception {
         UUID id = UUID.fromString("00000000-0000-0000-0000-000000000001");
@@ -70,9 +140,19 @@ class PdfBoxSteuerMappeTest {
         assertThat(ergebnis.seiten()).isEqualTo(3);
         try (var dokument = Loader.loadPDF(ausgabe.toByteArray())) {
             String text = new PDFTextStripper().getText(dokument);
-            assertThat(text).contains("Kategorie: Kategorie [U+674E] (A)",
-                    "Partner: Müller [U+674E] [U+1F600] AG Ende Zeile Absatzabc", "Partner: [U+738B]");
+            assertThat(text).contains("Kategorie: Kategorie 李 (A)",
+                    "Datum: 01.03.2026 | Partner: Müller 李 😀 AG Ende Zeile Absatzabc", "Partner: 王");
             assertThat(text).doesNotContain("\u202E", "\u202D", "\u200B", "\u200D", "\uFEFF");
+            var extractor = new PDFMarkedContentExtractor();
+            extractor.processPage(dokument.getPage(0));
+            assertThat(extractor.getMarkedContents()).extracting(m -> m.getActualText())
+                    .contains("Datum: 01.03.2026 | Partner: Müller 李 😀 AG Ende Zeile Absatzabc")
+                    .allSatisfy(actualText ->
+                            assertThat(actualText).doesNotContain("\u202E", "\u202D", "\u200B", "\u200D", "\uFEFF"));
+            assertThat(extractor.getMarkedContents()).extracting(PdfBoxSteuerMappeTest::sichtbar)
+                    .contains("Kategorie: Kategorie [U+674E] (A)",
+                            "Datum: 01.03.2026 | Partner: Müller [U+674E] [U+1F600] AG Ende Zeile Absatzabc",
+                            "Datum: 02.03.2026 | Partner: [U+738B]");
         }
     }
 
@@ -118,6 +198,12 @@ class PdfBoxSteuerMappeTest {
 
     private static List<String> kategorieZeilen(String text) {
         return text.lines().filter(zeile -> zeile.startsWith("Kategorie: ")).toList();
+    }
+
+    private static String sichtbar(PDMarkedContent inhalt) {
+        return inhalt.getContents().stream().filter(TextPosition.class::isInstance)
+                .map(TextPosition.class::cast).map(TextPosition::getUnicode)
+                .collect(java.util.stream.Collectors.joining());
     }
 
     private static Path pdf(Path pfad) throws Exception {

@@ -68,11 +68,11 @@ Fabians Staging-Prüfung nach Spec 03, Aufgabe 12.3.
 
 | Regelnummer | Schweregrad | Anzahl |
 | --- | --- | ---: |
-| 100000 | Informational | 320 |
+| 100000 | Informational | 397 |
 | 10024 | Informational | 2 |
 
-Der zusätzliche `zap-baseline.py`-Lauf vom 05.12.2026 endete mit Status 2:
-Regel 10055, Medium, 2 Instanzen. Die CSP erlaubt `'unsafe-inline'` für Styles
+Der zusätzliche `zap-baseline.py`-Lauf nach Integration von #944 am 05.12.2026
+endete mit Status 2: Regel 10055, Medium, 3 Instanzen. Die CSP erlaubt `'unsafe-inline'` für Styles
 wegen der Angular-Komponentenstile. Dieser Befund ist nicht als Fehlalarm
 eingestuft und wird nicht unterdrückt; siehe
 [`docs/abnahme/03-12.3-sicherheit.md`](../abnahme/03-12.3-sicherheit.md).

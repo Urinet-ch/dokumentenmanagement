@@ -18,7 +18,7 @@ public class SicherheitsHeaderRoute {
 
     private static final String URSPRUENGLICHER_PFAD = SicherheitsHeaderRoute.class.getName() + ".pfad";
     /** Einstiegsdatei des Scanner-Workers im Angular-Build (`worker-<HASH>.js` im Wurzelverzeichnis der PWA). */
-    private static final Pattern SCANNER_WORKER = Pattern.compile("/worker-[A-Z0-9]+\\.js");
+    static final Pattern SCANNER_WORKER_PFAD = Pattern.compile("/worker-[A-Z0-9]+\\.js");
     private final String contentSecurityPolicy;
     private final String workerContentSecurityPolicy;
 
@@ -74,7 +74,7 @@ public class SicherheitsHeaderRoute {
     }
 
     String contentSecurityPolicy(String pfad) {
-        return SCANNER_WORKER.matcher(pfad).matches() ? workerContentSecurityPolicy : contentSecurityPolicy;
+        return SCANNER_WORKER_PFAD.matcher(pfad).matches() ? workerContentSecurityPolicy : contentSecurityPolicy;
     }
 
     void einrichten(@Observes Router router) {
@@ -87,16 +87,26 @@ public class SicherheitsHeaderRoute {
             pfad = kontext.normalizedPath().replaceAll(";[^/]*", "").replaceAll("/{2,}", "/");
             kontext.put(URSPRUENGLICHER_PFAD, pfad);
         }
-        boolean api = pfad.equals("/api") || pfad.startsWith("/api/");
+        String angeforderterPfad = pfad;
+        boolean oeffentlicheWebseitenSchnittstelle = angeforderterPfad.equals("/public")
+                || angeforderterPfad.startsWith("/public/");
         String richtlinie = contentSecurityPolicy(pfad);
         kontext.addHeadersEndHandler(ignoriert -> {
             kontext.response().putHeader("Content-Security-Policy", richtlinie);
             kontext.response().putHeader("X-Frame-Options", "DENY");
+            kontext.response().putHeader("Permissions-Policy",
+                    "camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
+            kontext.response().putHeader("Cross-Origin-Opener-Policy", "same-origin");
             if (!kontext.response().headers().getAll("X-Content-Type-Options").equals(List.of("nosniff"))) {
                 kontext.response().putHeader("X-Content-Type-Options", "nosniff");
             }
-            if (api) {
+            if (!oeffentlicheWebseitenSchnittstelle) {
                 kontext.response().putHeader("Cross-Origin-Resource-Policy", "same-origin");
+            }
+            if (angeforderterPfad.equals("/") || angeforderterPfad.equals("/index.html")) {
+                kontext.response().putHeader("Cache-Control", "no-cache");
+            } else if (angeforderterPfad.equals("/manifest.webmanifest")) {
+                kontext.response().putHeader("Content-Type", "application/manifest+json");
             }
         });
         kontext.next();
