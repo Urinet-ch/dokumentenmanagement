@@ -191,7 +191,8 @@ Die Bewertung ändert Suche und Chat **nicht selbst**; Verbesserungen entstehen 
    übernommen werden. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine nicht persistierte Steuerantwort SOLL separat bewertbar sein.
    Dafür SOLL der abgeschlossene Chat-Durchgang eine Laufkennung ausgeben; die mandantenlokale Bewertung speichert nur Bewertung,
    Zeitpunkt, Rolle und Kennzeichen `STEUERANTWORT`. Der Mandant stammt ausschliesslich aus dem verifizierten Token. Frage, Antwort,
-   Quellen, Werkzeugparameter und Benutzerkennung SOLLEN nicht in dieser Bewertung gespeichert werden. Die Bewertung SOLL nach
+   Quellen, Werkzeugparameter und Benutzerkennung SOLLEN nicht in dieser Bewertung gespeichert werden. Entscheid Fabian 06.12.2026
+   (Auftrag K955W): Steuerbewertungen SOLLEN keinen Freitext speichern; ein übermittelter Freitext wird abgelehnt. Die Bewertung SOLL nach
    derselben mandantenbezogenen Aufbewahrungsfrist wie Chatnachrichten gelöscht werden.
 4. Das Archiv SOLL die Zahl der Bewertungen begrenzen (höchstens 200 je Benutzer und Stunde, HTTP 429) und den Freitext als Text speichern
    und anzeigen (kein Markup, keine Ausführung), Steuerzeichen entfernen.

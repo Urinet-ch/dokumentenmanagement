@@ -73,6 +73,7 @@ model/chat-gespraech.ts
 model/chat-nachricht.ts
 model/chat-quelldokument.ts
 model/chat-quelle.ts
+model/chat-steuer-bewertung-eingabe.ts
 model/chat-verlauf.ts
 model/chat-wissensquelle.ts
 model/datenstand.ts
