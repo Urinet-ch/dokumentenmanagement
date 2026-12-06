@@ -48,9 +48,9 @@ public class OeffentlicheWerkzeuge {
     @Tool(name = DOKUMENTE_SUCHEN, value = OeffentlicheWerkzeugTexte.SUCHEN)
     public String dokumenteSuchen(
             @ToolMemoryId Object laufId,
-            @P("Suchbegriffe, 1 bis 200 Zeichen") String frage,
-            @P(value = "Code der Reihe, z. B. BULLETIN; nur angeben, wenn er aus einem früheren Ergebnis bekannt ist", required = false) String reihe,
-            @P(value = "Anzahl Treffer, 1 bis 5, Standard 5", required = false) Integer anzahl) {
+            @P(OeffentlicheWerkzeugTexte.SUCHBEGRIFFE) String frage,
+            @P(value = OeffentlicheWerkzeugTexte.REIHE, required = false) String reihe,
+            @P(value = OeffentlicheWerkzeugTexte.ANZAHL, required = false) Integer anzahl) {
         return antworten(DOKUMENTE_SUCHEN, () -> {
             OeffentlicheAbfragen.Antwort antwort = lauf.ausfuehren(laufId,
                     k -> abfragen.suchen(k, frage, reihe, anzahl));
@@ -71,8 +71,7 @@ public class OeffentlicheWerkzeuge {
     @Tool(name = DOKUMENT_ZEIGEN, value = OeffentlicheWerkzeugTexte.ZEIGEN)
     public String dokumentZeigen(
             @ToolMemoryId Object laufId,
-            @P("Gesprächsnummer oder ID (UUID) des Dokuments aus dem Ergebnis von dokumente_suchen dieser Frage; "
-                    + "bevorzugt die Nummer, kein Titel und kein Datum") String id) {
+            @P(OeffentlicheWerkzeugTexte.DOKUMENT_ID) String id) {
         return antworten(DOKUMENT_ZEIGEN, () -> lauf.ausfuehren(laufId, k -> {
             UUID dokument = uuid(lauf.zuordnen(laufId, id));
             // nur Dokumente, die dokumente_suchen in dieser Frage geliefert hat; der feste Filter prüft sie nochmals

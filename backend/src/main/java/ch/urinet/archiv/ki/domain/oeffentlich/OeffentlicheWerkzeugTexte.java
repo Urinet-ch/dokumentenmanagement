@@ -2,6 +2,13 @@ package ch.urinet.archiv.ki.domain.oeffentlich;
 
 /** Werkzeugbeschreibungen des öffentlichen Chatbots. */
 public final class OeffentlicheWerkzeugTexte {
+    public static final String SUCHBEGRIFFE = "Suchbegriffe, 1 bis 200 Zeichen";
+    public static final String REIHE =
+            "Code der Reihe, z. B. BULLETIN; nur angeben, wenn er aus einem früheren Ergebnis bekannt ist";
+    public static final String ANZAHL = "Anzahl Treffer, 1 bis 5, Standard 5";
+    public static final String DOKUMENT_ID = "Gesprächsnummer oder ID (UUID) des Dokuments aus dem Ergebnis von "
+            + "dokumente_suchen dieser Frage; bevorzugt die Nummer, kein Titel und kein Datum";
+    public static final String WISSEN_PFAD = "Pfad der Wissensseite";
     public static final String SUCHEN = """
             Sucht veröffentlichte Publikationen nach Bedeutung und nach Wörtern in Titel und Text. Liefert je Treffer \
             eine fortlaufende Gesprächsnummer, ID, Titel, Reihe, Ausgabe, Jahr, Auszug und, wenn bekannt, die Seiten \

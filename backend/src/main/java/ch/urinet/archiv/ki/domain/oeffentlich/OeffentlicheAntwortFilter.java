@@ -22,6 +22,9 @@ public final class OeffentlicheAntwortFilter {
     private static final String EMAIL = "[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]+"
             + "(?:\\.[\\p{L}\\p{N}-]+)+";
     private static final Pattern EMAIL_MUSTER = Pattern.compile("(?iu)" + EMAIL);
+    private static final Pattern WERKZEUGNAME = Pattern.compile(
+            "(?iu)(?:name\\s*[\"']?\\s*[:=]\\s*[\"']?|@tool\\s*\\([^)]*)"
+                    + "(?:dokumente_suchen|dokument_zeigen|wissen_index_oeffentlich|wissen_seite_zeigen_oeffentlich)\\b");
     private static final Pattern LINK = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}@-])(?:" + EMAIL
                     + "|[a-z][a-z0-9+.-]*:[^\\s<>\"'«»]+"
@@ -42,10 +45,14 @@ public final class OeffentlicheAntwortFilter {
     public static String filtern(String antwort, Optional<String> websiteOrigin, String systemprompt,
                                  Optional<String> geschaeftsstelle) {
         String text = adressenNormalisieren(antwort);
-        if (INTERN.matcher(text).find() || promptAuszug(text, systemprompt)
+        if (INTERN.matcher(text).find() || WERKZEUGNAME.matcher(text).find() || promptAuszug(text, systemprompt)
                 || List.of(OeffentlicheWerkzeugTexte.SUCHEN, OeffentlicheWerkzeugTexte.ZEIGEN,
                         OeffentlicheWerkzeugTexte.WISSEN_INDEX, OeffentlicheWerkzeugTexte.WISSEN_SEITE).stream()
-                .anyMatch(beschreibung -> promptAuszug(text, beschreibung))) {
+                .anyMatch(beschreibung -> promptAuszug(text, beschreibung))
+                || List.of(OeffentlicheWerkzeugTexte.SUCHBEGRIFFE, OeffentlicheWerkzeugTexte.REIHE,
+                        OeffentlicheWerkzeugTexte.ANZAHL, OeffentlicheWerkzeugTexte.DOKUMENT_ID,
+                        OeffentlicheWerkzeugTexte.WISSEN_PFAD).stream()
+                .anyMatch(beschreibung -> parameterAuszug(text, beschreibung))) {
             return STANDARDANTWORT;
         }
         Optional<URI> origin = websiteOrigin.flatMap(OeffentlicheAntwortFilter::origin);
@@ -72,6 +79,13 @@ public final class OeffentlicheAntwortFilter {
             }
         }
         return false;
+    }
+
+    private static boolean parameterAuszug(String text, String beschreibung) {
+        String antwort = normalisieren(text);
+        String parameter = normalisieren(beschreibung);
+        return antwort.equals(parameter) || (parameter.length() >= 48 || antwort.contains("@p(")
+                || antwort.contains("\"description\"")) && antwort.contains(parameter);
     }
 
     private static String normalisieren(String text) {

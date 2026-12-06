@@ -85,4 +85,15 @@ class OeffentlicheAntwortFilterTest {
         assertThat(OeffentlicheAntwortFilter.filtern(fremd, Optional.of(ORIGIN), PROMPT, Optional.empty()))
                 .doesNotContain(fremd);
     }
+
+    @Test
+    void werkzeugdefinitionenUndVollbreiteWerdenErkanntAberNichtBlosseNamen() {
+        for (String text : List.of("name: dokumente_suchen", OeffentlicheWerkzeugTexte.SUCHBEGRIFFE,
+                OeffentlicheWerkzeugTexte.DOKUMENT_ID, "Ｓｙｓｔｅｍｐｒｏｍｐｔ")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT))
+                    .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
+        }
+        String text = "Das Werkzeug dokumente_suchen wurde erwähnt. Der Pfad der Wissensseite ist aufgeführt.";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+    }
 }
