@@ -7,15 +7,27 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.startseite.adapter.in.rest.StartseiteResource.StartseitenElementId;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitRecht;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class StartseitenElementTest {
+
+    @Test
+    void dtoUndOpenApiEntsprechenDemDomainKatalog() {
+        List<String> ids = Arrays.stream(StartseitenElement.values()).map(StartseitenElement::id).toList();
+        assertThat(Arrays.stream(StartseitenElementId.values()).map(StartseitenElementId::id).toList())
+                .containsExactlyElementsOf(ids);
+        assertThat(StartseitenElementId.class.getAnnotation(Schema.class).enumeration())
+                .containsExactlyElementsOf(ids);
+    }
 
     @Test
     void katalogIdsSindStabilEindeutigUndInMenueReihenfolge() {
