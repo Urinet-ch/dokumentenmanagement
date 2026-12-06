@@ -116,6 +116,7 @@ public class JdbcChatAuswertungSpeicher implements ChatAuswertungSpeicher {
         private final String schema;
         private final Filter filter;
         private final long anzahl;
+        private final long steuerAntwortBewertungen;
         private final List<List<String>> namensgruppen;
         private boolean abgeschlossen;
 
@@ -125,6 +126,7 @@ public class JdbcChatAuswertungSpeicher implements ChatAuswertungSpeicher {
             this.filter = filter;
             try {
                 anzahl = zaehlen();
+                steuerAntwortBewertungen = steuerAntwortBewertungenZaehlen();
                 namensgruppen = namenLesen();
             } catch (SQLException | RuntimeException e) {
                 try {
@@ -144,6 +146,11 @@ public class JdbcChatAuswertungSpeicher implements ChatAuswertungSpeicher {
         @Override
         public long anzahl() {
             return anzahl;
+        }
+
+        @Override
+        public long steuerAntwortBewertungen() {
+            return steuerAntwortBewertungen;
         }
 
         @Override
@@ -213,6 +220,17 @@ public class JdbcChatAuswertungSpeicher implements ChatAuswertungSpeicher {
 
         private long zaehlen() throws SQLException {
             try (PreparedStatement sql = verbindung.prepareStatement("select count(*) " + from(schema))) {
+                vorbereiten(sql, filter);
+                try (ResultSet rs = sql.executeQuery()) {
+                    rs.next();
+                    return rs.getLong(1);
+                }
+            }
+        }
+
+        private long steuerAntwortBewertungenZaehlen() throws SQLException {
+            try (PreparedStatement sql = verbindung.prepareStatement("select count(*) from " + schema
+                    + ".chat_steuer_bewertung where zeit >= ? and zeit < ? and sterne between ? and ?")) {
                 vorbereiten(sql, filter);
                 try (ResultSet rs = sql.executeQuery()) {
                     rs.next();

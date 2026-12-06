@@ -68,6 +68,34 @@ describe('Chat-Bewertung', () => {
     expect(element.querySelectorAll('[data-test=stern]')).toHaveLength(5);
   });
 
+  it('sendet bei einer Steuerantwort nur Bewertung und Laufkennung', async () => {
+    const fixture = TestBed.createComponent(ChatBewertung);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('laufId', '00000000-0000-4000-8000-000000000001');
+    fixture.componentRef.setInput('steuerantwort', true);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim())
+      .toBe('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+    expect(http.match(() => true)).toHaveLength(0);
+
+    element.querySelectorAll<HTMLButtonElement>('[data-test=stern]')[1].click();
+    await fixture.whenStable();
+    element.querySelector('textarea')!.value = 'Nur Bewertung';
+    element.querySelector('textarea')!.dispatchEvent(new Event('input'));
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Bewertung speichern'))!.click();
+
+    const speichern = http.expectOne('/api/v1/chat/laeufe/00000000-0000-4000-8000-000000000001/bewertung');
+    expect(speichern.request.method).toBe('PUT');
+    expect(speichern.request.body).toEqual({ sterne: 2, grund: null, freitext: 'Nur Bewertung' });
+    speichern.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')).not.toBeNull();
+    expect([...element.querySelectorAll('button')].some((b) => b.textContent?.includes('Bewertung entfernen')))
+      .toBe(false);
+    http.verify();
+  });
+
   it('zeigt Ladefehler und ermöglicht einen erneuten Versuch', async () => {
     const fixture = TestBed.createComponent(ChatBewertung);
     const http = TestBed.inject(HttpTestingController);

@@ -35,7 +35,8 @@ class ChatSteuerDurchgangTest {
             ausgabe.accept(new ChatEreignis.Ende(2, 1));
         }, aufrufe, false);
         assertThat(aufrufe).containsExactly("steuerwerkzeugVormerken");
-        assertThat(ausgaben).last().isInstanceOf(ChatAusgabe.FertigOhneNachricht.class);
+        assertThat(ausgaben).last().isInstanceOfSatisfying(ChatAusgabe.FertigOhneNachricht.class,
+                fertig -> assertThat(fertig.laufId()).isNotNull());
     }
 
     @Test

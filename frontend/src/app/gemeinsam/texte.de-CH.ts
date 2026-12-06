@@ -2284,6 +2284,7 @@ export const TEXTE = {
       stern: (n: number) => `Antwort bewerten, ${n} von 5 Sternen`,
       datenschutz:
         'Bewertungen werden mit Frage und Antwort 12 Monate gespeichert und vom Inhaber ausgewertet.',
+      steuerDatenschutz: 'Ihre Bewertung wird ohne Frage und Antwort gespeichert.',
       laden: 'Bewertung wird geladen …',
       ladenFehler: 'Die Bewertung konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
       erneutLaden: 'Bewertung erneut laden',
