@@ -19,7 +19,7 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2,"freitext":"SYNTH-BEWERTUNGSTEXT"}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
     Und ist nur die Steuerbewertung ohne Chat-Inhalte gespeichert
-    Angenommen der Bewertungszeitpunkt wird auf ein älteres Testdatum gesetzt
+    Angenommen der ursprüngliche Bewertungszeitpunkt wird festgehalten
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"freitext":"SYNTH-NEUE-BEWERTUNG"}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
     Und ist genau eine Steuerbewertung mit 4 Sternen und Freitext «SYNTH-NEUE-BEWERTUNG» gespeichert
@@ -28,8 +28,10 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Dann ist die Steuerbewertungsanfrage mit Status 404 beantwortet
     Wenn «inhaber-vhf-gsk» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":1}»
     Dann ist die Steuerbewertungsanfrage mit Status 404 beantwortet
+    Angenommen weitere alte und frische Limitzeilen sowie eine alte präzise Steuerbewertung existieren
     Wenn die Steuerlaufkennung älter als eine Stunde wird
     Dann ist die Steuerlaufkennung entfernt, die Bewertung bleibt gespeichert
+    Und bleiben nur die zulässigen Limitzeilen und die Steuerbewertungen sind zeitlich entkoppelt
     Und ist die Steuerantwort-Bewertung im anderen Mandanten nicht erreichbar
     Wenn die Steuerbewertung älter als 12 Monate wird
     Dann ist die Steuerbewertung nicht mehr gespeichert
@@ -46,6 +48,23 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Wenn «inhaber-urinet» die Laufkennung der nicht-steuerlichen Antwort bewertet
     Dann ist die Steuerbewertungsanfrage mit Status 404 beantwortet
 
+  Szenario: Eine erneute Bewertung behält den ursprünglichen Bewertungstag
+    Angenommen der Testagent liefert diese Folge:
+      | art      | name              | dokumente | belege | parameter | wert          |
+      | werkzeug | steuer_uebersicht |           |        |           |               |
+      | ergebnis | steuer_uebersicht |           | 0      |           |               |
+      | text     |                   |           |        |           | SYNTH-ANTWORT |
+      | ende     |                   |           |        |           | 5/2           |
+    Wenn «inhaber-urinet» die Frage «SYNTH-FRAGE» stellt
+    Dann endet der Stream mit «fertig»
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2}»
+    Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
+    Angenommen die bestehende Bewertung stammt vom vorigen Tag
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"freitext":"SYNTH-NEUE-BEWERTUNG"}»
+    Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
+    Und ist genau eine Steuerbewertung mit 4 Sternen und Freitext «SYNTH-NEUE-BEWERTUNG» gespeichert
+    Und ist der ursprüngliche Bewertungszeitpunkt erhalten
+
   Szenario: Steuerbewertungen sind nach 200 Versuchen pro Stunde begrenzt
     Angenommen «inhaber-urinet» hat bereits 200 Bewertungsversuche innerhalb der letzten Stunde
     Und der Testagent liefert diese Folge:
@@ -56,6 +75,21 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
       | ende     |                   |           |        |           | 5/2 |
     Wenn «inhaber-urinet» die Frage «SYNTH-FRAGE» stellt
     Dann endet der Stream mit «fertig»
+    Wenn der kurzlebige Chat-Aufräumer läuft
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":3}»
     Dann ist die Steuerbewertungsanfrage mit Status 429 beantwortet
     Und enthält die Steuerbewertungsanfrage den Fehlercode «ZU_VIELE_ANFRAGEN»
+
+  Szenario: Eine Steuerfrage zählt bis zum Ablauf ihres Stundenfensters
+    Angenommen der Testagent liefert diese Folge:
+      | art      | name              | dokumente | belege | parameter | wert          |
+      | werkzeug | steuer_uebersicht |           |        |           |               |
+      | ergebnis | steuer_uebersicht |           | 0      |           |               |
+      | text     |                   |           |        |           | SYNTH-ANTWORT |
+      | ende     |                   |           |        |           | 5/2           |
+    Wenn «inhaber-urinet» die Frage «SYNTH-FRAGE» stellt
+    Dann endet der Stream mit «fertig»
+    Und zählt der frische Steuerlauf bis zum Ende des Stundenfensters für das Fragenlimit
+
+  Szenario: Taggenaue Steuerbewertungen werden nicht vor Ablauf der Aufbewahrungsfrist gelöscht
+    Dann bleibt die taggenaue Steuerbewertung bis zum Ablauf der Aufbewahrung erhalten

@@ -72,7 +72,7 @@ public class ChatAufraeumer {
         }
     }
 
-    /** Steuerlauf-Verknüpfungen nur so lange aufbewahren, wie sie das rollende Fragenlimit benötigt. */
+    /** Laufverknüpfungen und Bewertungsversuche nur während des jeweiligen rollenden Limits aufbewahren. */
     public void alleSteuerlaufLimitsAufraeumen() {
         Instant grenze = Instant.now().minus(Duration.ofHours(1));
         for (Mandant mandant : mandanten.aktive()) {
