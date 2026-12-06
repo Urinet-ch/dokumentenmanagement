@@ -56,44 +56,32 @@ public final class SichtregelSql {
                 (
                     coalesce((select inhalt #>> '{steuer,mandantenart}'
                               from konfiguration_version order by version desc limit 1), 'FIRMA') <> 'PRIVAT'
-                    or (
-                        exists (
-                            select 1 from steuer_markierung m
-                            join lateral (
-                                select v.status from steuer_markierung_version v
-                                where v.markierung_id = m.id order by v.version desc limit 1
-                            ) stand on true
-                            where m.dokument_id = %1$s.id
-                              and stand.status = 'BESTAETIGT'
-                        )
-                        and not exists (
+                    or coalesce((
+                        select bool_and(exists (
                             select 1
-                            from steuer_markierung m
-                            join lateral (
-                                select v.steuerjahr, v.status
-                                from steuer_markierung_version v
-                                where v.markierung_id = m.id
-                                order by v.version desc
-                                limit 1
-                            ) stand on true
-                            where m.dokument_id = %1$s.id
-                              and stand.status = 'BESTAETIGT'
+                            from steuer_jahresfreigabe f
+                            where f.jahr = stand.steuerjahr
+                              and f.treuhaender_id = :jahresfreigabeBenutzer
+                              and f.widerrufen_am is null
                               and not exists (
                                   select 1
-                                  from steuer_jahresfreigabe f
-                                  where f.jahr = stand.steuerjahr
-                                    and f.treuhaender_id = :jahresfreigabeBenutzer
-                                    and f.widerrufen_am is null
-                                    and not exists (
-                                        select 1
-                                        from steuer_jahresfreigabe neuer
-                                        where neuer.jahr = f.jahr
-                                          and neuer.treuhaender_id = f.treuhaender_id
-                                          and neuer.id > f.id
-                                  )
+                                  from steuer_jahresfreigabe neuer
+                                  where neuer.jahr = f.jahr
+                                    and neuer.treuhaender_id = f.treuhaender_id
+                                    and neuer.id > f.id
                               )
-                        )
-                    )
+                        ))
+                        from steuer_markierung m
+                        join lateral (
+                            select v.steuerjahr, v.status
+                            from steuer_markierung_version v
+                            where v.markierung_id = m.id
+                            order by v.version desc
+                            limit 1
+                        ) stand on true
+                        where m.dokument_id = %1$s.id
+                          and stand.status = 'BESTAETIGT'
+                    ), false)
                 )
                 """.formatted(alias);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());

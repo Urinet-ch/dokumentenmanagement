@@ -5,12 +5,14 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.KiStand;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
 import ch.urinet.archiv.ki.domain.Feld;
 import ch.urinet.archiv.ki.domain.Vorschlag;
+import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
 import ch.urinet.archiv.kontakt.application.KontaktRegister;
 import ch.urinet.archiv.kontakt.application.PartnerAbgleich;
 import ch.urinet.archiv.kontakt.domain.AbgleichErgebnis;
 import ch.urinet.archiv.kontakt.domain.Kontakt;
 import ch.urinet.archiv.kontakt.domain.PartnerAngaben;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import java.math.BigDecimal;
@@ -31,13 +33,22 @@ public class KiVorschlagSpeichern {
     private final AuftragService auftraege;
     private final PartnerAbgleich abgleich;
     private final KontaktRegister kontakte;
+    private final SteuerVorschlagAblage steuerVorschlagAblage;
 
+    @Inject
     public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
-                                PartnerAbgleich abgleich, KontaktRegister kontakte) {
+                                PartnerAbgleich abgleich, KontaktRegister kontakte,
+                                SteuerVorschlagAblage steuerVorschlagAblage) {
         this.dokumente = dokumente;
         this.auftraege = auftraege;
         this.abgleich = abgleich;
         this.kontakte = kontakte;
+        this.steuerVorschlagAblage = steuerVorschlagAblage;
+    }
+
+    public KiVorschlagSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
+                                PartnerAbgleich abgleich, KontaktRegister kontakte) {
+        this(dokumente, auftraege, abgleich, kontakte, null);
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -70,6 +81,9 @@ public class KiVorschlagSpeichern {
         }
         if (dokumente.vorschlagSpeichern(stand.id(), erwarteteVersion, werte(vorschlag), sicherheit(vorschlag),
                 partnerId, partnerName)) {
+            if (!vorschlag.steuerVorschlaege().isEmpty()) {
+                steuerVorschlagAblage.vorschlaegeSpeichern(stand.id(), vorschlag.steuerVorschlaege());
+            }
             if (auftraege.hatHandler(DublettenPruefung.TYP)) {
                 auftraege.einreihen(DublettenPruefung.TYP,
                         new ch.urinet.archiv.verarbeitung.domain.Nutzlast(
@@ -118,6 +132,22 @@ public class KiVorschlagSpeichern {
         if (!v.herkunft().isEmpty()) {
             werte.put("herkunft", v.herkunft());
         }
+        if (!v.steuerVorschlaege().isEmpty()) {
+            werte.put("steuerVorschlaege", v.steuerVorschlaege().stream().map(position -> {
+                Map<String, Object> eintrag = new LinkedHashMap<>();
+                eintrag.put("steuerjahr", position.steuerjahr());
+                eintrag.put("kategorieCode", position.kategorieCode());
+                eintrag.put("betrag", position.betrag());
+                eintrag.put("sicherheitSteuerjahr", position.sicherheitSteuerjahr());
+                eintrag.put("sicherheitKategorie", position.sicherheitKategorie());
+                eintrag.put("sicherheitBetrag", position.sicherheitBetrag());
+                eintrag.put("bittePruefen", position.bittePruefen());
+                if (position.waehrung() != null) {
+                    eintrag.put("waehrung", position.waehrung());
+                }
+                return eintrag;
+            }).toList());
+        }
         if (!v.bittePruefen().isEmpty()) {
             werte.put("bittePruefen", v.bittePruefen());
         }
@@ -135,6 +165,12 @@ public class KiVorschlagSpeichern {
         }
         v.dynamischeWerte().keySet().forEach(feld -> sicherheit.put(feld,
                 v.dynamischeSicherheit().getOrDefault(feld, BigDecimal.ZERO)));
+        if (!v.steuerVorschlaege().isEmpty()) {
+            sicherheit.put("steuerVorschlaege", v.steuerVorschlaege().stream()
+                    .flatMap(p -> java.util.stream.Stream.of(p.sicherheitSteuerjahr(), p.sicherheitKategorie(),
+                            p.sicherheitBetrag()))
+                    .min(BigDecimal::compareTo).orElse(BigDecimal.ZERO));
+        }
         return sicherheit;
     }
 

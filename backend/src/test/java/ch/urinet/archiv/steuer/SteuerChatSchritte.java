@@ -188,6 +188,7 @@ public class SteuerChatSchritte {
     private SteuerUebersicht.Antwort laden(MandantCode mandant, Rolle rolle, String code) throws Exception {
         SteuerkategorienAbfrage aktiv = new SteuerkategorienAbfrage() {
             @Override public boolean steuerfunktionAktiv() { return true; }
+            @Override public List<SteuerKategorie> aktiveKategorien() { return List.of(); }
             @Override public Optional<SteuerKategorie> aktiveKategorie(String wert) { return Optional.empty(); }
             @Override public Optional<Vertraulichkeit> mindestVertraulichkeit(String wert) {
                 return wert.equals(kategorie) ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
@@ -242,7 +243,10 @@ public class SteuerChatSchritte {
     private void markieren(UUID id, String betrag, SteuerMarkierungStatus status) {
         SteuerMarkierung neu = SteuerMarkierung.neu(UUID.randomUUID(), id, JAHR,
                 new SteuerKategorie(kategorie, "Synthetische Kategorie", SteuerBereich.FIRMA, "test"),
-                new BigDecimal(betrag), "CHF", SteuerBetragQuelle.DOKUMENT, false, null, "test", Instant.now());
+                new BigDecimal(betrag), "CHF",
+                status == SteuerMarkierungStatus.VORGESCHLAGEN
+                        ? SteuerBetragQuelle.KI_VORSCHLAG : SteuerBetragQuelle.DOKUMENT,
+                false, null, "test", Instant.now());
         markierungen.anlegen(neu);
         if (status != SteuerMarkierungStatus.VORGESCHLAGEN) {
             markierungen.versionAnhaengen(neu.statusSetzen(status, "test", Instant.now()), 1);

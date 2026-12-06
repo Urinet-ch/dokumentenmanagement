@@ -98,11 +98,14 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
   - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
 
-- [ ] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
+- [x] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
     Prompt-Injection-Schutz beibehalten, Vorschläge nie automatisch bestätigen; KI-Nachlauf nur
     für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026,
-    gestartet durch A30/A6, mit Verbrauch und Budget nach Spec 01.
+    gestartet durch A30/A6, mit Verbrauch nach Spec 01. Entscheid Fabian 06.12.2026: Monatsbudget
+    CHF 10 / CHF 0.75 je Million Ausgabe-Tokens (Infomaniak-Preisliste 08.11.2026, exkl. MWST)
+    ergibt 13.33 Mio., abgerundet auf 13'000'000 Tokens; Prüfung vor jedem Dokument und Modellaufruf,
+    ein laufender Aufruf kann die Grenze überschreiten.
   - _Anforderungen: 2.1–2.6, 3.2–3.4_
   - _Abhängig von: 33.1, 33.2_
 

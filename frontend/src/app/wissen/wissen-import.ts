@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { Subscription } from 'rxjs';
-import { Anzahl, Antwort1, WissensbasisService } from '../gemeinsam/api';
+import { Anzahl, Antwort2, WissensbasisService } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Symbol } from '../gemeinsam/symbol';
@@ -13,7 +13,7 @@ import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { WissenEntwurfZaehler } from './wissen-entwurf-zaehler';
 
 type ImportBefund = { code: string; pfad: string };
-interface ImportBericht extends Antwort1 {
+interface ImportBericht extends Antwort2 {
   entwurfId: string; status: 'OFFEN'; paketSha256: string; anzahl: Required<Anzahl>;
   befunde: ImportBefund[]; hinweise: ImportBefund[];
 }
@@ -24,7 +24,7 @@ function istBefund(wert: unknown): wert is ImportBefund {
     && 'pfad' in wert && typeof wert.pfad === 'string';
 }
 
-function istBericht(wert: Antwort1): wert is ImportBericht {
+function istBericht(wert: Antwort2): wert is ImportBericht {
   if (!wert || typeof wert !== 'object') return false;
   const anzahl = wert.anzahl;
   return typeof wert.entwurfId === 'string' && !!wert.entwurfId.trim() && wert.status === 'OFFEN'

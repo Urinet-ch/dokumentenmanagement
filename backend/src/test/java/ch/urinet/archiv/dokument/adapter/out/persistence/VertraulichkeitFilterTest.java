@@ -86,7 +86,7 @@ class VertraulichkeitFilterTest {
         VertraulichkeitFilter sql = VertraulichkeitFilter.sql(regel, "d");
         assertThat(sql.bedingung()).contains("'{steuer,mandantenart}'", "'PRIVAT'", "'FIRMA'",
                 "steuer_markierung_version", "BESTAETIGT", "steuer_jahresfreigabe", "widerrufen_am",
-                "order by v.version desc")
+                "order by v.version desc", "bool_and")
                 .contains("coalesce")
                 .doesNotContain("is distinct from 'PRIVAT'");
         assertThat(sql.parameter()).containsEntry("jahresfreigabeBenutzer", "treuhänder");

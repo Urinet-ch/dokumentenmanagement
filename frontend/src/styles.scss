@@ -471,6 +471,9 @@ button.kachel {
 // Segment: Umschalter-Gruppe aus Knöpfen mit aria-pressed
 .segment {
   display: inline-flex;
+  flex-wrap: wrap;
+  box-sizing: border-box;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   border: 1px solid var(--linie);

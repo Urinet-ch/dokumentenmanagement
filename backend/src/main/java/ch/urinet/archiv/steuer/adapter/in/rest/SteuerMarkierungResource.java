@@ -167,8 +167,8 @@ public class SteuerMarkierungResource {
     @RolesAllowed("inhaber")
     @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN, manuell = true)
     @Operation(summary = "Steuermarkierung als Vorschlag anlegen",
-            description = "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte "
-                    + "Dokumente; manuelle Beträge benötigen eine Begründung.")
+            description = "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Im Eingangskorb kann "
+                    + "ein unvollständiger KI-Vorschlag korrigiert werden; manuelle Beträge benötigen eine Begründung.")
     @APIResponse(responseCode = "201", description = "Vorschlag angelegt",
             headers = @Header(name = "ETag", description = "Version für If-Match"),
             content = @Content(schema = @Schema(implementation = MarkierungDto.class)))

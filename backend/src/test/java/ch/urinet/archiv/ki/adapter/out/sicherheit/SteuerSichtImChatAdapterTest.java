@@ -102,6 +102,7 @@ class SteuerSichtImChatAdapterTest {
                 QuarkusTransaction.requiringNew().run(() -> adapter.pruefen(9998, treuhand));
                 SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
                     @Override public boolean steuerfunktionAktiv() { return true; }
+                    @Override public java.util.List<SteuerKategorie> aktiveKategorien() { return java.util.List.of(); }
                     @Override public Optional<SteuerKategorie> aktiveKategorie(String code) { return Optional.empty(); }
                     @Override public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
                         return Optional.empty();

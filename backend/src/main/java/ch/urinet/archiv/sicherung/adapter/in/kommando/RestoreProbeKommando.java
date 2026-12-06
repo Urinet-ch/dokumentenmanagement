@@ -121,7 +121,7 @@ public class RestoreProbeKommando {
 
             phase = "Bucket-Kette wiederherstellen";
             for (var eintrag : mandanten) {
-                int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), aus, fehler);
+                int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), phase, aus, fehler);
                 if (exit != 0) {
                     return exit;
                 }
@@ -129,7 +129,7 @@ public class RestoreProbeKommando {
             phase = "Sperren prüfen";
             for (var eintrag : mandanten) {
                 int exit = aufrufen(sperrpruefung::ausfuehren,
-                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()), aus, fehler);
+                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()), phase, aus, fehler);
                 if (exit != 0) {
                     return exit;
                 }
@@ -145,7 +145,11 @@ public class RestoreProbeKommando {
                     return 1;
                 }
             }
-            return aus.checkError() ? 3 : 0;
+            if (aus.checkError()) {
+                fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Ausgabe nicht schreibbar.%n", phase);
+                return 3;
+            }
+            return 0;
         } catch (IOException | RuntimeException e) {
             if (e instanceof ArtefaktlisteAbweichung abweichung) {
                 fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Artefaktliste abweichend "
@@ -198,9 +202,16 @@ public class RestoreProbeKommando {
                 return 3;
             }
             if (ergebnis.prueffehler()) {
+                fehler.println("Restore-Probe fehlgeschlagen: Phase «Prüflauf ausführen», Prüffehler.");
                 return 3;
             }
-            return ergebnis.zaehler().abweichungen() == 0 ? 0 : 1;
+            int abweichungen = ergebnis.zaehler().abweichungen();
+            if (abweichungen != 0) {
+                fehler.printf("Restore-Probe fehlgeschlagen: Phase «Prüflauf ausführen», Abweichungen %d.%n",
+                        abweichungen);
+                return 1;
+            }
+            return 0;
         } catch (JsonProcessingException | RuntimeException e) {
             fehler.println("Prüflauf fehlgeschlagen.");
             return 3;
@@ -208,7 +219,7 @@ public class RestoreProbeKommando {
     }
 
     private int wiederherstellen(Path wurzel, MandantCode mandant, RestoreIndex.MandantArtefakte artefakte,
-                                 PrintStream aus, PrintStream fehler) {
+                                 String phase, PrintStream aus, PrintStream fehler) {
         List<String> argumente = new ArrayList<>(List.of("wiederherstellen", "--mandant", mandant.wert(),
                 "--inventar", pfad(wurzel, artefakte.inventar()).toString()));
         for (String hash : artefakte.bucket()) {
@@ -216,10 +227,11 @@ public class RestoreProbeKommando {
             argumente.add(pfad(wurzel, hash).toString());
         }
         argumente.add("--kappen");
-        return aufrufen(sicherung::ausfuehren, argumente, aus, fehler);
+        return aufrufen(sicherung::ausfuehren, argumente, phase, aus, fehler);
     }
 
-    private static int aufrufen(Kommando kommando, List<String> argumente, PrintStream aus, PrintStream fehler) {
+    private static int aufrufen(Kommando kommando, List<String> argumente, String phase,
+                                PrintStream aus, PrintStream fehler) {
         ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
         ByteArrayOutputStream fehlermeldung = new ByteArrayOutputStream();
         int exit = kommando.ausfuehren(argumente, new PrintStream(ausgabe, true, StandardCharsets.UTF_8),
@@ -229,8 +241,14 @@ public class RestoreProbeKommando {
         }
         if (fehlermeldung.size() > 0) {
             fehler.print(fehlermeldung.toString(StandardCharsets.UTF_8));
+        } else if (exit != 0) {
+            fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Exit-Code %d.%n", phase, exit);
         }
-        if (aus.checkError() || fehler.checkError()) {
+        if (aus.checkError()) {
+            fehler.printf("Restore-Probe fehlgeschlagen: Phase «%s», Ausgabe nicht schreibbar.%n", phase);
+            return 3;
+        }
+        if (fehler.checkError()) {
             return 3;
         }
         return exit;

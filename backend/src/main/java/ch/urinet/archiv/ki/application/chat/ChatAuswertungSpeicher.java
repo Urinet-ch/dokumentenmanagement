@@ -41,6 +41,8 @@ public interface ChatAuswertungSpeicher {
     interface ExportSnapshot extends AutoCloseable {
         long anzahl();
 
+        long steuerAntwortBewertungen();
+
         List<List<String>> kontaktUndPartnerNamensgruppen();
 
         void exportZeilen(Consumer<ExportZeile> verarbeiten);

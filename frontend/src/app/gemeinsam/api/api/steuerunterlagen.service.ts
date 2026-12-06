@@ -533,7 +533,7 @@ export class SteuerunterlagenService extends BaseService {
 
     /**
      * Steuermarkierung als Vorschlag anlegen
-     * Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.
+     * Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Im Eingangskorb kann ein unvollständiger KI-Vorschlag korrigiert werden; manuelle Beträge benötigen eine Begründung.
      * @endpoint post /api/v1/dokumente/{id}/steuer-markierungen
      * @param id 
      * @param steuerMarkierungAngaben 

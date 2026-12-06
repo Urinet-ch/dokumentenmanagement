@@ -19,7 +19,8 @@ import java.util.Map;
 /**
  * Prüft die Rohantwort des Modells gegen das strikte Antwortschema, wie es im {@code response_format} hinausgeht (Req
  * 7.3): alle Felder {@code required}, {@code additionalProperties: false}, Typen und Enums. LangChain4j selbst füllt
- * fehlende Felder mit {@code null}; eine solche Antwort ist hier ein Schemafehler und löst die eine Nachfrage aus.
+ * fehlende Felder mit {@code null}; eine solche Antwort ist ausser bei Steuerwerten ein Schemafehler und löst die
+ * eine Nachfrage aus. Ungültige einzelne Steuerwerte werden vor der Prüfung als fehlend behandelt.
  */
 public final class AntwortSchema {
 
