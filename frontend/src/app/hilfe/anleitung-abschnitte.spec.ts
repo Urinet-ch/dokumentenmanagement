@@ -185,7 +185,9 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).toContain('mit A33 und A32 über die Schnittstelle');
     expect(text).toContain('wird nicht im Archiv abgelegt');
     expect(text).toContain('Eine Export-Bedienfläche in der App folgt');
-    expect(text).toContain('KI-Steuervorschlägen im Eingangskorb und die Bedienung des KI-Nachlaufs folgen');
+    expect(text).toContain('«KI-Steuervorschläge erstellen»');
+    expect(text).toContain('ohne Auswahl wird keine bestätigt');
+    expect(text).toContain('Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden');
     expect(text).toContain('PDF-Steuermappe anfordern');
     expect(text).toContain('Steuerzugriff für Treuhänder folgen');
     const uebersicht = lesen('public/anleitung/steuer.md');
@@ -199,9 +201,14 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     }
     expect(uebersicht).toContain('24 Stunden');
     expect(uebersicht).toContain('Link in der Benachrichtigung');
+    expect(uebersicht).toContain('«Nachlauf fortsetzen»');
+    expect(uebersicht).toContain('«Markierung bestätigen»');
+    expect(uebersicht).toContain('«Markierung ablehnen»');
+    expect(uebersicht).toContain('Monatsbudget');
     expect(uebersicht).not.toContain('PDF-Mappe folgt');
     expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('Bis diese Funktionen verfügbar sind, können nur Inhaber');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wird das Steuerwerkzeug eingesetzt');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
   });
 
   it('zeigt die Markierung einer Wissensquelle nur Rollen mit diesem Recht', () => {

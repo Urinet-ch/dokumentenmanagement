@@ -26,12 +26,14 @@ export function einfuehrungSchritte(
     const eigene = !bestaetigen && darf('A1');
     schritte.push({
       titel: bestaetigen ? texte.titel.pruefen : eigene ? texte.titel.eigene : texte.titel.ansehen,
-      text: bestaetigen ? texte.pruefen : eigene ? texte.eigene : texte.ansehen,
+      text: bestaetigen
+        ? `${texte.pruefen}${steuerVerfuegbar && darf('A31') && darf('A32') ? ` ${texte.pruefenMitSteuer}` : ''}`
+        : eigene ? texte.eigene : texte.ansehen,
       anker: 'eingangskorb',
     });
   }
   if (darf('A2')) {
-    const finden = steuerVerfuegbar ? texte.findenMitSteuer : texte.finden;
+    const finden = steuerVerfuegbar && darf('A35') ? texte.findenMitSteuer : texte.finden;
     schritte.push({
       titel: texte.titel.finden,
       text: darf('A15') ? `${finden} ${texte.wissen}` : finden,

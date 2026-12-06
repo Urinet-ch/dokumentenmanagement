@@ -68,6 +68,17 @@ describe('Einführung nach Rechten', () => {
     expect(finden(true)).toContain('wird der Durchgang nicht gespeichert');
   });
 
+  it('erwähnt Steuervorschläge nur mit aktiver Funktion und Rechten zur Auswahl', () => {
+    const pruefen = (aktiv: boolean, fehlendesRecht?: Aktion) =>
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion) && aktion !== fehlendesRecht, 'Archiv', 'Inhaber', aktiv)
+        .find(({ titel }) => titel === 'Prüfen und bestätigen')?.text ?? '';
+
+    expect(pruefen(true)).toContain('Ohne Auswahl bestätigt das Dokument keinen Steuervorschlag');
+    expect(pruefen(false)).not.toContain('Steuervorschlag');
+    expect(pruefen(true, 'A31')).not.toContain('Steuervorschlag');
+    expect(pruefen(true, 'A32')).not.toContain('Steuervorschlag');
+  });
+
   it('nennt die Steuermappe in der Einführung nur Inhabern mit A34 bei aktiver Steuerfunktion', () => {
     const beschreibung = (aktiv: boolean, mappe: boolean) =>
       einfuehrungSchritte((aktion) => darf('inhaber', aktion) && (aktion !== 'A34' || mappe), 'Archiv', 'Inhaber', aktiv, true)

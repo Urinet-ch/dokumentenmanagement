@@ -6,4 +6,6 @@ Für eine Steuerfrage gibt es keine eigene Chat-Seite und keine zusätzlichen Ei
 
 Wird das Steuerwerkzeug eingesetzt, werden Frage, Antwort und Quellen nicht im Gesprächsverlauf gespeichert. Ein solcher Durchgang erscheint nicht in der Gesprächsliste und kann nicht als Analyse vorgeschlagen werden.
 
+Sie können die Steuerantwort mit Sternen und freiwillig mit Grund und Freitext bewerten. Der Hinweis lautet «Ihre Bewertung wird ohne Frage und Antwort gespeichert.» Die Bewertung enthält weder Frage, Antwort, Quellen noch Werkzeugparameter; sie erscheint im Bewertungsexport nur als Zähler. Schreiben Sie keine Steuer- oder Personendaten in den Freitext.
+
 Das Archiv bietet keine Steuerberatung. Es berechnet keine Steuer und übermittelt keine Steuererklärung. Lassen Sie steuerliche Entscheidungen fachlich prüfen.

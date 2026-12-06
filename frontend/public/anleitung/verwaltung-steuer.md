@@ -10,7 +10,11 @@ Der Code einer bestehenden Kategorie wird als Überschrift angezeigt und lässt 
 
 ## Einzelmarkierungen und KI-Vorschläge
 
-Eine Bedienfläche zum Erfassen, Ändern, Bestätigen und Ablehnen einzelner Steuermarkierungen ist noch nicht vorhanden und folgt. Auch die Anzeige von KI-Steuervorschlägen im Eingangskorb und die Bedienung des KI-Nachlaufs folgen. Das Bestätigen eines Dokuments bestätigt einen Steuervorschlag nicht automatisch.
+Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Mit A30 und A6 können sie prüfbedürftige Vorschläge ergänzen. Mit A31, A7 und A32 wählen sie gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument aus; ohne Auswahl wird keine bestätigt.
+
+In der Ansicht eines archivierten Dokuments starten Inhaber mit A30 und A6 bei aktiver Steuerfunktion «KI-Steuervorschläge erstellen». Der Nachlauf betrifft das geöffnete Dokument und verbraucht Monatsbudget. Bei ausgeschöpftem Budget lässt er sich, falls angeboten, später fortsetzen. Unvollständige Vorschläge lassen sich mit Begründung ergänzen. Mit A31 und A7 können vorgeschlagene Markierungen einzeln bestätigt oder abgelehnt werden. Näheres steht in der [Steuerübersicht](#steuer).
+
+Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden. Auch die KI bestätigt nie automatisch.
 
 ## Steuerübersicht und gemeinsame Änderung
 
