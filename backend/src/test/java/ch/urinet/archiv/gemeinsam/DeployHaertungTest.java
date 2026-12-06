@@ -111,7 +111,8 @@ class DeployHaertungTest {
         assertThat(services).containsKey("restore").doesNotContainKey("worker");
         assertThat(restore.get("restart")).isEqualTo("no");
         assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
-                .containsEntry("ARCHIV_STUFE", "P");
+                .containsEntry("ARCHIV_STUFE", "P")
+                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A");
         assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
         assertThat(netze).containsKey("ausgang");
         assertThat(karte(karte(netze.get("ausgang")).get("driver_opts")))
