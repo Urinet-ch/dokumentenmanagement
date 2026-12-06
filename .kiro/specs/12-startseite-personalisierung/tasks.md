@@ -1,9 +1,8 @@
 # Implementation Plan — 12 Startseite pro Benutzer gestalten
 
 ## Status und Arbeitsweise
-Diese Aufgaben sind ein Vorschlag vom 06.12.2026. Die Umsetzung beginnt erst, wenn Fabian die offenen Entscheide OE-1 bis
-OE-7 (design.md «Offene Entscheide für Fabian») in 39.1 festgehalten hat; steht ein Kriterium dann noch auf
-`[offen: …]`, wird es nicht geraten, die Aufgabe wartet. Der Start einer Aufgabe richtet sich nach ihren
+Aufgaben vom 06.12.2026. Fabian hat die Entscheide OE-1 bis OE-7 am selben Tag nach Empfehlung getroffen (39.1,
+design.md «Entscheide»); die Umsetzung kann beginnen. Der Start einer Aufgabe richtet sich nach ihren
 «Abhängig von»-Angaben, nicht nach der Wellengrenze.
 
 Pro Aufgabe ein eigener Branch `feature/12-<aufgabe>-<stichwort>` und PR nach `CLAUDE.md`. Jede Aufgabe liefert für ihre
@@ -15,7 +14,8 @@ unverändert; ein Fehlercode wird nicht neu eingeführt.
 Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Abnahme).
 
 ## Welle 39 — Entscheide und Backend
-- [ ] 39.1 Offene Entscheide OE-1 bis OE-7 festhalten [Fabian]
+- [x] 39.1 Offene Entscheide OE-1 bis OE-7 festhalten [Fabian]
+  - Erledigt 06.12.2026: alle nach Empfehlung (design.md «Entscheide»).
   - Entscheide in design.md «Offene Entscheide für Fabian» mit Datum vermerken; `[offen: OE-n]` in requirements.md
     durch den Entscheid ersetzen und abweichende Kriterien nachführen, ohne sie stillschweigend umzudeuten.
   - Weicht OE-1 auf B (nur Browser) ab: 39.3 bis 39.5 entfallen, 40.1 speichert wie `FarbschemaService`, und

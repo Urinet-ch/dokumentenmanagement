@@ -30,8 +30,8 @@ Einordnung: Wellen 39 bis 41, nach Fabians Entscheiden in Aufgabe 39.1. Die Spec
 und Hilfe, Spec 11 Steuer-Funktionsschalter). Schreibweise der Akzeptanzkriterien, Nachweis (Cucumber-Szenario mit Tag
 `@req-<x.y>`, Ausnahmen mit «Nachweis: manuell [Fabian]», «Nachweis: Dokument» bzw. «Nachweis: JUnit»), Problem Details
 und `[offen: …]`-Marker wie in Spec 01. Die Szenarien liegen unter `features/startseite/` mit dem Tag `@spec-12`;
-Browser-Szenarien über Cucumber.js und Playwright. Ein `[offen: OE-n]` verweist auf die Entscheide in `design.md`
-«Offene Entscheide für Fabian»; die Empfehlung steht jeweils im Kriterium und wird mit 39.1 bestätigt oder ersetzt.
+Browser-Szenarien über Cucumber.js und Playwright. Die Entscheide OE-1 bis OE-7 hat Fabian am 06.12.2026 nach Empfehlung getroffen (`design.md`, «Entscheide»); die
+Kriterien verweisen darauf mit «(Entscheid Fabian 06.12.2026, OE-n)».
 
 ## Glossar
 - **Startseite** – die Seite `/` für angemeldete Benutzer mit Mandant und Rolle: Seitenkopf mit Gruss, gegebenenfalls
@@ -69,8 +69,7 @@ ohne Einrichtung arbeiten kann.
    Beschriftung eines Elements, bleibt seine ID. Nachweis: Dokument.
 3. WENN ein Benutzer ohne Anpassung die Startseite öffnet, DANN SOLL die App das Standardlayout seiner Rolle zeigen: alle
    sichtbaren Elemente in ihren Gruppen in der Reihenfolge des Katalogs und die sichtbaren Standard-Favoriten seiner Rolle
-   im Abschnitt «Favoriten». [offen: OE-4 – Empfehlung: Standard-Favoriten je Rolle nach design.md, Tabelle
-   «Standard-Favoriten»]
+   im Abschnitt «Favoriten». (Entscheid Fabian 06.12.2026, OE-4)
 4. Die Standard-Favoriten je Rolle SOLLEN im Code stehen und nur Elemente nennen, die die Rolle nach der Rechtematrix sehen
    kann. Nachweis: JUnit (jede Rolle, jedes genannte Element ist für sie zulässig).
 5. WENN sich das Standardlayout mit einem Release ändert, DANN SOLL das nur Benutzer ohne Anpassung betreffen; gespeicherte
@@ -84,12 +83,11 @@ ohne Suchen erreiche.
 1. WENN der Benutzer im Bearbeitungsmodus ein sichtbares Element als Favorit markiert und speichert, DANN SOLL die App es
    im Abschnitt «Favoriten» über allen Gruppen zeigen, hervorgehoben mit Stern-Symbol und Text, nicht nur mit Farbe.
 2. Ein Favorit SOLL auf der Startseite nur einmal erscheinen: im Abschnitt «Favoriten» und nicht zusätzlich in seiner
-   Gruppe. [offen: OE-3 – Empfehlung: eigener Abschnitt ohne Doppelung]
+   Gruppe. (Entscheid Fabian 06.12.2026, OE-3)
 3. WENN der Benutzer einen Favoriten wieder abwählt und speichert, DANN SOLL das Element in seiner Gruppe an der Stelle
    des Katalogs erscheinen.
 4. Die App SOLL die Reihenfolge der Favoriten änderbar machen, mit den Knöpfen «Nach oben» und «Nach unten» je Favorit;
-   die Elemente in den Gruppen behalten die Reihenfolge des Katalogs. [offen: OE-2 – Empfehlung: Reihenfolge nur für
-   Favoriten]
+   die Elemente in den Gruppen behalten die Reihenfolge des Katalogs. (Entscheid Fabian 06.12.2026, OE-2)
 5. SOLANGE keine sichtbaren Favoriten bestehen, SOLL der Abschnitt «Favoriten» ausserhalb des Bearbeitungsmodus entfallen.
 6. Die besondere Darstellung des Eingangskorbs mit wartenden Dokumenten (Anzahl statt Beschreibung, Hervorhebung, Spec 01,
    8.6) SOLL auch für den Eingangskorb als Favorit gelten.
@@ -102,7 +100,7 @@ ohne Suchen erreiche.
 1. WENN der Benutzer im Bearbeitungsmodus ein Element ausblendet und speichert, DANN SOLL die App es nicht mehr in der
    Schnellansicht zeigen. Ein Favorit, der ausgeblendet wird, verliert seinen Favoritenstatus.
 2. Ausblenden SOLL nur die Startseite betreffen: Seitenleiste, Menü auf dem Handy, Zähler in der Seitenleiste, Suche,
-   direkte Adressen und Rechte bleiben unverändert. [offen: OE-6 – Empfehlung: nur Startseite]
+   direkte Adressen und Rechte bleiben unverändert. (Entscheid Fabian 06.12.2026, OE-6)
 3. Die App SOLL ausgeblendete Elemente im Bearbeitungsmodus in einem eigenen Abschnitt «Ausgeblendet» zeigen, damit der
    Benutzer sie wieder einblenden kann.
 4. WENN alle sichtbaren Elemente ausgeblendet sind, DANN SOLL die Startseite einen Leerzustand mit dem Hinweis zeigen, dass
@@ -163,7 +161,7 @@ einmal einrichten muss.
 
 #### Acceptance Criteria
 1. Das Archiv SOLL die Anpassung serverseitig je Benutzer (Keycloak-Kennung `sub`) im Schema seines Mandanten speichern, so
-   dass sie auf jedem Gerät und Browser gilt, auf dem er sich anmeldet. [offen: OE-1 – Empfehlung: serverseitig]
+   dass sie auf jedem Gerät und Browser gilt, auf dem er sich anmeldet. (Entscheid Fabian 06.12.2026, OE-1)
 2. Der Mandant SOLL ausschliesslich aus dem verifizierten Token stammen (`tech.md`, Regel 1); eine Anpassung SOLL in
    keinem anderen Mandanten lesbar oder wirksam sein. Nachweis: JUnit (Repository-Test mit zwei Mandanten) und Cucumber.
 3. Das Archiv SOLL beim Lesen die Version der Anpassung als starkes `ETag` liefern (`"0"` ohne Anpassung) und Speichern
@@ -184,7 +182,7 @@ damit mir nichts still entgeht.
    Gruppe erscheinen, nie ausgeblendet und nie ungefragt als Favorit.
 2. WENN das Einführungsdatum eines sichtbaren Elements nach der letzten Speicherung der Anpassung liegt und höchstens 60
    Tage zurückliegt, DANN SOLL die App das Element mit der Pille «Neu» kennzeichnen, bis der Benutzer seine Anpassung
-   wieder speichert. [offen: OE-7 – Empfehlung: Pille «Neu»]
+   wieder speichert. (Entscheid Fabian 06.12.2026, OE-7)
 3. WENN ein Release ein Element aus dem Katalog entfernt, DANN SOLL das Archiv gespeicherte Zustände dieses Elements beim
    Lesen übergehen und beim nächsten Speichern entfernen; seine Element-ID bleibt gesperrt (1.2). Nachweis: JUnit.
 

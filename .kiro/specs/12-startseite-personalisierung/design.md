@@ -1,10 +1,9 @@
 # Design Document — 12 Startseite pro Benutzer gestalten
 
 ## Status und Umfang
-Entwurf vom 06.12.2026 nach Fabians Auftrag vom selben Tag. Dieser PR ändert nur Dokumentation; er führt weder Tabelle,
-API, Oberfläche noch Rechte ein. Die offenen Entscheide OE-1 bis OE-7 (Abschnitt «Offene Entscheide für Fabian») hält
-Aufgabe 39.1 fest; die Umsetzung beginnt danach. Werte, die von einem Entscheid abhängen, stehen in den Requirements als
-`[offen: OE-n]` mit der Empfehlung, die dieses Design ausarbeitet.
+Spec vom 06.12.2026 nach Fabians Auftrag vom selben Tag. Dieser PR ändert nur Dokumentation; er führt weder Tabelle,
+API, Oberfläche noch Rechte ein. Die Entscheide OE-1 bis OE-7 (Abschnitt «Entscheide») hat Fabian am 06.12.2026 nach
+Empfehlung getroffen (Aufgabe 39.1 erledigt); die Umsetzung kann beginnen.
 
 Ziel: Jeder Benutzer gestaltet die Schnellansicht seiner Startseite selbst, indem er Elemente als Favorit nach oben holt
 oder ausblendet. Die Anpassung gilt geräteübergreifend, ändert nie Rechte und speichert nur Element-IDs.
@@ -289,9 +288,10 @@ Fehlercode und Anfrage-ID; Element-Listen erscheinen dort nicht.
 - **Speichern bei jedem Klick:** mehr Anfragen, Konflikte zwischen Geräten schwer erklärbar, keine Möglichkeit zum
   Abbrechen.
 
-## Offene Entscheide für Fabian
-Jeder Entscheid nennt Optionen und eine Empfehlung; die Requirements sind nach der Empfehlung geschrieben. 39.1 hält die
-Entscheide fest; weicht Fabian ab, führt 39.1 die betroffenen Kriterien nach.
+## Entscheide
+**Entscheid Fabian 06.12.2026:** alle sieben Punkte nach Empfehlung – OE-1 A (Server), OE-2 B (nur Favoriten
+sortierbar), OE-3 A (eigener Abschnitt), OE-4 B (Standard-Favoriten je Rolle), OE-5 A (kein Inhaber-Standard in dieser
+Spec), OE-6 A (nur Startseite), OE-7 A (Pille «Neu»). Optionen und Begründungen bleiben zur Nachvollziehbarkeit stehen.
 
 **OE-1 — Wo wird die Anpassung gespeichert?** (6.1)
 - A: Server, Tabelle im Mandantenschema je `sub`. Gilt auf iPhone und Computer gleich; braucht Changeset, Endpunkte und
