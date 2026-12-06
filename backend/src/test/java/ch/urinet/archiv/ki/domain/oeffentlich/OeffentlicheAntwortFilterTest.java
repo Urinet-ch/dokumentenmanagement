@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OeffentlicheAntwortFilterTest {
 
@@ -28,9 +27,13 @@ class OeffentlicheAntwortFilterTest {
     void ohneVertrauenswuerdigenOriginWerdenAuchEigeneLinksEntfernt() {
         String text = "Quelle https://archiv.example.invalid/dokument/123";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).doesNotContain("https:");
-        assertThatThrownBy(() -> OeffentlicheAntwortFilter.filtern(text,
-                Optional.of("https://evil.invalid@archiv.example.invalid"), PROMPT))
-                .isInstanceOf(IllegalArgumentException.class);
+        for (String ungueltig : List.of("https://evil.invalid@archiv.example.invalid",
+                ORIGIN.replace("https:", "http:"), ORIGIN + "/pfad", "kein origin")) {
+            assertThat(OeffentlicheAntwortFilter.gueltigerOrigin(ungueltig)).isFalse();
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of(ungueltig), PROMPT))
+                    .doesNotContain("https:");
+        }
+        assertThat(OeffentlicheAntwortFilter.gueltigerOrigin(ORIGIN)).isTrue();
     }
 
     @Test

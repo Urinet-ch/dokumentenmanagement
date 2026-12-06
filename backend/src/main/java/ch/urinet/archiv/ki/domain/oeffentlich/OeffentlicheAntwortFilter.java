@@ -36,7 +36,7 @@ public final class OeffentlicheAntwortFilter {
                 .anyMatch(beschreibung -> promptAuszug(text, beschreibung))) {
             return STANDARDANTWORT;
         }
-        Optional<URI> origin = websiteOrigin.map(OeffentlicheAntwortFilter::origin);
+        Optional<URI> origin = websiteOrigin.flatMap(OeffentlicheAntwortFilter::origin);
         Matcher treffer = LINK.matcher(text);
         StringBuilder ergebnis = new StringBuilder();
         while (treffer.find()) {
@@ -63,17 +63,22 @@ public final class OeffentlicheAntwortFilter {
                 .replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    private static URI origin(String wert) {
+    public static boolean gueltigerOrigin(String wert) {
+        return origin(wert).isPresent();
+    }
+
+    private static Optional<URI> origin(String wert) {
         try {
             URI uri = new URI(wert);
             if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
                     || uri.getQuery() != null || uri.getFragment() != null
+                    || uri.getPort() > 65535 || uri.getRawAuthority().endsWith(":")
                     || uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath())) {
-                throw new IllegalArgumentException("Ungültiger Webseiten-Chat-Origin");
+                return Optional.empty();
             }
-            return uri;
+            return Optional.of(uri);
         } catch (URISyntaxException e) {
-            throw new IllegalArgumentException("Ungültiger Webseiten-Chat-Origin", e);
+            return Optional.empty();
         }
     }
 

@@ -421,7 +421,12 @@ public class OeffentlicheFragen {
         String prompt = anfrage.wissen() == null
                 ? OeffentlicherSystemPrompt.system(anfrage.mandantenname(), uhr.instant())
                 : OeffentlicherWissenSystemPrompt.system();
-        return OeffentlicheAntwortFilter.filtern(text, konfiguration.getOptionalValue(key, String.class), prompt);
+        Optional<String> origin = konfiguration.getOptionalValue(key, String.class);
+        if (origin.isPresent() && !OeffentlicheAntwortFilter.gueltigerOrigin(origin.orElseThrow())) {
+            LOG.warn("Ungültiger Webseiten-Chat-Origin wird wie ein fehlender Origin behandelt");
+            origin = Optional.empty();
+        }
+        return OeffentlicheAntwortFilter.filtern(text, origin, prompt);
     }
 
     /**
