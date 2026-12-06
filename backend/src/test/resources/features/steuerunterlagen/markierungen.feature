@@ -60,7 +60,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Dann sehen beide Inhaber nur ihren eigenen Nachlaufstatus
 
   @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5
-  @req-1.4 @req-2.4 @req-9.1 @req-9.2 @req-5.1 @req-5.5
+  @req-1.4 @req-2.4 @req-9.1 @req-9.2 @req-9.3 @req-5.1 @req-5.5
   Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
@@ -72,6 +72,16 @@ Funktionalität: Manuelle Steuermarkierungen
     Und eine aktive Jahresfreigabe erlaubt dem Treuhänder die Übersicht und Exporte
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
     Und eine Mehrfachänderung protokolliert jede Markierung einzeln
+
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-5.1 @req-8.4 @req-9.3
+  Szenario: Mehrere Markierungen derselben Datei bleiben nach Kategorie und Steuerjahr getrennt
+    Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
+    Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
+    Und dieselbe Datei hat im Folgejahr eine bestätigte Markierung einer anderen Kategorie und einen unbestätigten Betrag
+    Wenn ich die Steuerübersicht für das Geschäftsjahr lese
+    Dann enthält sie nur die beiden bestätigten Werte und ihre SQL-Summen
+    Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
+    Und das Folgejahr enthält nur die bestätigte andere Kategorie, auch im Export
 
   @steuer-uebersicht @req-8.5
   Szenario: Inhaber darf die verfügbaren Steueraktionen ausführen

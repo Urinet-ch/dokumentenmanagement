@@ -19,6 +19,7 @@ import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.DublettenPruefungHandler;
 import ch.urinet.archiv.dokument.application.DublettenPruefung;
+import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
@@ -121,6 +122,8 @@ public class KiVorschlagSchritte {
     private UUID nachlaufNichtAusgewaehlt;
     private Long nachlaufAuftrag;
     private Long nachlaufBudgetZeile;
+    private long nachlaufProtokollStand;
+    private long nachlaufStartProtokollId;
 
     /** Ohne Korrekturbeispiele früherer Szenarien: Sie kämen sonst in den Prompt (Aufgabe 3.3). */
     @Angenommen("das Sprachmodell ist bereit")
@@ -315,15 +318,38 @@ public class KiVorschlagSchritte {
     }
 
     @Wenn("der Inhaber eines der Bestandsdokumente für den Nachlauf auswählt")
-    public void nachlaufStarten() {
+    public void nachlaufStarten() throws Exception {
         Map<String, Object> auswahl = Map.of("dokumente", List.of(nachlaufAuswahl));
         for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
             given().auth().oauth2(Testanmeldung.token(benutzer)).contentType(ContentType.JSON)
                     .body(auswahl).post("/api/v1/steuer-nachlaeufe").then().statusCode(403);
         }
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement(
+                     "select coalesce(max(id), 0) from m_urinet.zugriff_protokoll");
+             var zeilen = abfrage.executeQuery()) {
+            assertThat(zeilen.next()).isTrue();
+            nachlaufProtokollStand = zeilen.getLong(1);
+        }
         nachlaufAuftrag = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .contentType(ContentType.JSON).body(auswahl).post("/api/v1/steuer-nachlaeufe")
                 .then().statusCode(202).extract().jsonPath().getLong("auftraege[0]");
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement("""
+                     select id, dokument_id, details
+                     from m_urinet.zugriff_protokoll
+                     where id > ? and aktion = 'STEUER_NACHLAUF_STARTEN'
+                     order by id
+                     """)) {
+            abfrage.setLong(1, nachlaufProtokollStand);
+            try (var zeilen = abfrage.executeQuery()) {
+                assertThat(zeilen.next()).isTrue();
+                nachlaufStartProtokollId = zeilen.getLong("id");
+                assertThat(zeilen.getObject("dokument_id")).isNull();
+                assertThat(zeilen.getString("details")).isNull();
+                assertThat(zeilen.next()).isFalse();
+            }
+        }
     }
 
     @Dann("ist nur die Auswahl durch das Modell verarbeitet und der Verbrauch erfasst")
@@ -393,6 +419,50 @@ public class KiVorschlagSchritte {
                 .body(Map.of("dokumente", List.of(nachlaufNichtAusgewaehlt)))
                 .post("/api/v1/steuer-nachlaeufe").then().statusCode(429);
         assertThat(anfragen()).hasSize(1);
+    }
+
+    @Dann("der Inhaber setzt einen wegen Budget erschöpften Steuer-Nachlauf fort")
+    public void nachlaufFortsetzen() throws Exception {
+        try (var verbindung = datenbank.get().getConnection();
+             var update = verbindung.prepareStatement(
+                     "update public.auftrag set status = 'FEHLER', fehler = ? where id = ?")) {
+            update.setString(1, AuftragFehler.neu("budget_erschoepft").text());
+            update.setLong(2, nachlaufAuftrag);
+            assertThat(update.executeUpdate()).isEqualTo(1);
+        }
+        try (var verbindung = datenbank.get().getConnection();
+             var loeschen = verbindung.prepareStatement(
+                     "delete from m_urinet.ki_verbrauch where id = ?")) {
+            loeschen.setLong(1, nachlaufBudgetZeile);
+            assertThat(loeschen.executeUpdate()).isEqualTo(1);
+            nachlaufBudgetZeile = null;
+        }
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .post("/api/v1/steuer-nachlaeufe/" + nachlaufAuftrag + "/fortsetzen")
+                .then().statusCode(202);
+    }
+
+    @Dann("sind Start und Fortsetzen ohne Dokument-ID und Inhalte protokolliert")
+    public void nachlaufAktionenProtokolliert() throws Exception {
+        try (var verbindung = datenbank.get().getConnection();
+             var abfrage = verbindung.prepareStatement("""
+                     select aktion, dokument_id, details
+                     from m_urinet.zugriff_protokoll
+                     where id = ? or (id > ? and aktion = 'STEUER_NACHLAUF_FORTSETZEN')
+                     order by id
+                     """)) {
+            abfrage.setLong(1, nachlaufStartProtokollId);
+            abfrage.setLong(2, nachlaufStartProtokollId);
+            try (var zeilen = abfrage.executeQuery()) {
+                List<String> aktionen = new ArrayList<>();
+                while (zeilen.next()) {
+                    aktionen.add(zeilen.getString("aktion"));
+                    assertThat(zeilen.getObject("dokument_id")).isNull();
+                    assertThat(zeilen.getString("details")).isNull();
+                }
+                assertThat(aktionen).containsExactly("STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN");
+            }
+        }
     }
 
     @After("@steuer-nachlauf-durchlauf")

@@ -69,6 +69,8 @@ class SteuerTabellenTest {
         }
         assertThat(blatt).contains("<v>1234567890.12</v>", "<c r=\"E2\" t=\"inlineStr\" s=\"1\">")
                 .doesNotContain("<f>");
+        assertThat(stile).contains(
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
         assertThat(textZellen(blatt)).contains("=1+1", "+1", "-1", "@x", "\tformel", "\rformel", "=Begründung")
                 .doesNotContain("'=1+1", "'+1", "'-1", "'@x", "'\tformel", "'\rformel");
         assertThat(stile).contains("quotePrefix=\"1\"");

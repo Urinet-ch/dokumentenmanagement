@@ -41,6 +41,7 @@ import java.util.function.Consumer;
 public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgentPort {
 
     private static final Logger LOG = Logger.getLogger(LangChain4jOeffentlicherChatAgent.class);
+    private static final int MAX_WERKZEUGAUFRUFE = 5;
 
     private final OeffentlicherAgent agent;
     private final ChatModell modell;
@@ -94,6 +95,7 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
         }
         UUID id = UUID.randomUUID();
         AgentLauf lauf = new AgentLauf(id, anfrage.mandant(), anfrage.verlauf(), ausgabe, abbruch, fenster);
+        lauf.oeffentlicheAbrechnungAktivieren();
         MandantCode wissensMandant = anfrage.mandant();
         if (freischaltung.freigeschaltet(wissensMandant)) {
             // Spec 04, Req 22.9: fällt Wissen während des Durchgangs weg, endet er vor dem nächsten Werkzeug
@@ -101,19 +103,29 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
         }
         laeufe.festhalten(lauf);
         register.festhalten(id, new OeffentlicherKontext(anfrage.mandant(), anfrage.zugriff(), anfrage.wissen()));
+        boolean unterbrochen = false;
         try {
             starten(lauf, anfrage);
             // Obergrenze: jede Runde und die Schlussantwort je höchstens eine Zeitgrenze, dazu Reserve für Werkzeuge
             lauf.warten(zeitgrenze.multipliedBy(runden + 1L).plusSeconds(30));
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            unterbrochen = true;
             lauf.ausfall(e.getClass().getSimpleName());
         } catch (RuntimeException e) {
             lauf.ausfall(KiFehler.grund(e));
         } finally {
             lauf.beenden();
+            synchronized (lauf) {
+                if (lauf.ausstehendeEingabe() > 0) {
+                    abrechnen(lauf, anfrage, lauf.ausstehendeEingabe(), modell.maxTokens());
+                    lauf.modellAbgerechnet();
+                }
+            }
             register.entfernen(id);
             laeufe.entfernen(id);
+            if (unterbrochen) {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
@@ -132,6 +144,10 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
                 .onIntermediateResponse(antwort -> {
                     lauf.rundeBeginnt();
                     modellaufruf(lauf, anfrage, antwort, false);
+                    if (!lauf.werkzeugAnfragenZulassen(antwort.aiMessage().toolExecutionRequests().size(),
+                            MAX_WERKZEUGAUFRUFE)) {
+                        lauf.ausfall(WERKZEUGGRENZE);
+                    }
                 })
                 .onCompleteResponse(antwort -> {
                     modellaufruf(lauf, anfrage, antwort, true);
@@ -144,21 +160,33 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
 
     /**
      * Tokens eines Modellaufrufs zählen, als Zeile {@code ki_verbrauch} und im Monatsbudget festhalten (nie Inhalte).
-     * Die Schlussantwort trägt die Summe aller Runden; ihr eigener Anteil ist die Summe minus die Tokens der Runden davor
-     * (wie im internen Chat, {@link LangChain4jChatAgent#modellaufruf}).
+     * Die Schlussantwort trägt die Summe aller Runden; abgezogen werden nur die zuvor gemeldeten Tokens, nicht die
+     * Schätzungen für Runden ohne Verbrauchsangaben.
      */
     void modellaufruf(AgentLauf lauf, OeffentlicheAnfrage anfrage, ChatResponse antwort, boolean schluss) {
-        if (lauf.beendet()) {
-            return;
+        synchronized (lauf) {
+            if (lauf.beendet()) {
+                return;
+            }
+            TokenUsage nutzung = antwort == null ? null : antwort.tokenUsage();
+            long ein = nutzung == null || nutzung.inputTokenCount() == null
+                    ? lauf.ausstehendeEingabe() : nutzung.inputTokenCount();
+            long aus = nutzung == null || nutzung.outputTokenCount() == null
+                    ? modell.maxTokens() : nutzung.outputTokenCount();
+            if (schluss && nutzung != null) {
+                long[] davor = lauf.gemeldeteTokens();
+                if (nutzung.inputTokenCount() != null) ein = ein >= davor[0] ? ein - davor[0] : ein;
+                if (nutzung.outputTokenCount() != null) aus = aus >= davor[1] ? aus - davor[1] : aus;
+            } else if (!schluss && nutzung != null) {
+                lauf.gemeldeteTokens(nutzung.inputTokenCount() == null ? 0 : nutzung.inputTokenCount(),
+                        nutzung.outputTokenCount() == null ? 0 : nutzung.outputTokenCount());
+            }
+            abrechnen(lauf, anfrage, ein, aus);
+            lauf.modellAbgerechnet();
         }
-        TokenUsage nutzung = antwort == null ? null : antwort.tokenUsage();
-        long ein = nutzung == null || nutzung.inputTokenCount() == null ? 0 : nutzung.inputTokenCount();
-        long aus = nutzung == null || nutzung.outputTokenCount() == null ? 0 : nutzung.outputTokenCount();
-        if (schluss) {
-            long[] davor = lauf.tokens();
-            ein = ein >= davor[0] ? ein - davor[0] : ein;
-            aus = aus >= davor[1] ? aus - davor[1] : aus;
-        }
+    }
+
+    private void abrechnen(AgentLauf lauf, OeffentlicheAnfrage anfrage, long ein, long aus) {
         lauf.tokens(ein, aus);
         long eigeneEin = ein;
         long eigeneAus = aus;
