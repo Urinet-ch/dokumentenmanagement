@@ -438,6 +438,28 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
   # ---- Grenzen und Budget (Req 6.4)
 
   @req-6.4
+  Szenario: Ein Modellfehler vor der ersten Antwort belastet das Monatsbudget
+    Angenommen das Monatsbudget des Chatbots für «urinet» beträgt 100 Tokens und ist zu 0 Tokens verbraucht
+    Und das simulierte Sprachmodell antwortet mit HTTP 503
+    Wenn die Webseite mit dem Schlüssel «oeffentlich» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Eine Frage.»
+    Dann meldet der Stream des Chatbots «fehler» «Der Chat ist im Moment nicht verfügbar. Die Suche funktioniert weiterhin.» und weder «quellen» noch «fertig»
+    Und ist der Verbrauch im Monatsbudget von «urinet» mindestens 100 Tokens
+    Wenn die Webseite mit dem Schlüssel «oeffentlich» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Noch eine Frage.»
+    Dann liefert der Chatbot Status 429 und Fehlercode «BUDGET»
+    Und hat das simulierte Sprachmodell 1 Anfragen erhalten
+
+  @req-6.4
+  Szenario: Eine Zeitüberschreitung des Modells belastet das Monatsbudget
+    Angenommen das Monatsbudget des Chatbots für «urinet» beträgt 100 Tokens und ist zu 0 Tokens verbraucht
+    Und das simulierte Sprachmodell antwortet erst nach 9 Sekunden
+    Wenn die Webseite mit dem Schlüssel «oeffentlich» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Eine Frage.»
+    Dann meldet der Stream des Chatbots «fehler» «Der Chat ist im Moment nicht verfügbar. Die Suche funktioniert weiterhin.» und weder «quellen» noch «fertig»
+    Und ist der Verbrauch im Monatsbudget von «urinet» mindestens 100 Tokens
+    Wenn die Webseite mit dem Schlüssel «oeffentlich» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Noch eine Frage.»
+    Dann liefert der Chatbot Status 429 und Fehlercode «BUDGET»
+    Und hat das simulierte Sprachmodell 1 Anfragen erhalten
+
+  @req-6.4
   Szenario: Höchstens 20 Fragen je Client und Stunde, je Client gezählt, mit Retry-After
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art  | inhalt | argumente | tokens |
@@ -492,9 +514,10 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
   @req-6.4
   Szenario: Fällt das Modell aus, wird die Reservierung freigegeben, und die nächste Frage läuft wieder an
     Angenommen das simulierte Sprachmodell antwortet mit HTTP 500
-    Und das Monatsbudget des Chatbots für «urinet» beträgt 1000 Tokens und ist zu 0 Tokens verbraucht
+    Und das Monatsbudget des Chatbots für «urinet» beträgt 1000000 Tokens und ist zu 0 Tokens verbraucht
     Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Hallo?»
     Dann meldet der Stream des Chatbots «fehler» «Der Chat ist im Moment nicht verfügbar. Die Suche funktioniert weiterhin.» und weder «quellen» noch «fertig»
+    Und ist der Verbrauch im Monatsbudget von «urinet» mindestens 100 Tokens
     Und ist die Frage-Reservierung des Chatbots für «urinet» frei
     Wenn die Webseite mit dem Schlüssel «vorstand» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Nochmals?»
     Dann meldet der Stream des Chatbots «fehler» «Der Chat ist im Moment nicht verfügbar. Die Suche funktioniert weiterhin.» und weder «quellen» noch «fertig»

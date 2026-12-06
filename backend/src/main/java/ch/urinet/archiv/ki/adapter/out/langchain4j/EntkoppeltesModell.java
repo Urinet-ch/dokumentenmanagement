@@ -100,6 +100,10 @@ final class EntkoppeltesModell implements StreamingChatModel {
             handler.onError(new AgentWerkzeug.Abgebrochen());
             return;
         }
+        if (lauf != null && !lauf.modellGestartet(anfrage)) {
+            handler.onError(new AgentWerkzeug.Abgebrochen());
+            return;
+        }
         ziel.doChat(anfrage, new Weitergabe(handler, neuerThread(), lauf));
     }
 

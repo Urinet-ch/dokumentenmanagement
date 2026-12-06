@@ -258,6 +258,12 @@ public class OeffentlicherChatSchritte {
         KiWireMock.chatFolge(wissenAntworten());
     }
 
+    @Angenommen("das simulierte Sprachmodell liest die öffentliche Wissensseite und antwortet «{}»")
+    public void wissenModellMitAntwort(String antwort) {
+        KiWireMock.zuruecksetzen();
+        KiWireMock.chatFolge(wissenAntworten(antwort));
+    }
+
     @Angenommen("das simulierte Sprachmodell beantwortet die Fortsetzung")
     public void wissenFortsetzungModell() {
         KiWireMock.zuruecksetzen();
@@ -280,13 +286,17 @@ public class OeffentlicherChatSchritte {
     }
 
     private List<KiWireMock.ChatAntwort> wissenAntworten() {
+        return wissenAntworten("Belegte synthetische Antwort.");
+    }
+
+    private List<KiWireMock.ChatAntwort> wissenAntworten(String antwort) {
         return List.of(
                 KiWireMock.ChatAntwort.werkzeuge(100, 10,
                         new KiWireMock.ChatAufruf("wissen_index_oeffentlich", "{\"frage\":\"Synthetische\"}")),
                 KiWireMock.ChatAntwort.werkzeuge(120, 10,
                         new KiWireMock.ChatAufruf("wissen_seite_zeigen_oeffentlich",
                                 "{\"pfad\":" + quote(wissenPfad) + "}")),
-                KiWireMock.ChatAntwort.text("Belegte synthetische Antwort.", 130, 20));
+                KiWireMock.ChatAntwort.text(antwort, 130, 20));
     }
 
     @Angenommen("das Wissensbudget von «urinet» ist durch synthetischen Verbrauch erschöpft")
@@ -1028,6 +1038,15 @@ public class OeffentlicherChatSchritte {
         assertThat(quellenKnoten()).isEmpty();
     }
 
+    @Dann("enthält der Wissenschat die belegte öffentliche Wissensseite")
+    public void wissenschatQuelle() {
+        assertThat(quellenKnoten()).singleElement().satisfies(q -> {
+            assertThat(q.path("pfad").asText()).isEqualTo(wissenPfad);
+            assertThat(q.path("belege").get(0).path("dokumentId").asText())
+                    .isEqualTo(dokumente.get("A").id().toString());
+        });
+    }
+
     @Dann("hat jede Quelle des Chatbots genau die Felder «{}»")
     public void quellenFelder(String felder) {
         List<String> erwartet = Arrays.stream(felder.split(",")).map(String::strip).sorted().toList();
@@ -1158,6 +1177,12 @@ public class OeffentlicherChatSchritte {
         budgetMandanten.add(mandant);
         assertThat(zahl("select coalesce(sum(tokens_verbraucht), 0) from public.mandant_budget where mandant = ?",
                 mandant)).isEqualTo(tokens);
+    }
+
+    @Dann("ist der Verbrauch im Monatsbudget von «{word}» mindestens {long} Tokens")
+    public void verbrauchMindestens(String mandant, long tokens) throws SQLException {
+        assertThat(zahl("select coalesce(sum(tokens_verbraucht), 0) from public.mandant_budget where mandant = ?",
+                mandant)).isGreaterThanOrEqualTo(tokens);
     }
 
     @Dann("ist die Frage-Reservierung des Chatbots für «{word}» frei")
