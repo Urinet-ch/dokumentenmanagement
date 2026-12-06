@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport;
 import ch.urinet.archiv.sicherung.application.SicherungExportFehler;
 import ch.urinet.archiv.sicherung.application.SicherungExportVerwaltung;
+import ch.urinet.archiv.sicherung.application.OriginalSperren;
 import ch.urinet.archiv.sicherung.application.Wiederherstellung;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsReferenz;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
@@ -220,6 +221,11 @@ public class SicherungKommando {
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        return ausfuehren(argumente, aus, fehler, Optional.empty());
+    }
+
+    int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                   Optional<OriginalSperren> originalSperren) {
         Optional<Aufruf> gelesen = lesen(argumente);
         if (gelesen.isEmpty()) {
             fehler.println(AUFRUF);
@@ -241,7 +247,7 @@ public class SicherungKommando {
                 });
                 case ZUWACHS -> zuwachs(aufruf, aus);
                 case WIEDERHERSTELLEN -> {
-                    return wiederherstellen(aufruf, aus, fehler);
+                    return wiederherstellen(aufruf, aus, fehler, originalSperren);
                 }
                 case FESTHALTEN -> {
                     verwaltung.festhalten(aufruf.art().orElseThrow(), aufruf.mandant(), aufruf.sha256());
@@ -288,7 +294,8 @@ public class SicherungKommando {
         }
     }
 
-    private int wiederherstellen(Aufruf aufruf, PrintStream aus, PrintStream fehler) {
+    private int wiederherstellen(Aufruf aufruf, PrintStream aus, PrintStream fehler,
+                                 Optional<OriginalSperren> originalSperren) {
         Ergebnis ergebnis;
         if (ablageStub) {
             ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
@@ -302,7 +309,7 @@ public class SicherungKommando {
                     ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
                     fehler.println("Wiederherstellungsziel ist nicht angebunden.");
                 } else {
-                    ergebnis = new Wiederherstellung(ziel.get(), uhr, wiederherstellungsReferenz).wiederherstellen(
+                    ergebnis = new Wiederherstellung(ziel.get(), uhr, wiederherstellungsReferenz, originalSperren).wiederherstellen(
                             aufruf.mandant().orElseThrow(), zeilen, aufruf.stroeme(), aufruf.kappen());
                     if (ergebnis.exitCode() != 0) {
                         fehler.println(schlechteWiederherstellung(ergebnis.exitCode()));
