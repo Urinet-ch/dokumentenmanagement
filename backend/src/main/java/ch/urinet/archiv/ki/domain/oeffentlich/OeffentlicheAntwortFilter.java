@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -27,15 +28,18 @@ public final class OeffentlicheAntwortFilter {
     private static final Pattern WERKZEUGNAME = Pattern.compile(
             "(?iu)(?:name\\s*[\"']?\\s*[:=]\\s*[\"']?|@tool\\s*\\([^)]*)"
                     + "(?:dokumente_suchen|dokument_zeigen|wissen_index_oeffentlich|wissen_seite_zeigen_oeffentlich)\\b");
+    private static final Set<String> DATEIENDUNGEN_UND_FUNDSTELLEN = Set.of(
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp",
+            "txt", "csv", "rtf", "zip", "jpg", "jpeg", "png", "gif", "webp", "svg",
+            "mp3", "mp4", "nr", "abschnitt");
     private static final Pattern LINK = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}@-])(?:" + EMAIL
                     + "|(?:https?|ftp|mailto|data|javascript|file|vbscript):[^\\s<>\"'«»]++"
                     + "|[a-z][a-z0-9+.-]{0,62}+://[^\\s<>\"'«»]++"
                     + "|//[^\\s<>\"'«»]+"
                     + "|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?"
-                    + "|(?:www\\.(?:[\\p{L}\\p{N}-]+\\.)+[\\p{L}]{2,}"
-                    + "|(?:[\\p{L}\\p{N}_-]+\\.)+(?:ch|li|de|at|com|org|net|edu|gov|info|biz|eu|invalid|example))"
-                    + "(?![\\p{L}\\p{N}-])"
+                    + "|(?:[\\p{L}\\p{N}_-]{1,63}+\\.(?=[\\p{L}\\p{N}_-]))++[\\p{L}]{2,63}+"
+                    + "(?![\\p{L}\\p{N}_-])"
                     + "(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?)");
 
     private OeffentlicheAntwortFilter() {
@@ -121,7 +125,12 @@ public final class OeffentlicheAntwortFilter {
 
     private static boolean zulaessig(String link, Optional<URI> origin, List<String> kontakte) {
         String adresse = link.regionMatches(true, 0, "mailto:", 0, 7) ? link.substring(7) : link;
-        return EMAIL_MUSTER.matcher(adresse).matches() && kontakte.contains(adresse) || erlaubt(link, origin);
+        int punkt = link.lastIndexOf('.');
+        boolean dateiOderFundstelle = punkt >= 0 && link.indexOf('/') < 0 && link.indexOf(':') < 0
+                && link.indexOf('@') < 0
+                && DATEIENDUNGEN_UND_FUNDSTELLEN.contains(link.substring(punkt + 1).toLowerCase(Locale.ROOT));
+        return dateiOderFundstelle || EMAIL_MUSTER.matcher(adresse).matches() && kontakte.contains(adresse)
+                || erlaubt(link, origin);
     }
 
     private static boolean promptAuszug(String text, String prompt) {

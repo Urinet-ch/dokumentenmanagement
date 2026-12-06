@@ -96,6 +96,24 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void fremdeDomainsMitBeliebigenEndungenWerdenEntfernt() {
+        for (String endung : List.of("io", "ly", "me", "swiss", "app", "xyz", "co", "online", "shop", "site",
+                "a".repeat(63))) {
+            assertThat(OeffentlicheAntwortFilter.filtern("Quelle probe." + endung + "/weg.",
+                    Optional.empty(), PROMPT)).isEqualTo("Quelle ");
+        }
+        assertThat(OeffentlicheAntwortFilter.filtern("Bericht.docx und Grafik.png.", Optional.empty(), PROMPT))
+                .isEqualTo("Bericht.docx und Grafik.png.");
+        assertThat(OeffentlicheAntwortFilter.filtern("probe.pdf/weg", Optional.empty(), PROMPT)).isEmpty();
+    }
+
+    @Test
+    void domainErkennungVerarbeitetLangeWiederholungen() {
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
+                OeffentlicheAntwortFilter.filtern("aa.io ".repeat(3334), Optional.empty(), PROMPT));
+    }
+
+    @Test
     void normalisierungVeraendertDieAusgabeNicht() {
         String text = "Grenzwert 5·10⁻³ mg/m³ bei 20 ℃, Fläche 2 m². Bulletin № 4, Seite ²⁄₃.";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
