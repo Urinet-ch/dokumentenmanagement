@@ -125,6 +125,15 @@ components:
       - A35
       - A36
       - A37
+    Anfrage:
+      type: object
+      properties:
+        dokumente:
+          type: array
+          items:
+            type: string
+            format: uuid
+            pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
     Ansicht:
       type: object
       properties:
@@ -165,6 +174,14 @@ components:
         bericht:
           $ref: "#/components/schemas/VollstaendigkeitBerichtDaten"
     Antwort1:
+      type: object
+      properties:
+        auftraege:
+          type: array
+          items:
+            type: integer
+            format: int64
+    Antwort2:
       type: object
       properties:
         entwurfId:
@@ -661,6 +678,15 @@ components:
           type: boolean
           description: Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req
             9.8)
+        steuerMarkierungen:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/SteuerAuswahl"
+          description: Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version;
+            nur mit A31 und A7
+          maxItems: 100
     Beziehung:
       type: object
       properties:
@@ -2048,6 +2074,22 @@ components:
           maximum: 2999
           minimum: 1900
           description: "Geschäftsjahr, bezeichnet nach dem Kalenderjahr seines Endes"
+    FortschrittAntwort:
+      type: object
+      properties:
+        auftragId:
+          type: integer
+          format: int64
+        status:
+          type: string
+        abgeschlossen:
+          type: integer
+          format: int32
+        gesamt:
+          type: integer
+          format: int32
+        fortsetzbar:
+          type: boolean
     Fundstelle:
       description: "Bester Abschnitt des Dokuments aus dem Vektor-Teil der Hybridsuche\
         \ (Spec 02, Req 2.2; Spec 03, Req 5.7)"
@@ -3144,6 +3186,25 @@ components:
           type: string
         herkunft:
           $ref: "#/components/schemas/ImportHerkunft"
+    Korrektur:
+      type: object
+      properties:
+        steuerjahr:
+          type: integer
+          format: int32
+        kategorieCode:
+          type: string
+        betrag:
+          type: number
+        waehrung:
+          type: string
+        begruendung:
+          type: string
+    KorrekturAntwort:
+      type: object
+      properties:
+        markierungId:
+          $ref: "#/components/schemas/UUID"
     LetzteAktion:
       type: object
       properties:
@@ -3287,6 +3348,8 @@ components:
       - WISSEN_ABGESCHALTET
       - STAPEL_EMPFANGEN
       - STAPEL_DUBLETTE
+      - STEUER_NACHLAUF_STARTEN
+      - STEUER_NACHLAUF_FORTSETZEN
       - STEUER_MARKIERUNG_ANLEGEN
       - STEUER_MARKIERUNG_AENDERN
       - STEUER_MARKIERUNG_BESTAETIGEN
@@ -3910,6 +3973,18 @@ components:
         anzahl:
           type: integer
           format: int64
+    SteuerAuswahl:
+      type: object
+      required:
+      - id
+      - version
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        version:
+          type: integer
+          format: int32
+          minimum: 1
     SteuerMarkierung:
       type: object
       properties:
@@ -4029,6 +4104,25 @@ components:
         etag:
           type: string
           description: Starkes ETag des aktuellen Stands
+    SteuerVorschlag:
+      type: object
+      properties:
+        steuerjahr:
+          type: string
+        kategorieCode:
+          type: string
+        betrag:
+          type: number
+        sicherheitSteuerjahr:
+          type: number
+        sicherheitKategorie:
+          type: number
+        sicherheitBetrag:
+          type: number
+        bittePruefen:
+          type: boolean
+        waehrung:
+          type: string
     Suchergebnis:
       type: object
       required:
@@ -4243,6 +4337,16 @@ components:
       type: string
       format: uuid
       pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+    UnvollstaendigesErgebnis:
+      type: object
+      properties:
+        auftragId:
+          type: integer
+          format: int64
+        vorschlaege:
+          type: array
+          items:
+            $ref: "#/components/schemas/VorschlagStand"
     UploadErgebnis:
       description: "Ergebnis einer Datei (Req 3.2, 3.4, 3.8)"
       type: object
@@ -4435,6 +4539,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Kategorie1"
+    VorschlagStand:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int32
+        vorschlag:
+          $ref: "#/components/schemas/SteuerVorschlag"
+        markierungId:
+          $ref: "#/components/schemas/UUID"
     Warnung:
       type: object
       description: "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)"
@@ -5925,6 +6039,51 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/chat/laeufe/{laufId}/bewertung:
+    put:
+      summary: Nicht persistierte Steuerantwort bewerten
+      description: "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT\
+        \ und der Mandantenzuordnung aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter\
+        \ werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang."
+      tags:
+      - Chat
+      parameters:
+      - name: laufId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Bewertung ohne Steuerinhalte
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatBewertungEingabe"
+        required: true
+      responses:
+        "204":
+          description: Bewertung gespeichert
+        "400":
+          description: Bewertung ungültig
+        "404":
+          description: Steuerlauf nicht gefunden
+        "413":
+          description: Bewertung zu gross
+        "429":
+          description: Bewertungslimit erreicht
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/chat/nachrichten/{id}/bewertung:
     delete:
       summary: Eigene Chat-Bewertung entfernen
@@ -6965,7 +7124,8 @@ paths:
     post:
       summary: Steuermarkierung als Vorschlag anlegen
       description: Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN.
-        Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.
+        Im Eingangskorb kann ein unvollständiger KI-Vorschlag korrigiert werden; manuelle
+        Beträge benötigen eine Begründung.
       tags:
       - Steuerunterlagen
       parameters:
@@ -9715,6 +9875,175 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+  /api/v1/steuer-nachlaeufe:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Anfrage"
+        required: true
+      responses:
+        "202":
+          description: Nachlaufauftrag angenommen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Antwort1"
+        "400":
+          description: Anfrage ungültig
+        "403":
+          description: Steuerfunktion nicht freigeschaltet
+        "404":
+          description: Dokument nicht gefunden
+        "409":
+          description: Steuer-Nachlauf bereits aktiv
+        "429":
+          description: Steuer-Nachlaufbudget erschöpft
+        "401":
+          description: Not Authorized
+      summary: Starten
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Unvollständige Nachlaufvorschläge
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UnvollstaendigesErgebnis"
+        "404":
+          description: Archiviertes Dokument nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Vorschlaege
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren:
+    post:
+      parameters:
+      - name: auftragId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Korrektur"
+        required: true
+      responses:
+        "201":
+          description: Unbestätigte Markierung aus der Korrektur angelegt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KorrekturAntwort"
+        "403":
+          description: Steuerfunktion nicht freigeschaltet oder Recht fehlt
+        "404":
+          description: Nachlaufvorschlag nicht gefunden
+        "409":
+          description: Nachlaufvorschlag bereits korrigiert
+        "422":
+          description: Pflichtfeld oder Korrektur ungültig
+        "401":
+          description: Not Authorized
+        "400":
+          description: Bad Request
+      summary: Korrigieren
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/{auftragId}:
+    get:
+      parameters:
+      - name: auftragId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Nachlaufstatus ohne Dokumentinhalte
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FortschrittAntwort"
+        "404":
+          description: Nachlauf nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Fortschritt
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen:
+    post:
+      parameters:
+      - name: auftragId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "202":
+          description: Budget-Nachlauf wird fortgesetzt
+        "403":
+          description: Steuerfunktion nicht freigeschaltet
+        "404":
+          description: Nachlauf nicht gefunden
+        "409":
+          description: Nachlauf ist nicht wegen Budget erschöpft oder läuft bereits
+        "429":
+          description: Monatsbudget ist weiterhin erschöpft
+        "401":
+          description: Not Authorized
+      summary: Fortsetzen
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/steuer/uebersicht/verfuegbar:
     get:
       summary: Verfügbarkeit der Steuerfunktion im eigenen Mandanten
@@ -10431,7 +10760,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Antwort1"
+                $ref: "#/components/schemas/Antwort2"
         "400":
           description: Teil paket fehlt oder ist mehrfach vorhanden
         "403":

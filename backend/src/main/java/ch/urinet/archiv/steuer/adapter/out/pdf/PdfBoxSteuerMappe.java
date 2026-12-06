@@ -5,20 +5,29 @@ import ch.urinet.archiv.steuer.application.SteuerMappePdf;
 import ch.urinet.archiv.steuer.domain.SteuerMappeGrenzen;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.multipdf.PDFMergerUtility;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.documentinterchange.markedcontent.PDPropertyList;
 import org.apache.pdfbox.pdmodel.font.PDFont;
 import org.apache.pdfbox.pdmodel.font.PDType0Font;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.nio.file.Path;
+import java.text.BreakIterator;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -34,6 +43,8 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
     private static final float RAND = 42;
     private static final float ZEILENABSTAND = 14;
     private static final float SCHRIFTGROESSE = 10;
+    private static final DateTimeFormatter DATUM_FORMAT =
+            DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.ROOT);
 
     @Override
     public Ergebnis erstellen(int steuerjahr, SteuerMappeInhalt inhalt, Map<UUID, Path> dateien, OutputStream ziel,
@@ -131,7 +142,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
                         : "Seiten: " + String.format(Locale.ROOT, "%4d-%4d", bereich.von(), bereich.bis());
                 writer.zeile("Kategorie: " + markierung.kategorieName() + " (" + markierung.kategorieCode() + ")");
                 writer.zeile("Datum: " + datum(beleg.datum()) + " | Partner: " + partner(beleg.partner()));
-                writer.zeile("Betrag: " + markierung.waehrung() + " " + markierung.betrag().toPlainString()
+                writer.zeile("Betrag: " + markierung.waehrung() + " " + betrag(markierung.betrag())
                         + " | " + seitenText);
                 writer.zeile("");
             }
@@ -145,7 +156,16 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
     }
 
     private static String datum(LocalDate datum) {
-        return datum == null ? "ohne Datum" : datum.toString();
+        return datum == null ? "ohne Datum" : datum.format(DATUM_FORMAT);
+    }
+
+    private static String betrag(BigDecimal betrag) {
+        DecimalFormatSymbols symbole = DecimalFormatSymbols.getInstance(Locale.ROOT);
+        symbole.setGroupingSeparator('\'');
+        symbole.setDecimalSeparator('.');
+        DecimalFormat format = new DecimalFormat("#,##0.00", symbole);
+        format.setRoundingMode(RoundingMode.UNNECESSARY);
+        return format.format(betrag);
     }
 
     private static String partner(String partner) {
@@ -155,7 +175,7 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
     private record Seitenbereich(int von, int bis) {
     }
 
-    private static final class PageWriter {
+    static final class PageWriter {
         private final PDDocument dokument;
         private final PDFont schrift;
         private final int steuerjahr;
@@ -170,18 +190,27 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
         }
 
         private void zeile(String text) throws IOException {
-            List<String> zeilen = umbrechen(text, schrift, SCHRIFTGROESSE,
+            List<TextZeile> zeilen = zeilen(text, schrift, SCHRIFTGROESSE,
                     PDRectangle.A4.getWidth() - 2 * RAND);
-            for (String zeile : zeilen) {
+            for (TextZeile zeile : zeilen) {
                 if (y < RAND) {
                     inhalt.close();
                     neueSeite();
                 }
+                boolean ersetzt = !zeile.sichtbar().equals(zeile.original());
+                if (ersetzt) {
+                    COSDictionary eigenschaften = new COSDictionary();
+                    eigenschaften.setString(COSName.getPDFName("ActualText"), zeile.original());
+                    inhalt.beginMarkedContent(COSName.getPDFName("Span"), PDPropertyList.create(eigenschaften));
+                }
                 inhalt.beginText();
                 inhalt.setFont(schrift, SCHRIFTGROESSE);
                 inhalt.newLineAtOffset(RAND, y);
-                inhalt.showText(zeile);
+                inhalt.showText(zeile.sichtbar());
                 inhalt.endText();
+                if (ersetzt) {
+                    inhalt.endMarkedContent();
+                }
                 y -= ZEILENABSTAND;
             }
         }
@@ -203,56 +232,92 @@ public class PdfBoxSteuerMappe implements SteuerMappePdf {
             inhalt.close();
         }
 
-        private static List<String> umbrechen(String text, PDFont schrift, float groesse, float breite)
+        static List<String> umbrechen(String text, PDFont schrift, float groesse, float breite)
                 throws IOException {
-            StringBuilder darstellbar = new StringBuilder();
+            return zeilen(text, schrift, groesse, breite).stream().map(TextZeile::sichtbar).toList();
+        }
+
+        private record TextZeile(String sichtbar, String original) {
+        }
+
+        private static List<TextZeile> zeilen(String text, PDFont schrift, float groesse, float breite)
+                throws IOException {
+            StringBuilder bereinigt = new StringBuilder();
             for (int codepunkt : text.codePoints().toArray()) {
                 if (Character.getType(codepunkt) == Character.FORMAT) {
                     continue;
                 }
                 if (Character.isISOControl(codepunkt) || codepunkt == 0x2028 || codepunkt == 0x2029) {
-                    darstellbar.append(' ');
+                    bereinigt.append(' ');
                 } else {
-                    String zeichen = new String(Character.toChars(codepunkt));
-                    try {
-                        schrift.encode(zeichen);
-                        darstellbar.append(zeichen);
-                    } catch (IllegalArgumentException e) {
-                        darstellbar.append(String.format(Locale.ROOT, "[U+%04X]", codepunkt));
-                    }
+                    bereinigt.appendCodePoint(codepunkt);
                 }
             }
-            String bereinigt = darstellbar.toString();
-            List<String> result = new ArrayList<>();
+            List<TextZeile> result = new ArrayList<>();
             StringBuilder zeile = new StringBuilder();
-            for (String wort : bereinigt.split("\\s+")) {
-                String kandidat = zeile.isEmpty() ? wort : zeile + " " + wort;
+            StringBuilder original = new StringBuilder();
+            for (String wort : bereinigt.toString().split("\\s+")) {
+                String sichtbar = darstellen(wort, schrift);
+                String kandidat = zeile.isEmpty() ? sichtbar : zeile + " " + sichtbar;
                 if (schrift.getStringWidth(kandidat) * groesse / 1000 <= breite) {
+                    if (!zeile.isEmpty()) original.append(' ');
                     zeile.setLength(0);
                     zeile.append(kandidat);
+                    original.append(wort);
                 } else {
                     if (!zeile.isEmpty()) {
-                        result.add(zeile.toString());
+                        result.add(new TextZeile(zeile.toString(), original.toString()));
                     }
                     zeile.setLength(0);
-                    for (int codepunkt : wort.codePoints().toArray()) {
-                        String zeichen = new String(Character.toChars(codepunkt));
-                        if (schrift.getStringWidth(zeichen) * groesse / 1000 > breite) {
-                            throw new IOException("PDF-Zeichen breiter als Satzbreite");
+                    original.setLength(0);
+                    for (String zeichen : grapheme(wort)) {
+                        String darstellung = darstellen(zeichen, schrift);
+                        if (schrift.getStringWidth(darstellung) * groesse / 1000 > breite) {
+                            throw new IOException("PDF-Zeichengruppe breiter als Satzbreite");
                         }
                         if (!zeile.isEmpty()
-                                && schrift.getStringWidth(zeile + zeichen) * groesse / 1000 > breite) {
-                            result.add(zeile.toString());
+                                && schrift.getStringWidth(zeile + darstellung) * groesse / 1000 > breite) {
+                            result.add(new TextZeile(zeile.toString(), original.toString()));
                             zeile.setLength(0);
+                            original.setLength(0);
                         }
-                        zeile.append(zeichen);
+                        zeile.append(darstellung);
+                        original.append(zeichen);
                     }
                 }
             }
             if (!zeile.isEmpty()) {
-                result.add(zeile.toString());
+                result.add(new TextZeile(zeile.toString(), original.toString()));
             }
-            return result.isEmpty() ? List.of("") : result;
+            return result.isEmpty() ? List.of(new TextZeile("", "")) : result;
+        }
+
+        private static String darstellen(String text, PDFont schrift) throws IOException {
+            StringBuilder sichtbar = new StringBuilder();
+            for (int codepunkt : text.codePoints().toArray()) {
+                String zeichen = new String(Character.toChars(codepunkt));
+                if (codepunkt == '[' || codepunkt == ']' || codepunkt == '\\') {
+                    sichtbar.append('\\');
+                }
+                try {
+                    schrift.encode(zeichen);
+                    sichtbar.append(zeichen);
+                } catch (IllegalArgumentException e) {
+                    sichtbar.append(String.format(Locale.ROOT, "[U+%04X]", codepunkt));
+                }
+            }
+            return sichtbar.toString();
+        }
+
+        static List<String> grapheme(String wort) {
+            BreakIterator iterator = BreakIterator.getCharacterInstance(Locale.ROOT);
+            iterator.setText(wort);
+            List<String> result = new ArrayList<>();
+            for (int anfang = iterator.first(), ende = iterator.next(); ende != BreakIterator.DONE;
+                 anfang = ende, ende = iterator.next()) {
+                result.add(wort.substring(anfang, ende));
+            }
+            return result;
         }
     }
 }

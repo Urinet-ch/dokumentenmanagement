@@ -375,6 +375,106 @@ class RestoreProbeKommandoTest {
     }
 
     @Test
+    void prueflaufMeldetAbweichungenUndPrueffehlerOhneKennungen(@TempDir Path temp) throws Exception {
+        UUID laufId = UUID.randomUUID();
+        Zaehler zaehler = new Zaehler(10, 0, 0, 0, 0, 4);
+        for (boolean prueffehler : List.of(false, true)) {
+            Path fall = Files.createDirectory(temp.resolve(Boolean.toString(prueffehler)));
+            RestoreProbeKommando kommando = diagnoseKommando(fall,
+                    new PrueflaufHandler.ErgebnisProbe(laufId, zaehler, prueffehler), 0, 0, "");
+            ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+            int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+            assertThat(exit).isEqualTo(prueffehler ? 3 : 1);
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).isEqualTo(
+                    "Restore-Probe fehlgeschlagen: Phase «Prüflauf ausführen», "
+                            + (prueffehler ? "Prüffehler." : "Abweichungen 4.") + "\n");
+        }
+    }
+
+    @Test
+    void stummeTeilkommandosMeldenPhaseUndExitCode(@TempDir Path temp) throws Exception {
+        for (boolean sperren : List.of(false, true)) {
+            Path fall = Files.createDirectory(temp.resolve(Boolean.toString(sperren)));
+            RestoreProbeKommando kommando = diagnoseKommando(fall, null, sperren ? 0 : 1, sperren ? 3 : 0, "");
+            ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+            int exit = kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler));
+
+            assertThat(exit).isEqualTo(sperren ? 3 : 1);
+            assertThat(fehler.toString(StandardCharsets.UTF_8)).isEqualTo(
+                    "Restore-Probe fehlgeschlagen: Phase «"
+                            + (sperren ? "Sperren prüfen», Exit-Code 3." : "Bucket-Kette wiederherstellen», Exit-Code 1.")
+                            + "\n");
+        }
+    }
+
+    @Test
+    void vorhandeneFehlermeldungDesTeilkommandosBleibtErhalten(@TempDir Path temp) throws Exception {
+        RestoreProbeKommando kommando = diagnoseKommando(temp, null, 3, 0, "Wiederherstellung fehlgeschlagen.");
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+
+        assertThat(kommando.ausfuehren(List.of(), stream(new ByteArrayOutputStream()), stream(fehler))).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEqualTo("Wiederherstellung fehlgeschlagen.\n");
+    }
+
+    @Test
+    void nichtSchreibbareAusgabeDesTeilkommandosWirdGemeldet(@TempDir Path temp) throws Exception {
+        RestoreProbeKommando kommando = diagnoseKommando(temp, null, 0, 0, "");
+        ByteArrayOutputStream fehler = new ByteArrayOutputStream();
+        PrintStream aus = new PrintStream(new java.io.OutputStream() {
+            @Override
+            public void write(int b) throws java.io.IOException {
+                throw new java.io.IOException();
+            }
+        });
+
+        assertThat(kommando.ausfuehren(List.of(), aus, stream(fehler))).isEqualTo(3);
+        assertThat(fehler.toString(StandardCharsets.UTF_8)).isEqualTo(
+                "Restore-Probe fehlgeschlagen: Phase «Bucket-Kette wiederherstellen», Ausgabe nicht schreibbar.\n");
+    }
+
+    private static RestoreProbeKommando diagnoseKommando(Path temp, PrueflaufHandler.ErgebnisProbe ergebnis,
+                                                        int restoreExit, int sperrenExit, String meldung)
+            throws Exception {
+        KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
+            @Override
+            void probeZieleBereinigen(List<MandantCode> mandanten) {
+            }
+
+            @Override
+            public void probeZieleLeer(List<MandantCode> mandanten) {
+            }
+
+            @Override
+            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                aus.println("Synthetische Ausgabe");
+                if (!meldung.isEmpty()) {
+                    fehler.println(meldung);
+                }
+                return restoreExit;
+            }
+        };
+        SperrpruefungKommando sperren = new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
+            @Override
+            public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                return sperrenExit;
+            }
+        };
+        PrueflaufProbe prueflauf = new PrueflaufProbe(null, null) {
+            @Override
+            public PrueflaufHandler.ErgebnisProbe ausfuehren(MandantCode mandant) {
+                return ergebnis;
+            }
+        };
+        return new RestoreProbeKommando(sicherung, sperren, prueflauf, mandanten(), new ObjectMapper(),
+                manifestSchluessel(schluessel), zaehlvergleich(true), artefakteAnlegen(temp, schluessel),
+                Optional.of("P"));
+    }
+
+    @Test
     void gesperrteVersionMeldetNurAnzahlUndDatum(@TempDir Path temp) throws Exception {
         SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
             @Override

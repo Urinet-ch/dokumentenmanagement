@@ -525,6 +525,47 @@ describe('Chat (Req 6.1–6.3)', () => {
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();
   });
 
+  it('bietet für eine nicht persistierte Steuerantwort die inhaltsfreie Bewertung an', async () => {
+    await senden('Steuerfrage');
+    await ereignis({ typ: 'werkzeug', name: 'steuer_uebersicht' });
+    await ereignis({ typ: 'text', delta: 'Synthetische Steuerantwort' });
+    await ereignis({ typ: 'quellen', quellen: [] });
+    await ereignis({
+      typ: 'fertig',
+      gespraechId: 'g1',
+      laufId: '00000000-0000-4000-8000-000000000001',
+    });
+
+    expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim())
+      .toBe('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+    expect(element.querySelector('[data-test=bewertung-datenschutz]')).toBeNull();
+    expect(element.querySelector('[data-test=bewertung]')).not.toBeNull();
+    expect(knopf(t.analyseVorschlagen)).toBeUndefined();
+  });
+
+  it('aktualisiert ältere Analyseangebote auch bei einer Antwort ohne Nachrichten-ID', async () => {
+    const geeignet: GespeicherteNachricht = {
+      id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true,
+    };
+    port.verlauf.set('g1', [geeignet]);
+    element.querySelectorAll<HTMLButtonElement>('[data-test=gespraech]')[0].click();
+    await fixture.whenStable();
+    expect(knopf(t.analyseVorschlagen)).not.toBeUndefined();
+
+    await senden('Weitere Frage');
+    port.verlauf.set('g1', [{ ...geeignet, analyseMoeglich: false }]);
+    await ereignis({ typ: 'fertig', gespraechId: 'g1' });
+
+    expect(knopf(t.analyseVorschlagen)).toBeUndefined();
+  });
+
+  it('fragt ohne gespeicherte Nachrichten keinen Analysestatus ab', async () => {
+    await senden('Erste Frage');
+    await ereignis({ typ: 'fertig', gespraechId: 'g9' });
+
+    expect(element.textContent).not.toContain(t.analyseStatusFehler);
+  });
+
   it('behält die Analysesperre bei fehlgeschlagenem Gesprächswechsel und setzt sie bei Erfolg zurück', async () => {
     const geeignet: GespeicherteNachricht = {
       id: '1', rolle: 'ASSISTENT', inhalt: 'Geeignet', quellen: [], status: 'OK', zeit: '', analyseMoeglich: true,

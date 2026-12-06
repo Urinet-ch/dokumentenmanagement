@@ -50,7 +50,7 @@ Given('eine fertige synthetische Steuermappe ist verfügbar', async function () 
 });
 
 Then('zeigt der Mappenlink Status und authentifizierten Download', async function () {
-  await this.seite.getByText('Steuermappe 2025: FERTIG', { exact: true }).waitFor();
+  await this.seite.getByText('Steuermappe 2025: Bereit', { exact: true }).waitFor();
   const [download] = await Promise.all([
     this.seite.waitForEvent('download'),
     this.seite.getByRole('button', { name: 'Mappe herunterladen', exact: true }).click(),

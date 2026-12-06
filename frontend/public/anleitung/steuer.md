@@ -36,9 +36,28 @@ Der Download bleibt 24 Stunden verfügbar; danach fordern Sie bei Bedarf eine ne
 Wenn der Status nicht geladen werden kann, prüfen Sie den Link und versuchen es erneut. Wenn der
 Download fehlschlägt, aktualisieren Sie den Status oder fordern eine neue Mappe an.
 
-Einzelne Steuermarkierungen lassen sich in der App noch nicht erfassen oder bearbeiten; diese
-Bedienfläche folgt. Auch die Steuerfreigabe für Treuhänder und eine Bedienfläche für
-CSV-/XLSX-Exporte folgen.
+## Einzelmarkierungen und KI-Nachlauf
+
+Im Eingangskorb können Sie Steuervorschläge prüfen und mit A31, A7 und A32 ausdrücklich zur
+Bestätigung mit dem Dokument auswählen. Ohne Auswahl bleibt ein Steuervorschlag unbestätigt.
+Mit A30 und A6 lassen sich prüfbedürftige Vorschläge ergänzen; die Korrektur bleibt ein Vorschlag.
+
+Öffnen Sie ein archiviertes Dokument. Bei aktiver Steuerfunktion können Inhaber mit A30 und A6
+«KI-Steuervorschläge erstellen» wählen. Der Nachlauf betrifft dieses Dokument; sein Status zeigt den
+Fortschritt. Ist das Monatsbudget erreicht, wählen Sie, sobald wieder Budget verfügbar ist,
+«Nachlauf fortsetzen», sofern angeboten. Bereits gespeicherte Vorschläge bleiben erhalten; die
+Fortsetzung verarbeitet nur die übrigen Dokumente. Ist die Funktion ausgeschaltet, muss sie vor
+dem Fortsetzen wieder freigeschaltet werden. Wird sie während des Nachlaufs deaktiviert, endet der
+Auftrag; nach erneuter Freischaltung starten Sie für die übrigen Dokumente einen neuen Nachlauf.
+
+Unter «Steuervorschläge und Markierungen» ergänzen Sie unvollständige Vorschläge mit Jahr,
+Kategoriecode, Betrag, Währung und Begründung. Die gespeicherte Korrektur bleibt unbestätigt.
+Prüfen Sie jede vorgeschlagene Markierung einzeln und wählen Sie mit A31 und A7 «Markierung bestätigen»
+oder «Markierung ablehnen»; beim Ablehnen bestätigen Sie die Rückfrage. Nur bestätigte Markierungen
+archivierter Dokumente zählen in der Übersicht. Eine freie Bedienfläche zum manuellen Anlegen oder
+Ändern einzelner Markierungen ist noch nicht vorhanden.
+
+Die Steuerfreigabe für Treuhänder und eine Bedienfläche für CSV-/XLSX-Exporte folgen.
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.

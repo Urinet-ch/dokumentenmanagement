@@ -90,7 +90,7 @@ describe('Rechte (Req 2.2, 2.6)', () => {
     }
   });
 
-  it('beschränkt die Steuerrechte A30 bis A37 bis zum OD-5-Entscheid auf den Inhaber', () => {
+  it('beschränkt die Steuerrechte A30 bis A37 bis zur Jahresfreigabe auf den Inhaber', () => {
     for (const aktion of ['A30', 'A31', 'A32', 'A33', 'A34', 'A35', 'A36', 'A37'] as const) {
       expect(darf('inhaber', aktion)).toBe(true);
       expect(darf('mitarbeiter', aktion)).toBe(false);

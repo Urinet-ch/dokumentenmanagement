@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +32,11 @@ class SteuerkategorienIntegrationTest {
                 @Override
                 public boolean steuerfunktionAktiv() {
                     return true;
+                }
+
+                @Override
+                public List<SteuerKategorie> aktiveKategorien() {
+                    return List.of();
                 }
 
                 @Override

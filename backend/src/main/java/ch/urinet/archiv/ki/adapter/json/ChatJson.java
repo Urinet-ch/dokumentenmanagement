@@ -51,6 +51,7 @@ public final class ChatJson {
                 yield werte;
             }
             case ChatAusgabe.FertigOhneNachricht f -> Map.of("gespraechId", f.gespraechId().toString(),
+                    "laufId", f.laufId().toString(),
                     "tokens", Map.of("ein", f.tokens().tokensEin(), "aus", f.tokens().tokensAus()));
             case ChatAusgabe.Fehler f -> {
                 Map<String, Object> werte = new LinkedHashMap<>();

@@ -17,7 +17,7 @@ import { Observable }                                        from 'rxjs';
 import { OpenApiHttpParams, QueryParamStyle } from '../query.params';
 
 // @ts-ignore
-import { Antwort1 } from '../model/antwort1';
+import { Antwort2 } from '../model/antwort2';
 // @ts-ignore
 import { ApiV1WissensentwuerfeIdGet200Response } from '../model/api-v1-wissensentwuerfe-id-get200-response';
 // @ts-ignore
@@ -1188,9 +1188,9 @@ export class WissensbasisService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1WissensentwuerfeImportPost(paket?: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Antwort1>;
-    public apiV1WissensentwuerfeImportPost(paket?: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Antwort1>>;
-    public apiV1WissensentwuerfeImportPost(paket?: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Antwort1>>;
+    public apiV1WissensentwuerfeImportPost(paket?: Blob, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Antwort2>;
+    public apiV1WissensentwuerfeImportPost(paket?: Blob, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Antwort2>>;
+    public apiV1WissensentwuerfeImportPost(paket?: Blob, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Antwort2>>;
     public apiV1WissensentwuerfeImportPost(paket?: Blob, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
@@ -1245,7 +1245,7 @@ export class WissensbasisService extends BaseService {
 
         let localVarPath = `/api/v1/wissensentwuerfe/import`;
         const { basePath, withCredentials } = this.configuration;
-        return this.httpClient.request<Antwort1>('post', `${basePath}${localVarPath}`,
+        return this.httpClient.request<Antwort2>('post', `${basePath}${localVarPath}`,
             {
                 context: localVarHttpContext,
                 body: localVarConvertFormParamsToString ? localVarFormParams.toString() : localVarFormParams,

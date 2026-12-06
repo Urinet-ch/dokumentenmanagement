@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { commit, defines, version } from './ng-build.mjs';
+import { commit, defines, istEntwicklungsBuild, version } from './ng-build.mjs';
 
 const POM =
   '<project><parent><version>9</version></parent><artifactId>archiv-backend</artifactId><version>0.1.0-SNAPSHOT</version></project>';
@@ -36,4 +36,13 @@ test('Konstanten werden als Zeichenketten übergeben', () => {
     '--define=ARCHIV_BUILD="abcdef0"',
     '--define=ARCHIV_GEBAUT="2026-11-23T10:00:00.000Z"',
   ]);
+});
+
+test('Entwicklungs-Konfiguration wird in allen Angular-Schreibweisen erkannt', () => {
+  assert.equal(istEntwicklungsBuild(['--configuration', 'development']), true);
+  assert.equal(istEntwicklungsBuild(['--configuration=development']), true);
+  assert.equal(istEntwicklungsBuild(['-c', 'development']), true);
+  assert.equal(istEntwicklungsBuild(['-c=development']), true);
+  assert.equal(istEntwicklungsBuild(['-c=production']), false);
+  assert.equal(istEntwicklungsBuild(['-c=production,development']), true);
 });

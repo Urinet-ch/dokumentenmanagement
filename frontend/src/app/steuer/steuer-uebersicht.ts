@@ -47,6 +47,9 @@ interface Mappe {
   fehlermeldung: string | null;
 }
 
+const POLLING_INTERVALL_MS = 5_000;
+const POLLING_MAX_ABFRAGEN = 60;
+
 @Component({
   selector: 'app-steuer-uebersicht',
   imports: [RouterLink, MatButtonModule, MatProgressBarModule],
@@ -71,9 +74,12 @@ export class SteuerUebersicht implements OnInit {
   protected readonly mappe = signal<Mappe | null>(null);
   protected readonly mappeLaedt = signal(false);
   protected readonly mappeFehler = signal<string | null>(null);
+  protected readonly mappePollingBeendet = signal(false);
   protected mappeId: string | null = null;
   private statusSequenz = 0;
   private statusAbfrage?: Subscription;
+  private pollingTimer?: ReturnType<typeof setTimeout>;
+  private pollingAbfragen = 0;
   protected readonly jahr = signal(Number(new Intl.DateTimeFormat('en', {
     timeZone: 'Europe/Zurich', year: 'numeric',
   }).format(new Date())));
@@ -107,8 +113,12 @@ export class SteuerUebersicht implements OnInit {
   });
 
   ngOnInit(): void {
+    this.zerstoert.onDestroy(() => this.pollingStoppen());
     this.laden();
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.zerstoert)).subscribe(parameter => {
+      this.pollingStoppen();
+      this.pollingAbfragen = 0;
+      this.mappePollingBeendet.set(false);
       this.statusAbfrage?.unsubscribe();
       this.mappeLaedt.set(false);
       this.mappeId = parameter.get('mappe');
@@ -141,9 +151,18 @@ export class SteuerUebersicht implements OnInit {
       });
   }
 
-  protected mappeAktualisieren(): void {
+  protected mappeAktualisieren(automatisch = false): void {
     const id = this.mappeId;
-    if (!id || !this.darfMappe() || this.mappeLaedt()) return;
+    if (!id || !this.darfMappe()) return;
+    if (this.mappeLaedt()) {
+      if (automatisch) this.pollingPlanen();
+      return;
+    }
+    this.pollingStoppen();
+    if (!automatisch) {
+      this.pollingAbfragen = 0;
+      this.mappePollingBeendet.set(false);
+    }
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
       this.mappeFehler.set(this.texte.mappeStatusFehler);
       return;
@@ -164,6 +183,7 @@ export class SteuerUebersicht implements OnInit {
             return;
           }
           this.mappe.set(mappe);
+          if (mappe.status === 'OFFEN') this.pollingPlanen();
         },
         error: () => {
           this.mappeLaedt.set(false);
@@ -173,6 +193,23 @@ export class SteuerUebersicht implements OnInit {
           }
         },
       });
+  }
+
+  private pollingPlanen(): void {
+    if (this.pollingAbfragen >= POLLING_MAX_ABFRAGEN) {
+      this.mappePollingBeendet.set(true);
+      return;
+    }
+    this.pollingTimer = setTimeout(() => {
+      this.pollingTimer = undefined;
+      this.pollingAbfragen++;
+      this.mappeAktualisieren(true);
+    }, POLLING_INTERVALL_MS);
+  }
+
+  private pollingStoppen(): void {
+    clearTimeout(this.pollingTimer);
+    this.pollingTimer = undefined;
   }
 
   protected mappeHerunterladen(): void {

@@ -164,9 +164,12 @@ public class SteuerUebersichtSchritte {
             };
             im(fall.mandant(), () -> {
                 for (String wert : betraege) {
+                    boolean kiVorschlag = List.of("100.00", "300.00", "500.00").contains(wert);
                     SteuerMarkierung markierung = SteuerMarkierung.neu(UUID.randomUUID(), dokument, jahr,
                             new SteuerKategorie(fall.kategorieCode(), fall.kategorieName(), fall.bereich(), "v1"),
-                            new BigDecimal(wert), "CHF", SteuerBetragQuelle.MANUELL, true, "Teilbetrag", "test", ZEIT);
+                            new BigDecimal(wert), "CHF",
+                            kiVorschlag ? SteuerBetragQuelle.KI_VORSCHLAG : SteuerBetragQuelle.MANUELL,
+                            true, "Teilbetrag", "test", ZEIT);
                     markierungen.anlegen(markierung);
                     if (!List.of("100.00", "300.00", "500.00").contains(wert)) {
                         markierungen.versionAnhaengen(markierung.statusSetzen(
@@ -400,7 +403,7 @@ public class SteuerUebersichtSchritte {
                         Testanmeldung.sub("inhaber-urinet"), null, "ARCHIVIERT"));
         nichtArchiviertesDokument = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben(MANDANT.wert(), null, "NORMAL", false,
-                        Testanmeldung.sub("inhaber-urinet"), null, "EINGANGSKORB"));
+                        Testanmeldung.sub("inhaber-urinet"), null, "NEU"));
         im(() -> {
             markierungen.anlegen(SteuerMarkierung.neu(UUID.randomUUID(), unbestaetigtesDokument, jahr,
                     new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"),
