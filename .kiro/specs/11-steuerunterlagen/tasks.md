@@ -104,8 +104,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     für ausdrücklich ausgewählte archivierte Dokumente einschliesslich Bestandsimport 2026,
     gestartet durch A30/A6, mit Verbrauch nach Spec 01. Entscheid Fabian 06.12.2026: Monatsbudget
     CHF 10 / CHF 0.75 je Million Ausgabe-Tokens (Infomaniak-Preisliste 08.11.2026, exkl. MWST)
-    ergibt 13.33 Mio., abgerundet auf 13'000'000 Tokens; Prüfung vor jedem Dokument, ein laufender
-    Aufruf kann die Grenze überschreiten.
+    ergibt 13.33 Mio., abgerundet auf 13'000'000 Tokens; Prüfung vor jedem Dokument und Modellaufruf,
+    ein laufender Aufruf kann die Grenze überschreiten.
   - _Anforderungen: 2.1–2.6, 3.2–3.4_
   - _Abhängig von: 33.1, 33.2_
 

@@ -203,7 +203,7 @@ erfasst das Archiv nach Spec 01. Das Monatsbudget beträgt CHF 10 (Entscheid Fab
 `archiv.steuer.nachlauf.monatsbudget-tokens=13000000` rundet CHF 10 / CHF 0.75 je Million
 Ausgabe-Tokens (Infomaniak-Preisliste 08.11.2026, exkl. MWST) von 13.33 Mio. auf 13 Mio. ab
 und entspricht konservativ CHF 9.75. Die Summe aus Eingabe- und Ausgabe-Tokens wird
-vor jedem Dokument geprüft; ein bereits gestarteter Aufruf einschliesslich Schema-Nachfrage kann
+vor jedem Dokument und vor jedem Modellaufruf einschliesslich Schema-Nachfrage geprüft; ein begonnener Aufruf kann
 die Grenze überschreiten, sie ist keine harte Kostengarantie. Ergebnisse bleiben Vorschläge und werden
 nie automatisch bestätigt. Bei ausgeschöpftem Budget endet
 ein angefangener Nachlauf als Fehler ohne automatischen Neustart; bereits gespeicherte Vorschläge

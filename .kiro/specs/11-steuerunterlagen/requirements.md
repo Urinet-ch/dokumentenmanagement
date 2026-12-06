@@ -106,7 +106,8 @@ ich Belege im Eingangskorb effizient einordnen kann.
    Archiv den Nachlauf nur für diese Auswahl ausführen und den Verbrauch nach Spec 01 behandeln.
    Für den Nachlauf gilt ein Monatsbudget von CHF 10 (Entscheid Fabian 06.12.2026), umgesetzt
    als Grenze von 13'000'000 Tokens bei CHF 0.75 je Million Ausgabe-Tokens exkl. MWST.
-   Die Prüfung vor jedem Dokument kann durch einen bereits gestarteten Aufruf überschritten werden.
+   Die Grenze wird vor jedem Dokument und Modellaufruf geprüft; ein bereits gestarteter Aufruf kann
+   sie überschreiten.
    Ergebnisse SOLLEN ausschliesslich Vorschläge bleiben und nach 3.8, 3.9 und 10.1
    geprüft und protokolliert werden. Nachweis: Dokument und Cucumber (`@req-2.6`,
    synthetischer Bestand, Kosten- und Berechtigungsgrenzen).
