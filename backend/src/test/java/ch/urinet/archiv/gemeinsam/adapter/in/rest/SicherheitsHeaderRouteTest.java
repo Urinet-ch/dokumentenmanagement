@@ -49,12 +49,15 @@ class SicherheitsHeaderRouteTest {
                 .withDefaultValue("quarkus.oidc.auth-server-url", "https://auth.example.invalid/realms/archiv")
                 .build());
 
-        assertThat(route.contentSecurityPolicy("/worker-OTI2IWZW.js"))
+        String scannerWorker = "/worker-OTI2IWZW.js";
+        assertThat(SicherheitsHeaderRoute.SCANNER_WORKER_PFAD.matcher(scannerWorker).matches()).isTrue();
+        assertThat(route.contentSecurityPolicy(scannerWorker))
                 .contains("script-src 'self' 'unsafe-eval';")
                 .contains("connect-src 'self' https://auth.example.invalid")
                 .contains("object-src 'none'");
         for (String pfad : List.of("/", "/index.html", "/main-VRKZ4CIP.js", "/ngsw-worker.js", "/worker-basic.min.js",
-                "/api/worker-OTI2IWZW.js", "/worker-OTI2IWZW.js.map")) {
+                "/api/worker-OTI2IWZW.js", "/worker-OTI2IWZW.js.map", "/worker-a.js")) {
+            assertThat(SicherheitsHeaderRoute.SCANNER_WORKER_PFAD.matcher(pfad).matches()).as(pfad).isFalse();
             assertThat(route.contentSecurityPolicy(pfad)).as(pfad)
                     .contains("script-src 'self';")
                     .doesNotContain("unsafe-eval");

@@ -18,7 +18,7 @@ public class SicherheitsHeaderRoute {
 
     private static final String URSPRUENGLICHER_PFAD = SicherheitsHeaderRoute.class.getName() + ".pfad";
     /** Einstiegsdatei des Scanner-Workers im Angular-Build (`worker-<HASH>.js` im Wurzelverzeichnis der PWA). */
-    private static final Pattern SCANNER_WORKER = Pattern.compile("/worker-[A-Z0-9]+\\.js");
+    static final Pattern SCANNER_WORKER_PFAD = Pattern.compile("/worker-[A-Z0-9]+\\.js");
     private final String contentSecurityPolicy;
     private final String workerContentSecurityPolicy;
 
@@ -74,7 +74,7 @@ public class SicherheitsHeaderRoute {
     }
 
     String contentSecurityPolicy(String pfad) {
-        return SCANNER_WORKER.matcher(pfad).matches() ? workerContentSecurityPolicy : contentSecurityPolicy;
+        return SCANNER_WORKER_PFAD.matcher(pfad).matches() ? workerContentSecurityPolicy : contentSecurityPolicy;
     }
 
     void einrichten(@Observes Router router) {
