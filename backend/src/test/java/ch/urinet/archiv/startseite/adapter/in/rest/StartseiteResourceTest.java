@@ -102,6 +102,16 @@ class StartseiteResourceTest {
             assertThat(given().auth().oauth2(Testanmeldung.token(benutzer)).get(PFAD).statusCode())
                     .as(benutzer).isEqualTo(200);
         }
+
+    }
+
+    @Test
+    void uebergrosserPutWirdVorDerVerarbeitungAbgewiesen() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token(INHABER))
+                .header("If-Match", "\"0\"").contentType("application/json")
+                .body("{\"elemente\":[],\"fuelltext\":\"" + "x".repeat(8192) + "\"}").put(PFAD);
+        assertThat(antwort.statusCode()).isEqualTo(413);
+        assertThat(antwort.<String>path("fehlercode")).isEqualTo("DATEI_ZU_GROSS");
     }
 
     @Test
