@@ -111,6 +111,7 @@ public class BenutzerVerwaltungSchritte {
     private UUID loeschDokument;
     private String altesToken;
     private String erneuerungsToken;
+    private boolean startseitenProbe;
     private final Map<String, Rolle> gleichzeitigeRollen = new ConcurrentHashMap<>();
 
     @Before("@benutzer-verwaltung")
@@ -186,6 +187,14 @@ public class BenutzerVerwaltungSchritte {
 
     @After("@benutzer-verwaltung")
     public void aufraeumen() throws SQLException {
+        if (startseitenProbe && eigeneId != null) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from m_" + SCHEMA + ".startseite_anpassung where benutzer = ?")) {
+                loeschen.setString(1, eigeneId);
+                loeschen.executeUpdate();
+            }
+        }
         if (log != null) {
             log.close();
         }
@@ -994,6 +1003,66 @@ public class BenutzerVerwaltungSchritte {
         Response altesTokenAntwort = given().auth().oauth2(altesToken).get("/api/v1/mandant/funktionen");
         assertThat(ProblemDetails.pruefen(altesTokenAntwort, 401)).isEqualTo("NICHT_ANGEMELDET");
         anfrage().get(PFAD + "/" + eigeneId).then().statusCode(200).body("status", org.hamcrest.Matchers.is("AKTIV"));
+    }
+
+    @Angenommen("der Mitarbeiter hat eine gespeicherte Startseitenanpassung")
+    public void startseitenanpassungAnlegen() throws SQLException {
+        startseitenProbe = true;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement anpassung = verbindung.prepareStatement(
+                     "insert into m_" + SCHEMA + ".startseite_anpassung (benutzer, version) values (?, 1)");
+             PreparedStatement element = verbindung.prepareStatement(
+                     "insert into m_" + SCHEMA + ".startseite_element (benutzer, element, zustand, position) "
+                             + "values (?, 'suche', 'FAVORIT', 1)")) {
+            anpassung.setString(1, eigeneId);
+            anpassung.executeUpdate();
+            element.setString(1, eigeneId);
+            element.executeUpdate();
+        }
+    }
+
+    @Wenn("der Inhaber den Mitarbeiter deaktiviert und wieder reaktiviert und die Anpassung prüft")
+    public void deaktivierenReaktivierenMitStartseite() throws SQLException {
+        anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
+                .post(PFAD + "/" + eigeneId + "/deaktivieren").then().statusCode(204);
+        assertThat(startseitenZeilen("startseite_anpassung")).isEqualTo(1);
+        assertThat(startseitenZeilen("startseite_element")).isEqualTo(1);
+        anfrage().contentType("application/json").post(PFAD + "/" + eigeneId + "/reaktivieren")
+                .then().statusCode(204);
+    }
+
+    @Dann("bleibt die Startseitenanpassung erhalten")
+    public void startseitenanpassungErhalten() throws SQLException {
+        assertThat(startseitenZeilen("startseite_anpassung")).isEqualTo(1);
+        assertThat(startseitenZeilen("startseite_element")).isEqualTo(1);
+    }
+
+    @Wenn("der Inhaber den Mitarbeiter nach Deaktivierung und Ablauf der Frist löscht")
+    public void mitarbeiterNachFristLoeschen() throws SQLException {
+        anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
+                .post(PFAD + "/" + eigeneId + "/deaktivieren").then().statusCode(204);
+        loeschfristAbgelaufen();
+        anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
+                .post(PFAD + "/" + eigeneId + "/loeschen").then().statusCode(204);
+        benutzer.remove(Map.entry(MANDANT, eigeneId));
+    }
+
+    @Dann("sind die Startseitenanpassung und ihre Elemente gelöscht")
+    public void startseitenanpassungGeloescht() throws SQLException {
+        assertThat(startseitenZeilen("startseite_anpassung")).isZero();
+        assertThat(startseitenZeilen("startseite_element")).isZero();
+    }
+
+    private int startseitenZeilen(String tabelle) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from m_" + SCHEMA + "." + tabelle + " where benutzer = ?")) {
+            abfrage.setString(1, eigeneId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getInt(1);
+            }
+        }
     }
 
     @Wenn("der Inhaber den Mitarbeiter deaktiviert und reaktiviert")

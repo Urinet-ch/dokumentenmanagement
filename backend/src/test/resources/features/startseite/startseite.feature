@@ -61,3 +61,19 @@ Funktionalität: Persönliche Startseite
     Dann ist die Startseitenantwort HTTP 204
     Wenn «inhaber-urinet» die Startseite abfragt
     Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+
+  @req-8.2 @benutzer-verwaltung
+  Szenario: Deaktivieren und Reaktivieren behalten die persönliche Anpassung
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und ein synthetischer aktiver Mitarbeiter besteht
+    Und der Mitarbeiter hat eine gespeicherte Startseitenanpassung
+    Wenn der Inhaber den Mitarbeiter deaktiviert und wieder reaktiviert und die Anpassung prüft
+    Dann bleibt die Startseitenanpassung erhalten
+
+  @req-8.2 @benutzer-verwaltung
+  Szenario: Die Benutzerlöschung entfernt die persönliche Anpassung samt Elementen
+    Angenommen die frische Anmeldung ist für den Test bestätigt
+    Und ein synthetischer aktiver Mitarbeiter besteht
+    Und der Mitarbeiter hat eine gespeicherte Startseitenanpassung
+    Wenn der Inhaber den Mitarbeiter nach Deaktivierung und Ablauf der Frist löscht
+    Dann sind die Startseitenanpassung und ihre Elemente gelöscht

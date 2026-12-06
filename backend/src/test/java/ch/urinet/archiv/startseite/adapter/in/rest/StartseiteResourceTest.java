@@ -2,6 +2,9 @@ package ch.urinet.archiv.startseite.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
+import ch.urinet.archiv.wissen.application.WissensfreischaltungPort;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.response.Response;
@@ -33,6 +36,12 @@ class StartseiteResourceTest {
 
     @Inject
     MandantProvisionierung provisionierung;
+
+    @Inject
+    Wissensfreischaltung wissen;
+
+    @Inject
+    WissensfreischaltungPort wissenPort;
 
     @BeforeEach
     void mandantenUndAusgangszustand() throws Exception {
@@ -167,6 +176,51 @@ class StartseiteResourceTest {
         Response gespeichert = speichern(token, "\"1\"", "suche");
         assertThat(gespeichert.statusCode()).isEqualTo(200);
         assertThat(elemente("m_urinet", sub)).containsExactly("suche");
+    }
+
+    @Test
+    void ungueltigeAnpassungenWerdenAbgewiesen() {
+        Map<String, Object> suche = Map.of("id", "suche", "zustand", "FAVORIT", "position", 1);
+        List<List<Map<String, Object>>> faelle = List.of(
+                List.of(Map.of("id", "unbekannt", "zustand", "FAVORIT", "position", 1)),
+                List.of(suche, suche),
+                List.of(Map.of("id", "suche", "zustand", "FAVORIT", "position", 2)),
+                List.of(Map.of("id", "suche", "zustand", "AUSGEBLENDET", "position", 1)),
+                java.util.Collections.nCopies(21, suche));
+        String token = Testanmeldung.token(INHABER);
+        for (List<Map<String, Object>> elemente : faelle) {
+            Response antwort = given().auth().oauth2(token).header("If-Match", "\"0\"")
+                    .contentType("application/json").body(Map.of("elemente", elemente)).put(PFAD);
+            assertThat(antwort.statusCode()).as("Fall %s", elemente).isEqualTo(400);
+            assertThat(antwort.<String>path("fehlercode")).isEqualTo("ANFRAGE_UNGUELTIG");
+        }
+        assertThat(given().auth().oauth2(token).get(PFAD).getHeader("ETag")).isEqualTo("\"0\"");
+    }
+
+    @Test
+    void nichtFreigeschaltetesWissenUndAbgeschalteteSteuerSindNichtSichtbar() {
+        MandantCode mandant = new MandantCode("vhf-gsk");
+        boolean vorher = wissenPort.lesen(mandant).orElseThrow();
+        String token = Testanmeldung.token("inhaber-vhf-gsk");
+        try {
+            wissenPort.setzen(mandant, false);
+            wissen.vergessen(mandant);
+            Response funktionen = given().auth().oauth2(token).get("/api/v1/mandant/funktionen");
+            assertThat(funktionen.<Boolean>path("wissenVerfuegbar")).isFalse();
+            assertThat(funktionen.<Boolean>path("steuerVerfuegbar")).isFalse();
+            Response gelesen = given().auth().oauth2(token).get(PFAD);
+            assertThat(gelesen.statusCode()).isEqualTo(200);
+            assertThat(gelesen.<List<String>>path("katalog.id"))
+                    .doesNotContain("wissen", "wissen-entwuerfe", "steuer");
+            for (String id : List.of("wissen", "wissen-entwuerfe", "steuer")) {
+                Response antwort = speichern(token, "\"0\"", id);
+                assertThat(antwort.statusCode()).as(id).isEqualTo(403);
+                assertThat(antwort.<String>path("fehlercode")).isEqualTo("NICHT_ERLAUBT");
+            }
+        } finally {
+            wissenPort.setzen(mandant, vorher);
+            wissen.vergessen(mandant);
+        }
     }
 
     @Test
