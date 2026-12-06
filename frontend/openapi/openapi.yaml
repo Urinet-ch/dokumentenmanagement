@@ -9887,7 +9887,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
         - treuhaender
+        - geschaeftsstelle
   /api/v1/steuer-nachlaeufe:
     post:
       requestBody:
@@ -10308,7 +10310,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
         - treuhaender
+        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/mappen/{id}:
     get:
       summary: Status der PDF-Steuermappe abfragen
@@ -10341,7 +10345,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
         - treuhaender
+        - geschaeftsstelle
   /api/v1/steuerjahre/{jahr}/mappen/{id}/download:
     get:
       summary: PDF-Steuermappe herunterladen
@@ -10373,7 +10379,9 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+        - mitarbeiter
         - treuhaender
+        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF

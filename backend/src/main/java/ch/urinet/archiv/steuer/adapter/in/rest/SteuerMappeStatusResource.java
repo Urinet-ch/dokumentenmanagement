@@ -38,7 +38,7 @@ public class SteuerMappeStatusResource {
     @Path("/{id}")
     @Blocking
     @AlleArchivRollen
-    @RolesAllowed({"inhaber", "treuhaender"})
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "PDF-Steuermappe anhand ihrer ID abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")

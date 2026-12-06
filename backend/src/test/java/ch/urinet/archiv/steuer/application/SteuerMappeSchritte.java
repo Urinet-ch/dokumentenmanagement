@@ -568,8 +568,11 @@ public class SteuerMappeSchritte {
     public void andereRollenVerboten() {
         String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
         for (String rolle : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
-            assertThat(given().auth().oauth2(Testanmeldung.token(rolle))
-                    .when().get("/api/v1/steuer-mappen/" + mappeId).statusCode()).isEqualTo(403);
+            var status = given().auth().oauth2(Testanmeldung.token(rolle))
+                    .when().get("/api/v1/steuer-mappen/" + mappeId);
+            // Die Mappe liegt in «urinet»; im anderen Mandanten wird ihre ID verborgen.
+            assertThat(status.statusCode()).as(rolle)
+                    .isEqualTo(rolle.equals("mitarbeiter-urinet") ? 403 : 404);
             String token = Testanmeldung.token(rolle);
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
             given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
