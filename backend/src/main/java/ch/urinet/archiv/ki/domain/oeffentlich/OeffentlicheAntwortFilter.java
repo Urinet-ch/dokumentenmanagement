@@ -29,7 +29,8 @@ public final class OeffentlicheAntwortFilter {
                     + "(?:dokumente_suchen|dokument_zeigen|wissen_index_oeffentlich|wissen_seite_zeigen_oeffentlich)\\b");
     private static final Pattern LINK = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}@-])(?:" + EMAIL
-                    + "|[a-z][a-z0-9+.-]*:[^\\s<>\"'«»]+"
+                    + "|(?:https?|ftp|mailto|data|javascript|file|vbscript):[^\\s<>\"'«»]++"
+                    + "|[a-z][a-z0-9+.-]{0,62}+://[^\\s<>\"'«»]++"
                     + "|//[^\\s<>\"'«»]+"
                     + "|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?"
                     + "|(?:www\\.(?:[\\p{L}\\p{N}-]+\\.)+[\\p{L}]{2,}"

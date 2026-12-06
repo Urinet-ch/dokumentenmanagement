@@ -2,10 +2,12 @@ package ch.urinet.archiv.ki.domain.oeffentlich;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class OeffentlicheAntwortFilterTest {
 
@@ -72,6 +74,25 @@ class OeffentlicheAntwortFilterTest {
     void dateinamenUndFundstellenSindKeineNacktenDomains() {
         String text = "Siehe Jahresbericht.pdf auf Seite 3. Kapitel 3.Abschnitt und Art.Nr 5.";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+    }
+
+    @Test
+    void fundstellenMitDoppelpunktSindKeineSchemata() {
+        String text = "ISBN:978-3-16-148410-0 und DOI:10.1000/182; Tel.:041 123 45 67; Hinweis:siehe Kapitel 3.";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        for (String link : List.of("ftp://fremd.invalid/x", "javascript:alert(1)", "file:/pfad",
+                "vbscript:probe", "sonderformat://fremd.invalid/x")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(link, Optional.empty(), PROMPT)).isEmpty();
+        }
+    }
+
+    @Test
+    void schemaErkennungVerarbeitetLangeWiederholungen() {
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            for (String text : List.of("ISBN:".repeat(4000), "http: ".repeat(3334))) {
+                OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT);
+            }
+        });
     }
 
     @Test
