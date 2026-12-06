@@ -137,7 +137,11 @@ class SteuerTabellenTest {
         Files.write(datei, ausgabe.toByteArray());
 
         try (ZipFile zip = new ZipFile(datei.toFile())) {
-            assertThat(zip.stream().map(ZipEntry::getTimeLocal).toList())
+            List<? extends ZipEntry> eintraege = zip.stream().toList();
+            assertThat(eintraege.stream().map(ZipEntry::getName).toList())
+                    .containsExactly("[Content_Types].xml", "_rels/.rels", "xl/workbook.xml",
+                            "xl/_rels/workbook.xml.rels", "xl/styles.xml", "xl/worksheets/sheet1.xml");
+            assertThat(eintraege.stream().map(ZipEntry::getTimeLocal).toList())
                     .hasSize(6).containsOnly(LocalDateTime.of(1980, 1, 1, 0, 0));
         }
     }
