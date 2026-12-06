@@ -72,7 +72,7 @@ public class StartseiteSchritte {
                 });
     }
 
-    @After
+    @After("@spec-12")
     public void anpassungenEntfernen() {
         for (String benutzer : TESTBENUTZER) {
             String token = Testanmeldung.token(benutzer);
