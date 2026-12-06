@@ -20,6 +20,7 @@ Die Specs folgen dem Kiro-Format; umgesetzt wird mit Claude Code, nicht mit dem 
 - `.kiro/specs/09-produktivimport/` – Produktivimport
 - `.kiro/specs/10-bereitstellung/` – Bereitstellung
 - `.kiro/specs/11-steuerunterlagen/` – Steuerunterlagen je Mandant und Steuerjahr (Entwurf)
+- `.kiro/specs/12-startseite-personalisierung/` – Startseite pro Benutzer gestalten (Entwurf)
 - `docs/umsetzungsplan.md` – Wellen, Crew, Gates, Zeitplan, Risiken
 - [Handbuch für Entwickler von Webseiten](docs/schnittstelle/handbuch.md) – serverseitige Anbindung an die Webseiten-Schnittstelle
 

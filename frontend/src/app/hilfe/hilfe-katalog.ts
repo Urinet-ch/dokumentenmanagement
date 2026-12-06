@@ -50,6 +50,12 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     eltern: 'erste-schritte',
     pfade: ['/konto'],
   },
+  {
+    anker: 'startseite',
+    titel: TEXTE.hilfe.abschnitte['startseite'],
+    datei: '/anleitung/startseite.md',
+    pfade: ['/'],
+  },
   // Erfassen und Eingangskorb (Aufgabe 22.5)
   {
     anker: 'erfassen',
