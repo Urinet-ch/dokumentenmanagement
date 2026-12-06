@@ -97,7 +97,7 @@ export class ExporteService extends BaseService {
      * Jahresexport herunterladen
      * Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.
      * @endpoint get /api/v1/exporte/{id}/datei
-     * @param id
+     * @param id 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
