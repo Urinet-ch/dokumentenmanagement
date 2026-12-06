@@ -12,9 +12,9 @@ import { StartseitenKatalogelement } from './startseiten-katalogelement';
 
 
 export interface Startseite { 
-    angepasst?: boolean;
-    geaendertAm?: string;
-    elemente?: Array<StartseitenElement>;
-    katalog?: Array<StartseitenKatalogelement>;
+    angepasst: boolean;
+    geaendertAm: string | null;
+    elemente: Array<StartseitenElement>;
+    katalog: Array<StartseitenKatalogelement>;
 }
 

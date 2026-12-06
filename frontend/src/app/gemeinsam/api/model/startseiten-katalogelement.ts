@@ -11,8 +11,8 @@ import { StartseitenElementId } from './startseiten-element-id';
 
 
 export interface StartseitenKatalogelement { 
-    id?: StartseitenElementId;
-    eingefuehrt?: string;
+    id: StartseitenElementId;
+    eingefuehrt: string;
 }
 export namespace StartseitenKatalogelement {
 }

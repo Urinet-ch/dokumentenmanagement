@@ -122,12 +122,15 @@ public class StartseiteResource {
     }
 
     @Schema(name = "StartseitenKatalogelement")
-    public record KatalogelementDto(StartseitenElementId id, LocalDate eingefuehrt) {
+    public record KatalogelementDto(@Schema(required = true) StartseitenElementId id,
+                                    @Schema(required = true) LocalDate eingefuehrt) {
     }
 
     @Schema(name = "Startseite")
-    public record StartseiteDto(boolean angepasst, Instant geaendertAm, List<ElementDto> elemente,
-                                List<KatalogelementDto> katalog) {
+    public record StartseiteDto(@Schema(required = true) boolean angepasst,
+                                @Schema(required = true, nullable = true) Instant geaendertAm,
+                                @Schema(required = true) List<ElementDto> elemente,
+                                @Schema(required = true) List<KatalogelementDto> katalog) {
     }
 
     private static final String CACHE_CONTROL = "no-store";

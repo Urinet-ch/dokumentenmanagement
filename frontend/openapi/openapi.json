@@ -4461,12 +4461,18 @@
       },
       "Startseite" : {
         "type" : "object",
+        "required" : [ "angepasst", "geaendertAm", "elemente", "katalog" ],
         "properties" : {
           "angepasst" : {
             "type" : "boolean"
           },
           "geaendertAm" : {
-            "$ref" : "#/components/schemas/Instant"
+            "type" : [ "string", "null" ],
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Instant"
+            }, {
+              "type" : "null"
+            } ]
           },
           "elemente" : {
             "type" : "array",
@@ -4518,11 +4524,13 @@
       },
       "StartseitenKatalogelement" : {
         "type" : "object",
+        "required" : [ "id", "eingefuehrt" ],
         "properties" : {
           "id" : {
             "$ref" : "#/components/schemas/StartseitenElementId"
           },
           "eingefuehrt" : {
+            "type" : "string",
             "$ref" : "#/components/schemas/LocalDate"
           }
         }

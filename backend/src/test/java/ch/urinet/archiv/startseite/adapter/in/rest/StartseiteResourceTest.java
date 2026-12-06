@@ -169,6 +169,18 @@ class StartseiteResourceTest {
         assertThat(elemente("m_urinet", sub)).containsExactly("suche");
     }
 
+    @Test
+    void openApiBeschreibtPflichtfelderUndNullableAenderungszeit() {
+        Response openapi = given().get("/q/openapi?format=json");
+        assertThat(openapi.statusCode()).isEqualTo(200);
+        assertThat(openapi.<List<String>>path("components.schemas.Startseite.required"))
+                .containsExactlyInAnyOrder("angepasst", "geaendertAm", "elemente", "katalog");
+        assertThat(openapi.<List<String>>path("components.schemas.Startseite.properties.geaendertAm.type"))
+                .containsExactlyInAnyOrder("string", "null");
+        assertThat(openapi.<List<String>>path("components.schemas.StartseitenKatalogelement.required"))
+                .containsExactlyInAnyOrder("id", "eingefuehrt");
+    }
+
     private Response speichern(String token, String etag, String element) {
         return given().auth().oauth2(token).header("If-Match", etag).contentType("application/json")
                 .body(Map.of("elemente", List.of(Map.of("id", element, "zustand", "FAVORIT", "position", 1))))
