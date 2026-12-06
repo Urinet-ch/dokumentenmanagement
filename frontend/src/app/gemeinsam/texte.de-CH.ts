@@ -925,6 +925,7 @@ export const TEXTE = {
     steuerjahrFehlt: 'Steuerjahr fehlt',
     steuerkategorieFehlt: 'Kategorie fehlt',
     steuerbetragFehlt: 'Betrag fehlt',
+    steuerwaehrungFehlt: 'Währung fehlt',
     steuerVorschlagNichtBestaetigt:
       'Diese Angaben sind nur Vorschläge und werden nicht automatisch bestätigt.',
     steuerAuswahlHinweis:

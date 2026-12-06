@@ -230,6 +230,26 @@ class MetadatenExtraktionTest {
     }
 
     @Test
+    @Tag("req-2.2")
+    void fehlendeWaehrungMachtSonstSicherenSteuervorschlagPruefbeduerftig() {
+        Rohvorschlag roh = new Rohvorschlag("PROTOKOLL", null, null, null, null, null, null, null, null,
+                null, "CHF", null, null, null, List.of(), Map.of(), Map.of(), Map.of(),
+                List.of(new SteuerVorschlag("2025", "AKTIV", new BigDecimal("12.34"),
+                        BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ONE)));
+        MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), new java.util.ArrayList<>(), roh,
+                List.of(new SteuerKategorie("AKTIV", "Aktiv", SteuerBereich.PRIVAT, "test-v1")));
+
+        assertThat(extraktion.vorschlagen(eingabe()).orElseThrow().steuerVorschlaege())
+                .singleElement().satisfies(steuer -> {
+                    assertThat(steuer.steuerjahr()).isEqualTo("2025");
+                    assertThat(steuer.kategorieCode()).isEqualTo("AKTIV");
+                    assertThat(steuer.betrag()).isEqualByComparingTo("12.34");
+                    assertThat(steuer.waehrung()).isNull();
+                    assertThat(steuer.bittePruefen()).isTrue();
+                });
+    }
+
+    @Test
     void keineSteuerpositionWirdNichtAlsLeererVorschlagErfunden() {
         MetadatenExtraktion extraktion = extraktion(konfiguration(true, false), new java.util.ArrayList<>(),
                 vorschlag("PROTOKOLL", Map.of(), Map.of()),

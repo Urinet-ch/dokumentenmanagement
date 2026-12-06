@@ -70,7 +70,10 @@
               {{ steuer.steuerjahr ?? texte.steuerjahrFehlt }} ·
               {{ steuer.kategorieCode ?? texte.steuerkategorieFehlt }} ·
               {{ steuer.betrag === null ? texte.steuerbetragFehlt :
-                betragAnzeige('' + steuer.betrag, steuer.waehrung ?? d.finanz?.waehrung ?? 'CHF') }}
+                steuer.waehrung ? betragAnzeige('' + steuer.betrag, steuer.waehrung) : steuer.betrag }}
+              @if (!steuer.waehrung) {
+                · {{ texte.steuerwaehrungFehlt }}
+              }
               @if (steuer.bittePruefen) {
                 <span class="pruefen">{{ texte.bittePruefen }}</span>
               }

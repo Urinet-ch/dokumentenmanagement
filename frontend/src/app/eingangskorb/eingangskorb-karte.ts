@@ -118,7 +118,10 @@ function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorsc
       ((wert as SteuerVorschlagAnzeige).waehrung === null ||
         (wert as SteuerVorschlagAnzeige).waehrung === undefined ||
         typeof (wert as SteuerVorschlagAnzeige).waehrung === 'string'),
-  );
+  ).map((wert) => {
+    const waehrung = wert.waehrung && /^[A-Z]{3}$/.test(wert.waehrung) ? wert.waehrung : null;
+    return { ...wert, waehrung, bittePruefen: wert.bittePruefen || !waehrung };
+  });
 }
 
 const NEU_LADEN = new Set(['STATUS_KONFLIKT', 'VERSION_KONFLIKT', 'NICHT_GEFUNDEN']);
@@ -273,7 +276,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
       steuerjahr: this.steuerVorschlaege()[index]?.steuerjahr ?? '',
       kategorieCode: this.steuerVorschlaege()[index]?.kategorieCode ?? '',
       betrag: this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
-      waehrung: this.steuerVorschlaege()[index]?.waehrung ?? this.dokument().finanz?.waehrung ?? 'CHF',
+      waehrung: this.steuerVorschlaege()[index]?.waehrung ?? '',
       begruendung: '',
     };
   }

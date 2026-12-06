@@ -351,6 +351,7 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
               steuerjahr: '2026',
               kategorieCode: 'BANKZINS',
               betrag: 12.35,
+              waehrung: 'CHF',
               bittePruefen: true,
             },
           ],
@@ -385,6 +386,23 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(text).toContain(T.steuerbetragFehlt);
     expect(text).toContain(T.bittePruefen);
     expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
+  });
+
+  it('zeigt eine fehlende Währung auch bei älteren sicheren Vorschlägen zur Korrektur', async () => {
+    await zeigen(dokument({
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35, bittePruefen: false, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const text = element.querySelector('[data-test=steuer-vorschlaege]')?.textContent;
+    expect(text).toContain(T.steuerwaehrungFehlt);
+    expect(text).toContain(T.bittePruefen);
+    expect(text).not.toContain('CHF');
+    const waehrung = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input')[3];
+    expect(waehrung.value).toBe('');
   });
 
   it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {

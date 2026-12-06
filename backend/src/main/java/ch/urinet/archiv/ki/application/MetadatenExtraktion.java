@@ -264,6 +264,7 @@ public class MetadatenExtraktion {
 
     private Vorschlag steuerVorschlaege(Vorschlag v, List<SteuerVorschlag> roh,
                                         List<SteuerKategorie> kategorien) {
+        String waehrung = v.waehrung() != null && v.waehrung().matches("[A-Z]{3}") ? v.waehrung() : null;
         List<SteuerVorschlag> geprueft = roh.stream()
                 .map(kandidat -> {
                     String jahr = kandidat.steuerjahr() != null && kandidat.steuerjahr().matches("[0-9]{4}")
@@ -277,10 +278,10 @@ public class MetadatenExtraktion {
                     BigDecimal betragSicherheit = sicherheit(kandidat.sicherheitBetrag());
                     return new SteuerVorschlag(jahr, code, betrag,
                             jahrSicherheit, kategorieSicherheit, betragSicherheit,
-                            jahr == null || code == null || betrag == null
+                            jahr == null || code == null || betrag == null || waehrung == null
                                     || jahrSicherheit.compareTo(schwelle) < 0
                                     || kategorieSicherheit.compareTo(schwelle) < 0
-                                    || betragSicherheit.compareTo(schwelle) < 0, v.waehrung());
+                                    || betragSicherheit.compareTo(schwelle) < 0, waehrung);
                 })
                 .toList();
         return new Vorschlag(v.art(), v.titel(), v.datum(), v.partnerName(), v.partnerUid(), v.partnerIban(),
