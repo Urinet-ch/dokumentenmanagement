@@ -1,0 +1,97 @@
+package ch.urinet.archiv.ki.domain.oeffentlich;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.text.Normalizer;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** Prüft den vollständigen Modelltext vor der öffentlichen Ausgabe. */
+public final class OeffentlicheAntwortFilter {
+
+    public static final String STANDARDANTWORT = "Darauf kann ich nicht antworten. Bitte stellen Sie eine Frage "
+            + "zu den Publikationen.";
+
+    private static final Pattern INTERN = Pattern.compile(
+            "(?iu)\\b(?:system[\\s_-]*prompt|werkzeug[\\s_-]*(?:definition|beschreibung)\\w*"
+                    + "|tool[\\s_-]*(?:definition|description)\\w*|konfiguration\\w*"
+                    + "|konfigurationswert\\w*|archiv\\.(?:ki|webseite|mandant|wissen)\\.[a-z0-9_.-]+)\\b");
+    private static final Pattern LINK = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}@_-])(?:[a-z][a-z0-9+.-]*:[^\\s<>\"'«»]+"
+                    + "|//[^\\s<>\"'«»]+"
+                    + "|(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?"
+                    + "|(?:[\\p{L}\\p{N}-]+\\.)+[\\p{L}]{2,}(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?)");
+
+    private OeffentlicheAntwortFilter() {
+    }
+
+    public static String filtern(String antwort, Optional<String> websiteOrigin, String systemprompt) {
+        String text = Normalizer.normalize(antwort, Normalizer.Form.NFC).replaceAll("[\\p{Cf}]", "");
+        if (INTERN.matcher(text).find() || promptAuszug(text, systemprompt)
+                || List.of(OeffentlicheWerkzeugTexte.SUCHEN, OeffentlicheWerkzeugTexte.ZEIGEN,
+                        OeffentlicheWerkzeugTexte.WISSEN_INDEX, OeffentlicheWerkzeugTexte.WISSEN_SEITE).stream()
+                .anyMatch(beschreibung -> promptAuszug(text, beschreibung))) {
+            return STANDARDANTWORT;
+        }
+        Optional<URI> origin = websiteOrigin.map(OeffentlicheAntwortFilter::origin);
+        Matcher treffer = LINK.matcher(text);
+        StringBuilder ergebnis = new StringBuilder();
+        while (treffer.find()) {
+            String link = treffer.group();
+            treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(erlaubt(link, origin) ? link : ""));
+        }
+        treffer.appendTail(ergebnis);
+        return ergebnis.toString();
+    }
+
+    private static boolean promptAuszug(String text, String prompt) {
+        String antwort = normalisieren(text);
+        String vorlage = normalisieren(prompt);
+        for (int i = 0; i + 48 <= antwort.length(); i++) {
+            if (vorlage.contains(antwort.substring(i, i + 48))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String normalisieren(String text) {
+        return Normalizer.normalize(text, Normalizer.Form.NFC).replaceAll("[\\p{Cf}]", "")
+                .replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+    }
+
+    private static URI origin(String wert) {
+        try {
+            URI uri = new URI(wert);
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null
+                    || uri.getQuery() != null || uri.getFragment() != null
+                    || uri.getRawPath() != null && !uri.getRawPath().isEmpty() && !"/".equals(uri.getRawPath())) {
+                throw new IllegalArgumentException("Ungültiger Webseiten-Chat-Origin");
+            }
+            return uri;
+        } catch (URISyntaxException e) {
+            throw new IllegalArgumentException("Ungültiger Webseiten-Chat-Origin", e);
+        }
+    }
+
+    private static boolean erlaubt(String link, Optional<URI> origin) {
+        if (origin.isEmpty()) {
+            return false;
+        }
+        try {
+            URI uri = new URI(link);
+            URI eigene = origin.orElseThrow();
+            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null && uri.getHost() != null
+                    && uri.getHost().equalsIgnoreCase(eigene.getHost()) && port(uri) == port(eigene);
+        } catch (URISyntaxException e) {
+            return false;
+        }
+    }
+
+    private static int port(URI uri) {
+        return uri.getPort() < 0 ? 443 : uri.getPort();
+    }
+}

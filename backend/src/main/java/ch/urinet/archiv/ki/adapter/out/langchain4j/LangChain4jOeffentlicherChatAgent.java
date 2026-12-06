@@ -41,6 +41,7 @@ import java.util.function.Consumer;
 public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgentPort {
 
     private static final Logger LOG = Logger.getLogger(LangChain4jOeffentlicherChatAgent.class);
+    private static final int MAX_WERKZEUGAUFRUFE = 5;
 
     private final OeffentlicherAgent agent;
     private final ChatModell modell;
@@ -132,6 +133,10 @@ public class LangChain4jOeffentlicherChatAgent implements OeffentlicherChatAgent
                 .onIntermediateResponse(antwort -> {
                     lauf.rundeBeginnt();
                     modellaufruf(lauf, anfrage, antwort, false);
+                    if (!lauf.werkzeugAnfragenZulassen(antwort.aiMessage().toolExecutionRequests().size(),
+                            MAX_WERKZEUGAUFRUFE)) {
+                        lauf.ausfall(WERKZEUGGRENZE);
+                    }
                 })
                 .onCompleteResponse(antwort -> {
                     modellaufruf(lauf, anfrage, antwort, true);

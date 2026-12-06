@@ -91,6 +91,10 @@ final class EntkoppeltesModell implements StreamingChatModel {
             return;
         }
         AgentLauf lauf = LAUF.get();
+        if (lauf != null && lauf.beendet()) {
+            handler.onError(new AgentWerkzeug.Abgebrochen());
+            return;
+        }
         if (lauf != null && lauf.wissenWeggefallen()) {
             lauf.wissenAusgeschaltet();
             handler.onError(new AgentWerkzeug.Abgebrochen());
