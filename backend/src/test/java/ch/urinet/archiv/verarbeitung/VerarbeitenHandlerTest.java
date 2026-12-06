@@ -47,7 +47,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Generator-Dokumente ohne KI weiter zur Archivierung (Aufgabe 4.7, Req 11.2).
  */
 @QuarkusTest
-@QuarkusTestResource(WerkzeugImageTestRessource.class)
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 class VerarbeitenHandlerTest {
 
     private static final String URINET = "urinet";

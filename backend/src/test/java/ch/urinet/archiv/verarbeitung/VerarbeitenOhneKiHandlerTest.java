@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("start-3")
 @QuarkusTest
-@QuarkusTestResource(WerkzeugImageTestRessource.class)
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 @TestProfile(VerarbeitenOhneKiHandlerTest.OhneKiHandler.class)
 class VerarbeitenOhneKiHandlerTest {
 

@@ -41,7 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("start-4")
 @QuarkusTest
-@QuarkusTestResource(WerkzeugImageTestRessource.class)
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 @TestProfile(VerarbeitenZeitgrenzeTest.KurzeZeitgrenze.class)
 class VerarbeitenZeitgrenzeTest {
 

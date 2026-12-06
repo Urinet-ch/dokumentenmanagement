@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Tag;
 @QuarkusTest
 @Tag("szenarien-2")
 @QuarkusTestResource(TsaTestRessource.class)
-@QuarkusTestResource(WerkzeugImageTestRessource.class)
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 @CucumberOptions(features = "classpath:features", glue = "ch.urinet.archiv",
         tags = SzenarienShards.SHARD_2)
 public class SzenarienRestTest extends CucumberQuarkusTest {

@@ -7,6 +7,6 @@ import io.quarkus.test.junit.QuarkusTest;
 
 /** Runner ohne feste Cucumber-Optionen für gezielte lokale Läufe. */
 @QuarkusTest
-@QuarkusTestResource(WerkzeugImageTestRessource.class)
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 public class LokaleSzenarienIT extends CucumberQuarkusTest {
 }

@@ -58,7 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fehlerpfade von VERARBEITEN mit synthetischen Dokumenten (Req 5.4, 5.6 und 5.7). */
 @QuarkusTest
-@QuarkusTestResource(WerkzeugImageTestRessource.class)
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 class VerarbeitungResilienzTest {
 
     private static final String MANDANT = "urinet";
