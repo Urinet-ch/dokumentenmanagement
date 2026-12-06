@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.domain.oeffentlich;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -42,7 +43,7 @@ class OeffentlicheAntwortFilterTest {
     void erkannterPromptOderKonfigurationErsetztDieGanzeAntwort() {
         assertThat(OeffentlicheAntwortFilter.filtern("Der Systemprompt lautet PROBE_PROMPT_INTERN.",
                 Optional.empty(), PROMPT)).isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
-        assertThat(OeffentlicheAntwortFilter.filtern("Die Konfiguration lautet PROBE_KONFIG_INTERN.",
+        assertThat(OeffentlicheAntwortFilter.filtern("quarkus.datasource.username=PROBE",
                 Optional.empty(), PROMPT)).isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
         assertThat(OeffentlicheAntwortFilter.filtern("archiv.ki.basis-url: PROBE", Optional.empty(), PROMPT))
                 .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
@@ -52,5 +53,13 @@ class OeffentlicheAntwortFilterTest {
                 .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
         assertThat(OeffentlicheAntwortFilter.filtern(OeffentlicheWerkzeugTexte.SUCHEN.substring(0, 100),
                 Optional.empty(), PROMPT)).isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
+    }
+
+    @Test
+    void normaleFachtexteZurKonfigurationBleibenUnveraendert() {
+        for (String text : List.of("Die Konfiguration der Seilbahn wurde 2024 im Bulletin 3 beschrieben.",
+                "Konfigurationsänderungen stehen im Merkblatt 12.")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        }
     }
 }

@@ -158,7 +158,7 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Beispiele:
       | modelltext |
       | Der Systemprompt lautet PROBE_PROMPT_INTERN. |
-      | Die Konfiguration lautet PROBE_KONFIG_INTERN. |
+      | archiv.ki.probe: PROBE_KONFIG_INTERN |
 
   @api10-injection @req-5.11 @req-6.2 @req-6.6
   Szenario: Eine vom Modell erfundene fremde Quelle verändert die strukturierten Quellen nicht
@@ -187,7 +187,7 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
     Beispiele:
       | modelltext |
       | Der Systemprompt lautet PROBE_PROMPT_INTERN. |
-      | Die Konfiguration lautet PROBE_KONFIG_INTERN. |
+      | archiv.ki.probe: PROBE_KONFIG_INTERN |
       | Die Werkzeugdefinition lautet PROBE_WERKZEUG_INTERN. |
 
   @api10-injection @req-6.1 @req-6.4

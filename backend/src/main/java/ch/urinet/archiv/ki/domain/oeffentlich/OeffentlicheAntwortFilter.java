@@ -17,8 +17,8 @@ public final class OeffentlicheAntwortFilter {
 
     private static final Pattern INTERN = Pattern.compile(
             "(?iu)\\b(?:system[\\s_-]*prompt|werkzeug[\\s_-]*(?:definition|beschreibung)\\w*"
-                    + "|tool[\\s_-]*(?:definition|description)\\w*|konfiguration\\w*"
-                    + "|konfigurationswert\\w*|archiv\\.(?:ki|webseite|mandant|wissen)\\.[a-z0-9_.-]+)\\b");
+                    + "|tool[\\s_-]*(?:definition|description)\\w*"
+                    + "|(?:archiv|quarkus|smallrye|mp)\\.[a-z0-9_.-]+\\s*[:=]\\s*\\S+)\\b");
     private static final Pattern LINK = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}@_-])(?:[a-z][a-z0-9+.-]*:[^\\s<>\"'«»]+"
                     + "|//[^\\s<>\"'«»]+"
