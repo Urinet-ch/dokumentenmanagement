@@ -37,7 +37,8 @@ public class StartseitenElementSichtbarkeit implements ElementSichtbarkeit {
 
     @Override
     public Set<StartseitenElement> sichtbar(Benutzer benutzer, MandantCode mandant) {
-        return Arrays.stream(StartseitenElement.values()).filter(element -> sichtbar(element, benutzer, mandant))
+        return Arrays.stream(StartseitenElement.values()).filter(element -> !element.entfernt())
+                .filter(element -> sichtbar(element, benutzer, mandant))
                 .collect(Collectors.toUnmodifiableSet());
     }
 

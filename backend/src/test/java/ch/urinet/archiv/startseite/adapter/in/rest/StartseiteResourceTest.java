@@ -147,6 +147,28 @@ class StartseiteResourceTest {
                 .containsExactlyInAnyOrder("benutzer", "element", "zustand", "position");
     }
 
+    @Test
+    void nichtMehrBekannteElementeWerdenNichtGelesenUndBeimSpeichernEntfernt() throws Exception {
+        String sub = Testanmeldung.sub(INHABER);
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement anpassung = verbindung.prepareStatement(
+                     "insert into m_urinet.startseite_anpassung (benutzer, version) values (?, 1)");
+             PreparedStatement element = verbindung.prepareStatement(
+                     "insert into m_urinet.startseite_element (benutzer, element, zustand) "
+                             + "values (?, 'altes-element', 'AUSGEBLENDET')")) {
+            anpassung.setString(1, sub);
+            anpassung.executeUpdate();
+            element.setString(1, sub);
+            element.executeUpdate();
+        }
+        String token = Testanmeldung.token(INHABER);
+        Response gelesen = given().auth().oauth2(token).get(PFAD);
+        assertThat(gelesen.<List<Map<String, Object>>>path("elemente")).isEmpty();
+        Response gespeichert = speichern(token, "\"1\"", "suche");
+        assertThat(gespeichert.statusCode()).isEqualTo(200);
+        assertThat(elemente("m_urinet", sub)).containsExactly("suche");
+    }
+
     private Response speichern(String token, String etag, String element) {
         return given().auth().oauth2(token).header("If-Match", etag).contentType("application/json")
                 .body(Map.of("elemente", List.of(Map.of("id", element, "zustand", "FAVORIT", "position", 1))))

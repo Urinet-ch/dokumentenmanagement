@@ -33,11 +33,17 @@ public enum StartseitenElement {
     private final String id;
     private final String gruppe;
     private final String aktion;
+    private final boolean entfernt;
 
     StartseitenElement(String id, String gruppe, String aktion) {
+        this(id, gruppe, aktion, false);
+    }
+
+    StartseitenElement(String id, String gruppe, String aktion, boolean entfernt) {
         this.id = id;
         this.gruppe = gruppe;
         this.aktion = aktion;
+        this.entfernt = entfernt;
     }
 
     public String id() {
@@ -57,7 +63,7 @@ public enum StartseitenElement {
     }
 
     public boolean entfernt() {
-        return false;
+        return entfernt;
     }
 
     public static Optional<StartseitenElement> ausId(String id) {
