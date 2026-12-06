@@ -25,6 +25,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -44,6 +45,7 @@ public class SteuerExportAuditSchritte {
     private JdbcSteuerUebersicht abfrageOriginal;
     private LogMitschnitt logs;
     private int jahr;
+    private long protokollStand;
     private Instant start;
     private Response exportAntwort;
     private byte[] exportInhalt;
@@ -78,8 +80,18 @@ public class SteuerExportAuditSchritte {
     }
 
     @Wenn("der Inhaber den Steuerexport als CSV herunterlädt")
-    public void herunterladen() {
-        start = Instant.now();
+    public void herunterladen() throws Exception {
+        // Protokollzeit und Startstand aus PostgreSQL vermeiden Host-DB-Uhrversatz und alte append-only Einträge.
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement s = c.prepareStatement(
+                     "select coalesce(max(id), 0), clock_timestamp() from m_urinet.zugriff_protokoll");
+             var r = s.executeQuery()) {
+            if (!r.next()) {
+                throw new IllegalStateException("Startstand des Zugriffsprotokolls fehlt");
+            }
+            protokollStand = r.getLong(1);
+            start = r.getObject(2, OffsetDateTime.class).toInstant();
+        }
         exportAntwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .get("/api/v1/steuerjahre/" + jahr + "/export/csv");
         exportInhalt = exportAntwort.then().statusCode(200).extract().asByteArray();
@@ -108,10 +120,11 @@ public class SteuerExportAuditSchritte {
              PreparedStatement s = c.prepareStatement("""
                      select benutzer, zeit, details->>'grund', dokument_id, details::text
                      from m_urinet.zugriff_protokoll
-                     where aktion = 'EXPORTIEREN' and details->>'grund' like ? and zeit >= ?
+                     where id > ? and aktion = 'EXPORTIEREN' and details->>'grund' like ? and zeit >= ?
                      """)) {
-            s.setString(1, "steuerjahr=" + jahr + ";ergebnis=%");
-            s.setObject(2, java.time.OffsetDateTime.ofInstant(start, java.time.ZoneOffset.UTC));
+            s.setLong(1, protokollStand);
+            s.setString(2, "steuerjahr=" + jahr + ";ergebnis=%");
+            s.setObject(3, OffsetDateTime.ofInstant(start, java.time.ZoneOffset.UTC));
             try (var r = s.executeQuery()) {
                 while (r.next()) {
                     assertThat(r.getString(1)).isEqualTo(Testanmeldung.sub("inhaber-urinet"));

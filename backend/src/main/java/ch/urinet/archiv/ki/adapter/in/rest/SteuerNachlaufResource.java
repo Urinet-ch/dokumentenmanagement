@@ -159,7 +159,7 @@ public class SteuerNachlaufResource {
     @RolesAllowed("inhaber")
     @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @NichtDokumentbezogen
-    @Protokolliert(aktion = ProtokollAktion.AENDERN)
+    @Protokolliert(aktion = ProtokollAktion.STEUER_NACHLAUF_STARTEN)
     @APIResponse(responseCode = "202", description = "Nachlaufauftrag angenommen",
             content = @Content(mediaType = MediaType.APPLICATION_JSON,
                     schema = @Schema(implementation = Antwort.class)))
@@ -225,7 +225,7 @@ public class SteuerNachlaufResource {
     @RolesAllowed("inhaber")
     @ErfordertAktion(value = Aktion.A30, zusaetzlich = Aktion.A6)
     @NichtDokumentbezogen
-    @Protokolliert(aktion = ProtokollAktion.STEUER_MARKIERUNG_AENDERN)
+    @Protokolliert(aktion = ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN)
     @APIResponse(responseCode = "202", description = "Budget-Nachlauf wird fortgesetzt")
     @APIResponse(responseCode = "403", description = "Steuerfunktion nicht freigeschaltet")
     @APIResponse(responseCode = "404", description = "Nachlauf nicht gefunden")
