@@ -52,6 +52,68 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
       | {B_ORIGINAL} | LIEFERANTENBELEG | 2025-09-01 | '=HYPERLINK("x") | F0003 | AUSGABE | 99.90 | CHF | {sha B_ORIGINAL} | belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf |
     Und «pruefsummen.sha256» im ZIP nennt jede andere Datei des ZIP mit ihrer SHA-256
 
+  @req-7.7
+  Szenario: Im Firmenmandanten kann der Treuhänder ohne Jahresfreigabe exportieren
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
+    Wenn der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 3 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | belege/2025-03-14_AUSGANGSRECHNUNG_2025-007_Mueller-Soehne-AG.pdf |
+      | belege/2025-06-30_LOHNABRECHNUNG_{B_LOHN}_ohne-partner.pdf |
+      | belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf |
+
+  @req-7.7
+  Szenario: Im Privatmandanten fehlen ohne Jahresfreigabe Anforderung, Status und Download
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+
+  @req-7.7
+  Szenario: Im Privatmandanten enthält der Export nur sichtbare Dokumente und ein Widerruf sperrt die Adresse
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_RECHNUNG» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
+    Wenn der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 2 Belegen
+    Und das ZIP enthält nur die sichtbaren Belege «B_RECHNUNG» und «B_LOHN», nicht aber «B_ORIGINAL»
+    Wenn «treuhaender-urinet» den Export abruft
+    Und die Adresse verweist auf den geschützten API-Download
+    Und der Privatmandanten-Download liefert das ZIP
+    Wenn der Inhaber die Jahresfreigabe für 2025 widerruft
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die Liste der Exporte abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die zuvor ausgegebene Download-Adresse abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+
   @req-7.4
   Szenario: Dateinamen im ZIP folgen dem Muster, nur ASCII und ohne Leerzeichen
     Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert

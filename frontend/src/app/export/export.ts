@@ -7,6 +7,7 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Export as ExportEintrag, ExporteService } from '../gemeinsam/api';
@@ -124,14 +125,31 @@ export class Export implements OnInit {
     this.downloadFehler.set(null);
     this.exporte.apiV1ExporteIdGet(eintrag.id).subscribe({
       next: (abruf) => {
-        if (abruf.url) {
+        if (abruf.url === `/api/v1/exporte/${eintrag.id}/datei`) {
+          this.exporte.apiV1ExporteIdDateiGet(eintrag.id).subscribe({
+            next: (zip) => this.zipSpeichern(eintrag, zip),
+            error: (fehler: unknown) => this.downloadFehlerSetzen(eintrag, fehler),
+          });
+        } else if (abruf.url) {
           window.location.assign(abruf.url);
         } else {
           this.laden();
         }
       },
-      error: (fehler: unknown) => this.downloadFehler.set(fehlerText(fehler)),
+      error: (fehler: unknown) => this.downloadFehlerSetzen(eintrag, fehler),
     });
+  }
+
+  private zipSpeichern(eintrag: ExportEintrag, zip: Blob): void {
+    const url = URL.createObjectURL(zip);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `jahresexport-${eintrag.geschaeftsjahr}.zip`;
+    link.hidden = true;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 0);
   }
 
   protected laden(): void {
@@ -145,9 +163,19 @@ export class Export implements OnInit {
       error: (fehler: unknown) => {
         // die letzte Liste bleibt stehen; ein vorübergehender Fehler beendet das Nachfragen nicht
         this.listeFehler.set(fehlerText(fehler));
+        if (fehler instanceof HttpErrorResponse && [403, 404].includes(fehler.status)) {
+          this.liste.set(null);
+        }
         this.weiter(inArbeit(this.liste()) && weiterFragen(fehler));
       },
     });
+  }
+
+  private downloadFehlerSetzen(eintrag: ExportEintrag, fehler: unknown): void {
+    this.downloadFehler.set(fehlerText(fehler));
+    if (fehler instanceof HttpErrorResponse && [403, 404].includes(fehler.status)) {
+      this.liste.update((liste) => liste?.filter((item) => item.id !== eintrag.id) ?? null);
+    }
   }
 
   private weiter(nochmals: boolean): void {

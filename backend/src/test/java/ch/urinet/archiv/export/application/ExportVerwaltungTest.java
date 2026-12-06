@@ -10,11 +10,14 @@ import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeRepository;
+import ch.urinet.archiv.steuerunterlagen.domain.Jahresfreigabe;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -73,7 +76,7 @@ class ExportVerwaltungTest {
                 null, "NORMAL", new Konfiguration.Aufbewahrung(null, null, null), false, true);
         Funktionen funktionen = new Funktionen(() -> new Konfiguration(1, null, List.of(art)));
         List<Export> ergebnis = new ExportVerwaltung(repository, null, null, null, null, funktionen,
-                () -> new Konfiguration(1, null, List.of()), Clock.systemUTC())
+                () -> new Konfiguration(1, null, List.of()), keineJahresfreigaben(), Clock.systemUTC())
                 .liste(new Benutzer("synthetischer-benutzer", Rolle.INHABER));
 
         assertThat(angeforderteGrenzen).containsExactly(ExportVerwaltung.LISTE);
@@ -81,7 +84,7 @@ class ExportVerwaltungTest {
     }
 
     @Test
-    void jahresexportIstFuerTreuhanderImPrivatmandantenFailClosed() {
+    void privaterTreuhanderBrauchtAktiveFreigabeFuerDasExportjahr() {
         Konfiguration privat = new Konfiguration(1, null, List.of(), List.of(), List.of(), Konfiguration.KiTexte.LEER, List.of(),
                 new SteuerKonfiguration(SteuerMandantenart.PRIVAT, false, List.of()));
         KonfigurationLesen konfiguration = () -> privat;
@@ -92,12 +95,81 @@ class ExportVerwaltungTest {
                 throw new FachFehler(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
             }
         };
-        ExportVerwaltung verwaltung = new ExportVerwaltung(null, null, null, null, berechtigung,
-                new Funktionen(() -> new Konfiguration(1, null, List.of())), konfiguration, Clock.systemUTC());
+        Konfiguration.Art art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
+                null, "NORMAL", new Konfiguration.Aufbewahrung(null, null, null), false, true);
+        Funktionen funktionen = new Funktionen(() -> new Konfiguration(1, null, List.of(art)));
+        UUID id = UUID.randomUUID();
+        Export export = new Export(id, 2025, ExportStatus.FEHLER, Optional.empty(), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), "synthetischer-treuhaender", "TREUHAENDER",
+                Instant.parse("2025-12-31T23:59:59Z"), Optional.empty(), Optional.empty(), Optional.empty());
+        ExportRepository repository = new ExportRepository() {
+            @Override
+            public boolean anlegen(UUID exportId, int geschaeftsjahr, String benutzer, String rolle) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
 
-        assertThatThrownBy(() -> verwaltung.pruefen(new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER)))
+            @Override
+            public Optional<Export> laden(UUID exportId) {
+                return exportId.equals(id) ? Optional.of(export) : Optional.empty();
+            }
+
+            @Override
+            public List<Export> neueste(int anzahl) {
+                return List.of(export);
+            }
+
+            @Override
+            public boolean fertig(UUID exportId, ch.urinet.archiv.ablage.domain.AbgelegteDatei zip, int anzahl) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public boolean fehler(UUID exportId, UUID fehlerId,
+                                  ch.urinet.archiv.export.domain.ExportFehlerart art) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+        };
+        Benutzer treuhaender = new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER);
+        JahresfreigabeRepository ohneFreigabe = jahresfreigaben(Optional.empty());
+        ExportVerwaltung gesperrt = new ExportVerwaltung(repository, null, null, null, berechtigung, funktionen,
+                konfiguration, ohneFreigabe, Clock.systemUTC());
+
+        assertThatThrownBy(() -> gesperrt.abrufen(treuhaender, new ch.urinet.archiv.mandant.domain.MandantCode("urinet"),
+                id))
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
                 .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+
+        Jahresfreigabe aktiv = new Jahresfreigabe("urinet", 2025, treuhaender.id(), "synthetischer-inhaber",
+                Instant.parse("2025-01-01T00:00:00Z"), null, null);
+        ExportVerwaltung erlaubt = new ExportVerwaltung(repository, null, null, null, berechtigung, funktionen,
+                konfiguration, jahresfreigaben(Optional.of(aktiv)), Clock.systemUTC());
+        assertThat(erlaubt.abrufen(treuhaender, new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), id)
+                .export()).isSameAs(export);
+    }
+
+    private static JahresfreigabeRepository keineJahresfreigaben() {
+        return jahresfreigaben(Optional.empty());
+    }
+
+    private static JahresfreigabeRepository jahresfreigaben(Optional<Jahresfreigabe> stand) {
+        return new JahresfreigabeRepository() {
+            @Override
+            public Optional<Jahresfreigabe> letzterStand(int jahr, String treuhaenderId) {
+                return stand.filter(s -> s.jahr() == jahr && s.treuhaenderId().equals(treuhaenderId));
+            }
+
+            @Override
+            public void freigeben(ch.urinet.archiv.mandant.domain.MandantCode mandant, int jahr,
+                                  String treuhaenderId, String akteur, Instant zeit) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public void widerrufen(ch.urinet.archiv.mandant.domain.MandantCode mandant, int jahr,
+                                   String treuhaenderId, String akteur, Instant zeit) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+        };
     }
 }

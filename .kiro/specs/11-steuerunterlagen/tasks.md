@@ -82,6 +82,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
     `geschaeftsstelle` erhalten keine Steuerrechte.
   - Schutz besonders schützenswerter Kategorien mit der Löschprüfung aus 33.2 abstimmen; ein
     Entfernen und Neuanlegen per Konfigurationsdatei darf den Schutz nicht umgehen (Review #912).
+  - Ergänzung PR #916 (Spec 02, Req 7.7; Entscheid Fabian 06.12.2026): Jahresexport des
+    Treuhänders im Privatmandanten nur mit aktiver Freigabe für das Exportjahr; Inhalt nach
+    `SichtregelSql`, Status und Download bei Widerruf gesperrt.
   - _Anforderungen: 8.1–8.6, 9.1–9.3_
   - _Abhängig von: 33.2, 33.5, 33.6_
 
@@ -96,7 +99,10 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
   - Den Jahresexport im Privatmandanten an die ausdrücklich freigegebene, nicht widerrufene
     Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
-  - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
+  - Entscheid Fabian 06.12.2026 (OD-6): Exportjahr ist das Kalenderjahr; ZIP-Inhalt und
+    `belegliste.csv` folgen der Sichtregel, und Widerruf sperrt auch ausgegebene Adressen.
+    Spec 02 Req 7.7 führt den Entscheid aus; Umsetzung und Export-Szenarien in PR #916.
+  - Bezug in Spec 11: 8.3, 9.3; weitere Nachweise bleiben in 35.1 offen
 
 - [x] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,

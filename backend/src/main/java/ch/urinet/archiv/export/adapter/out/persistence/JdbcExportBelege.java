@@ -3,6 +3,8 @@ package ch.urinet.archiv.export.adapter.out.persistence;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.export.application.ExportBelege;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.sicherheit.application.SichtregelSql;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -15,6 +17,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -39,6 +43,7 @@ public class JdbcExportBelege implements ExportBelege {
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final UUID VOR_ALLEN = new UUID(0L, 0L);
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern BENANNTER_PARAMETER = Pattern.compile(":([a-zA-Z][a-zA-Z0-9_]*)");
     private static final TypeReference<List<Map<String, String>>> PRUEFDATEN = new TypeReference<>() {
     };
 
@@ -58,8 +63,19 @@ public class JdbcExportBelege implements ExportBelege {
 
     @Override
     public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl) {
+        return seite(geschaeftsjahr, nach, anzahl, Optional.empty());
+    }
+
+    @Override
+    public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl, Optional<Sichtregel> sicht) {
         String s = schema();
+        SichtregelSql.Ausdruck filter = sicht.map(regel -> SichtregelSql.dokument(regel, "d"))
+                .orElse(new SichtregelSql.Ausdruck("", Map.of()));
         try (Connection v = datenquelle.get().getConnection()) {
+            v.setAutoCommit(false);
+            try (Statement suchpfad = v.createStatement()) {
+                suchpfad.execute("set local search_path to " + s + ", public");
+            }
             List<Kopf> koepfe = new ArrayList<>();
             // UUID-Ordnung von PostgreSQL ist bytweise; dieselbe Ordnung nutzt «id > ?»
             String sql = """
@@ -87,14 +103,21 @@ public class JdbcExportBelege implements ExportBelege {
                     where d.status = 'ARCHIVIERT'
                       and (d.geschaeftsjahr = ? or (d.geschaeftsjahr is null and h.id is not null))
                       and d.id > ?
+                      %s
                     order by d.id limit ?
-                    """.formatted(s, s, s, s, s);
-            try (PreparedStatement p = v.prepareStatement(sql)) {
+                    """.formatted(s, s, s, s, s,
+                    filter.bedingung().isBlank() ? "" : "and " + filter.bedingung());
+            PreparedSql vorbereitet = benannteParameterBinden(sql, filter.parameter());
+            try (PreparedStatement p = v.prepareStatement(vorbereitet.sql())) {
                 p.setQueryTimeout(JdbcExportRepository.ZEITGRENZE_S);
                 p.setInt(1, geschaeftsjahr);
                 p.setInt(2, geschaeftsjahr);
                 p.setObject(3, nach.orElse(VOR_ALLEN), Types.OTHER);
-                p.setInt(4, anzahl);
+                int parameter = 4;
+                for (Object wert : vorbereitet.werte()) {
+                    p.setObject(parameter++, wert);
+                }
+                p.setInt(parameter, anzahl);
                 try (ResultSet z = p.executeQuery()) {
                     while (z.next()) {
                         koepfe.add(new Kopf(z.getObject(1, UUID.class), z.getString(2),
@@ -104,6 +127,7 @@ public class JdbcExportBelege implements ExportBelege {
                                 z.getBoolean(15), z.getObject(16, UUID.class)));
                     }
                 }
+
             }
             Map<UUID, List<Datei>> originale = originale(v, s, koepfe.stream()
                     .filter(k -> k.pdfaFehlt() || k.pdfa() == null).map(Kopf::id).toList());
@@ -116,10 +140,30 @@ public class JdbcExportBelege implements ExportBelege {
                         k.belegnummer(), k.richtung(), k.betrag(), k.waehrung(), dateien, List.of(),
                         k.hauptfassung(), k.beilageZu()));
             }
+            v.commit();
             return belege;
         } catch (SQLException e) {
             throw new IllegalStateException("Belege des Exports nicht gelesen", e);
         }
+    }
+
+    private record PreparedSql(String sql, List<Object> werte) {
+    }
+
+    private static PreparedSql benannteParameterBinden(String sql, Map<String, Object> parameter) {
+        Matcher matcher = BENANNTER_PARAMETER.matcher(sql);
+        StringBuffer gebunden = new StringBuffer();
+        List<Object> werte = new ArrayList<>();
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if (!parameter.containsKey(name)) {
+                throw new IllegalStateException("Sichtfilter ohne SQL-Parameter: " + name);
+            }
+            werte.add(parameter.get(name));
+            matcher.appendReplacement(gebunden, "?");
+        }
+        matcher.appendTail(gebunden);
+        return new PreparedSql(gebunden.toString(), List.copyOf(werte));
     }
 
     private static Map<UUID, List<Datei>> originale(Connection v, String s, List<UUID> ids) throws SQLException {

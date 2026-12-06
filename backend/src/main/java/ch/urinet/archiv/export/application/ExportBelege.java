@@ -1,5 +1,7 @@
 package ch.urinet.archiv.export.application;
 
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -73,6 +75,14 @@ public interface ExportBelege {
 
     /** Höchstens {@code anzahl} archivierte Dokumente des Geschäftsjahres nach ID geordnet, nach {@code nach}. */
     List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl);
+
+    /** Wie {@link #seite(int, Optional, int)}, zusätzlich auf die Sicht des anfordernden Treuhänders begrenzt. */
+    default List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl, Optional<Sichtregel> sicht) {
+        if (sicht.isPresent()) {
+            throw new UnsupportedOperationException("Dokumentensicht im Jahresexport nicht angebunden");
+        }
+        return seite(geschaeftsjahr, nach, anzahl);
+    }
 
     /** Alle Dateien der Manifeste mit Datum von {@code von} bis {@code bis} (beide inklusive), nach Datum. */
     List<Manifestdatei> manifeste(LocalDate von, LocalDate bis);

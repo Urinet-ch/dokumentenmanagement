@@ -2056,8 +2056,8 @@ components:
           type:
           - string
           - "null"
-          description: "vorsignierte Adresse des ZIP, nur bei GET /exporte/{id} fü\
-            r einen fertigen, nicht abgelaufenen Export"
+          description: "Download-Adresse des ZIP, nur bei einem fertigen, nicht abgelaufenen\
+            \ Export"
         fehlerId:
           description: "nur bei FEHLER: Fehler-ID des letzten Fehlversuchs, im Log\
             \ des Archivs nachzuschlagen (keine Werte); fehlt bei älteren Fehlern"
@@ -7913,6 +7913,40 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/exporte/{id}/datei:
+    get:
+      summary: Jahresexport herunterladen
+      description: Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und
+        der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben
+        403; fehlende oder abgelaufene Exporte 404.
+      tags:
+      - Exporte
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ZIP des Jahresexports
+          content:
+            application/zip:
+              schema:
+                format: binary
+                type: string
+        "403":
+          description: Jahresfreigabe fehlt oder wurde widerrufen
+        "404":
+          description: "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+        "401":
+          description: Not Authorized
       security:
       - SecurityScheme:
         - inhaber
