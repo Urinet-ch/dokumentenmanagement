@@ -47,6 +47,7 @@ public final class OeffentlicheAntwortFilter {
             + "(?:[\\p{L}]{2,63}+|xn--[a-z0-9-]{1,59}+)(?![\\p{L}\\p{N}_-])"
             + "(?::[0-9]+)?(?:/[^\\s<>\"'«»]*)?";
     private static final Pattern DOMAIN_MUSTER = Pattern.compile("(?iu)" + DOMAIN_LINK);
+    private static final Set<String> FACHABKUERZUNGEN = Set.of("Dipl.Ing", "Prof.Dr", "Prof.Dr.med", "S.Art");
     private static final Pattern LINK = Pattern.compile(
             "(?iu)(?<![\\p{L}\\p{N}@-])(?:" + EMAIL
                     + "|" + SCHEMA_LINK
@@ -190,10 +191,7 @@ public final class OeffentlicheAntwortFilter {
         String adresse = link.regionMatches(true, 0, "mailto:", 0, 7) ? link.substring(7) : link;
         boolean nackteDomain = link.indexOf('/') < 0 && link.indexOf(':') < 0 && link.indexOf('@') < 0
                 && DOMAIN_MUSTER.matcher(link).matches();
-        boolean fachstelle = link.equals("Dr.med") && end + 2 < text.length() && text.charAt(end) == '.'
-                && Character.isWhitespace(text.charAt(end + 1)) && Character.isUpperCase(text.charAt(end + 2))
-                || link.equals("Art.Nr") && end + 1 < text.length() && Character.isWhitespace(text.charAt(end))
-                && Character.isDigit(text.charAt(end + 1));
+        boolean fachstelle = fachabkuerzung(link, end, text);
         boolean dateiname = link.indexOf('.') == link.lastIndexOf('.') && link.toLowerCase(Locale.ROOT).endsWith(".zip")
                 && start >= 7 && text.subSequence(start - 7, start).toString().equals("Datei «")
                 && end < text.length() && text.charAt(end) == '»';
@@ -202,6 +200,21 @@ public final class OeffentlicheAntwortFilter {
                 && !echteTld(link)) || EMAIL_MUSTER.matcher(adresse).matches()
                 && kontakte.stream().anyMatch(adresse::equalsIgnoreCase)
                 || erlaubt(link, origin);
+    }
+
+    private static boolean fachabkuerzung(String link, int end, CharSequence text) {
+        if (link.equals("Art.Nr")) {
+            return end + 1 < text.length() && Character.isWhitespace(text.charAt(end))
+                    && Character.isDigit(text.charAt(end + 1));
+        }
+        if (link.equals("S.Art")) {
+            return end == text.length() || !Character.isLetterOrDigit(text.charAt(end));
+        }
+        if (link.equals("Dr.med") || FACHABKUERZUNGEN.contains(link)) {
+            return end + 2 < text.length() && text.charAt(end) == '.'
+                    && Character.isWhitespace(text.charAt(end + 1)) && Character.isUpperCase(text.charAt(end + 2));
+        }
+        return false;
     }
 
     private static boolean echteTld(String link) {

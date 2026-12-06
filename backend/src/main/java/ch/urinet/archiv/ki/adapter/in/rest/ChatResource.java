@@ -181,6 +181,11 @@ public class ChatResource {
                                       @Schema(nullable = true, maxLength = ChatBewertung.MAX_FREITEXT) String freitext) {
     }
 
+    @Schema(name = "ChatSteuerBewertungEingabe")
+    public record SteuerBewertungEingabeDto(@Schema(required = true, minimum = "1", maximum = "5") Integer sterne,
+                                            @Schema(nullable = true) String grund) {
+    }
+
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
@@ -191,8 +196,8 @@ public class ChatResource {
             description = "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} "
                     + "je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, "
                     + "datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] "
-                    + "vor «fertig» {gespraechId, nachrichtId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug "
-                    + "fehlt die nachrichtId, da der Durchgang nicht gespeichert wird. «fehler» {meldung, "
+                    + "vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug "
+                    + "fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, "
                     + "gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 "
                     + "NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After "
                     + "und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; "
@@ -325,10 +330,10 @@ public class ChatResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "Nicht persistierte Steuerantwort bewerten",
             description = "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung "
-                    + "aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
+                    + "aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
                     + "stammt aus dem abgeschlossenen Chat-Durchgang.")
     @RequestBody(required = true, description = "Bewertung ohne Steuerinhalte",
-            content = @Content(schema = @Schema(implementation = BewertungEingabeDto.class)))
+            content = @Content(schema = @Schema(implementation = SteuerBewertungEingabeDto.class)))
     @APIResponse(responseCode = "204", description = "Bewertung gespeichert")
     @APIResponse(responseCode = "400", description = "Bewertung ungültig")
     @APIResponse(responseCode = "404", description = "Steuerlauf nicht gefunden")
@@ -338,7 +343,10 @@ public class ChatResource {
     public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
         aufloesung.pruefen();
         BewertungEingabe eingabe = bewertungEingabe(bewertungKoerper(body));
-        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund(), eingabe.freitext());
+        if (eingabe.freitext() != null) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund());
         return Response.noContent().build();
     }
 
