@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -175,5 +176,32 @@ class OeffentlicheAntwortFilterTest {
     void werkzeugbeschreibungVerarbeitetLangeWiederholungen() {
         assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
                 OeffentlicheAntwortFilter.filtern("Werkzeugbeschreibung ".repeat(1000), Optional.empty(), PROMPT));
+    }
+
+    @Test
+    void langeAntwortenUndProblematischeWiederholungenScheiternGeschlossen() {
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            for (String text : List.of("a.".repeat(10000), "_.".repeat(10000), ".a".repeat(10000),
+                    "a".repeat(20000), " ".repeat(20000))) {
+                assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT))
+                        .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
+            }
+            assertThat(OeffentlicheAntwortFilter.filtern(" ".repeat(8000), Optional.empty(), PROMPT))
+                    .isEqualTo(" ".repeat(8000));
+            OeffentlicheAntwortFilter.filtern("_.".repeat(3999), Optional.empty(), PROMPT);
+        });
+    }
+
+    @Test
+    void neueLinkmusterVerarbeitenAuchOhneLaengenbegrenzungLangeWiederholungen() {
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            for (String muster : List.of(OeffentlicheAntwortFilter.SCHEMA_LINK, OeffentlicheAntwortFilter.DOMAIN_LINK)) {
+                Pattern pattern = Pattern.compile("(?iu)(?<![\\p{L}\\p{N}@-])(?:" + muster + ")");
+                for (String text : List.of("a.".repeat(10000), "_.".repeat(10000), ".a".repeat(10000),
+                        "a".repeat(20000))) {
+                    pattern.matcher(text).find();
+                }
+            }
+        });
     }
 }
