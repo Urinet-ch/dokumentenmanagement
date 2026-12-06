@@ -23,6 +23,7 @@ public final class SteuerTabellen {
     private static final String OFFICE_REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     private static final String PACKAGE_REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
     private static final String CONTENT_TYPES_NS = "http://schemas.openxmlformats.org/package/2006/content-types";
+    private static final XMLOutputFactory XML_FACTORY = XMLOutputFactory.newFactory();
     private static final int TEXT_STYLE = 1;
     private static final int BETRAG_STYLE = 2;
     private static final String[] SPALTEN = {"Steuerjahr", "Kategoriecode", "Kategorie", "Belegdatum", "Partner",
@@ -52,14 +53,12 @@ public final class SteuerTabellen {
 
     public static void xlsx(OutputStream ziel, List<SteuerExportZeile> zeilen) throws IOException {
         ZipOutputStream zip = new ZipOutputStream(ziel, StandardCharsets.UTF_8);
-        // Provider-Factories sind nicht als threadsicher garantiert; jede Exportausführung erhält ihre eigene.
-        XMLOutputFactory factory = XMLOutputFactory.newFactory();
-        xmlEintrag(zip, factory, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
-        xmlEintrag(zip, factory, "_rels/.rels", SteuerTabellen::paketBeziehungen);
-        xmlEintrag(zip, factory, "xl/workbook.xml", SteuerTabellen::arbeitsmappe);
-        xmlEintrag(zip, factory, "xl/_rels/workbook.xml.rels", SteuerTabellen::arbeitsmappenBeziehungen);
-        xmlEintrag(zip, factory, "xl/styles.xml", SteuerTabellen::stile);
-        xmlEintrag(zip, factory, "xl/worksheets/sheet1.xml", xml -> blatt(xml, zeilen));
+        xmlEintrag(zip, "[Content_Types].xml", SteuerTabellen::inhaltstypen);
+        xmlEintrag(zip, "_rels/.rels", SteuerTabellen::paketBeziehungen);
+        xmlEintrag(zip, "xl/workbook.xml", SteuerTabellen::arbeitsmappe);
+        xmlEintrag(zip, "xl/_rels/workbook.xml.rels", SteuerTabellen::arbeitsmappenBeziehungen);
+        xmlEintrag(zip, "xl/styles.xml", SteuerTabellen::stile);
+        xmlEintrag(zip, "xl/worksheets/sheet1.xml", xml -> blatt(xml, zeilen));
         zip.finish();
         zip.flush();
     }
@@ -198,13 +197,12 @@ public final class SteuerTabellen {
         xml.writeEndElement();
     }
 
-    private static void xmlEintrag(ZipOutputStream zip, XMLOutputFactory factory, String pfad,
-                                   XmlSchreiber schreiber) throws IOException {
+    private static void xmlEintrag(ZipOutputStream zip, String pfad, XmlSchreiber schreiber) throws IOException {
         ZipEntry eintrag = new ZipEntry(pfad);
         eintrag.setTimeLocal(LocalDateTime.of(1980, 1, 1, 0, 0));
         zip.putNextEntry(eintrag);
         try {
-            XMLStreamWriter xml = factory.createXMLStreamWriter(zip, StandardCharsets.UTF_8.name());
+            XMLStreamWriter xml = xmlWriter(zip);
             xml.writeStartDocument(StandardCharsets.UTF_8.name(), "1.0");
             schreiber.schreiben(xml);
             xml.writeEndDocument();
@@ -213,6 +211,13 @@ public final class SteuerTabellen {
             throw new IOException("XLSX-Export konnte nicht erstellt werden", e);
         } finally {
             zip.closeEntry();
+        }
+    }
+
+    private static XMLStreamWriter xmlWriter(OutputStream output) throws XMLStreamException {
+        // XML-Ausgabefactories sind nicht zwingend threadsicher; nur das Erzeugen des Writers wird serialisiert.
+        synchronized (XML_FACTORY) {
+            return XML_FACTORY.createXMLStreamWriter(output, StandardCharsets.UTF_8.name());
         }
     }
 

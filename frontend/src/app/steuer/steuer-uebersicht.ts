@@ -1,4 +1,4 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, DOCUMENT, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -283,9 +283,12 @@ export class SteuerUebersicht implements OnInit {
           this.weitere.set(stand.weitere);
           this.laedt.set(false);
         },
-        error: () => {
+        error: fehler => {
           this.laedt.set(false);
-          this.fehler.set(this.texte.ladeFehler);
+          this.fehler.set(fehler instanceof HttpErrorResponse && fehler.status === 413
+            && fehler.error?.fehlercode === 'STEUER_UEBERSICHT_ZU_GROSS'
+            ? this.texte.uebersichtZuGross
+            : this.texte.ladeFehler);
         },
       });
   }
