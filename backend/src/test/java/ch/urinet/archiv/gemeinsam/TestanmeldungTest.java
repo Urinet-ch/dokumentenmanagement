@@ -3,6 +3,8 @@ package ch.urinet.archiv.gemeinsam;
 import io.restassured.builder.ResponseBuilder;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.util.Locale;
 
@@ -26,6 +28,14 @@ class TestanmeldungTest {
         } finally {
             Locale.setDefault(Locale.Category.FORMAT, vorher);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"0, 0", "23999, 0", "24000, 0", "24001, 6099", "25001, 5099", "29999, 101"})
+    void totpWartetBeiZuWenigRestzeitBisZumNaechstenZeitfenster(long vergangeneMillis, long erwartetMillis) {
+        long jetztMillis = 120_000 + vergangeneMillis;
+
+        assertThat(Testanmeldung.wartezeitBisSicheremSchritt(jetztMillis)).isEqualTo(erwartetMillis);
     }
 
     @Test

@@ -3,6 +3,8 @@ package ch.urinet.archiv.verarbeitung;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
+import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -39,6 +41,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @Tag("start-4")
 @QuarkusTest
+@QuarkusTestResource(WerkzeugImageTestRessource.class)
 @TestProfile(VerarbeitenZeitgrenzeTest.KurzeZeitgrenze.class)
 class VerarbeitenZeitgrenzeTest {
 

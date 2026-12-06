@@ -7,6 +7,7 @@ import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
 import ch.urinet.archiv.verarbeitung.application.ArchivierenHandler;
 import ch.urinet.archiv.verarbeitung.application.AuftragArbeiter;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
@@ -19,6 +20,7 @@ import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
 import io.agroal.api.AgroalDataSource;
+import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
@@ -56,6 +58,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Fehlerpfade von VERARBEITEN mit synthetischen Dokumenten (Req 5.4, 5.6 und 5.7). */
 @QuarkusTest
+@QuarkusTestResource(WerkzeugImageTestRessource.class)
 class VerarbeitungResilienzTest {
 
     private static final String MANDANT = "urinet";

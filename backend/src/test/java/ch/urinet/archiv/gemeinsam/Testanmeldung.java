@@ -27,6 +27,8 @@ public final class Testanmeldung {
 
     public static final String PASSWORT = "Test-Passwort-1";
     public static final String OTP_SECRET = "urinet-archiv-test-otp-nur-lokal";
+    private static final long TOTP_SCHRITT_MILLIS = 30_000;
+    private static final long TOTP_MIN_RESTZEIT_MILLIS = 6_000; // 1 s Reserve vor dem nötigen 5-s-Puffer
 
     private record Token(String wert, long gueltigBis) {
     }
@@ -114,18 +116,30 @@ public final class Testanmeldung {
     }
 
     private static synchronized long freierSchritt(String benutzer) {
-        long schritt = sekunden() / 30;
-        if (Long.valueOf(schritt).equals(LETZTER_SCHRITT.get(benutzer))) {
+        while (true) {
+            long jetztMillis = System.currentTimeMillis();
+            long schritt = Math.floorDiv(jetztMillis, TOTP_SCHRITT_MILLIS);
+            long restzeitMillis = TOTP_SCHRITT_MILLIS - Math.floorMod(jetztMillis, TOTP_SCHRITT_MILLIS);
+            long wartezeitMillis = wartezeitBisSicheremSchritt(jetztMillis);
+            if (Long.valueOf(schritt).equals(LETZTER_SCHRITT.get(benutzer))) {
+                wartezeitMillis = Math.max(wartezeitMillis, restzeitMillis + 100);
+            }
+            if (wartezeitMillis == 0) {
+                LETZTER_SCHRITT.put(benutzer, schritt);
+                return schritt;
+            }
             try {
-                Thread.sleep((schritt + 1) * 30_000 - System.currentTimeMillis() + 100);
+                Thread.sleep(wartezeitMillis);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(e);
             }
-            schritt = sekunden() / 30;
         }
-        LETZTER_SCHRITT.put(benutzer, schritt);
-        return schritt;
+    }
+
+    static long wartezeitBisSicheremSchritt(long jetztMillis) {
+        long restzeitMillis = TOTP_SCHRITT_MILLIS - Math.floorMod(jetztMillis, TOTP_SCHRITT_MILLIS);
+        return restzeitMillis < TOTP_MIN_RESTZEIT_MILLIS ? restzeitMillis + 100 : 0;
     }
 
     private static long sekunden() {
