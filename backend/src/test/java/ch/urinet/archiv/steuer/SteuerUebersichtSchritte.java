@@ -151,6 +151,23 @@ public class SteuerUebersichtSchritte {
         }
     }
 
+    @Und("dieselbe Datei hat im Folgejahr eine bestätigte Markierung einer anderen Kategorie und einen unbestätigten Betrag")
+    public void weitereKategorieImFolgejahr() {
+        im(() -> {
+            SteuerMarkierung bestaetigt = SteuerMarkierung.neu(UUID.randomUUID(), dokument, jahr + 1,
+                    new SteuerKategorie("FIRMA_B", "Firma B", SteuerBereich.FIRMA, "v1"),
+                    new BigDecimal("9.99"), "CHF", SteuerBetragQuelle.MANUELL, true, "Teilbetrag", "test", ZEIT);
+            markierungen.anlegen(bestaetigt);
+            markierungen.versionAnhaengen(bestaetigt.statusSetzen(SteuerMarkierungStatus.BESTAETIGT,
+                    "test", ZEIT.plusSeconds(1)), 1);
+            SteuerMarkierung unbestaetigt = SteuerMarkierung.neu(UUID.randomUUID(), dokument, jahr + 1,
+                    new SteuerKategorie("FIRMA_B", "Firma B", SteuerBereich.FIRMA, "v1"),
+                    new BigDecimal("999.00"), "CHF", SteuerBetragQuelle.MANUELL, true, "Teilbetrag", "test", ZEIT);
+            markierungen.anlegen(unbestaetigt);
+            return null;
+        });
+    }
+
     @Und("zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert")
     public void markieren() {
         for (var fall : List.of(
@@ -202,6 +219,8 @@ public class SteuerUebersichtSchritte {
                 return switch (code) {
                     case "FIRMA_A" -> Optional.of(
                             new SteuerKategorie("FIRMA_A", "Firma A", SteuerBereich.FIRMA, "v1"));
+                case "FIRMA_B" -> Optional.of(
+                            new SteuerKategorie("FIRMA_B", "Firma B", SteuerBereich.FIRMA, "v1"));
                     case "PRIVAT_A" -> Optional.of(
                             new SteuerKategorie("PRIVAT_A", "Privat A", SteuerBereich.PRIVAT, "v1"));
                     default -> Optional.empty();
@@ -293,15 +312,49 @@ public class SteuerUebersichtSchritte {
         String export = "/api/v1/steuerjahre/" + jahr + "/export/";
         for (String benutzer : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
             String token = Testanmeldung.token(benutzer);
-            given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
-            given().auth().oauth2(token).get(basis).then().statusCode(403);
-            given().auth().oauth2(token).contentType(ContentType.JSON)
+            Response uebersichtAntwort = given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr);
+            assertThat(uebersichtAntwort.statusCode()).isEqualTo(403);
+            assertThat(uebersichtAntwort.asString()).doesNotContain(dokument.toString(), "Partner A", "12.34",
+                    "3.66", "16.00");
+            Response markierungenAntwort = given().auth().oauth2(token).get(basis);
+            assertThat(markierungenAntwort.statusCode()).isEqualTo(403);
+            assertThat(markierungenAntwort.asString()).doesNotContain(dokument.toString(), "Partner A", "12.34",
+                    "3.66", "16.00");
+            Response anlegenAntwort = given().auth().oauth2(token).contentType(ContentType.JSON)
                     .body(Map.of("steuerjahr", jahr, "kategorieCode", "FIRMA_A", "betrag", "1.00",
                             "waehrung", "CHF", "betragQuelle", "DOKUMENT", "teilbetrag", false))
-                    .post(basis).then().statusCode(403);
-            given().auth().oauth2(token).get(export + "csv").then().statusCode(403);
-            given().auth().oauth2(token).get(export + "xlsx").then().statusCode(403);
+                    .post(basis);
+            assertThat(anlegenAntwort.statusCode()).isEqualTo(403);
+            assertThat(anlegenAntwort.asString()).doesNotContain(dokument.toString(), "Partner A", "12.34",
+                    "3.66", "16.00");
+            Response csvAntwort = given().auth().oauth2(token).get(export + "csv");
+            assertThat(csvAntwort.statusCode()).isEqualTo(403);
+            assertThat(csvAntwort.asString()).doesNotContain(dokument.toString(), "Partner A", "12.34",
+                    "3.66", "16.00");
+            Response xlsxAntwort = given().auth().oauth2(token).get(export + "xlsx");
+            assertThat(xlsxAntwort.statusCode()).isEqualTo(403);
+            assertThat(xlsxAntwort.asString()).doesNotContain(dokument.toString(), "Partner A", "12.34",
+                    "3.66", "16.00");
         }
+    }
+
+    @Und("das Folgejahr enthält nur die bestätigte andere Kategorie, auch im Export")
+    public void folgejahrEnthaeltNurBestaetigteKategorie() {
+        Response uebersichtAntwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuer/uebersicht/" + (jahr + 1));
+        uebersichtAntwort.then().statusCode(200)
+                .body("zeilen.size()", equalTo(1))
+                .body("zeilen[0].kategorieCode", equalTo("FIRMA_B"))
+                .body("zeilen[0].betrag", equalTo("9.99"))
+                .body("zeilen[0].kategorieSumme", equalTo("9.99"))
+                .body("zeilen[0].jahresSumme", equalTo("9.99"));
+        assertThat(uebersichtAntwort.asString()).doesNotContain("999.00", "FIRMA_A");
+
+        String csv = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .get("/api/v1/steuerjahre/" + (jahr + 1) + "/export/csv")
+                .then().statusCode(200).extract().asString();
+        assertThat(csv).contains("FIRMA_B", "9.99").doesNotContain("999.00", "FIRMA_A");
+        assertThat(csv.lines().toList()).hasSize(2);
     }
 
     @Dann("erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export")
