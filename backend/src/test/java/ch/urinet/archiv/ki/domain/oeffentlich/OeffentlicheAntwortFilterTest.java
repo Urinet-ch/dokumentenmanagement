@@ -65,4 +65,10 @@ class OeffentlicheAntwortFilterTest {
             assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
         }
     }
+
+    @Test
+    void dateinamenUndFundstellenSindKeineNacktenDomains() {
+        String text = "Siehe Jahresbericht.pdf auf Seite 3. Kapitel 3.Abschnitt und Art.Nr 5.";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+    }
 }
