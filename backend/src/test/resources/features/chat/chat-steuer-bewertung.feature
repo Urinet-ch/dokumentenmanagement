@@ -66,7 +66,6 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Und ist der ursprüngliche Bewertungszeitpunkt erhalten
 
   Szenario: Steuerbewertung ohne Freitext
-    Angenommen «inhaber-urinet» hat bereits 199 Bewertungsversuche innerhalb der letzten Stunde
     Angenommen der Testagent liefert diese Folge:
       | art      | name              | dokumente | belege | parameter | wert          |
       | werkzeug | steuer_uebersicht |           |        |           |               |

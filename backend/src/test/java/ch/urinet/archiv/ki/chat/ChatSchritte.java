@@ -239,11 +239,18 @@ public class ChatSchritte {
     }
 
     @Wenn("«{word}» bewertet die nicht persistierte Steuerantwort mit dem Körper «{}»")
-    public void steuerAntwortBewerten(String benutzer, String body) {
+    public void steuerAntwortBewerten(String benutzer, String body) throws SQLException {
         UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        String sub = Testanmeldung.sub(benutzer);
+        String versuche = "select (select count(*) from m_urinet.chat_bewertung_versuch where benutzer = ?) + "
+                + "(select count(*) from m_vhf_gsk.chat_bewertung_versuch where benutzer = ?)";
+        long versucheVorher = zahl(versuche, sub, sub);
         steuerBewertungAntwort = io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token(benutzer))
                 .contentType("application/json").body(body)
                 .when().put("/api/v1/chat/laeufe/" + lauf + "/bewertung");
+        if (steuerBewertungAntwort.statusCode() == 400) {
+            assertThat(zahl(versuche, sub, sub)).isEqualTo(versucheVorher);
+        }
     }
 
     @Dann("ist die Steuerbewertungsanfrage mit Status {int} beantwortet")
