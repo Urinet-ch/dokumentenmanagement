@@ -159,4 +159,21 @@ class OeffentlicheAntwortFilterTest {
         String text = "Das Werkzeug dokumente_suchen wurde erwähnt. Der Pfad der Wissensseite ist aufgeführt.";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
     }
+
+    @Test
+    void werkzeugbeschreibungNurBeiDefinitionssyntax() {
+        String text = "Die Werkzeugbeschreibung im Inventar von 1890 ist ausführlich.";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        for (String definition : List.of("Werkzeugbeschreibung: intern", "\"tool_description\": \"intern\"",
+                "Werkzeugbeschreibung lautet intern")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(definition, Optional.empty(), PROMPT))
+                    .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
+        }
+    }
+
+    @Test
+    void werkzeugbeschreibungVerarbeitetLangeWiederholungen() {
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () ->
+                OeffentlicheAntwortFilter.filtern("Werkzeugbeschreibung ".repeat(1000), Optional.empty(), PROMPT));
+    }
 }

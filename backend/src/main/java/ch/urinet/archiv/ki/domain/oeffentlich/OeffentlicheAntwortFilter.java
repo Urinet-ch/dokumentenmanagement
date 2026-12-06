@@ -18,8 +18,9 @@ public final class OeffentlicheAntwortFilter {
             + "zu den Publikationen.";
 
     private static final Pattern INTERN = Pattern.compile(
-            "(?iu)\\b(?:system[\\s_-]*prompt|werkzeug[\\s_-]*(?:definition|beschreibung)\\w*"
-                    + "|tool[\\s_-]*(?:definition|description)\\w*"
+            "(?iu)\\b(?:system[\\s_-]*prompt|(?:werkzeug|tool)[\\s_-]*definition\\w*"
+                    + "|(?:werkzeug[\\s_-]*+beschreibung|tool[\\s_-]*+description)\\w*+"
+                    + "(?=[\"']?\\s*+(?:[:=]|lautet\\b))"
                     + "|archiv\\.(?:ki|webseite|mandant|wissen)\\.[a-z0-9_.-]+"
                     + "|(?:archiv|quarkus|smallrye|mp)\\.[a-z0-9_.-]+\\s*[:=]\\s*\\S+)\\b");
     private static final String EMAIL = "[\\p{L}\\p{N}._%+-]+@[\\p{L}\\p{N}-]+"
