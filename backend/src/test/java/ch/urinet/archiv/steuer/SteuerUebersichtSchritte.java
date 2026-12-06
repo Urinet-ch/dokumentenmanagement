@@ -1,6 +1,8 @@
 package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -84,6 +86,7 @@ public class SteuerUebersichtSchritte {
     private Response treuhaenderUebersicht;
     private Response treuhaenderCsv;
     private Response treuhaenderXlsx;
+    private final Map<String, Long> verweigerungenVorher = new java.util.HashMap<>();
 
     @Inject MandantKontext kontext;
     @Inject MandantProvisionierung provisionierung;
@@ -110,7 +113,10 @@ public class SteuerUebersichtSchritte {
                 select g from generate_series(2477, 9999) g
                 where not exists (select 1 from steuer_markierung_version v where v.steuerjahr = g)
                   and not exists (select 1 from m_vhf_gsk.steuer_markierung_version v where v.steuerjahr = g)
+                  and not exists (select 1 from steuer_jahresfreigabe f where f.jahr in (g - 1, g))
+                  and not exists (select 1 from m_vhf_gsk.steuer_jahresfreigabe f where f.jahr in (g - 1, g))
                   and not exists (select 1 from m_steuer_privat.steuer_markierung_version v where v.steuerjahr = g)
+                  and not exists (select 1 from m_steuer_privat.steuer_jahresfreigabe f where f.jahr in (g - 1, g))
                 order by g limit 1
                 """).getSingleResult()).intValue());
         original = ClientProxy.unwrap(kategorien);
@@ -206,6 +212,12 @@ public class SteuerUebersichtSchritte {
                             new SteuerKategorie("PRIVAT_A", "Privat A", SteuerBereich.PRIVAT, "v1"));
                     default -> Optional.empty();
                 };
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return List.of("FIRMA_A", "PRIVAT_A").contains(code)
+                        ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         };
     }
@@ -304,6 +316,21 @@ public class SteuerUebersichtSchritte {
         }
     }
 
+    @Und("eine aktive Jahresfreigabe erlaubt dem Treuhänder die Übersicht und Exporte")
+    public void treuhaenderMitFreigabe() {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        String token = Testanmeldung.token("treuhaender-urinet");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr)
+                .then().statusCode(200).body("zeilen.size()", equalTo(2));
+        String csv = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/csv")
+                .then().statusCode(200).extract().asString();
+        assertThat(csv).contains("Partner B");
+        given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/xlsx")
+                .then().statusCode(200);
+    }
+
     @Dann("erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export")
     public void treuhaenderOhneFreigabe() {
         String token = Testanmeldung.token("treuhaender-urinet");
@@ -312,6 +339,42 @@ public class SteuerUebersichtSchritte {
             given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
                     .then().statusCode(403);
         }
+    }
+
+    @Wenn("Mitarbeiter und Treuhänder ohne Jahresfreigabe Steuerzugriffe versuchen")
+    public void verweigerteSteuerzugriffe() {
+        for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
+            for (String aktion : List.of("A32", "A33", "A37")) {
+                verweigerungenVorher.put(benutzer + aktion, anzahlVerweigerungen(benutzer, aktion));
+            }
+            String token = Testanmeldung.token(benutzer);
+            given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+            for (String format : List.of("csv", "xlsx")) {
+                given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
+                        .then().statusCode(403);
+            }
+            given().auth().oauth2(token).contentType(ContentType.JSON)
+                    .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                    .post("/api/v1/steuer/jahresfreigaben").then().statusCode(403);
+        }
+    }
+
+    @Dann("werden die Verweigerungen mit der jeweiligen Aktion protokolliert")
+    public void verweigerungenProtokolliert() {
+        for (String benutzer : List.of("mitarbeiter-urinet", "treuhaender-urinet")) {
+            for (String aktion : List.of("A32", "A33", "A37")) {
+                long neu = anzahlVerweigerungen(benutzer, aktion) - verweigerungenVorher.get(benutzer + aktion);
+                assertThat(neu).as(benutzer + " " + aktion).isEqualTo(aktion.equals("A33") ? 2 : 1);
+            }
+        }
+    }
+
+    private long anzahlVerweigerungen(String benutzer, String aktion) {
+        return im(() -> ((Number) em.get().createNativeQuery("""
+                select count(*) from zugriff_protokoll
+                where benutzer = :benutzer and aktion = 'VERWEIGERT' and details ->> 'grund' = :aktion
+                """).setParameter("benutzer", Testanmeldung.sub(benutzer))
+                .setParameter("aktion", aktion).getSingleResult()).longValue());
     }
 
     @Angenommen("ein Inhaber hat das Steuerjahr freigegeben")

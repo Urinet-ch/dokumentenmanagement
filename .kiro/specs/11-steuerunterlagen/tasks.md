@@ -75,7 +75,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 1.3, 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
-- [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
+- [x] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
   - Bestehende Rechtematrix aus Spec 01 und Vertraulichkeit vor Listen, Summen, Quellen,
     Exporten und Downloads anwenden; widerrufbare Jahresfreigabe für A32–A35 des Treuhänders,
     ohne Schreibrechte, nur mit nötigen Dokument- und Chatrechten. `mitarbeiter` und
@@ -150,16 +150,16 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
   - Erkennung ohne persistierte Nachricht: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` wird `verlauf_vollstaendig = false` dauerhaft am Gespräch gesetzt; damit bleiben auch frühere Antworten für Analysevorschläge gesperrt (Spec 04, design.md, «Umsetzung 38.1»).
-  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Bis zur Integration von 33.3 (#916) bleibt
-    A35 für `treuhaender` gemäss Rechtematrix verboten; das Werkzeug wird fail-closed nicht angeboten.
-    Die Aufgabe bleibt bis zur Jahresfreigabe offen.
+  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Nach Integration von 33.3 (#916) erhält der
+    `treuhaender` das Werkzeug nur mit aktiver Jahresfreigabe; beim Aufruf wird das konkrete Jahr geprüft.
+    Die Aufgabe bleibt bis zu den übrigen Nachweisen offen.
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 
 ## Welle 35 — Integration, Dokumentation und Gate
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
-  - Teilstand (PR #918): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle` und Export nachgewiesen; offen bis 33.3/34.3: Treuhänder-Fälle (`@offen-33.3`, Req 8.3/8.5), widerrufene Jahresfreigaben, Req 9.3 und Mappe.
+  - Teilstand (PR #918): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle` und Export nachgewiesen; nach Integration von 33.3 laufen auch die Treuhänder-Fälle für Übersicht und Export (Req 8.3). Offen bleiben weitere Nachweise zu widerrufenen Jahresfreigaben, Req 8.5/9.3 und Mappe.
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, erteilte und widerrufene Jahresfreigaben sowie unzulässige Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_

@@ -79,6 +79,15 @@ class RechtematrixSpecTest {
     }
 
     @Test
+    void steuerrechteDesTreuhaendersBleibenOhneJahrespruefungGesperrt() {
+        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33, Aktion.A34, Aktion.A35)) {
+            Ergebnis ergebnis = Rechtematrix.ergebnis(Rolle.TREUHAENDER, aktion);
+            assertThat(ergebnis).isEqualTo(Ergebnis.NUR_MIT_JAHRESFREIGABE);
+            assertThat(ergebnis.zugaenglich()).isFalse();
+        }
+    }
+
+    @Test
     void maschinenlesbareMatrixEntsprichtSpecsUndHttpErgebnissen() throws IOException {
         JsonNode json = JSON.readTree(MASCHINENLESBARE_MATRIX.toFile());
         assertThat(json.path("nichtAngemeldet").asText()).isEqualTo("401");
@@ -189,14 +198,14 @@ class RechtematrixSpecTest {
         assertThat(design).contains(
                 "| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |",
                 "| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |");
-        Map<Rolle, Ergebnis> inhaberOnly = Map.of(
+        Map<Rolle, Ergebnis> mitJahresfreigabe = Map.of(
                 Rolle.INHABER, Ergebnis.ERLAUBT,
                 Rolle.MITARBEITER, Ergebnis.VERBOTEN,
-                Rolle.TREUHAENDER, Ergebnis.VERBOTEN,
+                Rolle.TREUHAENDER, Ergebnis.NUR_MIT_JAHRESFREIGABE,
                 Rolle.GESCHAEFTSSTELLE, Ergebnis.VERBOTEN);
         Map<Aktion, Map<Rolle, Ergebnis>> steuer = new java.util.LinkedHashMap<>();
         for (Aktion aktion : List.of(Aktion.A32, Aktion.A33)) {
-            steuer.put(aktion, inhaberOnly);
+            steuer.put(aktion, mitJahresfreigabe);
         }
         return steuer;
     }
@@ -228,6 +237,7 @@ class RechtematrixSpecTest {
             case VERBOTEN -> List.of("403");
             case NICHT_SICHTBAR -> List.of("404");
             case NUR_EIGENE -> List.of("2XX", "404");
+            case NUR_MIT_JAHRESFREIGABE -> List.of("2XX", "403");
         };
     }
 }

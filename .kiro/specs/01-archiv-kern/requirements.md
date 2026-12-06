@@ -143,10 +143,10 @@ damit Lohn- und Vertragsdaten geschützt sind.
 | A24 | Chat-Auswertung ansehen und exportieren | erlaubt | 403 | 403 | 403 |
 | A30 | Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen | erlaubt | 403 | 403 | 403 |
 | A31 | Steuermarkierungen bestätigen oder ablehnen | erlaubt | 403 | 403 | 403 |
-| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | 403 | 403 |
-| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | 403 | 403 |
-| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | 403 | 403 |
-| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | 403 | 403 |
+| A32 | Steuerübersicht und Summen lesen | erlaubt | 403 | nur mit Jahresfreigabe | 403 |
+| A33 | Steuer-Tabellenexport anfordern und herunterladen | erlaubt | 403 | nur mit Jahresfreigabe | 403 |
+| A34 | Steuermappe anfordern, Status lesen und herunterladen | erlaubt | 403 | nur mit Jahresfreigabe | 403 |
+| A35 | Steuerwerkzeug im Chat nutzen | erlaubt | 403 | nur mit Jahresfreigabe | 403 |
 | A36 | Steuerkategorien konfigurieren | erlaubt | 403 | 403 | 403 |
 | A37 | Jahresfreigabe erteilen oder widerrufen | erlaubt | 403 | 403 | 403 |
 
@@ -167,8 +167,8 @@ A24 ergänzt Spec 02, Requirement 15.5 (Entscheid und Korrektur von Fabian am 22
 Chat-Auswertung ansehen und exportieren. Die Aktion gilt nicht für API-Tokens oder Webseiten-Schlüssel; für `geschaeftsstelle`
 und die übrigen Rollen gilt 403.
 
-Für A32–A35 gilt die 403-Zelle des `treuhaender` nur bis zur Umsetzung der Jahresfreigabe in Spec 11, Aufgabe 33.3;
-danach gelten die durch OD-5 entschiedenen Leserechte für ausdrücklich freigegebene Jahre.
+Für A32–A35 gilt für den `treuhaender` das durch OD-5 entschiedene Leserecht nur für aktuell freigegebene Jahre;
+ohne Jahresfreigabe gilt 403. Die Prüfung des konkreten Jahres ergänzt die allgemeinen Dokumentrechte.
 
 Die Zeilen A25 bis A29 (Stapel, Quellenregister und Quellläufe, Begründungen von Lücken) ergänzt Spec 09, Requirement 15.1 (freigegeben mit dem Merge von #745 am 28.11.2026), mit derselben Bedeutung von «erlaubt», «403» und «404» und demselben Vorrang 404 vor 403. Sie stehen nicht in dieser Tabelle; `Aktion` und `RechtematrixSpecTest` übernehmen sie mit Spec 09, Aufgabe 27.2.
 
@@ -209,7 +209,7 @@ Präzisierung zu A6 und A12 (entschieden von Fabian am 14.11.2026, Requirement 1
 29. Das Archiv SOLL das Client-Geheimnis von Google nur als Secret wie die übrigen führen (GitHub-Secret `GOOGLE_CLIENT_SECRET`, Secret-Datei `google_client_secret`; nie im Realm-Export, im Repository oder in Logs); der Realm-Export SOLL mit O.8 höchstens den Identity Provider `google` mit Platzhalter für das Geheimnis enthalten (geprüft von `RealmExportTest` und `RealmExportKeycloakTest`).
 30. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein Benutzer mit Rolle `inhaber` die Aktion A37 ausführt, DANN SOLL das Archiv eine Jahresfreigabe für den `treuhaender` erteilen oder widerrufen können. Die Freigabe SOLL widerrufbar sein; eine Steuerfreigabe allein SOLL keine Dokumentrechte ändern.
 31. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein `treuhaender` A32 bis A35 verwendet, DANN SOLL das Archiv die Aktion nur für ein aktuell freigegebenes Jahr erlauben; nach Widerruf SOLL es Steuerübersicht, Steuerexporte, Mappe und Steuerwerkzeug für dieses Jahr verweigern.
-32. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein `treuhaender` im Privatmandanten Dokumente liest, sucht oder herunterlädt, DANN SOLL das Archiv zusätzlich zu A2 bis A4 eine aktive Jahresfreigabe für das betroffene Jahr verlangen und die Freigabe bei jedem Download prüfen. Eine Freigabe SOLL keine nach A2 bis A4 unsichtbaren Dokumente sichtbar machen; nicht sichtbare Dokumente SOLLEN auch in Listen, Suchtreffern, Zählern und Quellen verborgen bleiben. Bereits ausgegebene Download-Adressen SOLLEN einen Widerruf nicht umgehen. [offen: Zuordnung eines Dokuments zum freigegebenen Steuerjahr, insbesondere bei fehlendem Belegdatum oder abweichendem Geschäftsjahr.]
+32. Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5): WENN ein `treuhaender` im Privatmandanten Dokumente liest, sucht oder herunterlädt, DANN SOLL das Archiv zusätzlich zu A2 bis A4 eine aktive Jahresfreigabe für das betroffene Jahr verlangen und die Freigabe bei jedem Download prüfen. Eine Freigabe SOLL keine nach A2 bis A4 unsichtbaren Dokumente sichtbar machen; nicht sichtbare Dokumente SOLLEN auch in Listen, Suchtreffern, Zählern und Quellen verborgen bleiben. Bereits ausgegebene Download-Adressen SOLLEN einen Widerruf nicht umgehen. Die Zuordnung eines Dokuments zum Steuerjahr SOLL über seine bestätigte(n) Steuermarkierung(en) erfolgen; ohne bestätigte Markierung SOLL das Dokument für den Treuhänder gesperrt bleiben. Der gesamte Stapelzugriff nach A25 (Liste, Protokoll und Seitenvorschau) und das Quellenregister mit Quellläufen nach A27 SOLLEN ebenfalls an die Jahresfreigabe gebunden sein und bei fehlender Zuordnung gesperrt bleiben. Ein Stapel SOLL nur vollständig sichtbar sein, wenn alle ihm zugeordneten Dokumente nach A2 bis A4 und der Jahresfreigabe sichtbar sind; sonst SOLL der ganze Stapel samt Protokoll und Seitenvorschau verborgen bleiben (Entscheid Fabian vom 05.12.2026).
 
 ### Requirement 3: Upload im Browser (D1)
 **User Story:** Als Inhaber möchte ich PDFs und Bilder vom Mac per Drag & Drop hochladen,

@@ -3,6 +3,7 @@ package ch.urinet.archiv.steuer.application;
 import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -132,6 +133,12 @@ public class SteuerMappeSchritte {
             @Override
             public boolean steuerfunktionAktiv() {
                 return true;
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Set.of("A", "A1", "B", "C", "D", "FREMD", "Z").contains(code)
+                        ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         }, SteuerkategorienAbfrageKonfiguration.class);
     }

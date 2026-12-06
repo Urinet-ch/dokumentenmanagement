@@ -94,15 +94,15 @@ class SzenarienShardTest {
     }
 
     @Test
-    void offeneJahresfreigabeLaeuftNichtImMarkierungenRunner() throws IOException {
+    void jahresfreigabeUebersichtLaeuftImMarkierungenRunner() throws IOException {
         List<List<String>> szenarien = szenarien(FEATURES);
         Expression markierungenRunner = TagExpressionParser.parse(
                 SteuerMarkierungenSzenarienTest.class.getAnnotation(CucumberOptions.class).tags());
-        List<List<String>> offen = szenarien.stream()
-                .filter(tags -> tags.contains("@spec-11") && tags.contains("@offen-33.3")).toList();
+        List<List<String>> jahresfreigabe = szenarien.stream()
+                .filter(tags -> tags.contains("@spec-11") && tags.contains("@steuer-uebersicht")
+                        && tags.contains("@req-8.3")).toList();
 
-        assertThat(offen).isNotEmpty().noneMatch(markierungenRunner::evaluate);
-        assertThat(markierungenRunner.evaluate(List.of("@spec-11"))).isTrue();
+        assertThat(jahresfreigabe).hasSizeGreaterThanOrEqualTo(2).allMatch(markierungenRunner::evaluate);
     }
 
     @Test
@@ -120,14 +120,14 @@ class SzenarienShardTest {
                 List.of("@spec-03", "@wordpress"),           // eigener Runner
                 List.of("@spec-03", "@webseiten-datei-messfall"), // eigener Runner
                 List.of("@spec-01", "@google-oidc"),          // eigener Runner
-                List.of("@spec-11", "@offen-33.3"));          // bis zur Abhängigkeit ausgeschlossen
+                List.of("@spec-11", "@req-8.3"));            // Jahresfreigabe in Shard 2
 
         assertThat(fehler(szenarien)).isEmpty();
-        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(3);
+        assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_2)::evaluate)).hasSize(4);
         assertThat(szenarien.stream().filter(TagExpressionParser.parse(SzenarienShards.SHARD_3)::evaluate)).hasSize(1);
         // ein Szenario in beiden oder keinem Shard wird gemeldet: Ausdruck von Shard 1 ohne Komplement
         assertThat(fehler(szenarien, SzenarienShards.AUSGENOMMEN, SzenarienShards.SHARD_1,
-                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(3);
+                SzenarienShards.AUSGENOMMEN + " and @spec-02", SzenarienShards.SHARD_3)).hasSize(4);
     }
 
     static List<String> fehler(List<List<String>> szenarien) {

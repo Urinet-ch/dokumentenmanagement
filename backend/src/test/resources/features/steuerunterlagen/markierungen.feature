@@ -69,6 +69,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
     Und geänderte Belegangaben erscheinen in der Übersicht
     Und ohne vollständiges Steuerrecht werden keine Summen geliefert
+    Und eine aktive Jahresfreigabe erlaubt dem Treuhänder die Übersicht und Exporte
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
     Und eine Mehrfachänderung protokolliert jede Markierung einzeln
 

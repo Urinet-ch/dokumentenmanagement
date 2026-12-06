@@ -20,6 +20,7 @@ import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
+import jakarta.persistence.EntityManager;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -52,15 +53,46 @@ public class JdbcQuellenRegister implements QuellenRegister {
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
+    private final Instance<EntityManager> entityManager;
 
-    public JdbcQuellenRegister(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung) {
+    public JdbcQuellenRegister(Instance<AgroalDataSource> datenquelle, MandantAufloesung aufloesung,
+                               Instance<EntityManager> entityManager) {
         this.datenquelle = datenquelle;
         this.aufloesung = aufloesung;
+        this.entityManager = entityManager;
     }
 
     @Override
     public List<Quelle> liste() {
         return quellen(quelleAbfrage(schema()) + " order by q.code", List.of());
+    }
+
+    @Override
+    public Set<UUID> eindeutigSichtbareQuellen(Sichtregel sicht) {
+        SichtregelSql.Ausdruck filter = SichtregelSql.dokument(sicht, "d");
+        var abfrage = entityManager.get().createNativeQuery("""
+                select q.id from quelle q
+                where exists (select 1 from quelle_lauf l where l.quelle_id = q.id)
+                  and not exists (
+                      select 1 from quelle_lauf l
+                      where l.quelle_id = q.id
+                        and (l.art = 'TROCKEN' or l.status <> 'FERTIG'
+                          or l.gefunden <> l.neu or l.neu = 0 or l.dublette_pruefsumme <> 0
+                          or l.dublette_fachlich <> 0 or l.uebersprungen <> 0 or l.fehler <> 0
+                          or l.meldungen <> cast('[]' as jsonb)
+                          or exists (select 1 from gmail_anhang_ablehnung a where a.lauf_id = l.id)
+                          or l.neu <> (select count(*) from dokument d where d.quelle_lauf_id = l.id)
+                          or exists (select 1 from dokument d where d.quelle_lauf_id = l.id
+                              and (d.status <> 'ARCHIVIERT' or not (
+                """ + filter.bedingung() + """
+                              )))
+                        )
+                  )
+                """, UUID.class);
+        filter.parameter().forEach(abfrage::setParameter);
+        @SuppressWarnings("unchecked")
+        List<UUID> ids = abfrage.getResultList();
+        return Set.copyOf(ids);
     }
 
     @Override
@@ -218,6 +250,45 @@ public class JdbcQuellenRegister implements QuellenRegister {
     public List<QuellLauf> laeufe(UUID quelleId, int hoechstens) {
         return laeufe(laufAbfrage(schema()) + " where l.quelle_id = ? order by l.gestartet desc, l.id limit ?",
                 List.of(quelleId, hoechstens));
+    }
+
+    @Override
+    public Optional<List<QuellLauf>> sichtbareLaeufe(String code, Sichtregel sicht, int hoechstens) {
+        SichtregelSql.Ausdruck filter = SichtregelSql.dokument(sicht, "d");
+        List<Object> werte = new ArrayList<>();
+        StringBuilder bedingung = new StringBuilder();
+        Matcher name = BENANNT.matcher(filter.bedingung());
+        while (name.find()) {
+            werte.add(Objects.requireNonNull(filter.parameter().get(name.group(1)), name.group(1)));
+            name.appendReplacement(bedingung, "?");
+        }
+        name.appendTail(bedingung);
+        werte.add(0, code);
+        werte.add(hoechstens);
+        String schema = schema();
+        String sql = laufAbfrage(schema) + " " + """
+                where q.code = ?
+                  and exists (select 1 from %1$s.quelle_lauf l where l.quelle_id = q.id)
+                  and not exists (
+                      select 1 from %1$s.quelle_lauf l
+                      where l.quelle_id = q.id
+                        and (l.art = 'TROCKEN' or l.status <> 'FERTIG'
+                          or l.gefunden <> l.neu or l.neu = 0 or l.dublette_pruefsumme <> 0
+                          or l.dublette_fachlich <> 0 or l.uebersprungen <> 0 or l.fehler <> 0
+                          or l.meldungen <> cast('[]' as jsonb)
+                          or exists (select 1 from %1$s.gmail_anhang_ablehnung a where a.lauf_id = l.id)
+                          or l.neu <> (select count(*) from %1$s.dokument d where d.quelle_lauf_id = l.id)
+                          or exists (select 1 from %1$s.dokument d where d.quelle_lauf_id = l.id
+                              and (d.status <> 'ARCHIVIERT' or not (
+                """ .formatted(schema) + bedingung + """
+                              )))
+                        )
+                  )
+                order by l.gestartet desc, l.id
+                limit ?
+                """;
+        List<QuellLauf> laeufe = laeufe(sql, werte);
+        return laeufe.isEmpty() ? Optional.empty() : Optional.of(laeufe);
     }
 
     @Override

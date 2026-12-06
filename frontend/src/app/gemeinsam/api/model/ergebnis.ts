@@ -16,6 +16,7 @@ export const Ergebnis = {
     NurEigene: 'NUR_EIGENE',
     NurLesend: 'NUR_LESEND',
     NurSelbstErfasste: 'NUR_SELBST_ERFASSTE',
+    NurMitJahresfreigabe: 'NUR_MIT_JAHRESFREIGABE',
 } as const;
 export type Ergebnis = typeof Ergebnis[keyof typeof Ergebnis];
 
