@@ -1940,9 +1940,9 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 400 | `TRENNBLATT_UNGUELTIG` | Titel eines Ordner-Deckblatts fehlt, ist länger als 60 Zeichen oder enthält Zeichen nach Req 3.10 (Spec 09, Req 6.5; umgesetzt in Spec 09, Aufgabe 27.5) |
 | 401 | `NICHT_ANGEMELDET` | Token fehlt, ungültig oder abgelaufen, mit `WWW-Authenticate: Bearer` |
 | 401 | `STEP_UP_NOETIG` | frische Anmeldung für geschützte Verwaltungsaktion fehlt, mit `WWW-Authenticate` und `max_age` (Spec 06, Req 7.2) |
-| 403 | `MANDANT_FEHLT` | kein gültiger oder inaktiver Mandant (Req 1.3) |
-| 403 | `NICHT_ERLAUBT` | Rolle oder Token-Scope ohne Recht (Req 2.4–2.20) |
-| 403 | `ESKALATION_VERBOTEN` | Benutzerverwaltung würde die Rolle des Akteurs überschreiten oder die festgelegten Vergaberegeln verletzen (Spec 06, Req 4.6) |
+| 403 | `MANDANT_FEHLT` | kein gültiger oder inaktiver Mandant; neutraler Benutzerhinweis an die zuständige Person, nicht an den Inhaber (Req 1.3) |
+| 403 | `NICHT_ERLAUBT` | Rolle oder Token-Scope ohne Recht; neutraler Benutzerhinweis an die zuständige Person (Req 2.4–2.20) |
+| 403 | `ESKALATION_VERBOTEN` | Benutzerverwaltung würde die Rolle des Akteurs überschreiten oder die festgelegten Vergaberegeln verletzen; neutraler Benutzerhinweis an die zuständige Person (Spec 06, Req 4.6) |
 | 403 | `WISSEN_NICHT_FREIGESCHALTET` | Wissen für den Mandanten nicht freigeschaltet; nach 401, vor Rechtematrix und 404, auf allen internen Wissenspfaden (Spec 04, Req 22.6) |
 | 404 | `NICHT_GEFUNDEN` | fremder Mandant oder unsichtbar, vor 403 (Req 1.4, 2.3) |
 | 409 | `API_TOKEN_ABGELAUFEN` | Ablauf eines abgelaufenen API-Tokens setzen oder entfernen; ein neues Token muss ausgestellt werden (Req 2.5, Review PR #248) |
@@ -1953,7 +1953,7 @@ Mitarbeiters, nie der Benutzername (Abschnitt «Umsetzung (Aufgabe 1.4)»; geän
 | 409 | `REFERENZ_VERGEBEN` | dieselbe Webseiten-Referenz ist bereits an eine andere Datei gebunden (Spec 03, Req 10.3) |
 | 409 | `BELEGNUMMER_VERGEBEN` | eigene Art, Belegnummer reserviert (Req 8.9, 11.3) |
 | 409 | `DUBLETTE_OFFEN` | Bestätigung bei offener sicherer fachlicher Dublette (Spec 09, Req 11.10) |
-| 409 | `DUBLETTE_PRUEFUNG_AUSSTEHEND` | Bestätigung vor Abschluss oder nach Fehlschlag der fachlichen Dublettenprüfung (Spec 09, Req 11.1, 11.10) |
+| 409 | `DUBLETTE_PRUEFUNG_AUSSTEHEND` | Bestätigung vor Abschluss oder nach Fehlschlag der fachlichen Dublettenprüfung; bei anhaltendem Fehler neutral an die zuständige Person verweisen (Spec 09, Req 11.1, 11.10) |
 | 409 | `DUBLETTE_STATUS` | Dublette wurde bereits entschieden (Spec 09, Req 11.6) |
 | 409 | `FRIST_ABGELAUFEN` | Bestätigung mit Frist in der Vergangenheit (Req 9.8) |
 | 409 | `DOKUMENTART_IN_GEBRAUCH` | Löschen einer benutzten Art (Req 9.4) |

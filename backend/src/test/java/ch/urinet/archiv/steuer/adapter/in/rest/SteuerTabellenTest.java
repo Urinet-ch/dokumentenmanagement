@@ -12,9 +12,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamException;
@@ -125,6 +127,19 @@ class SteuerTabellenTest {
         SteuerTabellen.xlsx(erste, List.of(zeile("Partner")));
         SteuerTabellen.xlsx(zweite, List.of(zeile("Partner")));
         assertThat(erste.toByteArray()).isEqualTo(zweite.toByteArray());
+    }
+
+    @Test
+    void xlsxSetztFuerAlleEintraegeDenGleichenZeitstempel(@TempDir Path temp) throws Exception {
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        SteuerTabellen.xlsx(ausgabe, List.of(zeile("Partner")));
+        Path datei = temp.resolve("zeitstempel.xlsx");
+        Files.write(datei, ausgabe.toByteArray());
+
+        try (ZipFile zip = new ZipFile(datei.toFile())) {
+            assertThat(zip.stream().map(ZipEntry::getTimeLocal).toList())
+                    .hasSize(6).containsOnly(LocalDateTime.of(1980, 1, 1, 0, 0));
+        }
     }
 
     private static SteuerExportZeile zeile(String partner) {
