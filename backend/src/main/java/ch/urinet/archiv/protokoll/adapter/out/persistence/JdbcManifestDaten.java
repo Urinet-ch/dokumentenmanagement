@@ -92,7 +92,7 @@ public class JdbcManifestDaten implements ManifestDaten {
         if (anzahl < 1) {
             throw new IllegalArgumentException("Die Seitengrösse muss positiv sein");
         }
-        String sql = "select datum, von, bis from " + schema()
+        String sql = "select datum, von, bis, sperre_bis from " + schema()
                 + ".manifest" + (nach.isPresent() ? " where datum > ?" : "") + " order by datum limit ?";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             int parameter = 1;
@@ -106,7 +106,9 @@ public class JdbcManifestDaten implements ManifestDaten {
                     OffsetDateTime von = r.getObject(2, OffsetDateTime.class);
                     ergebnis.add(new Sperrpruefstand(r.getObject(1, LocalDate.class),
                             Optional.ofNullable(von).map(OffsetDateTime::toInstant),
-                            r.getObject(3, OffsetDateTime.class).toInstant()));
+                            r.getObject(3, OffsetDateTime.class).toInstant(),
+                            Optional.ofNullable(r.getObject(4, OffsetDateTime.class))
+                                    .map(OffsetDateTime::toInstant)));
                 }
                 return List.copyOf(ergebnis);
             }

@@ -6,6 +6,7 @@ import ch.urinet.archiv.protokoll.application.ManifestSchluessel;
 import ch.urinet.archiv.protokoll.domain.ManifestSignatur;
 import ch.urinet.archiv.sicherung.application.RestoreIndex;
 import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
+import ch.urinet.archiv.sicherung.application.OriginalSperren;
 import ch.urinet.archiv.sicherung.application.Wissenszaehler;
 import ch.urinet.archiv.sicherung.domain.SicherungsArt;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufHandler;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -128,8 +130,11 @@ public class RestoreProbeKommando {
             sicherung.probeZieleLeer(mandanten.stream().map(Map.Entry::getKey).toList());
 
             phase = "Bucket-Kette wiederherstellen";
+            Map<MandantCode, OriginalSperren> originalSperren = new HashMap<>();
             for (var eintrag : mandanten) {
-                int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), phase, aus, fehler);
+                OriginalSperren sperren = new OriginalSperren();
+                originalSperren.put(eintrag.getKey(), sperren);
+                int exit = wiederherstellen(wurzel, eintrag.getKey(), eintrag.getValue(), sperren, phase, aus, fehler);
                 if (exit != 0) {
                     return exit;
                 }
@@ -141,7 +146,9 @@ public class RestoreProbeKommando {
                 List<String> pruefArgumente = stufeA
                         ? List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert(), "--stichprobe", "0")
                         : List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert());
-                int exit = aufrufen(sperrpruefung::ausfuehren, pruefArgumente, phase, aus, fehler, !stufeA);
+                int exit = aufrufen((args, stdout, stderr) -> sperrpruefung.ausfuehren(args, stdout, stderr,
+                                Optional.of(originalSperren.get(eintrag.getKey()))),
+                        pruefArgumente, phase, aus, fehler, !stufeA);
                 if (exit != 0 && !(stufeA && exit == 1)) {
                     return exit;
                 }
@@ -231,7 +238,7 @@ public class RestoreProbeKommando {
     }
 
     private int wiederherstellen(Path wurzel, MandantCode mandant, RestoreIndex.MandantArtefakte artefakte,
-                                 String phase, PrintStream aus, PrintStream fehler) {
+                                 OriginalSperren originalSperren, String phase, PrintStream aus, PrintStream fehler) {
         List<String> argumente = new ArrayList<>(List.of("wiederherstellen", "--mandant", mandant.wert(),
                 "--inventar", pfad(wurzel, artefakte.inventar()).toString()));
         for (String hash : artefakte.bucket()) {
@@ -239,7 +246,8 @@ public class RestoreProbeKommando {
             argumente.add(pfad(wurzel, hash).toString());
         }
         argumente.add("--kappen");
-        return aufrufen(sicherung::ausfuehren, argumente, phase, aus, fehler);
+        return aufrufen((args, stdout, stderr) -> sicherung.ausfuehren(args, stdout, stderr,
+                Optional.of(originalSperren)), argumente, phase, aus, fehler);
     }
 
     private static int aufrufen(Kommando kommando, List<String> argumente, String phase,
