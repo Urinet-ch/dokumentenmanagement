@@ -36,11 +36,18 @@ public final class Wiederherstellung {
     private final WiederherstellungsZiel ziel;
     private final WiederherstellungsReferenz referenz;
     private final Clock uhr;
+    private final Optional<OriginalSperren> originalSperren;
 
     public Wiederherstellung(WiederherstellungsZiel ziel, Clock uhr, WiederherstellungsReferenz referenz) {
+        this(ziel, uhr, referenz, Optional.empty());
+    }
+
+    public Wiederherstellung(WiederherstellungsZiel ziel, Clock uhr, WiederherstellungsReferenz referenz,
+                             Optional<OriginalSperren> originalSperren) {
         this.ziel = java.util.Objects.requireNonNull(ziel, "ziel");
         this.referenz = java.util.Objects.requireNonNull(referenz, "referenz");
         this.uhr = java.util.Objects.requireNonNull(uhr, "uhr");
+        this.originalSperren = java.util.Objects.requireNonNull(originalSperren, "originalSperren");
     }
 
     public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
@@ -165,7 +172,8 @@ public final class Wiederherstellung {
                             }
                         }
                     }
-                    Sperrplan plan = Sperrplan.berechnen(sperre(zeile), kappen, jetzt);
+                    Optional<SicherungsSperre> original = sperre(zeile);
+                    Sperrplan plan = Sperrplan.berechnen(original, kappen, jetzt);
                     if (plan.modus().isPresent()) {
                         ziel.sperren(quittung, plan.modus().orElseThrow(), plan.bis().orElseThrow());
                         if (plan.gekappt()) {
@@ -176,6 +184,8 @@ public final class Wiederherstellung {
                     }
                     ungesperrt = null;
                     versionen++;
+                    originalSperren.ifPresent(sperren ->
+                            sperren.erfassen(zeile.schluessel(), quittung.versionId(), original));
                     if (zeile.schluessel().startsWith("archiv/") || zeile.schluessel().startsWith("eingang/")) {
                         referenz.versionErsetzt(mandant, zeile.schluessel(), zeile.versionId(), quittung.versionId());
                     }
