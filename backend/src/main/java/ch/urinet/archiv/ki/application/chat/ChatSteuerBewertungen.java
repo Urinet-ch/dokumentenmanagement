@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.UUID;
 
 /** Speichert Bewertungen von Steuerantworten ohne Inhalte des Chat-Durchgangs. */
@@ -19,6 +20,7 @@ public class ChatSteuerBewertungen {
 
     static final int MAX_JE_STUNDE = 200;
     private static final Duration FENSTER = Duration.ofHours(1);
+    private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
 
     private final ChatSpeicher speicher;
 
@@ -27,14 +29,15 @@ public class ChatSteuerBewertungen {
     }
 
     @Transactional
-    public void speichern(UUID laufId, Benutzer benutzer, int sterne, ChatBewertung.Grund grund, String freitext) {
+    public void speichern(UUID laufId, Benutzer benutzer, int sterne, ChatBewertung.Grund grund) {
         if (!speicher.steuerlaufBewertungSperren(laufId, benutzer.id())) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         Instant jetzt = Instant.now();
         ChatSteuerBewertung bewertung;
         try {
-            bewertung = new ChatSteuerBewertung(laufId, benutzer.rolle().name(), sterne, grund, freitext, jetzt);
+            bewertung = new ChatSteuerBewertung(laufId, benutzer.rolle().name(), sterne, grund,
+                    jetzt.atZone(ZUERICH).toLocalDate().atStartOfDay(ZUERICH).toInstant());
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }

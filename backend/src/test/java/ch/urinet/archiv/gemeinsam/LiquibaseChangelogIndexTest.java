@@ -48,7 +48,7 @@ class LiquibaseChangelogIndexTest {
     void includeReihenfolgeEnthaeltNurBekannteNachtraege() throws IOException {
         assertThat(includeAbstiege("public")).isEmpty();
         assertThat(includeAbstiege("mandant"))
-                .containsExactly("082->060", "090->070", "130->121");
+                .containsExactly("082->060", "090->070", "130->121", "189->178");
     }
 
     private static List<Changeset> changesets(String scope) throws IOException {

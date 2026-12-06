@@ -75,7 +75,6 @@ export class ChatBewertung {
     const eingabe = {
       sterne: this.sterne(),
       grund: this.grund() || null,
-      freitext: this.freitext() || null,
     };
     if (this.steuerantwort()) {
       const laufId = this.laufId();
@@ -99,7 +98,9 @@ export class ChatBewertung {
       this.fehler.set(this.texte.speichernFehler);
       return;
     }
-    this.anfrage = this.api.apiV1ChatNachrichtenIdBewertungPut(nachrichtId, eingabe).subscribe({
+    this.anfrage = this.api.apiV1ChatNachrichtenIdBewertungPut(nachrichtId, {
+      ...eingabe, freitext: this.freitext() || null,
+    }).subscribe({
       next: (bewertung) => {
         this.uebernehmen(bewertung);
         this.sendet.set(false);

@@ -58,6 +58,8 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options
 
 class RestoreProbeKommandoTest {
 
+    private static final List<String> sperrArgumente = new java.util.ArrayList<>();
+
     @Test
     @Tag("req-4.7")
     void stelltAlleArtefakteWiederHerUndFuehrtSperrpruefungVorPrueflaufAus(@TempDir Path temp) throws Exception {
@@ -88,7 +90,7 @@ class RestoreProbeKommandoTest {
                     @Override
                     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
                         schritte.add("sperren");
-                        assertThat(argumente).containsExactly("sperren-pruefen", "--mandant", "probe");
+                        assertThat(argumente).containsExactly("sperren-pruefen", "--mandant", "probe", "--stichprobe", "0");
                         return 0;
                     }
                 };
@@ -423,6 +425,8 @@ class RestoreProbeKommandoTest {
         assertThat(exit).isZero();
         assertThat(ausgabe.toString(StandardCharsets.UTF_8))
                 .contains("\"SPERRE_FEHLT\":2", "\"laufId\"", "\"zaehler\"");
+        // Stufe A: keine Löschprobe, sonst löscht sie ungesperrte Versionen vor dem Prüflauf.
+        assertThat(sperrArgumente).containsSequence("--stichprobe", "0");
         assertThat(fehler.toString(StandardCharsets.UTF_8)).isEmpty();
     }
 
@@ -450,6 +454,7 @@ class RestoreProbeKommandoTest {
         assertThat(exit).isEqualTo(1);
         assertThat(fehler.toString(StandardCharsets.UTF_8))
                 .isEqualTo("Restore-Probe fehlgeschlagen: Phase «Sperren prüfen», Exit-Code 1.\n");
+        assertThat(sperrArgumente).doesNotContain("--stichprobe");
     }
 
     @Test
@@ -525,6 +530,8 @@ class RestoreProbeKommandoTest {
         SperrpruefungKommando sperren = new SperrpruefungKommando(null, null, new ObjectMapper(), "", temp) {
             @Override
             public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+                sperrArgumente.clear();
+                sperrArgumente.addAll(argumente);
                 if (sperrenExit == 1) {
                     aus.println("{\"zaehler\":{\"SPERRE_FEHLT\":2,\"LOESCHEN_MOEGLICH\":1}}");
                 }
