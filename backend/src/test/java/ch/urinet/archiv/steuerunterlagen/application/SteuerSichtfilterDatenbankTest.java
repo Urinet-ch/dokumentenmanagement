@@ -69,6 +69,8 @@ class SteuerSichtfilterDatenbankTest {
     void aktuelleBestaetigteMarkierungWirdVorDerAggregationGeprueft() {
         QuarkusTransaction.requiringNew().run(() -> {
             EntityManager em = entityManager.get();
+            String vorherigeZeitgrenze = (String) em.createNativeQuery("select current_setting('statement_timeout')")
+                    .getSingleResult();
             em.createNativeQuery("create temporary table dokument (id uuid, status text) on commit drop").executeUpdate();
             em.createNativeQuery("create temporary table konfiguration_version (version int) on commit drop")
                     .executeUpdate();
@@ -95,6 +97,8 @@ class SteuerSichtfilterDatenbankTest {
                     """).setParameter("id", markierung).executeUpdate();
             var filter = filter();
             assertThatCode(() -> filter.pruefen(SteuerAktion.A32, 2025)).doesNotThrowAnyException();
+            assertThat(em.createNativeQuery("select current_setting('statement_timeout')").getSingleResult())
+                    .isEqualTo(vorherigeZeitgrenze);
             em.createNativeQuery("""
                     insert into steuer_markierung_version values (:id, 3, 2025, 'BESTAETIGT', 'SYNTHETISCH')
                     """).setParameter("id", markierung).executeUpdate();
@@ -172,6 +176,60 @@ class SteuerSichtfilterDatenbankTest {
         }
     }
 
+    @Test
+    void jahrespruefungBlockiertKeineDokumentuploads() throws Exception {
+        String schema = "test_i916_upload_" + UUID.randomUUID().toString().replace("-", "");
+        try (Connection verbindung = datenbank.getConnection(); Statement sql = verbindung.createStatement()) {
+            sql.execute("create schema " + schema);
+            try {
+                sql.execute("create table " + schema + ".dokument (id uuid, status text)");
+                sql.execute("create table " + schema + ".konfiguration_version (version int)");
+                sql.execute("create table " + schema + ".steuer_jahresfreigabe (id int)");
+                sql.execute("create table " + schema + ".steuer_markierung (id uuid, dokument_id uuid)");
+                sql.execute("create table " + schema + ".steuer_markierung_version "
+                        + "(markierung_id uuid, version int, steuerjahr int, status text, kategorie_code text)");
+                CountDownLatch geprueft = new CountDownLatch(1);
+                CountDownLatch fortsetzen = new CountDownLatch(1);
+                try (var threads = Executors.newSingleThreadExecutor()) {
+                    var pruefung = threads.submit(() -> pruefenUndWarten(schema, geprueft, fortsetzen));
+                    assertThat(geprueft.await(5, TimeUnit.SECONDS)).isTrue();
+                    sql.execute("set lock_timeout = '1s'");
+                    sql.execute("insert into " + schema + ".dokument values ('" + UUID.randomUUID()
+                            + "', 'NEU')");
+                    fortsetzen.countDown();
+                    pruefung.get(5, TimeUnit.SECONDS);
+                } finally {
+                    fortsetzen.countDown();
+                }
+            } finally {
+                sql.execute("drop schema " + schema + " cascade");
+            }
+        }
+    }
+
+    private void pruefenUndWarten(String schema, CountDownLatch geprueft, CountDownLatch fortsetzen) {
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement sql = verbindung.createStatement()) {
+                sql.execute("set local search_path to " + schema);
+                filter(jdbcEntityManager(verbindung)).pruefen(SteuerAktion.A32, 2025);
+                geprueft.countDown();
+                if (!fortsetzen.await(5, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Test wurde nicht fortgesetzt");
+                }
+                verbindung.commit();
+            } catch (Exception e) {
+                verbindung.rollback();
+                throw e;
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private void pruefenUndSchreiben(String schema, CountDownLatch geprueft) {
         try (Connection verbindung = datenbank.getConnection()) {
             verbindung.setAutoCommit(false);
@@ -204,6 +262,7 @@ class SteuerSichtfilterDatenbankTest {
                         throw new UnsupportedOperationException(methode.getName());
                     }
                     String text = (String) args[0];
+                    String[] zeitgrenze = new String[1];
                     return Proxy.newProxyInstance(Query.class.getClassLoader(), new Class<?>[]{Query.class},
                             (query, aufruf, parameter) -> switch (aufruf.getName()) {
                                 case "executeUpdate" -> {
@@ -212,10 +271,16 @@ class SteuerSichtfilterDatenbankTest {
                                         yield 0;
                                     }
                                 }
-                                case "setParameter" -> query;
+                                case "setParameter" -> {
+                                    if ("zeitgrenze".equals(parameter[0])) {
+                                        zeitgrenze[0] = parameter[1].toString();
+                                    }
+                                    yield query;
+                                }
                                 case "getSingleResult" -> {
                                     try (Statement sql = verbindung.createStatement();
-                                         var zeilen = sql.executeQuery(text)) {
+                                         var zeilen = sql.executeQuery(text.replace(":zeitgrenze",
+                                                 "'" + zeitgrenze[0] + "'"))) {
                                         assertThat(zeilen.next()).isTrue();
                                         yield zeilen.getObject(1);
                                     }

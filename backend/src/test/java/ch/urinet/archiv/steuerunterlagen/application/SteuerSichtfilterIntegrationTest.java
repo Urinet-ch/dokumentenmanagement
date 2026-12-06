@@ -50,10 +50,14 @@ class SteuerSichtfilterIntegrationTest {
     void jahresvertragPrueftFreigabeUndAlleQuelldokumente() {
         var filter = filter(Set.of("treuhaender"));
         assertThatCode(() -> filter.pruefen(SteuerAktion.A32, 2025)).doesNotThrowAnyException();
-        assertThat(sql).hasSize(3);
-        assertThat(sql.getFirst()).contains("statement_timeout");
-        assertThat(sql.get(1)).containsIgnoringCase("lock table");
-        assertThat(sql.getLast()).contains("steuer_markierung_version", "BESTAETIGT", "ARCHIVIERT");
+        assertThat(sql).hasSize(5);
+        assertThat(sql.getFirst()).contains("current_setting");
+        assertThat(sql.get(1)).contains("statement_timeout");
+        assertThat(sql.get(2)).containsIgnoringCase("lock table")
+                .contains("steuer_jahresfreigabe", "steuer_markierung", "steuer_markierung_version")
+                .doesNotContain("dokument", "konfiguration_version");
+        assertThat(sql.get(3)).contains("steuer_markierung_version", "BESTAETIGT", "ARCHIVIERT");
+        assertThat(sql.getLast()).contains("set_config", "statement_timeout");
 
         dokumentSichtbar = false;
         assertThatThrownBy(() -> filter.pruefen(SteuerAktion.A32, 2025)).isInstanceOf(FachFehler.class);
@@ -146,7 +150,7 @@ class SteuerSichtfilterIntegrationTest {
         });
         Query query = proxy(Query.class, (methode, args) -> switch (methode) {
             case "executeUpdate" -> 0;
-            case "getSingleResult" -> 0;
+            case "getSingleResult" -> sql.getLast().contains("current_setting") ? "0" : 0;
             case "setParameter" -> args[2];
             case "getResultList" -> List.<Object[]>of(new Object[]{DOKUMENT_ID, "SYNTHETISCH"});
             default -> throw new UnsupportedOperationException(methode);

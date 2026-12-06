@@ -139,7 +139,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
   - Teilstand: Inhaber mit A32 und A34 können die Mappe in der Steuerübersicht anfordern, ihren
     Status über den Mail-Link oder nach der Anforderung anzeigen und sie herunterladen. Treuhänder
-    bleiben bis zur Integration der Jahresfreigabe und Sichtprüfung aus 33.3 gesperrt.
+    erhalten dieselben A34-Wege nur mit aktiver Jahresfreigabe; das Steuerjahr und die Sichtbarkeit
+    der Quelldokumente werden bei Anforderung, Status und Download erneut geprüft (33.3).
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 33.2, 33.3_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.

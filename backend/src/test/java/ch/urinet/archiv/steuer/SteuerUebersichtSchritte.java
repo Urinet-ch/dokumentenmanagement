@@ -235,7 +235,7 @@ public class SteuerUebersichtSchritte {
 
             @Override
             public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
-                return List.of("FIRMA_A", "PRIVAT_A").contains(code)
+                return List.of("FIRMA_A", "FIRMA_B", "PRIVAT_A").contains(code)
                         ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         };

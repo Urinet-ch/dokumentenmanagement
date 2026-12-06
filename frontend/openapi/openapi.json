@@ -12203,7 +12203,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "treuhaender" ]
         } ]
       }
     },
@@ -12778,7 +12778,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "treuhaender" ]
         } ]
       }
     },
@@ -12822,7 +12822,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "treuhaender" ]
         } ]
       }
     },
@@ -12864,7 +12864,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "treuhaender" ]
         } ]
       }
     },

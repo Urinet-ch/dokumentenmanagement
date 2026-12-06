@@ -176,10 +176,11 @@ Für Übersicht und Tabellenexport implementiert der Adapter zur Jahresfreigabe 
 `SteuerSichtfilter`-Jahresvertrag. Als CDI-Decorator ergänzt er den
 fail-closed Platzhalter von 34.2. Vor der Aggregation prüft er sämtliche passenden bestätigten
 Markierungen gegen Jahresfreigabe, Dokumentrechte und Mindest-Vertraulichkeit. Tabellensperren
-halten diesen Stand bis zum Ende der Transaktion stabil; Änderungen an Dokumenten, Markierungen,
-Konfiguration und Jahresfreigaben warten während der Auswertung. Jahresabfragen desselben
-Mandanten laufen nacheinander, damit gleichzeitige Mehrfachänderungen keine Sperren hochstufen
-und sich dabei gegenseitig blockieren.
+auf den Steuertabellen halten Markierungen und Jahresfreigaben bis zum Ende der Transaktion stabil,
+ohne Uploads oder Verarbeitung über die Dokumenttabelle zu blockieren. Der Sichtfilter setzt
+während dieser Prüfung ein Statement-Timeout von 30 Sekunden und stellt danach die vorherige
+Transaktionsgrenze wieder her. Jahresabfragen desselben Mandanten laufen nacheinander, damit
+gleichzeitige Mehrfachänderungen keine Sperren hochstufen und sich dabei gegenseitig blockieren.
 
 ## Erfassung, KI und Eingangskorb
 

@@ -9,8 +9,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
-import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
-import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMappeVerwaltung;
@@ -62,8 +61,8 @@ public class SteuerMappeResource {
 
     @POST
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Transactional
     @Protokolliert(aktion = ProtokollAktion.EXPORTIEREN, manuell = true)
     @Operation(summary = "PDF-Steuermappe anfordern")
@@ -81,8 +80,8 @@ public class SteuerMappeResource {
     @GET
     @Path("/{id}")
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Operation(summary = "Status der PDF-Steuermappe abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")
@@ -96,8 +95,8 @@ public class SteuerMappeResource {
     @Path("/{id}/download")
     @Produces("application/pdf")
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "treuhaender"})
     @Transactional
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN, manuell = true)
     @Operation(summary = "PDF-Steuermappe herunterladen")

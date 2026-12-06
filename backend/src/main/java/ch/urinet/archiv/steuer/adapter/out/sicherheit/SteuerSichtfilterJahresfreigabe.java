@@ -27,7 +27,10 @@ import java.util.UUID;
 @Decorator
 @Priority(1)
 public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
+    private static final String AKTUELLE_ZEITGRENZE = "select current_setting('statement_timeout')";
     private static final String ZEITGRENZE = "select set_config('statement_timeout', '30s', true)";
+    private static final String ZEITGRENZE_WIEDERHERSTELLEN =
+            "select set_config('statement_timeout', :zeitgrenze, true)";
 
     private final SteuerSichtfilter basisfilter;
     private final SecurityIdentity identitaet;
@@ -70,11 +73,12 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
         }
         sichtpruefung.berechtigungPruefen(benutzer, aktion, steuerjahr);
 
+        String vorherigeZeitgrenze = (String) entityManager.get().createNativeQuery(AKTUELLE_ZEITGRENZE)
+                .getSingleResult();
         entityManager.get().createNativeQuery(ZEITGRENZE).getSingleResult();
-        // Auch Mehrfachänderungen nach der Prüfung dürfen nicht gleichzeitig eine Sperre hochstufen.
         entityManager.get().createNativeQuery("""
-                lock table dokument, konfiguration_version, steuer_jahresfreigabe,
-                    steuer_markierung, steuer_markierung_version in share row exclusive mode
+                lock table steuer_jahresfreigabe, steuer_markierung, steuer_markierung_version
+                    in share row exclusive mode
                 """).executeUpdate();
         @SuppressWarnings("unchecked")
         List<Object[]> zeilen = entityManager.get().createNativeQuery("""
@@ -91,5 +95,7 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
                 .map(z -> new SteuerSichtpruefung.Kandidat(steuerjahr, (String) z[1], (UUID) z[0]))
                 .toList();
         sichtpruefung.vollstaendigSichtbar(benutzer, aktion, steuerjahr, kandidaten);
+        entityManager.get().createNativeQuery(ZEITGRENZE_WIEDERHERSTELLEN)
+                .setParameter("zeitgrenze", vorherigeZeitgrenze).getSingleResult();
     }
 }
