@@ -71,11 +71,16 @@ public interface ManifestDaten {
     }
 
     /** Datum und Fenster eines Manifests; {@code von} ist leer beim ersten Manifest. */
-    record Sperrpruefstand(LocalDate datum, Optional<Instant> von, Instant bis) {
+    record Sperrpruefstand(LocalDate datum, Optional<Instant> von, Instant bis, Optional<Instant> sperreBis) {
         public Sperrpruefstand {
             Objects.requireNonNull(datum, "datum");
             Objects.requireNonNull(von, "von");
             Objects.requireNonNull(bis, "bis");
+            Objects.requireNonNull(sperreBis, "sperreBis");
+        }
+
+        public Sperrpruefstand(LocalDate datum, Optional<Instant> von, Instant bis) {
+            this(datum, von, bis, Optional.empty());
         }
     }
 

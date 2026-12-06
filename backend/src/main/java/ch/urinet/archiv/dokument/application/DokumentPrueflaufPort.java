@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -48,14 +49,20 @@ public interface DokumentPrueflaufPort {
      * (Req 15.1); leer, solange das Dokument nicht archiviert ist (z. B. {@code ARCHIVIERUNG}).
      */
     record Pruefdokument(UUID id, DokumentStatus status, Sperrvorgabe vorgabe, Optional<Instant> archiviert,
-                         List<Datei> dateien) {
+                         Optional<LocalDate> sperreBis, List<Datei> dateien) {
 
         public Pruefdokument {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(status, "status");
             Objects.requireNonNull(vorgabe, "vorgabe");
             Objects.requireNonNull(archiviert, "archiviert");
+            Objects.requireNonNull(sperreBis, "sperreBis");
             dateien = List.copyOf(dateien);
+        }
+
+        public Pruefdokument(UUID id, DokumentStatus status, Sperrvorgabe vorgabe, Optional<Instant> archiviert,
+                             List<Datei> dateien) {
+            this(id, status, vorgabe, archiviert, Optional.empty(), dateien);
         }
     }
 

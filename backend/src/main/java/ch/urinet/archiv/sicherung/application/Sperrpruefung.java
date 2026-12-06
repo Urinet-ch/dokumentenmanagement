@@ -160,7 +160,13 @@ public class Sperrpruefung {
                 SEITENGROESSE)).isEmpty(); ) {
             for (var dokument : seite) {
                 boolean betroffen = false;
-                Optional<Instant> originalSoll = Sperrfrist.retainUntil(dokument.vorgabe(), jetzt, Optional.empty());
+                Optional<Instant> originalSoll = Sperrfrist.retainUntil(dokument.vorgabe(),
+                        dokument.archiviert().orElse(jetzt), Optional.empty());
+                Optional<java.time.LocalDate> originalSollTag = dokument.vorgabe().aufbewahrenBis() == null
+                        && dokument.vorgabe().gesetzlichePflicht() && !dokument.vorgabe().fristAbgelaufen()
+                        ? dokument.sperreBis().or(() -> originalSoll.map(bis -> bis.minusNanos(1)
+                        .atZone(Sperrfrist.ZUERICH).toLocalDate()))
+                        : Optional.empty();
                 Optional<Instant> soll = untergrenze(Sperrfrist.retainUntil(dokument.vorgabe(), jetzt,
                         Optional.of(P_HOECHSTFRIST)), originalSoll, jetzt);
                 for (var datei : dokument.dateien()) {
@@ -174,7 +180,7 @@ public class Sperrpruefung {
                     } else if (soll.isPresent()) {
                         if (originalSperren.isPresent()) {
                             betroffen |= originalPruefen(originalSperren.orElseThrow(), datei.schluessel(),
-                                    versionId.orElseThrow(), originalSoll.orElseThrow(), "GOVERNANCE", zaehler);
+                                    versionId.orElseThrow(), originalSoll, originalSollTag, "GOVERNANCE", zaehler);
                         }
                         Optional<SicherungsSperre> ist = ablage.sicherungsSperre(mandant,
                                 new Objektversion(datei.schluessel(), versionId.orElseThrow(), false));
@@ -232,7 +238,8 @@ public class Sperrpruefung {
             for (var manifest : seite) {
                 boolean betroffen = false;
                 Optional<Instant> soll = manifestSoll(mandant, manifest, jetzt, Optional.of(P_HOECHSTFRIST));
-                Optional<Instant> originalSoll = manifestSoll(mandant, manifest, jetzt, Optional.empty());
+                Optional<Instant> originalSoll = manifest.stand().sperreBis()
+                        .or(() -> manifestSoll(mandant, manifest, jetzt, Optional.empty()));
                 soll = untergrenze(soll, originalSoll, jetzt);
                 for (var datei : manifest.dateien()) {
                     boolean vorhanden = ablage.pruefen(mandant.code(), datei.schluessel(),
@@ -243,7 +250,7 @@ public class Sperrpruefung {
                     } else if (soll.isPresent()) {
                         if (originalSperren.isPresent()) {
                             betroffen |= originalPruefen(originalSperren.orElseThrow(), datei.schluessel(),
-                                    datei.versionId(), originalSoll.orElseThrow(), "COMPLIANCE", zaehler);
+                                    datei.versionId(), originalSoll, Optional.empty(), "COMPLIANCE", zaehler);
                         }
                         Optional<SicherungsSperre> ist = ablage.sicherungsSperre(mandant.code(),
                                 new Objektversion(datei.schluessel(), datei.versionId(), false));
@@ -297,14 +304,18 @@ public class Sperrpruefung {
     }
 
     private static boolean originalPruefen(OriginalSperren originalSperren, String schluessel, String version,
-                                           Instant soll, String modus, EnumMap<Abweichung, Long> zaehler) {
+                                           Optional<Instant> soll, Optional<java.time.LocalDate> sollTag,
+                                           String modus, EnumMap<Abweichung, Long> zaehler) {
         Optional<SicherungsSperre> original = originalSperren.lesen(schluessel, version);
         if (original.isEmpty()) {
             zaehler.merge(Abweichung.ORIGINAL_OHNE_SPERRE, 1L, Long::sum);
             return true;
         }
         boolean abweichend = false;
-        if (original.orElseThrow().retainUntil().isBefore(soll)) {
+        Instant originalBis = original.orElseThrow().retainUntil();
+        boolean zuKurz = sollTag.map(tag -> originalBis.atZone(Sperrfrist.ZUERICH).toLocalDate().isBefore(tag))
+                .orElseGet(() -> soll.map(originalBis::isBefore).orElse(false));
+        if (zuKurz) {
             zaehler.merge(Abweichung.ORIGINAL_ZU_KURZ, 1L, Long::sum);
             abweichend = true;
         }

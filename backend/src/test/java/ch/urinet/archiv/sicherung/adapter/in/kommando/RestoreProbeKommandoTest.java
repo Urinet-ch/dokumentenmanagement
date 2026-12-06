@@ -473,14 +473,14 @@ class RestoreProbeKommandoTest {
     @Test
     @Tag("req-16.27")
     void originalsperreSteuertDasErgebnisDerRestoreProbe(@TempDir Path temp) throws Exception {
-        LocalDate bis = LocalDate.now(Sperrfrist.ZUERICH).plusYears(2);
-        Instant soll = Sperrfrist.tagesende(bis);
+        LocalDate sperreBis = LocalDate.now(Sperrfrist.ZUERICH).plusYears(10);
         for (String stufe : List.of("A", "B")) {
             for (boolean kurz : List.of(true, false)) {
                 Path fall = Files.createDirectory(temp.resolve(stufe + kurz));
                 KeyPair schluessel = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
                 String key = "archiv/synthetisch";
-                Instant originalBis = kurz ? soll.minusSeconds(1) : soll;
+                Instant originalBis = kurz ? Instant.now().plusSeconds(86400)
+                        : sperreBis.atTime(12, 0).atZone(Sperrfrist.ZUERICH).toInstant();
                 SicherungKommando sicherung = new SicherungKommando(null, null, new ObjectMapper()) {
                     @Override
                     void probeZieleBereinigen(List<MandantCode> mandanten) { }
@@ -495,7 +495,7 @@ class RestoreProbeKommandoTest {
                     }
                 };
                 var dokument = new DokumentPrueflaufPort.Pruefdokument(UUID.randomUUID(), DokumentStatus.ARCHIVIERT,
-                        Sperrvorgabe.bis(bis), Optional.of(Instant.now()), List.of(
+                        Sperrvorgabe.unbefristet(), Optional.of(Instant.now()), Optional.of(sperreBis), List.of(
                         new DokumentPrueflaufPort.Datei(key, Optional.of("ziel"), Optional.of("hash"),
                                 "original", 1, true)));
                 SperrpruefungDaten daten = new SperrpruefungDaten() {
