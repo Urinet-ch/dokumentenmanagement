@@ -3754,7 +3754,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -7134,6 +7134,63 @@
                 "schema" : {
                   "$ref" : "#/components/schemas/ChatVerlauf"
                 }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/chat/laeufe/{laufId}/bewertung" : {
+      "put" : {
+        "summary" : "Nicht persistierte Steuerantwort bewerten",
+        "description" : "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.",
+        "tags" : [ "Chat" ],
+        "parameters" : [ {
+          "name" : "laufId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "Bewertung ohne Steuerinhalte",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChatBewertungEingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Bewertung gespeichert"
+          },
+          "400" : {
+            "description" : "Bewertung ungültig"
+          },
+          "404" : {
+            "description" : "Steuerlauf nicht gefunden"
+          },
+          "413" : {
+            "description" : "Bewertung zu gross"
+          },
+          "429" : {
+            "description" : "Bewertungslimit erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
           },

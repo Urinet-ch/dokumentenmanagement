@@ -2284,6 +2284,7 @@ export const TEXTE = {
       stern: (n: number) => `Antwort bewerten, ${n} von 5 Sternen`,
       datenschutz:
         'Bewertungen werden mit Frage und Antwort 12 Monate gespeichert und vom Inhaber ausgewertet.',
+      steuerDatenschutz: 'Ihre Bewertung wird ohne Frage und Antwort gespeichert.',
       laden: 'Bewertung wird geladen …',
       ladenFehler: 'Die Bewertung konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
       erneutLaden: 'Bewertung erneut laden',
@@ -2445,6 +2446,8 @@ export const TEXTE = {
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
       STAPEL_EMPFANGEN: 'Scan-Stapel empfangen',
       STAPEL_DUBLETTE: 'Scan-Stapel als Dublette erkannt',
+      STEUER_NACHLAUF_STARTEN: 'Steuer-Nachlauf gestartet',
+      STEUER_NACHLAUF_FORTSETZEN: 'Steuer-Nachlauf fortgesetzt',
       STEUER_MARKIERUNG_ANLEGEN: 'Steuermarkierung angelegt',
       STEUER_MARKIERUNG_AENDERN: 'Steuermarkierung geändert',
       STEUER_MARKIERUNG_BESTAETIGEN: 'Steuermarkierung bestätigt',

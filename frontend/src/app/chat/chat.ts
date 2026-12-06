@@ -43,6 +43,7 @@ import {
 /** Eine Nachricht im Verlauf; `fehler` ist die Meldung zu einer Antwort, die nicht fertig wurde. */
 export interface Nachricht {
   id?: string;
+  laufId?: string;
   analyseMoeglich?: boolean;
   entwurfId?: string;
   rolle: 'BENUTZER' | 'ASSISTENT';
@@ -327,7 +328,12 @@ export class Chat {
         break;
       case 'fertig':
         this.gespraechId.set(ereignis.gespraechId);
-        this.antwortAendern((n) => ({ ...n, id: ereignis.nachrichtId, status: 'OK' }));
+        this.antwortAendern((n) => ({
+          ...n,
+          id: ereignis.nachrichtId,
+          laufId: ereignis.laufId,
+          status: 'OK',
+        }));
         if (this.anmeldung.darf('A18') && this.nachrichten().some((n) => n.id)) {
           this.analyseStatusLaden(ereignis.gespraechId);
         }

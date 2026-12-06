@@ -7,6 +7,7 @@ import ch.urinet.archiv.ki.application.chat.ChatAbbruch;
 import ch.urinet.archiv.ki.application.chat.ChatBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatFragen;
 import ch.urinet.archiv.ki.application.chat.ChatGespraecheAnlegen;
+import ch.urinet.archiv.ki.application.chat.ChatSteuerBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
@@ -79,17 +80,19 @@ public class ChatResource {
     private final ChatGespraecheAnlegen anlegen;
     private final ChatVerlauf verlauf;
     private final ChatBewertungen bewertungen;
+    private final ChatSteuerBewertungen steuerBewertungen;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final Instance<HttpServerRequest> anfrage;
 
     public ChatResource(ChatFragen fragen, ChatGespraecheAnlegen anlegen, ChatVerlauf verlauf, ChatBewertungen bewertungen,
-                        MandantAufloesung aufloesung, SecurityIdentity identitaet,
+                        ChatSteuerBewertungen steuerBewertungen, MandantAufloesung aufloesung, SecurityIdentity identitaet,
                         Instance<HttpServerRequest> anfrage) {
         this.fragen = fragen;
         this.anlegen = anlegen;
         this.verlauf = verlauf;
         this.bewertungen = bewertungen;
+        this.steuerBewertungen = steuerBewertungen;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.anfrage = anfrage;
@@ -314,6 +317,31 @@ public class ChatResource {
                 eingabe.grund(), eingabe.freitext()));
     }
 
+    @PUT
+    @Path("/laeufe/{laufId}/bewertung")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Blocking
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Operation(summary = "Nicht persistierte Steuerantwort bewerten",
+            description = "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung "
+                    + "aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
+                    + "stammt aus dem abgeschlossenen Chat-Durchgang.")
+    @RequestBody(required = true, description = "Bewertung ohne Steuerinhalte",
+            content = @Content(schema = @Schema(implementation = BewertungEingabeDto.class)))
+    @APIResponse(responseCode = "204", description = "Bewertung gespeichert")
+    @APIResponse(responseCode = "400", description = "Bewertung ungültig")
+    @APIResponse(responseCode = "404", description = "Steuerlauf nicht gefunden")
+    @APIResponse(responseCode = "413", description = "Bewertung zu gross")
+    @APIResponse(responseCode = "429", description = "Bewertungslimit erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
+        aufloesung.pruefen();
+        BewertungEingabe eingabe = bewertungEingabe(bewertungKoerper(body));
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund(), eingabe.freitext());
+        return Response.noContent().build();
+    }
+
     static String bewertungKoerper(InputStream body) throws IOException {
         byte[] eingabe = body.readNBytes(BEWERTUNG_KOERPER_GRENZE);
         if (eingabe.length == BEWERTUNG_KOERPER_GRENZE) {
@@ -438,6 +466,14 @@ public class ChatResource {
                 throw new IllegalArgumentException("ungültige Nachrichten-ID");
             }
             return wert;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+    }
+
+    private static UUID uuid(String id) {
+        try {
+            return UUID.fromString(id);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
