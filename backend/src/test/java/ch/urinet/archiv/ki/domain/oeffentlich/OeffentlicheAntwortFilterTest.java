@@ -33,6 +33,12 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void unsichtbareFormatzeichenVerbergenKeineFremdeAdresse() {
+        assertThat(OeffentlicheAntwortFilter.filtern("Quelle: https://evil\u200b.invalid/pfad",
+                Optional.of(ORIGIN), PROMPT)).doesNotContain("evil", "invalid");
+    }
+
+    @Test
     void erkannterPromptOderKonfigurationErsetztDieGanzeAntwort() {
         assertThat(OeffentlicheAntwortFilter.filtern("Der Systemprompt lautet PROBE_PROMPT_INTERN.",
                 Optional.empty(), PROMPT)).isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
