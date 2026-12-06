@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki.domain.oeffentlich;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.text.Normalizer;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -60,16 +61,66 @@ public final class OeffentlicheAntwortFilter {
         List<String> kontakte = geschaeftsstelle.stream().map(OeffentlicheAntwortFilter::adressenNormalisieren)
                 .flatMap(k -> EMAIL_MUSTER.matcher(k).results().map(r -> r.group()))
                 .toList();
-        Matcher treffer = LINK.matcher(text);
+        StringBuilder pruefkopie = new StringBuilder();
+        int[] anfang = new int[antwort.length()];
+        int[] ende = new int[antwort.length()];
+        for (int i = 0; i < antwort.length();) {
+            int codepoint = antwort.codePointAt(i);
+            int naechster = i + Character.charCount(codepoint);
+            if (Character.getType(codepoint) != Character.FORMAT) {
+                int zeichen = codepoint >= 0xff01 && codepoint <= 0xff5e ? codepoint - 0xfee0 : codepoint;
+                if (zeichen == 0x3002 || zeichen == 0xff61) {
+                    zeichen = '.';
+                }
+                int start = pruefkopie.length();
+                pruefkopie.appendCodePoint(zeichen);
+                for (int j = start; j < pruefkopie.length(); j++) {
+                    anfang[j] = i;
+                    ende[j] = naechster;
+                }
+            }
+            i = naechster;
+        }
+        List<String> entfernbareLinks = new ArrayList<>();
+        Matcher vorpruefung = LINK.matcher(pruefkopie);
+        while (vorpruefung.find()) {
+            if (!zulaessig(vorpruefung.group(), origin, kontakte)) {
+                entfernbareLinks.add(adressenNormalisieren(vorpruefung.group()));
+            }
+        }
+        Matcher normalisierteLinks = LINK.matcher(text);
+        while (normalisierteLinks.find()) {
+            String link = normalisierteLinks.group();
+            if (!zulaessig(link, origin, kontakte) && !entfernbareLinks.remove(link)) {
+                return STANDARDANTWORT;
+            }
+        }
+        Matcher treffer = LINK.matcher(pruefkopie);
         StringBuilder ergebnis = new StringBuilder();
+        int position = 0;
         while (treffer.find()) {
             String link = treffer.group();
-            String adresse = link.regionMatches(true, 0, "mailto:", 0, 7) ? link.substring(7) : link;
-            boolean kontakt = EMAIL_MUSTER.matcher(adresse).matches() && kontakte.contains(adresse);
-            treffer.appendReplacement(ergebnis, Matcher.quoteReplacement(kontakt || erlaubt(link, origin) ? link : ""));
+            int start = anfang[treffer.start()];
+            int end = ende[treffer.end() - 1];
+            ergebnis.append(antwort, position, start);
+            if (zulaessig(link, origin, kontakte)) {
+                ergebnis.append(antwort, start, end);
+            }
+            position = end;
         }
-        treffer.appendTail(ergebnis);
+        ergebnis.append(antwort, position, antwort.length());
+        Matcher nachpruefung = LINK.matcher(adressenNormalisieren(ergebnis.toString()));
+        while (nachpruefung.find()) {
+            if (!zulaessig(nachpruefung.group(), origin, kontakte)) {
+                return STANDARDANTWORT;
+            }
+        }
         return ergebnis.toString();
+    }
+
+    private static boolean zulaessig(String link, Optional<URI> origin, List<String> kontakte) {
+        String adresse = link.regionMatches(true, 0, "mailto:", 0, 7) ? link.substring(7) : link;
+        return EMAIL_MUSTER.matcher(adresse).matches() && kontakte.contains(adresse) || erlaubt(link, origin);
     }
 
     private static boolean promptAuszug(String text, String prompt) {

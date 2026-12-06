@@ -75,6 +75,16 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void normalisierungVeraendertDieAusgabeNicht() {
+        String text = "Grenzwert 5·10⁻³ mg/m³ bei 20 ℃, Fläche 2 m². Bulletin № 4, Seite ²⁄₃.";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        String mitLink = text + " https://evil.invalid/pfad";
+        assertThat(OeffentlicheAntwortFilter.filtern(mitLink, Optional.empty(), PROMPT)).isEqualTo(text + " ");
+        assertThat(OeffentlicheAntwortFilter.filtern(text + " ⓔⓥⓘⓛ.invalid", Optional.empty(), PROMPT))
+                .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
+    }
+
+    @Test
     void verschleierteAdressenUndFremdeEmailsWerdenEntfernt() {
         String domain = ORIGIN.substring("https://".length());
         String kontakt = "kontakt@" + domain;
