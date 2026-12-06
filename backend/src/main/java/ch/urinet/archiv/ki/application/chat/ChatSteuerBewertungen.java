@@ -34,7 +34,7 @@ public class ChatSteuerBewertungen {
         Instant jetzt = Instant.now();
         ChatSteuerBewertung bewertung;
         try {
-            bewertung = new ChatSteuerBewertung(laufId, benutzer.rolle(), sterne, grund, freitext, jetzt);
+            bewertung = new ChatSteuerBewertung(laufId, benutzer.rolle().name(), sterne, grund, freitext, jetzt);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }

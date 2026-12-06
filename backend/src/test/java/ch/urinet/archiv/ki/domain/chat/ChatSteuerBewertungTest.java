@@ -1,6 +1,5 @@
 package ch.urinet.archiv.ki.domain.chat;
 
-import ch.urinet.archiv.sicherheit.domain.Rolle;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -13,10 +12,10 @@ class ChatSteuerBewertungTest {
 
     @Test
     void speichertNurBewertungsdatenUndSteuerMetadaten() {
-        ChatSteuerBewertung bewertung = new ChatSteuerBewertung(UUID.randomUUID(), Rolle.INHABER, 3,
+        ChatSteuerBewertung bewertung = new ChatSteuerBewertung(UUID.randomUUID(), "INHABER", 3,
                 ChatBewertung.Grund.UNVOLLSTAENDIG, "Text\u0000 bleibt Text", Instant.now());
 
-        assertThat(bewertung.rolle()).isEqualTo(Rolle.INHABER);
+        assertThat(bewertung.rolle()).isEqualTo("INHABER");
         assertThat(bewertung.freitext()).isEqualTo("Text bleibt Text");
         assertThat(ChatSteuerBewertung.KENNZEICHEN).isEqualTo("STEUERANTWORT");
     }
@@ -24,10 +23,10 @@ class ChatSteuerBewertungTest {
     @Test
     void prueftSterneFreitextUndMetadaten() {
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
-                UUID.randomUUID(), Rolle.INHABER, 6, null, null, Instant.now()));
+                UUID.randomUUID(), "INHABER", 6, null, null, Instant.now()));
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
-                UUID.randomUUID(), Rolle.INHABER, 5, null, "x".repeat(501), Instant.now()));
+                UUID.randomUUID(), "INHABER", 5, null, "x".repeat(501), Instant.now()));
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
-                null, Rolle.INHABER, 5, null, null, Instant.now()));
+                null, "INHABER", 5, null, null, Instant.now()));
     }
 }

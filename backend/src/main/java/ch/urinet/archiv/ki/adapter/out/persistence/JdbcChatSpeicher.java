@@ -125,7 +125,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                         + "values (?, ?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
                         + "rolle = excluded.rolle, kennzeichen = excluded.kennzeichen, sterne = excluded.sterne, "
                         + "grund = excluded.grund, freitext = excluded.freitext, zeit = excluded.zeit",
-                bewertung.laufId(), bewertung.rolle().name(), ChatSteuerBewertung.KENNZEICHEN,
+                bewertung.laufId(), bewertung.rolle(), ChatSteuerBewertung.KENNZEICHEN,
                 bewertung.sterne(), bewertung.grund() == null ? null : bewertung.grund().name(),
                 bewertung.freitext(), Timestamp.from(bewertung.zeit()));
     }
