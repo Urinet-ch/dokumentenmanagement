@@ -124,7 +124,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                         + "(lauf_id, rolle, kennzeichen, sterne, grund, freitext, zeit) "
                         + "values (?, ?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
                         + "rolle = excluded.rolle, kennzeichen = excluded.kennzeichen, sterne = excluded.sterne, "
-                        + "grund = excluded.grund, freitext = excluded.freitext, zeit = excluded.zeit",
+                        + "grund = excluded.grund, freitext = excluded.freitext",
                 bewertung.laufId(), bewertung.rolle(), ChatSteuerBewertung.KENNZEICHEN,
                 bewertung.sterne(), bewertung.grund() == null ? null : bewertung.grund().name(),
                 bewertung.freitext(), Timestamp.from(bewertung.zeit()));
@@ -413,6 +413,13 @@ public class JdbcChatSpeicher implements ChatSpeicher {
         aendern("delete from " + s + ".chat_steuer_bewertung where zeit < ?", Timestamp.from(grenze));
         aendern("delete from " + s + ".chat_frage_limit where zeit < ?", Timestamp.from(grenze));
         return new Aufgeraeumt(nachrichten, gespraeche);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public int steuerlaufLimitsAufraeumen(Instant grenze) {
+        return aendern("delete from " + schema() + ".chat_frage_limit where steuerantwort and zeit <= ?",
+                Timestamp.from(grenze));
     }
 
     private void geaendert(String s, UUID gespraech, Instant zeit) {
