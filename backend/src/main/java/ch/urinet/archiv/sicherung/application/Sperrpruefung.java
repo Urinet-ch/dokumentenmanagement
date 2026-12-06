@@ -169,7 +169,7 @@ public class Sperrpruefung {
                         dokument.archiviert().orElse(jetzt), Optional.empty());
                 Optional<java.time.LocalDate> originalSollTag = unbefristet
                         ? maxDate(dokument.sperreBis(), regelSoll.map(bis -> bis.minusNanos(1)
-                        .atZone(Sperrfrist.ZUERICH).toLocalDate()))
+                        .atZone(Sperrfrist.ZUERICH).toLocalDate().minusDays(1)))
                         : Optional.empty();
                 Optional<Instant> originalSoll = unbefristet
                         ? originalSollTag.map(Sperrfrist::tagesende)
