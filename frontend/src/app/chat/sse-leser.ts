@@ -105,6 +105,12 @@ export function nachrichtIdAus(wert: unknown): string | undefined {
   return typeof wert === 'string' && /^[1-9]\d*$/.test(wert) ? wert : undefined;
 }
 
+function laufIdAus(wert: unknown): string | undefined {
+  return typeof wert === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(wert)
+    ? wert
+    : undefined;
+}
+
 const BEKANNT = new Set(['werkzeug', 'text', 'quellen', 'fertig', 'fehler']);
 
 /**
@@ -139,10 +145,12 @@ export function chatEreignis(sse: SseEreignis): ChatEreignis | null {
         return text('delta') === null ? null : { typ: 'text', delta: text('delta')! };
       case 'fertig': {
         const nachrichtId = nachrichtIdAus(wert['nachrichtId']);
+        const laufId = laufIdAus(wert['laufId']);
         return text('gespraechId') === null
           ? null
           : { typ: 'fertig', gespraechId: text('gespraechId')!,
-              ...(nachrichtId ? { nachrichtId } : {}) };
+              ...(nachrichtId ? { nachrichtId } : {}),
+              ...(laufId ? { laufId } : {}) };
       }
       default:
         return text('meldung') === null

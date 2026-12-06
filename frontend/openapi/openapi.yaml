@@ -6037,6 +6037,51 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/chat/laeufe/{laufId}/bewertung:
+    put:
+      summary: Nicht persistierte Steuerantwort bewerten
+      description: "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT\
+        \ und der Mandantenzuordnung aus dem Token. Frage, Antwort, Quellen und Werkzeugparameter\
+        \ werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang."
+      tags:
+      - Chat
+      parameters:
+      - name: laufId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Bewertung ohne Steuerinhalte
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatBewertungEingabe"
+        required: true
+      responses:
+        "204":
+          description: Bewertung gespeichert
+        "400":
+          description: Bewertung ungültig
+        "404":
+          description: Steuerlauf nicht gefunden
+        "413":
+          description: Bewertung zu gross
+        "429":
+          description: Bewertungslimit erreicht
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/chat/nachrichten/{id}/bewertung:
     delete:
       summary: Eigene Chat-Bewertung entfernen

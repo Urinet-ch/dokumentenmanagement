@@ -222,7 +222,8 @@ public class ChatFragen {
                     synchronized (steuer) {
                         steuer.set(true);
                         if (!steuerVorgemerkt.get()) {
-                            kontext.mit(annahme.anfrage().mandant(), () -> speicher.steuerwerkzeugVormerken(id));
+                            kontext.mit(annahme.anfrage().mandant(),
+                                    () -> speicher.steuerwerkzeugVormerken(id, annahme.laufId()));
                             steuerVorgemerkt.set(true);
                             if (ereignis instanceof ChatEreignis.WerkzeugErgebnis && !abbruch.gesetzt()) {
                                 // Bei überschrittener Rundengrenze gibt es keinen Werkzeugstart.
@@ -266,7 +267,8 @@ public class ChatFragen {
                 case OK -> {
                     strom.accept(new ChatAusgabe.Quellen(antwort.quellen()));
                     if (nachrichtId == null) {
-                        strom.accept(new ChatAusgabe.FertigOhneNachricht(id, antwort.tokens().orElseThrow()));
+                        strom.accept(new ChatAusgabe.FertigOhneNachricht(id, annahme.laufId(),
+                                antwort.tokens().orElseThrow()));
                     } else {
                         strom.accept(new ChatAusgabe.Fertig(id, nachrichtId, antwort.tokens().orElseThrow()));
                     }
