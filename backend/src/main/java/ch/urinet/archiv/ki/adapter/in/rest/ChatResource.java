@@ -21,6 +21,8 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -182,8 +184,15 @@ public class ChatResource {
     }
 
     @Schema(name = "ChatSteuerBewertungEingabe")
+    @JsonIgnoreProperties(ignoreUnknown = false)
     public record SteuerBewertungEingabeDto(@Schema(required = true, minimum = "1", maximum = "5") Integer sterne,
                                             @Schema(nullable = true) String grund) {
+        @JsonAnySetter
+        public void unbekanntesFeld(String name, JsonNode wert) {
+            if (!"freitext".equals(name) || wert != null && !wert.isNull()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+        }
     }
 
     @POST
@@ -340,13 +349,18 @@ public class ChatResource {
     @APIResponse(responseCode = "413", description = "Bewertung zu gross")
     @APIResponse(responseCode = "429", description = "Bewertungslimit erreicht",
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
-    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
+    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, SteuerBewertungEingabeDto eingabe) {
         aufloesung.pruefen();
-        BewertungEingabe eingabe = bewertungEingabe(bewertungKoerper(body));
-        if (eingabe.freitext() != null) {
+        if (eingabe == null || eingabe.sterne() == null) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund());
+        ChatBewertung.Grund grund;
+        try {
+            grund = eingabe.grund() == null ? null : ChatBewertung.Grund.valueOf(eingabe.grund());
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), grund);
         return Response.noContent().build();
     }
 

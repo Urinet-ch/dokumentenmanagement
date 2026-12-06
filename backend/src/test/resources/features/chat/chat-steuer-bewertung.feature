@@ -66,6 +66,7 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Und ist der ursprüngliche Bewertungszeitpunkt erhalten
 
   Szenario: Steuerbewertung ohne Freitext
+    Angenommen «inhaber-urinet» hat bereits 199 Bewertungsversuche innerhalb der letzten Stunde
     Angenommen der Testagent liefert diese Folge:
       | art      | name              | dokumente | belege | parameter | wert          |
       | werkzeug | steuer_uebersicht |           |        |           |               |
@@ -81,6 +82,8 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
     Und ist nur die Steuerbewertung ohne Chat-Inhalte gespeichert
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"freitext":""}»
+    Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
+    Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4,"unbekannt":true}»
     Dann ist die Steuerbewertungsanfrage mit Status 400 beantwortet
     Und ist genau eine Steuerbewertung mit 2 Sternen ohne Freitext gespeichert
 
