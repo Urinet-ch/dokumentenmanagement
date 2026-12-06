@@ -951,6 +951,20 @@ components:
           - "null"
           items:
             $ref: "#/components/schemas/ChatQuelldokument"
+    ChatSteuerBewertungEingabe:
+      type: object
+      required:
+      - sterne
+      properties:
+        sterne:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        grund:
+          type:
+          - string
+          - "null"
     ChatVerlauf:
       type: object
       required:
@@ -6068,7 +6082,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ChatBewertungEingabe"
+              $ref: "#/components/schemas/ChatSteuerBewertungEingabe"
         required: true
       responses:
         "204":

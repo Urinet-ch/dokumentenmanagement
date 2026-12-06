@@ -1124,6 +1124,21 @@
           }
         }
       },
+      "ChatSteuerBewertungEingabe" : {
+        "type" : "object",
+        "required" : [ "sterne" ],
+        "properties" : {
+          "sterne" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          },
+          "grund" : {
+            "type" : [ "string", "null" ]
+          }
+        }
+      },
       "ChatVerlauf" : {
         "type" : "object",
         "required" : [ "id", "titel", "geaendert", "modus", "nachrichten" ],
@@ -7179,7 +7194,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ChatBewertungEingabe"
+                "$ref" : "#/components/schemas/ChatSteuerBewertungEingabe"
               }
             }
           },

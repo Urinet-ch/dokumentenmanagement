@@ -44,6 +44,7 @@ export * from './chat-gespraech-anlegen';
 export * from './chat-nachricht';
 export * from './chat-quelldokument';
 export * from './chat-quelle';
+export * from './chat-steuer-bewertung-eingabe';
 export * from './chat-verlauf';
 export * from './chat-wissensquelle';
 export * from './datenstand';

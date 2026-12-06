@@ -86,6 +86,19 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void sichereFachabkuerzungenMitTldEndungBleibenNurImAbkuerzungskontextErhalten() {
+        for (String text : List.of("Dipl.Ing. Muster", "Prof.Dr. Meier", "Prof.Dr.med. Beispiel", "S.Art")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).isEqualTo(text);
+        }
+        for (String link : List.of("https://Dipl.Ing/weg", "www.Dipl.Ing", "Dipl.Ing/pfad",
+                "https://Prof.Dr", "www.Prof.Dr", "Prof.Dr/pfad", "https://S.Art", "www.S.Art", "S.Art/pfad",
+                "dipl.ing. Muster", "Dipl.Ing. meier", "s.art")) {
+            assertThat(OeffentlicheAntwortFilter.filtern(link, Optional.empty(), PROMPT))
+                    .as(link).doesNotContain("Dipl.Ing", "Prof.Dr", "S.Art", "dipl.ing");
+        }
+    }
+
+    @Test
     void echteTldsAuchBeiDateiendungenUndInternationalenDomainsEntfernen() {
         for (String link : List.of("bit.ly", "evil.io", "evil.swiss", "evil.zip", "evil.nr",
                 "probe.xn--p1ai", "probe.рф", "ｅｖｉｌ．ｉｏ", "evil。io",
