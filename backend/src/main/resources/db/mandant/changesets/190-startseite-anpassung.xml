@@ -25,6 +25,11 @@
             create unique index startseite_element_position_ux on startseite_element (benutzer, position)
                 where position is not null;
         </sql>
-        <rollback/>
+        <rollback>
+            <sql>
+                drop table startseite_element;
+                drop table startseite_anpassung;
+            </sql>
+        </rollback>
     </changeSet>
 </databaseChangeLog>
