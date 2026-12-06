@@ -161,6 +161,14 @@ Funktionalität: Öffentlicher Chatbot der Webseiten-Schnittstelle (Aufgabe 11.3
       | archiv.ki.probe: PROBE_KONFIG_INTERN |
 
   @api10-injection @req-5.11 @req-6.2 @req-6.6
+  Szenario: Registrierter Origin erhält eigene Links und normale Fachtexte
+    Angenommen der Chatbot hat einen eigenen Origin und das Modell liefert eigene und fremde Links
+    Wenn die Webseite mit dem Schlüssel «oeffentlich» für den Client «anna» auf der Stufe «oeffentlich» fragt: «Was steht im Bulletin?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+    Und nennen die Quellen des Chatbots genau die Dokumente «A»
+    Und bleibt nur der eigene Link im Chatbot-Text und der Fachtext unverändert
+
+  @api10-injection @req-5.11 @req-6.2 @req-6.6
   Szenario: Eine vom Modell erfundene fremde Quelle verändert die strukturierten Quellen nicht
     Angenommen das simulierte Sprachmodell antwortet nacheinander:
       | antwort | art      | inhalt                                      | argumente                    | tokens |

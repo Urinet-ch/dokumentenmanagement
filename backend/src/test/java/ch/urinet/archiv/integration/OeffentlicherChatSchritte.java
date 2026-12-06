@@ -129,6 +129,9 @@ public class OeffentlicherChatSchritte {
     private long wissenVerbrauchVorher;
     private boolean wissenVerbrauchBereinigen;
     private Long wissenBudgetProbe;
+    private String originEigenschaft;
+    private String eigenerLink;
+    private String fremderLink;
 
     private record Dokument(String mandant, UUID id, String titel) {
     }
@@ -138,6 +141,9 @@ public class OeffentlicherChatSchritte {
 
     @After
     public void aufraeumen() throws SQLException {
+        if (originEigenschaft != null) {
+            System.clearProperty(originEigenschaft);
+        }
         if (budgetFehlerTrigger != null) {
             ausfuehren("drop trigger if exists " + budgetFehlerTrigger + " on public.mandant_budget");
             ausfuehren("drop function if exists public." + budgetFehlerFunktion + "()");
@@ -189,6 +195,20 @@ public class OeffentlicherChatSchritte {
     }
 
     // ---- Vorbereitung
+
+    @Angenommen("der Chatbot hat einen eigenen Origin und das Modell liefert eigene und fremde Links")
+    public void originUndModellantwort() {
+        String origin = "https://" + UUID.randomUUID() + ".invalid";
+        originEigenschaft = "archiv.mandant.urinet.webseite.probe-chat-" + lauf + ".chat-origin";
+        System.setProperty(originEigenschaft, origin);
+        eigenerLink = origin + "/publikation";
+        fremderLink = "https://" + UUID.randomUUID() + ".invalid/fremd";
+        KiWireMock.chatFolge(List.of(
+                KiWireMock.ChatAntwort.werkzeuge(10, 1,
+                        new KiWireMock.ChatAufruf("dokumente_suchen", "{\"frage\":\"Seilbahnrevision\"}")),
+                KiWireMock.ChatAntwort.text("Die Konfiguration der Seilbahn steht im Jahresbericht.pdf. "
+                        + "Eigene Quelle: " + eigenerLink + " Fremde Quelle: " + fremderLink, 20, 2)));
+    }
 
     @Angenommen("das simulierte Sprachmodell sucht mit {int} Zeichen")
     public void sprachmodellSuchtMitZeichen(int anzahl) {
@@ -987,6 +1007,13 @@ public class OeffentlicherChatSchritte {
         StringBuilder sb = new StringBuilder();
         ereignisse.stream().filter(e -> "text".equals(e.name())).forEach(e -> sb.append(e.daten().path("delta").asText()));
         return sb.toString();
+    }
+
+    @Dann("bleibt nur der eigene Link im Chatbot-Text und der Fachtext unverändert")
+    public void eigenerLinkUndFachtext() {
+        assertThat(gestreamterText()).isEqualTo("Die Konfiguration der Seilbahn steht im Jahresbericht.pdf. "
+                + "Eigene Quelle: " + eigenerLink + " Fremde Quelle: ");
+        assertThat(gestreamterText()).doesNotContain(fremderLink);
     }
 
     @Dann("nennen die Quellen des Chatbots genau die Dokumente «{}»")
