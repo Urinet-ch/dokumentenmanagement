@@ -1,10 +1,12 @@
 package ch.urinet.archiv.startseite.domain;
 
 import ch.urinet.archiv.export.application.Exportrecht;
+import ch.urinet.archiv.ki.application.chat.WerkzeugAuswahl;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitRecht;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +39,16 @@ class StartseitenElementTest {
                 };
                 assertThat(erlaubt).as("%s für %s", element.id(), rolle).isTrue();
             }
+
+        }
+    }
+
+    @Test
+    void vollstaendigkeitRollenStimmenMitDerBerichtsregelUeberein() {
+        for (Rolle rolle : Rolle.values()) {
+            assertThat(VollstaendigkeitRecht.erlaubt(rolle)).as(rolle.name())
+                    .isEqualTo(WerkzeugAuswahl.vollstaendigkeitErlaubt(
+                            Sichtregel.fuer(new Benutzer("test", rolle))));
         }
     }
 
