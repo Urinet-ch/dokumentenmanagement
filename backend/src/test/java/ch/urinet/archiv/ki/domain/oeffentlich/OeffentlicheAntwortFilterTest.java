@@ -142,6 +142,14 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void geschaeftsstelleBleibtUnabhaengigVonGrossUndKleinschreibung() {
+        String kontakt = "Info@probe.invalid";
+        String text = "info@PROBE.invalid mailto:INFO@probe.invalid fremd@probe.invalid";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT, Optional.of(kontakt)))
+                .isEqualTo("info@PROBE.invalid mailto:INFO@probe.invalid ");
+    }
+
+    @Test
     void werkzeugdefinitionenUndVollbreiteWerdenErkanntAberNichtBlosseNamen() {
         for (String text : List.of("name: dokumente_suchen", OeffentlicheWerkzeugTexte.SUCHBEGRIFFE,
                 OeffentlicheWerkzeugTexte.DOKUMENT_ID, "Ｓｙｓｔｅｍｐｒｏｍｐｔ")) {

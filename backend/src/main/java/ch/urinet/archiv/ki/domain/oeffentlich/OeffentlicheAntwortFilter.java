@@ -129,7 +129,8 @@ public final class OeffentlicheAntwortFilter {
         boolean dateiOderFundstelle = punkt >= 0 && link.indexOf('/') < 0 && link.indexOf(':') < 0
                 && link.indexOf('@') < 0
                 && DATEIENDUNGEN_UND_FUNDSTELLEN.contains(link.substring(punkt + 1).toLowerCase(Locale.ROOT));
-        return dateiOderFundstelle || EMAIL_MUSTER.matcher(adresse).matches() && kontakte.contains(adresse)
+        return dateiOderFundstelle || EMAIL_MUSTER.matcher(adresse).matches()
+                && kontakte.stream().anyMatch(adresse::equalsIgnoreCase)
                 || erlaubt(link, origin);
     }
 
