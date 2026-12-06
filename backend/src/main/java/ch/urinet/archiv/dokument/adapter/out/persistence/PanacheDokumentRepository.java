@@ -23,11 +23,13 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.Query;
 
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -134,6 +136,29 @@ public class PanacheDokumentRepository implements DokumentRepository {
         }
         VertraulichkeitFilter filter = VertraulichkeitFilter.fuer(regel).und("id = :id", Map.of("id", id));
         return DokumentEintrag.count(filter.bedingung(), filter.parameter()) > 0;
+    }
+
+    @Override
+    public Set<UUID> sichtbareIds(Collection<UUID> ids, Sichtregel regel) {
+        List<UUID> eindeutigeIds = ids.stream().distinct().toList();
+        if (eindeutigeIds.isEmpty()) {
+            return Set.of();
+        }
+        Map<String, Object> parameter = new HashMap<>();
+        List<String> platzhalter = new ArrayList<>();
+        for (int i = 0; i < eindeutigeIds.size(); i++) {
+            String name = "sichtbareId" + i;
+            platzhalter.add(":" + name);
+            parameter.put(name, eindeutigeIds.get(i));
+        }
+        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
+                .und("d.id in (" + String.join(", ", platzhalter) + ")", parameter);
+        Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
+                "select d.id from dokument d where " + sicht.bedingung());
+        sicht.parameter().forEach(abfrage::setParameter);
+        @SuppressWarnings("unchecked")
+        List<UUID> sichtbare = abfrage.getResultList();
+        return Set.copyOf(sichtbare);
     }
 
     @Override

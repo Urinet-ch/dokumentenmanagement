@@ -253,6 +253,45 @@ public class JdbcQuellenRegister implements QuellenRegister {
     }
 
     @Override
+    public Optional<List<QuellLauf>> sichtbareLaeufe(String code, Sichtregel sicht, int hoechstens) {
+        SichtregelSql.Ausdruck filter = SichtregelSql.dokument(sicht, "d");
+        List<Object> werte = new ArrayList<>();
+        StringBuilder bedingung = new StringBuilder();
+        Matcher name = BENANNT.matcher(filter.bedingung());
+        while (name.find()) {
+            werte.add(Objects.requireNonNull(filter.parameter().get(name.group(1)), name.group(1)));
+            name.appendReplacement(bedingung, "?");
+        }
+        name.appendTail(bedingung);
+        werte.add(0, code);
+        werte.add(hoechstens);
+        String schema = schema();
+        String sql = laufAbfrage(schema) + " " + """
+                where q.code = ?
+                  and exists (select 1 from %1$s.quelle_lauf l where l.quelle_id = q.id)
+                  and not exists (
+                      select 1 from %1$s.quelle_lauf l
+                      where l.quelle_id = q.id
+                        and (l.art = 'TROCKEN' or l.status <> 'FERTIG'
+                          or l.gefunden <> l.neu or l.neu = 0 or l.dublette_pruefsumme <> 0
+                          or l.dublette_fachlich <> 0 or l.uebersprungen <> 0 or l.fehler <> 0
+                          or l.meldungen <> cast('[]' as jsonb)
+                          or exists (select 1 from %1$s.gmail_anhang_ablehnung a where a.lauf_id = l.id)
+                          or l.neu <> (select count(*) from %1$s.dokument d where d.quelle_lauf_id = l.id)
+                          or exists (select 1 from %1$s.dokument d where d.quelle_lauf_id = l.id
+                              and (d.status <> 'ARCHIVIERT' or not (
+                """ .formatted(schema) + bedingung + """
+                              )))
+                        )
+                  )
+                order by l.gestartet desc, l.id
+                limit ?
+                """;
+        List<QuellLauf> laeufe = laeufe(sql, werte);
+        return laeufe.isEmpty() ? Optional.empty() : Optional.of(laeufe);
+    }
+
+    @Override
     public QuellLauf laufBeenden(UUID id, QuellLaufStatus status, Optional<Zaehler> zaehler,
                                  int zusaetzlichUebersprungen, List<String> meldungen) {
         String setzen = zaehler.isPresent()

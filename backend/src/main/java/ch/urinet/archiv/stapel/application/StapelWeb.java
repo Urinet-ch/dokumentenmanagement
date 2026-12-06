@@ -123,8 +123,10 @@ public class StapelWeb {
 
     private List<StapelWebSpeicher.Dokument> sichtbareDokumente(StapelWebSpeicher.Protokoll protokoll,
                                                                  Benutzer benutzer) {
+        Set<UUID> sichtbareIds = sichtbarkeit.sichtbareDokumentIds(benutzer,
+                protokoll.dokumente().stream().map(StapelWebSpeicher.Dokument::id).toList());
         return protokoll.dokumente().stream()
-                .filter(dokument -> sichtbarkeit.sichtbar(benutzer, dokument.id()))
+                .filter(dokument -> sichtbareIds.contains(dokument.id()))
                 .toList();
     }
 
@@ -140,11 +142,16 @@ public class StapelWeb {
         if (dokumentIds.size() != dokumente.size()
                 || protokoll.seiten().stream().anyMatch(seite -> seite.dokumentId() != null
                         && !dokumentIds.contains(seite.dokumentId()))
+                || protokoll.seiten().stream().anyMatch(seite -> switch (seite.typ()) {
+                    case "INHALT", "LEER" -> seite.dokumentId() == null;
+                    case "TRENN", "ORDNER" -> seite.dokumentId() != null;
+                    default -> true;
+                })
                 || dokumente.stream().anyMatch(dokument -> protokoll.seiten().stream()
                         .noneMatch(seite -> dokument.id().equals(seite.dokumentId())))) {
             return false;
         }
-        return dokumente.stream().allMatch(dokument -> sichtbarkeit.sichtbar(benutzer, dokument.id()));
+        return sichtbarkeit.sichtbareDokumentIds(benutzer, dokumentIds).containsAll(dokumentIds);
     }
 
     private boolean jahresfreigabeDokumente(Benutzer benutzer) {

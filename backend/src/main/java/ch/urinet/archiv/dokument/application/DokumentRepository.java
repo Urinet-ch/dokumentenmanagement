@@ -7,6 +7,7 @@ import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -20,6 +21,8 @@ public interface DokumentRepository {
     List<Dokument> finden(Collection<UUID> ids, Sichtregel regel);
 
     boolean sichtbar(UUID id, Sichtregel regel);
+
+    Set<UUID> sichtbareIds(Collection<UUID> ids, Sichtregel regel);
 
     List<UUID> wissensquellenNachSha256(String sha256, Sichtregel regel);
 
