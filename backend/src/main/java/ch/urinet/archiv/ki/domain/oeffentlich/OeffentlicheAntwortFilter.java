@@ -76,7 +76,7 @@ public final class OeffentlicheAntwortFilter {
     private static String geprueftFiltern(String antwort, Optional<String> websiteOrigin, String systemprompt,
                                          Optional<String> geschaeftsstelle) {
         String text = adressenNormalisieren(antwort);
-        if (text.length() > MAX_ANTWORT_LAENGE) {
+        if (text.length() > MAX_ANTWORT_LAENGE || zuVieleAdresspunkte(text)) {
             return STANDARDANTWORT;
         }
         if (INTERN.matcher(text).find() || WERKZEUGNAME.matcher(text).find() || promptAuszug(text, systemprompt)
@@ -161,6 +161,22 @@ public final class OeffentlicheAntwortFilter {
             }
         }
         return ergebnis.toString();
+    }
+
+    private static boolean zuVieleAdresspunkte(String text) {
+        int punkte = 0;
+        for (int i = 0; i < text.length();) {
+            int zeichen = text.codePointAt(i);
+            i += Character.charCount(zeichen);
+            if (zeichen == '.') {
+                if (++punkte > 32) {
+                    return true;
+                }
+            } else if (!Character.isLetterOrDigit(zeichen) && zeichen != '_' && zeichen != '-') {
+                punkte = 0;
+            }
+        }
+        return false;
     }
 
     private static int linkEnde(Matcher treffer, CharSequence text) {

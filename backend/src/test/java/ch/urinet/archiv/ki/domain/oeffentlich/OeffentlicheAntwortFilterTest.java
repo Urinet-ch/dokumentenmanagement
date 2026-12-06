@@ -122,6 +122,8 @@ class OeffentlicheAntwortFilterTest {
             assertTimeoutPreemptively(Duration.ofMillis(200),
                     () -> OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT), wiederholung);
         }
+        assertThat(OeffentlicheAntwortFilter.filtern("a.".repeat(33) + "evil.io", Optional.empty(), PROMPT))
+                .isEqualTo(OeffentlicheAntwortFilter.STANDARDANTWORT);
     }
 
     @Test
