@@ -1,6 +1,11 @@
 package ch.urinet.archiv.verarbeitung;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
+import ch.urinet.archiv.konfiguration.application.KonfigurationVerwaltung;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.ki.application.SteuerNachlaufPort;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
@@ -77,6 +82,15 @@ class AuftragArbeiterTest {
 
     @Inject
     AgroalDataSource datenquelle;
+
+    @Inject
+    KonfigurationCache konfigurationCache;
+
+    @Inject
+    KonfigurationVerwaltung konfiguration;
+
+    @Inject
+    SteuerNachlaufPort steuerNachlauf;
 
     private final List<AuftragArbeiter> arbeiter = new ArrayList<>();
     private final List<CompletableFuture<Void>> laeufe = new ArrayList<>();
@@ -239,6 +253,73 @@ class AuftragArbeiterTest {
         String text = hilfe.zeile(id).fehler();
         assertThat(text).matches("fehlgeschlagen " + FEHLER_ID)
                 .doesNotContain("ursache=", "Beleg", "nicht lesbar");
+    }
+
+    @Test
+    void steuerNachlaufMitErschoepftemBudgetEndetAlsFehlerOhneWiederholung() throws Exception {
+        steuerfunktionSetzen(true);
+        long id = hilfe.einreihen("urinet",
+                ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
+        Long budgetZeile = null;
+        try {
+            try (Connection verbindung = datenquelle.getConnection();
+                 var insert = verbindung.prepareStatement("""
+                         insert into m_urinet.ki_verbrauch (zweck, modell, tokens_ein, tokens_aus)
+                         values ('STEUER_NACHLAUF', 'synthetisches-budget', 1000000, 0) returning id
+                         """);
+                 var zeile = insert.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                budgetZeile = zeile.getLong(1);
+            }
+            hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
+            AuftragArbeiter worker = arbeiter(schlange, 1);
+            starten(worker, 1);
+            warten();
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(hilfe.zeile(id).fehler()).contains("Steuer-KI-Nachlaufbudget ausgeschöpft");
+            assertThat(worker.abholen()).isEmpty();
+        } finally {
+            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            hilfe.ausfuehren("delete from public.auftrag where id = " + id);
+            if (budgetZeile != null) {
+                hilfe.ausfuehren("delete from m_urinet.ki_verbrauch where id = " + budgetZeile);
+            }
+        }
+    }
+
+    @Test
+    void deaktivierterSteuerNachlaufEndetOhneWiederholung() throws Exception {
+        steuerfunktionSetzen(false);
+        long id = hilfe.einreihen("urinet",
+                ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
+        try {
+            hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
+            AuftragArbeiter worker = arbeiter(schlange, 1);
+            starten(worker, 1);
+            warten();
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(AuftragFehler.lesen(hilfe.zeile(id).fehler()).orElseThrow().art())
+                    .isEqualTo("steuer_deaktiviert");
+            assertThat(worker.abholen()).isEmpty();
+            var stand = CompletableFuture.supplyAsync(() -> kontext.mit(new MandantCode("urinet"),
+                    () -> steuerNachlauf.fortschritt(id, new MandantCode("urinet")))).join().orElseThrow();
+            assertThat(stand.status()).isEqualTo("DEAKTIVIERT");
+            assertThat(stand.fortsetzbar()).isFalse();
+        } finally {
+            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            hilfe.ausfuehren("delete from public.auftrag where id = " + id);
+        }
+    }
+
+    private void steuerfunktionSetzen(boolean aktiv) {
+        MandantCode mandant = new MandantCode("urinet");
+        Konfiguration vorher = CompletableFuture.supplyAsync(() -> kontext.mit(mandant, konfiguration::aktuell)).join();
+        konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
+                vorher.arten(), vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(),
+                vorher.dateinamenRegeln(), new SteuerKonfiguration(vorher.steuer().mandantenart(),
+                aktiv, vorher.steuer().kategorien())));
     }
 
     @Test

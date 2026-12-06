@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.adapter.out.langchain4j;
 
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,11 +45,24 @@ final class ErfassungAntwortSchema {
     }
 
     static String json(List<ArtEintrag> arten, List<KiKlassifikation> klassifikationen) {
+        return json(arten, klassifikationen, List.of());
+    }
+
+    static String json(List<ArtEintrag> arten, List<KiKlassifikation> klassifikationen,
+                       List<SteuerKategorie> steuerKategorien) {
         ObjectNode schema = (ObjectNode) lesen(AntwortSchema.json());
         ObjectNode eigenschaften = (ObjectNode) schema.path("properties");
         ArrayNode codes = JSON.createArrayNode();
         arten.forEach(art -> codes.add(art.code()));
         eigenschaften.with("art").set("enum", codes);
+        List<String> aktiveSteuerCodes = steuerKategorien.stream().map(SteuerKategorie::code).toList();
+        if (aktiveSteuerCodes.isEmpty()) {
+            eigenschaften.remove("steuerVorschlaege");
+            requiredEntfernen(schema.path("required"), Set.of("steuerVorschlaege"));
+        } else {
+            eigenschaften.set("steuerVorschlaege", steuerSchema(aktiveSteuerCodes));
+            anhaengenPflichtfelder(schema, Set.of("steuerVorschlaege"));
+        }
         if (arten.stream().noneMatch(art -> art.gruppen().contains("finanz"))) {
             finanzfelderEntfernen(schema);
         }
@@ -92,6 +106,28 @@ final class ErfassungAntwortSchema {
         } catch (Exception e) {
             throw new IllegalStateException("Antwortschema nicht serialisierbar", e);
         }
+    }
+
+    private static JsonNode steuerSchema(List<String> codes) {
+        ObjectNode item = JSON.createObjectNode();
+        item.put("type", "object");
+        item.put("additionalProperties", false);
+        ObjectNode felder = item.putObject("properties");
+        felder.set("steuerjahr", nullable(JSON.createObjectNode().put("type", "string").put("pattern", "^[0-9]{4}$")));
+        ObjectNode kategorie = JSON.createObjectNode().put("type", "string");
+        ArrayNode enumWerte = JSON.createArrayNode();
+        codes.forEach(enumWerte::add);
+        kategorie.set("enum", enumWerte);
+        felder.set("kategorieCode", nullable(kategorie));
+        felder.set("betrag", nullable(JSON.createObjectNode().put("type", "number")));
+        for (String feld : List.of("sicherheitSteuerjahr", "sicherheitKategorie", "sicherheitBetrag")) {
+            felder.set(feld, nullable(JSON.createObjectNode().put("type", "number").put("minimum", 0).put("maximum", 1)));
+        }
+        ArrayNode required = item.putArray("required");
+        felder.fieldNames().forEachRemaining(required::add);
+        ObjectNode liste = JSON.createObjectNode().put("type", "array").put("maxItems", 100);
+        liste.set("items", item);
+        return liste;
     }
 
     private static JsonNode nullable(JsonNode schema) {

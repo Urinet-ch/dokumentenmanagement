@@ -3,13 +3,21 @@ package ch.urinet.archiv.gemeinsam.adapter.in.rest;
 import io.smallrye.config.SmallRyeConfigBuilder;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SicherheitsHeaderRouteTest {
+
+    private static final Path SCANNER_WORKER_SCRIPT = Path.of("../frontend/scripts/pruefe-scanner-worker.mjs");
 
     @Test
     void contentSecurityPolicyBeschraenktRessourcenAufArchivUndIdentitaetsdienst() {
@@ -62,6 +70,17 @@ class SicherheitsHeaderRouteTest {
                     .contains("script-src 'self';")
                     .doesNotContain("unsafe-eval");
         }
+    }
+
+    @Test
+    void scannerWorkerMusterStimmtMitDemFrontendBuildUeberein() throws IOException {
+        String skript = Files.readString(SCANNER_WORKER_SCRIPT, StandardCharsets.UTF_8);
+        Matcher musterImSkript = Pattern.compile("const SCANNER_WORKER_PFAD = /(.+)/;").matcher(skript);
+
+        assertThat(musterImSkript.find()).as("Worker-Muster im Frontend-Skript").isTrue();
+        String javascriptMuster = musterImSkript.group(1).replace("\\/", "/");
+        assertThat(javascriptMuster)
+                .isEqualTo("^" + SicherheitsHeaderRoute.SCANNER_WORKER_PFAD.pattern() + "$");
     }
 
     @Test

@@ -38,4 +38,5 @@ public record MetadatenVorschlag(
                              BigDecimal belegnummer, BigDecimal richtung, BigDecimal betrag, BigDecimal waehrung,
                              BigDecimal faelligkeit, BigDecimal vertraulichkeit) {
     }
+
 }

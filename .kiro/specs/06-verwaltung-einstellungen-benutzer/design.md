@@ -95,6 +95,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | JVM-Optionen, `mem_limit`, `cpus`, Traefik-Labels und Raten je Quelladresse, Netze | Compose, Infra-Repo | Speicherbudget der Stufen A und B; gilt für alle Mandanten gemeinsam |
 | `archiv.ablage.*` (Bucket-Präfix, Sperrmodus, URL-Gültigkeit, Stub) | Konfiguration | Unveränderbarkeit nach GeBüV (ADR-007); darf kein Mandant lockern |
 | `archiv.ki.*` (Basis-URL, Produkt-ID, Modelle, Reranker, Chat-Runden, Temperatur, Zeitgrenzen, Stubs) | Konfiguration | Datenstandort (Regel 6), Gate 0 und Golden-Lauf (Modellwechsel braucht neuen Lauf), Kosten |
+| `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
 | `archiv.tsa.*`, `archiv.manifest.*`, `archiv.prueflauf.*` | Konfiguration | Nachweis nach GeBüV, gemeinsame Dienste |
 | `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Zeitgrenzen der Seitenanalyse), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
 | `archiv.qualitaet.*` | Konfiguration | Instanzweite Option und Schwellen der Scanqualität (Spec 09, Req 13) |

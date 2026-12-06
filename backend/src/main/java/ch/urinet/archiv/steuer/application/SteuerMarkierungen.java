@@ -38,7 +38,9 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         funktionPruefen();
         angabenPruefen(angaben);
         SteuerDokumente.Stand dokument = dokumentLaden(dokumentId, true);
-        archiviertPruefen(dokument);
+        if (!List.of("EINGANGSKORB", "ARCHIVIERT").contains(dokument.status())) {
+            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
         SteuerKategorie kategorie = kategorieLaden(angaben.kategorieCode());
         dokumentBetragPruefen(angaben, dokument);
         if (angaben.betragQuelle() == SteuerBetragQuelle.KI_VORSCHLAG) {
@@ -174,9 +176,15 @@ public class SteuerMarkierungen implements SteuerMarkierungVorschlag {
         SteuerMarkierung bisher = markierungDesDokuments(dokumentId, id, true);
         versionPruefen(bisher, erwarteteVersion);
         SteuerDokumente.Stand dokument = dokumentLaden(bisher.dokumentId(), true);
-        archiviertPruefen(dokument);
         if (status == SteuerMarkierungStatus.BESTAETIGT) {
+            if (!dokument.bestaetigt() || !List.of("ARCHIVIERUNG", "ARCHIVIERUNG_FEHLER", "ARCHIVIERT")
+                    .contains(dokument.status())) {
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            }
             kategorieLaden(bisher.kategorie().code());
+        } else if (!"EINGANGSKORB".equals(dokument.status())
+                || bisher.betragQuelle() != SteuerBetragQuelle.KI_VORSCHLAG) {
+            archiviertPruefen(dokument);
         }
         SteuerMarkierung neu;
         try {
