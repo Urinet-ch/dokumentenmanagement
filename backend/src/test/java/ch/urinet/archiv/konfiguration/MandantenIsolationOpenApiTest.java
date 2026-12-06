@@ -132,7 +132,8 @@ class MandantenIsolationOpenApiTest {
                 "POST /api/v1/dokumente/{id}/wissensquelle",
                 "DELETE /api/v1/dokumente/{id}/wissensquelle");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
-                "jahresexportIdsSindMandantengetrennt", "GET /api/v1/exporte/{id}");
+                "jahresexportIdsSindMandantengetrennt", "GET /api/v1/exporte/{id}",
+                "GET /api/v1/exporte/{id}/datei");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "importUndWissensRessourcenSindMandantengetrennt",
                 "GET /api/v1/importe/{id}",
