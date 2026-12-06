@@ -110,6 +110,33 @@ class SperrpruefungTest {
         try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(einTag))) {
             assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isEqualTo(1);
         }
+
+        LocalDate zuKurzerGespeicherterTag = sollTag.minusYears(5);
+        Fixture gespeicherterWertZuKurz = fixture(
+                List.of(dokumentUnbefristet(key, "ziel", zuKurzerGespeicherterTag)), List.of(),
+                Map.of(new Kennung(key, "ziel"),
+                        new SicherungsSperre("GOVERNANCE",
+                                sollTag.atTime(12, 0).atZone(Sperrfrist.ZUERICH).toInstant())));
+        OriginalSperren zuKurz = new OriginalSperren();
+        zuKurz.erfassen(key, "ziel", Optional.of(new SicherungsSperre("GOVERNANCE",
+                zuKurzerGespeicherterTag.atTime(12, 0).atZone(Sperrfrist.ZUERICH).toInstant())));
+        try (var ergebnis = gespeicherterWertZuKurz.pruefen(0, Optional.of(zuKurz))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isEqualTo(1);
+        }
+
+        var ohneArchiviert = new DokumentPrueflaufPort.Pruefdokument(UUID.randomUUID(),
+                DokumentStatus.ARCHIVIERUNG, Sperrvorgabe.unbefristet(), Optional.empty(),
+                Optional.of(sollTag), List.of(new DokumentPrueflaufPort.Datei(key, Optional.of("ziel"),
+                Optional.of("hash"), "original", 1, true)));
+        Fixture ohneBasiszeit = fixture(List.of(ohneArchiviert), List.of(), Map.of(
+                new Kennung(key, "ziel"), new SicherungsSperre("GOVERNANCE", sollTag.atTime(12, 0)
+                        .atZone(Sperrfrist.ZUERICH).toInstant())));
+        OriginalSperren gespeicherterWert = new OriginalSperren();
+        gespeicherterWert.erfassen(key, "ziel", Optional.of(new SicherungsSperre("GOVERNANCE",
+                sollTag.atTime(12, 0).atZone(Sperrfrist.ZUERICH).toInstant())));
+        try (var ergebnis = ohneBasiszeit.pruefen(0, Optional.of(gespeicherterWert))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isZero();
+        }
     }
 
     @Test
@@ -117,7 +144,7 @@ class SperrpruefungTest {
     void auchManifestOriginalWirdUngekapptGeprueft() throws Exception {
         LocalDate datum = LocalDate.of(2026, 11, 15);
         String key = "manifest/" + datum + ".json";
-        Instant originalSoll = JETZT.plusSeconds(10L * 365 * 86400);
+        Instant originalSoll = Sperrfrist.tagesende(LocalDate.of(2036, 12, 31));
         var datei = new ExportBelege.Manifestdatei(datum, "json", key, "ziel", "hash");
         var stand = new ManifestDaten.Sperrpruefstand(datum, Optional.empty(), JETZT, Optional.of(originalSoll));
         var manifest = new SperrpruefungDaten.Pruefmanifest(stand,
@@ -137,6 +164,27 @@ class SperrpruefungTest {
         try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(passend))) {
             assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isZero();
             assertThat(ergebnis.zaehler().get(ORIGINAL_MODUS_ABWEICHEND)).isZero();
+        }
+    }
+
+    @Test
+    @Tag("req-16.27")
+    void manifestOhneGespeicherteSperreVerwendetHistorischeFensterbasis() throws Exception {
+        LocalDate datum = LocalDate.of(2020, 1, 1);
+        String key = "manifest/" + datum + ".json";
+        Instant regelSoll = Sperrfrist.tagesende(LocalDate.of(2030, 12, 31));
+        var datei = new ExportBelege.Manifestdatei(datum, "json", key, "ziel", "hash");
+        var stand = new ManifestDaten.Sperrpruefstand(datum, Optional.empty(),
+                Instant.parse("2020-01-02T00:00:00Z"));
+        var manifest = new SperrpruefungDaten.Pruefmanifest(stand,
+                new ManifestDaten.Fristen(1, true, Optional.empty()), List.of(datei));
+        Fixture fixture = fixture(List.of(), List.of(manifest), Map.of(new Kennung(key, "ziel"),
+                new SicherungsSperre("COMPLIANCE", JETZT.plusSeconds(86400))));
+
+        OriginalSperren passend = new OriginalSperren();
+        passend.erfassen(key, "ziel", Optional.of(new SicherungsSperre("COMPLIANCE", regelSoll)));
+        try (var ergebnis = fixture.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis, Optional.of(passend))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isZero();
         }
     }
 
@@ -415,6 +463,9 @@ class SperrpruefungTest {
         private Sperrpruefung.Ergebnis pruefen(int n) throws Exception {
             return pruefung.pruefen(MANDANT, n, arbeitsverzeichnis);
         }
-    }
 
+        private Sperrpruefung.Ergebnis pruefen(int n, Optional<OriginalSperren> originalSperren) throws Exception {
+            return pruefung.pruefen(MANDANT, n, arbeitsverzeichnis, originalSperren);
+        }
+    }
 }

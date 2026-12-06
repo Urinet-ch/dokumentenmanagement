@@ -160,13 +160,20 @@ public class Sperrpruefung {
                 SEITENGROESSE)).isEmpty(); ) {
             for (var dokument : seite) {
                 boolean betroffen = false;
-                Optional<Instant> originalSoll = Sperrfrist.retainUntil(dokument.vorgabe(),
+                boolean unbefristet = dokument.vorgabe().aufbewahrenBis() == null
+                        && dokument.vorgabe().gesetzlichePflicht() && !dokument.vorgabe().fristAbgelaufen();
+                Optional<Instant> regelSoll = unbefristet
+                        ? dokument.archiviert().flatMap(basis ->
+                        Sperrfrist.retainUntil(dokument.vorgabe(), basis, Optional.empty()))
+                        : Sperrfrist.retainUntil(dokument.vorgabe(),
                         dokument.archiviert().orElse(jetzt), Optional.empty());
-                Optional<java.time.LocalDate> originalSollTag = dokument.vorgabe().aufbewahrenBis() == null
-                        && dokument.vorgabe().gesetzlichePflicht() && !dokument.vorgabe().fristAbgelaufen()
-                        ? dokument.sperreBis().or(() -> originalSoll.map(bis -> bis.minusNanos(1)
+                Optional<java.time.LocalDate> originalSollTag = unbefristet
+                        ? maxDate(dokument.sperreBis(), regelSoll.map(bis -> bis.minusNanos(1)
                         .atZone(Sperrfrist.ZUERICH).toLocalDate()))
                         : Optional.empty();
+                Optional<Instant> originalSoll = unbefristet
+                        ? originalSollTag.map(Sperrfrist::tagesende)
+                        : regelSoll;
                 Optional<Instant> soll = untergrenze(Sperrfrist.retainUntil(dokument.vorgabe(), jetzt,
                         Optional.of(P_HOECHSTFRIST)), originalSoll, jetzt);
                 for (var datei : dokument.dateien()) {
@@ -238,8 +245,11 @@ public class Sperrpruefung {
             for (var manifest : seite) {
                 boolean betroffen = false;
                 Optional<Instant> soll = manifestSoll(mandant, manifest, jetzt, Optional.of(P_HOECHSTFRIST));
-                Optional<Instant> originalSoll = manifest.stand().sperreBis()
-                        .or(() -> manifestSoll(mandant, manifest, jetzt, Optional.empty()));
+                Optional<Instant> regelSoll = ManifestErzeugen.sperre(manifest.fristen(),
+                                ch.urinet.archiv.protokoll.domain.ManifestFenster.tag(manifest.stand().bis()),
+                                manifest.stand().datum(), mandant.geschaeftsjahresende().monatTag())
+                        .map(Sperrfrist::tagesende);
+                Optional<Instant> originalSoll = maxInstant(regelSoll, manifest.stand().sperreBis());
                 soll = untergrenze(soll, originalSoll, jetzt);
                 for (var datei : manifest.dateien()) {
                     boolean vorhanden = ablage.pruefen(mandant.code(), datei.schluessel(),
@@ -301,6 +311,19 @@ public class Sperrpruefung {
                 ch.urinet.archiv.protokoll.domain.ManifestFenster.tag(jetzt), manifest.stand().datum(),
                 mandant.geschaeftsjahresende().monatTag());
         return Optional.of(Sperrfrist.manifest(fristBis, jetzt, hoechstfrist));
+    }
+
+    private static Optional<java.time.LocalDate> maxDate(Optional<java.time.LocalDate> links,
+                                                          Optional<java.time.LocalDate> rechts) {
+        return links.isPresent() && rechts.isPresent()
+                ? Optional.of(links.get().isAfter(rechts.get()) ? links.get() : rechts.get())
+                : links.or(() -> rechts);
+    }
+
+    private static Optional<Instant> maxInstant(Optional<Instant> links, Optional<Instant> rechts) {
+        return links.isPresent() && rechts.isPresent()
+                ? Optional.of(links.get().isAfter(rechts.get()) ? links.get() : rechts.get())
+                : links.or(() -> rechts);
     }
 
     private static boolean originalPruefen(OriginalSperren originalSperren, String schluessel, String version,

@@ -112,4 +112,7 @@ public interface ChatSpeicher {
 
     /** Löscht Nachrichten mit {@code zeit} vor {@code grenze}, danach Gespräche ohne Nachrichten (Requirement 5.4). */
     Aufgeraeumt aufraeumen(Instant grenze);
+
+    /** Bereinigt abgelaufene Steuerlauf-Verknüpfungen und Bewertungsversuche sowie präzise alte Bewertungszeiten. */
+    int steuerlaufLimitsAufraeumen(Instant grenze);
 }

@@ -141,10 +141,14 @@ public class RestoreProbeKommando {
             }
             phase = "Sperren prüfen";
             for (var eintrag : mandanten) {
+                // In Quellstufe A sind die Versionen ungesperrt; die Löschprobe würde sie wirklich löschen und
+                // den folgenden Prüflauf verfälschen. Darum dort ohne Stichprobe (nur zählen, Entscheid 06.12.2026).
+                List<String> pruefArgumente = stufeA
+                        ? List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert(), "--stichprobe", "0")
+                        : List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert());
                 int exit = aufrufen((args, stdout, stderr) -> sperrpruefung.ausfuehren(args, stdout, stderr,
                                 Optional.of(originalSperren.get(eintrag.getKey()))),
-                        List.of("sperren-pruefen", "--mandant", eintrag.getKey().wert()),
-                        phase, aus, fehler, !stufeA);
+                        pruefArgumente, phase, aus, fehler, !stufeA);
                 if (exit != 0 && !(stufeA && exit == 1)) {
                     return exit;
                 }
