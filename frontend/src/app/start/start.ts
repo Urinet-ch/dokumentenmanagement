@@ -252,7 +252,7 @@ export class Start {
   protected readonly vorname = computed(() => this.anmeldung.benutzer()?.name.trim().split(/\s+/)[0] ?? '');
   protected readonly schritte = computed(() => {
     const rolle = this.anmeldung.benutzer()?.rolle;
-    return rolle ? einfuehrungSchritte((aktion) => this.anmeldung.darf(aktion), this.branding.branding().name, this.texte.kopf.rollen[rolle]) : [];
+    return rolle ? einfuehrungSchritte((aktion) => this.anmeldung.darf(aktion), this.branding.branding().name, this.texte.kopf.rollen[rolle], this.steuer.verfuegbar(), rolle === 'inhaber') : [];
   });
   private readonly zaehler = inject(EingangskorbZaehler, { optional: true });
 

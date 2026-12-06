@@ -112,7 +112,7 @@ export const TEXTE = {
       '/kontakte': 'Partner ansehen, bereinigen, zusammenführen',
       '/quellen': 'Importquellen, Läufe und Zähler prüfen',
       '/vollstaendigkeit': 'Lücken und den Stand der Quellen prüfen',
-      '/steuer': 'Bestätigte Steuerwerte und Summen ansehen',
+      '/steuer': 'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen',
       '/wissen': 'Kuratiertes Wissen aus Wissensquellen',
       '/importe': 'Kontakte aus 21.CRM per CSV übernehmen',
       '/export': 'Alle Belege eines Geschäftsjahres als ZIP',
@@ -142,12 +142,18 @@ export const TEXTE = {
       'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät und wird nach der Anmeldung hochgeladen, sobald wieder eine Verbindung besteht.',
     pruefen:
       'Neue Dokumente kommen in den «Eingangskorb». Das Archiv schlägt Art und Angaben vor; Sie prüfen den Vorschlag, korrigieren ihn wo nötig und bestätigen.',
+    pruefenMitSteuer:
+      'Steuervorschläge prüfen Sie einzeln und wählen sie zur Bestätigung aus. Ohne Auswahl bestätigt das Dokument keinen Steuervorschlag.',
     eigene:
       'Im «Eingangskorb» sehen Sie die Dokumente, die Sie erfasst haben, mit dem Vorschlag des Archivs. Bestätigt werden sie von einer Person mit diesem Recht.',
     ansehen:
       'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
     finden:
       'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle.',
+    findenMitSteuer:
+      'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle. Bei aktiver Steuerfunktion können Sie dort auch nach bestätigten Steuerunterlagen fragen. Wird das Steuerwerkzeug verwendet, wird der Durchgang nicht gespeichert.',
+    steuerMitMappe:
+      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappe anfordern und herunterladen',
     wissen: 'Unter «Wissen» finden Sie geprüftes Wissen aus Ihren Unterlagen.',
     hilfe:
       'Über «Hilfe» oben rechts öffnen Sie jederzeit die Anleitung zur Seite, auf der Sie gerade sind. Dort können Sie auch diese Einführung erneut ansehen.',
@@ -2622,6 +2628,7 @@ export const TEXTE = {
       chat: 'Chat',
       'chat-bewerten': 'Antworten bewerten',
       'chat-wissen': 'Wissen im Chat',
+      'chat-steuer': 'Steuerfragen im Chat',
       dokument: 'Dokumentansicht',
       'dokument-aendern': 'Angaben ändern',
       kontakte: 'Kontakte',
@@ -2631,11 +2638,13 @@ export const TEXTE = {
       // Bestand und Verwaltung (Aufgabe 22.7)
       importe: 'Importe',
       jahresexport: 'Jahresexport',
+      'jahresexport-steuer': 'Steuerzugriff für Treuhänder (folgt)',
       verwaltung: 'Verwaltung',
       'verwaltung-dokumentarten': 'Dokumentarten',
       'verwaltung-steuerkategorien': 'Steuerkategorien',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
+      'verwaltung-steuer': 'Steuerbereich',
       quellen: 'Quellen',
       vollstaendigkeit: 'Vollständigkeit',
       steuer: 'Steuerübersicht',
