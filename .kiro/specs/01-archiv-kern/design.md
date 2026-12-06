@@ -1221,8 +1221,12 @@ Drive-Import (Req 12):
 | `KONFIGURATION_AENDERN` | jede Änderung der Konfiguration eines Mandanten (Spec 05 ergänzt, Spec 05, Req 1.3; design.md «Data Models»), mit `{version, aenderungen: [{pfad, alt, neu}]}`, bei den Kennungen `uid` und `ibans` nur `{pfad, aenderung: "geändert"}` ohne Werte (Spec 05, Req 1.3, geändert 18.11.2026); **zusätzlich** zu `REGEL_AENDERN`, das bei Jahren, «ab» oder `gesetzliche_pflicht` einer Art weiter geschrieben wird, mit Verweis auf die Version (umgesetzt in Spec 05, Aufgabe 17.2). Spec 09 ergänzt (Aufgabe 27.6): auch Anlegen und Ändern einer Quelle, Setzen ihres Geheimnisses sowie Start und Abschluss eines Quelllaufs (`POST /quellen`, `PATCH /quellen/{code}`, `PUT /quellen/{code}/geheimnis`, `POST /quellen/{code}/laeufe`, `POST /quellen/laeufe/{laufId}/abschliessen`), ohne Details; die Prüfsummen-Abfrage protokolliert nur `VERWEIGERT` |
 | `WISSEN_ANZEIGEN`, `WISSEN_ANNEHMEN`, `WISSEN_VERWERFEN`, `WISSEN_INGEST`, `WISSEN_LINT` | Endpunkte der Wissensbasis (Spec 04, design.md, «Zugriffsprotokoll»); `WISSEN_ANZEIGEN`, `WISSEN_ANNEHMEN`, `WISSEN_VERWERFEN` mit Seiten- bzw. Entwurfs-ID statt Dokument-ID, `WISSEN_INGEST` mit Dokument-ID |
 | `BENUTZER_ANLEGEN`, `BENUTZER_AENDERN`, `BENUTZER_LOESCHEN`, `ROLLE_ZUWEISEN`, `BENUTZER_ANTRAG`, `BENUTZER_ABWEICHUNG` | Benutzer- und Rollenverwaltung sowie Abgleich (Spec 06, Req 6.1–6.4); ohne Dokument-ID, mit Vorgangs-ID und bei Wirkung in Keycloak mit Phase. Details und Schutz vor Personen- und Zugangsdaten nach Spec 06, Req 6.2 |
-| `STEUER_NACHLAUF_STARTEN` | `POST /steuer-nachlaeufe`, ohne Dokument-ID |
-| `STEUER_NACHLAUF_FORTSETZEN` | `POST /steuer-nachlaeufe/{auftragId}/fortsetzen`, ohne Dokument-ID |
+| `STEUER_MARKIERUNG_ANLEGEN`, `STEUER_MARKIERUNG_AENDERN`, `STEUER_MARKIERUNG_BESTAETIGEN`, `STEUER_MARKIERUNG_ABLEHNEN` | Endpunkte zum Anlegen, Ändern, Bestätigen und Ablehnen von Steuermarkierungen (Spec 11, Req 10.1; Req 10.7); mit Dokument-ID und Markierungs-ID in `details` |
+| `STEUER_NACHLAUF_STARTEN` | `POST /steuer-nachlaeufe` (Spec 11, Req 10.1; Req 10.7), ohne Dokument-ID oder Inhalte |
+| `STEUER_NACHLAUF_FORTSETZEN` | `POST /steuer-nachlaeufe/{auftragId}/fortsetzen` (Spec 11, Req 10.1; Req 10.7), ohne Dokument-ID oder Inhalte |
+
+Einträge für Steuer-Nachlaufaktionen, die vor Einführung der eigenen Aktionen als `AENDERN` oder
+`STEUER_MARKIERUNG_AENDERN` geschrieben wurden, bleiben im append-only Protokoll unverändert.
 
 Chat (Req 10.2, 10.7; entschieden von Fabian am 14.11.2026, folgt mit Spec 02, 7.1a, dem ersten Teil von Aufgabe 7.1): Das Chat-Werkzeug `dokument_zeigen` ist ein Auslöser ohne eigenen Endpunkt und schreibt je gezeigtem Dokument `ANZEIGEN` mit Benutzer, Rolle, Dokument-ID und `details` `{"kanal": "CHAT"}`; eine unsichtbare oder unbekannte ID schreibt wie an `GET /dokumente/{id}` `VERWEIGERT` (Spec 02 design.md, «Vertrag Welle 7»). `POST /chat` selbst wird nicht einzeln protokolliert (wie Listen und Suche).
 
