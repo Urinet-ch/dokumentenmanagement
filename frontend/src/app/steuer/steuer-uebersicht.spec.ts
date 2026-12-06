@@ -248,6 +248,36 @@ describe('Steuerübersicht', () => {
     http.verify();
   });
 
+  it('zeigt bei STEUER_UEBERSICHT_ZU_GROSS einen eigenen Hinweis', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
+      { fehlercode: 'STEUER_UEBERSICHT_ZU_GROSS' },
+      { status: 413, statusText: 'Payload Too Large' },
+    );
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent)
+      .toContain(TEXTE.steuer.uebersichtZuGross);
+    http.verify();
+  });
+
+  it('zeigt bei einem anderen 413-Fehler weiterhin den allgemeinen Ladefehler', () => {
+    konfigurieren();
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(SteuerUebersicht);
+    fixture.detectChanges();
+    http.expectOne(req => req.url.startsWith('/api/v1/steuer/uebersicht/')).flush(
+      { fehlercode: 'DATEI_ZU_GROSS' },
+      { status: 413, statusText: 'Payload Too Large' },
+    );
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role=alert]')?.textContent)
+      .toContain(TEXTE.steuer.ladeFehler);
+    http.verify();
+  });
+
   it('zeigt vollständige Summen und wechselt die Seite ohne alte Auswahl', () => {
     konfigurieren();
     const http = TestBed.inject(HttpTestingController);

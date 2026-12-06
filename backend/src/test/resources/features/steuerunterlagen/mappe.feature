@@ -7,16 +7,18 @@ Funktionalität: Asynchrone PDF-Mappe
   Der Teilnachweis zu 5.5 belegt die Mappe; die Behandlung aller Steuer-Artefakte nach OD-8 bleibt offen.
 
   @teilnachweis-5.5 @req-6.1 @req-6.2 @req-6.3 @req-6.5
+  @req-8.1 @req-8.2 @req-8.4 @req-9.1
   Szenario: Sortierte Mappe mit Inhaltsverzeichnis und Mail ohne Dokumentinhalte
     Angenommen ein anderer bestätigter Beleg für 2026 existiert
     Und folgende synthetische Belege sind vorhanden:
-      | dokument      | datum      | code | kategorie                  | betrag | markierungsstatus | dokumentstatus |
-      | belegg-a      | 2026-03-01 | A1   | Kategorie A                | 1.00   | BESTAETIGT        | ARCHIVIERT     |
-      | belegg-a      | 2026-03-01 | Z    | Kategorie Z                | 2.00   | BESTAETIGT        | ARCHIVIERT     |
-      | belegg-a-spaet| 2026-03-02 | A1   | Kategorie A später         | 1.50   | BESTAETIGT        | ARCHIVIERT     |
-      | belegg-b      | 2026-03-03 | B    | Kategorie B                | 3.00   | BESTAETIGT        | ARCHIVIERT     |
-      | belegg-c      | 2026-03-04 | C    | Nicht bestätigte Kategorie | 4.00   | VORGESCHLAGEN     | ARCHIVIERT     |
-      | belegg-d      | 2026-03-05 | D    | Nicht archivierte Kategorie | 5.00  | BESTAETIGT        | VERARBEITUNG   |
+      | dokument       | datum      | code        | kategorie                   | betrag | markierungsstatus | dokumentstatus | steuerjahrversatz |
+      | belegg-a       | 2026-03-01 | A1          | Kategorie A                 | 1.00   | BESTAETIGT        | ARCHIVIERT     | 0                 |
+      | belegg-a       | 2026-03-01 | Z           | Kategorie Z                 | 2.00   | BESTAETIGT        | ARCHIVIERT     | 0                 |
+      | belegg-a       | 2026-03-01 | JAHR_FOLGE  | Andere Jahreskategorie      | 99.00  | BESTAETIGT        | ARCHIVIERT     | 1                 |
+      | belegg-a-spaet | 2026-03-02 | A1          | Kategorie A später          | 1.50   | BESTAETIGT        | ARCHIVIERT     | 0                 |
+      | belegg-b       | 2026-03-03 | B           | Kategorie B                 | 3.00   | BESTAETIGT        | ARCHIVIERT     | 0                 |
+      | belegg-c       | 2026-03-04 | C           | Nicht bestätigte Kategorie  | 4.00   | VORGESCHLAGEN     | ARCHIVIERT     | 0                 |
+      | belegg-d       | 2026-03-05 | D           | Nicht archivierte Kategorie | 5.00   | BESTAETIGT        | VERARBEITUNG   | 0                 |
     Wenn der Inhaber die PDF-Mappe für das isolierte Testjahr anfordert und der Worker sie verarbeitet
     Dann enthält die fertige Mappe 3 Dokumente und 4 Seiten
     Und die Mappe gehört trotz fremdem Header zum Mandanten des Tokens
@@ -24,7 +26,7 @@ Funktionalität: Asynchrone PDF-Mappe
     Und nicht bestätigte und nicht archivierte Belege fehlen
     Und die Benachrichtigung enthält nur Export-ID und Link
 
-  @req-6.5
+  @req-6.5 @req-9.2
   Szenario: Fremder Mandant erhält keine Mappe
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Wenn der Inhaber des Mandanten «vhf-gsk» die Mappe abfragt
@@ -42,7 +44,7 @@ Funktionalität: Asynchrone PDF-Mappe
     Und die Abruffrist der Mappe ist abgelaufen
     Dann ist der Status «ABGELAUFEN» und der Download mit 404 gesperrt
 
-  @req-6.1 @teilnachweis-10.1
+  @req-6.1 @req-10.1
   Szenario: Mappenauftrag und Download protokollieren die tatsächlich enthaltenen Quellen
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Und ein weiterer bestätigter Beleg wird nach der Erstellung hinzugefügt
@@ -67,6 +69,14 @@ Funktionalität: Asynchrone PDF-Mappe
   Szenario: Bis zur Integration von 33.3 sind andere Rollen für Mappen gesperrt
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Dann sind Anforderung, Status und Download für die anderen Rollen verboten
+
+  @req-6.1 @req-6.5 @req-8.1 @req-8.4 @req-8.5
+  Szenario: Personalunterlagen in der Mappe und Zugriff anderer Rollen
+    Angenommen ein bestätigtes PERSONAL-Dokument mit Steuermarkierung liegt vor
+    Wenn der Inhaber die PDF-Mappe für das isolierte Testjahr anfordert und der Worker sie verarbeitet
+    Dann enthält die fertige Mappe die PERSONAL-Unterlage des berechtigten Inhabers
+    Und Mitarbeiter und Geschäftsstelle erhalten keinen Mappen- oder Summenzugriff
+    Und der Zugriff auf die PERSONAL-Datei folgt dem Dokumentrecht
 
   @req-6.4
   Szenariogrundriss: Jede Betriebsgrenze bricht kontrolliert ab
