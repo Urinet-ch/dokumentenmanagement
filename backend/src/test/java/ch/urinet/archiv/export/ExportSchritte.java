@@ -265,6 +265,14 @@ public class ExportSchritte {
                 .doesNotContain(belege.get(unsichtbar).id().toString());
     }
 
+    @Dann("das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen")
+    public void keineTagesManifeste() throws Exception {
+        Map<String, byte[]> inhalt = zip();
+        assertThat(inhalt.keySet()).noneMatch(name -> name.startsWith("manifeste/"));
+        assertThat(new String(inhalt.get("pruefsummen.sha256"), StandardCharsets.US_ASCII))
+                .doesNotContain("manifeste/");
+    }
+
     private void freigabeWiderrufen(int jahr) {
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().post("/api/v1/steuer/jahresfreigaben/" + jahr + "/"

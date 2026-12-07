@@ -94,6 +94,7 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Wenn der Worker die Aufträge abarbeitet
     Dann ist der Export «FERTIG» mit 2 Belegen
     Und das ZIP enthält nur die sichtbaren Belege «B_RECHNUNG» und «B_LOHN», nicht aber «B_ORIGINAL»
+    Und das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen
     Wenn «treuhaender-urinet» den Export abruft
     Und die Adresse verweist auf den geschützten API-Download
     Und der Privatmandanten-Download liefert das ZIP

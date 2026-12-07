@@ -206,16 +206,18 @@ public class ExportSchreiber {
         }
         int manifestdateien = 0;
         Set<LocalDate> mitManifest = new HashSet<>();
-        for (ExportBelege.Manifestdatei m : belege.manifeste(von, bis)) {
-            unterbrochen();
-            String pfad = MANIFESTE + m.datum() + "." + m.endung();
-            Kopie kopie = manifestEintrag(zip, pfad, m.schluessel(), m.sha256());
-            if (!kopie.sha256().equalsIgnoreCase(m.sha256())) {
-                throw new PruefsummeWeichtAb(m.schluessel());
+        if (sicht.isEmpty()) {
+            for (ExportBelege.Manifestdatei m : belege.manifeste(von, bis)) {
+                unterbrochen();
+                String pfad = MANIFESTE + m.datum() + "." + m.endung();
+                Kopie kopie = manifestEintrag(zip, pfad, m.schluessel(), m.sha256());
+                if (!kopie.sha256().equalsIgnoreCase(m.sha256())) {
+                    throw new PruefsummeWeichtAb(m.schluessel());
+                }
+                summen.add(new String[]{kopie.sha256(), pfad});
+                manifestdateien++;
+                mitManifest.add(m.datum());
             }
-            summen.add(new String[]{kopie.sha256(), pfad});
-            manifestdateien++;
-            mitManifest.add(m.datum());
         }
         MessageDigest liste = sha256();
         zip.putNextEntry(new ZipEntry(Belegliste.DATEINAME));
@@ -235,8 +237,8 @@ public class ExportSchreiber {
         zip.closeEntry();
         zip.finish();
         zip.flush();
-        int ohneManifest = archivierungstage.entrySet().stream().filter(t -> !mitManifest.contains(t.getKey()))
-                .mapToInt(Map.Entry::getValue).sum();
+        int ohneManifest = sicht.isPresent() ? 0 : archivierungstage.entrySet().stream()
+                .filter(t -> !mitManifest.contains(t.getKey())).mapToInt(Map.Entry::getValue).sum();
         return new Ergebnis(anzahl, belegdateien, manifestdateien, ohneManifest);
     }
 
