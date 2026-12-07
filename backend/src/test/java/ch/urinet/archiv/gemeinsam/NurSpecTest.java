@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -32,60 +33,103 @@ class NurSpecTest {
     private static final Path ENDPOINT_INVENTAR = REPO.resolve("docs/sicherheit/endpunkt-inventar.md");
     private static final String NULL = "0".repeat(40);
     private static final Map<String, String> VERTRAULICHKEIT_NACH_RESSOURCE = Map.ofEntries(
-            Map.entry("AenderungFeedResource", "`geprüft in VertraulichkeitFilterWebseiteTest`"),
+            Map.entry("AenderungFeedResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("ApiTokenResource", "`keine Dokumentinhalte`"),
             Map.entry("ArtKlassifikationResource", "`keine Dokumentinhalte`"),
             Map.entry("BelegnummerAliasResource", "`keine Dokumentinhalte`"),
             Map.entry("BenutzerResource", "`keine Dokumentinhalte`"),
             Map.entry("BrandingResource", "`keine Dokumentinhalte`"),
             Map.entry("ChatAuswertungResource", "`keine Dokumentinhalte`"),
-            Map.entry("ChatResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("ChatResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("DokumentGeneratorResource", "`keine Dokumentinhalte`"),
-            Map.entry("DokumentResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("DokumentResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
             Map.entry("DokumentUploadResource", "`keine Dokumentinhalte`"),
-            Map.entry("DokumentVorschauResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("DokumentVorschauResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("DokumentartResource", "`keine Dokumentinhalte`"),
-            Map.entry("DublettenResource", "`geprüft in VertraulichkeitFilterTest`"),
-            Map.entry("EingangskorbResource", "`geprüft in VertraulichkeitFilterTest`"),
-            Map.entry("ExportResource", "`geprüft in ExportrechtTest`"),
+            Map.entry("DublettenResource", "`Lücke: kein Laufzeittest`"),
+            Map.entry("EingangskorbResource", "`Lücke: kein Laufzeittest`"),
+            Map.entry("ExportResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("FunktionenResource", "`keine Dokumentinhalte`"),
             Map.entry("ImportResource", "`keine Dokumentinhalte`"),
             Map.entry("KlassifikationResource", "`keine Dokumentinhalte`"),
             Map.entry("KonfigurationVersionResource", "`keine Dokumentinhalte`"),
             Map.entry("KonfigurationsdateiResource", "`keine Dokumentinhalte`"),
             Map.entry("KontaktResource", "`keine Dokumentinhalte`"),
-            Map.entry("LueckenberichtResource", "`keine Dokumentinhalte`"),
+            Map.entry("LueckenberichtResource", "`geprüft in RegelnSchritte`"),
             Map.entry("MandantEinstellungenResource", "`keine Dokumentinhalte`"),
-            Map.entry("OeffentlicherChatResource", "`geprüft in VertraulichkeitFilterWebseiteTest`"),
-            Map.entry("OeffentlicherWissenschatResource", "`geprüft in OeffentlicheWissenAusgabeTest`"),
+            Map.entry("OeffentlicherChatResource", "`Lücke: kein Laufzeittest`"),
+            Map.entry("OeffentlicherWissenschatResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("ProtokollResource", "`keine Dokumentinhalte`"),
-            Map.entry("PruefsummenResource", "`keine Dokumentinhalte`"),
-            Map.entry("QuellenResource", "`keine Dokumentinhalte`"),
+            Map.entry("PruefsummenResource", "`geprüft in QuellenSchritte`"),
+            Map.entry("QuellenResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
             Map.entry("RegelResource", "`keine Dokumentinhalte`"),
             Map.entry("RollenResource", "`keine Dokumentinhalte`"),
-            Map.entry("StapelResource", "`geprüft in StapelWebTest`"),
+            Map.entry("StapelResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("StartseiteResource", "`keine Dokumentinhalte`"),
-            Map.entry("SteuerExportResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerExportResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("SteuerJahresfreigabeResource", "`keine Dokumentinhalte`"),
-            Map.entry("SteuerMappeResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerMappeResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("SteuerMappeStatusResource", "`keine Dokumentinhalte`"),
-            Map.entry("SteuerMarkierungResource", "`geprüft in VertraulichkeitFilterTest`"),
-            Map.entry("SteuerNachlaufResource", "`geprüft in VertraulichkeitFilterTest`"),
-            Map.entry("SteuerUebersichtResource", "`geprüft in VertraulichkeitFilterTest`"),
-            Map.entry("SucheResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerMarkierungResource", "`Lücke: kein Laufzeittest`"),
+            Map.entry("SteuerNachlaufResource", "`Lücke: kein Laufzeittest`"),
+            Map.entry("SteuerUebersichtResource", "`Lücke: kein Laufzeittest`"),
+            Map.entry("SucheResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
             Map.entry("TrennblattResource", "`keine Dokumentinhalte`"),
-            Map.entry("VollstaendigkeitResource", "`keine Dokumentinhalte`"),
+            Map.entry("VollstaendigkeitResource", "`geprüft in VollstaendigkeitResourceTest`"),
             Map.entry("WebseitenErfassungResource", "`geprüft in WebseitenErfassungTest`"),
-            Map.entry("WebseitenLesenResource", "`geprüft in VertraulichkeitFilterWebseiteTest`"),
+            Map.entry("WebseitenLesenResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("WissenEinstellungenResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissenEntwurfResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissenEntwurfResource", "`Lücke: kein Laufzeittest`"),
             Map.entry("WissenExportResource", "`keine Dokumentinhalte`"),
             Map.entry("WissenImportResource", "`keine Dokumentinhalte`"),
             Map.entry("WissenIngestResource", "`keine Dokumentinhalte`"),
             Map.entry("WissenLintResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissensquelleResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissensquellenResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissensseiteResource", "`keine Dokumentinhalte`"));
+            Map.entry("WissensquelleResource", "`geprüft in WissenIngestSchritte`"),
+            Map.entry("WissensquellenResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
+            Map.entry("WissensseiteResource", "`geprüft in WissenLesenSchritte`"));
+
+    private record Endpunkt(String methode, String pfad) {
+    }
+
+    private static final Map<Endpunkt, String> LAUFZEITTEST_NACH_ENDPUNKT = Map.ofEntries(
+            Map.entry(new Endpunkt("GET", "/api/v1/berichte/luecken"),
+                    "`RegelnSchritte (@req-5.4)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/datei"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/pruefsummen"),
+                    "`QuellenSchritte (@req-10.6)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/quellen"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/quellen/{code}/laeufe"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/vollstaendigkeit"),
+                    "`VollstaendigkeitResourceTest.rechtePersistenzUndProtokollierung`"),
+            Map.entry(new Endpunkt("PUT", "/api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}"),
+                    "`VollstaendigkeitResourceTest.rechtePersistenzUndProtokollierung`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}"),
+                    "`VollstaendigkeitResourceTest.rechtePersistenzUndProtokollierung`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissen/quellen"),
+                    "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissensquelle"),
+                    "`WissenIngestSchritte (@req-20.3)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/versionen"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/versionen/{nummer}"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/diff"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}/eingehend"),
+                    "`WissenLesenSchritte (@req-3.1)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/log"),
+                    "`WissenLesenSchritte (@req-3.1)`"));
 
     @TempDir
     Path tmp;
@@ -332,9 +376,13 @@ class NurSpecTest {
             Files.writeString(ENDPOINT_INVENTAR, erwartet, StandardCharsets.UTF_8);
             return;
         }
-        assertThat(Files.readString(ENDPOINT_INVENTAR, StandardCharsets.UTF_8))
-                .as("Inventar weicht von den REST-Ressourcen ab; erwartet:\n" + erwartet)
-                .isEqualTo(erwartet);
+        String abgelegt = Files.readString(ENDPOINT_INVENTAR, StandardCharsets.UTF_8);
+        assertThat(inventarKopf(abgelegt)).as("Inventarkopf weicht ab").isEqualTo(inventarKopf(erwartet));
+        List<String> abgelegteZeilen = inventarZeilen(abgelegt);
+        assertThat(abgelegteZeilen.stream().map(NurSpecTest::inventarSortierschluessel).toList())
+                .as("Die Inventarzeilen müssen nach Pfad und Methode sortiert sein").isSorted();
+        String diff = inventarDiff(abgelegteZeilen, inventarZeilen(erwartet));
+        assertThat(diff).as("Inventar weicht ab; nur abweichende Zeilen:\n%s", diff).isEmpty();
     }
 
     @Test
@@ -346,13 +394,16 @@ class NurSpecTest {
             assertThat(e.rechte()).as(e.methode() + " " + e.pfad() + " Rechteprüfung").isNotBlank();
             assertThat(e.mandantenbezug()).as(e.methode() + " " + e.pfad() + " Mandantenbezug").isNotBlank();
         });
+        Set<Endpunkt> endpunkte = EndpunktWaechterTest.inventarEndpunkte().stream()
+                .map(e -> new Endpunkt(e.methode(), e.pfad())).collect(java.util.stream.Collectors.toSet());
+        assertThat(endpunkte).containsAll(LAUFZEITTEST_NACH_ENDPUNKT.keySet());
     }
 
     @Test
     void zugeordneteVertraulichkeitstestsExistieren() throws IOException {
         List<String> testklassen;
         try (Stream<Path> dateien = Files.walk(REPO.resolve("backend/src/test/java"))) {
-            testklassen = dateien.filter(p -> p.toString().endsWith("Test.java"))
+            testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
         assertThat(VERTRAULICHKEIT_NACH_RESSOURCE.values().stream()
@@ -365,9 +416,10 @@ class NurSpecTest {
         StringBuilder markdown = new StringBuilder("""
                 # Inventar der REST-Endpunkte
 
-                Aus Produktions-JAX-RS-Ressourcen generiert und gegen den Quellcode geprüft. Der Wächter-Test belegt für
-                jede Zeile die deklarierte Rechteprüfung; Vertraulichkeitstests belegen die gemeinsame Sichtregel. Die
-                Laufzeitdurchsetzung wird im Bereich B3 (Aufgabe 43.3) geprüft.
+                Aus Produktions-JAX-RS-Ressourcen generiert. Der Wächter prüft statische Rechte-Markierungen, nicht die
+                Laufzeitdurchsetzung. «Test» nennt nur einen Laufzeitnachweis für die konkrete Operation; `Lücke`
+                bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
+                geprüft.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -381,10 +433,40 @@ class NurSpecTest {
             markdown.append("| `").append(e.pfad()).append("` | `").append(e.methode()).append("` | `")
                     .append(e.ressource()).append("` | ").append(e.rechte()).append(" | ")
                     .append(e.mandantenbezug()).append(" | ").append(vertraulichkeit)
-                    .append(" | `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb` |")
+                    .append(" | ").append(LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(
+                            new Endpunkt(e.methode(), e.pfad()), "`Lücke`"))
+                    .append(" |")
                     .append(System.lineSeparator());
         }
         return markdown.toString();
+    }
+
+    private static String inventarKopf(String inventar) {
+        int ersteZeile = inventar.indexOf("| `");
+        return ersteZeile < 0 ? inventar : inventar.substring(0, ersteZeile);
+    }
+
+    private static List<String> inventarZeilen(String inventar) {
+        return inventar.lines().filter(zeile -> zeile.startsWith("| `")).toList();
+    }
+
+    private static String inventarSortierschluessel(String zeile) {
+        Matcher spalten = Pattern.compile("^\\| `([^`]*)` \\| `([^`]*)` \\|").matcher(zeile);
+        assertThat(spalten.find()).as("Endpunktzeile: %s", zeile).isTrue();
+        return spalten.group(1) + "\t" + spalten.group(2);
+    }
+
+    private static String inventarDiff(List<String> abgelegt, List<String> erwartet) {
+        List<String> nochErwartet = new ArrayList<>(erwartet);
+        List<String> entfernte = new ArrayList<>();
+        for (String zeile : abgelegt) {
+            if (!nochErwartet.remove(zeile)) {
+                entfernte.add("- " + zeile);
+            }
+        }
+        List<String> hinzugefuegte = nochErwartet.stream().map(zeile -> "+ " + zeile).toList();
+        return java.util.stream.Stream.concat(entfernte.stream(), hinzugefuegte.stream())
+                .collect(java.util.stream.Collectors.joining(System.lineSeparator()));
     }
 
     @Test

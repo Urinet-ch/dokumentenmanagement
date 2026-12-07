@@ -121,7 +121,8 @@ public class EndpunktWaechterTest {
     }
 
     /**
-     * Gemeinsame Ermittlung für Wächter und Endpunkt-Inventar; die Endpunktliste folgt den konkreten JAX-RS-Ressourcen.
+     * Ermittelt die Inventarzeilen aus konkreten JAX-RS-Ressourcen. Der Wächter prüft diese Ressourcen separat mit
+     * denselben Methoden-Erkennungshilfen.
      */
     public static List<InventarEndpunkt> inventarEndpunkte() {
         List<InventarEndpunkt> endpunkte = new ArrayList<>();
@@ -138,7 +139,8 @@ public class EndpunktWaechterTest {
                         Optional<Method> verb = deklarationen.stream()
                                 .filter(m -> HTTP.stream().anyMatch(m::isAnnotationPresent)).findFirst();
                         if (methode.isEmpty() || verb.isEmpty()) {
-                            return;
+                            throw new IllegalStateException("JAX-RS-Methode ohne Umsetzung oder HTTP-Verb: "
+                                    + ressource.getName() + "." + deklarationen.getFirst().getName());
                         }
                         String methodenPfad = deklarationen.stream().map(m -> m.getAnnotation(Path.class))
                                 .filter(Objects::nonNull).map(Path::value).findFirst().orElse("");
@@ -146,7 +148,8 @@ public class EndpunktWaechterTest {
                         boolean unterPublic = pfad.equals("/public") || pfad.startsWith("/public/");
                         if (unterPublic) {
                             if (!pfad.matches("/public/v\\d+(?:/.*)?")) {
-                                return;
+                                throw new IllegalStateException("Öffentlicher Endpunkt ausserhalb /public/v<n>: "
+                                        + pfad);
                             }
                         } else {
                             pfad = normalisiert("/api/v1" + pfad);
