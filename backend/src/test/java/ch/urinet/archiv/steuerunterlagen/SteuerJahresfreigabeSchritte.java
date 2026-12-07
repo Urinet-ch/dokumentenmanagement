@@ -149,6 +149,31 @@ public class SteuerJahresfreigabeSchritte {
             assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
             freigabeAngelegt = false;
         }
+        if (treuhaenderId != null) {
+            fremdeWiderrufszeileLoeschen(2024);
+        }
+    }
+
+    // Die Tabelle ist append-only; nur die Testzeile im fremden Mandanten wird mit abgeschaltetem Trigger entfernt.
+    private void fremdeWiderrufszeileLoeschen(int jahr) {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var anweisung = verbindung.createStatement()) {
+                anweisung.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_vhf_gsk.steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                    loeschen.setInt(1, jahr);
+                    loeschen.setString(2, treuhaenderId);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Testdaten konnten nicht bereinigt werden", e);
+        }
     }
 
     private long anzahl(MandantCode mandant, int jahr) throws SQLException {
