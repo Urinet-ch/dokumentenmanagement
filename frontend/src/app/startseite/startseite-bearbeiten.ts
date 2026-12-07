@@ -53,7 +53,7 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 <ng-container
                   *ngTemplateOutlet="
                     karte;
-                    context: { $implicit: kachel, favoritenAnzahl: layout().favoriten.length }
+                    context: { $implicit: kachel, erster: $first, letzter: $last }
                   "
                 />
               </li>
@@ -100,7 +100,7 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
           </ul>
         </section>
       }
-      <ng-template #karte let-kachel let-favoritenAnzahl="favoritenAnzahl">
+      <ng-template #karte let-kachel let-erster="erster" let-letzter="letzter">
         <article
           class="karte funktion"
           [class.hervor]="kachel.punkt.eingangskorbZaehler && (anzahl() ?? 0) > 0"
@@ -133,7 +133,7 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung sortierung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.nachOben(kachel.punkt.text)"
-                [attr.aria-disabled]="kachel.position === 0 ? 'true' : null"
+                [attr.aria-disabled]="erster ? 'true' : null"
                 [attr.data-verschieben]="kachel.punkt.element"
                 data-richtung="hoch"
                 (click)="verschieben.emit({ id: kachel.punkt.element, richtung: -1 })"
@@ -145,7 +145,7 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung sortierung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.nachUnten(kachel.punkt.text)"
-                [attr.aria-disabled]="kachel.position === favoritenAnzahl - 1 ? 'true' : null"
+                [attr.aria-disabled]="letzter ? 'true' : null"
                 [attr.data-verschieben]="kachel.punkt.element"
                 data-richtung="runter"
                 (click)="verschieben.emit({ id: kachel.punkt.element, richtung: 1 })"
@@ -242,6 +242,7 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
     }
     .funktion {
       display: flex;
+      flex-wrap: wrap;
       align-items: flex-start;
       gap: 12px;
       height: 100%;
@@ -288,7 +289,7 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
       display: flex;
       flex-wrap: wrap;
       gap: 0.25rem;
-      width: 100%;
+      flex-basis: 100%;
     }
     .steuerung {
       min-width: 44px;
@@ -319,13 +320,12 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
       gap: 0.5rem;
       margin-block: 0.5rem 1rem;
     }
+    .aktionen button {
+      min-width: 44px;
+      min-height: 44px;
+    }
     .zuruecksetzen {
       color: var(--gefahr);
-    }
-    @media (max-width: 599.98px) {
-      .funktion {
-        flex-wrap: wrap;
-      }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

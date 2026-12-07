@@ -25,6 +25,7 @@ export const routes: Routes = [
     pathMatch: 'full',
     component: Start,
     canDeactivate: [startseiteAenderungGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
     title: TEXTE.appTitel,
   },
   {

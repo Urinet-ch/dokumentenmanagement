@@ -1,33 +1,10 @@
 import { Aktion } from './anmeldung/rechte';
 import { SymbolName } from './symbol';
 import { TEXTE } from './texte.de-CH';
+import { StartseitenElementId } from './api/model/startseiten-element-id';
 
 export type Menuegruppe = keyof typeof TEXTE.menueGruppen;
-
-export const STARTSEITEN_ELEMENTE = [
-  'eingangskorb',
-  'erfassen',
-  'suche',
-  'chat',
-  'trennblaetter',
-  'stapel',
-  'kontakte',
-  'wissen',
-  'wissen-entwuerfe',
-  'importe',
-  'steuer',
-  'vollstaendigkeit',
-  'jahresexport',
-  'verwaltung-einstellungen',
-  'verwaltung-benutzer',
-  'verwaltung-dokumentarten',
-  'verwaltung-protokoll',
-  'chat-auswertung',
-  'verwaltung-api-tokens',
-  'quellen',
-] as const;
-
-export type StartseitenElementId = (typeof STARTSEITEN_ELEMENTE)[number];
+export type { StartseitenElementId } from './api/model/startseiten-element-id';
 
 export interface Menuepunkt {
   element: StartseitenElementId;

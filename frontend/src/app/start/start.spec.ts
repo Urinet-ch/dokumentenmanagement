@@ -1,16 +1,20 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { ONLINE } from '../gemeinsam/online';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
-import { Start } from './start';
+import { Start, startseiteAenderungGuard } from './start';
 import { EinfuehrungVermerk } from '../hilfe/einfuehrung-vermerk';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { BrandingService, STANDARD_BRANDING } from '../gemeinsam/branding.service';
 import { Aktion, darf } from '../gemeinsam/anmeldung/rechte';
 import { StartseiteAnpassungService } from '../startseite/startseite-anpassung.service';
 import { SteuerFunktion } from '../steuer/steuer-funktion';
+import { MENUE } from '../gemeinsam/navigation';
+import { StartseiteDto, StartseiteElement } from '../startseite/startseite-anpassung.service';
 
 describe('Start', () => {
   const online = signal(true);
@@ -22,6 +26,7 @@ describe('Start', () => {
     speichert: signal(false),
     bereit: () => false,
     erneutLaden: vi.fn(),
+    oeffnen: vi.fn(),
     speichern: vi.fn(),
     zuruecksetzen: vi.fn(),
   };
@@ -80,12 +85,18 @@ describe('Start', () => {
           provideRouter([]),
           { provide: ONLINE, useValue: signal(true) },
           { provide: SteuerFunktion, useValue: { verfuegbar } },
-          { provide: EinfuehrungVermerk, useValue: { bekannt: signal(false), erneut: signal(false), schritt: signal(4) } },
-          { provide: AnmeldungService, useValue: {
-            angemeldet: () => true,
-            benutzer: () => ({ id: 'test', name: 'Test', mandant: 'test', rolle: 'inhaber' }),
-            darf: (aktion: Aktion) => darf('inhaber', aktion),
-          } },
+          {
+            provide: EinfuehrungVermerk,
+            useValue: { bekannt: signal(false), erneut: signal(false), schritt: signal(4) },
+          },
+          {
+            provide: AnmeldungService,
+            useValue: {
+              angemeldet: () => true,
+              benutzer: () => ({ id: 'test', name: 'Test', mandant: 'test', rolle: 'inhaber' }),
+              darf: (aktion: Aktion) => darf('inhaber', aktion),
+            },
+          },
         ],
       });
       const fixture = TestBed.createComponent(Start);
@@ -169,5 +180,163 @@ describe('Start', () => {
     const element = await zeigen();
     expect(link(element)).toBeUndefined();
     expect(element.querySelector('a[href="/hilfe#erfassen-offline"]')).toBeNull();
+  });
+});
+
+describe('Startseitenbearbeitung', () => {
+  const online = signal(true);
+  const stand = signal<StartseiteDto>({
+    angepasst: false,
+    geaendertAm: null,
+    elemente: [],
+    katalog: MENUE.map((punkt) => ({ id: punkt.element, eingefuehrt: 'Bestand' })),
+  });
+  const speichern = vi.fn<(elemente: StartseiteElement[]) => Promise<'gespeichert' | 'konflikt'>>();
+  const zuruecksetzen = vi.fn<() => Promise<'gespeichert' | 'konflikt'>>();
+
+  beforeEach(() => {
+    online.set(true);
+    stand.set({
+      angepasst: false,
+      geaendertAm: null,
+      elemente: [],
+      katalog: MENUE.map((punkt) => ({ id: punkt.element, eingefuehrt: 'Bestand' })),
+    });
+    speichern.mockReset().mockResolvedValue('gespeichert');
+    zuruecksetzen.mockReset().mockResolvedValue('gespeichert');
+    TestBed.configureTestingModule({
+      imports: [Start],
+      providers: [
+        provideRouter([]),
+        { provide: ONLINE, useValue: online },
+        { provide: SteuerFunktion, useValue: { verfuegbar: signal(true) } },
+        {
+          provide: StartseiteAnpassungService,
+          useValue: {
+            stand,
+            geladen: signal(true),
+            ladefehler: signal(false),
+            speichert: signal(false),
+            bereit: () => true,
+            oeffnen: vi.fn(),
+            speichern,
+            zuruecksetzen,
+          },
+        },
+        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(true) }) } },
+        {
+          provide: EinfuehrungVermerk,
+          useValue: { bekannt: signal(true), erneut: signal(false), schritt: signal(0) },
+        },
+        {
+          provide: AnmeldungService,
+          useValue: {
+            angemeldet: () => true,
+            benutzer: () => ({ id: 'test', name: 'Test', mandant: 'test', rolle: 'inhaber' }),
+            darf: (aktion: Aktion) => darf('inhaber', aktion),
+          },
+        },
+      ],
+    });
+  });
+
+  async function vorbereiten() {
+    const fixture = TestBed.createComponent(Start);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const knopf = (name: string) =>
+      [...element.querySelectorAll('button')].find(
+        (button) =>
+          button.textContent?.trim() === name || button.getAttribute('aria-label') === name,
+      )!;
+    knopf('Startseite anpassen').click();
+    await fixture.whenStable();
+    return { fixture, element, knopf };
+  }
+
+  it('sendet lückenlose Positionen ab 1 nach Favorit setzen und nach unten', async () => {
+    const { fixture, element, knopf } = await vorbereiten();
+    knopf('Kontakte als Favorit').click();
+    await fixture.whenStable();
+    knopf('Eingangskorb nach unten').click();
+    await fixture.whenStable();
+    knopf('Speichern').click();
+    await fixture.whenStable();
+    expect(speichern).toHaveBeenCalledWith([
+      { id: 'eingangskorb', zustand: 'FAVORIT', position: 2 },
+      { id: 'erfassen', zustand: 'FAVORIT', position: 1 },
+      { id: 'suche', zustand: 'FAVORIT', position: 3 },
+      { id: 'kontakte', zustand: 'FAVORIT', position: 4 },
+    ]);
+    expect(document.activeElement).toBe(element.querySelector('.seitenkopf h1'));
+  });
+
+  it('verwirft nach 412 den Entwurf und verwendet den neu geladenen Stand', async () => {
+    const { fixture, knopf } = await vorbereiten();
+    knopf('Kontakte als Favorit').click();
+    speichern.mockImplementationOnce(async () => {
+      stand.set({
+        ...stand(),
+        angepasst: true,
+        elemente: [{ id: 'chat', zustand: 'FAVORIT', position: 1 }],
+      });
+      return 'konflikt';
+    });
+    knopf('Speichern').click();
+    await fixture.whenStable();
+    expect(knopf('Chat als Favorit').getAttribute('aria-pressed')).toBe('true');
+    expect(knopf('Kontakte als Favorit').getAttribute('aria-pressed')).toBe('false');
+    knopf('Speichern').click();
+    await fixture.whenStable();
+    expect(speichern).toHaveBeenLastCalledWith([{ id: 'chat', zustand: 'FAVORIT', position: 1 }]);
+  });
+
+  it('übernimmt nach einem Zurücksetzen-Konflikt den neu geladenen Stand', async () => {
+    const { fixture, knopf } = await vorbereiten();
+    knopf('Kontakte als Favorit').click();
+    zuruecksetzen.mockImplementationOnce(async () => {
+      stand.set({
+        ...stand(),
+        angepasst: true,
+        elemente: [{ id: 'chat', zustand: 'FAVORIT', position: 1 }],
+      });
+      return 'konflikt';
+    });
+    knopf('Auf Standard zurücksetzen').click();
+    await fixture.whenStable();
+    expect(knopf('Chat als Favorit').getAttribute('aria-pressed')).toBe('true');
+    expect(knopf('Kontakte als Favorit').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('sperrt den Offline-Einstieg mit zugänglicher Begründung', async () => {
+    online.set(false);
+    const fixture = TestBed.createComponent(Start);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const knopf = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes(TEXTE.start.anpassen.knopf),
+    )!;
+    expect(knopf.disabled).toBe(true);
+    expect(knopf.getAttribute('aria-describedby')).toBe('startseite-offline');
+    expect(element.querySelector('#startseite-offline')?.textContent).toContain(
+      TEXTE.start.anpassen.offline,
+    );
+  });
+
+  it('fragt beim Verlassen und Neuladen nur bei ungespeicherten Änderungen', async () => {
+    const { fixture, knopf } = await vorbereiten();
+    const bestaetigen = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    expect(
+      startseiteAenderungGuard(fixture.componentInstance, {} as never, {} as never, {} as never),
+    ).toBe(true);
+    knopf('Kontakte als Favorit').click();
+    await fixture.whenStable();
+    expect(
+      startseiteAenderungGuard(fixture.componentInstance, {} as never, {} as never, {} as never),
+    ).toBe(false);
+    const ereignis = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(ereignis);
+    expect(ereignis.defaultPrevented).toBe(true);
+    bestaetigen.mockRestore();
   });
 });

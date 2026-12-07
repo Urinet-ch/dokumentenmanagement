@@ -1,29 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Subscription, firstValueFrom, timeout } from 'rxjs';
+import { Subscription, TimeoutError, firstValueFrom, timeout } from 'rxjs';
 import { MeinKontoService } from '../gemeinsam/api';
+import { Startseite as StartseiteDto } from '../gemeinsam/api/model/startseite';
+import { StartseitenElement as StartseiteElement } from '../gemeinsam/api/model/startseiten-element';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
-import { StartseitenElementId } from '../gemeinsam/navigation';
 import { ONLINE } from '../gemeinsam/online';
 
-export type StartseitenZustand = 'FAVORIT' | 'AUSGEBLENDET';
-
-export interface StartseiteElement {
-  id: StartseitenElementId;
-  zustand: StartseitenZustand;
-  position?: number | null;
-}
-
-export interface StartseiteDto {
-  angepasst: boolean;
-  geaendertAm: string | null;
-  elemente: StartseiteElement[];
-  katalog: { id: StartseitenElementId; eingefuehrt: string }[];
-}
-
-export interface StartseiteAenderungDto {
-  elemente: StartseiteElement[];
-}
+export type { Startseite as StartseiteDto } from '../gemeinsam/api/model/startseite';
+export type { StartseitenElement as StartseiteElement } from '../gemeinsam/api/model/startseiten-element';
+export type { StartseitenZustand } from '../gemeinsam/api/model/startseiten-zustand';
 
 export type StartseiteAktionsergebnis =
   'gespeichert' | 'konflikt' | 'rechte' | 'fehler' | 'nicht-verfuegbar';
@@ -41,8 +27,10 @@ export class StartseiteAnpassungService {
   private readonly speichertIntern = signal(false);
   private schluessel: string | null = null;
   private abfrageGestartet = false;
+  private zeitueberschritten = false;
   private folge = 0;
   private anfrage?: Subscription;
+  private ladeAbbrechen?: () => void;
 
   readonly stand = this.standIntern.asReadonly();
   readonly etag = this.etagIntern.asReadonly();
@@ -64,11 +52,18 @@ export class StartseiteAnpassungService {
       const online = this.online();
       untracked(() => this.fuer(schluessel, online));
     });
-    inject(DestroyRef).onDestroy(() => this.anfrage?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.anfrage?.unsubscribe();
+      this.ladeAbbrechen?.();
+    });
   }
 
   erneutLaden(): void {
-    if (this.schluessel && this.online()) this.abfragen();
+    if (this.schluessel && this.online()) void this.abfragen();
+  }
+
+  oeffnen(): void {
+    if (this.zeitueberschritten && this.schluessel && this.online()) void this.abfragen();
   }
 
   async speichern(elemente: StartseiteElement[]): Promise<StartseiteAktionsergebnis> {
@@ -115,6 +110,8 @@ export class StartseiteAnpassungService {
   private fuer(schluessel: string | null, online: boolean): void {
     if (schluessel !== this.schluessel) {
       this.anfrage?.unsubscribe();
+      this.ladeAbbrechen?.();
+      this.ladeAbbrechen = undefined;
       this.folge++;
       this.schluessel = schluessel;
       this.standIntern.set(null);
@@ -123,57 +120,77 @@ export class StartseiteAnpassungService {
       this.verfuegbarIntern.set(false);
       this.ladefehlerIntern.set(false);
       this.abfrageGestartet = false;
-      if (schluessel && online) this.abfragen();
+      this.zeitueberschritten = false;
+      if (schluessel && online) void this.abfragen();
     } else if (schluessel && online && !this.abfrageGestartet) {
-      this.abfragen();
+      void this.abfragen();
     }
   }
 
-  private abfragen(): void {
+  private abfragen(): Promise<boolean> {
     this.anfrage?.unsubscribe();
+    this.ladeAbbrechen?.();
     this.abfrageGestartet = true;
+    this.zeitueberschritten = false;
     const folge = ++this.folge;
     this.geladenIntern.set(false);
     this.ladefehlerIntern.set(false);
-    this.anfrage = this.api
-      .apiV1IchStartseiteGet('response', false, { transferCache: false })
-      .pipe(timeout({ first: 1500 }))
-      .subscribe({
-        next: (antwort) => {
-          if (folge !== this.folge) return;
-          const etag = antwort.headers.get('ETag');
-          if (!antwort.body || !etag) {
-            this.verfuegbarIntern.set(true);
-            this.ladefehlerIntern.set(true);
-          } else {
-            this.standIntern.set(antwort.body);
-            this.etagIntern.set(etag);
-            this.verfuegbarIntern.set(true);
-          }
-          this.geladenIntern.set(true);
-        },
-        error: (fehler: unknown) => {
-          if (folge !== this.folge) return;
-          this.standIntern.set(null);
-          this.etagIntern.set(null);
-          this.verfuegbarIntern.set(false);
-          this.ladefehlerIntern.set(
-            !(fehler instanceof HttpErrorResponse && fehler.status === 404),
-          );
-          this.geladenIntern.set(true);
-        },
-      });
+    return new Promise((resolve) => {
+      this.ladeAbbrechen = () => resolve(false);
+      this.anfrage = this.api
+        .apiV1IchStartseiteGet('response', false, { transferCache: false })
+        .pipe(timeout({ first: 1500 }))
+        .subscribe({
+          next: (antwort) => {
+            if (folge !== this.folge) {
+              resolve(false);
+              return;
+            }
+            this.ladeAbbrechen = undefined;
+            const etag = antwort.headers.get('ETag');
+            if (!antwort.body || !etag) {
+              this.verfuegbarIntern.set(true);
+              this.ladefehlerIntern.set(true);
+            } else {
+              this.standIntern.set(antwort.body);
+              this.etagIntern.set(etag);
+              this.verfuegbarIntern.set(true);
+            }
+            this.geladenIntern.set(true);
+            resolve(!!antwort.body && !!etag);
+          },
+          error: (fehler: unknown) => {
+            if (folge !== this.folge) {
+              resolve(false);
+              return;
+            }
+            this.ladeAbbrechen = undefined;
+            this.standIntern.set(null);
+            this.etagIntern.set(null);
+            this.verfuegbarIntern.set(false);
+            this.zeitueberschritten = fehler instanceof TimeoutError;
+            this.ladefehlerIntern.set(
+              !this.zeitueberschritten &&
+                !(fehler instanceof HttpErrorResponse && fehler.status === 404),
+            );
+            this.geladenIntern.set(true);
+            resolve(false);
+          },
+        });
+    });
   }
 
   private async mutationsfehler(fehler: unknown): Promise<StartseiteAktionsergebnis> {
     if (fehler instanceof HttpErrorResponse) {
-      if (fehler.status === 412 || fehler.status === 428) {
-        this.abfragen();
-        return 'konflikt';
+      if (fehler.status === 412) {
+        return (await this.abfragen()) ? 'konflikt' : 'fehler';
       }
       if (fehler.status === 403) {
-        this.abfragen();
+        void this.abfragen();
         return 'rechte';
+      }
+      if (fehler.status === 428) {
+        console.error('Startseite: If-Match fehlt (HTTP 428).');
       }
     }
     return 'fehler';

@@ -158,7 +158,8 @@ export const TEXTE = {
         'Ihre persönliche Startseite wird gelöscht und durch das Standardlayout Ihrer Rolle ersetzt.',
       zuruecksetzenBestaetigen: 'Auf Standard zurücksetzen',
       gespeichert: 'Startseite gespeichert.',
-      konflikt: 'Die Startseite wurde auf einem anderen Gerät geändert. Laden Sie sie neu.',
+      konflikt:
+        'Ihre Startseite wurde inzwischen auf einem anderen Gerät geändert. Der aktuelle Stand wurde geladen.',
       ladeFehler:
         'Die persönliche Startseite konnte nicht geladen werden. Bearbeiten ist vorübergehend nicht möglich.',
       erneutLaden: 'Erneut versuchen',

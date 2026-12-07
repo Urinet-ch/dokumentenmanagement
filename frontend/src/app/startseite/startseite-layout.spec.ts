@@ -1,4 +1,5 @@
-import { MENUE, STARTSEITEN_ELEMENTE } from '../gemeinsam/navigation';
+import { MENUE } from '../gemeinsam/navigation';
+import { StartseitenElementId } from '../gemeinsam/api/model/startseiten-element-id';
 import { startseiteLayout } from './startseite-layout';
 import { StartseiteDto } from './startseite-anpassung.service';
 
@@ -7,8 +8,7 @@ describe('Startseitenlayout (Req 1.1, 1.3, 2.2, 3.4, 7.2)', () => {
   const heute = new Date('2026-12-06T12:00:00Z');
 
   it('gleicht den stabilen Katalog eindeutig mit MENUE ab', () => {
-    expect(new Set(STARTSEITEN_ELEMENTE).size).toBe(STARTSEITEN_ELEMENTE.length);
-    expect(MENUE.map((eintrag) => eintrag.element)).toEqual(STARTSEITEN_ELEMENTE);
+    expect(MENUE.map((eintrag) => eintrag.element)).toEqual(Object.values(StartseitenElementId));
   });
 
   it.each([
@@ -31,7 +31,7 @@ describe('Startseitenlayout (Req 1.1, 1.3, 2.2, 3.4, 7.2)', () => {
     const stand: StartseiteDto = {
       angepasst: true,
       geaendertAm: '2026-12-01T12:00:00Z',
-      elemente: [{ id: 'verwaltung-benutzer', zustand: 'FAVORIT', position: 0 }],
+      elemente: [{ id: 'verwaltung-benutzer', zustand: 'FAVORIT', position: 1 }],
       katalog: [
         { id: 'verwaltung-benutzer', eingefuehrt: 'Bestand' },
         { id: 'suche', eingefuehrt: 'Bestand' },
@@ -49,7 +49,7 @@ describe('Startseitenlayout (Req 1.1, 1.3, 2.2, 3.4, 7.2)', () => {
     const stand: StartseiteDto = {
       angepasst: true,
       geaendertAm: '2026-12-01T12:00:00Z',
-      elemente: [{ id: 'suche', zustand: 'FAVORIT', position: 0 }],
+      elemente: [{ id: 'suche', zustand: 'FAVORIT', position: 1 }],
       katalog: [
         { id: 'suche', eingefuehrt: 'Bestand' },
         { id: 'quellen', eingefuehrt: '2026-12-05T00:00:00Z' },

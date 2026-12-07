@@ -10,7 +10,7 @@ describe('StartseiteBearbeiten', () => {
   const stand: StartseiteDto = {
     angepasst: true,
     geaendertAm: '2026-12-01T12:00:00Z',
-    elemente: [{ id: 'suche', zustand: 'FAVORIT', position: 0 }],
+    elemente: [{ id: 'suche', zustand: 'FAVORIT', position: 1 }],
     katalog: [
       { id: 'suche', eingefuehrt: 'Bestand' },
       { id: 'erfassen', eingefuehrt: 'Bestand' },
@@ -62,6 +62,35 @@ describe('StartseiteBearbeiten', () => {
     element.querySelector<HTMLButtonElement>('[aria-label="Suche ausblenden"]')!.click();
     expect(favorit).toHaveBeenCalledWith('erfassen');
     expect(ausblenden).toHaveBeenCalledWith('suche');
+  });
+
+  it('sperrt nur die jeweiligen Ränder bei mehreren Favoriten', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout(
+        MENUE,
+        {
+          ...stand,
+          katalog: MENUE.map((eintrag) => ({ id: eintrag.element, eingefuehrt: 'Bestand' })),
+          elemente: [
+            { id: 'suche', zustand: 'FAVORIT', position: 1 },
+            { id: 'erfassen', zustand: 'FAVORIT', position: 2 },
+            { id: 'kontakte', zustand: 'FAVORIT', position: 3 },
+          ],
+        },
+        'inhaber',
+      ),
+    );
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const gesperrt = (name: string) =>
+      element.querySelector(`[aria-label="${name}"]`)?.getAttribute('aria-disabled') === 'true';
+    expect(gesperrt('Suche nach oben')).toBe(true);
+    expect(gesperrt('Suche nach unten')).toBe(false);
+    expect(gesperrt('Erfassen nach unten')).toBe(false);
+    expect(gesperrt('Kontakte nach unten')).toBe(true);
   });
 
   it('hat in der Bearbeitungsansicht keine axe-Befunde', async () => {

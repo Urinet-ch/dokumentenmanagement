@@ -75,7 +75,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
 
   it('speichert ausschliesslich mit If-Match und übernimmt den neuen Stand', async () => {
     laden();
-    const aenderung: StartseiteElement[] = [{ id: 'suche', zustand: 'FAVORIT', position: 0 }];
+    const aenderung: StartseiteElement[] = [{ id: 'suche', zustand: 'FAVORIT', position: 1 }];
     const gespeichert: StartseiteDto = {
       ...dto,
       angepasst: true,
@@ -93,19 +93,76 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     expect(dienst.stand()).toEqual(gespeichert);
   });
 
-  it.each([412, 428])('meldet Status %s als Konflikt und lädt den Stand neu', async (status) => {
+  it('meldet 412 als Konflikt und lädt den Stand neu', async () => {
     laden();
     const ergebnis = dienst.speichern([]);
     http
       .expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'))
-      .flush({}, { status, statusText: 'Conflict' });
-    await expect(ergebnis).resolves.toBe('konflikt');
+      .flush({}, { status: 412, statusText: 'Conflict' });
+    await Promise.resolve();
     const neu = { ...dto, angepasst: true };
     const nachladen = http.expectOne(
       (request) => request.method === 'GET' && request.url.endsWith('/api/v1/ich/startseite'),
     );
     nachladen.flush(neu, { headers: { ETag: '"2"' } });
+    await expect(ergebnis).resolves.toBe('konflikt');
     expect(dienst.etag()).toBe('"2"');
+  });
+
+  it('meldet 428 als Fehler statt als Konflikt', async () => {
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
+    laden();
+    const ergebnis = dienst.speichern([]);
+    http
+      .expectOne((request) => request.method === 'PUT')
+      .flush({}, { status: 428, statusText: 'Precondition Required' });
+    await expect(ergebnis).resolves.toBe('fehler');
+    expect(protokoll).toHaveBeenCalledWith('Startseite: If-Match fehlt (HTTP 428).');
+    protokoll.mockRestore();
+  });
+
+  it('beendet das Konflikt-Neuladen beim Benutzerwechsel ohne alten Stand zu übernehmen', async () => {
+    laden();
+    const ergebnis = dienst.speichern([]);
+    http
+      .expectOne((request) => request.method === 'PUT')
+      .flush({}, { status: 412, statusText: 'Conflict' });
+    await Promise.resolve();
+    const alt = http.expectOne((request) => request.method === 'GET');
+    benutzer.set({ id: 'u2', name: 'Zweit', mandant: 'm1', rolle: 'inhaber' });
+    TestBed.tick();
+    expect(alt.cancelled).toBe(true);
+    await expect(ergebnis).resolves.toBe('fehler');
+    laden('"0"');
+  });
+
+  it('meldet 403 und lädt den Stand erneut', async () => {
+    laden();
+    const ergebnis = dienst.speichern([]);
+    http
+      .expectOne((request) => request.method === 'PUT')
+      .flush({}, { status: 403, statusText: 'Forbidden' });
+    await expect(ergebnis).resolves.toBe('rechte');
+    laden('"2"');
+  });
+
+  it('meldet einen Netzfehler beim Speichern', async () => {
+    laden();
+    const ergebnis = dienst.speichern([]);
+    http.expectOne((request) => request.method === 'PUT').error(new ProgressEvent('error'));
+    await expect(ergebnis).resolves.toBe('fehler');
+  });
+
+  it('zeigt bei Zeitüberschreitung still das Standardlayout und lädt beim nächsten Öffnen', async () => {
+    const anfrage = http.expectOne((request) => request.method === 'GET');
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    expect(anfrage.cancelled).toBe(true);
+    expect(dienst.geladen()).toBe(true);
+    expect(dienst.ladefehler()).toBe(false);
+    expect(dienst.stand()).toBeNull();
+    dienst.oeffnen();
+    laden();
+    expect(dienst.bereit()).toBe(true);
   });
 
   it('setzt mit If-Match zurück und zeigt das Standardlayout', async () => {

@@ -48,12 +48,19 @@ import { StartseiteZuruecksetzenDialog } from '../startseite/startseite-zuruecks
         @if (sichtbareMenuepunkte().length > 0) {
           <p>{{ texte.start.untertitel }}</p>
         }
-        @if (
-          !bearbeitungsmodus() && online() && layout().sichtbar.length > 0 && startseite.bereit()
-        ) {
-          <button mat-stroked-button type="button" (click)="bearbeiten()">
+        @if (!bearbeitungsmodus() && layout().sichtbar.length > 0) {
+          <button
+            mat-stroked-button
+            type="button"
+            [disabled]="!online() || !startseite.bereit()"
+            [attr.aria-describedby]="!online() ? 'startseite-offline' : null"
+            (click)="bearbeiten()"
+          >
             {{ texte.start.anpassen.knopf }}
           </button>
+          @if (!online()) {
+            <p id="startseite-offline">{{ texte.start.anpassen.offline }}</p>
+          }
         }
       </div>
       <div role="status">
@@ -453,8 +460,12 @@ export class Start {
   private readonly zaehler = inject(EingangskorbZaehler, { optional: true });
 
   constructor() {
+    this.startseite.oeffnen();
     this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((parameter) => {
       this.wiederaufruf.set(parameter.has('einfuehrung'));
+      if (this.anpassenGefordert() && !parameter.has('anpassen') && this.bearbeitungsmodus()) {
+        this.modusSchliessen();
+      }
       this.anpassenGefordert.set(parameter.has('anpassen'));
     });
     let vorherigerBenutzer: string | null | undefined;
@@ -568,7 +579,7 @@ export class Start {
       this.fokusNachAktion.set({ id, aktion: 'favorit' });
     } else {
       aktualisiert = entwurf.filter((element) => element.id !== id);
-      aktualisiert.push({ id, zustand: 'FAVORIT', position: favoriten.length });
+      aktualisiert.push({ id, zustand: 'FAVORIT', position: favoriten.length + 1 });
       this.bearbeitungsMeldung.set(
         this.texte.start.anpassen.statusFavorit(
           this.textZu(id),
@@ -610,9 +621,15 @@ export class Start {
       );
     const index = favoriten.findIndex((element) => element.id === id);
     const ziel = index + richtung;
-    if (index < 0 || ziel < 0 || ziel >= favoriten.length) return;
+    if (index < 0) return;
+    if (ziel < 0 || ziel >= favoriten.length) {
+      this.bearbeitungsMeldung.set(
+        this.texte.start.anpassen.statusFavorit(this.textZu(id), index + 1, favoriten.length),
+      );
+      return;
+    }
     [favoriten[index], favoriten[ziel]] = [favoriten[ziel], favoriten[index]];
-    const positions = new Map(favoriten.map((element, position) => [element.id, position]));
+    const positions = new Map(favoriten.map((element, position) => [element.id, position + 1]));
     this.entwurf.set(
       normalisierePositionen(
         entwurf.map((element) =>
@@ -645,17 +662,24 @@ export class Start {
       this.modusUrlEntfernen();
       return;
     }
+    if (ergebnis === 'konflikt') {
+      this.modusStarten(false);
+    }
     this.ergebnisMelden(ergebnis);
   }
 
   protected abbrechen(): void {
+    this.modusSchliessen();
+    this.modusUrlEntfernen();
+  }
+
+  private modusSchliessen(): void {
     this.entwurf.set(null);
     this.originalEntwurf.set(null);
     this.bearbeitungsmodus.set(false);
     this.bearbeitungsMeldung.set('');
     this.bearbeitungsFehler.set(null);
     this.fokus.set({ ziel: '.seitenkopf h1' });
-    this.modusUrlEntfernen();
   }
 
   protected zuruecksetzen(): void {
@@ -670,6 +694,7 @@ export class Start {
           this.abbrechen();
           this.meldung.set(this.texte.start.anpassen.gespeichert);
         } else {
+          if (ergebnis === 'konflikt') this.modusStarten(false);
           this.ergebnisMelden(ergebnis);
         }
       });
@@ -740,7 +765,7 @@ function normalisierePositionen(elemente: StartseiteElement[]): StartseiteElemen
     .sort(
       (a, b) => (a.position ?? Number.MAX_SAFE_INTEGER) - (b.position ?? Number.MAX_SAFE_INTEGER),
     );
-  const positionen = new Map(favoriten.map((element, position) => [element.id, position]));
+  const positionen = new Map(favoriten.map((element, position) => [element.id, position + 1]));
   return elemente.map((element) =>
     element.zustand === 'FAVORIT'
       ? { ...element, position: positionen.get(element.id)! }

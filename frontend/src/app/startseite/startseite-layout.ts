@@ -89,5 +89,5 @@ function standardElemente(
   const sichtbareIds = new Set(menuepunkte.map((punkt) => punkt.element));
   return STANDARD_FAVORITEN[rolle]
     .filter((id) => sichtbareIds.has(id))
-    .map((id, position) => ({ id, zustand: 'FAVORIT', position }));
+    .map((id, position) => ({ id, zustand: 'FAVORIT', position: position + 1 }));
 }
