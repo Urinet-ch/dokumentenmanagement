@@ -169,6 +169,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     bedingung: { eine: ['A24'] },
     pfade: ['/chat/auswertung'],
   },
+  {
+    anker: 'chat-steuer',
+    titel: TEXTE.hilfe.abschnitte['chat-steuer'],
+    datei: '/anleitung/chat-steuer.md',
+    eltern: 'chat',
+    bedingung: { eine: ['A2'] },
+  },
   // Dokumentansicht (Aufgabe 22.5), zwischen «chat» und «kontakte»
   {
     anker: 'dokument',
@@ -251,6 +258,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/export'],
   },
   {
+    anker: 'jahresexport-steuer',
+    titel: TEXTE.hilfe.abschnitte['jahresexport-steuer'],
+    datei: '/anleitung/jahresexport-steuer.md',
+    eltern: 'jahresexport',
+    bedingung: { eine: ['EXPORT'] },
+  },
+  {
     anker: 'verwaltung',
     titel: TEXTE.hilfe.abschnitte['verwaltung'],
     datei: '/anleitung/verwaltung.md',
@@ -288,6 +302,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     eltern: 'verwaltung',
     bedingung: { eine: ['A14'] },
     pfade: ['/verwaltung/api-tokens'],
+  },
+  {
+    anker: 'verwaltung-steuer',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-steuer'],
+    datei: '/anleitung/verwaltung-steuer.md',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A11'] },
   },
   {
     anker: 'probleme',

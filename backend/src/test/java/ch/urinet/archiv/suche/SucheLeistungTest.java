@@ -59,7 +59,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SucheLeistungTest {
 
     private static final int DOKUMENTE = 10_000;
-    private static final int SUCHEN = 100;
+    private static final int SUCHEN = 200;
     private static final String MANDANT = "urinet";
     private static final String[] ARTEN = {"AUSGANGSRECHNUNG", "LIEFERANTENBELEG", "OFFERTE", "QUITTUNG", "VERTRAG",
             "KORRESPONDENZ", "LOHNABRECHNUNG", "VERSICHERUNG"};
@@ -335,7 +335,7 @@ class SucheLeistungTest {
                 }))).get(30, TimeUnit.SECONDS);
     }
 
-    /** Dieselben 100 Suchen je Lauf; jede zehnte nach einem Wort, das nur in Dateinamen steht. */
+    /** Dieselben 200 Suchen je Lauf; jede zehnte nach einem Wort, das nur in Dateinamen steht. */
     private List<Suchanfrage> anfragen() {
         List<Suchanfrage> anfragen = new ArrayList<>();
         for (int i = 0; i < SUCHEN; i++) {
