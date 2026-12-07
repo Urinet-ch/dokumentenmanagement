@@ -34,6 +34,9 @@ Wie Sie Sterne vergeben, ändern oder entfernen, steht unter [Antworten bewerten
 Der Inhaber kann die Bewertungen auf der Seite «Chat-Auswertung» prüfen. Diese Seite ist nur für Inhaber zugänglich;
 ihre Anleitung erscheint dort in der Hilfe.
 
+Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den Bewertungsexport übernommen.
+Eine Bewertung einer Steuerantwort enthält keine Frage und Antwort.
+
 ## Häufige Meldungen
 - «Es läuft noch eine andere Frage. Bitte warten Sie, bis sie beantwortet ist, und senden Sie dann erneut.» Warten Sie die laufende Antwort ab, zum Beispiel in einem anderen Fenster, und senden Sie die Frage erneut.
 - Nach 100 Fragen in einer Stunde nimmt der Chat bis zur angezeigten Uhrzeit keine weitere Frage an.

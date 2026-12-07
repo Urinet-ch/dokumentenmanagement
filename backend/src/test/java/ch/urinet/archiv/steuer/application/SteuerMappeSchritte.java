@@ -169,7 +169,10 @@ public class SteuerMappeSchritte {
         assertThat(treuhaenderMappeAntworten.get(2).statusCode()).isEqualTo(200);
         assertThat(treuhaenderMappeAntworten.get(3).statusCode()).isEqualTo(200);
         assertThat(treuhaenderMappeAntworten.get(3).getContentType()).contains("application/pdf");
-        assertThat(treuhaenderMappeAntworten.get(4).statusCode()).isEqualTo(403);
+        Response anderesJahr = treuhaenderMappeAntworten.get(4);
+        assertThat(anderesJahr.statusCode()).isEqualTo(403);
+        assertThat(anderesJahr.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
+                "Synthetische Kategorie", "1.00");
         assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(1);
     }
 
@@ -187,8 +190,11 @@ public class SteuerMappeSchritte {
 
     @Dann("werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen")
     public void mappeZugriffeVerweigert() throws SQLException {
-        assertThat(treuhaenderMappeAntworten).hasSize(4).allSatisfy(antwort ->
-                assertThat(antwort.statusCode()).isEqualTo(403));
+        assertThat(treuhaenderMappeAntworten).hasSize(4).allSatisfy(antwort -> {
+            assertThat(antwort.statusCode()).isEqualTo(403);
+            assertThat(antwort.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
+                    "Synthetische Kategorie", "1.00");
+        });
         assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(treuhaenderMappeAntworten.size());
     }
 

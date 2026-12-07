@@ -61,7 +61,9 @@ describe('Chat-Bewertung', () => {
     http.expectOne('/api/v1/chat/nachrichten/42/bewertung').flush({}, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('[data-test=bewertung-datenschutz]')).not.toBeNull();
+    expect(element.querySelector('[data-test=bewertung-datenschutz]')?.textContent)
+      .toContain('Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+        'Bewertungsexport übernommen.');
     fixture.componentRef.setInput('datenschutz', false);
     await fixture.whenStable();
     expect(element.querySelector('[data-test=bewertung-datenschutz]')).toBeNull();
@@ -76,7 +78,8 @@ describe('Chat-Bewertung', () => {
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim())
-      .toBe('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+      .toBe('Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den Bewertungsexport ' +
+        'übernommen. Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
     expect(http.match(() => true)).toHaveLength(0);
 
     element.querySelectorAll<HTMLButtonElement>('[data-test=stern]')[1].click();
