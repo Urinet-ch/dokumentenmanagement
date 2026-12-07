@@ -27,6 +27,50 @@ class OeffentlicheAntwortFilterTest {
     }
 
     @Test
+    void eigeneLinksMitFremdenZielenInQueryOderFragmentEntfernen() {
+        for (String ziel : List.of("https://evil.ch", "https%3A%2F%2Fevil.ch",
+                "https%253A%252F%252Fevil.ch", "%252F%252Fevil.ch", "//evil.ch", "evil.ch",
+                "ｅｖｉｌ．ｃｈ", "https://archiv.example.invalid@evil.ch",
+                "https://evil.ch@archiv.example.invalid", "kontakt@evil.ch",
+                "https%3A%2F%2Farchiv.example.invalid%2Fweg%3Fziel%3Dhttps%3A%2F%2Fevil.ch",
+                "https://archiv.example.invalid/weiter/evil.ch")) {
+            for (String trenner : List.of("?ziel=", "#ziel=")) {
+                String text = "Quelle " + ORIGIN + "/x" + trenner + ziel + " Ende";
+                assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of(ORIGIN), PROMPT))
+                        .as(text).isEqualTo("Quelle  Ende");
+            }
+        }
+    }
+
+    @Test
+    void eigeneLinksMitUnverdaechtigerQueryUndAnkerBleibenUnveraendert() {
+        for (String zusatz : List.of("?seite=/publikationen/12#abschnitt-3", "?datei=bericht.pdf",
+                "?ziel=https%3A%2F%2Farchiv.example.invalid%2Fseite",
+                "#https://archiv.example.invalid/seite", "?seite=4&datei=bericht.pdf#oben")) {
+            String text = "Quelle " + ORIGIN + "/x" + zusatz + " Ende";
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of(ORIGIN), PROMPT))
+                    .as(text).isEqualTo(text);
+        }
+        String text = "https://beispiel.ch/x?ziel=beispiel.ch:443/seite";
+        assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of("https://beispiel.ch"), PROMPT))
+                .isEqualTo(text);
+    }
+
+    @Test
+    void mehrfachKodierteZieleUndLangeQueryScheiternBegrenzt() {
+        String zuTief = ORIGIN + "/x?ziel=https%252525253A%252525252F%252525252Fevil.ch";
+        assertThat(OeffentlicheAntwortFilter.filtern(zuTief, Optional.of(ORIGIN), PROMPT)).isEmpty();
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            String praefix = ORIGIN + "/x?wert=";
+            String text = praefix + "a".repeat(8000 - praefix.length());
+            assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.of(ORIGIN), PROMPT)).isEqualTo(text);
+            String verschachtelt = praefix + (ORIGIN + "/").repeat(300);
+            verschachtelt = verschachtelt.substring(0, 8000);
+            assertThat(OeffentlicheAntwortFilter.filtern(verschachtelt, Optional.of(ORIGIN), PROMPT)).isEmpty();
+        });
+    }
+
+    @Test
     void ohneVertrauenswuerdigenOriginWerdenAuchEigeneLinksEntfernt() {
         String text = "Quelle https://archiv.example.invalid/dokument/123";
         assertThat(OeffentlicheAntwortFilter.filtern(text, Optional.empty(), PROMPT)).doesNotContain("https:");
