@@ -136,14 +136,16 @@ jobs:
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       # Betriebssystem und Werkzeuge des API-Images (Stufe «werkzeuge» mit OCR; die Java-Abhängigkeiten deckt die SBOM),
       # dazu PostgreSQL und Keycloak wie im Deploy. Den Dienst sftp deckt dieselbe Basis wie die API ab.
-      - name: Werkzeug-Image der API (BuildKit-Cache der CI)
+      # Ohne Cache, wie der Deploy: Die Dockerfiles spielen beim Bau die Sicherheitsupdates des Betriebssystems ein;
+      # aus dem Cache der CI käme der Paketstand des Tages, an dem sich das Dockerfile zuletzt geändert hat.
+      - name: Werkzeug-Image der API (ohne Cache, wie der Deploy)
         uses: docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83 # v6.18.0
         with:
           context: backend/src/main/docker
           file: backend/src/main/docker/Dockerfile.jvm
           target: werkzeuge
           tags: sicherheit:api-werkzeuge
-          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
+          no-cache: true
           load: true
           push: false
       - name: PostgreSQL- und Keycloak-Image
