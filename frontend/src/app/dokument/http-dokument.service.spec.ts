@@ -76,6 +76,17 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(await ergebnis).toMatchObject({ dateiname: 'Rechnung ä.pdf' });
   });
 
+  it('übernimmt filename aus Content-Disposition, wenn filename* fehlt', async () => {
+    anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+    const ergebnis = firstValueFrom(dienst.adresse('d1', 'original', 'download'));
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
+    anfrage.flush(new Blob(['synthetisch'], { type: 'application/pdf' }), {
+      headers: { 'Content-Disposition': 'attachment; filename="original.pdf"' },
+    });
+    expect(await ergebnis).toMatchObject({ dateiname: 'original.pdf' });
+  });
+
   it('lässt ohne gültigen Content-Disposition-Dateinamen den bisherigen Rückfall zu', async () => {
     anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
