@@ -12,11 +12,14 @@ import ch.urinet.archiv.importe.domain.quelle.Zaehler;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfiguration;
 import ch.urinet.archiv.integration.application.mail.GmailLabelKonfigurationLeser;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
@@ -52,18 +55,26 @@ public class QuellenVerwaltung {
     private final Verschluesselung verschluesselung;
     private final MandantAufloesung aufloesung;
     private final GmailLabelKonfigurationLeser gmailKonfigurationLeser;
+    private final KonfigurationLesen konfiguration;
 
     public QuellenVerwaltung(QuellenRegister register, Verschluesselung verschluesselung,
-                             MandantAufloesung aufloesung, GmailLabelKonfigurationLeser gmailKonfigurationLeser) {
+                             MandantAufloesung aufloesung, GmailLabelKonfigurationLeser gmailKonfigurationLeser,
+                             KonfigurationLesen konfiguration) {
         this.register = register;
         this.verschluesselung = verschluesselung;
         this.aufloesung = aufloesung;
         this.gmailKonfigurationLeser = gmailKonfigurationLeser;
+        this.konfiguration = konfiguration;
     }
 
     @Transactional
-    public List<Quelle> liste() {
-        return register.liste();
+    public List<Quelle> liste(Benutzer benutzer) {
+        List<Quelle> quellen = register.liste();
+        if (!eingeschraenkt(benutzer)) {
+            return quellen;
+        }
+        Set<UUID> sichtbar = register.eindeutigSichtbareQuellen(Sichtregel.fuer(benutzer));
+        return quellen.stream().filter(q -> sichtbar.contains(q.id())).toList();
     }
 
     @Transactional
@@ -243,8 +254,18 @@ public class QuellenVerwaltung {
     }
 
     @Transactional
-    public List<QuellLauf> laeufe(String code) {
-        return register.laeufe(quelle(code).id(), LAEUFE_MAX);
+    public List<QuellLauf> laeufe(String code, Benutzer benutzer) {
+        if (eingeschraenkt(benutzer)) {
+            return register.sichtbareLaeufe(code, Sichtregel.fuer(benutzer), LAEUFE_MAX)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        }
+        Quelle quelle = quelle(code);
+        return register.laeufe(quelle.id(), LAEUFE_MAX);
+    }
+
+    private boolean eingeschraenkt(Benutzer benutzer) {
+        return benutzer.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT;
     }
 
     /**

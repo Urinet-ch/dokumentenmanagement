@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.application;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.dokumentart.application.ZusatzSchemaPruefer;
 import ch.urinet.archiv.konfiguration.domain.ArtKlassifikation;
 import ch.urinet.archiv.konfiguration.domain.Klassifikation;
@@ -332,6 +333,11 @@ class MetadatenExtraktionTest {
                 return kategorien.stream().filter(kategorie -> kategorie.code().equals(code))
                         .filter(kategorie -> kategorie.code().equals("AKTIV"))
                         .findFirst();
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
             }
 
             @Override

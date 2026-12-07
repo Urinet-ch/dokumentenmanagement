@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.ki.application.chat.SteuerUebersicht;
 import ch.urinet.archiv.ki.application.chat.SteuerSichtImChat;
@@ -8,6 +9,13 @@ import ch.urinet.archiv.ki.application.chat.WerkzeugDaten;
 import ch.urinet.archiv.ki.application.chat.WerkzeugFehler;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
 import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
+import ch.urinet.archiv.konfiguration.application.EinstellungsAenderungsPruefung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
+import ch.urinet.archiv.konfiguration.domain.SteuerAnwendungsbereich;
+import ch.urinet.archiv.konfiguration.domain.SteuerKategorieStatus;
+import ch.urinet.archiv.konfiguration.domain.SteuerVertraulichkeit;
+import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -20,6 +28,9 @@ import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -49,7 +60,8 @@ public class SteuerChatSchritte {
     private static final MandantCode A = new MandantCode("urinet");
     private static final MandantCode B = new MandantCode("vhf-gsk");
     private static final int JAHR = 2091;
-    private final String kategorie = "TEST_" + UUID.randomUUID().toString().replace("-", "");
+    private final String kategorie = "TEST_" + UUID.randomUUID().toString().replace("-", "")
+            .substring(0, 12).toUpperCase(java.util.Locale.ROOT);
     private final UUID dokument = UUID.randomUUID();
     private final List<UUID> dokumenteA = new ArrayList<>();
 
@@ -61,6 +73,9 @@ public class SteuerChatSchritte {
     @Inject SteuerSichtImChat sichtfilter;
     @Inject WerkzeugTransaktion transaktion;
     @Inject WerkzeugDaten daten;
+    @Inject KonfigurationLesen konfiguration;
+    @Inject KonfigurationsdateiVerwaltung konfigurationsdatei;
+    @Inject ObjectMapper json;
 
     private SteuerUebersicht.Antwort antwortA;
     private SteuerUebersicht.Antwort antwortB;
@@ -69,6 +84,8 @@ public class SteuerChatSchritte {
 
     @Angenommen("zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie")
     public void belegeAnlegen() throws Exception {
+        steuerkategorieEinrichten(A);
+        steuerkategorieEinrichten(B);
         im(A, () -> QuarkusTransaction.requiringNew().call(() -> {
             dokumentAnlegen();
             markieren("12.34", SteuerMarkierungStatus.BESTAETIGT);
@@ -104,6 +121,7 @@ public class SteuerChatSchritte {
 
     @Angenommen("51 synthetische bestätigte Steuerbelege derselben Kategorie")
     public void vieleBelegeAnlegen() throws Exception {
+        steuerkategorieEinrichten(A);
         List<UUID> ids = java.util.stream.IntStream.range(0, 51).mapToObj(i -> UUID.randomUUID()).toList();
         dokumenteA.addAll(ids);
         dokumentAAngelegt = true;
@@ -172,6 +190,9 @@ public class SteuerChatSchritte {
             @Override public boolean steuerfunktionAktiv() { return true; }
             @Override public List<SteuerKategorie> aktiveKategorien() { return List.of(); }
             @Override public Optional<SteuerKategorie> aktiveKategorie(String wert) { return Optional.empty(); }
+            @Override public Optional<Vertraulichkeit> mindestVertraulichkeit(String wert) {
+                return wert.equals(kategorie) ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
+            }
         };
         var werkzeug = new SteuerUebersicht(sichtfilter, aktiv, abfrage, transaktion, daten);
         return im(mandant, () -> werkzeug.laden(WerkzeugKontext.fuer(mandant, new Benutzer("test", rolle), null),
@@ -189,13 +210,39 @@ public class SteuerChatSchritte {
                 """).setParameter("id", id).setParameter("datum", LocalDate.of(JAHR, 1, 1)).executeUpdate();
     }
 
+    private void steuerkategorieEinrichten(MandantCode mandant) throws Exception {
+        im(mandant, () -> {
+            if (konfiguration.aktuell().steuer().kategorien().stream()
+                    .anyMatch(kategorieEinstellung -> kategorieEinstellung.code().equals(kategorie))) {
+                return null;
+            }
+            try {
+                var export = konfigurationsdatei.exportieren();
+                ObjectNode datei = (ObjectNode) json.readTree(export.datei());
+                ObjectNode steuer = (ObjectNode) datei.get("steuer");
+                ArrayNode kategorien = (ArrayNode) steuer.get("kategorien");
+                kategorien.add(json.valueToTree(new SteuerkategorieEinstellung(kategorie, "Synthetische Kategorie",
+                        "Testfixture", SteuerAnwendungsbereich.FIRMA, SteuerKategorieStatus.AKTIV,
+                        SteuerVertraulichkeit.NORMAL, false, 1, List.of())));
+                konfigurationsdatei.einspielen(json.writeValueAsString(datei), "test",
+                        "Synthetische Chat-Testkategorie", "",
+                        EinstellungsAenderungsPruefung.Ursprung.APP);
+            } catch (ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig e) {
+                throw new IllegalStateException("Testkonfiguration ungültig: " + e.befunde(), e);
+            } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                throw new IllegalStateException("Synthetische Chat-Testkategorie nicht serialisierbar", e);
+            }
+            return null;
+        });
+    }
+
     private void markieren(String betrag, SteuerMarkierungStatus status) {
         markieren(dokument, betrag, status);
     }
 
     private void markieren(UUID id, String betrag, SteuerMarkierungStatus status) {
         SteuerMarkierung neu = SteuerMarkierung.neu(UUID.randomUUID(), id, JAHR,
-                new SteuerKategorie(kategorie, "Synthetische Kategorie", SteuerBereich.PRIVAT, "test"),
+                new SteuerKategorie(kategorie, "Synthetische Kategorie", SteuerBereich.FIRMA, "test"),
                 new BigDecimal(betrag), "CHF",
                 status == SteuerMarkierungStatus.VORGESCHLAGEN
                         ? SteuerBetragQuelle.KI_VORSCHLAG : SteuerBetragQuelle.DOKUMENT,

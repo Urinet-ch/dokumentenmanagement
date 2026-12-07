@@ -32,12 +32,14 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     apiV1ExporteGet: vi.fn(),
     apiV1ExportePost: vi.fn(),
     apiV1ExporteIdGet: vi.fn(),
+    apiV1ExporteIdDateiGet: vi.fn(),
   };
 
   async function starten(liste: ExportEintrag[], stabil = true) {
     service.apiV1ExporteGet.mockReset().mockReturnValue(of(liste));
     service.apiV1ExportePost.mockReset();
     service.apiV1ExporteIdGet.mockReset();
+    service.apiV1ExporteIdDateiGet.mockReset();
     TestBed.configureTestingModule({
       imports: [Export],
       providers: [{ provide: ExporteService, useValue: service }],
@@ -66,6 +68,39 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(eintrag.textContent).toContain('5.0 MiB');
     expect(eintrag.textContent).toContain('a'.repeat(64));
     expect(knopf(TEXTE.export.herunterladen(2025))).toBeTruthy();
+  });
+
+  it('lädt private Treuhänder-Exporte authentifiziert über die API herunter', async () => {
+    await starten([{ ...FERTIG, url: '/api/v1/exporte/e1/datei' }]);
+    service.apiV1ExporteIdGet.mockReturnValue(of({ ...FERTIG, url: '/api/v1/exporte/e1/datei' }));
+    service.apiV1ExporteIdDateiGet.mockReturnValue(of(new Blob(['ZIP'])));
+    const objektUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:export');
+    const anklicken = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    knopf(TEXTE.export.herunterladen(2025)).click();
+    await fixture.whenStable();
+
+    expect(service.apiV1ExporteIdDateiGet).toHaveBeenCalledWith('e1');
+    expect(objektUrl).toHaveBeenCalledWith(expect.any(Blob));
+    expect(anklicken).toHaveBeenCalledOnce();
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    objektUrl.mockRestore();
+    anklicken.mockRestore();
+  });
+
+  it('entfernt einen widerrufenen Export nach 403 aus der sichtbaren Liste', async () => {
+    await starten([FERTIG]);
+    service.apiV1ExporteIdGet.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 403, error: { fehlercode: 'NICHT_ERLAUBT' } })),
+    );
+
+    knopf(TEXTE.export.herunterladen(2025)).click();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[data-test=export]')).toBeNull();
+    expect(element.querySelector('[role=alert]')!.textContent).toContain(
+      TEXTE.export.fehlercode['NICHT_ERLAUBT'],
+    );
   });
 
   it('fordert das gewählte Geschäftsjahr an und lädt die Liste neu', async () => {

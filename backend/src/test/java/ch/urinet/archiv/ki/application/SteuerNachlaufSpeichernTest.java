@@ -51,6 +51,12 @@ class SteuerNachlaufSpeichernTest {
             }
 
             @Override
+            public java.util.Optional<ch.urinet.archiv.dokumentart.domain.Vertraulichkeit>
+                    mindestVertraulichkeit(String code) {
+                return java.util.Optional.empty();
+            }
+
+            @Override
             public List<SteuerKategorie> kategorien(MandantCode mandant) {
                 return List.of();
             }
@@ -107,6 +113,8 @@ class SteuerNachlaufSpeichernTest {
             public boolean steuerfunktionAktiv() { return true; }
             public List<SteuerKategorie> aktiveKategorien() { return List.of(); }
             public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) { return java.util.Optional.empty(); }
+            public java.util.Optional<ch.urinet.archiv.dokumentart.domain.Vertraulichkeit>
+                    mindestVertraulichkeit(String code) { return java.util.Optional.empty(); }
             public List<SteuerKategorie> kategorien(MandantCode mandant) { return List.of(); }
             public List<SteuerVorschlag> vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
                 schritte.add("markierungen");
@@ -142,6 +150,8 @@ class SteuerNachlaufSpeichernTest {
             public boolean steuerfunktionAktiv() { return false; }
             public List<SteuerKategorie> aktiveKategorien() { throw new AssertionError(); }
             public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) { throw new AssertionError(); }
+            public java.util.Optional<ch.urinet.archiv.dokumentart.domain.Vertraulichkeit>
+                    mindestVertraulichkeit(String code) { throw new AssertionError(); }
             public List<SteuerKategorie> kategorien(MandantCode mandant) { throw new AssertionError(); }
             public List<SteuerVorschlag> vorschlaegeSpeichern(UUID id, List<SteuerVorschlag> vorschlaege) {
                 throw new AssertionError();
