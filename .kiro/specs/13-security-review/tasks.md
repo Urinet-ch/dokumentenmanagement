@@ -40,7 +40,7 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
   - _Anforderungen: 2.1, 2.2_
   - _Abhängig von: 42.1_
 
-- [ ] 42.4 Gerüst des Berichts und Vorlage für Befunde [Review]
+- [x] 42.4 Gerüst des Berichts und Vorlage für Befunde [Review]
   - `docs/sicherheit/review-2026-12.md` mit den Abschnitten nach 8.1, einem Abschnitt je Prüfbereich, der Tabelle der
     Stufen (7.2), der Vorlage eines Befunds (7.1), den Leitplanken (Requirement 10) und dem bereits angenommenen
     Restrisiko vom 05.12.2026 (CSP, `'unsafe-inline'` für Styles).

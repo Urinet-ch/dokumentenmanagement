@@ -216,28 +216,33 @@ Zugriff hat.
 #### Acceptance Criteria
 1. Jeder Befund SOLL im Bericht stehen mit Kennung `SR-<Bereich>-<Nr.>`, Titel, Stufe, betroffener Stelle (Datei und
    Methode), Angriffsweg, Nachweis (Test oder Schritte), Empfehlung und Status (`offen`, `in Arbeit`, `behoben`,
-   `nachgeprüft`, `angenommen`). Nachweis: Dokument.
+   `nachgeprüft`, `angenommen`). Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitte «Vorlage eines
+   Befunds» und «Befundliste»).
 2. Die Stufe SOLL sich nach Wirkung und Ausnutzbarkeit richten: `kritisch` (ohne besondere Rechte Zugriff über Mandanten
    hinweg, Lesen von `PERSONAL`, Verändern archivierter Dateien oder Abfluss eines Schlüssels), `hoch` (dasselbe mit
    einem gültigen Konto oder Schlüssel; Umgehen von Protokoll oder Sperre; Codeausführung im Worker), `mittel` (nur
    unter Zusatzbedingungen ausnutzbar, begrenzter Schaden), `tief` (Härtung, geringe Wirkung), `Hinweis` (kein Risiko).
-   Im Zweifel gilt die höhere Stufe; senken kann sie nur Fabian mit Begründung. Nachweis: Dokument.
+   Im Zweifel gilt die höhere Stufe; senken kann sie nur Fabian mit Begründung. Nachweis: Dokument
+   (`docs/sicherheit/review-2026-12.md`, Abschnitt «Stufen»).
 3. Zu jedem bestätigten Befund ab Stufe `mittel` SOLL ein automatischer Test den Befund nachstellen, bevor er behoben
    wird, und danach als Regressionstest im Repo bleiben; der Test gehört zur Spec, deren Anforderung verletzt ist, und
    trägt deren Tags. Ist kein automatischer Test möglich, nennt der Befund den Grund und die manuellen Schritte.
    Nachweis: Dokument (Verweis je Befund).
 4. Jede Behebung SOLL eine eigene Aufgabe in Welle 46 dieser Spec mit eigenem Branch und PR sein; der PR nennt die
-   Kennung des Befunds. Nachweis: Dokument.
+   Kennung des Befunds. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt «Weg eines Befunds»; Aufgaben
+   in Welle 46).
 5. Jede Behebung ab Stufe `mittel` SOLL der Agent nachprüfen, der sie nicht geschrieben hat; erst danach wechselt der
    Status auf `nachgeprüft`. Nachweis: Dokument.
 6. Ein Befund SOLL nur durch Fabian als Restrisiko angenommen werden, mit Datum und Begründung im Bericht. Nachweis:
    manuell [Fabian].
 7. FALLS eine Behebung eine Anforderung, Rechte oder Produktverhalten ändert, DANN SOLL der PR die Änderung ausdrücklich
-   ausweisen und unter «Offen für Fabian» führen. Nachweis: Dokument.
+   ausweisen und unter «Offen für Fabian» führen. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
+   Abschnitt «Weg eines Befunds»; PR-Text der Behebung).
 8. Befunde, Tests und PR-Texte SOLLEN keine Werte echter Belege und keine Angaben zum Prüfteil des Golden-Datensatzes
-   enthalten; präparierte Testdateien sind selbst erzeugt. Nachweis: Dokument.
+   enthalten; präparierte Testdateien sind selbst erzeugt. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
+   Abschnitt «Leitplanken»).
 9. Befunde der Stufe `tief` und Hinweise, die nicht sofort behoben werden, SOLLEN in `docs/qa-backlog.md` stehen.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt «Weg eines Befunds»; `docs/qa-backlog.md`).
 
 ### Requirement 8: Bericht, Abnahme und Gate
 **User Story:** Als Fabian möchte ich ein klares Ergebnis, das über den Start mit echten Belegen mitentscheidet.
@@ -271,12 +276,15 @@ Code prüfen, den sie selbst geschrieben haben.
 
 #### Acceptance Criteria
 1. Die Review-Aufgaben der Wellen 42 bis 45 SOLLEN nur Dokumente, Tests, das Inventar und CI-Prüfungen ändern, kein
-   Produktverhalten; Behebungen laufen nach 7.4. Nachweis: Dokument.
-2. Das Review SOLL keine Dienste Dritter angreifen (Infomaniak, Hostpoint, Zeitstempeldienste, GitHub). Nachweis:
-   Dokument.
-3. Das Review SOLL nur synthetische Daten verwenden. Nachweis: Dokument.
+   Produktverhalten; Behebungen laufen nach 7.4. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
+   Abschnitt «Leitplanken»).
+2. Das Review SOLL keine Dienste Dritter angreifen (Infomaniak, Hostpoint, Zeitstempeldienste, GitHub).
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt «Leitplanken»).
+3. Das Review SOLL nur synthetische Daten verwenden. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt
+   «Leitplanken»).
 4. Das Review SOLL die Git-Historie nicht nach Golden-Daten durchsuchen (`CLAUDE.md`, Arbeitsweise, Punkt 9); der
-   Secret-Scan mit gitleaks läuft unverändert. Nachweis: Dokument.
+   Secret-Scan mit gitleaks läuft unverändert. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt
+   «Leitplanken»).
 
 ## Rückverfolgung Auftrag → Spec
 | Konzept vom 07.12.2026 und Entscheide | Requirement |
