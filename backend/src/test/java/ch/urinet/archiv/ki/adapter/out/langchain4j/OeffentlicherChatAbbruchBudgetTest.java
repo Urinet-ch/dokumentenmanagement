@@ -29,6 +29,7 @@ import dev.langchain4j.service.tool.ToolExecution;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -84,8 +85,10 @@ class OeffentlicherChatAbbruchBudgetTest {
 
     @Test
     void fehlerVorErsterAntwortBelastetDasMonatsbudget() {
+        AtomicReference<ChatRequest> gestellteAnfrage = new AtomicReference<>();
         var agent = agent(new StreamingChatModel() {
             public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
+                gestellteAnfrage.set(request);
                 handler.onError(new IllegalStateException("synthetischer Fehler"));
             }
         });
@@ -95,6 +98,9 @@ class OeffentlicherChatAbbruchBudgetTest {
 
         assertThat(ereignisse).singleElement().isInstanceOf(ChatEreignis.Ausfall.class);
         assertThat(budget.tokens).isGreaterThan(100);
+        assertThat(verbrauch).singleElement().satisfies(v ->
+                assertThat(v.tokensEin()).isGreaterThanOrEqualTo(1024L
+                        + 2L * gestellteAnfrage.get().toString().getBytes(StandardCharsets.UTF_8).length));
         assertThat(verbrauch).singleElement().satisfies(v ->
                 assertThat(v.tokensEin() + v.tokensAus()).isEqualTo(budget.tokens));
         assertThat(budget.reservieren(MANDANT).status()).isEqualTo(MandantBudget.ReservierungsStatus.BUDGET_ERSCHOEPFT);

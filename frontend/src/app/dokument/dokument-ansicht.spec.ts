@@ -486,6 +486,37 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     );
   });
 
+  it('verwendet beim geschützten Download den Dateinamen aus der Antwort', async () => {
+    port.pdfaDownload = () => ({
+      url: `blob:${location.origin}/datei`,
+      gueltigBis: zukunft(),
+      dateiname: 'rechnung-ä.pdf',
+    });
+    await oeffnen();
+    const klicken = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('rechnung-ä.pdf');
+    });
+    element.querySelector<HTMLButtonElement>('[data-test=download]')!.click();
+    expect(klicken).toHaveBeenCalledOnce();
+  });
+
+  it('behält ohne Dateinamen den bisherigen Downloadnamen bei', async () => {
+    port.pdfaDownload = () => ({
+      url: `blob:${location.origin}/datei`,
+      gueltigBis: zukunft(),
+    });
+    await oeffnen();
+    const klicken = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('d1-pdfa');
+    });
+    element.querySelector<HTMLButtonElement>('[data-test=download]')!.click();
+    expect(klicken).toHaveBeenCalledOnce();
+  });
+
   it('verlinkt den Partner nur mit A6 auf die Kontaktseite (Req 17.1)', async () => {
     port.dokument = of({ ...DOKUMENT, partnerId: 'k1', partnerName: 'Muster Garage AG' });
     await oeffnen();

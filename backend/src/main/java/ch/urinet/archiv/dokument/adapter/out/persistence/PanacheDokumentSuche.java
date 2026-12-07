@@ -84,6 +84,8 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         Map<String, Object> parameter = new HashMap<>();
         String sql = sql(anfrage, regel, mitDateiname, parameter);
         EntityManager em = DokumentEintrag.getEntityManager();
+        // JIT kompiliert den Suchplan pro Abfrage aufwändiger, als es diese kurze Abfrage beschleunigt.
+        em.createNativeQuery("select set_config('jit', 'off', true)").getSingleResult();
         em.createNativeQuery("select set_config('statement_timeout', :ms, true)")
                 .setParameter("ms", Long.toString(zeitgrenze.toMillis())).getSingleResult();
         Query abfrage = em.createNativeQuery(sql);

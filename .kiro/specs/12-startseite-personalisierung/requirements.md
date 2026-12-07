@@ -65,13 +65,17 @@ ohne Einrichtung arbeiten kann.
 1. Das Archiv SOLL für jedes Element der Schnellansicht genau einen Eintrag im Element-Katalog führen, mit eindeutiger,
    stabiler Element-ID, Gruppe, Rechteprüfung und Einführungsdatum; jeder Menüpunkt mit Kachel hat genau eine Element-ID
    und jede Element-ID genau einen Menüpunkt. Nachweis: JUnit (Katalog) und Vitest (Abgleich Katalog und `MENUE`).
+   Nachweis: JUnit `StartseitenElementTest.katalogIdsSindStabilEindeutigUndInMenueReihenfolge`,
+   `StartseitenElementTest.dtoUndOpenApiEntsprechenDemDomainKatalog`.
 2. Eine einmal vergebene Element-ID SOLL nicht für ein anderes Element wiederverwendet werden; ändern sich Pfad oder
    Beschriftung eines Elements, bleibt seine ID. Nachweis: Dokument.
+   Nachweis: Dokument (`design.md`, «Element-Katalog»).
 3. WENN ein Benutzer ohne Anpassung die Startseite öffnet, DANN SOLL die App das Standardlayout seiner Rolle zeigen: alle
    sichtbaren Elemente in ihren Gruppen in der Reihenfolge des Katalogs und die sichtbaren Standard-Favoriten seiner Rolle
    im Abschnitt «Favoriten». (Entscheid Fabian 06.12.2026, OE-4)
 4. Die Standard-Favoriten je Rolle SOLLEN im Code stehen und nur Elemente nennen, die die Rolle nach der Rechtematrix sehen
    kann. Nachweis: JUnit (jede Rolle, jedes genannte Element ist für sie zulässig).
+   Nachweis: JUnit `StartseitenElementTest.standardFavoritenSindJeRolleZulaessig`.
 5. WENN sich das Standardlayout mit einem Release ändert, DANN SOLL das nur Benutzer ohne Anpassung betreffen; gespeicherte
    Anpassungen bleiben unverändert. Nachweis: JUnit.
 
@@ -141,6 +145,8 @@ Rollen und Rechtematrix die einzige Quelle der Berechtigung bleiben.
 1. Die App SOLL auf der Startseite nur sichtbare Elemente zeigen; die Anpassung wählt ausschliesslich unter ihnen. Ein
    Favorit, den der Benutzer nach Rolle, Rechtematrix oder Funktionsschalter (Wissen nach Spec 04, 22; Steuer nach
    Spec 11, 1.6) nicht mehr sehen darf, SOLL trotz Favoritenstatus nicht erscheinen, ohne Fehlermeldung.
+   Nachweis: JUnit `StartseiteResourceTest.nichtFreigeschaltetesWissenUndAbgeschalteteSteuerSindNichtSichtbar`,
+   `StartseitenElementSichtbarkeitTest.sichtbarkeitFolgtFesterTabelleFuerAlleRollenUndSchalter`.
 2. Das Archiv SOLL beim Lesen einer Anpassung nur Zustände sichtbarer Elemente liefern und beim Speichern einen Zustand
    für ein Element ablehnen, das der Benutzer nicht sehen darf, mit HTTP 403 `NICHT_ERLAUBT`, ohne etwas zu ändern.
    Eine unbekannte Element-ID, eine doppelte ID oder eine ungültige Reihenfolge SOLL es mit HTTP 400
@@ -154,6 +160,9 @@ Rollen und Rechtematrix die einzige Quelle der Berechtigung bleiben.
 5. Diese Spec SOLL keine Aktion der Rechtematrix hinzufügen oder ändern; jeder Benutzer verwaltet nur seine eigene
    Anpassung, und kein Endpunkt nimmt eine fremde Benutzer-ID entgegen. Nachweis: JUnit (`EndpunktWaechterTest`,
    `RechtematrixSpecTest` unverändert grün).
+   Nachweis: JUnit `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung`,
+   `StartseiteResourceTest.pfadMitFremderBenutzerkennungIstNichtErreichbar`,
+   `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb`, `RechtematrixSpecTest.domainEntsprichtDerSpec`.
 
 ### Requirement 6: Speicherung, Schnittstelle und Mandantentrennung
 **User Story:** Als Benutzer möchte ich meine Startseite auf dem iPhone und am Computer gleich vorfinden, damit ich sie nur
@@ -199,6 +208,8 @@ damit sie den Datenschutz nach revDSG nicht belastet.
 3. Das Archiv SOLL Lesen, Speichern und Zurücksetzen der Anpassung weder im Zugriffsprotokoll noch im Protokoll der
    Verwaltung festhalten; Logs nennen nur Fehlercode und Anfrage-ID, nie Element-Listen. Nachweis: JUnit (kein
    Protokolleintrag) und Dokument (Begründung in design.md «Protokollierung»).
+   Nachweis: JUnit `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung` und Dokument
+   (`design.md`, «Protokollierung»).
 4. Die Anpassung SOLL als eigener Datenort in Spec 08 (design.md, Tabelle der Datenorte) aufgeführt sein, mit
    Behandlung «mit dem Benutzer löschen». Nachweis: Dokument.
 5. «Lokale Einstellungen entfernen» auf Mein Konto (Spec 06, 11.9) SOLL die serverseitige Anpassung nicht berühren; die
