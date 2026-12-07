@@ -100,9 +100,8 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Wenn der Inhaber die Jahresfreigabe für 2025 widerruft
     Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» die Liste der Exporte abruft
-    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
-    Und die Antwort verrät keine Export- oder Dokumentdaten
-    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Dann die Exportliste enthält den aktuellen Export nicht
+    Und die Exportliste hat keinen Protokolleintrag erzeugt
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» den Export abruft
     Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
@@ -110,6 +109,47 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
     Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Wenn «treuhaender-urinet» die zuvor ausgegebene Download-Adresse abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+
+  @req-7.7
+  Szenario: Ein Privat-Treuhänder kann den Inhaber-Export trotz aktiver Jahresfreigabe nicht sehen
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die Liste der Exporte abruft
+    Dann die Exportliste enthält den aktuellen Export nicht
+    Und die Exportliste hat keinen Protokolleintrag erzeugt
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+
+  @req-7.7
+  Szenario: Ein Privat-Treuhänder kann den Export eines anderen Treuhänders nicht sehen
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Und ein Export eines anderen Treuhänders für Jahr 2025
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die Liste der Exporte abruft
+    Dann die Exportliste enthält den aktuellen Export nicht
+    Und die Exportliste hat keinen Protokolleintrag erzeugt
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
     Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»

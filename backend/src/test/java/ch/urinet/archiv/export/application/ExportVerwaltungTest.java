@@ -62,6 +62,11 @@ class ExportVerwaltungTest {
             }
 
             @Override
+            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
             public boolean fertig(UUID id, ch.urinet.archiv.ablage.domain.AbgelegteDatei zip, int anzahl) {
                 throw new AssertionError("Unerwarteter Aufruf");
             }
@@ -119,6 +124,11 @@ class ExportVerwaltungTest {
             }
 
             @Override
+            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+                return List.of(export);
+            }
+
+            @Override
             public boolean fertig(UUID exportId, ch.urinet.archiv.ablage.domain.AbgelegteDatei zip, int anzahl) {
                 throw new AssertionError("Unerwarteter Aufruf");
             }
@@ -146,6 +156,83 @@ class ExportVerwaltungTest {
                 konfiguration, jahresfreigaben(Optional.of(aktiv)), Clock.systemUTC());
         assertThat(erlaubt.abrufen(treuhaender, new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), id)
                 .export()).isSameAs(export);
+    }
+
+    @Test
+    void privaterTreuhanderKannKeineExporteAndererBenutzerAbrufenOderHerunterladen() {
+        Konfiguration privat = new Konfiguration(1, null, List.of(), List.of(), List.of(), Konfiguration.KiTexte.LEER,
+                List.of(), new SteuerKonfiguration(SteuerMandantenart.PRIVAT, false, List.of()));
+        KonfigurationLesen konfiguration = () -> privat;
+        Benutzer treuhaender = new Benutzer("eigener-treuhaender", Rolle.TREUHAENDER);
+        Jahresfreigabe aktiv = new Jahresfreigabe("urinet", 2025, treuhaender.id(), "synthetischer-inhaber",
+                Instant.parse("2025-01-01T00:00:00Z"), null, null);
+        Berechtigung berechtigung = new Berechtigung(null, null) {
+            @Override
+            public void ohneZugang(Optional<String> benutzerId, Optional<Rolle> rolle,
+                                   Optional<ch.urinet.archiv.sicherheit.domain.Aktion> aktion) {
+                throw new FachFehler(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+            }
+        };
+        Konfiguration.Art art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
+                null, "NORMAL", new Konfiguration.Aufbewahrung(null, null, null), false, true);
+        Funktionen funktionen = new Funktionen(() -> new Konfiguration(1, null, List.of(art)));
+        List<Export> fremdeExporte = List.of(
+                export(UUID.randomUUID(), 2025, "synthetischer-inhaber", "INHABER"),
+                export(UUID.randomUUID(), 2025, "anderer-treuhaender", "TREUHAENDER"));
+        ExportRepository repository = new ExportRepository() {
+            @Override
+            public boolean anlegen(UUID id, int geschaeftsjahr, String benutzer, String rolle) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public Optional<Export> laden(UUID id) {
+                return fremdeExporte.stream().filter(export -> export.id().equals(id)).findFirst();
+            }
+
+            @Override
+            public List<Export> neueste(int anzahl) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public boolean fertig(UUID id, ch.urinet.archiv.ablage.domain.AbgelegteDatei zip, int anzahl) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public boolean fehler(UUID id, UUID fehlerId,
+                                  ch.urinet.archiv.export.domain.ExportFehlerart art) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+        };
+        ExportVerwaltung verwaltung = new ExportVerwaltung(repository, null, null, null, berechtigung, funktionen,
+                konfiguration, jahresfreigaben(Optional.of(aktiv)), Clock.systemUTC());
+
+        for (Export export : fremdeExporte) {
+            assertThatThrownBy(() -> verwaltung.abrufen(treuhaender,
+                    new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), export.id()))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code())
+                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+            assertThatThrownBy(() -> verwaltung.dateiAbrufen(treuhaender,
+                    new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), export.id()))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code())
+                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+        }
+    }
+
+    private static Export export(UUID id, int jahr, String benutzer, String rolle) {
+        return new Export(id, jahr, ExportStatus.FERTIG, Optional.of("exporte/" + id + ".zip"),
+                Optional.of("synthetische-version"), Optional.of("a".repeat(64)), Optional.of(1L),
+                Optional.of(1), benutzer, rolle, Instant.parse("2025-12-31T23:59:59Z"),
+                Optional.of(Instant.parse("2025-12-31T23:59:59Z")), Optional.empty(), Optional.empty());
     }
 
     private static JahresfreigabeRepository keineJahresfreigaben() {

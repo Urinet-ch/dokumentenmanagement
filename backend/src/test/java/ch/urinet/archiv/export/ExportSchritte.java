@@ -461,6 +461,33 @@ public class ExportSchritte {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/exporte");
     }
 
+    @Dann("die Exportliste enthält den aktuellen Export nicht")
+    public void exportNichtSichtbar() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.asString()).doesNotContain(exportId.toString());
+    }
+
+    @Dann("die Exportliste hat keinen Protokolleintrag erzeugt")
+    public void listeOhneProtokolleintrag() throws SQLException {
+        long stand = protokollStandGemerkt("urinet");
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(
+                "select count(*) from " + schema("urinet") + ".zugriff_protokoll where id > ?")) {
+            p.setLong(1, stand);
+            try (ResultSet z = p.executeQuery()) {
+                assertThat(z.next()).isTrue();
+                assertThat(z.getLong(1)).isZero();
+            }
+        }
+    }
+
+    @Angenommen("ein Export eines anderen Treuhänders für Jahr {int}")
+    public void exportAndererTreuhander(int jahr) throws SQLException {
+        exportId = UUID.randomUUID();
+        ausfuehren("insert into " + schema("urinet")
+                        + ".export (id, geschaeftsjahr, status, benutzer, rolle) values (?, ?, 'FEHLER', ?, 'TREUHAENDER')",
+                exportId, jahr, "synthetischer-anderer-treuhaender");
+    }
+
     @Dann("antwortet das Archiv auf die Anforderung mit 202 und Status «{word}»")
     public void angenommen(String status) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(202);

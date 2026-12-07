@@ -95,11 +95,12 @@ public class ExportVerwaltung {
     @Transactional
     public List<Export> liste(Benutzer benutzer) {
         pruefen(benutzer);
-        List<Export> exporte = repository.neueste(LISTE);
-        for (Export export : exporte) {
-            jahresfreigabePruefen(benutzer, export.geschaeftsjahr());
+        if (!privaterTreuhender(benutzer)) {
+            return repository.neueste(LISTE);
         }
-        return exporte;
+        return repository.neuesteEigene(LISTE, benutzer.id(), Rolle.TREUHAENDER.name()).stream()
+                .filter(export -> jahresfreigabeAktiv(benutzer, export.geschaeftsjahr()))
+                .toList();
     }
 
     /**
@@ -111,6 +112,7 @@ public class ExportVerwaltung {
     public Abruf abrufen(Benutzer benutzer, MandantCode mandant, UUID id) {
         pruefen(benutzer);
         Export export = repository.laden(id).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        eigenenExportPruefen(benutzer, export);
         jahresfreigabePruefen(benutzer, export.geschaeftsjahr());
         if (!export.herunterladbar(uhr.instant())) {
             return new Abruf(export, Optional.empty(), false);
@@ -130,6 +132,7 @@ public class ExportVerwaltung {
     public Export dateiAbrufen(Benutzer benutzer, MandantCode mandant, UUID id) {
         pruefen(benutzer);
         Export export = repository.laden(id).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        eigenenExportPruefen(benutzer, export);
         jahresfreigabePruefen(benutzer, export.geschaeftsjahr());
         if (!export.herunterladbar(uhr.instant())
                 || !ablage.exportVorhanden(mandant, export.schluessel().orElseThrow(),
@@ -154,11 +157,25 @@ public class ExportVerwaltung {
     }
 
     private void jahresfreigabePruefen(Benutzer benutzer, int jahr) {
-        if (benutzer.rolle() == Rolle.TREUHAENDER
-                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT
-                && jahresfreigaben.letzterStand(jahr, benutzer.id()).filter(Jahresfreigabe::aktiv).isEmpty()) {
+        if (privaterTreuhender(benutzer) && !jahresfreigabeAktiv(benutzer, jahr)) {
             berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
         }
+    }
+
+    private boolean jahresfreigabeAktiv(Benutzer benutzer, int jahr) {
+        return jahresfreigaben.letzterStand(jahr, benutzer.id()).filter(Jahresfreigabe::aktiv).isPresent();
+    }
+
+    private void eigenenExportPruefen(Benutzer benutzer, Export export) {
+        if (privaterTreuhender(benutzer)
+                && (!export.benutzer().equals(benutzer.id()) || !export.rolle().equals(Rolle.TREUHAENDER.name()))) {
+            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
+        }
+    }
+
+    private boolean privaterTreuhender(Benutzer benutzer) {
+        return benutzer.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT;
     }
 
     private boolean apiDownload(Benutzer benutzer) {
