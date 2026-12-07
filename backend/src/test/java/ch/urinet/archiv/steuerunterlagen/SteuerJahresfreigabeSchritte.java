@@ -40,7 +40,7 @@ public class SteuerJahresfreigabeSchritte {
     private boolean freigabeAngelegt;
     private long protokollStand;
 
-    @Before("@req-2.30 or @steuer-uebersicht or @steuer-mappe or @treuhaender-jahresfreigabe")
+    @Before("@req-2.30 or @req-2.32 or @steuer-uebersicht or @steuer-mappe or @treuhaender-jahresfreigabe")
     public void treuhaenderIdentitaetBereitstellen() {
         if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
             throw new IllegalStateException("Die Testidentität benötigt den Identitätsdienst-Stub");
