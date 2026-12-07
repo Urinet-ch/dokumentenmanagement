@@ -23,6 +23,7 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.RestAssured;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -55,6 +56,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.3 (Req 3.8, 4.1, 5.4, 5.5): {@code POST /api/v1/chat} als Server-Sent Events gegen
@@ -130,29 +132,38 @@ public class ChatSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        agent.freigeben();
-        if (offen != null) {
-            offen.cancel(true);
-        }
-        if (mitschnitt != null) {
-            mitschnitt.close();
-        }
-        if (benutzt) {
-            if (testVersuchBenutzer != null) {
-                ausfuehren("delete from m_urinet.chat_bewertung_versuch where benutzer = ?", testVersuchBenutzer);
-            }
-            for (String mandant : MANDANTEN) {
-                for (UUID lauf : steuerLaeufe) {
-                    ausfuehren("delete from " + schema(mandant) + ".chat_steuer_bewertung where lauf_id = ?", lauf);
-                    ausfuehren("delete from " + schema(mandant) + ".chat_frage_limit where lauf_id = ?", lauf);
-                }
-            }
-            for (String mandant : MANDANTEN) {
-                ausfuehren("delete from " + schema(mandant) + ".chat_gespraech");
-            }
-        }
-        agent.zuruecksetzen();
+    public void aufraeumen() {
+        assertAll("Chat zurücksetzen",
+                () -> agent.freigeben(),
+                () -> {
+                    if (offen != null) offen.cancel(true);
+                },
+                () -> {
+                    if (mitschnitt != null) mitschnitt.close();
+                },
+                () -> {
+                    if (benutzt && testVersuchBenutzer != null) {
+                        ausfuehren("delete from m_urinet.chat_bewertung_versuch where benutzer = ?", testVersuchBenutzer);
+                    }
+                },
+                () -> {
+                    if (benutzt) {
+                        assertAll("Steuerläufe entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                assertAll("Mandant zurücksetzen", steuerLaeufe.stream().<Executable>map(lauf -> () ->
+                                        assertAll("Lauf zurücksetzen",
+                                                () -> ausfuehren("delete from " + schema(mandant)
+                                                        + ".chat_steuer_bewertung where lauf_id = ?", lauf),
+                                                () -> ausfuehren("delete from " + schema(mandant)
+                                                        + ".chat_frage_limit where lauf_id = ?", lauf))))));
+                    }
+                },
+                () -> {
+                    if (benutzt) {
+                        assertAll("Gespräche entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                ausfuehren("delete from " + schema(mandant) + ".chat_gespraech")));
+                    }
+                },
+                () -> agent.zuruecksetzen());
     }
 
     // ---- Testagent

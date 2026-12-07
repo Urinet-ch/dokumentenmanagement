@@ -15,6 +15,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.Date;
@@ -39,6 +40,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Szenarien für den Ingest-Start und seine Teilaufträge. Nur synthetische Inhalte (Spec 01, Req 16.15). */
 public class WissenIngestSchritte {
@@ -73,46 +75,46 @@ public class WissenIngestSchritte {
     private IngestAuftragszahl auftraegeVorWiederholung;
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (Ort ort : dokumente.values()) {
-            ausfuehren("delete from public.auftrag where typ = 'WISSEN_INGEST' and nutzlast ->> 'entwurfId' in "
-                    + "(select id::text from " + schema(ort.mandant())
-                    + ".wissens_entwurf where dokument_id = ?)", ort.id());
-        }
-        for (Map.Entry<String, UUID> entwurf : entwuerfe.entrySet()) {
-            Ort ort = ort(entwurf.getKey());
-            ausfuehren("delete from " + schema(ort.mandant())
-                    + ".ki_verbrauch where ingest_entwurf_id = ?", entwurf.getValue());
-            ausfuehren("delete from " + schema(ort.mandant())
-                    + ".wissens_aenderung where entwurf_id = ?", entwurf.getValue());
-            ausfuehren("delete from " + schema(ort.mandant())
-                    + ".wissens_entwurf where id = ?", entwurf.getValue());
-        }
-        for (Map.Entry<String, List<UUID>> seiten : wissensseiten.entrySet()) {
-            for (UUID seiteId : seiten.getValue()) {
-                ausfuehren("delete from " + schema(seiten.getKey()) + ".wissensseite where id = ?", seiteId);
-            }
-        }
-        if (kiVerbrauchId != null) {
-            ausfuehren("delete from " + schema("urinet") + ".ki_verbrauch where id = ?", kiVerbrauchId);
-        }
-        for (Long id : verbrauch) {
-            ausfuehren("delete from " + schema("urinet") + ".ki_verbrauch where id = ?", id);
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        for (Map.Entry<String, Einstellung> e : einstellungen.entrySet()) {
-            if (e.getValue().vorhanden()) {
-                ausfuehren("update " + schema(e.getKey())
-                        + ".wissens_einstellung set budget_tokens = ?, monatsbudget_tokens = ? where id = 1",
-                        e.getValue().budget(), e.getValue().monatsbudget());
-            } else {
-                ausfuehren("delete from " + schema(e.getKey()) + ".wissens_einstellung where id = 1");
-            }
-        }
+        assertAll("Wissens-Ingest zurücksetzen",
+                () -> assertAll("Aufträge entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
+                        ausfuehren("delete from public.auftrag where typ = 'WISSEN_INGEST' and nutzlast ->> 'entwurfId' in "
+                                + "(select id::text from " + schema(ort.mandant())
+                                + ".wissens_entwurf where dokument_id = ?)", ort.id()))),
+                () -> assertAll("Entwürfe entfernen", entwuerfe.entrySet().stream().<Executable>map(entwurf -> () -> {
+                    Ort ort = ort(entwurf.getKey());
+                    assertAll("Entwurf zurücksetzen",
+                            () -> ausfuehren("delete from " + schema(ort.mandant())
+                                    + ".ki_verbrauch where ingest_entwurf_id = ?", entwurf.getValue()),
+                            () -> ausfuehren("delete from " + schema(ort.mandant())
+                                    + ".wissens_aenderung where entwurf_id = ?", entwurf.getValue()),
+                            () -> ausfuehren("delete from " + schema(ort.mandant())
+                                    + ".wissens_entwurf where id = ?", entwurf.getValue()));
+                })),
+                () -> assertAll("Seiten entfernen", wissensseiten.entrySet().stream().<Executable>map(seiten -> () ->
+                        assertAll("Mandant zurücksetzen", seiten.getValue().stream().<Executable>map(seiteId -> () ->
+                                ausfuehren("delete from " + schema(seiten.getKey())
+                                        + ".wissensseite where id = ?", seiteId))))),
+                () -> {
+                    if (kiVerbrauchId != null) {
+                        ausfuehren("delete from " + schema("urinet") + ".ki_verbrauch where id = ?", kiVerbrauchId);
+                    }
+                },
+                () -> assertAll("Verbrauch entfernen", verbrauch.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from " + schema("urinet") + ".ki_verbrauch where id = ?", id))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Einstellungen zurücksetzen", einstellungen.entrySet().stream().<Executable>map(e -> () -> {
+                    if (e.getValue().vorhanden()) {
+                        ausfuehren("update " + schema(e.getKey())
+                                        + ".wissens_einstellung set budget_tokens = ?, monatsbudget_tokens = ? where id = 1",
+                                e.getValue().budget(), e.getValue().monatsbudget());
+                    } else {
+                        ausfuehren("delete from " + schema(e.getKey()) + ".wissens_einstellung where id = 1");
+                    }
+                })));
         dokumente.clear();
         entwuerfe.clear();
         wissensseiten.clear();
