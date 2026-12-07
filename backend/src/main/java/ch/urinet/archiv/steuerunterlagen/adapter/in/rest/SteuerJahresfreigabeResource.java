@@ -52,6 +52,7 @@ public class SteuerJahresfreigabeResource {
     @APIResponse(responseCode = "204", description = "Jahresfreigabe erteilt")
     @APIResponse(responseCode = "400", description = "Jahr oder Treuhänder-Kennung ungültig")
     @APIResponse(responseCode = "403", description = "Nur der Inhaber darf Jahresfreigaben erteilen")
+    @APIResponse(responseCode = "404", description = "Treuhänder-Kennung gehört nicht zum Mandanten")
     public Response freigeben(FreigabeDto eingabe) {
         MandantCode mandantCode = mandant.pruefen();
         if (eingabe == null) {
@@ -69,6 +70,7 @@ public class SteuerJahresfreigabeResource {
     @APIResponse(responseCode = "204", description = "Jahresfreigabe widerrufen")
     @APIResponse(responseCode = "400", description = "Jahr oder Treuhänder-Kennung ungültig")
     @APIResponse(responseCode = "403", description = "Nur der Inhaber darf Jahresfreigaben widerrufen")
+    @APIResponse(responseCode = "404", description = "Treuhänder-Kennung gehört nicht zum Mandanten")
     public Response widerrufen(@PathParam("jahr") int jahr, @PathParam("treuhaenderId") String treuhaenderId) {
         verwaltung.widerrufen(akteur(), mandant.pruefen(), jahr, treuhaenderId);
         return Response.noContent().build();

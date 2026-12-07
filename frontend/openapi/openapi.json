@@ -12729,6 +12729,9 @@
           "403" : {
             "description" : "Nur der Inhaber darf Jahresfreigaben erteilen"
           },
+          "404" : {
+            "description" : "Treuhänder-Kennung gehört nicht zum Mandanten"
+          },
           "401" : {
             "description" : "Not Authorized"
           }
@@ -12767,6 +12770,9 @@
           },
           "403" : {
             "description" : "Nur der Inhaber darf Jahresfreigaben widerrufen"
+          },
+          "404" : {
+            "description" : "Treuhänder-Kennung gehört nicht zum Mandanten"
           },
           "401" : {
             "description" : "Not Authorized"
