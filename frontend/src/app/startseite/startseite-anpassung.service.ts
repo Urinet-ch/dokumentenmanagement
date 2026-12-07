@@ -187,7 +187,7 @@ export class StartseiteAnpassungService {
             this.geladenIntern.set(true);
             resolve(!!antwort.body && !!etag);
           },
-          error: (fehler: unknown) => {
+          error: () => {
             if (folge !== this.folge) {
               resolve(false);
               return;
@@ -202,9 +202,7 @@ export class StartseiteAnpassungService {
             this.standIntern.set(null);
             this.etagIntern.set(null);
             this.verfuegbarIntern.set(false);
-            this.ladefehlerIntern.set(
-              !(fehler instanceof HttpErrorResponse && fehler.status === 404),
-            );
+            this.ladefehlerIntern.set(true);
             this.geladenIntern.set(true);
             resolve(false);
           },

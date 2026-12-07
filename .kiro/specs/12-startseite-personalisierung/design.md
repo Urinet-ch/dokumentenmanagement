@@ -242,7 +242,7 @@ Fehlercode und Anfrage-ID; Element-Listen erscheinen dort nicht.
 ## Fehlerbehandlung
 | Fall | Verhalten | Requirement |
 | --- | --- | --- |
-| `GET` scheitert (Netz, 5xx) | Standardlayout, Hinweis, Bearbeiten gesperrt | 6.5 |
+| `GET` scheitert (Netz, 404, 5xx) | Standardlayout, Hinweis, Bearbeiten gesperrt; auch ein fehlender Endpunkt ist ein Ladefehler | 6.5 |
 | `GET` dauert länger als 1,5 s | Standardlayout ohne Umspringen danach; trifft die Anpassung später ein, gilt sie erst beim nächsten Öffnen der Startseite | 6.5 |
 | `PUT` 412 | Stand neu laden, Meldung «Ihre Startseite wurde inzwischen auf einem anderen Gerät geändert», Modus offen | 4.5 |
 | `PUT` 403 (Recht inzwischen entzogen) | Stand und Rechte neu laden, Meldung, Modus offen | 5.2 |
