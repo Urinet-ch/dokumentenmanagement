@@ -65,7 +65,8 @@ nachvollziehbar ist.
 #### Acceptance Criteria
 1. Das Repository SOLL unter `docs/sicherheit/bedrohungsmodell.md` ein Bedrohungsmodell enthalten mit Schutzgütern,
    Angreifern, Datenflüssen, Vertrauensgrenzen, einer STRIDE-Betrachtung je Vertrauensgrenze und den daraus abgeleiteten
-   Missbrauchsfällen; Ausgangspunkt sind die Tabellen in `design.md`, «Bedrohungsmodell». Nachweis: Dokument.
+   Missbrauchsfällen; Ausgangspunkt sind die Tabellen in `design.md`, «Bedrohungsmodell». Nachweis: Dokument
+   (`docs/sicherheit/bedrohungsmodell.md`, Abschnitte 2 bis 7).
 2. Das Review SOLL das Archiv an OWASP ASVS 5.0 Level 2 messen und für die Prüfbereiche B1 (Mandantentrennung) und B8
    (Unveränderbarkeit und Nachweis) zusätzlich an den Level-3-Anforderungen der betreffenden Kapitel; dazu an OWASP API
    Security Top 10 (2023) für `/public/v<n>`, an OWASP Top 10 für LLM-Anwendungen (2025) für B7 und am CIS Docker
@@ -75,11 +76,12 @@ nachvollziehbar ist.
    Dienst `sftp`, WordPress-Plugin, Werkzeuge unter `tools/`, Keycloak-Realm, Compose-Dateien und Dockerfiles unter
    `deploy/`, Liquibase-Rechte und Trigger, GitHub-Actions-Workflows und Skripte, Dependabot, die Arbeitsweise der
    Agenten mit ihren Merge-Rechten, Sicherung, Restore-Probe und Notfallunterlagen, soweit im Repo beschrieben, sowie
-   den Betrieb auf der VPS über die Prüfliste Betrieb (Requirement 6). Nachweis: Dokument (Abdeckungsnotizen im
-   Bericht).
+   den Betrieb auf der VPS über die Prüfliste Betrieb (Requirement 6). Nachweis: Dokument (Umfang:
+   `docs/sicherheit/bedrohungsmodell.md`, Abschnitt 1; Abdeckungsnotizen im Bericht).
 4. SOBALD nach der Abnahme (8.2) eine Spec oder Aufgabe eine Vertrauensgrenze ändert (neuer Eingangskanal, neuer
    öffentlicher Pfad, neuer Dienst, neues Recht, neuer Empfänger von Daten), SOLL ihr PR das Bedrohungsmodell nachführen
-   oder begründen, warum das nicht nötig ist. Nachweis: Dokument.
+   oder begründen, warum das nicht nötig ist. Nachweis: Dokument (`docs/sicherheit/bedrohungsmodell.md`, Abschnitt 8;
+   `tech.md`, «Definition of Done pro Aufgabe»).
 
 ### Requirement 2: Inventar der Endpunkte
 **User Story:** Als Reviewer möchte ich für jeden Endpunkt sehen, welches Recht ihn schützt und welcher Test das belegt,

@@ -23,11 +23,13 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
 - [x] 42.1 Entscheide E1 bis E7 festhalten [Fabian]
   - Erledigt 07.12.2026: alle nach Empfehlung (design.md «Entscheide»).
 
-- [ ] 42.2 Bedrohungsmodell [Review]
+- [x] 42.2 Bedrohungsmodell [Review]
   - `docs/sicherheit/bedrohungsmodell.md` aus design.md «Bedrohungsmodell»: Datenflüsse, je Vertrauensgrenze STRIDE,
     Missbrauchsfälle mit Verweis auf den Prüfbereich; `structure.md` um den Ordner `docs/sicherheit/` ergänzen.
   - Die Regel zur Nachführung (1.4) in `tech.md`, «Definition of Done pro Aufgabe», als Vorschlag im PR ausweisen
     (Änderung an einer Steering-Datei, Fabian merged).
+  - Erledigt 07.12.2026: `docs/sicherheit/bedrohungsmodell.md` (15 Vertrauensgrenzen, 44 Missbrauchsfälle); Regel
+    zur Nachführung in `tech.md` als Vorschlag im PR.
   - _Anforderungen: 1.1, 1.3, 1.4_
   - _Abhängig von: 42.1_
 

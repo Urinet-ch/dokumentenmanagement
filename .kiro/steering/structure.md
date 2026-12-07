@@ -69,6 +69,7 @@ dokumentenmanagement/
     ├── umsetzungsplan.md
     ├── verfahrensbeschreibung.md   «Erfassen und Archivieren» (GeBüV)
     ├── wiederherstellung.md        Anleitung zur Wiederherstellung (Req 16.3)
+    ├── sicherheit/          Security Review (Spec 13): Bedrohungsmodell, Endpunkt-Inventar (erzeugt), Prüfliste Betrieb, Bericht
     ├── spikes/              Spike-Berichte aus Welle 0
     ├── vertrag/             Verweise auf AVV (Infomaniak, KI)
     └── adr/                 Architekturentscheide (ADR-001 …)
