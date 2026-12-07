@@ -7,7 +7,8 @@
 # Artefakt bleibt nur die SBOM ohne Befunde. Einzelheiten nur lokal, Befunde nur im privaten Befundordner.
 # Werkzeuge: feste Version mit Prüfsumme bzw. Digest in tools/sicherheit/werkzeuge.env; ohne Upload von Code oder
 # Befunden (OSV-Scanner mit Offline-Datenbank, Semgrep ohne Netz und ohne Metriken). Rot nur bei Abhängigkeiten der
-# Stufe «hoch» oder «kritisch», einem Treffer einer eigenen ERROR-Regel, SpotBugs-Rang 1–4 oder ungültigen Ausnahmen.
+# Stufe «hoch» oder «kritisch», bei Images nur bei «hoch» oder «kritisch» mit Korrektur (Req 4.5, geändert 07.12.2026),
+# einem Treffer einer eigenen ERROR-Regel, SpotBugs-Rang 1–4 oder ungültigen Ausnahmen.
 name: Sicherheit
 
 on:
