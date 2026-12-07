@@ -61,6 +61,60 @@ class AbhaengigkeitenTest(unittest.TestCase):
         self.assertEqual(zahlen["kritisch"], 1)
 
 
+def image(*luecken, oekosystem="Debian:13"):
+    """Synthetisches Image-Ergebnis; je Lücke (CVSS, {Ökosystem der Korrektur: korrigierte Version oder None})."""
+    gruppen, liste = [], []
+    for i, (cvss, korrekturen) in enumerate(luecken):
+        kennung = f"DEBIAN-CVE-test-{i}"
+        gruppen.append({"ids": [kennung], "max_severity": cvss})
+        liste.append({"id": kennung, "affected": [
+            {"package": {"ecosystem": oe, "name": "beispiel"},
+             "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}] + ([{"fixed": v}] if v else [])}]}
+            for oe, v in korrekturen.items()]})
+    return {"results": [{"source": {"path": "/x/image.tar"}, "packages": [
+        {"package": {"name": "beispiel", "version": "1.0-1", "ecosystem": oekosystem},
+         "groups": gruppen, "vulnerabilities": liste}]}]}
+
+
+class ImagesTest(unittest.TestCase):
+    def setUp(self):
+        self.t = Temp()
+
+    def test_hoch_ohne_korrektur_bleibt_gruen(self):
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("9.8", {"Debian:13": None})))])
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["kritisch"], 1)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
+
+    def test_hoch_mit_korrektur_ist_rot(self):
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("7.5", {"Debian:13": "1.0-2"})))])
+        self.assertTrue(rot)
+        self.assertEqual(zahlen["hoch/kritisch mit Korrektur"], 1)
+
+    def test_korrektur_einer_anderen_debian_version_zaehlt_nicht(self):
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
+            ("8.1", {"Debian:12": "0.9-1+deb12u1", "Debian:13": None, "Debian:14": "1.1-1"})))])
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
+
+    def test_ohne_eintrag_im_eigenen_oekosystem_gilt_als_korrigierbar(self):
+        _, rot, _ = auswerten.images([self.t.datei("i.json", image(("7.0", {"Debian:14": None})))])
+        self.assertTrue(rot)
+
+    def test_mittel_mit_korrektur_bleibt_gruen(self):
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(("5.0", {"Debian:13": "1.0-2"})))])
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["mittel"], 1)
+
+    def test_ausgabe_nennt_keine_einzelheiten(self):
+        ausgabe = io.StringIO()
+        with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": ""}), contextlib.redirect_stdout(ausgabe):
+            code = auswerten.main(["images", self.t.datei("i.json", image(("7.5", {"Debian:13": "1.0-2"})))])
+        self.assertEqual(code, 1)
+        for geheim in ("beispiel", "DEBIAN-CVE-test", "1.0-2", "Debian:13"):
+            self.assertNotIn(geheim, ausgabe.getvalue())
+
+
 class SemgrepTest(unittest.TestCase):
     def setUp(self):
         self.t = Temp()

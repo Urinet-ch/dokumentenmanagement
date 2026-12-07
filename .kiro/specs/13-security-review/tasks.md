@@ -61,7 +61,8 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
     Eintrag in `ci-fehler.yml` als Patch `docs/betrieb/sicherheit-workflow.diff` (geschützter Pfad, Fabian wendet an);
     Ausgabe nur als Zählungen, weil das Repo öffentlich ist (Entscheid Fabian 07.12.2026). Haken nach dem ersten Lauf.
   - Erster Lauf 07.12.2026 im PR #1009 durch (Lauf 47879332042): Abhängigkeiten, Regeln und statische Analyse grün,
-    Images rot (Betriebssystem-Pakete); Auswertung in 42.6.
+    Images rot (Betriebssystem-Pakete); Auswertung in 42.6. Danach Images nur noch rot bei «hoch» oder «kritisch» mit
+    Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert 07.12.2026, Entscheid Fabian).
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 

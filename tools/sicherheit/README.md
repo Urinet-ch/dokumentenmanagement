@@ -47,6 +47,11 @@ mvn -B -ntp -q -f backend/pom.xml -Psicherheit compile com.github.spotbugs:spotb
 python3 tools/sicherheit/auswerten.py spotbugs backend/target/spotbugsXml.xml --details
 ```
 
+Images wie im Workflow bauen, mit `docker save` als Archiv ablegen, mit `osv-scanner scan image --archive
+--offline-vulnerabilities --download-offline-databases --config tools/sicherheit/osv-scanner.toml --format json` prüfen
+und mit `auswerten.py images … --details` auswerten. Die Details nennen je Lücke, ob es in derselben Version des
+Betriebssystems eine Korrektur gibt; nur diese machen den Lauf rot (Req 4.5, geändert 07.12.2026).
+
 Semgrep wie im Workflow, mit dem Image aus `SEMGREP_IMAGE`, dem Regelwerk auf `SEMGREP_REGELN_COMMIT`, `--network none`
 und `--metrics=off`, Ausgabe nach `$AUS`, dann `auswerten.py semgrep … --details`.
 

@@ -173,8 +173,10 @@ jobs:
               exit "$code"
             fi
           done
+      # Rot nur bei «hoch» oder «kritisch» mit Korrektur in derselben Version des Betriebssystems (Req 4.5, geändert
+      # 07.12.2026, Entscheid Fabian); Lücken ohne Korrektur werden gezählt und im Befundprozess bewertet.
       - name: Auswerten (nur Zählungen)
-        run: python3 tools/sicherheit/auswerten.py abhaengigkeiten "$RUNNER_TEMP"/ergebnis/image-*.json
+        run: python3 tools/sicherheit/auswerten.py images "$RUNNER_TEMP"/ergebnis/image-*.json
 
   statische-analyse:
     name: Statische Analyse (SpotBugs mit FindSecBugs, Semgrep)

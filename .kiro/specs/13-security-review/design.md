@@ -133,6 +133,12 @@ mit Pfadfilter auf Abhängigkeitsdateien (`**/pom.xml`, `**/package-lock.json`, 
 Dockerfiles. `permissions: contents: read`. Werkzeuge in fester Version mit Prüfsumme bzw. Digest; Schwachstellen-Daten
 dürfen geladen werden, Code und Befunde verlassen den Runner nicht. Der Lauf ist kein Teil von `ci.yml` und zählt nicht
 zum Deploy-Nachweis; rot wird er nur bei Stufe «hoch» oder «kritisch». `ci-fehler.yml` nimmt ihn unter «workflows» auf.
+Bei den Images zählt dafür nur eine Lücke, für die es in derselben Version des Ökosystems eine Korrektur gibt
+(`fixed` in einem Eintrag `affected` mit gleichem Paket und gleichem Ökosystem, z. B. «Debian:13»; die Debian-Daten nennen
+auch Korrekturen anderer Debian-Versionen, die nicht zählen). Fehlt ein solcher Eintrag, gilt die Lücke als korrigierbar.
+Lücken ohne Korrektur werden je Stufe gezählt (Req 4.5, geändert 07.12.2026, Entscheid Fabian). Erkenntnis aus dem
+ersten Lauf: Ohne diese Regel war der Lauf allein wegen Paketen des Betriebssystems ohne Korrektur rot; mit ihr zeigt
+er, wo ein neueres Basis-Image oder ein Paket-Update hilft.
 Ausnahmen (begründete Fehlalarme, nicht betroffene Pfade) stehen mit Datum und Grund in einer Datei im Repo, nie als
 stiller Filter.
 

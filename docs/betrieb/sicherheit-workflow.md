@@ -15,6 +15,8 @@ gegen den Stand des PR und mit actionlint 1.7.12 geprüft.
 
 ## Erster Lauf
 
-Ein roter erster Lauf ist möglich und kein Fehler des Workflows: Die Images enthalten Pakete des Betriebssystems, für die
-es noch keine Korrektur gibt. Über jede Meldung entscheidet 42.6, als Befund oder als datierte Ausnahme in
-`tools/sicherheit/osv-scanner.toml`. Die Logs zeigen nur Zählungen je Stufe.
+Der erste Lauf (07.12.2026) war rot, weil die Images Pakete des Betriebssystems mit Lücken der Stufe «hoch» oder
+«kritisch» enthalten. Seither werden die Images nur rot bei Lücken, für die es in derselben Version des Betriebssystems
+eine Korrektur gibt; die übrigen werden gezählt (Req 4.5, geändert 07.12.2026, Entscheid Fabian). Über jede Meldung
+entscheidet 42.6, als Befund oder als datierte Ausnahme in `tools/sicherheit/osv-scanner.toml`. Die Logs zeigen nur
+Zählungen je Stufe.
