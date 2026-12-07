@@ -8,8 +8,10 @@ import java.io.UncheckedIOException;
 import java.net.IDN;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,6 +28,7 @@ public final class OeffentlicheAntwortFilter {
     public static final String STANDARDANTWORT = "Darauf kann ich nicht antworten. Bitte stellen Sie eine Frage "
             + "zu den Publikationen.";
     private static final int MAX_ANTWORT_LAENGE = 8000;
+    private static final int MAX_DEKODIERUNGEN = 4;
 
     static final String WERKZEUGBESCHREIBUNG = "(?:werkzeug[\\s_-]*+beschreibung|tool[\\s_-]*+description)\\w*+"
             + "(?=[\"']?\\s*+(?:[:=]|lautet\\b))";
@@ -295,11 +298,76 @@ public final class OeffentlicheAntwortFilter {
         try {
             URI uri = new URI(link);
             URI eigene = origin.orElseThrow();
-            return "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null && uri.getHost() != null
-                    && uri.getHost().equalsIgnoreCase(eigene.getHost()) && port(uri) == port(eigene);
+            return gleicherOrigin(uri, eigene) && sichereZiele(uri.getRawQuery(), eigene)
+                    && sichereZiele(uri.getRawFragment(), eigene);
         } catch (URISyntaxException e) {
             return false;
         }
+    }
+
+    private static boolean gleicherOrigin(URI uri, URI eigene) {
+        return "https".equalsIgnoreCase(uri.getScheme()) && uri.getUserInfo() == null && uri.getHost() != null
+                && uri.getHost().equalsIgnoreCase(eigene.getHost()) && port(uri) == port(eigene);
+    }
+
+    private static boolean sichereZiele(String wert, URI eigene) {
+        if (wert == null) {
+            return true;
+        }
+        for (int runde = 0; runde <= MAX_DEKODIERUNGEN; runde++) {
+            wert = adressenNormalisieren(wert);
+            if (zuVieleAdresspunkte(wert) || fremdesZiel(wert, eigene)) {
+                return false;
+            }
+            if (wert.indexOf('%') < 0) {
+                return true;
+            }
+            if (runde == MAX_DEKODIERUNGEN) {
+                return false;
+            }
+            try {
+                wert = URLDecoder.decode(wert, StandardCharsets.UTF_8);
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static boolean fremdesZiel(String wert, URI eigene) {
+        ArrayDeque<String> teile = new ArrayDeque<>(List.of(wert.split("[&=;?@#]", -1)));
+        int gepruefteZeichen = 0;
+        while (!teile.isEmpty()) {
+            String teil = teile.removeFirst();
+            gepruefteZeichen += teil.length();
+            if (gepruefteZeichen > MAX_ANTWORT_LAENGE * 4) {
+                return true;
+            }
+            Matcher treffer = LINK.matcher(teil);
+            while (treffer.find()) {
+                String link = teil.substring(treffer.start(), linkEnde(treffer, teil));
+                boolean nackteDomain = link.indexOf('/') < 0 && link.indexOf(':') < 0
+                        && DOMAIN_MUSTER.matcher(link).matches();
+                if (nackteDomain && !link.regionMatches(true, 0, "www.", 0, 4) && !echteTld(link)) {
+                    continue;
+                }
+                try {
+                    String adresse = link.startsWith("//") ? "https:" + link
+                            : DOMAIN_MUSTER.matcher(link).matches() || Character.isDigit(link.charAt(0))
+                                    ? "https://" + link : link;
+                    URI ziel = new URI(adresse);
+                    if (!gleicherOrigin(ziel, eigene)) {
+                        return true;
+                    }
+                    if (ziel.getRawPath() != null && !ziel.getRawPath().isEmpty()) {
+                        teile.addLast(ziel.getRawPath());
+                    }
+                } catch (URISyntaxException e) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static int port(URI uri) {
