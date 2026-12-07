@@ -88,6 +88,21 @@ public class DokumentJahresfreigabeEndpunktSchritte {
 
     @Angenommen("eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet")
     public void vorbereiten() throws Exception {
+        for (int jahr : List.of(JAHR_1, JAHR_2)) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement abfrage = verbindung.prepareStatement(
+                         "select widerrufen_am is null from " + SCHEMA
+                                 + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ? "
+                                 + "order by id desc limit 1")) {
+                abfrage.setInt(1, jahr);
+                abfrage.setString(2, TREUHAENDER);
+                try (ResultSet ergebnis = abfrage.executeQuery()) {
+                    if (ergebnis.next() && ergebnis.getBoolean(1)) {
+                        widerrufen(jahr);
+                    }
+                }
+            }
+        }
         dokument2025 = UUID.randomUUID();
         dokument2026 = UUID.randomUUID();
         wissensseite = UUID.randomUUID();
