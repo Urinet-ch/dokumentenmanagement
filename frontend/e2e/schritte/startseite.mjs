@@ -1,14 +1,15 @@
-import { Given, Then, When } from '@cucumber/cucumber';
+import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import axe from 'axe-core';
 import { archivAttrappe, STARTSEITE_ELEMENTE as ELEMENTE } from '../hilfen/archiv-attrappe.mjs';
-import { keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
+import { basisUrl, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 
 Given('die persönliche Startseiten-API ist bereit', async function () {
   await keycloakAttrappe(this);
   await archivAttrappe(this);
   this.startseiteApi = {
     version: 0,
+    mutationen: 0,
     dto: {
       angepasst: false,
       geaendertAm: null,
@@ -16,9 +17,14 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
       katalog: ELEMENTE.map((id) => ({ id, eingefuehrt: 'Bestand' })),
     },
   };
-  await this.seite.route('**/api/v1/ich/startseite', async (route) => {
+  await startseiteApiAnbinden(this);
+});
+
+async function startseiteApiAnbinden(welt) {
+  const { seite, startseiteApi, keycloak } = welt;
+  await seite.route('**/api/v1/ich/startseite', async (route) => {
     const request = route.request();
-    const etag = `"${this.startseiteApi.version}"`;
+    const etag = `"${startseiteApi.version}"`;
     const antwort = (status, body, aktuellesEtag = etag) =>
       route.fulfill({
         status,
@@ -29,8 +35,18 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
       });
 
     if (request.method() === 'GET') {
-      if (this.startseiteApi.getFehler) return antwort(500, { fehlercode: 'INTERNER_FEHLER' });
-      return antwort(200, this.startseiteApi.dto);
+      if (startseiteApi.getFehler) {
+        return antwort(startseiteApi.getFehler, { fehlercode: 'INTERNER_FEHLER' });
+      }
+      if (startseiteApi.getWarten) {
+        await new Promise((resolve) => {
+          startseiteApi.getFreigeben = resolve;
+        });
+      }
+      return antwort(200, startseiteApi.dto);
+    }
+    if (request.method() === 'PUT' || request.method() === 'DELETE') {
+      startseiteApi.mutationen++;
     }
     if (!request.headers()['if-match']) {
       return antwort(428, { fehlercode: 'VERSION_FEHLT' });
@@ -40,18 +56,18 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
     }
 
     if (request.method() === 'PUT') {
-      if (this.startseiteApi.konflikt) {
-        this.startseiteApi.konflikt = false;
-        this.startseiteApi.version++;
-        this.startseiteApi.dto = {
-          ...this.startseiteApi.dto,
+      if (startseiteApi.konflikt) {
+        startseiteApi.konflikt = false;
+        startseiteApi.version++;
+        startseiteApi.dto = {
+          ...startseiteApi.dto,
           angepasst: true,
           elemente: [{ id: 'chat', zustand: 'FAVORIT', position: 1 }],
         };
         return antwort(412, { fehlercode: 'VERSION_KONFLIKT' });
       }
-      if (this.startseiteApi.putFehler) {
-        this.startseiteApi.putFehler = false;
+      if (startseiteApi.putFehler) {
+        startseiteApi.putFehler = false;
         return antwort(500, { fehlercode: 'INTERNER_FEHLER' });
       }
       let body;
@@ -82,39 +98,159 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
         return antwort(400, { fehlercode: 'ANFRAGE_UNGUELTIG' });
       }
       if (
-        this.startseiteApi.rechtEntziehen &&
+        startseiteApi.rechtEntziehen &&
         elemente.some((element) => element.id === 'verwaltung-benutzer')
       ) {
-        this.startseiteApi.rechtEntziehen = false;
-        this.keycloak.benutzer.rollen = ['mitarbeiter', 'offline_access'];
+        startseiteApi.rechtEntziehen = false;
+        keycloak.benutzer.rollen = ['mitarbeiter', 'offline_access'];
         return antwort(403, { fehlercode: 'NICHT_ERLAUBT' });
       }
-      this.startseiteApi.version++;
-      this.startseiteApi.dto = {
-        ...this.startseiteApi.dto,
+      startseiteApi.version++;
+      startseiteApi.dto = {
+        ...startseiteApi.dto,
         angepasst: true,
         geaendertAm: '2026-12-01T12:00:00Z',
         elemente,
       };
-      return antwort(200, this.startseiteApi.dto, `"${this.startseiteApi.version}"`);
+      return antwort(200, startseiteApi.dto, `"${startseiteApi.version}"`);
     }
 
     if (request.method() === 'DELETE') {
-      this.startseiteApi.version = 0;
-      this.startseiteApi.dto = {
-        ...this.startseiteApi.dto,
+      if (startseiteApi.deleteFehler) {
+        startseiteApi.deleteFehler = false;
+        return antwort(500, { fehlercode: 'INTERNER_FEHLER' });
+      }
+      startseiteApi.version = 0;
+      startseiteApi.dto = {
+        ...startseiteApi.dto,
         angepasst: false,
         geaendertAm: null,
         elemente: [],
       };
-      return antwort(204, undefined, `"${this.startseiteApi.version}"`);
+      return antwort(204, undefined, `"${startseiteApi.version}"`);
     }
     return antwort(405, { fehlercode: 'ANFRAGE_UNGUELTIG' });
   });
+}
+
+After(async function () {
+  this.startseiteApi?.getFreigeben?.();
+  await this.zweitgeraet?.kontext.close();
 });
 
+Given('die Startseiten-API verzögert eine gespeicherte Anpassung', function () {
+  this.startseiteApi.getWarten = true;
+  this.startseiteApi.version = 1;
+  this.startseiteApi.dto = {
+    ...this.startseiteApi.dto,
+    angepasst: true,
+    geaendertAm: '2026-12-01T12:00:00Z',
+    elemente: [{ id: 'kontakte', zustand: 'FAVORIT', position: 1 }],
+  };
+});
+
+Then('zeigt die Startseite beim Laden nur den Platzhalter', async function () {
+  await this.seite.getByText('Startseite wird geladen …', { exact: true }).waitFor();
+  assert.equal(await this.seite.locator('app-start a.karte').count(), 0);
+});
+
+Then('erscheint nach der Zeitgrenze das Standardlayout ohne späteren Sprung', async function () {
+  await this.seite.getByText(/Das Laden dauert länger als erwartet/).waitFor();
+  const favoriten = this.seite.locator('#startseite-favoriten').locator('..');
+  assert.deepEqual(await favoriten.locator('li b').allInnerTexts(), [
+    'Eingangskorb',
+    'Erfassen',
+    'Suche',
+  ]);
+  const antwort = this.seite.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/ich/startseite' &&
+      response.request().method() === 'GET',
+  );
+  this.startseiteApi.getWarten = false;
+  this.startseiteApi.getFreigeben();
+  assert.equal((await antwort).status(), 200);
+  assert.deepEqual(await favoriten.locator('li b').allInnerTexts(), [
+    'Eingangskorb',
+    'Erfassen',
+    'Suche',
+  ]);
+  await this.seite
+    .getByRole('button', { name: 'Startseite anpassen', exact: true })
+    .first()
+    .click();
+  await favoriten
+    .locator('li b')
+    .filter({ hasText: /^Kontakte$/ })
+    .waitFor();
+});
+
+Given('derselbe Benutzer ist auch in einem zweiten Browser-Kontext angemeldet', async function () {
+  const kontext = await this.browser.newContext({ locale: 'de-CH', serviceWorkers: 'block' });
+  const seite = await kontext.newPage();
+  const geraet = { kontext, seite, startseiteApi: this.startseiteApi };
+  this.zweitgeraet = geraet;
+  const keycloak = await keycloakAttrappe(geraet);
+  keycloak.benutzer = this.keycloak.benutzer;
+  await archivAttrappe(geraet);
+  await startseiteApiAnbinden(geraet);
+  await seite.goto(basisUrl);
+  await seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+  await seite.getByRole('button', { name: 'Startseite anpassen', exact: true }).first().click();
+  await seite.getByRole('button', { name: 'Chat als Favorit', exact: true }).click();
+});
+
+When('der zweite Browser versucht seinen veralteten Entwurf zu speichern', async function () {
+  const seite = this.zweitgeraet.seite;
+  const antwort = seite.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === '/api/v1/ich/startseite' &&
+      response.request().method() === 'PUT',
+  );
+  await seite.getByRole('button', { name: 'Speichern', exact: true }).first().click();
+  assert.equal((await antwort).status(), 412);
+});
+
+Then('meldet der zweite Browser den Konflikt und zeigt den neuen Stand', async function () {
+  const seite = this.zweitgeraet.seite;
+  await seite
+    .getByRole('alert')
+    .getByText(/auf einem anderen Gerät geändert/)
+    .waitFor();
+  assert.equal(
+    await seite.getByRole('button', { name: 'Kontakte als Favorit' }).getAttribute('aria-pressed'),
+    'true',
+  );
+  assert.equal(
+    await seite.getByRole('button', { name: 'Chat als Favorit' }).getAttribute('aria-pressed'),
+    'false',
+  );
+});
+
+When(
+  'der zweite Browser neu geladen und derselbe Benutzer erneut angemeldet wird',
+  async function () {
+    const seite = this.zweitgeraet.seite;
+    await seite.reload();
+    await seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
+    await seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+  },
+);
+
+Then('zeigt der zweite Browser den gespeicherten Favoriten «Kontakte»', async function () {
+  const favoriten = this.zweitgeraet.seite.locator('#startseite-favoriten').locator('..');
+  await favoriten
+    .locator('li b')
+    .filter({ hasText: /^Kontakte$/ })
+    .waitFor();
+});
 Given('die Startseiten-API kann den Stand nicht laden', function () {
-  this.startseiteApi.getFehler = true;
+  this.startseiteApi.getFehler = 500;
+});
+
+Given('die Startseiten-API antwortet beim Laden mit HTTP 404', function () {
+  this.startseiteApi.getFehler = 404;
 });
 
 Given('die Startseite wird auf einem anderen Gerät geändert', function () {
@@ -129,12 +265,46 @@ Given('das nächste Speichern der Startseite schlägt fehl', function () {
   this.startseiteApi.putFehler = true;
 });
 
+Given('das nächste Zurücksetzen der Startseite schlägt fehl', function () {
+  this.startseiteApi.deleteFehler = true;
+});
+
 Given('ein synthetisches Dokument wartet im Eingangskorb', function () {
   this.archiv.eintraege.push({ id: '00000000-0000-4000-8000-000000000001' });
 });
 
 When('das Gerät geht offline', async function () {
   await this.kontext.setOffline(true);
+});
+
+When('ich die Ansicht auf Handybreite ändere', async function () {
+  await this.seite.setViewportSize({ width: 375, height: 900 });
+  await this.seite.getByRole('button', { name: 'Menü öffnen', exact: true }).waitFor();
+});
+
+When('ich die direkte Adresse der Suche neu öffne und mich erneut anmelde', async function () {
+  await this.seite.goto(`${basisUrl}/suche`);
+  await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await this.seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+});
+
+Then('nennt die Rückfrage die Startseite nicht', async function () {
+  const frage = await this.seite.locator('[data-test=konto-entfernen-frage]').innerText();
+  assert.doesNotMatch(frage, /Startseite/i);
+});
+
+When('ich die Startseite neu öffne und mich erneut anmelde', async function () {
+  await this.seite.goto(basisUrl);
+  await this.seite.getByRole('button', { name: 'Anmelden', exact: true }).click();
+  await this.seite.getByRole('link', { name: /^Mein Konto/ }).waitFor();
+});
+
+Then('ist «Kontakte» weiterhin als Favorit gespeichert', async function () {
+  const favoriten = this.seite.locator('#startseite-favoriten').locator('..');
+  await favoriten
+    .locator('li b')
+    .filter({ hasText: /^Kontakte$/ })
+    .waitFor();
 });
 
 When('ich blende den Eingangskorb aus', async function () {
@@ -297,7 +467,7 @@ When('ich die Startseite anpasse', async function () {
 });
 
 When(
-  /^ich «(Suche nach unten|Kontakte nach oben|Suche ausblenden|Speichern|Suche einblenden|Auf Standard zurücksetzen)» wähle$/,
+  /^ich «(Suche nach unten|Kontakte nach oben|Suche ausblenden|Speichern|Abbrechen|Suche einblenden|Auf Standard zurücksetzen)» wähle$/,
   async function (name) {
     const knopf = this.seite.getByRole('button', { name, exact: true }).first();
     if (name.endsWith('nach unten') || name.endsWith('nach oben')) {
@@ -357,6 +527,56 @@ Then('ist die Startseite gespeichert', async function () {
   await this.seite.getByRole('status').getByText('Startseite gespeichert.').waitFor();
 });
 
+Then('ist der Entwurf ohne Speicheranfrage verworfen', async function () {
+  await this.seite.locator('app-startseite-bearbeiten').waitFor({ state: 'hidden' });
+  assert.equal(this.startseiteApi.mutationen, 0);
+  assert.equal(this.startseiteApi.version, 0);
+  assert.equal(
+    await this.seite.locator('#startseite-favoriten').locator('..').getByText('Kontakte').count(),
+    0,
+  );
+});
+
+Then(
+  /^zeigt die Startseite die Standardfavoriten «(.+)» und alle übrigen Menüpunkte in Katalogreihenfolge$/,
+  async function (favoriten) {
+    const section = this.seite.locator('#startseite-favoriten').locator('..');
+    await section.locator('li b').first().waitFor();
+    assert.deepEqual(await section.locator('li b').allInnerTexts(), favoriten.split(', '));
+    const favoritPfade = await section
+      .locator('a.karte')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    const navigation = await this.seite
+      .getByRole('navigation', { name: 'Hauptnavigation' })
+      .locator('a.link')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    const gruppen = await this.seite
+      .locator('app-start section[aria-labelledby^="abschnitt-"] a.karte')
+      .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+    assert.deepEqual(
+      gruppen,
+      navigation.filter((pfad) => pfad !== '/' && !favoritPfade.includes(pfad)),
+    );
+  },
+);
+
+Then('bietet der Seitenkopf die Anpassung an', async function () {
+  const knopf = this.seite
+    .locator('app-start .seitenkopf')
+    .getByRole('button', { name: 'Startseite anpassen', exact: true });
+  assert.equal(await knopf.isEnabled(), true);
+});
+
+Then(
+  'entfällt der Favoritenabschnitt und die Archivgruppe zeigt «Eingangskorb, Erfassen, Suche» in Katalogreihenfolge',
+  async function () {
+    assert.equal(await this.seite.locator('#startseite-favoriten').count(), 0);
+    const archiv = this.seite.locator('section[aria-labelledby="abschnitt-archiv"]');
+    const namen = await archiv.locator('li b').allInnerTexts();
+    assert.deepEqual(namen.slice(0, 3), ['Eingangskorb', 'Erfassen', 'Suche']);
+  },
+);
+
 Then('wird «Suche» nicht mehr auf der Startseite angezeigt', async function () {
   assert.equal(
     await this.seite
@@ -401,6 +621,15 @@ Then('zeigt die Startseite den Leerzustand für ausgeblendete Elemente', async f
 Then('zeigt «Kontakte» die Pille «Neu»', async function () {
   const kachel = this.seite.locator('app-start a.karte').filter({ hasText: /^Kontakte/ });
   await kachel.getByText('Neu', { exact: true }).waitFor();
+  assert.equal(await this.seite.locator('#startseite-favoriten').count(), 0);
+  assert.equal(
+    await this.seite
+      .locator('section[aria-labelledby="abschnitt-bestand"]')
+      .locator('a.karte')
+      .filter({ hasText: /^Kontakte/ })
+      .count(),
+    1,
+  );
 });
 
 Then('zeigt die Startseite «Suche» wieder als Favorit', async function () {

@@ -54,6 +54,8 @@ Befund verletzt, und tragen deren `@spec-NN` und `@req-<x.y>` (Requirement 7.3).
   (`docs/sicherheit/endpunkt-inventar.md`).
 - **Prüfliste Betrieb** – `docs/sicherheit/pruefliste-betrieb.md`: Prüfpunkte für VPS, Infra-Repo und Staging, die
   Fabian ausführt.
+- **Private Befundliste** – Klartext der Befunde ausserhalb des öffentlichen Repos: Repo `Urinet-ch/ai-entwicklung`,
+  `sicherheit/urinet-archiv/review-2026-12-befunde.md` (Entscheid Fabian 07.12.2026, E8).
 - **Restrisiko** – ein Befund, den Fabian mit Datum und Begründung annimmt, statt ihn zu beheben.
 
 ---
@@ -65,7 +67,8 @@ nachvollziehbar ist.
 #### Acceptance Criteria
 1. Das Repository SOLL unter `docs/sicherheit/bedrohungsmodell.md` ein Bedrohungsmodell enthalten mit Schutzgütern,
    Angreifern, Datenflüssen, Vertrauensgrenzen, einer STRIDE-Betrachtung je Vertrauensgrenze und den daraus abgeleiteten
-   Missbrauchsfällen; Ausgangspunkt sind die Tabellen in `design.md`, «Bedrohungsmodell». Nachweis: Dokument.
+   Missbrauchsfällen; Ausgangspunkt sind die Tabellen in `design.md`, «Bedrohungsmodell». Nachweis: Dokument
+   (`docs/sicherheit/bedrohungsmodell.md`, Abschnitte 2 bis 7).
 2. Das Review SOLL das Archiv an OWASP ASVS 5.0 Level 2 messen und für die Prüfbereiche B1 (Mandantentrennung) und B8
    (Unveränderbarkeit und Nachweis) zusätzlich an den Level-3-Anforderungen der betreffenden Kapitel; dazu an OWASP API
    Security Top 10 (2023) für `/public/v<n>`, an OWASP Top 10 für LLM-Anwendungen (2025) für B7 und am CIS Docker
@@ -75,11 +78,12 @@ nachvollziehbar ist.
    Dienst `sftp`, WordPress-Plugin, Werkzeuge unter `tools/`, Keycloak-Realm, Compose-Dateien und Dockerfiles unter
    `deploy/`, Liquibase-Rechte und Trigger, GitHub-Actions-Workflows und Skripte, Dependabot, die Arbeitsweise der
    Agenten mit ihren Merge-Rechten, Sicherung, Restore-Probe und Notfallunterlagen, soweit im Repo beschrieben, sowie
-   den Betrieb auf der VPS über die Prüfliste Betrieb (Requirement 6). Nachweis: Dokument (Abdeckungsnotizen im
-   Bericht).
+   den Betrieb auf der VPS über die Prüfliste Betrieb (Requirement 6). Nachweis: Dokument (Umfang:
+   `docs/sicherheit/bedrohungsmodell.md`, Abschnitt 1; Abdeckungsnotizen im Bericht).
 4. SOBALD nach der Abnahme (8.2) eine Spec oder Aufgabe eine Vertrauensgrenze ändert (neuer Eingangskanal, neuer
    öffentlicher Pfad, neuer Dienst, neues Recht, neuer Empfänger von Daten), SOLL ihr PR das Bedrohungsmodell nachführen
-   oder begründen, warum das nicht nötig ist. Nachweis: Dokument.
+   oder begründen, warum das nicht nötig ist. Nachweis: Dokument (`docs/sicherheit/bedrohungsmodell.md`, Abschnitt 8;
+   `tech.md`, «Definition of Done pro Aufgabe»).
 
 ### Requirement 2: Inventar der Endpunkte
 **User Story:** Als Reviewer möchte ich für jeden Endpunkt sehen, welches Recht ihn schützt und welcher Test das belegt,
@@ -186,7 +190,8 @@ Schaden nehmen.
 
 #### Acceptance Criteria
 1. Das Review SOLL das Archiv im isolierten lokalen Teststack mit einer ZAP-Baseline und einem angemeldeten Scan der API
-   je Rolle prüfen; aktive Scans laufen ausschliesslich lokal (Entscheid Fabian 07.12.2026, E5). Nachweis: Dokument.
+   je Rolle prüfen; aktive Scans laufen ausschliesslich lokal (Entscheid Fabian 07.12.2026, E5). Nachweis: Dokument
+   (`docs/sicherheit/review-2026-12.md`, Abschnitt «Dynamische Prüfung»).
 2. Das Review SOLL die Missbrauchsfälle aus dem Bedrohungsmodell als automatische Tests nachstellen, mindestens: fremde
    und unbekannte IDs je Mandant und Rolle, Zugriff mit zu tiefer Rolle oder Vertraulichkeit, präparierte Dateien
    (übergrosse, verschachtelte, falsch deklarierte), Dokumenttext mit Anweisungen an das Sprachmodell. Die Liste der
@@ -214,30 +219,38 @@ Zugriff hat.
 **User Story:** Als Fabian möchte ich jeden Befund einheitlich bewertet, nachgestellt, behoben und nachgeprüft haben.
 
 #### Acceptance Criteria
-1. Jeder Befund SOLL im Bericht stehen mit Kennung `SR-<Bereich>-<Nr.>`, Titel, Stufe, betroffener Stelle (Datei und
-   Methode), Angriffsweg, Nachweis (Test oder Schritte), Empfehlung und Status (`offen`, `in Arbeit`, `behoben`,
-   `nachgeprüft`, `angenommen`). Nachweis: Dokument.
+1. Jeder Befund SOLL in der privaten Befundliste stehen mit Kennung `SR-<Bereich>-<Nr.>`, Titel, Stufe, betroffener
+   Stelle (Datei und Methode), Angriffsweg, Nachweis (Test oder Schritte), Empfehlung und Status (`offen`, `in Arbeit`,
+   `behoben`, `nachgeprüft`, `angenommen`); Bericht, Aufgaben, PRs, Commits und `docs/qa-backlog.md` im öffentlichen
+   Repo führen je Befund nur Kennung, Prüfbereich, Stufe, Status und ASVS-Kapitel, eine Beschreibung ohne
+   Angriffsdetails erst nach der Behebung (Entscheid Fabian 07.12.2026, E8). Nachweis: Dokument
+   (`docs/sicherheit/review-2026-12.md`, Abschnitte «Vorlage eines Befunds» und «Befundliste»).
 2. Die Stufe SOLL sich nach Wirkung und Ausnutzbarkeit richten: `kritisch` (ohne besondere Rechte Zugriff über Mandanten
    hinweg, Lesen von `PERSONAL`, Verändern archivierter Dateien oder Abfluss eines Schlüssels), `hoch` (dasselbe mit
    einem gültigen Konto oder Schlüssel; Umgehen von Protokoll oder Sperre; Codeausführung im Worker), `mittel` (nur
    unter Zusatzbedingungen ausnutzbar, begrenzter Schaden), `tief` (Härtung, geringe Wirkung), `Hinweis` (kein Risiko).
-   Im Zweifel gilt die höhere Stufe; senken kann sie nur Fabian mit Begründung. Nachweis: Dokument.
+   Im Zweifel gilt die höhere Stufe; senken kann sie nur Fabian mit Begründung. Nachweis: Dokument
+   (`docs/sicherheit/review-2026-12.md`, Abschnitt «Stufen»).
 3. Zu jedem bestätigten Befund ab Stufe `mittel` SOLL ein automatischer Test den Befund nachstellen, bevor er behoben
-   wird, und danach als Regressionstest im Repo bleiben; der Test gehört zur Spec, deren Anforderung verletzt ist, und
+   wird, und danach als Regressionstest im Repo bleiben; in das öffentliche Repo kommt er erst zusammen mit der
+   Behebung (Entscheid Fabian 07.12.2026, E8); der Test gehört zur Spec, deren Anforderung verletzt ist, und
    trägt deren Tags. Ist kein automatischer Test möglich, nennt der Befund den Grund und die manuellen Schritte.
    Nachweis: Dokument (Verweis je Befund).
 4. Jede Behebung SOLL eine eigene Aufgabe in Welle 46 dieser Spec mit eigenem Branch und PR sein; der PR nennt die
-   Kennung des Befunds. Nachweis: Dokument.
+   Kennung des Befunds. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt «Weg eines Befunds»; Aufgaben
+   in Welle 46).
 5. Jede Behebung ab Stufe `mittel` SOLL der Agent nachprüfen, der sie nicht geschrieben hat; erst danach wechselt der
    Status auf `nachgeprüft`. Nachweis: Dokument.
 6. Ein Befund SOLL nur durch Fabian als Restrisiko angenommen werden, mit Datum und Begründung im Bericht. Nachweis:
    manuell [Fabian].
 7. FALLS eine Behebung eine Anforderung, Rechte oder Produktverhalten ändert, DANN SOLL der PR die Änderung ausdrücklich
-   ausweisen und unter «Offen für Fabian» führen. Nachweis: Dokument.
+   ausweisen und unter «Offen für Fabian» führen. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
+   Abschnitt «Weg eines Befunds»; PR-Text der Behebung).
 8. Befunde, Tests und PR-Texte SOLLEN keine Werte echter Belege und keine Angaben zum Prüfteil des Golden-Datensatzes
-   enthalten; präparierte Testdateien sind selbst erzeugt. Nachweis: Dokument.
+   enthalten; präparierte Testdateien sind selbst erzeugt. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
+   Abschnitt «Leitplanken»).
 9. Befunde der Stufe `tief` und Hinweise, die nicht sofort behoben werden, SOLLEN in `docs/qa-backlog.md` stehen.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt «Weg eines Befunds»; `docs/qa-backlog.md`).
 
 ### Requirement 8: Bericht, Abnahme und Gate
 **User Story:** Als Fabian möchte ich ein klares Ergebnis, das über den Start mit echten Belegen mitentscheidet.
@@ -271,12 +284,15 @@ Code prüfen, den sie selbst geschrieben haben.
 
 #### Acceptance Criteria
 1. Die Review-Aufgaben der Wellen 42 bis 45 SOLLEN nur Dokumente, Tests, das Inventar und CI-Prüfungen ändern, kein
-   Produktverhalten; Behebungen laufen nach 7.4. Nachweis: Dokument.
-2. Das Review SOLL keine Dienste Dritter angreifen (Infomaniak, Hostpoint, Zeitstempeldienste, GitHub). Nachweis:
-   Dokument.
-3. Das Review SOLL nur synthetische Daten verwenden. Nachweis: Dokument.
+   Produktverhalten; Behebungen laufen nach 7.4. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`,
+   Abschnitt «Leitplanken»).
+2. Das Review SOLL keine Dienste Dritter angreifen (Infomaniak, Hostpoint, Zeitstempeldienste, GitHub).
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt «Leitplanken»).
+3. Das Review SOLL nur synthetische Daten verwenden. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt
+   «Leitplanken»).
 4. Das Review SOLL die Git-Historie nicht nach Golden-Daten durchsuchen (`CLAUDE.md`, Arbeitsweise, Punkt 9); der
-   Secret-Scan mit gitleaks läuft unverändert. Nachweis: Dokument.
+   Secret-Scan mit gitleaks läuft unverändert. Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt
+   «Leitplanken»).
 
 ## Rückverfolgung Auftrag → Spec
 | Konzept vom 07.12.2026 und Entscheide | Requirement |

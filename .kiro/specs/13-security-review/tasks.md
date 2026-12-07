@@ -23,11 +23,13 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
 - [x] 42.1 Entscheide E1 bis E7 festhalten [Fabian]
   - Erledigt 07.12.2026: alle nach Empfehlung (design.md «Entscheide»).
 
-- [ ] 42.2 Bedrohungsmodell [Review]
+- [x] 42.2 Bedrohungsmodell [Review]
   - `docs/sicherheit/bedrohungsmodell.md` aus design.md «Bedrohungsmodell»: Datenflüsse, je Vertrauensgrenze STRIDE,
     Missbrauchsfälle mit Verweis auf den Prüfbereich; `structure.md` um den Ordner `docs/sicherheit/` ergänzen.
   - Die Regel zur Nachführung (1.4) in `tech.md`, «Definition of Done pro Aufgabe», als Vorschlag im PR ausweisen
     (Änderung an einer Steering-Datei, Fabian merged).
+  - Erledigt 07.12.2026: `docs/sicherheit/bedrohungsmodell.md` (15 Vertrauensgrenzen, 44 Missbrauchsfälle); Regel
+    zur Nachführung in `tech.md` als Vorschlag im PR.
   - _Anforderungen: 1.1, 1.3, 1.4_
   - _Abhängig von: 42.1_
 
@@ -40,7 +42,7 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
   - _Anforderungen: 2.1, 2.2_
   - _Abhängig von: 42.1_
 
-- [ ] 42.4 Gerüst des Berichts und Vorlage für Befunde [Review]
+- [x] 42.4 Gerüst des Berichts und Vorlage für Befunde [Review]
   - `docs/sicherheit/review-2026-12.md` mit den Abschnitten nach 8.1, einem Abschnitt je Prüfbereich, der Tabelle der
     Stufen (7.2), der Vorlage eines Befunds (7.1), den Leitplanken (Requirement 10) und dem bereits angenommenen
     Restrisiko vom 05.12.2026 (CSP, `'unsafe-inline'` für Styles).
@@ -135,7 +137,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 42.2, 42.3, 42.4_
 
 ## Welle 44 — Dynamische Prüfung, Betrieb, Bericht und Abnahme
-- [ ] 44.1 Lokale dynamische Prüfung [QA]
+- [x] 44.1 Lokale dynamische Prüfung [QA]
   - `tools/sicherheit/zap-baseline-lokal.sh` um einen angemeldeten Scan der API je Rolle erweitern; nur gegen den
     isolierten Teststack; Ergebnis im Bericht.
   - _Anforderungen: 5.1_
@@ -204,6 +206,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 ## Welle 46 — Behebung der Befunde
 Je Befund ab Stufe `mittel` eine Aufgabe `46.<n>` mit Kennung `SR-<Bereich>-<Nr.>`, Stufe, betroffener Spec und
-Anforderung; angelegt im PR der Review-Aufgabe, die den Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
+Anforderung, Titel ohne Angriffsweg (Entscheid Fabian 07.12.2026, E8); angelegt im PR der Review-Aufgabe, die den
+Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
 der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.6). Aufgaben zu Befunden `kritisch` und
 `hoch` gehen allen anderen Aufgaben vor. Noch keine Aufgaben.

@@ -209,7 +209,8 @@ damit sie den Datenschutz nach revDSG nicht belastet.
    Protokolleintrag: `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung`) und Dokument
    (Begründung in `design.md`, «Protokollierung»).
 4. Die Anpassung SOLL als eigener Datenort in Spec 08 (design.md, Tabelle der Datenorte) aufgeführt sein, mit
-   Behandlung «mit dem Benutzer löschen». Nachweis: Dokument.
+   Behandlung «mit dem Benutzer löschen». Nachweis: Dokument (Spec 08, `design.md`, «Dateninventar für Prüfung und
+   Ausführung»).
 5. «Lokale Einstellungen entfernen» auf Mein Konto (Spec 06, 11.9) SOLL die serverseitige Anpassung nicht berühren; die
    Rückfrage dort nennt sie nicht. Nachweis: Vitest.
 

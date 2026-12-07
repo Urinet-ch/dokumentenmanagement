@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -271,6 +271,7 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen]')!.click();
     TestBed.tick();
     expect(text(element, 'konto-entfernen-frage')).toBe(T.geraet.frage);
+    expect(text(element, 'konto-entfernen-frage')).not.toMatch(/Startseite/i);
     expect(localStorage.getItem('archiv.farbschema')).toBe('dunkel');
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen-ja]')!.click();
     await vi.waitFor(() =>
@@ -286,6 +287,9 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     expect(localStorage.getItem(VERMERK_SCHLUESSEL)).not.toBeNull();
     expect(anmeldung.angemeldet()).toBe(true);
     expect(abmelden).not.toHaveBeenCalled();
+    TestBed.inject(HttpTestingController).expectNone((anfrage) =>
+      anfrage.url.endsWith('/api/v1/ich/startseite'),
+    );
   });
 
   it('«Abbrechen» lässt alles stehen (Req 11.9)', async () => {

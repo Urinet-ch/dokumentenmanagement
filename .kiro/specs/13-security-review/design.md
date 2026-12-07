@@ -158,13 +158,24 @@ liest, kommt er in die Liste von `NurSpecTest`.
 | `Hinweis` | Kein Risiko, Verbesserung | fehlender Test zu einer vorhandenen Prüfung | Bericht |
 
 ### Weg eines Befunds
-1. Befund im Bericht erfassen (Status `offen`); Nachweis als fehlschlagender Test auf einem Branch.
-2. Aufgabe `46.<n>` in `tasks.md` anlegen, Draft-PR als Reservierung (`CLAUDE.md`, «Zwei Agenten parallel»).
-3. Beheben, Test grün, PR nennt die Kennung (Status `behoben`).
+Das Repo `Urinet-ch/dokumentenmanagement` ist öffentlich. Darum gilt für die Ablage (Entscheid Fabian 07.12.2026, E8):
+Der Klartext eines Befunds (Beschreibung, betroffene Stellen, Angriffsweg, Reproduktion, Nachweis, Empfehlung) steht nur
+in der privaten Befundliste im Repo `Urinet-ch/ai-entwicklung`, `sicherheit/urinet-archiv/review-2026-12-befunde.md`.
+Der Bericht `docs/sicherheit/review-2026-12.md` führt je Befund nur die Kurzform: Kennung, Prüfbereich, Stufe, Status,
+ASVS-Kapitel; eine Beschreibung ohne Angriffsdetails erst nach der Behebung. Aufgaben in Welle 46, Behebungs-PRs,
+Commits und `docs/qa-backlog.md` nennen die Kennung, nicht den Angriffsweg.
+
+1. Befund in der privaten Befundliste erfassen, Kurzform im Bericht (Status `offen`); Nachweis als fehlschlagender Test,
+   der bis zur Behebung nicht in das öffentliche Repo gepusht wird.
+2. Aufgabe `46.<n>` mit Kennung und neutralem Titel in `tasks.md` anlegen, Draft-PR als Reservierung, noch ohne den
+   Test (`CLAUDE.md`, «Zwei Agenten parallel»).
+3. Test und Behebung zusammen pushen, Test grün, PR nennt die Kennung (Status `behoben`); danach Beschreibung ohne
+   Angriffsdetails im Bericht.
 4. Nachprüfung durch den anderen Agenten (Status `nachgeprüft`), oder Annahme durch Fabian (Status `angenommen`).
 
-Befunde stehen im privaten Repo im Klartext. Ein Befund `kritisch`, der die laufende Stufe A betrifft, wird Fabian
-sofort gemeldet, nicht erst mit dem Bericht.
+Ein Befund `kritisch`, der die laufende Stufe A betrifft, wird Fabian sofort gemeldet, nicht erst mit dem Bericht.
+Dasselbe gilt für Angriffs-Tests (5.2), die fehlschlagen: Sie sind Befunde und kommen erst mit der Behebung in das
+öffentliche Repo.
 
 ## Ablage
 ```
@@ -172,8 +183,10 @@ docs/sicherheit/
 ├── bedrohungsmodell.md       Requirement 1.1
 ├── endpunkt-inventar.md      Requirement 2 (erzeugt)
 ├── pruefliste-betrieb.md     Requirement 6
-└── review-2026-12.md         Bericht, Requirement 8.1
+└── review-2026-12.md         Bericht, Requirement 8.1 (Befunde nur in Kurzform)
 ```
+Privat, nicht in diesem Repo (E8): `Urinet-ch/ai-entwicklung`, `sicherheit/urinet-archiv/review-2026-12-befunde.md`
+mit dem Klartext der Befunde.
 `docs/abnahme/owasp-api-top10.md` bleibt an seinem Ort und wird in B10 nachgeführt. `structure.md` erhält den Ordner
 `docs/sicherheit/` mit der Aufgabe, die ihn anlegt (42.2).
 
@@ -203,6 +216,7 @@ In den Aufgaben, nicht in diesem PR: `structure.md` (Ordner `docs/sicherheit/`, 
 | Agenten prüfen eigenen Code. | Zweitlesung (3.17), Gegenlesen nach Urheber, externer Test (E7). |
 | Viele Meldungen der neuen Werkzeuge. | Einmalige Bewertung im Bericht (4.1); Ausnahmen datiert im Repo; PR-CI unverändert. |
 | Angriffs-Tests verlängern die CI. | Tests in bestehende Runner und Startgruppen einordnen (`StartGruppenTest`), keine neuen Quarkus-Starts ohne Grund. |
+| Das Repo ist öffentlich; Befunde wären vor der Behebung lesbar. | Klartext nur in der privaten Befundliste, Tests erst mit der Behebung (E8). |
 | Befunde verändern laufende Aufgaben anderer Wellen. | Behebung als eigene Aufgabe; Überschneidungen mit offenen PRs vor Beginn prüfen (`CLAUDE.md`). |
 
 ## Abgelehnte Optionen
@@ -215,7 +229,7 @@ In den Aufgaben, nicht in diesem PR: `structure.md` (Ordner `docs/sicherheit/`, 
   Schlüsselverwaltung und Lieferkette kaum; teurer und später (E7).
 
 ## Entscheide
-Alle am 07.12.2026 von Fabian nach Empfehlung entschieden.
+E1 bis E7 am 07.12.2026 von Fabian nach Empfehlung entschieden, E8 am selben Tag auf den Hinweis aus Aufgabe 42.2.
 
 | Nr. | Frage | Entscheid |
 | --- | --- | --- |
@@ -226,6 +240,7 @@ Alle am 07.12.2026 von Fabian nach Empfehlung entschieden.
 | E5 | Dynamische Prüfung gegen Stufe A bzw. Staging? | Nur Fabian, passive ZAP-Baseline im Wartungsfenster; aktive Scans nur lokal. |
 | E6 | Prüfung von VPS und Infra-Repo? | Prüfliste für Fabian; kein Zugriff eines Agenten. |
 | E7 | Externer Penetrationstest? | Ja, nach dem internen Review und vor dem Gate Phase 3; Anbieter und Kosten offen (9.1). |
+| E8 | Ablage der Befunde, da das Repo öffentlich ist (Hinweis aus 42.2)? | Klartext nur privat in `Urinet-ch/ai-entwicklung`, `sicherheit/urinet-archiv/review-2026-12-befunde.md`; im Bericht je Befund nur Kurzform, Beschreibung ohne Angriffsdetails erst nach der Behebung; Behebungs-PRs nennen die Kennung, nicht den Angriffsweg (Entscheid Fabian 07.12.2026). |
 
 ## Verweise
 - Konzept «UriNet Archiv — Konzept Security Review», 07.12.2026: https://claude.ai/artifact/1rsV29XrnusHmAu5pZabjv
