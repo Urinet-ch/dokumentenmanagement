@@ -23,6 +23,14 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
     }
   });
 
+  it('ordnet die Anleitung zur Startseitenanpassung der Startseite ohne Rollenbedingung zu', () => {
+    const eintrag = HILFE_KATALOG.find(({ anker }) => anker === 'startseite');
+    expect(eintrag?.titel).toBe('Startseite anpassen');
+    expect(eintrag?.datei).toBe('/anleitung/startseite.md');
+    expect(eintrag?.pfade).toEqual(['/']);
+    expect(eintrag?.bedingung).toBeUndefined();
+  });
+
   it('jede Datei im Ordner steht im Katalog', () => {
     const dateien = fs.readdirSync(ORDNER).sort();
     expect(dateien).toEqual(HILFE_KATALOG.map((eintrag) => `${eintrag.anker}.md`).sort());

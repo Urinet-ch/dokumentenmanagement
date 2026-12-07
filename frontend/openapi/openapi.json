@@ -3684,7 +3684,7 @@
       },
       "Mandantenfunktionen" : {
         "type" : "object",
-        "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar" ],
+        "required" : [ "finanzVerfuegbar", "wissenVerfuegbar", "steuerVerfuegbar", "steuerjahrExportVerfuegbar" ],
         "properties" : {
           "finanzVerfuegbar" : {
             "type" : "boolean",
@@ -3697,6 +3697,10 @@
           "steuerVerfuegbar" : {
             "type" : "boolean",
             "description" : "Die Steuerfunktion ist für den Mandanten freigeschaltet und hat aktive Kategorien (Spec 11)"
+          },
+          "steuerjahrExportVerfuegbar" : {
+            "type" : "boolean",
+            "description" : "Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)"
           }
         }
       },

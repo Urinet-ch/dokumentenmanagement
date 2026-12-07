@@ -43,4 +43,17 @@ class FunktionenTest {
         assertThat(funktionen.finanzVerfuegbar()).isFalse();
         assertThat(funktionen.steuerVerfuegbar()).isTrue();
     }
+
+    @Test
+    void steuerjahrExportIstNurImPrivatmandantenVerfuegbar() {
+        var privat = new Funktionen(() -> new Konfiguration(1, null, List.of(), List.of(), List.of(),
+                Konfiguration.KiTexte.LEER, List.of(),
+                new SteuerKonfiguration(SteuerMandantenart.PRIVAT, true, List.of())));
+        var firma = new Funktionen(() -> new Konfiguration(1, null, List.of(), List.of(), List.of(),
+                Konfiguration.KiTexte.LEER, List.of(),
+                new SteuerKonfiguration(SteuerMandantenart.FIRMA, true, List.of())));
+
+        assertThat(privat.steuerjahrExportVerfuegbar()).isTrue();
+        assertThat(firma.steuerjahrExportVerfuegbar()).isFalse();
+    }
 }

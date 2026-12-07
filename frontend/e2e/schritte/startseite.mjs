@@ -460,10 +460,12 @@ Given('die persönliche Startseiten-API meldet «Kontakte» als neu', async func
 });
 
 When('ich die Startseite anpasse', async function () {
+  await this.seite.locator('app-start .abschnitt, app-start .leer').first().waitFor();
   await this.seite
     .getByRole('button', { name: 'Startseite anpassen', exact: true })
     .first()
     .click();
+  await this.seite.locator('app-startseite-bearbeiten').waitFor();
 });
 
 When(
@@ -491,9 +493,46 @@ When('ich bestätige «Auf Standard zurücksetzen» im Dialog', async function (
 
 When(/^ich «(.+) als Favorit» per Tastatur wähle$/, async function (element) {
   const favorit = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+  this.adresseVorFavorit = this.seite.url();
   await favorit.focus();
   await favorit.press('Enter');
+  assert.equal(this.seite.url(), this.adresseVorFavorit);
 });
+
+Then(
+  /^ist «(.+)» im Bearbeitungsmodus eine Karte ohne Link und der Favorit-Knopf ist nicht gedrückt$/,
+  async function (element) {
+    const knopf = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+    const karte = knopf.locator(
+      'xpath=ancestor::article[contains(concat(" ", normalize-space(@class), " "), " karte ")]',
+    );
+    assert.equal(await knopf.count(), 1);
+    assert.equal(await karte.count(), 1);
+    assert.equal(await karte.locator('a').count(), 0);
+    assert.equal(await knopf.getAttribute('aria-pressed'), 'false');
+    const adresse = this.seite.url();
+    await karte.locator('.text').click();
+    assert.equal(this.seite.url(), adresse);
+  },
+);
+
+Then(
+  /^ist der Favorit-Knopf für «(.+)» gedrückt und die Adresse unverändert$/,
+  async function (element) {
+    const knopf = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
+    await this.seite.waitForFunction(
+      (name) =>
+        [...document.querySelectorAll('button[aria-label]')].some(
+          (elemente) =>
+            elemente.getAttribute('aria-label') === name &&
+            elemente.getAttribute('aria-pressed') === 'true',
+        ),
+      `${element} als Favorit`,
+    );
+    assert.equal(await knopf.getAttribute('aria-pressed'), 'true');
+    assert.equal(this.seite.url(), this.adresseVorFavorit);
+  },
+);
 
 Then(
   'sind die Favoriten in der Reihenfolge «{word}, {word}, {word}»',
@@ -593,6 +632,21 @@ Then('wird «Suche» auf der Startseite angezeigt', async function () {
     .filter({ hasText: /^Suche/ })
     .waitFor();
 });
+
+Then(
+  /^erscheint «(.+)» nur im Favoritenabschnitt, nicht in der Gruppe «(.+)»$/,
+  async function (element, gruppe) {
+    const favoriten = this.seite.locator('section[aria-labelledby="startseite-favoriten"]');
+    const favorit = favoriten.getByText(element, { exact: true });
+    await favorit.waitFor();
+    assert.equal(await favorit.count(), 1);
+    const gruppenTitel = { Archiv: 'archiv', Bestand: 'bestand', Verwaltung: 'verwaltung' };
+    const abschnitt = this.seite.locator(
+      `section[aria-labelledby="abschnitt-${gruppenTitel[gruppe]}"]`,
+    );
+    assert.ok(!(await abschnitt.locator('a.karte b').allInnerTexts()).includes(element));
+  },
+);
 
 Then('werden die Rechte aktualisiert und der Startseitenfehler angezeigt', async function () {
   await this.seite

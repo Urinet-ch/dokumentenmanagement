@@ -12,9 +12,13 @@ FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca
 # Der Paketmirror ist auf den GitHub-Runnern gelegentlich sehr langsam (26.11.2026: 70 kB/s, Download 16 Minuten); in der
 # Zwischenzeit löscht er veraltete Sicherheits-Pakete (404 auf libtiff6), und der Build bricht ab. Darum die Schleife:
 # Paketlisten und Installation bis zu dreimal neu (Acquire::Retries wiederholt nur einzelne Downloads)
+# Danach die Sicherheitsupdates von Ubuntu (Spec 13, Req 4.5): Das Temurin-Image wird seltener gebaut, als Ubuntu
+# Korrekturen liefert. Java stammt im Basis-Image nicht aus apt und bleibt auf der Version des Digests. Der Deploy baut
+# ohne Cache, neue Korrekturen kommen also mit jedem Deploy; die CI nutzt den Cache dieser Stufe.
 RUN set -eu; \
     for versuch in 1 2 3; do \
         apt-get -o Acquire::Retries=5 update \
+        && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
         && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             ocrmypdf tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-osd \
             ghostscript img2pdf libheif-examples libheif-plugin-libde265 poppler-utils tini \

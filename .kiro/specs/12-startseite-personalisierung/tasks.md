@@ -95,7 +95,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Abhängig von: 40.3_
 
 ## Welle 41 — Hilfe, Folgeänderungen, Tests und Abnahme
-- [ ] 41.1 Benutzeranleitung, Hilfe-Katalog und Einführung nachführen [Frontend]
+- [x] 41.1 Benutzeranleitung, Hilfe-Katalog und Einführung nachführen [Frontend]
   - Neuer Abschnitt `frontend/public/anleitung/startseite.md` («Startseite anpassen»), Eintrag im Hilfe-Katalog für die
     Startseite im Bearbeitungsmodus, Hinweis in `erste-schritte.md`; Einführung entfällt im Bearbeitungsmodus, Schritte
     weiter nach Rechten (Spec 07).
@@ -108,7 +108,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 8.4_
   - _Abhängig von: 39.5, 40.5_
 
-- [ ] 41.3 Szenarien vervollständigen und Abdeckung prüfen [QA]
+- [x] 41.3 Szenarien vervollständigen und Abdeckung prüfen [QA]
   - Fehlende `@req`-Szenarien ergänzen, Gegenproben je Rolle und Mandant zusammenstellen; Browser-Szenario mit zwei
     Kontexten desselben Benutzers (geräteübergreifend). Liste der Szenarien im PR.
   - _Anforderungen: 6.1, 10.3_

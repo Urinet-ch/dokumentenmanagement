@@ -4,6 +4,18 @@
 # Basis wie das Image der API (backend/src/main/docker/Dockerfile.jvm), per Digest gepinnt.
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5
 
+# Sicherheitsupdates von Ubuntu beim Bau, wie im Image der API (Spec 13, Req 4.5); Java bleibt auf der Version des Digests.
+RUN set -eu; \
+    for versuch in 1 2 3; do \
+        apt-get -o Acquire::Retries=5 update \
+        && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
+        && break; \
+        [ "$versuch" -lt 3 ] || exit 1; \
+        sleep 15; \
+    done \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY target/scan-eingang-sftp.jar /opt/archiv-sftp/scan-eingang-sftp.jar
 # Wurzel des Eingangs; im Betrieb das Volume archiv_eingang, lokal ein eingehängter Ordner
 RUN mkdir -p /srv/eingang && chown 10001:0 /srv/eingang && chmod 0770 /srv/eingang

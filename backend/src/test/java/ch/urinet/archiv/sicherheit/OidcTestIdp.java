@@ -79,6 +79,15 @@ final class OidcTestIdp implements AutoCloseable {
         identitaet = wert;
     }
 
+    void zuruecksetzen() {
+        identitaet = null;
+        codes.clear();
+        accessTokens.clear();
+        tokenAnfragen.set(0);
+        benutzerinfoAnfragen.set(0);
+        tokenCodeAkzeptiert = false;
+    }
+
     int tokenAnfragen() {
         return tokenAnfragen.get();
     }
