@@ -3266,6 +3266,7 @@ components:
       - finanzVerfuegbar
       - wissenVerfuegbar
       - steuerVerfuegbar
+      - steuerjahrExportVerfuegbar
       properties:
         finanzVerfuegbar:
           type: boolean
@@ -3279,6 +3280,10 @@ components:
           type: boolean
           description: Die Steuerfunktion ist für den Mandanten freigeschaltet und
             hat aktive Kategorien (Spec 11)
+        steuerjahrExportVerfuegbar:
+          type: boolean
+          description: Der Treuhänder-Jahresexport im Privatmandanten verwendet das
+            Kalenderjahr (OD-13)
     MehrfachDto:
       type: object
       properties:
@@ -10307,7 +10312,7 @@ paths:
         "204":
           description: Jahresfreigabe erteilt
         "400":
-          description: Jahr oder Treuhänder-Kennung ungültig
+          description: "Jahr, Kennung oder Freigabeziel ungültig"
         "403":
           description: Nur der Inhaber darf Jahresfreigaben erteilen
         "401":

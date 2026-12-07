@@ -96,6 +96,7 @@ public class SteuerMappeSchritte {
     private final List<UUID> markierungen = new ArrayList<>();
     private final List<UUID> mappen = new ArrayList<>();
     private int steuerjahr;
+    private boolean jahresfreigabeAktiv;
     private UUID mappeId;
     private Long andererAuftrag;
     private Response antwort;
@@ -112,6 +113,7 @@ public class SteuerMappeSchritte {
         markierungen.clear();
         mappen.clear();
         steuerjahr = 0;
+        jahresfreigabeAktiv = false;
         mappeId = null;
         andererAuftrag = null;
         antwort = null;
@@ -144,6 +146,7 @@ public class SteuerMappeSchritte {
                 .when().post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
                         + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
                 .then().statusCode(204);
+        jahresfreigabeAktiv = false;
     }
 
     @Wenn("der Treuhänder die Mappe mit A34 für das isolierte Steuerjahr nutzt")
@@ -203,6 +206,7 @@ public class SteuerMappeSchritte {
                 .contentType(io.restassured.http.ContentType.JSON)
                 .body(Map.of("jahr", steuerjahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
                 .when().post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        jahresfreigabeAktiv = true;
     }
 
     private long a34Verweigerungen() throws SQLException {
@@ -238,6 +242,13 @@ public class SteuerMappeSchritte {
 
     @After("@spec-11 and (@req-6.1 or @req-6.5)")
     public void aufraeumen() throws SQLException {
+        if (jahresfreigabeAktiv) {
+            given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                    .when().post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
+                            + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
+                    .then().statusCode(204);
+            jahresfreigabeAktiv = false;
+        }
         if (originalesProtokoll != null) {
             QuarkusMock.installMockForType(originalesProtokoll, SteuerMappeProtokoll.class);
             originalesProtokoll = null;

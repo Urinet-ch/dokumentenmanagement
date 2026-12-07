@@ -602,7 +602,8 @@ Einführung, «Dieses Gerät» und Abmelden. Die Kopfzeile wird aufgeräumt.
    zweiten Faktor ermöglichen: Entfernt die Person ihren Einmalcode, verlangt die nächste Anmeldung mit Passwort dessen
    neue Einrichtung (Spec 01, 2.1). Nachweis gegen ein Wegwerf-Keycloak.
 6. Die Seite SOLL unter «Darstellung» die Wahl «Wie das Gerät», «Hell» und «Dunkel» bieten, sie sofort anwenden und nur
-   in diesem Browser speichern. Eine bisher gespeicherte Wahl gilt weiter.
+   in diesem Browser speichern. Eine bisher gespeicherte Wahl gilt weiter. Benutzer mit Mandant und Rolle erhalten dort
+   zudem den Link «Startseite anpassen», der `/?anpassen` öffnet (Spec 12, 4.7).
 7. SOLANGE der Benutzer eine Rolle und einen Mandanten hat, SOLL die Seite unter «Hilfe und Einführung» den Knopf
    «Einführung erneut zeigen» (Spec 07, 3.5) und einen Link zur Anleitung bieten.
 8. Die Seite SOLL unter «Dieses Gerät» die Zahl der eigenen Aufnahmen zeigen, die auf den Upload warten oder nicht

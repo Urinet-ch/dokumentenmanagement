@@ -156,6 +156,12 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     }
   });
 
+  it('erwähnt die Startseitenanpassung in «Erste Schritte»', () => {
+    expect(lesen('public/anleitung/erste-schritte.md')).toContain(
+      'Während «Startseite anpassen» geöffnet ist',
+    );
+  });
+
   it('nennt in keiner Anleitungsdatei interne Rechtecodes', () => {
     for (const name of fs.readdirSync('public/anleitung').filter((datei) => datei.endsWith('.md'))) {
       expect(lesen(`public/anleitung/${name}`), name).not.toMatch(/\bA[0-9]{1,2}\b/);
@@ -200,6 +206,8 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
     expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
     expect(jahresexportSteuer).toContain('ausschliesslich Dokumente, die der Treuhänder sehen darf');
+    expect(jahresexportSteuer).toContain('Steuerjahr vom 01.01. bis zum 31.12.');
+    expect(jahresexportSteuer).toContain('bestätigte Markierung für dieses Steuerjahr');
     expect(jahresexportSteuer).toContain('keine Steuerübersicht und keine PDF-Steuermappe');
     expect(lesen('public/anleitung/jahresexport.md')).toContain('nur eigene Jahresexporte');
     expect(lesen('public/anleitung/jahresexport.md')).toContain('nur Dokumente, die der Treuhänder auch sonst sehen darf');

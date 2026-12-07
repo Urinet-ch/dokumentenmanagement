@@ -279,7 +279,10 @@ for _ in 1; do
     [ "$fataler_scan" = 0 ] || break
     scan_und_sammeln webseite /zap/public-v1.yaml
     [ "$fataler_scan" = 0 ] || break
-    scan_und_sammeln app-authentisiert "${url}q/openapi" "$arbeit/zugang/api-token"
+    for rolle in inhaber mitarbeiter treuhaender geschaeftsstelle; do
+        scan_und_sammeln "app-$rolle" "${url}q/openapi" "$arbeit/zugang/api-$rolle"
+        [ "$fataler_scan" = 0 ] || break
+    done
     [ "$fataler_scan" = 0 ] || break
     for stufe in oeffentlich mitglieder vorstand; do
         scan_und_sammeln "webseite-$stufe" /zap/public-v1.yaml "$arbeit/zugang/webseite-$stufe" "$stufe"

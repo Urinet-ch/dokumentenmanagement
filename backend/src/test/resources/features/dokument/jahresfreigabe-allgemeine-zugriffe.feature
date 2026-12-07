@@ -47,6 +47,17 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
     Dann die A25-Stapelliste und das Protokoll bleiben verborgen, solange nicht alle Dokumente sichtbar sind
 
   @req-2.32
+  Szenario: Vorhandene Testfreigaben werden vor der Prüfung widerrufen
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Wenn der Inhaber das Jahr 2025 freigibt
+    Und der Inhaber das Jahr 2026 freigibt
+    Angenommen eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff       | jahr | benutzer                  | sichtbar |
+      | suche_zaehler | 2025 | synthetischer-treuhaender | nein     |
+      | direkt        | 2026 | synthetischer-treuhaender | nein     |
+
+  @req-2.32
   Szenario: Eine nicht zugeordnete Inhaltsseite sperrt auch den sonst freigegebenen Stapel
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Angenommen eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet

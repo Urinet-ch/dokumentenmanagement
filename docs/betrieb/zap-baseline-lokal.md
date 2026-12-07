@@ -42,8 +42,12 @@ und den separaten Webseiten-Vertrag `docs/schnittstelle/public-v1.yaml` und füh
 `-S` nur den passiven API-Scan aus. Anschliessend führt `zap-baseline.py`
 einen passiven Baseline-Lauf gegen die lokal gestartete Anwendung aus.
 
-Zusätzlich zum unangemeldeten Scan prüft ZAP `/api/v1/*` mit einem kurzlebigen,
-synthetisch signierten Fake-Keycloak-Token mit den Rollen `inhaber` und `mitarbeiter`.
+Zusätzlich zum unangemeldeten Scan prüft ZAP `/api/v1/*` getrennt mit je einem
+synthetisch signierten Fake-Keycloak-Token für `inhaber`, `mitarbeiter`, `treuhaender`
+und `geschaeftsstelle`. Jeder Testbenutzer trägt genau eine Rolle; der Testserver prüft
+vor dem Scan sowohl den Zugang zu einer gemeinsamen Route als auch die Beschränkung
+einer Inhaberroute. Die Testtokens gelten höchstens 45 Minuten, der Testserver beendet
+sich spätestens nach 40 Minuten.
 Der Webseiten-Vertrag wird zusätzlich je einmal mit einem neu erzeugten Lese-Schlüssel
 der Stufen `oeffentlich`, `mitglieder` und `vorstand` geprüft. Die Tokens und Schlüssel werden nur im wegwerfbaren Teststack erstellt, in einem temporären
 Arbeitsverzeichnis ausserhalb des Repositories gespeichert und vor der Ausgabe der ZAP-Berichte
@@ -80,7 +84,8 @@ eingestuft und wird nicht unterdrückt; siehe
 ## Grenzen
 
 `testserver.log` steht im Ausgabeverzeichnis. Die Unterverzeichnisse `app`,
-`webseite`, `app-authentisiert`, `webseite-oeffentlich`,
+`webseite`, `app-inhaber`, `app-mitarbeiter`, `app-treuhaender`,
+`app-geschaeftsstelle`, `webseite-oeffentlich`,
 `webseite-mitglieder` und `webseite-vorstand` enthalten jeweils `bericht.json`,
 `bericht.md`, `bericht.html`, `zap.log` und `zap.out`. Das Unterverzeichnis
 `baseline-lokal` enthält die entsprechenden Baseline-Berichte. Berichte können synthetische

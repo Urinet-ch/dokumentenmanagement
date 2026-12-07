@@ -26,6 +26,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.io.OutputStream;
+import java.time.MonthDay;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -89,8 +90,12 @@ public class ExportJahrHandler implements AuftragHandler {
             return;
         }
         MandantCode mandant = auftrag.mandant();
-        Geschaeftsjahr jahr = new Geschaeftsjahr(export.geschaeftsjahr(),
-                einstellungen.lesen(mandant).geschaeftsjahresende().monatTag());
+        Rolle rolle = Rolle.valueOf(export.rolle());
+        Optional<Sichtregel> sicht = rolle == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT
+                ? Optional.of(Sichtregel.fuer(new Benutzer(export.benutzer(), rolle)))
+                : Optional.empty();
+        Geschaeftsjahr jahr = exportjahr(export, mandant, sicht.isPresent());
         ablage.exportLebenszyklusSichern(mandant);
         ExportSchreiber.Quelle quelle = new ExportSchreiber.Quelle() {
             @Override
@@ -103,11 +108,6 @@ public class ExportJahrHandler implements AuftragHandler {
                 return ablage.sicherungsManifestKopie(mandant, schluessel, sha256, ziel);
             }
         };
-        Rolle rolle = Rolle.valueOf(export.rolle());
-        Optional<Sichtregel> sicht = rolle == Rolle.TREUHAENDER
-                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT
-                ? Optional.of(Sichtregel.fuer(new Benutzer(export.benutzer(), rolle)))
-                : Optional.empty();
         ExportSchreiber schreiber = new ExportSchreiber(belege, quelle, SEITE, sicht);
         ExportSchreiber.Ergebnis ergebnis;
         AbgelegteDatei zip;
@@ -130,6 +130,11 @@ public class ExportJahrHandler implements AuftragHandler {
         if (stufe != Stufe.P) {
             benachrichtigung.fertig(mandant, id);
         }
+    }
+
+    Geschaeftsjahr exportjahr(Export export, MandantCode mandant, boolean steuerjahr) {
+        return new Geschaeftsjahr(export.geschaeftsjahr(), steuerjahr
+                ? MonthDay.of(12, 31) : einstellungen.lesen(mandant).geschaeftsjahresende().monatTag());
     }
 
     @Override
