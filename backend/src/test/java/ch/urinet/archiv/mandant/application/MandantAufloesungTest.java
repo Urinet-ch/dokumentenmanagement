@@ -21,12 +21,28 @@ class MandantAufloesungTest {
     }
 
     @Test
-    void schemaKommtAusDemRegister() {
-        MandantVerzeichnis anderesSchema = code -> Optional.of("m_aus_register");
+    void abweichendesRegisterSchemaWirdVerweigert() {
+        MandantVerzeichnis anderesSchema = code -> Optional.of("abweichend");
         MandantAusAnmeldung anmeldung = () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet"));
-        assertThat(new MandantAufloesung(new MandantKontext(null, anmeldung, null), anmeldung, anderesSchema).schema())
-                .isEqualTo("m_aus_register");
-        assertThat(mit(new MandantAusAnmeldung.Gueltig(new MandantCode("urinet"))).pruefen()).isEqualTo(new MandantCode("urinet"));
+        MandantAufloesung aufloesung =
+                new MandantAufloesung(new MandantKontext(null, anmeldung, null), anmeldung, anderesSchema);
+
+        assertThatThrownBy(aufloesung::schema)
+                .isInstanceOf(MandantVerweigert.class)
+                .hasMessage("Mandant unbekannt oder inaktiv");
+        assertThatThrownBy(aufloesung::pruefen)
+                .isInstanceOf(MandantVerweigert.class)
+                .hasMessage("Mandant unbekannt oder inaktiv");
+    }
+
+    @Test
+    void korrektesRegisterSchemaWirdAkzeptiert() {
+        MandantAusAnmeldung anmeldung = () -> new MandantAusAnmeldung.Gueltig(new MandantCode("urinet"));
+        MandantAufloesung aufloesung = new MandantAufloesung(new MandantKontext(null, anmeldung, null), anmeldung,
+                code -> Optional.of(code.schema()));
+
+        assertThat(aufloesung.schema()).isEqualTo("m_urinet");
+        assertThat(aufloesung.pruefen()).isEqualTo(new MandantCode("urinet"));
     }
 
     @Test

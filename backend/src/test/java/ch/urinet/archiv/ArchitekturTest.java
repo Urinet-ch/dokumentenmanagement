@@ -1,5 +1,7 @@
 package ch.urinet.archiv;
 
+import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
@@ -106,6 +108,16 @@ class ArchitekturTest {
             .orShould().dependOnClassesThat().haveFullyQualifiedName("java.net.HttpURLConnection")
             .orShould().dependOnClassesThat().haveFullyQualifiedName("io.vertx.core.http.HttpClient")
             .because("das Archiv ruft keine Webseite auf (Spec 03, Req 14.5)");
+
+    @ArchTest
+    static final ArchRule architekturregelMandantHerkunft = noClasses()
+            .that().resideInAnyPackage("..adapter.in.rest..", "..adapter.in.rest.webseite..")
+            .should().accessTargetWhere(DescribedPredicate.describe("MandantCode-Erzeugung oder Mandantenkontext setzen",
+                    zugriff -> (zugriff.getTarget().getOwner().isEquivalentTo(MandantCode.class)
+                            && zugriff.getTarget().getName().equals("<init>"))
+                            || (zugriff.getTarget().getOwner().isEquivalentTo(MandantKontext.class)
+                            && zugriff.getTarget().getName().equals("mit"))))
+            .because("die Mandant-Herkunft liegt bei MandantAufloesung (SR-B1-03)");
 
     /** {@code domain} hängt nur vom JDK und von Domain-Typen ab; CommonMark ist auf den Markdown-Parser begrenzt. */
     @ArchTest
