@@ -146,7 +146,7 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
 - [ ] 37.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5 bzw. OD-11)
   - Jahresfreigabe des Treuhänders im Privatmandanten beim Jahresexport und bei Status/Download prüfen; Steuerwerkzeug-Durchgänge nicht im Gesprächsverlauf persistieren und nicht in Bewertungsexport oder Wissensbasis-Vorschlag übernehmen; Datenschutzhinweis zu Bewertungen entsprechend präzisieren
-  - Backend-Schutz vor Persistenz, Bewertungsexport und Wissensbasis-Vorschlag ist umgesetzt. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine Bewertung der nicht persistierten Steuerantwort speichert nur Bewertung und Metadaten; im Export erscheinen nur Zähler und Kennzeichen. Jahresfreigabe für Treuhänder und der allgemeine Datenschutzhinweis bleiben offen; bis 33.3 integriert ist, bleibt A35 für `treuhaender` verboten.
+  - Backend-Schutz vor Persistenz, Bewertungsexport und Wissensbasis-Vorschlag ist umgesetzt. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine Bewertung der nicht persistierten Steuerantwort speichert nur Bewertung und Metadaten; im Export erscheinen nur Zähler und Kennzeichen. Die Jahresfreigabe ist mit 33.3 integriert und mit positiven, fehlenden und widerrufenen Freigaben getestet; der Datenschutzhinweis nennt nun ausdrücklich den Ausschluss aus Gesprächsverlauf und Bewertungsexport. Aufgabe bleibt offen, bis der Entscheid zu Req 7.7 (Kalenderjahr oder Geschäftsjahr) gefällt ist.
   - _Anforderungen: 5.4, 6.1, 7.1, 7.7, 15.3, 15.6, 15.9_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 

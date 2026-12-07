@@ -17,7 +17,11 @@ Then('steht der Datenschutzhinweis genau einmal auf der Seite, über der ersten 
   assert.ok((await alle.count()) >= 2, 'das Szenario braucht mindestens zwei bewertbare Antworten');
   const hinweise = this.seite.getByText(/12 Monate gespeichert und vom Inhaber ausgewertet/);
   assert.equal(await hinweise.count(), 1);
-  assert.equal(await alle.first().locator('[data-test=bewertung-datenschutz]').count(), 1);
+  const hinweis = alle.first().locator('[data-test=bewertung-datenschutz]');
+  const steuerHinweis = 'Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+    'Bewertungsexport übernommen.';
+  assert.equal(await hinweis.count(), 1);
+  assert.ok((await hinweis.innerText()).includes(steuerHinweis));
   // über den Sternen der ersten Bewertung
   const satz = await alle.first().locator('[data-test=bewertung-datenschutz]').boundingBox();
   const stern = await alle.first().locator('[data-test=stern]').first().boundingBox();

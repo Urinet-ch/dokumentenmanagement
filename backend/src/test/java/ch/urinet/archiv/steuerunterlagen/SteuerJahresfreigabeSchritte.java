@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuerunterlagen;
 
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
@@ -28,15 +29,19 @@ public class SteuerJahresfreigabeSchritte {
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    IdentitaetsDienst identitaet;
+
     private String treuhaenderId;
     private Response antwort;
     private boolean freigabeAngelegt;
+    private boolean treuhaenderGesperrt;
     private long protokollStand;
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
         assertThat(jahr).isBetween(1, 9999);
-        treuhaenderId = "synthetisch-" + UUID.randomUUID();
+        treuhaenderId = Testanmeldung.sub("treuhaender-urinet");
         freigabeAngelegt = false;
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -45,6 +50,16 @@ public class SteuerJahresfreigabeSchritte {
             assertThat(zeile.next()).isTrue();
             protokollStand = zeile.getLong(1);
         }
+    }
+
+    @Angenommen("eine unbekannte Treuhänder-Kennung")
+    public void unbekannteKennung() {
+        treuhaenderId = "unbekannt-" + UUID.randomUUID();
+    }
+
+    @Angenommen("die Benutzerkennung von «{word}» als Freigabeziel")
+    public void benutzerkennungAlsZiel(String benutzer) {
+        treuhaenderId = Testanmeldung.sub(benutzer);
     }
 
     @Wenn("«{word}» das Jahr {int} für den synthetischen Treuhänder freigibt")
@@ -65,6 +80,20 @@ public class SteuerJahresfreigabeSchritte {
         if (antwort.statusCode() == 204) {
             freigabeAngelegt = false;
         }
+    }
+
+    @Wenn("der synthetische Treuhänder im Identitätsdienst gesperrt wird")
+    public void treuhaenderSperren() {
+        identitaet.aktivieren("urinet", treuhaenderId, false);
+        treuhaenderGesperrt = true;
+        assertThat(identitaet.benutzerLesen("urinet", treuhaenderId).aktiv()).isFalse();
+    }
+
+    @Wenn("der synthetische Treuhänder wieder aktiviert wird")
+    public void treuhaenderAktivieren() {
+        identitaet.aktivieren("urinet", treuhaenderId, true);
+        treuhaenderGesperrt = false;
+        assertThat(identitaet.benutzerLesen("urinet", treuhaenderId).aktiv()).isTrue();
     }
 
     @Dann("antwortet die Jahresfreigabe mit HTTP {int}")
@@ -99,6 +128,9 @@ public class SteuerJahresfreigabeSchritte {
 
     @After("@spec-01 or @spec-11")
     public void testfreigabeWiderrufen() {
+        if (treuhaenderGesperrt) {
+            treuhaenderAktivieren();
+        }
         if (freigabeAngelegt && treuhaenderId != null) {
             Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                     .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");

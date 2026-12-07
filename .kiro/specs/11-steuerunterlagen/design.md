@@ -172,6 +172,13 @@ Freigabezustand modelliert, nicht als Dokumentvertraulichkeit. Im Privatmandante
 Dokumentzugriff und Jahresexport eine Jahresfreigabe; die erforderlichen Folgeänderungen an
 Spec 01/02 sind in Spec 11 tasks.md ausgewiesen.
 
+Die Erteilung prüft den Zielbenutzer im Mandanten auf Status `AKTIV`, Rolle `treuhaender` und
+fehlenden Rollenkonflikt. Der Widerruf prüft dagegen nur den Inhaber, Mandant, Jahr und Kennungsformat:
+Auch ein gesperrter, deaktivierter, gelöschter oder anders gerollter Benutzer muss widerrufen werden
+können. Jeder Widerruf schreibt eine neue, bereits widerrufene Zeile. Fehlt ein früherer Stand,
+füllt die Zeile die obligatorischen Freigabefelder mit Akteur und Zeitpunkt des Widerrufs; sie
+bezeichnet damit keinen früheren aktiven Freigabezustand.
+
 Für Übersicht und Tabellenexport implementiert der Adapter zur Jahresfreigabe den gemeinsamen
 `SteuerSichtfilter`-Jahresvertrag. Als CDI-Decorator ergänzt er den
 fail-closed Platzhalter von 34.2. Vor der Aggregation prüft er sämtliche passenden bestätigten

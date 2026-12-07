@@ -83,7 +83,33 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
     Und die Antwort verrät keine Export- oder Dokumentdaten
 
+  @req-7.7 @jahresfreigabe-testidentitaeten
+  Szenario: Eine sichtbare Beilage nennt im Privat-Treuhänder-Export keine gesperrte Hauptfassung
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_RECHNUNG» ist Hauptfassung von «B_LOHN»
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 0 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/zuordnung-offen/{B_LOHN}.pdf |
+    Und das ZIP verrät nichts über das Dokument «B_RECHNUNG»
+
   @req-7.7
+  Szenario: Der Inhaber-Export behält die Zuordnung zur Hauptfassung
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_RECHNUNG» ist Hauptfassung von «B_LOHN»
+    Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 2 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/{B_RECHNUNG}/{B_LOHN}.pdf |
+
+  @req-7.7 @jahresfreigabe-testidentitaeten
   Szenario: Im Privatmandanten enthält der Export nur sichtbare Dokumente und ein Widerruf sperrt die Adresse
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Und «B_RECHNUNG» hat eine bestätigte private Steuermarkierung für das Jahr 2025
@@ -114,7 +140,7 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
 
-  @req-7.7
+  @req-7.7 @jahresfreigabe-testidentitaeten
   Szenario: Ein Privat-Treuhänder kann den Inhaber-Export trotz aktiver Jahresfreigabe nicht sehen
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
@@ -135,7 +161,7 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und die Antwort verrät keine Export- oder Dokumentdaten
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
 
-  @req-7.7
+  @req-7.7 @jahresfreigabe-testidentitaeten
   Szenario: Ein Privat-Treuhänder kann den Export eines anderen Treuhänders nicht sehen
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt

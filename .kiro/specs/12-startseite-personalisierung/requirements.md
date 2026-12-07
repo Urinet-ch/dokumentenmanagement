@@ -64,18 +64,17 @@ ohne Einrichtung arbeiten kann.
 #### Acceptance Criteria
 1. Das Archiv SOLL für jedes Element der Schnellansicht genau einen Eintrag im Element-Katalog führen, mit eindeutiger,
    stabiler Element-ID, Gruppe, Rechteprüfung und Einführungsdatum; jeder Menüpunkt mit Kachel hat genau eine Element-ID
-   und jede Element-ID genau einen Menüpunkt. Nachweis: JUnit (Katalog) und Vitest (Abgleich Katalog und `MENUE`).
-   Nachweis: JUnit `StartseitenElementTest.katalogIdsSindStabilEindeutigUndInMenueReihenfolge`,
-   `StartseitenElementTest.dtoUndOpenApiEntsprechenDemDomainKatalog`.
+   und jede Element-ID genau einen Menüpunkt. Nachweis: JUnit (Katalog:
+   `StartseitenElementTest.katalogIdsSindStabilEindeutigUndInMenueReihenfolge`,
+   `StartseitenElementTest.dtoUndOpenApiEntsprechenDemDomainKatalog`) und Vitest (Abgleich Katalog und `MENUE`).
 2. Eine einmal vergebene Element-ID SOLL nicht für ein anderes Element wiederverwendet werden; ändern sich Pfad oder
-   Beschriftung eines Elements, bleibt seine ID. Nachweis: Dokument.
-   Nachweis: Dokument (`design.md`, «Element-Katalog»).
+   Beschriftung eines Elements, bleibt seine ID. Nachweis: Dokument (`design.md`, «Element-Katalog»).
 3. WENN ein Benutzer ohne Anpassung die Startseite öffnet, DANN SOLL die App das Standardlayout seiner Rolle zeigen: alle
    sichtbaren Elemente in ihren Gruppen in der Reihenfolge des Katalogs und die sichtbaren Standard-Favoriten seiner Rolle
    im Abschnitt «Favoriten». (Entscheid Fabian 06.12.2026, OE-4)
 4. Die Standard-Favoriten je Rolle SOLLEN im Code stehen und nur Elemente nennen, die die Rolle nach der Rechtematrix sehen
-   kann. Nachweis: JUnit (jede Rolle, jedes genannte Element ist für sie zulässig).
-   Nachweis: JUnit `StartseitenElementTest.standardFavoritenSindJeRolleZulaessig`.
+   kann. Nachweis: JUnit (jede Rolle, jedes genannte Element ist für sie zulässig:
+   `StartseitenElementTest.standardFavoritenSindJeRolleZulaessig`).
 5. WENN sich das Standardlayout mit einem Release ändert, DANN SOLL das nur Benutzer ohne Anpassung betreffen; gespeicherte
    Anpassungen bleiben unverändert. Nachweis: JUnit.
 
@@ -158,9 +157,9 @@ Rollen und Rechtematrix die einzige Quelle der Berechtigung bleiben.
    stehen; API-Tokens SOLLEN HTTP 403 `NICHT_ERLAUBT` erhalten, ein Benutzer ohne gültigen Mandanten HTTP 403
    `MANDANT_FEHLT`.
 5. Diese Spec SOLL keine Aktion der Rechtematrix hinzufügen oder ändern; jeder Benutzer verwaltet nur seine eigene
-   Anpassung, und kein Endpunkt nimmt eine fremde Benutzer-ID entgegen. Nachweis: JUnit (`EndpunktWaechterTest`,
-   `RechtematrixSpecTest` unverändert grün).
-   Nachweis: JUnit `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung`,
+   Anpassung, und kein Endpunkt nimmt eine fremde Benutzer-ID entgegen. Nachweis: JUnit
+   (`EndpunktWaechterTest`, `RechtematrixSpecTest` unverändert grün):
+   `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung`,
    `StartseiteResourceTest.pfadMitFremderBenutzerkennungIstNichtErreichbar`,
    `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb`, `RechtematrixSpecTest.domainEntsprichtDerSpec`.
 
@@ -207,9 +206,8 @@ damit sie den Datenschutz nach revDSG nicht belastet.
    Beim Deaktivieren bleibt sie erhalten. Beim Abbau eines Mandanten (Spec 03, 8.3) entfällt sie mit dessen Schema.
 3. Das Archiv SOLL Lesen, Speichern und Zurücksetzen der Anpassung weder im Zugriffsprotokoll noch im Protokoll der
    Verwaltung festhalten; Logs nennen nur Fehlercode und Anfrage-ID, nie Element-Listen. Nachweis: JUnit (kein
-   Protokolleintrag) und Dokument (Begründung in design.md «Protokollierung»).
-   Nachweis: JUnit `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung` und Dokument
-   (`design.md`, «Protokollierung»).
+   Protokolleintrag: `StartseiteResourceTest.etagMandantentrennungRollenUndProtokollierung`) und Dokument
+   (Begründung in `design.md`, «Protokollierung»).
 4. Die Anpassung SOLL als eigener Datenort in Spec 08 (design.md, Tabelle der Datenorte) aufgeführt sein, mit
    Behandlung «mit dem Benutzer löschen». Nachweis: Dokument.
 5. «Lokale Einstellungen entfernen» auf Mein Konto (Spec 06, 11.9) SOLL die serverseitige Anpassung nicht berühren; die

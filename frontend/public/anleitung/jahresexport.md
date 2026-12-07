@@ -32,7 +32,7 @@ Der Export enthält nur Belege, die bereits archiviert sind. Noch nicht bestäti
 
 Im Privatmandanten kann ein Treuhänder nur eigene Jahresexporte für ein Jahr mit aktiver Jahresfreigabe sehen und herunterladen. Das ZIP enthält nur Dokumente, die der Treuhänder auch sonst sehen darf. Das Archiv prüft die Freigabe beim Anfordern, bei jeder Statusabfrage und beim Download erneut. Wird sie widerrufen, ist auch ein bereits erstellter Export nicht mehr zugänglich.
 
-Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresfreigabe kann nur der Inhaber erteilen oder widerrufen (Recht A37); eine Bedienfläche dafür gibt es derzeit nicht. Mehr zum Steuerzugriff steht unter «Steuerzugriff für Treuhänder».
+Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresfreigabe können nur Inhaberinnen und Inhaber erteilen oder widerrufen; eine Bedienfläche dafür gibt es derzeit nicht. Mehr zum Steuerzugriff steht unter «Steuerzugriff für Treuhänder».
 
 ## Häufige Meldungen
 - «Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.»: Warten Sie, bis der laufende Export «Bereit» oder «Fehlgeschlagen» zeigt.
