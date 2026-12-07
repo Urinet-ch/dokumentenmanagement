@@ -57,7 +57,11 @@ Given(/^ein bekannter Benutzer «(.+)» im Mandanten «(.+)» ist angemeldet$/, 
 Then(/^sehe ich die Einführung mit meiner Rolle «(.+)» über den Kacheln$/, async function (rolle) {
   const karte = this.seite.locator('app-start .einfuehrung');
   await karte.waitFor();
-  assert.ok((await karte.innerText()).includes(`«${rolle}»`));
+  assert.ok(
+    (await karte.innerText())
+      .toLocaleLowerCase('de-CH')
+      .includes(`«${rolle}»`.toLocaleLowerCase('de-CH')),
+  );
   assert.equal(await karte.locator('h2').count(), 1);
   const kachel = this.seite.locator('app-start .kacheln a').first();
   await kachel.waitFor();

@@ -78,6 +78,12 @@ public class StartseiteSchritte {
                 });
     }
 
+    @Dann("enthält der Startseitenkatalog die Elemente «{word}» und «{word}» nicht")
+    public void katalogEnthaeltElementeNicht(String erstes, String zweites) {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.<List<String>>path("katalog.id")).doesNotContain(erstes, zweites);
+    }
+
     @After("@spec-12")
     public void anpassungenEntfernen() {
         for (String benutzer : TESTBENUTZER) {

@@ -19,7 +19,7 @@ Funktionalität: Persönliche Startseite
       | treuhaender-urinet       |
       | geschaeftsstelle-vhf-gsk |
 
-  @req-6.1 @req-5.4
+  @req-6.1 @req-5.4 @req-10.3
   Szenariogrundriss: Jede Rolle speichert und liest ihre Anpassung im eigenen Mandanten
     Wenn «<benutzer>» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
     Dann ist die Startseitenantwort HTTP 200 mit ETag «1»
@@ -56,7 +56,7 @@ Funktionalität: Persönliche Startseite
     Wenn «inhaber-vhf-gsk» die Startseite abfragt
     Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
 
-  @req-5.2
+  @req-5.2 @req-10.3
   Szenariogrundriss: Ein Element ohne Rollenrecht lässt sich nicht speichern
     Wenn «<benutzer>» das Element «verwaltung-benutzer» als Favorit an Position 1 mit ETag «0» speichert
     Dann ist die Startseitenantwort HTTP 403 mit Fehlercode «NICHT_ERLAUBT»
@@ -93,7 +93,7 @@ Funktionalität: Persönliche Startseite
     Wenn «inhaber-urinet» die Startseite abfragt
     Dann enthält die Startseitenantwort das Element «suche» als «FAVORIT» an Position 1
 
-  @req-5.4
+  @req-5.4 @req-10.3
   Szenario: API-Tokens dürfen die persönliche Startseite nicht lesen oder ändern
     Angenommen für «urinet» gibt es das Token «startseite» mit Scope «import»
     Wenn das Token «startseite» GET «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
@@ -102,6 +102,14 @@ Funktionalität: Persönliche Startseite
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Wenn das Token «startseite» DELETE «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+
+  @req-5.2 @req-10.3 @wissen-freischaltung
+  Szenario: Ausgeschaltetes Wissen bleibt aus dem Startseitenkatalog und kann nicht favorisiert werden
+    Angenommen Wissen ist für «vhf-gsk» abgeschaltet
+    Wenn «inhaber-vhf-gsk» die Startseite abfragt
+    Dann enthält der Startseitenkatalog die Elemente «wissen» und «wissen-entwuerfe» nicht
+    Wenn «inhaber-vhf-gsk» das Element «wissen» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 403 mit Fehlercode «NICHT_ERLAUBT»
 
   @req-4.4
   Szenario: Zurücksetzen löscht die Anpassung mit passender Version
