@@ -29,6 +29,7 @@ class StartseiteResourceTest {
 
     private static final String PFAD = "/api/v1/ich/startseite";
     private static final String INHABER = "inhaber-urinet";
+    private static final String INHABER_VHF = "inhaber-vhf-gsk";
     private static final String MITARBEITER = "mitarbeiter-urinet";
 
     @Inject
@@ -48,12 +49,14 @@ class StartseiteResourceTest {
         mandantSicherstellen("urinet");
         mandantSicherstellen("vhf-gsk");
         anpassungEntfernen(INHABER);
+        anpassungEntfernen(INHABER_VHF);
         anpassungEntfernen(MITARBEITER);
     }
 
     @AfterEach
     void aufraeumen() {
         anpassungEntfernen(INHABER);
+        anpassungEntfernen(INHABER_VHF);
         anpassungEntfernen(MITARBEITER);
     }
 
@@ -112,6 +115,13 @@ class StartseiteResourceTest {
                     .as(benutzer).isEqualTo(200);
         }
 
+    }
+
+    @Test
+    void pfadMitFremderBenutzerkennungIstNichtErreichbar() {
+        String fremdeKennung = Testanmeldung.sub(MITARBEITER);
+        assertThat(given().auth().oauth2(Testanmeldung.token(INHABER)).get(PFAD + "/" + fremdeKennung).statusCode())
+                .isEqualTo(404);
     }
 
     @Test
@@ -200,8 +210,13 @@ class StartseiteResourceTest {
     void nichtFreigeschaltetesWissenUndAbgeschalteteSteuerSindNichtSichtbar() {
         MandantCode mandant = new MandantCode("vhf-gsk");
         boolean vorher = wissenPort.lesen(mandant).orElseThrow();
-        String token = Testanmeldung.token("inhaber-vhf-gsk");
+        String token = Testanmeldung.token(INHABER_VHF);
         try {
+            wissenPort.setzen(mandant, true);
+            wissen.vergessen(mandant);
+            Response gespeichert = speichern(token, "\"0\"", "wissen");
+            assertThat(gespeichert.statusCode()).isEqualTo(200);
+
             wissenPort.setzen(mandant, false);
             wissen.vergessen(mandant);
             Response funktionen = given().auth().oauth2(token).get("/api/v1/mandant/funktionen");
@@ -211,6 +226,7 @@ class StartseiteResourceTest {
             assertThat(gelesen.statusCode()).isEqualTo(200);
             assertThat(gelesen.<List<String>>path("katalog.id"))
                     .doesNotContain("wissen", "wissen-entwuerfe", "steuer");
+            assertThat(gelesen.<List<String>>path("elemente.id")).doesNotContain("wissen");
             for (String id : List.of("wissen", "wissen-entwuerfe", "steuer")) {
                 Response antwort = speichern(token, "\"0\"", id);
                 assertThat(antwort.statusCode()).as(id).isEqualTo(403);

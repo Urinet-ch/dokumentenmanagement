@@ -19,6 +19,11 @@ Funktionalität: Persönliche Startseite
       | treuhaender-urinet       |
       | geschaeftsstelle-vhf-gsk |
 
+  @req-5.4
+  Szenario: Benutzer ohne gültigen Mandanten dürfen die Startseite nicht lesen
+    Wenn «ohne-mandant» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 403 mit Fehlercode «MANDANT_FEHLT»
+
   @teilnachweis-6.1 @req-6.2 @req-6.3
   Szenario: Anpassungen bleiben je Benutzer und Mandant getrennt
     Wenn «inhaber-urinet» die Startseite abfragt
