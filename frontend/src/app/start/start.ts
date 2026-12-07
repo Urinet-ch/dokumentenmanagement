@@ -445,6 +445,8 @@ export class Start {
           (aktion) => this.anmeldung.darf(aktion),
           this.branding.branding().name,
           this.texte.kopf.rollen[rolle],
+          this.steuer.verfuegbar(),
+          rolle === 'inhaber',
         )
       : [];
   });

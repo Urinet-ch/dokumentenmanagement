@@ -1,8 +1,11 @@
 package ch.urinet.archiv.stapel.application;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.sicherheit.application.Sichtbarkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -11,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -24,11 +28,12 @@ public class StapelWeb {
     private final StapelSeitenbildPort seitenbild;
     private final Sichtbarkeit sichtbarkeit;
     private final MandantAufloesung mandant;
+    private final KonfigurationLesen konfiguration;
     private final Path arbeitsverzeichnis;
 
     public StapelWeb(StapelWebSpeicher speicher, StapelTrennungSpeicher trennung,
                      StapelOriginalPort originalPort, StapelSeitenbildPort seitenbild, Sichtbarkeit sichtbarkeit,
-                     MandantAufloesung mandant,
+                     MandantAufloesung mandant, KonfigurationLesen konfiguration,
                      @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path arbeitsverzeichnis) {
         this.speicher = speicher;
         this.trennung = trennung;
@@ -36,29 +41,43 @@ public class StapelWeb {
         this.seitenbild = seitenbild;
         this.sichtbarkeit = sichtbarkeit;
         this.mandant = mandant;
+        this.konfiguration = konfiguration;
         this.arbeitsverzeichnis = arbeitsverzeichnis;
     }
 
-    public List<StapelWebSpeicher.Zusammenfassung> listen(Optional<String> status) {
-        return speicher.listen(status);
+    public List<StapelWebSpeicher.Zusammenfassung> listen(Optional<String> status, Benutzer benutzer) {
+        List<StapelWebSpeicher.Zusammenfassung> stapel = speicher.listen(status);
+        if (!jahresfreigabeDokumente(benutzer)) {
+            return stapel;
+        }
+        return stapel.stream()
+                .map(zusammenfassung -> sichtbareZusammenfassung(zusammenfassung, benutzer))
+                .flatMap(Optional::stream)
+                .toList();
     }
 
     public Optional<StapelWebSpeicher.Protokoll> lesen(UUID id, Benutzer benutzer) {
-        return speicher.lesen(id).map(protokoll -> {
-            List<StapelWebSpeicher.Dokument> sichtbar = protokoll.dokumente().stream()
-                    .filter(dokument -> sichtbarkeit.sichtbar(benutzer, dokument.id())).toList();
-            var sichtbareIds = sichtbar.stream().map(StapelWebSpeicher.Dokument::id)
-                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
-            List<StapelWebSpeicher.Seite> seiten = protokoll.seiten().stream()
-                    .map(seite -> seite.dokumentId() == null || sichtbareIds.contains(seite.dokumentId()) ? seite
-                            : new StapelWebSpeicher.Seite(seite.nummer(), seite.typ(), seite.knappLeer(),
-                                    null, null))
-                    .toList();
-            return new StapelWebSpeicher.Protokoll(protokoll.stapel(), seiten, sichtbar, protokoll.meldungen());
-        });
+        Optional<StapelWebSpeicher.Protokoll> gelesen = speicher.lesen(id);
+        if (gelesen.isEmpty()) {
+            return Optional.empty();
+        }
+        StapelWebSpeicher.Protokoll protokoll = gelesen.get();
+        boolean jahresfreigabe = jahresfreigabeDokumente(benutzer);
+        if (jahresfreigabe) {
+            return stapelVollstaendigSichtbar(protokoll, benutzer) ? Optional.of(protokoll) : Optional.empty();
+        }
+        List<StapelWebSpeicher.Dokument> sichtbar = sichtbareDokumente(protokoll, benutzer);
+        return Optional.of(protokollFiltern(protokoll, sichtbar));
     }
 
-    public Optional<byte[]> vorschau(UUID id, int nummer) throws IOException, InterruptedException {
+    public Optional<byte[]> vorschau(UUID id, int nummer, Benutzer benutzer) throws IOException, InterruptedException {
+        if (jahresfreigabeDokumente(benutzer)) {
+            var protokoll = speicher.lesen(id);
+            if (protokoll.isEmpty() || !stapelVollstaendigSichtbar(protokoll.get(), benutzer)
+                    || protokoll.get().seiten().stream().noneMatch(seite -> seite.nummer() == nummer)) {
+                return Optional.empty();
+            }
+        }
         var stapel = trennung.laden(id);
         if (stapel.isEmpty() || nummer < 1 || nummer > stapel.get().seiten().size()) {
             return Optional.empty();
@@ -76,6 +95,68 @@ public class StapelWeb {
 
     public void aktion(UUID id, StapelWebSpeicher.AuftragAktion aktion) {
         speicher.aktion(id, aktion);
+    }
+
+    private Optional<StapelWebSpeicher.Zusammenfassung> sichtbareZusammenfassung(
+            StapelWebSpeicher.Zusammenfassung zusammenfassung, Benutzer benutzer) {
+        Optional<StapelWebSpeicher.Protokoll> gelesen = speicher.lesen(zusammenfassung.id());
+        if (gelesen.isEmpty()) {
+            return Optional.empty();
+        }
+        StapelWebSpeicher.Protokoll protokoll = gelesen.get();
+        if (!stapelVollstaendigSichtbar(protokoll, benutzer)) {
+            return Optional.empty();
+        }
+        return Optional.of(protokoll.stapel());
+    }
+
+    private StapelWebSpeicher.Protokoll protokollFiltern(StapelWebSpeicher.Protokoll protokoll,
+                                                          List<StapelWebSpeicher.Dokument> dokumente) {
+        Set<UUID> ids = dokumente.stream().map(StapelWebSpeicher.Dokument::id)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        List<StapelWebSpeicher.Seite> seiten = protokoll.seiten().stream()
+                .map(seite -> seite.dokumentId() == null || ids.contains(seite.dokumentId()) ? seite
+                        : new StapelWebSpeicher.Seite(seite.nummer(), seite.typ(), seite.knappLeer(), null, null))
+                .toList();
+        return new StapelWebSpeicher.Protokoll(protokoll.stapel(), seiten, dokumente, protokoll.meldungen());
+    }
+
+    private List<StapelWebSpeicher.Dokument> sichtbareDokumente(StapelWebSpeicher.Protokoll protokoll,
+                                                                 Benutzer benutzer) {
+        Set<UUID> sichtbareIds = sichtbarkeit.sichtbareDokumentIds(benutzer,
+                protokoll.dokumente().stream().map(StapelWebSpeicher.Dokument::id).toList());
+        return protokoll.dokumente().stream()
+                .filter(dokument -> sichtbareIds.contains(dokument.id()))
+                .toList();
+    }
+
+    private boolean stapelVollstaendigSichtbar(StapelWebSpeicher.Protokoll protokoll, Benutzer benutzer) {
+        StapelWebSpeicher.Zusammenfassung stapel = protokoll.stapel();
+        List<StapelWebSpeicher.Dokument> dokumente = protokoll.dokumente();
+        if (dokumente.isEmpty() || stapel.dokumente() == null || stapel.dokumente() != dokumente.size()
+                || stapel.seiten() == null || stapel.seiten() != protokoll.seiten().size()) {
+            return false;
+        }
+        Set<UUID> dokumentIds = dokumente.stream().map(StapelWebSpeicher.Dokument::id)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        if (dokumentIds.size() != dokumente.size()
+                || protokoll.seiten().stream().anyMatch(seite -> seite.dokumentId() != null
+                        && !dokumentIds.contains(seite.dokumentId()))
+                || protokoll.seiten().stream().anyMatch(seite -> switch (seite.typ()) {
+                    case "INHALT", "LEER" -> seite.dokumentId() == null;
+                    case "TRENN", "ORDNER" -> seite.dokumentId() != null;
+                    default -> true;
+                })
+                || dokumente.stream().anyMatch(dokument -> protokoll.seiten().stream()
+                        .noneMatch(seite -> dokument.id().equals(seite.dokumentId())))) {
+            return false;
+        }
+        return sichtbarkeit.sichtbareDokumentIds(benutzer, dokumentIds).containsAll(dokumentIds);
+    }
+
+    private boolean jahresfreigabeDokumente(Benutzer benutzer) {
+        return benutzer.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT;
     }
 
     private static void dateienLoeschen(Path verzeichnis) throws IOException {

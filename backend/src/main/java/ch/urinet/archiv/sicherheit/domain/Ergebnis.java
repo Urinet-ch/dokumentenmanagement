@@ -13,10 +13,12 @@ public enum Ergebnis {
     /** «erlaubt (nur lesend)» */
     NUR_LESEND,
     /** «nur selbst erfasste» */
-    NUR_SELBST_ERFASSTE;
+    NUR_SELBST_ERFASSTE,
+    /** «nur mit Jahresfreigabe»: der konkrete Steuerzugriff muss das Jahr gesondert prüfen */
+    NUR_MIT_JAHRESFREIGABE;
 
-    /** Die Aktion ist für die Rolle grundsätzlich zugänglich; Einschränkungen je Dokument prüft die Sichtbarkeit. */
+    /** Ohne Jahreskontext bleibt ein bedingtes Steuerrecht gesperrt; der Steuer-Sichtfilter prüft es gesondert. */
     public boolean zugaenglich() {
-        return this != VERBOTEN;
+        return this != VERBOTEN && this != NUR_MIT_JAHRESFREIGABE;
     }
 }

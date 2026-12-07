@@ -414,14 +414,14 @@ class MandantEigentuemerTest {
         List<String> tabellen = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
                 "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version",
                 "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-                "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur");
+                "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur");
         var feld = Class.forName("ch.urinet.archiv.mandant.adapter.out.persistence.LiquibaseMandantDatenbank")
                 .getDeclaredField("NUR_EINFUEGEN");
         feld.setAccessible(true);
         assertThat(feld.get(null)).isEqualTo(tabellen);
 
-        provisionierung.anlegen("probe-einfuegen", null, null);
         String schema = "m_probe_einfuegen";
+        datenbank.schemaAnlegen(schema);
         try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
             for (String tabelle : tabellen) {
                 for (String recht : List.of("UPDATE", "DELETE", "TRUNCATE")) {

@@ -242,6 +242,8 @@ class SteuerKiNachlaufHandlerTest {
             public boolean steuerfunktionAktiv() { return aktiv.get(); }
             public List<SteuerKategorie> aktiveKategorien() { return List.of(); }
             public java.util.Optional<SteuerKategorie> aktiveKategorie(String code) { return java.util.Optional.empty(); }
+            public java.util.Optional<ch.urinet.archiv.dokumentart.domain.Vertraulichkeit>
+                    mindestVertraulichkeit(String code) { return java.util.Optional.empty(); }
             public List<SteuerKategorie> kategorien(MandantCode mandant) { return List.of(); }
             public List<ch.urinet.archiv.ki.domain.SteuerVorschlag> vorschlaegeSpeichern(UUID id,
                     List<ch.urinet.archiv.ki.domain.SteuerVorschlag> vorschlaege) { throw new AssertionError(); }

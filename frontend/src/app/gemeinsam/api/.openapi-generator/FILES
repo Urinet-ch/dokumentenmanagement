@@ -206,6 +206,7 @@ model/startseiten-zustand.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
 model/steuer-auswahl.ts
+model/steuer-jahresfreigabe.ts
 model/steuer-markierung-angaben.ts
 model/steuer-markierung-mehrfach-aendern.ts
 model/steuer-markierung-version.ts

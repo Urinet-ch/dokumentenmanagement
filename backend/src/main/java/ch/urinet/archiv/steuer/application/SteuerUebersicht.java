@@ -2,6 +2,7 @@ package ch.urinet.archiv.steuer.application;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -32,7 +33,7 @@ public class SteuerUebersicht {
         if (seite < 0 || seite > (Integer.MAX_VALUE - SEITENGROESSE) / SEITENGROESSE) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        pruefen(jahr);
+        pruefen(jahr, SteuerAktion.A32);
         var daten = abfrage.seite(jahr, seite * SEITENGROESSE, SEITENGROESSE + 1);
         var zeilen = daten.zeilen();
         boolean weitere = zeilen.size() > SEITENGROESSE;
@@ -42,7 +43,7 @@ public class SteuerUebersicht {
 
     @Transactional
     public List<SteuerUebersichtAbfrage.Zeile> exportieren(int jahr, String kategorie) {
-        pruefen(jahr);
+        pruefen(jahr, SteuerAktion.A33);
         var zeilen = abfrage.laden(jahr, kategorie, 0, EXPORTGRENZE + 1);
         if (zeilen.size() > EXPORTGRENZE) {
             throw new FachFehler(Fehlercode.STEUER_UEBERSICHT_ZU_GROSS);
@@ -50,11 +51,11 @@ public class SteuerUebersicht {
         return zeilen;
     }
 
-    private void pruefen(int jahr) {
+    private void pruefen(int jahr, SteuerAktion aktion) {
         if (jahr < 1 || jahr > 9999) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        sichtfilter.pruefen(jahr);
+        sichtfilter.pruefen(aktion, jahr);
         if (!kategorien.steuerfunktionAktiv()) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
@@ -78,11 +79,12 @@ public class SteuerUebersicht {
                 || neuesJahr == null && (kategorie == null || kategorie.isBlank())) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        pruefen(jahr);
+        pruefen(jahr, SteuerAktion.A32);
+        sichtfilter.pruefen(SteuerAktion.A30, jahr);
         List<SteuerUebersichtAbfrage.Zeile> sichtbar = abfrage.auswahl(jahr,
                 auswahl.stream().map(Auswahl::markierungId).toList());
         if (neuesJahr != null) {
-            sichtfilter.pruefen(neuesJahr);
+            sichtfilter.pruefen(SteuerAktion.A30, neuesJahr);
         }
         Set<Auswahl> sichtbareStaende = sichtbar.stream()
                 .map(z -> new Auswahl(z.dokumentId(), z.markierungId(), z.version())).collect(Collectors.toSet());

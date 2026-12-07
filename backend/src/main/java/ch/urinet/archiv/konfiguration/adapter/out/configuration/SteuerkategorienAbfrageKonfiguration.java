@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration.adapter.out.configuration;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.domain.SteuerAnwendungsbereich;
 import ch.urinet.archiv.konfiguration.domain.SteuerKategorieStatus;
@@ -46,6 +47,14 @@ public class SteuerkategorienAbfrageKonfiguration implements SteuerkategorienAbf
             return Optional.empty();
         }
         return aktiveKategorien().stream().filter(kategorie -> kategorie.code().equals(code)).findFirst();
+    }
+
+    @Override
+    public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+        return konfiguration.aktuell().steuer().kategorien().stream()
+                .filter(k -> k.code().equals(code) && !k.gesperrt())
+                .map(k -> Vertraulichkeit.valueOf(k.mindestVertraulichkeit().name()))
+                .findFirst();
     }
 
     private static SteuerBereich bereich(SteuerAnwendungsbereich bereich) {

@@ -172,6 +172,16 @@ Freigabezustand modelliert, nicht als Dokumentvertraulichkeit. Im Privatmandante
 Dokumentzugriff und Jahresexport eine Jahresfreigabe; die erforderlichen Folgeänderungen an
 Spec 01/02 sind in Spec 11 tasks.md ausgewiesen.
 
+Für Übersicht und Tabellenexport implementiert der Adapter zur Jahresfreigabe den gemeinsamen
+`SteuerSichtfilter`-Jahresvertrag. Als CDI-Decorator ergänzt er den
+fail-closed Platzhalter von 34.2. Vor der Aggregation prüft er sämtliche passenden bestätigten
+Markierungen gegen Jahresfreigabe, Dokumentrechte und Mindest-Vertraulichkeit. Tabellensperren
+auf den Steuertabellen halten Markierungen und Jahresfreigaben bis zum Ende der Transaktion stabil,
+ohne Uploads oder Verarbeitung über die Dokumenttabelle zu blockieren. Der Sichtfilter setzt
+während dieser Prüfung ein Statement-Timeout von 30 Sekunden und stellt danach die vorherige
+Transaktionsgrenze wieder her. Jahresabfragen desselben Mandanten laufen nacheinander, damit
+gleichzeitige Mehrfachänderungen keine Sperren hochstufen und sich dabei gegenseitig blockieren.
+
 ## Erfassung, KI und Eingangskorb
 
 Der bestehende Erfassungsaufruf erhält im JSON-Schema optionale Felder für vorgeschlagenes

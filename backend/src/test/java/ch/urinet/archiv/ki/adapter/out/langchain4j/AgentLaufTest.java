@@ -11,11 +11,15 @@ import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
+import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -123,15 +127,35 @@ class AgentLaufTest {
 
     @Test
     void eingabeschaetzungUmfasstAuchVerlaufUndWerkzeugbeschreibungen() {
-        AgentLauf lauf = lauf(List.of(), 10);
-        lauf.oeffentlicheAbrechnungAktivieren();
-        String text = "ä".repeat(3000);
-        String beschreibung = "W".repeat(4000);
-        var werkzeug = ToolSpecification.builder().name("probe").description(beschreibung).build();
-        var anfrage = ChatRequest.builder().messages(UserMessage.from(text))
+        String text = "Zeig mir bitte die letzte passende Offerte für den Kunden «Muster AG».";
+        String beschreibung = "Durchsucht veröffentlichte Dokumente anhand von Suchbegriffen und liefert passende Quellen."
+                .repeat(4);
+        String schemaBeschreibung = "Suchbegriffe und Kontext".repeat(4);
+        var schema = JsonObjectSchema.builder()
+                .addProperty("frage", JsonStringSchema.builder().description(schemaBeschreibung).build())
+                .build();
+        var werkzeug = ToolSpecification.builder().name("dokumente_suchen").description(beschreibung)
+                .parameters(schema).build();
+        var nachrichten = List.<ChatMessage>of(SystemMessage.from("Beantworte Fragen zu veröffentlichten Dokumenten mit Quellen."),
+                UserMessage.from(text), AiMessage.from("Ich suche in den freigegebenen Dokumenten."));
+        var anfrageOhneWerkzeug = ChatRequest.builder().messages(nachrichten).build();
+        var anfrage = ChatRequest.builder().messages(nachrichten)
                 .toolSpecifications(List.of(werkzeug)).build();
-        assertThat(lauf.modellGestartet(anfrage)).isTrue();
-        assertThat(lauf.ausstehendeEingabe()).isGreaterThan(6000 + beschreibung.length());
+        long bisherigeSchaetzung = 1024L + 2L * anfrage.toString().getBytes(StandardCharsets.UTF_8).length;
+        AgentLauf mitWerkzeug = lauf(List.of(), 10);
+        AgentLauf ohneWerkzeug = lauf(List.of(), 10);
+        mitWerkzeug.oeffentlicheAbrechnungAktivieren();
+        ohneWerkzeug.oeffentlicheAbrechnungAktivieren();
+
+        assertThat(mitWerkzeug.modellGestartet(anfrage)).isTrue();
+        assertThat(ohneWerkzeug.modellGestartet(anfrageOhneWerkzeug)).isTrue();
+        assertThat(mitWerkzeug.ausstehendeEingabe()).isGreaterThanOrEqualTo(bisherigeSchaetzung);
+        assertThat(mitWerkzeug.ausstehendeEingabe() - ohneWerkzeug.ausstehendeEingabe())
+                .isGreaterThan(utf8Bytes(werkzeug.name()) + utf8Bytes(beschreibung) + utf8Bytes(schemaBeschreibung));
+    }
+
+    private static int utf8Bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8).length;
     }
 
     @Test

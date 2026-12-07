@@ -168,6 +168,15 @@ public class DownloadSchritte {
         assertThat(bis).isAfter(Instant.now()).isBeforeOrEqualTo(Instant.now().plusSeconds(300));
     }
 
+    @Dann("liefert das Archiv den geschützten Datei-Stream ohne Object-Storage-Adresse")
+    public void geschuetzterStream() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.header("Location")).isNull();
+        assertThat(antwort.header("Cache-Control")).contains("private", "no-store");
+        assertThat(antwort.header("Content-Type")).matches("(application|image)/.+");
+        assertThat(antwort.asString()).isNotEmpty().doesNotContain("X-Amz-");
+    }
+
     @Dann("antwortet das Archiv mit {int} «{word}» ohne Adresse")
     public void fehlerOhneAdresse(int status, String code) {
         assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(code);
@@ -177,6 +186,10 @@ public class DownloadSchritte {
 
     @Dann("leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird")
     public void umleitung() {
+        if (antwort.statusCode() == 200) {
+            geschuetzterStream();
+            return;
+        }
         assertThat(antwort.statusCode()).isEqualTo(302);
         assertThat(antwort.header("Cache-Control")).contains("no-store");
         String adresse = antwort.header("Location");
@@ -188,6 +201,10 @@ public class DownloadSchritte {
 
     @Und("die Adresse liefert «{}»")
     public void inhalt(String erwartet) throws Exception {
+        if (antwort.statusCode() == 200 && !"application/json".equals(antwort.contentType().split(";")[0])) {
+            assertThat(antwort.asString()).isEqualTo(erwartet);
+            return;
+        }
         try (HttpClient http = HttpClient.newHttpClient()) {
             String adresse = antwort.statusCode() == 200 ? antwort.jsonPath().getString("url")
                     : antwort.header("Location");
@@ -215,6 +232,10 @@ public class DownloadSchritte {
 
     @Und("die Adresse verlangt die Anzeige «{word}»")
     public void anzeige(String erwartet) {
+        if (antwort.statusCode() == 200) {
+            assertThat(antwort.header("Content-Disposition")).startsWith(erwartet);
+            return;
+        }
         String adresse = antwort.statusCode() == 200 ? antwort.jsonPath().getString("url")
                 : antwort.header("Location");
         String disposition = Pattern.compile("[?&]response-content-disposition=([^&]*)").matcher(adresse)
@@ -248,6 +269,10 @@ public class DownloadSchritte {
             if (status == 302) {
                 assertThat(r.statusCode()).as(fall).isEqualTo(302);
                 assertThat(r.header("Location")).as(fall).contains("versionId=");
+            } else if (status == 200) {
+                assertThat(r.statusCode()).as(fall).isEqualTo(200);
+                assertThat(r.header("Location")).as(fall).isNull();
+                assertThat(r.header("Cache-Control")).as(fall).contains("private", "no-store");
             } else {
                 assertThat(ProblemDetails.pruefen(r, status)).as(fall).isEqualTo(zeile.get("fehlercode"));
                 assertThat(r.header("Location")).as(fall).isNull();

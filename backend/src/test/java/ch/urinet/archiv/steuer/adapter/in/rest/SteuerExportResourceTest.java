@@ -86,9 +86,10 @@ class SteuerExportResourceTest {
             try (Connection c = datenbank.getConnection();
                  PreparedStatement s = c.prepareStatement("""
                          select details->>'grund', dokument_id, ip::text from m_urinet.zugriff_protokoll
-                         where aktion = 'EXPORTIEREN' and details->>'grund' like ?
+                         where aktion = 'EXPORTIEREN' and benutzer = ? and details->>'grund' like ?
                          """)) {
-                s.setString(1, "steuerjahr=" + jahr + ";ergebnis=%");
+                s.setString(1, Testanmeldung.sub("inhaber-urinet"));
+                s.setString(2, "steuerjahr=" + jahr + ";ergebnis=%");
                 try (var r = s.executeQuery()) {
                     int gestartet = 0;
                     int abgeschlossen = 0;
@@ -96,7 +97,8 @@ class SteuerExportResourceTest {
                     while (r.next()) {
                         auditzeilen.add(r.getString(1) + " ip=" + r.getString(3));
                         assertThat(r.getObject(2)).isNotNull();
-                        assertThat(r.getString(3)).isEqualTo("192.0.2.17/32");
+                        assertThat(r.getString(3)).as("IP der Auditzeile %s", r.getString(1))
+                                .isEqualTo("192.0.2.17/32");
                         assertThat(r.getString(1)).doesNotContain("Testpartner", "12.34");
                         if (r.getString(1).endsWith("GESTARTET")) {
                             gestartet++;

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -53,6 +54,11 @@ public class SteuerVorschlagAblageAdapter implements SteuerVorschlagAblage {
     @Override
     public Optional<SteuerKategorie> aktiveKategorie(String code) {
         return kategorienAbfrage.aktiveKategorie(code);
+    }
+
+    @Override
+    public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+        return kategorienAbfrage.mindestVertraulichkeit(code);
     }
 
     @Override

@@ -623,9 +623,23 @@ public class AblageStub implements AblagePort {
     }
 
     @Override
+    public synchronized Kopie exportKopieren(MandantCode mandant, String schluessel, String versionId,
+                                             OutputStream ziel) {
+        if (!schluessel.startsWith("exporte/")) {
+            throw new IllegalArgumentException("Nur Versionen unter exporte/: " + schluessel);
+        }
+        return kopieSchreiben(mandant, schluessel, versionId, ziel);
+    }
+
+    @Override
     public synchronized boolean exportVorhanden(MandantCode mandant, String schluessel, String versionId,
                                                 long groesse) {
-        return liste(mandant, schluessel).stream().anyMatch(x -> x.versionId().equals(versionId));
+        List<Version> dateien = liste(mandant, schluessel);
+        if (dateien.isEmpty()) {
+            return false;
+        }
+        Version aktuell = dateien.getLast();
+        return aktuell.versionId().equals(versionId) && aktuell.groesse() == groesse;
     }
 
     @Override

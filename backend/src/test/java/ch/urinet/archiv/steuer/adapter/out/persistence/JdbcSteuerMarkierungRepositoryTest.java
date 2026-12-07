@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer.adapter.out.persistence;
 
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -293,13 +294,16 @@ class JdbcSteuerMarkierungRepositoryTest {
                     .getSingleResult()).isEqualTo("30s");
             @SuppressWarnings("unchecked")
             List<String> dokumente = entityManager.createNativeQuery("""
-                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name)
-                    select gen_random_uuid(), 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner
+                    insert into dokument (id, quelle, erstellt_von, status, datum, geschaeftsjahr, partner_name,
+                        bestaetigt, vertraulichkeit)
+                    select gen_random_uuid(), 'GENERATOR', 'test', 'ARCHIVIERT', :datum, :jahr, :partner,
+                        :zeit, 'NORMAL'
                     from generate_series(1, :anzahl)
                     returning id::text
                     """).setParameter("datum", LocalDate.of(steuerjahr, 1, 1))
                     .setParameter("jahr", steuerjahr).setParameter("partner", partner)
-                    .setParameter("anzahl", SteuerUebersicht.EXPORTGRENZE + 1).getResultList();
+                    .setParameter("zeit", ZEIT).setParameter("anzahl", SteuerUebersicht.EXPORTGRENZE + 1)
+                    .getResultList();
             weitereDokumente.addAll(dokumente.stream().map(UUID::fromString).toList());
             entityManager.createNativeQuery("""
                     insert into steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
@@ -330,8 +334,13 @@ class JdbcSteuerMarkierungRepositoryTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.of(new SteuerKategorie(code, "Synthetisch", SteuerBereich.FIRMA, "v1"));
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.of(Vertraulichkeit.NORMAL);
+            }
         };
-        SteuerUebersicht service = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht,
+        SteuerUebersicht service = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht,
                 new SteuerMarkierungen(dokumente, repository, kategorien));
         var erste = im(URINET, () -> service.seite(steuerjahr, 0));
         assertThat(erste.zeilen()).hasSize(100);
@@ -443,9 +452,14 @@ class JdbcSteuerMarkierungRepositoryTest {
                 if (code.equals(firma.code())) return Optional.of(firma);
                 return code.equals(privat.code()) ? Optional.of(privat) : Optional.empty();
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
+            }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
-        SteuerUebersicht gemeinsam = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht, service);
+        SteuerUebersicht gemeinsam = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht, service);
         im(URINET, () -> {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""
@@ -512,9 +526,14 @@ class JdbcSteuerMarkierungRepositoryTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return code.equals(firma.code()) ? Optional.of(firma) : Optional.empty();
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
+            }
         };
         SteuerMarkierungen service = new SteuerMarkierungen(dokumente, repository, kategorien);
-        SteuerUebersicht gemeinsam = new SteuerUebersicht(jahr -> { }, kategorien, uebersicht, service);
+        SteuerUebersicht gemeinsam = new SteuerUebersicht((aktion, jahr) -> { }, kategorien, uebersicht, service);
         im(URINET, () -> {
             for (UUID id : List.of(erstesDokument, zweitesDokument)) {
                 entityManager.createNativeQuery("""

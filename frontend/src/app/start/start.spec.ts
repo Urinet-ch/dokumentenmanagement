@@ -10,6 +10,7 @@ import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { BrandingService, STANDARD_BRANDING } from '../gemeinsam/branding.service';
 import { Aktion, darf } from '../gemeinsam/anmeldung/rechte';
 import { StartseiteAnpassungService } from '../startseite/startseite-anpassung.service';
+import { SteuerFunktion } from '../steuer/steuer-funktion';
 
 describe('Start', () => {
   const online = signal(true);
@@ -71,6 +72,33 @@ describe('Start', () => {
   });
 
   describe('Einführung auf der Startseite', () => {
+    it('ergänzt die Steuerübersicht bei verfügbarer Steuerfunktion in der Einführung', async () => {
+      const verfuegbar = signal(false);
+      TestBed.configureTestingModule({
+        imports: [Start],
+        providers: [
+          provideRouter([]),
+          { provide: ONLINE, useValue: signal(true) },
+          { provide: SteuerFunktion, useValue: { verfuegbar } },
+          { provide: EinfuehrungVermerk, useValue: { bekannt: signal(false), erneut: signal(false), schritt: signal(4) } },
+          { provide: AnmeldungService, useValue: {
+            angemeldet: () => true,
+            benutzer: () => ({ id: 'test', name: 'Test', mandant: 'test', rolle: 'inhaber' }),
+            darf: (aktion: Aktion) => darf('inhaber', aktion),
+          } },
+        ],
+      });
+      const fixture = TestBed.createComponent(Start);
+      await fixture.whenStable();
+      const karte = fixture.nativeElement.querySelector('.einfuehrung') as HTMLElement;
+      expect(karte.textContent).not.toContain('Steuerübersicht');
+      expect(karte.textContent).not.toContain('PDF-Steuermappe');
+      verfuegbar.set(true);
+      await fixture.whenStable();
+      expect(karte.textContent).toContain('Steuerübersicht');
+      expect(karte.textContent).toContain('PDF-Steuermappe anfordern und herunterladen');
+    });
+
     it('zeigt sie nur für einen neuen Benutzer und behält die Kacheln', async () => {
       const bekannt = signal<boolean | null>(null);
       const rolle = signal<'inhaber' | null>('inhaber');
