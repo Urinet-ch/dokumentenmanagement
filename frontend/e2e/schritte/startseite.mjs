@@ -1,31 +1,8 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import axe from 'axe-core';
-import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
+import { archivAttrappe, STARTSEITE_ELEMENTE as ELEMENTE } from '../hilfen/archiv-attrappe.mjs';
 import { keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
-
-const ELEMENTE = [
-  'eingangskorb',
-  'erfassen',
-  'suche',
-  'chat',
-  'trennblaetter',
-  'stapel',
-  'kontakte',
-  'wissen',
-  'wissen-entwuerfe',
-  'importe',
-  'steuer',
-  'vollstaendigkeit',
-  'jahresexport',
-  'verwaltung-einstellungen',
-  'verwaltung-benutzer',
-  'verwaltung-dokumentarten',
-  'verwaltung-protokoll',
-  'chat-auswertung',
-  'verwaltung-api-tokens',
-  'quellen',
-];
 
 Given('die Mandanten «urinet» und «vhf-gsk» sind angelegt', function () {});
 
