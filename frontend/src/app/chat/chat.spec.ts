@@ -537,7 +537,8 @@ describe('Chat (Req 6.1–6.3)', () => {
     });
 
     expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim())
-      .toBe('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+      .toBe('Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+        'Bewertungsexport übernommen. Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
     expect(element.querySelector('[data-test=bewertung-datenschutz]')).toBeNull();
     expect(element.querySelector('[data-test=bewertung]')).not.toBeNull();
     expect(knopf(t.analyseVorschlagen)).toBeUndefined();

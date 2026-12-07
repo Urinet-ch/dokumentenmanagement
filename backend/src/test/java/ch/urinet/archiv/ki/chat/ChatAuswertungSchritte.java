@@ -385,6 +385,15 @@ public class ChatAuswertungSchritte {
         assertThat(zipDateien.get("bewertungen.jsonl").lines().count()).isEqualTo(anzahl);
     }
 
+    @Dann("enthält der Chat-Auswertungs-Export die Steuerantwort-Bewertung nur als Zähler")
+    public void exportSteuerantwortNurAlsZaehler() {
+        String bewertungen = zipDateien.get("bewertungen.jsonl");
+        String readme = zipDateien.get("README.txt");
+        assertThat(bewertungen).doesNotContain("STEUERANTWORT", "SYNTH-STEUERFRAGE", "SYNTH-STEUERANTWORT");
+        assertThat(readme).contains("Anzahl Steuerantwort-Bewertungen:", "Kennzeichen: STEUERANTWORT")
+                .doesNotContain("SYNTH-STEUERFRAGE", "SYNTH-STEUERANTWORT", "Werkzeugparameter");
+    }
+
     @Dann("enthält der Chat-Auswertungs-Export den Text «{}» nicht")
     public void exportOhneText(String text) {
         assertThat(String.join("\n", zipDateien.values())).doesNotContain(text);

@@ -73,6 +73,18 @@ Funktionalität: Manuelle Steuermarkierungen
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
     Und eine Mehrfachänderung protokolliert jede Markierung einzeln
 
+  @steuer-uebersicht @req-8.3 @req-8.5
+  Szenario: Der Treuhänder sieht nur mit eigener Jahresfreigabe und bis zum Widerruf
+    Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
+    Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
+    Wenn ich die Steuerübersicht für das Geschäftsjahr lese
+    Und geänderte Belegangaben erscheinen in der Übersicht
+    Und eine aktive Jahresfreigabe erlaubt dem Treuhänder die Übersicht und Exporte
+    Wenn der Treuhänder die Steuerübersicht und den Export dieses Jahres abruft
+    Dann darf der Treuhänder lesen, aber keine Steuermarkierung ändern oder bestätigen
+    Wenn der Inhaber diese Jahresfreigabe widerruft
+    Dann erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export
+
   @steuer-uebersicht @req-4.1 @req-4.2 @req-5.1 @req-8.4 @req-9.3
   Szenario: Mehrere Markierungen derselben Datei bleiben nach Kategorie und Steuerjahr getrennt
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
