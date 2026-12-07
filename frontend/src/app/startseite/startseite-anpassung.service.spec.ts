@@ -19,6 +19,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     rolle: 'inhaber',
   });
   const online = signal(true);
+  const rechteAktualisieren = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   let http: HttpTestingController;
   let dienst: StartseiteAnpassungService;
 
@@ -30,8 +31,10 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
   };
 
   beforeEach(() => {
+    vi.useFakeTimers();
     benutzer.set({ id: 'u1', name: 'Test', mandant: 'm1', rolle: 'inhaber' });
     online.set(true);
+    rechteAktualisieren.mockClear();
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -39,7 +42,11 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
         { provide: ONLINE, useValue: online },
         {
           provide: AnmeldungService,
-          useValue: { angemeldet: computed(() => true), benutzer: benutzer.asReadonly() },
+          useValue: {
+            angemeldet: computed(() => true),
+            benutzer: benutzer.asReadonly(),
+            rechteAktualisieren,
+          },
         },
       ],
     });
@@ -48,7 +55,11 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     TestBed.tick();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    http.verify();
+  });
 
   function laden(etag = '"0"'): void {
     const anfrage = http.expectOne(
@@ -143,6 +154,7 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
       .expectOne((request) => request.method === 'PUT')
       .flush({}, { status: 403, statusText: 'Forbidden' });
     await expect(ergebnis).resolves.toBe('rechte');
+    expect(rechteAktualisieren).toHaveBeenCalledOnce();
     laden('"2"');
   });
 
@@ -153,15 +165,18 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     await expect(ergebnis).resolves.toBe('fehler');
   });
 
-  it('zeigt bei Zeitüberschreitung still das Standardlayout und lädt beim nächsten Öffnen', async () => {
+  it('lässt den GET nach Zeitüberschreitung weiterlaufen und übernimmt ihn beim nächsten Öffnen', () => {
     const anfrage = http.expectOne((request) => request.method === 'GET');
-    await new Promise((resolve) => setTimeout(resolve, 1600));
-    expect(anfrage.cancelled).toBe(true);
+    vi.advanceTimersByTime(1500);
+    expect(anfrage.cancelled).toBe(false);
     expect(dienst.geladen()).toBe(true);
     expect(dienst.ladefehler()).toBe(false);
     expect(dienst.stand()).toBeNull();
+    const spaeter = { ...dto, angepasst: true };
+    anfrage.flush(spaeter, { headers: { ETag: '"3"' } });
+    expect(dienst.stand()).toBeNull();
     dienst.oeffnen();
-    laden();
+    expect(dienst.stand()).toEqual(spaeter);
     expect(dienst.bereit()).toBe(true);
   });
 

@@ -27,6 +27,30 @@ describe('Startseitenlayout (Req 1.1, 1.3, 2.2, 3.4, 7.2)', () => {
     ).toBe(false);
   });
 
+  it('wendet neue Standard-Favoriten nur ohne gespeicherte Anpassung an', () => {
+    const ohneAnpassung = startseiteLayout(MENUE, null, 'inhaber', heute);
+    const mitAnpassung: StartseiteDto = {
+      angepasst: true,
+      geaendertAm: '2026-12-01T12:00:00Z',
+      elemente: [
+        { id: 'chat', zustand: 'FAVORIT', position: 1 },
+        { id: 'eingangskorb', zustand: 'AUSGEBLENDET', position: null },
+      ],
+      katalog: MENUE.map((eintrag) => ({ id: eintrag.element, eingefuehrt: 'Bestand' })),
+    };
+    const nachRelease = startseiteLayout(MENUE, mitAnpassung, 'inhaber', heute);
+
+    expect(ohneAnpassung.favoriten.map((kachel) => kachel.punkt.element)).toEqual([
+      'eingangskorb',
+      'erfassen',
+      'suche',
+    ]);
+    expect(nachRelease.favoriten.map((kachel) => kachel.punkt.element)).toEqual(['chat']);
+    expect(nachRelease.ausgeblendet.map((kachel) => kachel.punkt.element)).toEqual([
+      'eingangskorb',
+    ]);
+  });
+
   it('zeigt nur sichtbare Katalogelemente und lässt dadurch keine Rechte entstehen', () => {
     const stand: StartseiteDto = {
       angepasst: true,
