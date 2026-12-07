@@ -228,6 +228,70 @@ class ExportVerwaltungTest {
         }
     }
 
+    @Test
+    void privateTreuhanderListeEnthaeltNurEigeneExporteMitAktiverFreigabe() {
+        Konfiguration privat = new Konfiguration(1, null, List.of(), List.of(), List.of(), Konfiguration.KiTexte.LEER,
+                List.of(), new SteuerKonfiguration(SteuerMandantenart.PRIVAT, false, List.of()));
+        KonfigurationLesen konfiguration = () -> privat;
+        Benutzer treuhaender = new Benutzer("eigener-treuhaender", Rolle.TREUHAENDER);
+        Jahresfreigabe aktiv = new Jahresfreigabe("urinet", 2025, treuhaender.id(), "synthetischer-inhaber",
+                Instant.parse("2025-01-01T00:00:00Z"), null, null);
+        Export sichtbarer = export(UUID.randomUUID(), 2025, treuhaender.id(), Rolle.TREUHAENDER.name());
+        Export nichtFreigegeben = export(UUID.randomUUID(), 2024, treuhaender.id(), Rolle.TREUHAENDER.name());
+        List<String> parameter = new ArrayList<>();
+        ExportRepository repository = new ExportRepository() {
+            @Override
+            public boolean anlegen(UUID id, int geschaeftsjahr, String benutzer, String rolle) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public Optional<Export> laden(UUID id) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public List<Export> neueste(int anzahl) {
+                throw new AssertionError("Ungefilterte Liste für privaten Treuhänder");
+            }
+
+            @Override
+            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+                parameter.add(benutzer);
+                parameter.add(rolle);
+                parameter.add(Integer.toString(anzahl));
+                return List.of(sichtbarer, nichtFreigegeben);
+            }
+
+            @Override
+            public boolean fertig(UUID id, ch.urinet.archiv.ablage.domain.AbgelegteDatei zip, int anzahl) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+
+            @Override
+            public boolean fehler(UUID id, UUID fehlerId,
+                                  ch.urinet.archiv.export.domain.ExportFehlerart art) {
+                throw new AssertionError("Unerwarteter Aufruf");
+            }
+        };
+        Berechtigung berechtigung = new Berechtigung(null, null) {
+            @Override
+            public void ohneZugang(Optional<String> benutzerId, Optional<Rolle> rolle,
+                                   Optional<ch.urinet.archiv.sicherheit.domain.Aktion> aktion) {
+                throw new AssertionError("Eine nicht freigegebene Liste darf nicht als Zugriff protokolliert werden");
+            }
+        };
+        Konfiguration.Art art = new Konfiguration.Art("RECHNUNG", "Rechnung", null, List.of("finanz"), List.of(),
+                null, "NORMAL", new Konfiguration.Aufbewahrung(null, null, null), false, true);
+        Funktionen funktionen = new Funktionen(() -> new Konfiguration(1, null, List.of(art)));
+        ExportVerwaltung verwaltung = new ExportVerwaltung(repository, null, null, null, berechtigung, funktionen,
+                konfiguration, jahresfreigaben(Optional.of(aktiv)), Clock.systemUTC());
+
+        assertThat(verwaltung.liste(treuhaender)).containsExactly(sichtbarer);
+        assertThat(parameter).containsExactly(treuhaender.id(), Rolle.TREUHAENDER.name(),
+                Integer.toString(ExportVerwaltung.LISTE));
+    }
+
     private static Export export(UUID id, int jahr, String benutzer, String rolle) {
         return new Export(id, jahr, ExportStatus.FERTIG, Optional.of("exporte/" + id + ".zip"),
                 Optional.of("synthetische-version"), Optional.of("a".repeat(64)), Optional.of(1L),
