@@ -17,7 +17,6 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.internal.JsonSchemaElementUtils;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
@@ -146,7 +145,7 @@ public class LangChain4jKiAdapter implements KiPort {
             Class<?> antworttyp = WissenIngestSchemas.antworttyp(anfrage.schritt());
             JsonSchema schema = JsonSchema.builder()
                     .name("wissen_ingest_" + anfrage.schritt().name().toLowerCase(Locale.ROOT))
-                    .rootElement(JsonSchemaElementUtils.jsonSchemaElementFrom(antworttyp))
+                    .rootElement(JsonSchemas.jsonSchemaFrom(antworttyp).orElseThrow().rootElement())
                     .build();
             ChatRequest request = ChatRequest.builder()
                     .messages(SystemMessage.from(anfrage.systemPrompt()), UserMessage.from(anfrage.nachricht()))
@@ -282,8 +281,8 @@ public class LangChain4jKiAdapter implements KiPort {
             return AntwortSchema.json(arten, klassifikationen);
         }
 
-        JsonObjectSchema basis = (JsonObjectSchema) JsonSchemaElementUtils
-                .jsonSchemaElementFrom(MetadatenVorschlag.class);
+        JsonObjectSchema basis = (JsonObjectSchema) JsonSchemas.jsonSchemaFrom(MetadatenVorschlag.class)
+                .orElseThrow().rootElement();
         JsonEnumSchema art = JsonEnumSchema.builder()
                 .description("Code der Dokumentart aus der Liste")
                 .enumValues(arten.stream().map(ArtEintrag::code).toList())
