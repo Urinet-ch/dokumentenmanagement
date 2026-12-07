@@ -1,6 +1,7 @@
 package ch.urinet.archiv.benutzer;
 
 import ch.urinet.archiv.benutzer.application.StepUp;
+import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.opentest4j.MultipleFailuresError;
 
 import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -26,9 +28,17 @@ class BenutzerAufraeumenMockTest {
         BenutzerVerwaltungSchritte schritte = new BenutzerVerwaltungSchritte();
         setzen(schritte, "startseitenProbe", true);
         setzen(schritte, "eigeneId", "synthetisch");
-        setzen(schritte, "urspruenglichesStepUp", (StepUp) aufrufe::incrementAndGet);
-        QuarkusMock.installMockForType((StepUp) () -> {
-            throw new AssertionError("Der Szenario-Mock darf nicht mehr installiert sein");
+        setzen(schritte, "urspruenglichesStepUp", new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
+            @Override
+            public void pruefen() {
+                aufrufe.incrementAndGet();
+            }
+        });
+        QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
+            @Override
+            public void pruefen() {
+                throw new AssertionError("Der Szenario-Mock darf nicht mehr installiert sein");
+            }
         }, StepUp.class);
         try {
             assertThrows(MultipleFailuresError.class, schritte::aufraeumen);
