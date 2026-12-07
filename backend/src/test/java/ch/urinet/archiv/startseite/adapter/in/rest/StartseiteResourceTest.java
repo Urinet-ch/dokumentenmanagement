@@ -108,6 +108,32 @@ class StartseiteResourceTest {
     }
 
     @Test
+    void gespeicherteZustaendeWerdenUnveraendertGelesen() {
+        String token = Testanmeldung.token(INHABER);
+        Response gespeichert = given().auth().oauth2(token).header("If-Match", "\"0\"")
+                .contentType("application/json").body(Map.of("elemente", List.of(
+                        Map.of("id", "chat", "zustand", "FAVORIT", "position", 1),
+                        Map.of("id", "suche", "zustand", "FAVORIT", "position", 2),
+                        Map.of("id", "erfassen", "zustand", "AUSGEBLENDET")))).put(PFAD);
+        assertThat(gespeichert.statusCode()).isEqualTo(200);
+
+        Response gelesen = given().auth().oauth2(token).get(PFAD);
+        assertThat(gelesen.statusCode()).isEqualTo(200);
+        assertThat(gelesen.getHeader("ETag")).isEqualTo("\"1\"");
+        assertThat(gelesen.<Boolean>path("angepasst")).isTrue();
+        assertThat(gelesen.<List<String>>path("elemente.id")).containsExactly("chat", "suche", "erfassen");
+        assertThat(gelesen.<List<String>>path("elemente.zustand"))
+                .containsExactly("FAVORIT", "FAVORIT", "AUSGEBLENDET");
+        assertThat(gelesen.<List<Integer>>path("elemente.position")).containsExactly(1, 2, null);
+
+        Response ohneAnpassung = given().auth().oauth2(Testanmeldung.token(INHABER_VHF)).get(PFAD);
+        assertThat(ohneAnpassung.statusCode()).isEqualTo(200);
+        assertThat(ohneAnpassung.getHeader("ETag")).isEqualTo("\"0\"");
+        assertThat(ohneAnpassung.<Boolean>path("angepasst")).isFalse();
+        assertThat(ohneAnpassung.<List<Map<String, Object>>>path("elemente")).isEmpty();
+    }
+
+    @Test
     void alleVierArchivRollenKoennenLesen() {
         for (String benutzer : List.of("inhaber-urinet", "mitarbeiter-urinet", "treuhaender-urinet",
                 "geschaeftsstelle-vhf-gsk")) {
