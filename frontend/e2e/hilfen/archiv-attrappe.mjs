@@ -35,6 +35,29 @@ const ARTEN = [
   },
 ];
 
+export const STARTSEITE_ELEMENTE = [
+  'eingangskorb',
+  'erfassen',
+  'suche',
+  'chat',
+  'trennblaetter',
+  'stapel',
+  'kontakte',
+  'wissen',
+  'wissen-entwuerfe',
+  'importe',
+  'steuer',
+  'vollstaendigkeit',
+  'jahresexport',
+  'verwaltung-einstellungen',
+  'verwaltung-benutzer',
+  'verwaltung-dokumentarten',
+  'verwaltung-protokoll',
+  'chat-auswertung',
+  'verwaltung-api-tokens',
+  'quellen',
+];
+
 const json = (route, status, body) =>
   route.fulfill({
     status,
@@ -77,8 +100,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
   const zustaendig = (url) =>
     url.origin === origin &&
     (url.pathname === '/api/v1/eingangskorb' ||
-    url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
-    url.pathname === '/api/v1/stapel' ||
+      url.pathname === '/api/v1/ich/startseite' ||
+      url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
+      url.pathname === '/api/v1/stapel' ||
       url.pathname === '/api/v1/dubletten' ||
       url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
       url.pathname === '/api/v1/mandant/funktionen' ||
@@ -101,6 +125,22 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     }
     if (url.pathname === '/api/v1/steuer/uebersicht/verfuegbar') {
       return json(route, 200, { aktiv: archiv.steuerAktiv });
+    }
+    if (url.pathname === '/api/v1/ich/startseite') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'cache-control': 'no-store', etag: '"0"' },
+        body: JSON.stringify({
+          angepasst: false,
+          geaendertAm: null,
+          elemente: [],
+          katalog: STARTSEITE_ELEMENTE.map((id) => ({
+            id,
+            eingefuehrt: '2026-01-01',
+          })),
+        }),
+      });
     }
     if (url.pathname === '/api/v1/mandant/funktionen') {
       archiv.funktionenAbfragen++;

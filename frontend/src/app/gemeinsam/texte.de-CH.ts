@@ -8,8 +8,10 @@ export const TEXTE = {
     laden: 'Steuerübersicht wird geladen',
     jahrFehler: 'Das Steuerjahr ist ungültig. Bitte geben Sie ein Jahr von 1 bis 9999 ein.',
     ladeFehler: 'Die Steuerübersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
-    uebersichtZuGross: 'Die Steuerübersicht enthält mehr als 5\'000 Zeilen. Bitte wählen Sie eine Kategorie oder schränken Sie die Auswahl ein.',
-    seitenhinweis: (seite: number) => `Seite ${seite}. Die Summen gelten für das gesamte Steuerjahr; beim Seitenwechsel wird die Auswahl zurückgesetzt.`,
+    uebersichtZuGross:
+      "Die Steuerübersicht enthält mehr als 5'000 Zeilen. Bitte wählen Sie eine Kategorie oder schränken Sie die Auswahl ein.",
+    seitenhinweis: (seite: number) =>
+      `Seite ${seite}. Die Summen gelten für das gesamte Steuerjahr; beim Seitenwechsel wird die Auswahl zurückgesetzt.`,
     vorherigeSeite: 'Vorherige Seite',
     naechsteSeite: 'Nächste Seite',
     keineZeilenAufSeite: 'Auf dieser Seite sind keine Zeilen dieser Kategorie.',
@@ -38,18 +40,25 @@ export const TEXTE = {
       'Die Auswahl konnte nicht geändert werden. Laden Sie die Übersicht neu und prüfen Sie die Angaben.',
     geaendert: 'Die Markierungen wurden geändert und müssen erneut bestätigt werden.',
     mappeTitel: 'PDF-Steuermappe',
-    mappeHinweis: 'Fordern Sie die Mappe für das gewählte Steuerjahr an. Der Download ist 24 Stunden verfügbar.',
+    mappeHinweis:
+      'Fordern Sie die Mappe für das gewählte Steuerjahr an. Der Download ist 24 Stunden verfügbar.',
     mappeAnfordern: 'Mappe anfordern',
     mappeAktualisieren: 'Status aktualisieren',
     mappeDownload: 'Mappe herunterladen',
     mappeStatus: (jahr: number, status: 'OFFEN' | 'FERTIG' | 'ABGELAUFEN' | 'FEHLER') =>
       `Steuermappe ${jahr}: ${{ OFFEN: 'In Bearbeitung', FERTIG: 'Bereit', ABGELAUFEN: 'Abgelaufen', FEHLER: 'Fehlgeschlagen' }[status]}`,
-    mappeAbgelaufen: 'Der Download ist nicht mehr verfügbar. Fordern Sie bei Bedarf eine neue Mappe an.',
-    mappePollingBeendet: 'Die automatische Aktualisierung ist beendet. Aktualisieren Sie den Status bei Bedarf manuell.',
-    mappeFortschritt: (fertig: number, gesamt: number) => `Dokumente verarbeitet: ${fertig} von ${gesamt}`,
-    mappeAnfordernFehler: 'Die Mappe konnte nicht angefordert werden. Prüfen Sie das Steuerjahr und versuchen Sie es erneut.',
-    mappeStatusFehler: 'Der Mappenstatus konnte nicht geladen werden. Prüfen Sie den Link und versuchen Sie es erneut.',
-    mappeDownloadFehler: 'Die Mappe konnte nicht heruntergeladen werden. Aktualisieren Sie den Status oder fordern Sie eine neue Mappe an.',
+    mappeAbgelaufen:
+      'Der Download ist nicht mehr verfügbar. Fordern Sie bei Bedarf eine neue Mappe an.',
+    mappePollingBeendet:
+      'Die automatische Aktualisierung ist beendet. Aktualisieren Sie den Status bei Bedarf manuell.',
+    mappeFortschritt: (fertig: number, gesamt: number) =>
+      `Dokumente verarbeitet: ${fertig} von ${gesamt}`,
+    mappeAnfordernFehler:
+      'Die Mappe konnte nicht angefordert werden. Prüfen Sie das Steuerjahr und versuchen Sie es erneut.',
+    mappeStatusFehler:
+      'Der Mappenstatus konnte nicht geladen werden. Prüfen Sie den Link und versuchen Sie es erneut.',
+    mappeDownloadFehler:
+      'Die Mappe konnte nicht heruntergeladen werden. Aktualisieren Sie den Status oder fordern Sie eine neue Mappe an.',
   },
   appTitel: 'UriNet Archiv',
   willkommen: 'Willkommen im UriNet Archiv.',
@@ -125,6 +134,46 @@ export const TEXTE = {
     } as Record<string, string>,
     imEingangskorb: (anzahl: number) =>
       anzahl === 1 ? '1 Dokument wartet' : `${anzahl} Dokumente warten`,
+    anpassen: {
+      titel: 'Startseite anpassen',
+      laden: 'Startseite wird geladen …',
+      knopf: 'Startseite anpassen',
+      favoriten: 'Favoriten',
+      ausgeblendet: 'Ausgeblendet',
+      favorit: 'Favorit',
+      favoritSetzen: (element: string) => `${element} als Favorit`,
+      favoritEntfernen: (element: string) => `${element} nicht mehr als Favorit`,
+      ausblenden: (element: string) => `${element} ausblenden`,
+      einblenden: (element: string) => `${element} einblenden`,
+      nachOben: (element: string) => `${element} nach oben`,
+      nachUnten: (element: string) => `${element} nach unten`,
+      leerFavoriten: 'Hier erscheinen Ihre Favoriten.',
+      leerStartseite:
+        'Alle Elemente sind ausgeblendet. Über die Seitenleiste bleiben sie erreichbar.',
+      neu: 'Neu',
+      speichern: 'Speichern',
+      abbrechen: 'Abbrechen',
+      zuruecksetzen: 'Auf Standard zurücksetzen',
+      zuruecksetzenFrage:
+        'Ihre persönliche Startseite wird gelöscht und durch das Standardlayout Ihrer Rolle ersetzt.',
+      zuruecksetzenBestaetigen: 'Auf Standard zurücksetzen',
+      gespeichert: 'Startseite gespeichert.',
+      konflikt:
+        'Ihre Startseite wurde inzwischen auf einem anderen Gerät geändert. Der aktuelle Stand wurde geladen.',
+      ladeFehler:
+        'Die persönliche Startseite konnte nicht geladen werden. Bearbeiten ist vorübergehend nicht möglich.',
+      erneutLaden: 'Erneut versuchen',
+      offline: 'Ohne Verbindung können Sie die Startseite nur ansehen.',
+      speicherFehler:
+        'Die Startseite konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+      rechteFehler: 'Ihre Rechte haben sich geändert. Die Startseite wurde neu geladen.',
+      ungespeichert:
+        'Sie haben ungespeicherte Änderungen. Möchten Sie die Seite wirklich verlassen?',
+      statusFavorit: (element: string, position: number, anzahl: number) =>
+        `${element} ist Favorit ${position} von ${anzahl}.`,
+      statusAusgeblendet: (element: string) => `${element} ist ausgeblendet.`,
+      statusEingeblendet: (element: string) => `${element} ist wieder sichtbar.`,
+    },
   },
   einfuehrung: {
     fortschritt: (schritt: number, anzahl: number) => `Schritt ${schritt} von ${anzahl}`,
@@ -670,6 +719,7 @@ export const TEXTE = {
       system: 'Wie das Gerät',
       hell: 'Hell',
       dunkel: 'Dunkel',
+      startseiteAnpassen: 'Startseite anpassen',
     },
     hilfe: {
       titel: 'Hilfe und Einführung',
@@ -1394,7 +1444,8 @@ export const TEXTE = {
     steuerNachlaufVorschlaegeFehler:
       'Die Steuervorschläge konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
     steuerNachlaufKorrigiert: 'Dieser Vorschlag wurde korrigiert und bleibt nachvollziehbar.',
-    steuerNachlaufKorrekturGespeichert: 'Die Korrektur ist als unbestätigter Vorschlag gespeichert.',
+    steuerNachlaufKorrekturGespeichert:
+      'Die Korrektur ist als unbestätigter Vorschlag gespeichert.',
     steuerNachlaufBestaetigen: 'Markierung bestätigen',
     steuerNachlaufWaehrungFehlt: 'Währung fehlt; Betrag',
     steuerNachlaufAblehnen: 'Markierung ablehnen',
