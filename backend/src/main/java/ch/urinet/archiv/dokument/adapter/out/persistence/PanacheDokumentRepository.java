@@ -102,7 +102,8 @@ public class PanacheDokumentRepository implements DokumentRepository {
     }
 
     @Override
-    @Transactional
+    // REQUIRED stellt sicher, dass set_config und die Sichtabfrage dieselbe Transaktion verwenden.
+    @Transactional(Transactional.TxType.REQUIRED)
     public List<Dokument> finden(Collection<UUID> ids, Sichtregel regel) {
         List<UUID> eindeutigeIds = ids.stream().distinct().toList();
         if (eindeutigeIds.isEmpty()) {
@@ -111,9 +112,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
         VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
                 .und("d.id in (:ids)", Map.of("ids", eindeutigeIds));
         var entityManager = DokumentEintrag.getEntityManager();
-        if (regel.jahresfreigabeDokumente()) {
-            KurzeAbfrage.ohneJit(entityManager);
-        }
+        KurzeAbfrage.ohneJit(entityManager);
         Query abfrage = entityManager.createNativeQuery(
                 "select d.* from dokument d where " + sicht.bedingung(), DokumentEintrag.class);
         sicht.parameter().forEach(abfrage::setParameter);
@@ -146,7 +145,8 @@ public class PanacheDokumentRepository implements DokumentRepository {
     }
 
     @Override
-    @Transactional
+    // REQUIRED stellt sicher, dass set_config und die Sichtabfrage dieselbe Transaktion verwenden.
+    @Transactional(Transactional.TxType.REQUIRED)
     public Set<UUID> sichtbareIds(Collection<UUID> ids, Sichtregel regel) {
         List<UUID> eindeutigeIds = ids.stream().distinct().toList();
         if (eindeutigeIds.isEmpty()) {
@@ -162,9 +162,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
         VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
                 .und("d.id in (" + String.join(", ", platzhalter) + ")", parameter);
         var entityManager = DokumentEintrag.getEntityManager();
-        if (regel.jahresfreigabeDokumente()) {
-            KurzeAbfrage.ohneJit(entityManager);
-        }
+        KurzeAbfrage.ohneJit(entityManager);
         Query abfrage = entityManager.createNativeQuery(
                 "select d.id from dokument d where " + sicht.bedingung());
         sicht.parameter().forEach(abfrage::setParameter);

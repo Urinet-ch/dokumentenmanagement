@@ -1,8 +1,9 @@
 package ch.urinet.archiv.ki.adapter.out.sicherheit;
 
+import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
-import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -31,6 +32,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.util.UUID;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -40,6 +42,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTest
 class SteuerSichtImChatAdapterTest {
     @Inject SteuerSichtImChatAdapter adapter;
+    @Inject IdentitaetsDienst identitaetsDienst;
     @Inject CurrentIdentityAssociation identitaeten;
     @Inject MandantProvisionierung provisionierung;
     @Inject AgroalDataSource datenbank;
@@ -97,12 +100,31 @@ class SteuerSichtImChatAdapterTest {
                         "Test", "Treuhänder"), Rolle.TREUHAENDER);
         Benutzer treuhand = new Benutzer(id, Rolle.TREUHAENDER);
         Benutzer inhaber = new Benutzer("synthetischer-inhaber", Rolle.INHABER);
+        if (!(identitaetsDienst instanceof IdentitaetsDienstStub stub)) {
+            throw new IllegalStateException("Test-Identitätsdienst ist nicht verfügbar");
+        }
+        stub.testBenutzerSetzen(mandant.wert(), new IdentitaetsDienst.Benutzer(id, "synthetischer-treuhaender",
+                "treuhaender@example.invalid", "Synthetisch", "Treuhänder", true, Set.of(Rolle.TREUHAENDER),
+                Set.of(), false, false));
         try {
             CompletableFuture.runAsync(() -> kontext.mit(mandant, () -> {
+                SecurityIdentity treuhaenderIdentitaet = QuarkusSecurityIdentity.builder()
+                        .setPrincipal(treuhand::id)
+                        .addRole(treuhand.rolle().code())
+                        .addAttribute("mandant", mandant.wert())
+                        .build();
+                SecurityIdentity inhaberIdentitaet = QuarkusSecurityIdentity.builder()
+                        .setPrincipal(inhaber::id)
+                        .addRole(inhaber.rolle().code())
+                        .addAttribute("mandant", mandant.wert())
+                        .build();
+                identitaeten.setIdentity(treuhaenderIdentitaet);
                 assertThat(QuarkusTransaction.requiringNew().call(() -> angebot.hatAktiveFreigabe(id))).isFalse();
                 assertThatThrownBy(() -> QuarkusTransaction.requiringNew().run(() -> adapter.pruefen(9998, treuhand)))
                         .isInstanceOf(FachFehler.class);
+                identitaeten.setIdentity(inhaberIdentitaet);
                 freigaben.freigeben(inhaber, mandant, 9998, id);
+                identitaeten.setIdentity(treuhaenderIdentitaet);
                 assertThat(QuarkusTransaction.requiringNew().call(() -> angebot.hatAktiveFreigabe(id))).isTrue();
                 QuarkusTransaction.requiringNew().run(() -> adapter.pruefen(9998, treuhand));
                 SteuerkategorienAbfrage kategorien = new SteuerkategorienAbfrage() {
@@ -118,7 +140,9 @@ class SteuerSichtImChatAdapterTest {
                         .isEmpty();
                 assertThatThrownBy(() -> QuarkusTransaction.requiringNew().run(() -> adapter.pruefen(9997, treuhand)))
                         .isInstanceOf(FachFehler.class);
+                identitaeten.setIdentity(inhaberIdentitaet);
                 freigaben.widerrufen(inhaber, mandant, 9998, id);
+                identitaeten.setIdentity(treuhaenderIdentitaet);
                 assertThat(QuarkusTransaction.requiringNew().call(() -> angebot.hatAktiveFreigabe(id))).isFalse();
                 assertThatThrownBy(() -> QuarkusTransaction.requiringNew().run(() -> adapter.pruefen(9998, treuhand)))
                         .isInstanceOf(FachFehler.class);
@@ -140,6 +164,7 @@ class SteuerSichtImChatAdapterTest {
                     throw e;
                 }
             }
+            stub.loeschen(mandant.wert(), id);
         }
     }
 }

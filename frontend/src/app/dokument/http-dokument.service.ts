@@ -108,6 +108,6 @@ function dateinameAusContentDisposition(header: string | null): string | undefin
 }
 
 function dateinameBereinigen(wert: string): string | undefined {
-  const dateiname = wert.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  const dateiname = wert.replace(/[\u0000-\u001f\u007f]/g, '').trim().replace(/[\\/]/g, '_').replace(/^\.+/, '');
   return dateiname || undefined;
 }

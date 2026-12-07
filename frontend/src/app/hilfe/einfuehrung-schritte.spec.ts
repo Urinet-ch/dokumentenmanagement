@@ -1,5 +1,7 @@
 import { Aktion, Rolle, WISSEN_AKTIONEN, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { HILFE_KATALOG } from './hilfe-katalog';
+import { sichtbareAnker, sichtbareAbschnitte } from './hilfe-sichtbar';
 import { einfuehrungSchritte } from './einfuehrung-schritte';
 
 describe('Einführung nach Rechten', () => {
@@ -25,6 +27,19 @@ describe('Einführung nach Rechten', () => {
       expect(zweite[0].titel).toContain('Muster Zwei');
       expect({ ...erste[0], titel: '' }).toEqual({ ...zweite[0], titel: '' });
       expect(erste.slice(1)).toEqual(zweite.slice(1));
+    },
+  );
+
+  it.each<Rolle>(['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'])(
+    'verweist bei %s nur auf vorhandene und sichtbare Hilfe-Anker',
+    (rolle) => {
+      const anker = sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, rolle));
+      const schritte = einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle);
+
+      for (const schritt of schritte) {
+        expect(HILFE_KATALOG.some((eintrag) => eintrag.anker === schritt.anker), schritt.anker).toBe(true);
+        expect(anker.has(schritt.anker), `${rolle}: ${schritt.anker}`).toBe(true);
+      }
     },
   );
 

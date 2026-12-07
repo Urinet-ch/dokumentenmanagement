@@ -72,6 +72,7 @@ public class SteuerUebersichtSchritte {
     private static final Instant ZEIT = Instant.parse("2026-01-01T00:00:00Z");
     private final UUID dokument = UUID.randomUUID();
     private int jahr;
+    private String erwarteterPartner = "Partner A";
     private ExecutorService worker;
     private List<Zeile> ergebnis;
     private Response restAntwort;
@@ -98,6 +99,7 @@ public class SteuerUebersichtSchritte {
 
     @Before("@steuer-uebersicht")
     public void vorbereiten() throws SQLException {
+        erwarteterPartner = "Partner A";
         worker = Executors.newSingleThreadExecutor();
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -304,6 +306,7 @@ public class SteuerUebersichtSchritte {
 
     @Und("geänderte Belegangaben erscheinen in der Übersicht")
     public void belegAendern() {
+        erwarteterPartner = "Partner B";
         var historien = im(() -> ergebnis.stream().map(z -> markierungen.historie(z.markierungId())).toList());
         im(() -> {
             em.get().createNativeQuery("update dokument set partner_name = 'Partner B', datum = :datum where id = :id")
@@ -356,13 +359,36 @@ public class SteuerUebersichtSchritte {
                 .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
                 .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
         String token = Testanmeldung.token("treuhaender-urinet");
-        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr)
-                .then().statusCode(200).body("zeilen.size()", equalTo(2));
-        String csv = given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/csv")
-                .then().statusCode(200).extract().asString();
-        assertThat(csv).contains("Partner B");
-        given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/xlsx")
-                .then().statusCode(200);
+        String uebersichtPfad = "/api/v1/steuer/uebersicht/" + jahr;
+        String exportPfad = "/api/v1/steuerjahre/" + jahr + "/export/";
+        Response uebersichtAntwort = given().auth().oauth2(token).header("X-Mandant", "vhf-gsk")
+                .get(uebersichtPfad);
+        uebersichtAntwort.then().statusCode(200).body("zeilen.size()", equalTo(2));
+        assertThat(uebersichtAntwort.asString()).contains(erwarteterPartner).doesNotContain("Partner V");
+        String csv = given().auth().oauth2(token).header("X-Mandant", "vhf-gsk")
+                .get(exportPfad + "csv").then().statusCode(200).extract().asString();
+        assertThat(csv).contains(erwarteterPartner).doesNotContain("Partner V");
+        byte[] xlsx = given().auth().oauth2(token).header("X-Mandant", "vhf-gsk")
+                .get(exportPfad + "xlsx").then().statusCode(200).extract().asByteArray();
+        assertThat(xlsxInhalt(xlsx)).contains(erwarteterPartner).doesNotContain("Partner V");
+        Response anderesJahr = given().auth().oauth2(token)
+                .get("/api/v1/steuer/uebersicht/" + (jahr - 1));
+        assertThat(anderesJahr.statusCode()).isEqualTo(403);
+        keineSteuerdaten(anderesJahr);
+        for (String format : List.of("csv", "xlsx")) {
+            Response exportAnderesJahr = given().auth().oauth2(token)
+                    .get("/api/v1/steuerjahre/" + (jahr - 1) + "/export/" + format);
+            assertThat(exportAnderesJahr.statusCode()).isEqualTo(403);
+            keineSteuerdaten(exportAnderesJahr);
+        }
+    }
+
+    @Wenn("der Inhaber diese Jahresfreigabe widerruft")
+    public void treuhaenderFreigabeWiderrufen() {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .post("/api/v1/steuer/jahresfreigaben/" + jahr + "/"
+                        + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
+                .then().statusCode(204);
     }
 
     @Und("das Folgejahr enthält nur die bestätigte andere Kategorie, auch im Export")
@@ -387,11 +413,20 @@ public class SteuerUebersichtSchritte {
     @Dann("erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export")
     public void treuhaenderOhneFreigabe() {
         String token = Testanmeldung.token("treuhaender-urinet");
-        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(403);
+        Response uebersicht = given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr);
+        assertThat(uebersicht.statusCode()).isEqualTo(403);
+        keineSteuerdaten(uebersicht);
         for (String format : List.of("csv", "xlsx")) {
-            given().auth().oauth2(token).get("/api/v1/steuerjahre/" + jahr + "/export/" + format)
-                    .then().statusCode(403);
+            Response export = given().auth().oauth2(token)
+                    .get("/api/v1/steuerjahre/" + jahr + "/export/" + format);
+            assertThat(export.statusCode()).isEqualTo(403);
+            keineSteuerdaten(export);
         }
+    }
+
+    private void keineSteuerdaten(Response antwort) {
+        assertThat(antwort.asString()).doesNotContain(dokument.toString(), "Partner A", "Partner B", "Partner V",
+                "12.34", "3.66", "16.00");
     }
 
     @Wenn("Mitarbeiter und Treuhänder ohne Jahresfreigabe Steuerzugriffe versuchen")
@@ -454,10 +489,10 @@ public class SteuerUebersichtSchritte {
                 .body("zeilen[0].dokumentId", equalTo(dokument.toString()))
                 .body("zeilen[0].jahresSumme", equalTo("16.00"));
         assertThat(treuhaenderCsv.then().statusCode(200).extract().asString())
-                .contains("Partner A", dokument.toString(), "12.34", "3.66")
+                .contains(erwarteterPartner, dokument.toString(), "12.34", "3.66")
                 .doesNotContain("100.00", "200.00");
         assertThat(xlsxInhalt(treuhaenderXlsx.then().statusCode(200).extract().asByteArray()))
-                .contains("Partner A", dokument.toString(), "12.34", "3.66")
+                .contains(erwarteterPartner, dokument.toString(), "12.34", "3.66")
                 .doesNotContain("100.00", "200.00");
         given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + (jahr - 1)).then().statusCode(403);
         UUID markierung = im(() -> markierungen.fuerDokument(dokument).stream()

@@ -43,6 +43,7 @@ export const SYMBOLE = {
   kamera: `M4 8h3.5L9 5.5h6L16.5 8H20v11H4z${kreis(12, 13, 3.5)}`,
   info: `${kreis(12, 12, 8.5)}M12 11v5.5M12 7.7v.3`,
   hilfe: `${kreis(12, 12, 9)}M9.5 9a2.6 2.6 0 1 1 4.4 1.9c-1.1 1-1.9 1.4-1.9 3.1M12 17.5v.2`,
+  stern: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
 } as const;
 
 export type SymbolName = keyof typeof SYMBOLE;

@@ -6,6 +6,11 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+/**
+ * Verhindert JIT-Kompilierungskosten bei kurzen Sichtfilter-Abfragen; im Firmenfall mit 10'000 synthetischen
+ * Dokumenten kostete sie beim Export 130 bis 150 ms bei 141 bis 165 ms Ausführungszeit. Die Einstellung gilt nur
+ * lokal für die laufende Transaktion.
+ */
 public final class KurzeAbfrage {
     private KurzeAbfrage() {
     }

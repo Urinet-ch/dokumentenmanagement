@@ -120,16 +120,13 @@ class ApiTokenUeberlastTest {
     @Test
     void ohneFreienPlatzSofort503MitRetryAfterUndOhneArgon2() throws Exception {
         String oidc = Testanmeldung.token("inhaber-urinet");
-        ZaehlenderHasher.anhalten();
+        ZaehlenderHasher.anhalten(PARALLELE_PRUEFUNGEN);
         List<CompletableFuture<HttpResponse<String>>> belegt = new ArrayList<>();
         for (int i = 0; i < PARALLELE_PRUEFUNGEN; i++) {
             belegt.add(client.sendAsync(anfrage("/api/v1/dokumente", ApiToken.neu(zufall).text())
                     .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()));
         }
-        long frist = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (ZaehlenderHasher.LAUFEND.get() < PARALLELE_PRUEFUNGEN && System.nanoTime() < frist) {
-            Thread.sleep(10);
-        }
+        assertThat(ZaehlenderHasher.wartenBisEingetreten(10, TimeUnit.SECONDS)).isTrue();
         assertThat(ZaehlenderHasher.LAUFEND.get()).isEqualTo(PARALLELE_PRUEFUNGEN);
 
         long beginn = System.nanoTime();

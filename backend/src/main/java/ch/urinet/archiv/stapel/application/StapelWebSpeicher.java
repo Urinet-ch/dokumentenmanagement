@@ -1,6 +1,7 @@
 package ch.urinet.archiv.stapel.application;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +12,8 @@ public interface StapelWebSpeicher {
     List<Zusammenfassung> listen(Optional<String> status);
 
     Optional<Protokoll> lesen(UUID id);
+
+    List<Protokoll> lesenAlle(Collection<UUID> ids);
 
     void aktion(UUID id, AuftragAktion aktion);
 

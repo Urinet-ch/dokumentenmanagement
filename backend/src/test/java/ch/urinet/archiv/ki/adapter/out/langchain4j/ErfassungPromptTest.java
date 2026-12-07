@@ -179,6 +179,20 @@ class ErfassungPromptTest {
     }
 
     @Test
+    void antwortschemasEntsprechenDerBisherigenStriktenBibliotheksabbildung() throws JsonProcessingException {
+        List<Class<?>> typen = List.of(MetadatenVorschlag.class, WissenIngestSchemas.Kernaussagen.class,
+                WissenIngestSchemas.Planung.class, WissenIngestSchemas.Seite.class, WissenIngestSchemas.Quelle.class,
+                WissenIngestSchemas.LintPaar.class);
+        for (Class<?> typ : typen) {
+            var bisher = JsonSchemaElementUtils.jsonSchemaElementFrom(typ);
+            var oeffentlich = JsonSchemas.jsonSchemaFrom(typ).orElseThrow().rootElement();
+            assertThat(oeffentlich).as("Schemastruktur für %s", typ.getSimpleName()).isEqualTo(bisher);
+            assertThat(AntwortSchema.json(typ)).as("Striktes Schema für %s", typ.getSimpleName())
+                    .isEqualTo(JSON.writeValueAsString(JsonSchemaElementUtils.toMap(bisher, true)));
+        }
+    }
+
+    @Test
     void antwortschemaBegrenztZusatzfelderUndKlassifikationenAufDieKonfiguration() throws IOException {
         ArtEintrag art = new ArtEintrag("DOKUMENT_A", "Dokument", null, "NORMAL", List.of("frei"),
                 false, true, List.of(), null, null, List.of("sitzung", "zugriff", "veroeffentlicht"),

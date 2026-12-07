@@ -46,6 +46,17 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
         return finden(mandant, id).wert;
     }
 
+    /** Setzt einen bekannten Benutzer für Testfälle mit Identitäten aus dem Test-Realm. */
+    public synchronized void testBenutzerSetzen(String mandant, Benutzer benutzer) {
+        Objects.requireNonNull(mandant);
+        Objects.requireNonNull(benutzer);
+        Eintrag vorhanden = this.benutzer.get(benutzer.id());
+        if (vorhanden != null && !vorhanden.mandant.equals(mandant)) {
+            throw new IllegalArgumentException("Benutzer ist bereits einem anderen Mandanten zugeordnet");
+        }
+        this.benutzer.put(benutzer.id(), new Eintrag(mandant, benutzer));
+    }
+
     @Override
     public synchronized java.util.List<RealmBenutzer> seite(int seite) {
         int start = IdentitaetsDienst.seitenanfang(null, seite, MAX_SEITENGROESSE);
@@ -67,23 +78,6 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
         Objects.requireNonNull(neu);
         Objects.requireNonNull(rolle);
         return anlegenIntern(mandant, neu, Set.of(rolle));
-    }
-
-    /** Registriert eine bestehende synthetische Testidentität, deren Kennung aus einem Test-Token stammt. */
-    public synchronized void benutzerFuerTestBereitstellen(String mandant, String id, Rolle rolle) {
-        Objects.requireNonNull(mandant);
-        Objects.requireNonNull(id);
-        Objects.requireNonNull(rolle);
-        Eintrag vorhanden = benutzer.get(id);
-        if (vorhanden != null) {
-            if (!vorhanden.mandant.equals(mandant) || !vorhanden.wert.rollen().contains(rolle)) {
-                throw new IllegalStateException("Testidentität stimmt nicht mit Mandant oder Rolle überein");
-            }
-            return;
-        }
-        Benutzer wert = new Benutzer(id, "test-" + id, id + "@example.invalid", "Test", "Benutzer", true,
-                Set.of(rolle), Set.of(), false, false);
-        benutzer.put(id, new Eintrag(mandant, wert));
     }
 
     @Override

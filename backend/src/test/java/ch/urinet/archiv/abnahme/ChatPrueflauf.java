@@ -26,6 +26,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.LongSupplier;
 
 /**
  * Lauf der Chat-Prüfliste (Spec 02, Aufgabe 9.1, Req 13): stellt jede Frage an {@code POST <basis>/api/v1/chat}, liest
@@ -65,6 +66,13 @@ public final class ChatPrueflauf {
     private final String token;
     private final Duration pause;
     private final Duration frist;
+    private final Wartefunktion warten;
+    private final LongSupplier nanoZeit;
+
+    @FunctionalInterface
+    interface Wartefunktion {
+        void warten(Duration dauer) throws InterruptedException;
+    }
 
     /**
      * @param basis Basis-URL ohne Pfad (der Lauf hängt {@code /api/v1/chat} an)
@@ -73,6 +81,11 @@ public final class ChatPrueflauf {
      * @param frist Höchstdauer je Frage
      */
     public ChatPrueflauf(URI basis, String token, Duration pause, Duration frist) {
+        this(basis, token, pause, frist, dauer -> Thread.sleep(dauer.toMillis()), System::nanoTime);
+    }
+
+    ChatPrueflauf(URI basis, String token, Duration pause, Duration frist, Wartefunktion warten,
+                  LongSupplier nanoZeit) {
         if (token == null || token.isBlank()) {
             throw new IllegalArgumentException("Kein Zugriffstoken");
         }
@@ -80,6 +93,8 @@ public final class ChatPrueflauf {
         this.token = token;
         this.pause = pause;
         this.frist = frist;
+        this.warten = warten;
+        this.nanoZeit = nanoZeit;
     }
 
     /** Stellt die Fragen der Reihe nach; ein 401 bricht den Lauf ab (Token abgelaufen), alles andere zählt als falsch. */
@@ -88,7 +103,7 @@ public final class ChatPrueflauf {
         boolean erste = true;
         for (Frage frage : fragen) {
             if (!erste) {
-                Thread.sleep(pause.toMillis());
+                warten.warten(pause);
             }
             erste = false;
             Antwort antwort = fragen(frage.frage());
@@ -106,14 +121,14 @@ public final class ChatPrueflauf {
                 .header("Authorization", "Bearer " + token).header("Content-Type", "application/json")
                 .header("Accept", "text/event-stream").timeout(frist)
                 .POST(HttpRequest.BodyPublishers.ofString(koerper, StandardCharsets.UTF_8)).build();
-        long start = System.nanoTime();
+        long start = nanoZeit.getAsLong();
         try {
             HttpResponse<InputStream> r = client.send(anfrage, HttpResponse.BodyHandlers.ofInputStream());
             try (InputStream rumpf = r.body()) {
                 if (r.statusCode() != 200) {
                     return new Antwort(r.statusCode(), "", List.of(), false, "HTTP " + r.statusCode(), KEIN_TEXT);
                 }
-                return lesen(rumpf, start);
+                return lesen(rumpf, start, nanoZeit);
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -125,7 +140,7 @@ public final class ChatPrueflauf {
     }
 
     /** Liest den Strom bis zu seinem Ende; die Zeit bis zum ersten {@code text}-Ereignis misst Req 3.8. */
-    static Antwort lesen(InputStream rumpf, long startNanos) throws IOException {
+    static Antwort lesen(InputStream rumpf, long startNanos, LongSupplier nanoZeit) throws IOException {
         BufferedReader zeilen = new BufferedReader(new InputStreamReader(rumpf, StandardCharsets.UTF_8));
         StringBuilder text = new StringBuilder();
         List<GelieferteQuelle> quellen = new ArrayList<>();
@@ -142,7 +157,7 @@ public final class ChatPrueflauf {
                     switch (name) {
                         case "text" -> {
                             if (ersterText == KEIN_TEXT) {
-                                ersterText = (System.nanoTime() - startNanos) / 1_000_000;
+                                ersterText = (nanoZeit.getAsLong() - startNanos) / 1_000_000;
                             }
                             text.append(d.path("delta").asString(""));
                         }

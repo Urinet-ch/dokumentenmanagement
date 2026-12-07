@@ -1,13 +1,10 @@
 package ch.urinet.archiv.steuerunterlagen;
 
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
-import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
-import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -38,23 +35,13 @@ public class SteuerJahresfreigabeSchritte {
     private String treuhaenderId;
     private Response antwort;
     private boolean freigabeAngelegt;
+    private boolean treuhaenderGesperrt;
     private long protokollStand;
-
-    @Before("@req-2.30 or @req-2.32 or @steuer-uebersicht or @steuer-mappe or @treuhaender-jahresfreigabe")
-    public void treuhaenderIdentitaetBereitstellen() {
-        if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
-            throw new IllegalStateException("Die Testidentität benötigt den Identitätsdienst-Stub");
-        }
-        stub.benutzerFuerTestBereitstellen("urinet", Testanmeldung.sub("treuhaender-urinet"), Rolle.TREUHAENDER);
-    }
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
         assertThat(jahr).isBetween(1, 9999);
-        String kennung = UUID.randomUUID().toString();
-        treuhaenderId = identitaet.anlegen("urinet", new IdentitaetsDienst.Neuanlage(
-                "synthetisch-" + kennung, "synthetisch-" + kennung + "@example.invalid",
-                "Synthetisch", "Treuhänder"), Rolle.TREUHAENDER);
+        treuhaenderId = Testanmeldung.sub("treuhaender-urinet");
         freigabeAngelegt = false;
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -65,13 +52,23 @@ public class SteuerJahresfreigabeSchritte {
         }
     }
 
+    @Angenommen("eine unbekannte Treuhänder-Kennung")
+    public void unbekannteKennung() {
+        treuhaenderId = "unbekannt-" + UUID.randomUUID();
+    }
+
+    @Angenommen("die Benutzerkennung von «{word}» als Freigabeziel")
+    public void benutzerkennungAlsZiel(String benutzer) {
+        treuhaenderId = Testanmeldung.sub(benutzer);
+    }
+
     @Wenn("«{word}» das Jahr {int} für den synthetischen Treuhänder freigibt")
     public void freigeben(String benutzer, int jahr) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
                 .contentType("application/json")
                 .body("{\"jahr\":" + jahr + ",\"treuhaenderId\":\"" + treuhaenderId + "\"}")
                 .post(PFAD);
-        if (antwort.statusCode() == 204) {
+        if (antwort.statusCode() == 204 && "inhaber-urinet".equals(benutzer)) {
             freigabeAngelegt = true;
         }
     }
@@ -80,9 +77,23 @@ public class SteuerJahresfreigabeSchritte {
     public void widerrufen(String benutzer, int jahr) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
                 .post(PFAD + "/" + jahr + "/" + treuhaenderId + "/widerrufen");
-        if (antwort.statusCode() == 204) {
+        if (antwort.statusCode() == 204 && "inhaber-urinet".equals(benutzer)) {
             freigabeAngelegt = false;
         }
+    }
+
+    @Wenn("der synthetische Treuhänder im Identitätsdienst gesperrt wird")
+    public void treuhaenderSperren() {
+        identitaet.aktivieren("urinet", treuhaenderId, false);
+        treuhaenderGesperrt = true;
+        assertThat(identitaet.benutzerLesen("urinet", treuhaenderId).aktiv()).isFalse();
+    }
+
+    @Wenn("der synthetische Treuhänder wieder aktiviert wird")
+    public void treuhaenderAktivieren() {
+        identitaet.aktivieren("urinet", treuhaenderId, true);
+        treuhaenderGesperrt = false;
+        assertThat(identitaet.benutzerLesen("urinet", treuhaenderId).aktiv()).isTrue();
     }
 
     @Dann("antwortet die Jahresfreigabe mit HTTP {int}")
@@ -97,6 +108,18 @@ public class SteuerJahresfreigabeSchritte {
         assertThat(anzahl(code, 2025)).isPositive();
         String andererMandant = code.wert().equals("urinet") ? "vhf-gsk" : "urinet";
         assertThat(anzahl(new MandantCode(andererMandant), 2025)).isZero();
+    }
+
+    @Dann("bleibt die Jahresfreigabe im Jahr {int} je Mandant getrennt")
+    public void freigabeJeMandantGetrennt(int jahr) throws SQLException {
+        MandantCode urinet = new MandantCode("urinet");
+        MandantCode vhfGsk = new MandantCode("vhf-gsk");
+        assertThat(anzahl(urinet, 2025)).isPositive();
+        assertThat(letzteFreigabeAktiv(urinet, 2025)).isTrue();
+        assertThat(anzahl(urinet, jahr)).isZero();
+        assertThat(anzahl(vhfGsk, 2025)).isZero();
+        assertThat(anzahl(vhfGsk, jahr)).isPositive();
+        assertThat(letzteFreigabeAktiv(vhfGsk, jahr)).isFalse();
     }
 
     @Dann("Freigabe und Widerruf stehen im Zugriffsprotokoll")
@@ -117,6 +140,9 @@ public class SteuerJahresfreigabeSchritte {
 
     @After("@spec-01 or @spec-11")
     public void testfreigabeWiderrufen() {
+        if (treuhaenderGesperrt) {
+            treuhaenderAktivieren();
+        }
         if (freigabeAngelegt && treuhaenderId != null) {
             Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                     .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");
@@ -138,6 +164,22 @@ public class SteuerJahresfreigabeSchritte {
                     throw new IllegalStateException("Zählabfrage lieferte keine Zeile");
                 }
                 return zeile.getLong(1);
+            }
+        }
+    }
+
+    private boolean letzteFreigabeAktiv(MandantCode mandant, int jahr) throws SQLException {
+        String sql = "select widerrufen_am from " + mandant.schema()
+                + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ? order by id desc limit 1";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setInt(1, jahr);
+            abfrage.setString(2, treuhaenderId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Jahresfreigabe fehlt im Mandantenschema");
+                }
+                return zeile.getTimestamp(1) == null;
             }
         }
     }

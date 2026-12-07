@@ -288,17 +288,22 @@ describe('MetadatenFormular (Req 10.1)', () => {
     };
     element.querySelector<HTMLButtonElement>('[data-test=partner-gewaehlt]')!.click();
     await fixture.whenStable();
-    for (let i = 0; i < 2; i++) {
-      eingeben('[data-test=partner-suche]', 'Mül');
-      await new Promise((r) => setTimeout(r, 400));
-      await fixture.whenStable();
-      expect(element.querySelector('[data-test=partner-treffer]')).not.toBeNull();
-      if (i === 0) {
-        element.querySelector<HTMLButtonElement>('[data-test=partner-treffer] button')!.click();
-        await fixture.whenStable();
-        element.querySelector<HTMLButtonElement>('[data-test=partner-gewaehlt]')!.click();
-        await fixture.whenStable();
+    vi.useFakeTimers();
+    try {
+      for (let i = 0; i < 2; i++) {
+        eingeben('[data-test=partner-suche]', 'Mül');
+        await vi.advanceTimersByTimeAsync(300);
+        fixture.detectChanges();
+        expect(element.querySelector('[data-test=partner-treffer]')).not.toBeNull();
+        if (i === 0) {
+          element.querySelector<HTMLButtonElement>('[data-test=partner-treffer] button')!.click();
+          fixture.detectChanges();
+          element.querySelector<HTMLButtonElement>('[data-test=partner-gewaehlt]')!.click();
+          fixture.detectChanges();
+        }
       }
+    } finally {
+      vi.useRealTimers();
     }
     expect(abrufe).toEqual(['Mül', 'Mül']);
   });

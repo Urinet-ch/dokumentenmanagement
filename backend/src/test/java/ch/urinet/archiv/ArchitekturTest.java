@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchCondition;
@@ -12,6 +13,7 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Table;
+import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +25,7 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Regeln aus structure.md «Paketstruktur je Fachbereich», ADR-011 und design.md «Testing Strategy», Zeile
@@ -42,6 +45,8 @@ class ArchitekturTest {
     private static final String WISSENSMARKDOWN = "^ch\\.urinet\\.archiv\\.wissen\\.domain\\.WissensMarkdown(\\$.*)?$";
     private static final String PAKETLESER = "^ch\\.urinet\\.archiv\\.wissen\\.domain\\.paket\\.WissensPaketLeser(\\$.*)?$";
     private static final Pattern PAKET = Pattern.compile("^ch\\.urinet\\.archiv\\.([a-z]+)\\.(domain|application|adapter)(\\..*)?$");
+    private static final Pattern INTERNES_PAKET = Pattern.compile("(^|\\.)internal(\\.|$)");
+    private static final Pattern JACKSON_IMPL = Pattern.compile("^com\\.fasterxml\\.jackson\\..*\\bimpl(\\.|$)");
     private static final Map<String, Set<String>> ERLAUBT_EIGENER_BEREICH = Map.of(
             "domain", Set.of("domain"),
             "application", Set.of("application", "domain"),
@@ -50,6 +55,41 @@ class ArchitekturTest {
             "domain", Set.of(),
             "application", Set.of("application", "domain"),
             "adapter", Set.of("application", "domain"));
+
+    @ArchTest
+    static final ArchRule keineInternenBibliotheksApis = noClasses()
+            .that().resideInAPackage("ch.urinet.archiv..")
+            .should().dependOnClassesThat(DescribedPredicate.describe("interne Bibliotheks- oder JDK-Pakete",
+                    klasse -> internesBibliotheksPaket(klasse.getPackageName())))
+            .because("Produktivcode verwendet nur öffentliche Bibliotheks- und JDK-APIs");
+
+    private static boolean internesBibliotheksPaket(String paket) {
+        return !paket.equals(WURZEL) && !paket.startsWith(WURZEL + ".")
+                && (INTERNES_PAKET.matcher(paket).find() || JACKSON_IMPL.matcher(paket).find()
+                || paket.equals("sun") || paket.startsWith("sun.")
+                || paket.equals("com.sun") || paket.startsWith("com.sun."));
+    }
+
+    @Test
+    void interneBibliotheksPaketeWerdenErkannt() {
+        for (String paket : Set.of("dev.langchain4j.internal", "dev.langchain4j.internal.json",
+                "io.quarkus.foo.runtime.internal.bar", "com.fasterxml.jackson.databind.ser.impl",
+                "sun.misc", "com.sun.crypto")) {
+            assertThat(internesBibliotheksPaket(paket)).as(paket).isTrue();
+        }
+        for (String paket : Set.of("ch.urinet.archiv.intern.internal", "dev.langchain4j.model",
+                "com.fasterxml.jackson.databind", "org.example.internals", "com.sunlight")) {
+            assertThat(internesBibliotheksPaket(paket)).as(paket).isFalse();
+        }
+        assertThat(keineInternenBibliotheksApis.evaluate(
+                new ClassFileImporter().importClasses(InternerBibliotheksZugriff.class)).hasViolation()).isTrue();
+    }
+
+    private static final class InternerBibliotheksZugriff {
+        static Object schema() {
+            return dev.langchain4j.internal.JsonSchemaElementUtils.jsonSchemaElementFrom(String.class);
+        }
+    }
 
     /**
      * Req 14.5 (Spec 03, Aufgabe 11.9): Das Archiv ruft keine Webseite auf, keine ausgehenden Webhooks. Die Webseiten-

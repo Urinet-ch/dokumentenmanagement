@@ -55,7 +55,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class HybridSucheLeistungTest {
 
     private static final int DOKUMENTE = 5_000;
-    private static final int AUFWAERMEN = 20;
+    private static final int AUFWAERMEN = 50;
     private static final int SUCHEN = 200;
     private static final String MANDANT = "urinet";
     private static final String[] WOERTER = {"Rechnung", "Lieferung", "Versicherung", "Prämie", "Police", "Offerte",

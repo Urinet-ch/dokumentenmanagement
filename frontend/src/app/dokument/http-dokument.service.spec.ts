@@ -87,6 +87,17 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(await ergebnis).toMatchObject({ dateiname: 'original.pdf' });
   });
 
+  it('ersetzt Pfadtrenner und entfernt führende Punkte im Dateinamen', async () => {
+    anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+    const ergebnis = firstValueFrom(dienst.adresse('d1', 'original', 'download'));
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
+    anfrage.flush(new Blob(['synthetisch'], { type: 'application/pdf' }), {
+      headers: { 'Content-Disposition': 'attachment; filename="../../Ordner\\\\Rechnung.pdf"' },
+    });
+    expect(await ergebnis).toMatchObject({ dateiname: '_.._Ordner_Rechnung.pdf' });
+  });
+
   it('lässt ohne gültigen Content-Disposition-Dateinamen den bisherigen Rückfall zu', async () => {
     anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
     vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');

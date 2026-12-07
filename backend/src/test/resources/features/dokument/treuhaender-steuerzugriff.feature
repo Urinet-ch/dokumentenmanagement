@@ -1,8 +1,8 @@
 # language: de
-@spec-01
+@spec-01 @jahresfreigabe-testidentitaeten
 Funktionalität: Steuerzugriff des Treuhänders nach Jahresfreigabe
 
-  @req-2.30
+  @req-2.30 @jahresfreigabe-zielpruefung
   Szenario: Nur der Inhaber erteilt und widerruft die Jahresfreigabe im eigenen Mandanten
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und eine synthetische Jahresfreigabe für das Jahr 2025
@@ -16,11 +16,11 @@ Funktionalität: Steuerzugriff des Treuhänders nach Jahresfreigabe
     Dann antwortet die Jahresfreigabe mit HTTP 204
     Und liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
     Wenn «inhaber-vhf-gsk» das Jahr 2025 für den synthetischen Treuhänder freigibt
-    Dann antwortet die Jahresfreigabe mit HTTP 404
+    Dann antwortet die Jahresfreigabe mit HTTP 400
     Und liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
-    Wenn «inhaber-vhf-gsk» die Jahresfreigabe für das Jahr 2025 widerruft
-    Dann antwortet die Jahresfreigabe mit HTTP 404
-    Und liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
+    Wenn «inhaber-vhf-gsk» die Jahresfreigabe für das Jahr 2024 widerruft
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Und bleibt die Jahresfreigabe im Jahr 2024 je Mandant getrennt
     Wenn «inhaber-urinet» die Jahresfreigabe für das Jahr 2025 widerruft
     Dann antwortet die Jahresfreigabe mit HTTP 204
     Und Freigabe und Widerruf stehen im Zugriffsprotokoll

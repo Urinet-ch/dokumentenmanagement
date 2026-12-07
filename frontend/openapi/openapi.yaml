@@ -10307,11 +10307,9 @@ paths:
         "204":
           description: Jahresfreigabe erteilt
         "400":
-          description: Jahr oder Treuhänder-Kennung ungültig
+          description: "Jahr, Kennung oder Freigabeziel ungültig"
         "403":
           description: Nur der Inhaber darf Jahresfreigaben erteilen
-        "404":
-          description: Treuhänder-Kennung gehört nicht zum Mandanten
         "401":
           description: Not Authorized
       summary: Freigeben
@@ -10341,8 +10339,6 @@ paths:
           description: Jahr oder Treuhänder-Kennung ungültig
         "403":
           description: Nur der Inhaber darf Jahresfreigaben widerrufen
-        "404":
-          description: Treuhänder-Kennung gehört nicht zum Mandanten
         "401":
           description: Not Authorized
       summary: Widerrufen
