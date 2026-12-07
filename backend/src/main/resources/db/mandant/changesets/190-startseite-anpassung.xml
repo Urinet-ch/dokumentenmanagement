@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="190-startseite-anpassung" author="copilot">
+        <sql>
+            create table startseite_anpassung (
+                benutzer text not null constraint startseite_anpassung_pk primary key,
+                version int not null constraint startseite_anpassung_version_ck check (version &gt; 0),
+                geaendert_am timestamptz not null default clock_timestamp()
+            );
+            create table startseite_element (
+                benutzer text not null constraint startseite_element_anpassung_fk
+                    references startseite_anpassung (benutzer) on delete cascade,
+                element text not null constraint startseite_element_id_ck
+                    check (element ~ '^[a-z][a-z0-9-]{1,39}$'),
+                zustand text not null constraint startseite_element_zustand_ck
+                    check (zustand in ('FAVORIT', 'AUSGEBLENDET')),
+                position smallint,
+                constraint startseite_element_pk primary key (benutzer, element),
+                constraint startseite_element_position_ck
+                    check ((zustand = 'FAVORIT') = (position is not null)
+                        and (position is null or position between 1 and 100))
+            );
+            create unique index startseite_element_position_ux on startseite_element (benutzer, position)
+                where position is not null;
+        </sql>
+        <rollback>
+            <sql>
+                drop table startseite_element;
+                drop table startseite_anpassung;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -1,9 +1,11 @@
 package ch.urinet.archiv.steuer.application;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.steuer.application.SteuerUebersichtAbfrage.Zeile;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,7 +23,7 @@ class SteuerExportTest {
     @Test
     void sichtfilterVerhindertJedeAbfrageFuerAndereRollen() {
         AtomicBoolean abgefragt = new AtomicBoolean();
-        SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> {
+        SteuerExport export = new SteuerExport(new SteuerUebersicht((aktion, jahr) -> {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }, kategorien(true), new SteuerAbfrageStub(jahr -> {
             abgefragt.set(true);
@@ -30,7 +33,10 @@ class SteuerExportTest {
                 .isInstanceOfSatisfying(FachFehler.class,
                         fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.NICHT_ERLAUBT));
         assertThat(abgefragt).isFalse();
-        SteuerExport sichtbarerExport = new SteuerExport(new SteuerUebersicht(jahr -> { },
+        AtomicReference<SteuerAktion> gepruefteAktion = new AtomicReference<>();
+        SteuerExport sichtbarerExport = new SteuerExport(new SteuerUebersicht((aktion, jahr) -> {
+            gepruefteAktion.set(aktion);
+        },
                 kategorien(true), new SteuerAbfrageStub(jahr -> {
                     abgefragt.set(true);
                     return List.of(zeile("A"), zeile("B"));
@@ -44,11 +50,12 @@ class SteuerExportTest {
                     assertThat(exportZeile.jahresSumme()).isEqualByComparingTo("12.34");
                 });
         assertThat(abgefragt).isTrue();
+        assertThat(gepruefteAktion).hasValue(SteuerAktion.A33);
     }
 
     @Test
     void ausgeschalteteSteuerfunktionBleibtAuchFuerInhaberGesperrt() {
-        SteuerExport export = new SteuerExport(new SteuerUebersicht(jahr -> { },
+        SteuerExport export = new SteuerExport(new SteuerUebersicht((aktion, jahr) -> { },
                 kategorien(false), new SteuerAbfrageStub(jahr -> {
                     throw new AssertionError("Abfrage darf nicht laufen");
                 }), null));
@@ -71,6 +78,11 @@ class SteuerExportTest {
 
             @Override
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                return Optional.empty();
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
                 return Optional.empty();
             }
         };

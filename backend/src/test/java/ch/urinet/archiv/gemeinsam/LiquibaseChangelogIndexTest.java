@@ -48,7 +48,14 @@ class LiquibaseChangelogIndexTest {
     void includeReihenfolgeEnthaeltNurBekannteNachtraege() throws IOException {
         assertThat(includeAbstiege("public")).isEmpty();
         assertThat(includeAbstiege("mandant"))
-                .containsExactly("082->060", "090->070", "130->121");
+                .containsExactly("082->060", "090->070", "130->121", "189->178");
+    }
+
+    @Test
+    void startseitenRollbackEntferntAbhaengigeTabelleZuerst() throws IOException {
+        String inhalt = Files.readString(DB.resolve("mandant/changesets/190-startseite-anpassung.xml"));
+        assertThat(inhalt).containsPattern("(?s)<rollback>\\s*<sql>\\s*drop table startseite_element;"
+                + "\\s*drop table startseite_anpassung;\\s*</sql>\\s*</rollback>");
     }
 
     private static List<Changeset> changesets(String scope) throws IOException {

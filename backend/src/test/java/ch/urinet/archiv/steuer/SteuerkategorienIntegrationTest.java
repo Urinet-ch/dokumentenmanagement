@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuer;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import io.quarkus.test.junit.QuarkusTest;
@@ -41,6 +42,11 @@ class SteuerkategorienIntegrationTest {
 
                 @Override
                 public Optional<SteuerKategorie> aktiveKategorie(String code) {
+                    return Optional.empty();
+                }
+
+                @Override
+                public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
                     return Optional.empty();
                 }
             };

@@ -4,6 +4,8 @@ import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Ergebnis;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.startseite.application.StandardFavoriten;
+import ch.urinet.archiv.startseite.domain.StartseitenElement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
+
+    @Test
+    void startseitenStandardFavoritenEntsprechenDemDesign() throws IOException {
+        String design = Files.readString(Path.of("../.kiro/specs/12-startseite-personalisierung/design.md"));
+        String tabelle = design.split("### Standard-Favoriten", 2)[1].split("## Darstellung", 2)[0];
+        for (Rolle rolle : Rolle.values()) {
+            String favoriten = StandardFavoriten.fuer(rolle).stream()
+                    .map(StartseitenElement::id).map(id -> "`" + id + "`")
+                    .collect(java.util.stream.Collectors.joining(", "));
+            assertThat(tabelle).contains("| `" + rolle.code() + "` | " + favoriten + " |");
+        }
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path REQUIREMENTS = Path.of("../.kiro/specs/01-archiv-kern/requirements.md");
@@ -76,6 +90,15 @@ class RechtematrixSpecTest {
                 .contains("| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |")
                 .contains("| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |")
                 .contains("`treuhaender` erhält A32–A35 ausschliesslich für ein freigegebenes,");
+    }
+
+    @Test
+    void steuerrechteDesTreuhaendersBleibenOhneJahrespruefungGesperrt() {
+        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33, Aktion.A34, Aktion.A35)) {
+            Ergebnis ergebnis = Rechtematrix.ergebnis(Rolle.TREUHAENDER, aktion);
+            assertThat(ergebnis).isEqualTo(Ergebnis.NUR_MIT_JAHRESFREIGABE);
+            assertThat(ergebnis.zugaenglich()).isFalse();
+        }
     }
 
     @Test
@@ -189,14 +212,14 @@ class RechtematrixSpecTest {
         assertThat(design).contains(
                 "| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |",
                 "| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |");
-        Map<Rolle, Ergebnis> inhaberOnly = Map.of(
+        Map<Rolle, Ergebnis> mitJahresfreigabe = Map.of(
                 Rolle.INHABER, Ergebnis.ERLAUBT,
                 Rolle.MITARBEITER, Ergebnis.VERBOTEN,
-                Rolle.TREUHAENDER, Ergebnis.VERBOTEN,
+                Rolle.TREUHAENDER, Ergebnis.NUR_MIT_JAHRESFREIGABE,
                 Rolle.GESCHAEFTSSTELLE, Ergebnis.VERBOTEN);
         Map<Aktion, Map<Rolle, Ergebnis>> steuer = new java.util.LinkedHashMap<>();
         for (Aktion aktion : List.of(Aktion.A32, Aktion.A33)) {
-            steuer.put(aktion, inhaberOnly);
+            steuer.put(aktion, mitJahresfreigabe);
         }
         return steuer;
     }
@@ -228,6 +251,7 @@ class RechtematrixSpecTest {
             case VERBOTEN -> List.of("403");
             case NICHT_SICHTBAR -> List.of("404");
             case NUR_EIGENE -> List.of("2XX", "404");
+            case NUR_MIT_JAHRESFREIGABE -> List.of("2XX", "403");
         };
     }
 }

@@ -64,6 +64,10 @@ public class ChatModell implements Supplier<StreamingChatModel> {
         return modell;
     }
 
+    int maxTokens() {
+        return maxTokens;
+    }
+
     static StreamingChatModel baue(String basisUrl, String apiKey, String modell, double temperatur, int maxTokens,
                                    Duration zeitgrenze) {
         return OpenAiStreamingChatModel.builder()

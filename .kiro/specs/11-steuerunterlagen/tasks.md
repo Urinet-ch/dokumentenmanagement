@@ -75,13 +75,16 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 1.3, 3.1–3.11, 10.1–10.3, 11.1–11.3_
   - _Abhängig von: 33.1_
 
-- [ ] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
+- [x] 33.3 Rollen, Jahresfreigabe und Sichtfilter [Backend] [QA]
   - Bestehende Rechtematrix aus Spec 01 und Vertraulichkeit vor Listen, Summen, Quellen,
     Exporten und Downloads anwenden; widerrufbare Jahresfreigabe für A32–A35 des Treuhänders,
     ohne Schreibrechte, nur mit nötigen Dokument- und Chatrechten. `mitarbeiter` und
     `geschaeftsstelle` erhalten keine Steuerrechte.
   - Schutz besonders schützenswerter Kategorien mit der Löschprüfung aus 33.2 abstimmen; ein
     Entfernen und Neuanlegen per Konfigurationsdatei darf den Schutz nicht umgehen (Review #912).
+  - Ergänzung PR #916 (Spec 02, Req 7.7; Entscheid Fabian 06.12.2026): Jahresexport des
+    Treuhänders im Privatmandanten nur mit aktiver Freigabe für das Exportjahr; Inhalt nach
+    `SichtregelSql`, Status und Download bei Widerruf gesperrt.
   - _Anforderungen: 8.1–8.6, 9.1–9.3_
   - _Abhängig von: 33.2, 33.5, 33.6_
 
@@ -96,7 +99,10 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Freigegeben von Fabian durch Merge von #902 am 04.12.2026
   - Den Jahresexport im Privatmandanten an die ausdrücklich freigegebene, nicht widerrufene
     Jahresfreigabe binden; Spec 02 ändern, nicht in dieser Aufgabe vorwegnehmen.
-  - Bezug in Spec 11: 8.3, 9.3; Umsetzung und Nachweise bleiben in 33.3 und 35.1 offen
+  - Entscheid Fabian 06.12.2026 (OD-6): Exportjahr ist das Kalenderjahr; ZIP-Inhalt und
+    `belegliste.csv` folgen der Sichtregel, und Widerruf sperrt auch ausgegebene Adressen.
+    Spec 02 Req 7.7 führt den Entscheid aus; Umsetzung und Export-Szenarien in PR #916.
+  - Bezug in Spec 11: 8.3, 9.3; weitere Nachweise bleiben in 35.1 offen
 
 - [x] 33.4 KI-Schema, Prompt und Eingangskorb [Backend] [Frontend] [QA]
   - Steuerjahr, Kategorien, Betrag und Sicherheit vorschlagen; konfigurierte Werte validieren,
@@ -139,7 +145,8 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Keine Server- oder Workflowänderung ohne separaten Infra-PR und Freigabe.
   - Teilstand: Inhaber mit A32 und A34 können die Mappe in der Steuerübersicht anfordern, ihren
     Status über den Mail-Link oder nach der Anforderung anzeigen und sie herunterladen. Treuhänder
-    bleiben bis zur Integration der Jahresfreigabe und Sichtprüfung aus 33.3 gesperrt.
+    erhalten dieselben A34-Wege nur mit aktiver Jahresfreigabe; das Steuerjahr und die Sichtbarkeit
+    der Quelldokumente werden bei Anforderung, Status und Download erneut geprüft (33.3).
   - _Anforderungen: 6.1–6.5_
   - _Abhängig von: 33.2, 33.3_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
@@ -150,16 +157,16 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
     Wissensbasis-Vorschlag zulassen. Keine freie Text-zu-SQL-Umsetzung.
   - Erkennung ohne persistierte Nachricht: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` wird `verlauf_vollstaendig = false` dauerhaft am Gespräch gesetzt; damit bleiben auch frühere Antworten für Analysevorschläge gesperrt (Spec 04, design.md, «Umsetzung 38.1»).
-  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Bis zur Integration von 33.3 (#916) bleibt
-    A35 für `treuhaender` gemäss Rechtematrix verboten; das Werkzeug wird fail-closed nicht angeboten.
-    Die Aufgabe bleibt bis zur Jahresfreigabe offen.
+  - Der Backend-Anteil für den `inhaber` ist umgesetzt. Nach Integration von 33.3 (#916) erhält der
+    `treuhaender` das Werkzeug nur mit aktiver Jahresfreigabe; beim Aufruf wird das konkrete Jahr geprüft.
+    Die Aufgabe bleibt bis zu den übrigen Nachweisen offen.
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 
 ## Welle 35 — Integration, Dokumentation und Gate
 
 - [ ] 35.1 Mandanten-, Rollen- und Exporttests [QA]
-  - Teilstand (PR #918): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle` und Export nachgewiesen; offen bis 33.3/34.3: Treuhänder-Fälle (`@offen-33.3`, Req 8.3/8.5), widerrufene Jahresfreigaben, Req 9.3 und Mappe.
+  - Teilstand (PR #918 und #957): Mandantenisolation, Rollen `inhaber`/`mitarbeiter`/`geschaeftsstelle`, Export, PDF-Mappe, Mehrfachmarkierungen über Kategorien und Steuerjahre sowie unzulässige Summen und Downloads ohne Inhaltsleck nachgewiesen. Diese Aufgabe ergänzt die Treuhänder-Fälle mit gültiger, fehlender und widerrufener Jahresfreigabe. Weitere Nachweise zu Req 8.5/9.3 bleiben offen.
   - Zwei Mandanten, alle Rollen, `PERSONAL`, unbestätigte Dokumente, mehrere Markierungen je
     Dokument, erteilte und widerrufene Jahresfreigaben sowie unzulässige Summen/Downloads prüfen.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_

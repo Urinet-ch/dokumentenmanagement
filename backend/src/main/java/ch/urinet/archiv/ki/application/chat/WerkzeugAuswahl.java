@@ -8,6 +8,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Ergebnis;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -47,6 +48,7 @@ public class WerkzeugAuswahl {
     private final Predicate<MandantCode> finanzVerfuegbar;
     private final Predicate<MandantCode> wissenVerfuegbar;
     private final Predicate<MandantCode> steuerVerfuegbar;
+    private final Predicate<WerkzeugKontext> steuerfreigabe;
 
     /**
      * Die Frage nach den Finanzfunktionen läuft im Mandanten des Kontexts in einer eigenen, kurzen Transaktion, weil
@@ -54,10 +56,13 @@ public class WerkzeugAuswahl {
      */
     @Inject
     public WerkzeugAuswahl(Funktionen funktionen, MandantKontext mandanten, WerkzeugTransaktion transaktion,
-                           WissenschatZugang wissenschat, SteuerkategorienAbfrage steuer) {
+                           WissenschatZugang wissenschat, SteuerkategorienAbfrage steuer,
+                           SteuerfreigabenImChat freigaben) {
         this(mandant -> mandanten.mit(mandant, () -> transaktion.neu(funktionen::finanzVerfuegbar)),
                 wissenschat::freigeschaltet,
-                mandant -> mandanten.mit(mandant, () -> transaktion.neu(steuer::steuerfunktionAktiv)));
+                mandant -> mandanten.mit(mandant, () -> transaktion.neu(steuer::steuerfunktionAktiv)),
+                kontext -> mandanten.mit(kontext.mandant(),
+                        () -> transaktion.neu(() -> freigaben.hatAktiveFreigabe(kontext.benutzer().id()))));
     }
 
     /** Mit eigenen Antworten auf «Finanzfunktionen im Mandanten?» und «Wissen freigeschaltet?» (Tests). */
@@ -67,9 +72,15 @@ public class WerkzeugAuswahl {
 
     public WerkzeugAuswahl(Predicate<MandantCode> finanzVerfuegbar, Predicate<MandantCode> wissenVerfuegbar,
                            Predicate<MandantCode> steuerVerfuegbar) {
+        this(finanzVerfuegbar, wissenVerfuegbar, steuerVerfuegbar, kontext -> false);
+    }
+
+    public WerkzeugAuswahl(Predicate<MandantCode> finanzVerfuegbar, Predicate<MandantCode> wissenVerfuegbar,
+                           Predicate<MandantCode> steuerVerfuegbar, Predicate<WerkzeugKontext> steuerfreigabe) {
         this.finanzVerfuegbar = finanzVerfuegbar;
         this.wissenVerfuegbar = wissenVerfuegbar;
         this.steuerVerfuegbar = steuerVerfuegbar;
+        this.steuerfreigabe = steuerfreigabe;
     }
 
     /** Gehört das Werkzeug zur Wissensbasis ({@value #WISSEN_INDEX}, {@value #WISSEN_SEITE_ZEIGEN})? */
@@ -115,7 +126,15 @@ public class WerkzeugAuswahl {
         return sicht.normal() && sicht.intern() && sicht.personal() == Sichtregel.Personal.ALLE;
     }
 
-    private static boolean steuerUebersichtErlaubt(WerkzeugKontext kontext) {
+    private boolean steuerUebersichtErlaubt(WerkzeugKontext kontext) {
+        if (kontext.rolle() == Rolle.TREUHAENDER) {
+            try {
+                return vollstaendigkeitErlaubt(kontext.sicht()) && steuerfreigabe.test(kontext);
+            } catch (RuntimeException e) {
+                LOG.errorf("Steuerfreigabe nicht ermittelbar: %s", e.getClass().getName());
+                return false;
+            }
+        }
         return Rechtematrix.ergebnis(kontext.rolle(), Aktion.A32) == Ergebnis.ERLAUBT
                 && Rechtematrix.ergebnis(kontext.rolle(), Aktion.A35) == Ergebnis.ERLAUBT
                 && vollstaendigkeitErlaubt(kontext.sicht());

@@ -6,6 +6,8 @@ Das Protokoll nennt Empfangszeit, Profil, Prüfsumme, Seitenzahl, Seitenbilanz, 
 
 Seiten mit dem Hinweis «Knapp leer» wurden als leer erkannt, enthalten aber noch messbare Bildpunkte. Bei der normalen Trennung bleiben sie im Stapel-Original erhalten und werden nicht in ein Dokument übernommen. Bei «Als ein Dokument übernehmen» werden dagegen alle Originalseiten übernommen, auch knapp leere Seiten.
 
+Im Privatmandanten können Treuhänder eine Originalseite nur ansehen, wenn sie einem sichtbaren Dokument mit aktueller Jahresfreigabe zugeordnet ist. Nicht zugeordnete Seiten bleiben gesperrt; nach einem Widerruf ist die Vorschau nicht mehr verfügbar.
+
 ## Angehaltene Stapel
 
 Ein angehaltener Stapel konnte nicht sicher getrennt werden. Mit Recht A26 können Sie «Neu analysieren» oder «Als ein Dokument übernehmen» wählen. Beide Aktionen starten einen Auftrag; die Seite zeigt nach dem Laden den aktualisierten Status und das neue Protokoll. Die Übernahme als ein Dokument enthält alle Originalseiten.

@@ -84,6 +84,30 @@ class WiederherstellungTest {
     }
 
     @Test
+    void inventarsperrenWerdenZielversionenAuchBeiKappungZugeordnet(@TempDir Path temp) throws Exception {
+        Path datei = temp.resolve("strom");
+        Files.write(datei, concat(frame("archiv/a", "v1", "eins".getBytes(StandardCharsets.UTF_8), JETZT),
+                frame("archiv/a", "v2", "zwei".getBytes(StandardCharsets.UTF_8), JETZT),
+                frame("manifest/a", "v3", "drei".getBytes(StandardCharsets.UTF_8), JETZT)));
+        List<InventarZeile> inventar = List.of(
+                zeile("archiv/a", "v1", false, 4, JETZT.toString(), "GOVERNANCE", "2036-11-15T12:00:00Z"),
+                zeile("archiv/a", "v2", false, 4, JETZT.toString(), null, null),
+                zeile("manifest/a", "v3", false, 4, JETZT.toString(), "COMPLIANCE", "2027-11-15T12:00:00Z"));
+        OriginalSperren originalSperren = new OriginalSperren();
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+        var ergebnis = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ, Optional.of(originalSperren))
+                .wiederherstellen(MANDANT, inventar, datei, true);
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().gekappt()).isEqualTo(2);
+        assertThat(ziel.sperren.get("ziel-v1").bis()).isEqualTo(JETZT.plusSeconds(86400));
+        assertThat(originalSperren.lesen("archiv/a", "ziel-v1"))
+                .contains(new SicherungsSperre("GOVERNANCE", Instant.parse("2036-11-15T12:00:00Z")));
+        assertThat(originalSperren.lesen("archiv/a", "ziel-v2")).isEmpty();
+        assertThat(originalSperren.lesen("manifest/a", "ziel-v3"))
+                .contains(new SicherungsSperre("COMPLIANCE", Instant.parse("2027-11-15T12:00:00Z")));
+    }
+
+    @Test
     void stelltGetrennteBucketStroemeMitDoppelterVersionWiederHer(@TempDir Path temp) throws Exception {
         Path voll = temp.resolve("voll");
         Path zuwachs = temp.resolve("zuwachs");

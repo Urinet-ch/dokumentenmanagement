@@ -1124,6 +1124,14 @@ public class S3Ablage implements AblagePort {
         }
     }
 
+    @Override
+    public Kopie exportKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
+        if (schluessel == null || !schluessel.startsWith(Exportdatei.PRAEFIX) || ohneVersion(versionId)) {
+            throw new IllegalArgumentException("Nur Versionen unter exporte/: " + schluessel);
+        }
+        return kopieLesen(mandant, schluessel, versionId, ziel);
+    }
+
     /** Prüft, dass der Export unter {@code exporte/} noch die aktuelle Version mit genau dieser Grösse ist. */
     @Override
     public boolean exportVorhanden(MandantCode mandant, String schluessel, String versionId, long groesse) {

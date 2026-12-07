@@ -46,8 +46,8 @@ public class SteuerUebersicht {
             throw new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
         }
         return transaktion.neu(() -> {
-            daten.nurLesend();
             sichtfilter.pruefen(jahr, kontext.benutzer());
+            daten.nurLesend();
             if (!kategorien.steuerfunktionAktiv()) {
                 throw new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
             }

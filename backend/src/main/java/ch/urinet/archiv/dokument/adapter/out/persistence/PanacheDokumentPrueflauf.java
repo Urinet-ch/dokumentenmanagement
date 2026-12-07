@@ -47,13 +47,13 @@ public class PanacheDokumentPrueflauf implements DokumentPrueflaufPort {
         var abfrage = em().createNativeQuery("""
                         select d.id, d.status, coalesce(a.gesetzliche_pflicht, true), d.aufbewahren_bis,
                             coalesce(d.frist_abgelaufen, false), d.s3_pdfa, d.s3_version_pdfa, d.sha256_pdfa,
-                            d.archiviert, false
+                            d.archiviert, false, d.sperre_bis
                         from dokument d left join dokumentart a on a.code = d.art
                         where d.id > :nach and (d.s3_pdfa like :archiv or exists (select 1 from dokument_datei f
                             where f.dokument_id = d.id and f.s3_schluessel like :archiv))
                         union all
                         select t.id, 'ARCHIVIERT', t.gesetzliche_pflicht, t.aufbewahren_bis, false,
-                            t.archiv_schluessel, t.archiv_version, t.sha256, t.abgeschlossen, true
+                            t.archiv_schluessel, t.archiv_version, t.sha256, t.abgeschlossen, true, t.sperre_bis
                         from stapel t
                         where t.id > :nach and t.status = 'ABGESCHLOSSEN' and t.archiv_schluessel like :archiv
                         order by 1 limit :anzahl""")
@@ -91,7 +91,7 @@ public class PanacheDokumentPrueflauf implements DokumentPrueflaufPort {
             }
             ergebnis.add(new Pruefdokument(id, DokumentStatus.valueOf((String) z[1]),
                     new Sperrvorgabe((Boolean) z[2], datum(z[3]), (Boolean) z[4]),
-                    Optional.ofNullable(zeitpunkt(z[8])), liste));
+                    Optional.ofNullable(zeitpunkt(z[8])), Optional.ofNullable(datum(z[10])), liste));
         }
         return ergebnis;
     }

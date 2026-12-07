@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
@@ -95,6 +96,11 @@ class SteuerVorschlagAblageAdapterTest {
                     public Optional<SteuerKategorie> aktiveKategorie(String code) {
                         return code.equals(kategorie.code()) ? Optional.of(kategorie) : Optional.empty();
                     }
+
+                    @Override
+                    public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                        return Optional.empty();
+                    }
                 };
         SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "EINGANGSKORB",
                 LocalDate.of(2026, 6, 4), null, false));
@@ -138,6 +144,7 @@ class SteuerVorschlagAblageAdapterTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return kategorie.code().equals(code) ? Optional.of(kategorie) : Optional.empty();
             }
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) { return Optional.empty(); }
         };
         SteuerDokumente dokumente = (dokumentId, sperren) -> Optional.of(
                 new SteuerDokumente.Stand(dokumentId, status, LocalDate.of(2026, 1, 1), 2026, false));
@@ -173,6 +180,11 @@ class SteuerVorschlagAblageAdapterTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return Optional.empty();
             }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.empty();
+            }
         };
         SteuerDokumente dokumente = (id, sperren) -> Optional.of(new SteuerDokumente.Stand(id, "VERARBEITUNG",
                 LocalDate.of(2026, 6, 4), null, false));
@@ -199,6 +211,7 @@ class SteuerVorschlagAblageAdapterTest {
             public Optional<SteuerKategorie> aktiveKategorie(String code) {
                 return kategorie.code().equals(code) ? Optional.of(kategorie) : Optional.empty();
             }
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) { return Optional.empty(); }
         };
         SteuerDokumente dokumente = (dokumentId, sperren) -> Optional.of(
                 new SteuerDokumente.Stand(dokumentId, "EINGANGSKORB", null, null, false));

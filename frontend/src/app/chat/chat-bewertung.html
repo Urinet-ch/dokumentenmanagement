@@ -28,11 +28,13 @@
           }
         </select>
       </label>
-      <label>
-        {{ texte.freitext }}
-        <textarea rows="2" maxlength="500" [value]="freitext()" [disabled]="sendet()"
-          (input)="freitext.set($any($event.target).value)"></textarea>
-      </label>
+      @if (!steuerantwort()) {
+        <label>
+          {{ texte.freitext }}
+          <textarea rows="2" maxlength="500" [value]="freitext()" [disabled]="sendet()"
+            (input)="freitext.set($any($event.target).value)"></textarea>
+        </label>
+      }
       <div class="aktionen">
         <button mat-stroked-button type="button" [disabled]="sendet()" (click)="speichern()">{{ texte.speichern }}</button>
         @if (gespeichert() && !steuerantwort()) {

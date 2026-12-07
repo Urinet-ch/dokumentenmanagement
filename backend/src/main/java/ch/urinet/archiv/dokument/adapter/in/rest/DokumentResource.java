@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.adapter.in.rest;
 
 import ch.urinet.archiv.ablage.domain.Ansicht;
 import ch.urinet.archiv.ablage.domain.DateiRolle;
+import ch.urinet.archiv.ablage.domain.DateiStrom;
 import ch.urinet.archiv.ablage.domain.VorsignierteUrl;
 import ch.urinet.archiv.dokument.application.Aenderung;
 import ch.urinet.archiv.dokument.application.Bestaetigung;
@@ -24,6 +25,8 @@ import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.Protokolliert;
@@ -64,6 +67,7 @@ import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.headers.Header;
@@ -115,6 +119,7 @@ public class DokumentResource {
     private final DokumentKlassifikationenPort klassifikationen;
     private final KlassifikationVerwaltung klassifikationVerwaltung;
     private final WissenLesen wissenLesen;
+    private final KonfigurationLesen konfiguration;
     private final SteuerMarkierungen steuerMarkierungen;
     private final ZugriffProtokoll protokoll;
     private final HttpServerRequest anfrage;
@@ -125,7 +130,8 @@ public class DokumentResource {
                             Berechtigung berechtigung, SecurityIdentity identitaet, ObjectMapper json,
                             DokumentKlassifikationenPort klassifikationen,
                             KlassifikationVerwaltung klassifikationVerwaltung, WissenLesen wissenLesen,
-                            SteuerMarkierungen steuerMarkierungen, ZugriffProtokoll protokoll,
+                            KonfigurationLesen konfiguration, SteuerMarkierungen steuerMarkierungen,
+                            ZugriffProtokoll protokoll,
                             HttpServerRequest anfrage) {
         this.lesen = lesen;
         this.datei = datei;
@@ -140,6 +146,7 @@ public class DokumentResource {
         this.klassifikationen = klassifikationen;
         this.klassifikationVerwaltung = klassifikationVerwaltung;
         this.wissenLesen = wissenLesen;
+        this.konfiguration = konfiguration;
         this.steuerMarkierungen = steuerMarkierungen;
         this.protokoll = protokoll;
         this.anfrage = anfrage;
@@ -562,17 +569,20 @@ public class DokumentResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Protokolliert(aktion = ProtokollAktion.HERUNTERLADEN)
     @Operation(summary = "Datei eines Dokuments herunterladen",
-            description = "Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte Version, höchstens "
-                    + "5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» "
-                    + "(PWA), kommt dieselbe Adresse stattdessen als JSON mit 200; Prüfung und Protokoll sind gleich. "
+            description = "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als "
+                    + "geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. "
+                    + "Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens "
+                    + "5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), "
+                    + "kommt diese Adresse als JSON mit 200. "
                     + "variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). "
                     + "ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder "
                     + "vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, "
                     + "sonst attachment). "
                     + "Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.")
-    @APIResponse(responseCode = "200", description = "Vorsignierte URL als JSON (nur mit Accept: application/json)",
-            content = @Content(mediaType = MediaType.APPLICATION_JSON,
-                    schema = @Schema(implementation = DownloadAdresseDto.class)))
+    @APIResponse(responseCode = "200", description = "Geschützter Stream oder URL als JSON",
+            content = {@Content(mediaType = MediaType.APPLICATION_JSON,
+                    schema = @Schema(implementation = DownloadAdresseDto.class)),
+                    @Content(mediaType = MediaType.APPLICATION_OCTET_STREAM)})
     @APIResponse(responseCode = "302", description = "Weiterleitung auf die vorsignierte URL",
             headers = @Header(name = "Location", description = "vorsignierte URL, nur für GET"))
     public Response datei(@PathParam("id") UUID id, @Context HttpHeaders kopf,
@@ -587,8 +597,28 @@ public class DokumentResource {
         MandantCode mandant = aufloesung.pruefen();
         DateiRolle rolle = rolle(variante);
         int nummer = nummer(rolle, nr);
-        VorsignierteUrl url = datei.herunterladen(benutzer(identitaet), mandant, id, rolle, nummer,
-                ansicht(ansicht));
+        Benutzer akteur = benutzer(identitaet);
+        Ansicht darstellung = ansicht(ansicht);
+        if (akteur.rolle() == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT) {
+            DokumentDatei.DateiDownload download = datei.streamen(akteur, mandant, id, rolle, nummer, darstellung);
+            DateiStrom strom = download.strom();
+            boolean inline = darstellung == Ansicht.VORSCHAU
+                    && Ansicht.anzeigbarerTyp(download.schluessel()).isPresent();
+            String typ = Ansicht.anzeigbarerTyp(download.schluessel()).orElse(MediaType.APPLICATION_OCTET_STREAM);
+            StreamingOutput ausgabe = ziel -> {
+                try (strom) {
+                    strom.inhalt().transferTo(ziel);
+                }
+            };
+            return Response.ok(ausgabe, typ)
+                    .header(HttpHeaders.CACHE_CONTROL, "private, no-store")
+                    .header(HttpHeaders.CONTENT_LENGTH, strom.laenge())
+                    .header("Content-Disposition", (inline ? "inline" : "attachment") + "; filename=\""
+                            + Ansicht.dateiname(download.schluessel()) + "\"")
+                    .build();
+        }
+        VorsignierteUrl url = datei.herunterladen(akteur, mandant, id, rolle, nummer, darstellung);
         Response.ResponseBuilder antwort = alsJson(kopf)
                 ? Response.ok(new DownloadAdresseDto(url.url().toString(), url.gueltigBis()))
                 : Response.status(Response.Status.FOUND).location(url.url());

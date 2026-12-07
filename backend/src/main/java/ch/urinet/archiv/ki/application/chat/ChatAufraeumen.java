@@ -53,4 +53,8 @@ public class ChatAufraeumen {
             return speicher.aufraeumen(grenze);
         });
     }
+
+    public int steuerlaufLimitsAufraeumen(MandantCode mandant, Instant grenze) {
+        return kontext.mit(mandant, () -> speicher.steuerlaufLimitsAufraeumen(grenze));
+    }
 }

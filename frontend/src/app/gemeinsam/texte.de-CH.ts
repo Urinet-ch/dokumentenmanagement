@@ -8,6 +8,7 @@ export const TEXTE = {
     laden: 'Steuerübersicht wird geladen',
     jahrFehler: 'Das Steuerjahr ist ungültig. Bitte geben Sie ein Jahr von 1 bis 9999 ein.',
     ladeFehler: 'Die Steuerübersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    uebersichtZuGross: 'Die Steuerübersicht enthält mehr als 5\'000 Zeilen. Bitte wählen Sie eine Kategorie oder schränken Sie die Auswahl ein.',
     seitenhinweis: (seite: number) => `Seite ${seite}. Die Summen gelten für das gesamte Steuerjahr; beim Seitenwechsel wird die Auswahl zurückgesetzt.`,
     vorherigeSeite: 'Vorherige Seite',
     naechsteSeite: 'Nächste Seite',
@@ -2592,6 +2593,7 @@ export const TEXTE = {
       NUR_EIGENE: 'Nur eigene',
       NUR_LESEND: 'Nur lesend',
       NUR_SELBST_ERFASSTE: 'Nur selbst erfasste',
+      NUR_MIT_JAHRESFREIGABE: 'Nur mit Jahresfreigabe',
     } as Record<string, string>,
     tabellenkoepfe: {
       recht: 'Recht',

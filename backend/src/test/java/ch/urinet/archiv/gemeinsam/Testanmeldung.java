@@ -13,6 +13,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Base64;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -26,6 +27,8 @@ public final class Testanmeldung {
 
     public static final String PASSWORT = "Test-Passwort-1";
     public static final String OTP_SECRET = "urinet-archiv-test-otp-nur-lokal";
+    private static final long TOTP_SCHRITT_MILLIS = 30_000;
+    private static final long TOTP_MIN_RESTZEIT_MILLIS = 6_000; // 1 s Reserve vor dem nötigen 5-s-Puffer
 
     private record Token(String wert, long gueltigBis) {
     }
@@ -58,12 +61,28 @@ public final class Testanmeldung {
         if (token == null || token.gueltigBis() < sekunden() + 30) {
             Response antwort = anmelden(server(), client, benutzer, PASSWORT, OTP_SECRET);
             if (antwort.statusCode() != 200) {
-                throw new IllegalStateException("Anmeldung fehlgeschlagen für " + benutzer + ": " + antwort.statusCode());
+                throw new IllegalStateException("Anmeldung fehlgeschlagen für " + benutzer + ": "
+                        + antwort.statusCode() + " (" + fehlergrund(antwort) + ")");
             }
             token = new Token(antwort.path("access_token"), sekunden() + antwort.<Integer>path("expires_in"));
             TOKENS.put(schluessel, token);
         }
         return token.wert();
+    }
+
+    static String fehlergrund(Response antwort) {
+        String contentType = antwort.contentType();
+        if (contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("application/json")) {
+            return "keine JSON-Fehlerantwort";
+        }
+        String beschreibung = antwort.jsonPath().getString("error_description");
+        if ("Invalid user credentials".equals(beschreibung)) {
+            return "ungültige Zugangsdaten oder TOTP";
+        }
+        if ("Account temporarily disabled, contact your administrator or try again later".equals(beschreibung)) {
+            return "Testkonto vorübergehend gesperrt";
+        }
+        return "nicht klassifizierter Keycloak-Fehler";
     }
 
     public static Response anmelden(String benutzer, boolean mitTotp) {
@@ -90,25 +109,37 @@ public final class Testanmeldung {
             byte[] hash = mac.doFinal(ByteBuffer.allocate(8).putLong(sekunden / 30).array());
             int versatz = hash[hash.length - 1] & 0x0f;
             int wert = (ByteBuffer.wrap(hash, versatz, 4).getInt() & 0x7fffffff) % 1_000_000;
-            return String.format("%06d", wert);
+            return String.format(Locale.ROOT, "%06d", wert);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }
     }
 
     private static synchronized long freierSchritt(String benutzer) {
-        long schritt = sekunden() / 30;
-        if (Long.valueOf(schritt).equals(LETZTER_SCHRITT.get(benutzer))) {
+        while (true) {
+            long jetztMillis = System.currentTimeMillis();
+            long schritt = Math.floorDiv(jetztMillis, TOTP_SCHRITT_MILLIS);
+            long restzeitMillis = TOTP_SCHRITT_MILLIS - Math.floorMod(jetztMillis, TOTP_SCHRITT_MILLIS);
+            long wartezeitMillis = wartezeitBisSicheremSchritt(jetztMillis);
+            if (Long.valueOf(schritt).equals(LETZTER_SCHRITT.get(benutzer))) {
+                wartezeitMillis = Math.max(wartezeitMillis, restzeitMillis + 100);
+            }
+            if (wartezeitMillis == 0) {
+                LETZTER_SCHRITT.put(benutzer, schritt);
+                return schritt;
+            }
             try {
-                Thread.sleep((schritt + 1) * 30_000 - System.currentTimeMillis() + 100);
+                Thread.sleep(wartezeitMillis);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new IllegalStateException(e);
             }
-            schritt = sekunden() / 30;
         }
-        LETZTER_SCHRITT.put(benutzer, schritt);
-        return schritt;
+    }
+
+    static long wartezeitBisSicheremSchritt(long jetztMillis) {
+        long restzeitMillis = TOTP_SCHRITT_MILLIS - Math.floorMod(jetztMillis, TOTP_SCHRITT_MILLIS);
+        return restzeitMillis < TOTP_MIN_RESTZEIT_MILLIS ? restzeitMillis + 100 : 0;
     }
 
     private static long sekunden() {

@@ -13,20 +13,20 @@ class ChatSteuerBewertungTest {
     @Test
     void speichertNurBewertungsdatenUndSteuerMetadaten() {
         ChatSteuerBewertung bewertung = new ChatSteuerBewertung(UUID.randomUUID(), "INHABER", 3,
-                ChatBewertung.Grund.UNVOLLSTAENDIG, "Text\u0000 bleibt Text", Instant.now());
+                ChatBewertung.Grund.UNVOLLSTAENDIG, Instant.now());
 
         assertThat(bewertung.rolle()).isEqualTo("INHABER");
-        assertThat(bewertung.freitext()).isEqualTo("Text bleibt Text");
+        assertThat(bewertung.grund()).isEqualTo(ChatBewertung.Grund.UNVOLLSTAENDIG);
         assertThat(ChatSteuerBewertung.KENNZEICHEN).isEqualTo("STEUERANTWORT");
     }
 
     @Test
-    void prueftSterneFreitextUndMetadaten() {
+    void prueftSterneUndMetadaten() {
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
-                UUID.randomUUID(), "INHABER", 6, null, null, Instant.now()));
+                UUID.randomUUID(), "INHABER", 6, null, Instant.now()));
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
-                UUID.randomUUID(), "INHABER", 5, null, "x".repeat(501), Instant.now()));
+                UUID.randomUUID(), "INHABER", 0, null, Instant.now()));
         assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
-                null, "INHABER", 5, null, null, Instant.now()));
+                null, "INHABER", 5, null, Instant.now()));
     }
 }

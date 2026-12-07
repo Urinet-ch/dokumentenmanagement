@@ -31,6 +31,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -49,6 +50,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
 
     static final int ZEITGRENZE_S = 30;
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
+    private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -121,13 +123,13 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Transactional(Transactional.TxType.MANDATORY)
     public void steuerBewertungSpeichern(ChatSteuerBewertung bewertung) {
         aendern("insert into " + schema() + ".chat_steuer_bewertung "
-                        + "(lauf_id, rolle, kennzeichen, sterne, grund, freitext, zeit) "
-                        + "values (?, ?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
+                        + "(lauf_id, rolle, kennzeichen, sterne, grund, zeit) "
+                        + "values (?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
                         + "rolle = excluded.rolle, kennzeichen = excluded.kennzeichen, sterne = excluded.sterne, "
-                        + "grund = excluded.grund, freitext = excluded.freitext, zeit = excluded.zeit",
+                        + "grund = excluded.grund",
                 bewertung.laufId(), bewertung.rolle(), ChatSteuerBewertung.KENNZEICHEN,
                 bewertung.sterne(), bewertung.grund() == null ? null : bewertung.grund().name(),
-                bewertung.freitext(), Timestamp.from(bewertung.zeit()));
+                Timestamp.from(bewertung.zeit()));
     }
 
     @Override
@@ -410,9 +412,23 @@ public class JdbcChatSpeicher implements ChatSpeicher {
         int nachrichten = aendern("delete from " + s + ".chat_nachricht where zeit < ?", Timestamp.from(grenze));
         int gespraeche = aendern("delete from " + s + ".chat_gespraech g where g.geaendert < ? and not exists "
                 + "(select 1 from " + s + ".chat_nachricht n where n.gespraech_id = g.id)", Timestamp.from(grenze));
-        aendern("delete from " + s + ".chat_steuer_bewertung where zeit < ?", Timestamp.from(grenze));
+        aendern("delete from " + s + ".chat_steuer_bewertung where zeit < ?",
+                Timestamp.from(grenze.atZone(ZUERICH).toLocalDate().atStartOfDay(ZUERICH).toInstant()));
         aendern("delete from " + s + ".chat_frage_limit where zeit < ?", Timestamp.from(grenze));
         return new Aufgeraeumt(nachrichten, gespraeche);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public int steuerlaufLimitsAufraeumen(Instant grenze) {
+        String s = schema();
+        int geloescht = aendern("delete from " + s + ".chat_frage_limit where steuerantwort and zeit <= ?",
+                Timestamp.from(grenze));
+        aendern("delete from " + s + ".chat_bewertung_versuch where zeit <= ?", Timestamp.from(grenze));
+        aendern("update " + s + ".chat_steuer_bewertung set zeit = date_trunc('day', zeit, 'Europe/Zurich') "
+                + "where zeit <> (date_trunc('day', zeit at time zone 'Europe/Zurich') "
+                + "at time zone 'Europe/Zurich')");
+        return geloescht;
     }
 
     private void geaendert(String s, UUID gespraech, Instant zeit) {
