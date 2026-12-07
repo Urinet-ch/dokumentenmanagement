@@ -74,7 +74,7 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
 
   it('führt die Abschnitte in der Reihenfolge von Req 6.1 und Unterabschnitte nur unter ihrem Abschnitt', () => {
     // Req 6.1; die Abschnitte kommen mit 22.5 bis 22.7, darum genügt hier die Reihenfolge der vorhandenen.
-    const reihenfolge = ['erste-schritte', 'erfassen', 'eingangskorb', 'stapel', 'suche', 'chat', 'dokument', 'kontakte', 'wissen',
+    const reihenfolge = ['erste-schritte', 'startseite', 'erfassen', 'eingangskorb', 'stapel', 'suche', 'chat', 'dokument', 'kontakte', 'wissen',
       'importe', 'quellen', 'vollstaendigkeit', 'steuer', 'jahresexport', 'verwaltung', 'probleme'];
     const abschnitte = HILFE_KATALOG.filter((e) => !e.eltern).map((e) => e.anker);
     expect(abschnitte.every((a) => reihenfolge.includes(a)), abschnitte.join(', ')).toBe(true);

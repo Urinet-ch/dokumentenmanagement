@@ -1,5 +1,6 @@
 import { routes } from '../app.routes';
 import { Aktion, Rolle } from '../gemeinsam/anmeldung/rechte';
+import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Anleitungsteil, anleitungMarkdown } from './anleitung-markdown';
 import { istAppPfad } from './app-pfade';
 import { HILFE_KATALOG, HilfeEintrag, bedingungErfuellt, hilfeEintrag } from './hilfe-katalog';
@@ -34,6 +35,7 @@ const SOLL: readonly Soll[] = [
   { anker: 'erste-schritte-passkey', titel: 'Mit Passkey anmelden', eltern: 'erste-schritte' },
   // Aufgabe 26.4 (Spec 06, Req 11): für alle angemeldeten Rollen, Seite /konto
   { anker: 'erste-schritte-konto', titel: 'Mein Konto', eltern: 'erste-schritte', pfade: ['/konto'] },
+  { anker: 'startseite', titel: 'Startseite anpassen', pfade: ['/'] },
   { anker: 'erfassen', titel: 'Erfassen', eine: ['A1'], pfade: ['/erfassen'] },
   { anker: 'erfassen-handy', titel: 'Mit dem Handy fotografieren', eltern: 'erfassen', eine: ['A1'] },
   { anker: 'erfassen-dateien', titel: 'Dateien hochladen', eltern: 'erfassen', eine: ['A1'] },
@@ -128,6 +130,30 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
 
   it('enthält alle Abschnitte der Aufgabe 22.5', () => {
     for (const anker of AUFGABE_22_5) expect(hilfeEintrag(anker), anker).toBeDefined();
+  });
+
+  it('verwendet für die Startseiten-Anleitung die tatsächlichen Beschriftungen', () => {
+    const text = lesen('public/anleitung/startseite.md');
+    const anpassen = TEXTE.start.anpassen;
+
+    for (const beschriftung of [
+      anpassen.knopf,
+      anpassen.favoriten,
+      anpassen.favorit,
+      anpassen.ausgeblendet,
+      anpassen.favoritSetzen('Suche'),
+      anpassen.ausblenden('Suche'),
+      anpassen.einblenden('Suche'),
+      anpassen.nachOben('Suche'),
+      anpassen.nachUnten('Suche'),
+      anpassen.speichern,
+      anpassen.abbrechen,
+      anpassen.zuruecksetzen,
+      anpassen.neu,
+      anpassen.offline,
+    ]) {
+      expect(text, beschriftung).toContain(beschriftung);
+    }
   });
 
   it('nennt in keiner Anleitungsdatei interne Rechtecodes', () => {

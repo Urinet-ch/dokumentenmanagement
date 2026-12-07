@@ -2671,6 +2671,7 @@ export const TEXTE = {
       'erste-schritte': 'Erste Schritte',
       'erste-schritte-passkey': 'Mit Passkey anmelden',
       'erste-schritte-konto': 'Mein Konto',
+      startseite: 'Startseite anpassen',
       // Aufgabe 22.5
       erfassen: 'Erfassen',
       'erfassen-handy': 'Mit dem Handy fotografieren',

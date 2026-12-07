@@ -12,6 +12,12 @@ describe('hilfeKontext (Spec 07, Req 4.3)', () => {
     expect(hilfeKontext('/anmeldung', null, HILFE_KATALOG)).toBe('erste-schritte');
   });
 
+  it('zeigt im Bearbeitungsmodus den Startseiten-Abschnitt statt der allgemeinen ersten Schritte', () => {
+    expect(hilfeKontext('/', 'inhaber', HILFE_KATALOG)).toBe('erste-schritte');
+    expect(hilfeKontext('/?anpassen=', 'inhaber', HILFE_KATALOG)).toBe('startseite');
+    expect(hilfeKontext('/?anpassen=#favoriten', 'inhaber', HILFE_KATALOG)).toBe('startseite');
+  });
+
   it('zeigt bei unbekanntem Kontext das Inhaltsverzeichnis', () => {
     expect(hilfeKontext('/hilfe', 'inhaber', HILFE_KATALOG)).toBeNull();
     expect(hilfeKontext('/nicht-zugeordnet', 'inhaber', HILFE_KATALOG)).toBeNull();

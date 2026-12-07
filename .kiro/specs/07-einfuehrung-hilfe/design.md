@@ -165,6 +165,7 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
 | `erste-schritte`           | Erste Schritte                     | –                | allgemein         | `/`                         | ja         |
 | `erste-schritte-passkey`   | Mit Passkey anmelden               | `erste-schritte` | allgemein         | –                           | –          |
 | `erste-schritte-konto`     | Mein Konto                         | `erste-schritte` | allgemein         | `/konto`                    | –          |
+| `startseite`               | Startseite anpassen                | –                | alle Rollen       | `/`                         | –          |
 | `erfassen`                 | Erfassen                           | –                | A1                | `/erfassen`                 | –          |
 | `erfassen-handy`           | Mit dem Handy fotografieren        | `erfassen`       | A1                | –                           | –          |
 | `erfassen-dateien`         | Dateien hochladen                  | `erfassen`       | A1                | –                           | –          |
