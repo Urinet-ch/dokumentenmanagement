@@ -22,7 +22,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
     «Lokale Einstellungen entfernen» (Spec 06, 11.9) nimmt die Anpassung mit.
   - Betrifft die Kriterien 1.3, 2.2, 2.4, 3.2, 6.1 und 7.2; deren Nachweis liefern die Umsetzungsaufgaben.
 
-- [ ] 39.2 Element-Katalog, Sichtregel und Standard-Favoriten [Backend]
+- [x] 39.2 Element-Katalog, Sichtregel und Standard-Favoriten [Backend]
   - Fachbereich `startseite` anlegen (`domain`, `application`, `adapter`), Enum `StartseitenElement` mit den 20 IDs
     aus design.md «Element-Katalog», Einführungsdatum, Sperre entfernter IDs; `StandardFavoriten` je Rolle.
   - Port `ElementSichtbarkeit` mit `Rechtematrix`, `Wissensfreischaltung`, Steuer-Funktionsschalter und den Rollenlisten
