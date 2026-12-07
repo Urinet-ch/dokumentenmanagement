@@ -124,7 +124,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Dokument.
 6. Das Review SOLL B6 Eingangskanäle prüfen (Priorität 1): Dienst `sftp`, E-Mail-Eingang, Gmail-Import, Mac-Eingang,
    Drive-Import und QR-Trennblätter, je mit der Frage, wer einem Mandanten Dokumente unterschieben kann und ob die
-   Herkunft protokolliert wird. Nachweis: Dokument.
+   Herkunft protokolliert wird.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B6 Eingangskanäle).
 7. Das Review SOLL B7 KI prüfen: Steuerung von Vorschlägen, Chat-Antworten und Wissensseiten durch Dokumenttext (Prompt
    Injection), Rechte- und Vertraulichkeitsprüfung in den Chat-Werkzeugen unabhängig vom Modell, kein freies
    Text-zu-SQL, Aufrufe nur an Infomaniak, sichere Darstellung der Modellausgabe (Priorität 1); öffentlicher Chat mit

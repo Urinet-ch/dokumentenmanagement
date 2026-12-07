@@ -94,7 +94,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.5, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.6 B6 Eingangskanäle [Review]
+- [x] 43.6 B6 Eingangskanäle [Review]
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B6 im Bericht; Befunde SR-B6-01 bis SR-B6-07 (2 `hoch`, 2 `tief`,
+    3 `Hinweis`), Aufgaben 46.100 und 46.101.
   - _Anforderungen: 3.6, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -235,3 +237,14 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
+
+- [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
+  - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.6_
+
+- [ ] 46.101 SR-B6-02 Bindung des gespeicherten App-Passworts an die Serverangaben der Gmail-Quelle (`hoch`) [Backend]
+  - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.6_
