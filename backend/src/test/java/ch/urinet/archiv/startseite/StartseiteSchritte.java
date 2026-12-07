@@ -17,7 +17,8 @@ public class StartseiteSchritte {
 
     private static final String PFAD = "/api/v1/ich/startseite";
     private static final List<String> TESTBENUTZER =
-            List.of("inhaber-urinet", "mitarbeiter-urinet", "inhaber-vhf-gsk");
+            List.of("inhaber-urinet", "mitarbeiter-urinet", "treuhaender-urinet",
+                    "inhaber-vhf-gsk", "geschaeftsstelle-vhf-gsk");
 
     private Response antwort;
 

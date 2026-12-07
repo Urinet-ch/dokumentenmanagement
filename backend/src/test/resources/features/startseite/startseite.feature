@@ -2,7 +2,7 @@
 @spec-12
 Funktionalität: Persönliche Startseite
   Die Schnellansicht wird je Benutzer im Schema seines Mandanten angepasst. Die Rechte der Kacheln bleiben massgeblich.
-  Für 6.1 fehlt der Nachweis mit zwei Browser-Kontexten.
+  Der geräteübergreifende Nachweis ergänzt diese REST-Szenarien in startseite-ui.feature.
 
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
@@ -17,6 +17,25 @@ Funktionalität: Persönliche Startseite
       | inhaber-urinet           |
       | mitarbeiter-urinet       |
       | treuhaender-urinet       |
+      | geschaeftsstelle-vhf-gsk |
+
+  @req-6.1 @req-5.4
+  Szenariogrundriss: Jede Rolle speichert und liest ihre Anpassung im eigenen Mandanten
+    Wenn «<benutzer>» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «1»
+    Wenn «<benutzer>» die Startseite abfragt
+    Dann enthält die Startseitenantwort das Element «suche» als «FAVORIT» an Position 1
+    Wenn «<benutzer>» die Startseite mit ETag «1» zurücksetzt
+    Dann ist die Startseitenantwort HTTP 204
+    Wenn «<benutzer>» die Startseite abfragt
+    Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+
+    Beispiele:
+      | benutzer                 |
+      | inhaber-urinet           |
+      | mitarbeiter-urinet       |
+      | treuhaender-urinet       |
+      | inhaber-vhf-gsk          |
       | geschaeftsstelle-vhf-gsk |
 
   @req-5.4
@@ -38,11 +57,17 @@ Funktionalität: Persönliche Startseite
     Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
 
   @req-5.2
-  Szenario: Ein Element ohne Rollenrecht lässt sich nicht speichern
-    Wenn «mitarbeiter-urinet» das Element «verwaltung-benutzer» als Favorit an Position 1 mit ETag «0» speichert
+  Szenariogrundriss: Ein Element ohne Rollenrecht lässt sich nicht speichern
+    Wenn «<benutzer>» das Element «verwaltung-benutzer» als Favorit an Position 1 mit ETag «0» speichert
     Dann ist die Startseitenantwort HTTP 403 mit Fehlercode «NICHT_ERLAUBT»
-    Wenn «mitarbeiter-urinet» die Startseite abfragt
+    Wenn «<benutzer>» die Startseite abfragt
     Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
+
+    Beispiele:
+      | benutzer                 |
+      | mitarbeiter-urinet       |
+      | treuhaender-urinet       |
+      | geschaeftsstelle-vhf-gsk |
 
   @req-6.3
   Szenario: Fehlendes und veraltetes If-Match werden abgelehnt
@@ -72,6 +97,10 @@ Funktionalität: Persönliche Startseite
   Szenario: API-Tokens dürfen die persönliche Startseite nicht lesen oder ändern
     Angenommen für «urinet» gibt es das Token «startseite» mit Scope «import»
     Wenn das Token «startseite» GET «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn das Token «startseite» PUT «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
+    Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
+    Wenn das Token «startseite» DELETE «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
 
   @req-4.4
