@@ -61,7 +61,7 @@ class AbhaengigkeitenTest(unittest.TestCase):
         self.assertEqual(zahlen["kritisch"], 1)
 
 
-def image(*luecken, oekosystem="Debian:13"):
+def image(*luecken, oekosystem="Debian:13", quelle="/x/image.tar"):
     """Synthetisches Image-Ergebnis; je Lücke (CVSS, {Ökosystem der Korrektur: korrigierte Version oder None})."""
     gruppen, liste = [], []
     for i, (cvss, korrekturen) in enumerate(luecken):
@@ -71,7 +71,7 @@ def image(*luecken, oekosystem="Debian:13"):
             {"package": {"ecosystem": oe, "name": "beispiel"},
              "ranges": [{"type": "ECOSYSTEM", "events": [{"introduced": "0"}] + ([{"fixed": v}] if v else [])}]}
             for oe, v in korrekturen.items()]})
-    return {"results": [{"source": {"path": "/x/image.tar"}, "packages": [
+    return {"results": [{"source": {"path": quelle}, "packages": [
         {"package": {"name": "beispiel", "version": "1.0-1", "ecosystem": oekosystem},
          "groups": gruppen, "vulnerabilities": liste}]}]}
 
@@ -97,8 +97,34 @@ class ImagesTest(unittest.TestCase):
         self.assertFalse(rot)
         self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
 
-    def test_ohne_eintrag_im_eigenen_oekosystem_gilt_als_korrigierbar(self):
-        _, rot, _ = auswerten.images([self.t.datei("i.json", image(("7.0", {"Debian:14": None})))])
+    def test_nur_andere_versionen_der_distribution_heisst_ohne_korrektur(self):
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
+            ("7.0", {"Ubuntu:26.04:LTS": "2.0-1", "Ubuntu:Pro:24.04:LTS": "1.0-1+esm1"}), oekosystem="Ubuntu:24.04"))])
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["hoch/kritisch ohne Korrektur"], 1)
+
+    def test_ohne_eintrag_der_distribution_gilt_als_korrigierbar(self):
+        _, rot, _ = auswerten.images([self.t.datei("i.json", image(("7.0", {"GIT": None})))])
+        self.assertTrue(rot)
+
+    def test_ubuntu_lts_im_datensatz_passt_zum_installierten_paket(self):
+        _, rot, _ = auswerten.images([self.t.datei("i.json", image(
+            ("8.8", {"Ubuntu:24.04:LTS": "1.0-1ubuntu0.1"}), oekosystem="Ubuntu:24.04"))])
+        self.assertTrue(rot)
+        _, rot, _ = auswerten.images([self.t.datei("i.json", image(
+            ("8.8", {"Ubuntu:24.04:LTS": None}), oekosystem="Ubuntu:24.04"))])
+        self.assertFalse(rot)
+
+    def test_python_paket_des_betriebssystems_zaehlt_getrennt(self):
+        zahlen, rot, _ = auswerten.images([self.t.datei("i.json", image(
+            ("9.1", {"PyPI": "2.0"}), oekosystem="PyPI",
+            quelle="/usr/lib/python3/dist-packages/beispiel-1.0.dist-info/METADATA"))])
+        self.assertFalse(rot)
+        self.assertEqual(zahlen["hoch/kritisch in Sprachpaketen des Betriebssystems"], 1)
+
+    def test_python_paket_ausserhalb_des_betriebssystems_ist_rot(self):
+        _, rot, _ = auswerten.images([self.t.datei("i.json", image(
+            ("9.1", {"PyPI": "2.0"}), oekosystem="PyPI", quelle="/opt/app/lib/beispiel-1.0.dist-info/METADATA"))])
         self.assertTrue(rot)
 
     def test_mittel_mit_korrektur_bleibt_gruen(self):

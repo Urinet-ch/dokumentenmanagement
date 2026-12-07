@@ -62,23 +62,42 @@ def abhaengigkeiten(dateien):
     return {s: zaehler[s] for s in STUFEN}, rot, details
 
 
-def korrektur_verfuegbar(paket, gruppe, lueckenliste):
-    """Gibt es für die Lücke eine Korrektur im Ökosystem des installierten Pakets?
+# Sprachpakete, die das Betriebssystem installiert (z. B. python3-pil aus apt): Die Distribution bessert sie nach, ohne
+# die Version anzuheben, und meldet die Lücken unter ihrem eigenen Ökosystem, das der Lauf schon zählt.
+OS_PFADE = ("/usr/lib/python3/dist-packages/", "usr/lib/python3/dist-packages/")
 
-    Massgeblich sind nur die Einträge «affected» desselben Pakets im selben Ökosystem samt Version (z. B. «Debian:13»):
-    Die Debian-Datensätze nennen auch die Korrekturen anderer Debian-Versionen, die einem Image mit Debian 13 nichts
-    nützen. Fehlt ein solcher Eintrag, gilt die Lücke als korrigierbar, damit nichts still grün bleibt.
+
+def oekosystem_norm(oekosystem):
+    """«Ubuntu:24.04:LTS» in den Datensätzen entspricht «Ubuntu:24.04» beim installierten Paket."""
+    return oekosystem[:-4] if oekosystem.endswith(":LTS") else oekosystem
+
+
+def korrektur(paket, gruppe, lueckenliste, quelle=""):
+    """«Korrektur», «ohne Korrektur» oder «über Betriebssystem» für eine Lücke eines installierten Pakets.
+
+    Massgeblich sind die Einträge «affected» im selben Ökosystem samt Version (z. B. «Debian:13», «Ubuntu:24.04»): Die
+    Datensätze nennen auch Korrekturen anderer Versionen (Debian 12 und 14, Ubuntu 26.04, Ubuntu Pro), die dem Image
+    nichts nützen. Nennt ein Datensatz andere Versionen derselben Distribution, aber nicht die eigene, gibt es für sie
+    keine Korrektur. Nennt er keine Version der Distribution (oder ein Ökosystem ohne Version wie PyPI ohne Eintrag),
+    gilt die Lücke als korrigierbar, damit nichts still grün bleibt.
     """
     p = paket.get("package") or {}
     oekosystem, name = p.get("ecosystem") or "", p.get("name")
+    if oekosystem == "PyPI" and str(quelle).startswith(OS_PFADE):
+        return "über Betriebssystem"
     nach_id = {v.get("id"): v for v in lueckenliste}
-    eintraege = [a for i in gruppe.get("ids") or [] for a in (nach_id.get(i) or {}).get("affected") or []
-                 if (a.get("package") or {}).get("name") == name]
-    passend = [a for a in eintraege if (a.get("package") or {}).get("ecosystem") == oekosystem]
-    if not passend:
-        return True
-    return any("fixed" in ereignis for a in passend for bereich in a.get("ranges") or []
-               for ereignis in bereich.get("events") or [])
+    eintraege = [a for i in gruppe.get("ids") or [] for a in (nach_id.get(i) or {}).get("affected") or []]
+    eigene = [a for a in eintraege if oekosystem_norm((a.get("package") or {}).get("ecosystem") or "") == oekosystem]
+    gleicher_name = [a for a in eigene if (a.get("package") or {}).get("name") == name]
+    passend = gleicher_name or eigene
+    if passend:
+        hat_fix = any("fixed" in ereignis for a in passend for bereich in a.get("ranges") or []
+                      for ereignis in bereich.get("events") or [])
+        return "Korrektur" if hat_fix else "ohne Korrektur"
+    familie = oekosystem.split(":", 1)[0]
+    andere_version = ":" in oekosystem and any(
+        ((a.get("package") or {}).get("ecosystem") or "").split(":", 1)[0] == familie for a in eintraege)
+    return "ohne Korrektur" if andere_version else "Korrektur"
 
 
 def images(dateien):
@@ -87,28 +106,27 @@ def images(dateien):
     Req 4.5, geändert 07.12.2026 (Entscheid Fabian): Lücken im Betriebssystem eines Basis-Images ohne Korrektur kann
     niemand beheben; sie werden gezählt und im Befundprozess bewertet, machen den Lauf aber nicht rot.
     """
-    zaehler, mit, ohne, details = Counter(), 0, 0, []
+    zaehler, art, details = Counter(), Counter(), []
     for datei in dateien:
         with open(datei, encoding="utf-8") as f:
             daten = json.load(f)
         for ergebnis in daten.get("results") or []:
+            quelle = (ergebnis.get("source") or {}).get("path") or ""
             for paket in ergebnis.get("packages") or []:
                 for gruppe in paket.get("groups") or []:
                     s = stufe(gruppe.get("max_severity"))
                     zaehler[s] += 1
-                    korrektur = korrektur_verfuegbar(paket, gruppe, paket.get("vulnerabilities") or [])
+                    k = korrektur(paket, gruppe, paket.get("vulnerabilities") or [], quelle)
                     if s in ("kritisch", "hoch"):
-                        if korrektur:
-                            mit += 1
-                        else:
-                            ohne += 1
+                        art[k] += 1
                     p = paket.get("package", {})
-                    details.append((s, "Korrektur" if korrektur else "ohne Korrektur", p.get("ecosystem"),
-                                    p.get("name"), p.get("version"), ",".join(gruppe.get("ids") or [])))
+                    details.append((s, k, p.get("ecosystem"), p.get("name"), p.get("version"),
+                                    ",".join(gruppe.get("ids") or [])))
     zahlen = {s: zaehler[s] for s in STUFEN}
-    zahlen["hoch/kritisch mit Korrektur"] = mit
-    zahlen["hoch/kritisch ohne Korrektur"] = ohne
-    return zahlen, mit > 0, details
+    zahlen["hoch/kritisch mit Korrektur"] = art["Korrektur"]
+    zahlen["hoch/kritisch ohne Korrektur"] = art["ohne Korrektur"]
+    zahlen["hoch/kritisch in Sprachpaketen des Betriebssystems"] = art["über Betriebssystem"]
+    return zahlen, art["Korrektur"] > 0, details
 
 
 def semgrep(datei):
