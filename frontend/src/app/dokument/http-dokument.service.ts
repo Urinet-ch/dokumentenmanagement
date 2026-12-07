@@ -7,11 +7,10 @@ import {
   Dokument,
   DokumentAenderung,
   Dokumentart,
-  DownloadAdresse,
   Kontakt,
   KontakteService,
 } from '../gemeinsam/api';
-import { DokumentPort, Variante, Ansicht } from './dokument-port';
+import { DokumentDownloadAdresse, DokumentPort, Variante, Ansicht } from './dokument-port';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 
 /** Dokument und Download-Adresse über den generierten OpenAPI-Client; die Adresse kommt als JSON (Accept). */
@@ -31,7 +30,7 @@ export class HttpDokumentService extends DokumentPort {
     return this.arten.apiV1DokumentartenGet();
   }
 
-  adresse(id: string, variante: Variante, ansicht: Ansicht): Observable<DownloadAdresse> {
+  adresse(id: string, variante: Variante, ansicht: Ansicht): Observable<DokumentDownloadAdresse> {
     if (this.anmeldung.benutzer()?.rolle === 'treuhaender') {
       let params = new HttpParams().set('variante', variante).set('ansicht', ansicht);
       if (variante === 'original') {
@@ -48,7 +47,7 @@ export class HttpDokumentService extends DokumentPort {
               throw new Error('Dateiantwort ist leer');
             }
             if (antwort.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
-              return from(blob.text()).pipe(map((text): DownloadAdresse => {
+              return from(blob.text()).pipe(map((text): DokumentDownloadAdresse => {
                 const wert: unknown = JSON.parse(text);
                 if (typeof wert !== 'object' || wert === null || !('url' in wert) || typeof wert.url !== 'string'
                     || !('gueltigBis' in wert) || typeof wert.gueltigBis !== 'string') {
@@ -57,9 +56,11 @@ export class HttpDokumentService extends DokumentPort {
                 return { url: wert.url, gueltigBis: wert.gueltigBis };
               }));
             }
+            const dateiname = dateinameAusContentDisposition(antwort.headers.get('Content-Disposition'));
             return of({
               url: URL.createObjectURL(blob),
               gueltigBis: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+              ...(dateiname ? { dateiname } : {}),
             });
           }),
         );
@@ -80,4 +81,33 @@ export class HttpDokumentService extends DokumentPort {
   kontakte(q: string): Observable<Kontakt[]> {
     return this.kontakteApi.apiV1KontakteGet(q);
   }
+}
+
+function dateinameAusContentDisposition(header: string | null): string | undefined {
+  if (!header) {
+    return undefined;
+  }
+  const erweitert = header.match(/(?:^|;)\s*filename\*\s*=\s*(?:"((?:\\.|[^"])*)"|([^;]*))/i);
+  const wertErweitert = erweitert?.[1] ?? erweitert?.[2]?.trim();
+  if (wertErweitert) {
+    const teile = wertErweitert.match(/^([^']*)'[^']*'(.*)$/);
+    if (teile?.[1].toLowerCase() === 'utf-8') {
+      try {
+        const dateiname = dateinameBereinigen(decodeURIComponent(teile[2]));
+        if (dateiname) {
+          return dateiname;
+        }
+      } catch {
+        // Ungültige RFC-5987-Werte fallen auf `filename` oder den bisherigen Namen zurück.
+      }
+    }
+  }
+  const einfach = header.match(/(?:^|;)\s*filename\s*=\s*(?:"((?:\\.|[^"])*)"|([^;]*))/i);
+  const wertEinfach = einfach?.[1]?.replace(/\\(.)/g, '$1') ?? einfach?.[2]?.trim();
+  return wertEinfach ? dateinameBereinigen(wertEinfach) : undefined;
+}
+
+function dateinameBereinigen(wert: string): string | undefined {
+  const dateiname = wert.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return dateiname || undefined;
 }
