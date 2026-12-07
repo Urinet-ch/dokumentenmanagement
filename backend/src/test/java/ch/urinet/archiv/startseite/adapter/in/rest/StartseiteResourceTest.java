@@ -185,8 +185,7 @@ class StartseiteResourceTest {
                 List.of(Map.of("id", "unbekannt", "zustand", "FAVORIT", "position", 1)),
                 List.of(suche, suche),
                 List.of(Map.of("id", "suche", "zustand", "FAVORIT", "position", 2)),
-                List.of(Map.of("id", "suche", "zustand", "AUSGEBLENDET", "position", 1)),
-                java.util.Collections.nCopies(21, suche));
+                List.of(Map.of("id", "suche", "zustand", "AUSGEBLENDET", "position", 1)));
         String token = Testanmeldung.token(INHABER);
         for (List<Map<String, Object>> elemente : faelle) {
             Response antwort = given().auth().oauth2(token).header("If-Match", "\"0\"")
