@@ -357,6 +357,16 @@ Then('ist die Startseite gespeichert', async function () {
   await this.seite.getByRole('status').getByText('Startseite gespeichert.').waitFor();
 });
 
+Then(
+  'entfällt der Favoritenabschnitt und die Archivgruppe zeigt «Eingangskorb, Erfassen, Suche» in Katalogreihenfolge',
+  async function () {
+    assert.equal(await this.seite.locator('#startseite-favoriten').count(), 0);
+    const archiv = this.seite.locator('section[aria-labelledby="abschnitt-archiv"]');
+    const namen = await archiv.locator('li b').allInnerTexts();
+    assert.deepEqual(namen.slice(0, 3), ['Eingangskorb', 'Erfassen', 'Suche']);
+  },
+);
+
 Then('wird «Suche» nicht mehr auf der Startseite angezeigt', async function () {
   assert.equal(
     await this.seite

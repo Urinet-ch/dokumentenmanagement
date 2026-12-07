@@ -16,6 +16,18 @@ Funktionalität: Persönliche Startseite im Browser
     Dann ist die Startseite gespeichert
     Und sind die Favoriten in der Reihenfolge «Eingangskorb, Kontakte, Erfassen, Suche»
 
+  @req-2.3 @req-2.5
+  Szenario: Abgewählte Favoriten erscheinen wieder in ihren Gruppen
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Wenn ich die Startseite anpasse
+    Und ich «Eingangskorb als Favorit» per Tastatur wähle
+    Und ich «Erfassen als Favorit» per Tastatur wähle
+    Und ich «Suche als Favorit» per Tastatur wähle
+    Und ich «Speichern» wähle
+    Dann ist die Startseite gespeichert
+    Und entfällt der Favoritenabschnitt und die Archivgruppe zeigt «Eingangskorb, Erfassen, Suche» in Katalogreihenfolge
+
   @req-3.1 @req-3.2
   Szenario: Ausblenden betrifft nur die Startseite
     Angenommen die persönliche Startseiten-API ist bereit
