@@ -50,9 +50,23 @@ public class StapelWeb {
         if (!jahresfreigabeDokumente(benutzer)) {
             return stapel;
         }
-        return stapel.stream()
-                .map(zusammenfassung -> sichtbareZusammenfassung(zusammenfassung, benutzer))
+        List<StapelWebSpeicher.Protokoll> protokolle = stapel.stream()
+                .map(zusammenfassung -> speicher.lesen(zusammenfassung.id()))
                 .flatMap(Optional::stream)
+                .toList();
+        List<GepruefterStapel> gepruefteStapel = protokolle.stream()
+                .map(this::stapelPruefen)
+                .flatMap(Optional::stream)
+                .toList();
+        Set<UUID> dokumentIds = gepruefteStapel.stream()
+                .flatMap(geprueft -> geprueft.dokumentIds().stream())
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        Set<UUID> sichtbareIds = dokumentIds.isEmpty()
+                ? Set.of()
+                : sichtbarkeit.sichtbareDokumentIds(benutzer, dokumentIds);
+        return gepruefteStapel.stream()
+                .filter(geprueft -> sichtbareIds.containsAll(geprueft.dokumentIds()))
+                .map(geprueft -> geprueft.protokoll().stapel())
                 .toList();
     }
 
@@ -97,19 +111,6 @@ public class StapelWeb {
         speicher.aktion(id, aktion);
     }
 
-    private Optional<StapelWebSpeicher.Zusammenfassung> sichtbareZusammenfassung(
-            StapelWebSpeicher.Zusammenfassung zusammenfassung, Benutzer benutzer) {
-        Optional<StapelWebSpeicher.Protokoll> gelesen = speicher.lesen(zusammenfassung.id());
-        if (gelesen.isEmpty()) {
-            return Optional.empty();
-        }
-        StapelWebSpeicher.Protokoll protokoll = gelesen.get();
-        if (!stapelVollstaendigSichtbar(protokoll, benutzer)) {
-            return Optional.empty();
-        }
-        return Optional.of(protokoll.stapel());
-    }
-
     private StapelWebSpeicher.Protokoll protokollFiltern(StapelWebSpeicher.Protokoll protokoll,
                                                           List<StapelWebSpeicher.Dokument> dokumente) {
         Set<UUID> ids = dokumente.stream().map(StapelWebSpeicher.Dokument::id)
@@ -131,11 +132,18 @@ public class StapelWeb {
     }
 
     private boolean stapelVollstaendigSichtbar(StapelWebSpeicher.Protokoll protokoll, Benutzer benutzer) {
+        return stapelPruefen(protokoll)
+                .filter(geprueft -> sichtbarkeit.sichtbareDokumentIds(benutzer, geprueft.dokumentIds())
+                        .containsAll(geprueft.dokumentIds()))
+                .isPresent();
+    }
+
+    private Optional<GepruefterStapel> stapelPruefen(StapelWebSpeicher.Protokoll protokoll) {
         StapelWebSpeicher.Zusammenfassung stapel = protokoll.stapel();
         List<StapelWebSpeicher.Dokument> dokumente = protokoll.dokumente();
         if (dokumente.isEmpty() || stapel.dokumente() == null || stapel.dokumente() != dokumente.size()
                 || stapel.seiten() == null || stapel.seiten() != protokoll.seiten().size()) {
-            return false;
+            return Optional.empty();
         }
         Set<UUID> dokumentIds = dokumente.stream().map(StapelWebSpeicher.Dokument::id)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet());
@@ -149,14 +157,17 @@ public class StapelWeb {
                 })
                 || dokumente.stream().anyMatch(dokument -> protokoll.seiten().stream()
                         .noneMatch(seite -> dokument.id().equals(seite.dokumentId())))) {
-            return false;
+            return Optional.empty();
         }
-        return sichtbarkeit.sichtbareDokumentIds(benutzer, dokumentIds).containsAll(dokumentIds);
+        return Optional.of(new GepruefterStapel(protokoll, dokumentIds));
     }
 
     private boolean jahresfreigabeDokumente(Benutzer benutzer) {
         return benutzer.rolle() == Rolle.TREUHAENDER
                 && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT;
+    }
+
+    private record GepruefterStapel(StapelWebSpeicher.Protokoll protokoll, Set<UUID> dokumentIds) {
     }
 
     private static void dateienLoeschen(Path verzeichnis) throws IOException {
