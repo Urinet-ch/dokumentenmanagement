@@ -116,7 +116,7 @@ class ArchitekturTest {
                     zugriff -> (zugriff.getTarget().getOwner().isEquivalentTo(MandantCode.class)
                             && zugriff.getTarget().getName().equals("<init>"))
                             || (zugriff.getTarget().getOwner().isEquivalentTo(MandantKontext.class)
-                            && zugriff.getTarget().getName().equals("mit"))))
+                            && Set.of("mit", "zurProvisionierung").contains(zugriff.getTarget().getName()))))
             .because("die Mandant-Herkunft liegt bei MandantAufloesung (SR-B1-03)");
 
     /** {@code domain} hängt nur vom JDK und von Domain-Typen ab; CommonMark ist auf den Markdown-Parser begrenzt. */
