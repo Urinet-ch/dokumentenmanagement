@@ -49,7 +49,7 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
   - _Anforderungen: 7.1, 7.2, 7.4, 7.7, 7.8, 7.9, 10.1, 10.2, 10.3, 10.4_
   - _Abhängig von: 42.1_
 
-- [ ] 42.5 Geplanter Workflow: Abhängigkeiten, Images, SBOM, statische Analyse [Infra] [Backend]
+- [x] 42.5 Geplanter Workflow: Abhängigkeiten, Images, SBOM, statische Analyse [Infra] [Backend]
   - `.github/workflows/sicherheit.yml` nach design.md «Geplanter Workflow»; Wahl zwischen OSV-Scanner und Trivy nach
     einer Probe, im PR begründet; FindSecBugs und Semgrep mit lokal abgelegten Regeln; Werkzeuge mit fester Version und
     Prüfsumme bzw. Digest; Datei für datierte Ausnahmen.
@@ -60,6 +60,8 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
   - Stand 07.12.2026: Wahl OSV-Scanner mit SBOM aus Maven (CycloneDX) statt Trivy, Begründung im PR. Workflow und
     Eintrag in `ci-fehler.yml` als Patch `docs/betrieb/sicherheit-workflow.diff` (geschützter Pfad, Fabian wendet an);
     Ausgabe nur als Zählungen, weil das Repo öffentlich ist (Entscheid Fabian 07.12.2026). Haken nach dem ersten Lauf.
+  - Erster Lauf 07.12.2026 im PR #1009 durch (Lauf 47879332042): Abhängigkeiten, Regeln und statische Analyse grün,
+    Images rot (Betriebssystem-Pakete); Auswertung in 42.6.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 
