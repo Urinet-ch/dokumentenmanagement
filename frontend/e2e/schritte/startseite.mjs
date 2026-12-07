@@ -108,18 +108,22 @@ When('ich die Startseite anpasse', async function () {
   await this.seite.getByRole('button', { name: 'Startseite anpassen', exact: true }).click();
 });
 
-When(/^ich «(.+)» wähle$/, async function (name) {
-  await this.seite.getByRole('button', { name, exact: true }).first().click();
+When(
+  /^ich «(Suche nach unten|Kontakte nach oben|Suche ausblenden|Speichern|Suche einblenden|Auf Standard zurücksetzen)» wähle$/,
+  async function (name) {
+    await this.seite.getByRole('button', { name, exact: true }).first().click();
+  },
+);
+
+When('ich bestätige «Auf Standard zurücksetzen» im Dialog', async function () {
+  const name = 'Auf Standard zurücksetzen';
+  await this.seite.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 });
 
 When('ich «Kontakte als Favorit» per Tastatur wähle', async function () {
   const favorit = this.seite.getByRole('button', { name: 'Kontakte als Favorit', exact: true });
   await favorit.focus();
   await favorit.press('Enter');
-});
-
-When(/^ich bestätige «(.+)» im Dialog$/, async function (name) {
-  await this.seite.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 });
 
 Then('sind die Favoriten in der Reihenfolge «{word}, {word}, {word}»', async function (...namen) {
