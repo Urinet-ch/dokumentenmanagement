@@ -41,7 +41,8 @@ public class StartseiteSpeichern {
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        speicher.ersetzen(benutzer.id(), erwarteteVersion, anpassung, sichtbar);
-        return lesen.lesen(benutzer, mandant);
+        StartseitenSpeicher.Eintrag eintrag =
+                speicher.ersetzen(benutzer.id(), erwarteteVersion, anpassung, sichtbar);
+        return lesen.ausEintrag(eintrag, sichtbar);
     }
 }
