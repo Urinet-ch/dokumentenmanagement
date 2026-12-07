@@ -1,5 +1,6 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.SuchePort;
 import ch.urinet.archiv.suche.application.SuchfacettenPort;
@@ -84,8 +85,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         Map<String, Object> parameter = new HashMap<>();
         String sql = sql(anfrage, regel, mitDateiname, parameter);
         EntityManager em = DokumentEintrag.getEntityManager();
-        // JIT kompiliert den Suchplan pro Abfrage aufwändiger, als es diese kurze Abfrage beschleunigt.
-        em.createNativeQuery("select set_config('jit', 'off', true)").getSingleResult();
+        KurzeAbfrage.ohneJit(em);
         em.createNativeQuery("select set_config('statement_timeout', :ms, true)")
                 .setParameter("ms", Long.toString(zeitgrenze.toMillis())).getSingleResult();
         Query abfrage = em.createNativeQuery(sql);

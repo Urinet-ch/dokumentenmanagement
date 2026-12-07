@@ -14,6 +14,7 @@ import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentFinanz;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokument.domain.DokumentVertrag;
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
@@ -21,6 +22,7 @@ import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.Query;
+import jakarta.transaction.Transactional;
 
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -100,6 +102,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
     }
 
     @Override
+    @Transactional
     public List<Dokument> finden(Collection<UUID> ids, Sichtregel regel) {
         List<UUID> eindeutigeIds = ids.stream().distinct().toList();
         if (eindeutigeIds.isEmpty()) {
@@ -107,7 +110,11 @@ public class PanacheDokumentRepository implements DokumentRepository {
         }
         VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
                 .und("d.id in (:ids)", Map.of("ids", eindeutigeIds));
-        Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
+        var entityManager = DokumentEintrag.getEntityManager();
+        if (regel.jahresfreigabeDokumente()) {
+            KurzeAbfrage.ohneJit(entityManager);
+        }
+        Query abfrage = entityManager.createNativeQuery(
                 "select d.* from dokument d where " + sicht.bedingung(), DokumentEintrag.class);
         sicht.parameter().forEach(abfrage::setParameter);
         @SuppressWarnings("unchecked")
@@ -139,6 +146,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
     }
 
     @Override
+    @Transactional
     public Set<UUID> sichtbareIds(Collection<UUID> ids, Sichtregel regel) {
         List<UUID> eindeutigeIds = ids.stream().distinct().toList();
         if (eindeutigeIds.isEmpty()) {
@@ -153,7 +161,11 @@ public class PanacheDokumentRepository implements DokumentRepository {
         }
         VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
                 .und("d.id in (" + String.join(", ", platzhalter) + ")", parameter);
-        Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
+        var entityManager = DokumentEintrag.getEntityManager();
+        if (regel.jahresfreigabeDokumente()) {
+            KurzeAbfrage.ohneJit(entityManager);
+        }
+        Query abfrage = entityManager.createNativeQuery(
                 "select d.id from dokument d where " + sicht.bedingung());
         sicht.parameter().forEach(abfrage::setParameter);
         @SuppressWarnings("unchecked")
