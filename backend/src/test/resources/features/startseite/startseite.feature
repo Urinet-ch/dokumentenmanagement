@@ -2,7 +2,7 @@
 @spec-12
 Funktionalität: Persönliche Startseite
   Die Schnellansicht wird je Benutzer im Schema seines Mandanten angepasst. Die Rechte der Kacheln bleiben massgeblich.
-  Für 4.4 und 4.5 fehlen die Oberflächen-Nachweise; für 6.1 fehlt der Nachweis mit zwei Browser-Kontexten.
+  Für 6.1 fehlt der Nachweis mit zwei Browser-Kontexten.
 
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
@@ -59,7 +59,7 @@ Funktionalität: Persönliche Startseite
     Wenn «inhaber-urinet» die Startseite abfragt
     Dann enthält die Startseitenantwort das Element «suche» als «FAVORIT» an Position 1
 
-  @teilnachweis-4.5
+  @req-4.5
   Szenario: Ein veralteter Stand kann eine zwischenzeitliche Änderung nicht überschreiben
     Wenn «inhaber-urinet» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
     Dann ist die Startseitenantwort HTTP 200 mit ETag «1»
@@ -74,7 +74,7 @@ Funktionalität: Persönliche Startseite
     Wenn das Token «startseite» GET «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
 
-  @teilnachweis-4.4
+  @req-4.4
   Szenario: Zurücksetzen löscht die Anpassung mit passender Version
     Wenn «inhaber-urinet» das Element «suche» als Favorit an Position 1 mit ETag «0» speichert
     Dann ist die Startseitenantwort HTTP 200 mit ETag «1»

@@ -52,14 +52,25 @@ import { StartseiteZuruecksetzenDialog } from '../startseite/startseite-zuruecks
           <button
             mat-stroked-button
             type="button"
-            [disabled]="!online() || !startseite.bereit()"
-            [attr.aria-describedby]="!online() ? 'startseite-offline' : null"
+            [disabled]="!online() || (!startseite.bereit() && !startseite.zeitueberschritten())"
+            [attr.aria-describedby]="
+              !online()
+                ? 'startseite-offline'
+                : startseite.zeitueberschritten()
+                  ? 'startseite-zeitueberschritten'
+                  : null
+            "
             (click)="bearbeiten()"
           >
             {{ texte.start.anpassen.knopf }}
           </button>
           @if (!online()) {
             <p id="startseite-offline">{{ texte.start.anpassen.offline }}</p>
+          }
+          @if (startseite.zeitueberschritten()) {
+            <p id="startseite-zeitueberschritten">
+              {{ texte.start.anpassen.zeitueberschritten }}
+            </p>
           }
         }
       </div>
@@ -538,6 +549,10 @@ export class Start {
   }
 
   protected bearbeiten(): void {
+    if (!this.startseite.bereit() && this.startseite.zeitueberschritten()) {
+      this.startseite.oeffnen();
+      return;
+    }
     this.modusStarten(true);
   }
 

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
-import { Subscription, TimeoutError, firstValueFrom, timeout } from 'rxjs';
+import { Subscription, firstValueFrom } from 'rxjs';
 import { MeinKontoService } from '../gemeinsam/api';
 import { Startseite as StartseiteDto } from '../gemeinsam/api/model/startseite';
 import { StartseitenElement as StartseiteElement } from '../gemeinsam/api/model/startseiten-element';
@@ -25,9 +25,11 @@ export class StartseiteAnpassungService {
   private readonly verfuegbarIntern = signal(false);
   private readonly ladefehlerIntern = signal(false);
   private readonly speichertIntern = signal(false);
+  private readonly zeitueberschrittenIntern = signal(false);
   private schluessel: string | null = null;
   private abfrageGestartet = false;
-  private zeitueberschritten = false;
+  private ladeTimer?: ReturnType<typeof setTimeout>;
+  private spaetererStand: { stand: StartseiteDto; etag: string } | null = null;
   private folge = 0;
   private anfrage?: Subscription;
   private ladeAbbrechen?: () => void;
@@ -38,6 +40,7 @@ export class StartseiteAnpassungService {
   readonly verfuegbar = this.verfuegbarIntern.asReadonly();
   readonly ladefehler = this.ladefehlerIntern.asReadonly();
   readonly speichert = this.speichertIntern.asReadonly();
+  readonly zeitueberschritten = this.zeitueberschrittenIntern.asReadonly();
   readonly bereit = computed(
     () => this.geladenIntern() && this.verfuegbarIntern() && !this.ladefehlerIntern(),
   );
@@ -53,6 +56,7 @@ export class StartseiteAnpassungService {
       untracked(() => this.fuer(schluessel, online));
     });
     inject(DestroyRef).onDestroy(() => {
+      clearTimeout(this.ladeTimer);
       this.anfrage?.unsubscribe();
       this.ladeAbbrechen?.();
     });
@@ -63,7 +67,18 @@ export class StartseiteAnpassungService {
   }
 
   oeffnen(): void {
-    if (this.zeitueberschritten && this.schluessel && this.online()) void this.abfragen();
+    if (!this.zeitueberschrittenIntern() || !this.schluessel || !this.online()) return;
+    if (this.spaetererStand) {
+      this.standIntern.set(this.spaetererStand.stand);
+      this.etagIntern.set(this.spaetererStand.etag);
+      this.spaetererStand = null;
+      this.verfuegbarIntern.set(true);
+      this.ladefehlerIntern.set(false);
+      this.geladenIntern.set(true);
+      this.zeitueberschrittenIntern.set(false);
+      return;
+    }
+    void this.abfragen();
   }
 
   async speichern(elemente: StartseiteElement[]): Promise<StartseiteAktionsergebnis> {
@@ -111,6 +126,8 @@ export class StartseiteAnpassungService {
     if (schluessel !== this.schluessel) {
       this.anfrage?.unsubscribe();
       this.ladeAbbrechen?.();
+      clearTimeout(this.ladeTimer);
+      this.spaetererStand = null;
       this.ladeAbbrechen = undefined;
       this.folge++;
       this.schluessel = schluessel;
@@ -120,7 +137,7 @@ export class StartseiteAnpassungService {
       this.verfuegbarIntern.set(false);
       this.ladefehlerIntern.set(false);
       this.abfrageGestartet = false;
-      this.zeitueberschritten = false;
+      this.zeitueberschrittenIntern.set(false);
       if (schluessel && online) void this.abfragen();
     } else if (schluessel && online && !this.abfrageGestartet) {
       void this.abfragen();
@@ -128,10 +145,12 @@ export class StartseiteAnpassungService {
   }
 
   private abfragen(): Promise<boolean> {
+    clearTimeout(this.ladeTimer);
     this.anfrage?.unsubscribe();
     this.ladeAbbrechen?.();
+    this.spaetererStand = null;
     this.abfrageGestartet = true;
-    this.zeitueberschritten = false;
+    this.zeitueberschrittenIntern.set(false);
     const folge = ++this.folge;
     this.geladenIntern.set(false);
     this.ladefehlerIntern.set(false);
@@ -139,18 +158,27 @@ export class StartseiteAnpassungService {
       this.ladeAbbrechen = () => resolve(false);
       this.anfrage = this.api
         .apiV1IchStartseiteGet('response', false, { transferCache: false })
-        .pipe(timeout({ first: 1500 }))
         .subscribe({
           next: (antwort) => {
             if (folge !== this.folge) {
               resolve(false);
               return;
             }
+            clearTimeout(this.ladeTimer);
+            this.ladeTimer = undefined;
             this.ladeAbbrechen = undefined;
             const etag = antwort.headers.get('ETag');
             if (!antwort.body || !etag) {
+              if (this.zeitueberschrittenIntern()) {
+                resolve(false);
+                return;
+              }
               this.verfuegbarIntern.set(true);
               this.ladefehlerIntern.set(true);
+            } else if (this.zeitueberschrittenIntern()) {
+              this.spaetererStand = { stand: antwort.body, etag };
+              resolve(true);
+              return;
             } else {
               this.standIntern.set(antwort.body);
               this.etagIntern.set(etag);
@@ -164,19 +192,29 @@ export class StartseiteAnpassungService {
               resolve(false);
               return;
             }
+            clearTimeout(this.ladeTimer);
+            this.ladeTimer = undefined;
             this.ladeAbbrechen = undefined;
+            if (this.zeitueberschrittenIntern()) {
+              resolve(false);
+              return;
+            }
             this.standIntern.set(null);
             this.etagIntern.set(null);
             this.verfuegbarIntern.set(false);
-            this.zeitueberschritten = fehler instanceof TimeoutError;
             this.ladefehlerIntern.set(
-              !this.zeitueberschritten &&
-                !(fehler instanceof HttpErrorResponse && fehler.status === 404),
+              !(fehler instanceof HttpErrorResponse && fehler.status === 404),
             );
             this.geladenIntern.set(true);
             resolve(false);
           },
         });
+      this.ladeTimer = setTimeout(() => {
+        if (folge !== this.folge) return;
+        this.zeitueberschrittenIntern.set(true);
+        this.ladefehlerIntern.set(false);
+        this.geladenIntern.set(true);
+      }, 1500);
     });
   }
 
@@ -186,6 +224,7 @@ export class StartseiteAnpassungService {
         return (await this.abfragen()) ? 'konflikt' : 'fehler';
       }
       if (fehler.status === 403) {
+        await this.anmeldung.rechteAktualisieren();
         void this.abfragen();
         return 'rechte';
       }
