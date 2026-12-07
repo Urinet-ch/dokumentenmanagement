@@ -1,4 +1,4 @@
-Die Seite «Stapel» zeigt Stapel, die im Scan-Eingang eingetroffen sind. Sie sehen sie nur mit Recht A25. Wählen Sie einen Stapel, um das Stapelprotokoll, die Seitenbilanz und die Vorschau der Originalseiten zu öffnen.
+Die Seite «Stapel» zeigt Stapel, die im Scan-Eingang eingetroffen sind. Inhaberinnen und Inhaber sowie die Geschäftsstelle können sie einsehen. Treuhänder können sie nur lesen; im Privatmandanten benötigen sie für alle zugeordneten Dokumente eine aktive Jahresfreigabe. Wählen Sie einen Stapel, um das Stapelprotokoll, die Seitenbilanz und die Vorschau der Originalseiten zu öffnen.
 
 ## Stapelprotokoll
 
@@ -10,9 +10,9 @@ Im Privatmandanten können Treuhänder eine Originalseite nur ansehen, wenn sie 
 
 ## Angehaltene Stapel
 
-Ein angehaltener Stapel konnte nicht sicher getrennt werden. Mit Recht A26 können Sie «Neu analysieren» oder «Als ein Dokument übernehmen» wählen. Beide Aktionen starten einen Auftrag; die Seite zeigt nach dem Laden den aktualisierten Status und das neue Protokoll. Die Übernahme als ein Dokument enthält alle Originalseiten.
+Ein angehaltener Stapel konnte nicht sicher getrennt werden. Inhaberinnen und Inhaber sowie die Geschäftsstelle können «Neu analysieren» oder «Als ein Dokument übernehmen» wählen. Beide Aktionen starten einen Auftrag; die Seite zeigt nach dem Laden den aktualisierten Status und das neue Protokoll. Die Übernahme als ein Dokument enthält alle Originalseiten.
 
-Der Eingangskorb weist auf angehaltene Stapel hin. Im Dokument führt der Stapelverweis mit Recht A25 zurück zum zugehörigen Protokoll.
+Der Eingangskorb weist auf angehaltene Stapel hin. Im Dokument führt der Stapelverweis zurück zum zugehörigen Protokoll, sofern Sie den Stapel einsehen dürfen.
 
 ## Häufige Meldungen
 
