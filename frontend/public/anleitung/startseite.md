@@ -4,8 +4,9 @@ Benutzerkonto abgelegt und gilt auf allen Ihren Geräten.
 ## Favoriten festlegen
 
 1. Öffnen Sie auf der Startseite «Startseite anpassen».
-2. Wählen Sie beim gewünschten Bereich den Knopf «[Bereich] als Favorit», um ihn in den Abschnitt «Favoriten» aufzunehmen.
-   Der Knopf nennt den jeweiligen Bereich, zum Beispiel «Suche als Favorit».
+2. Wählen Sie beim gewünschten Bereich den Knopf «Favorit» mit dem Stern, um ihn in den Abschnitt «Favoriten»
+   aufzunehmen. Für Screenreader heisst er beispielsweise «Suche als Favorit». Um einen Favoriten zu entfernen,
+   wählen Sie bei ihm erneut «Favorit»; der Bereich erscheint wieder in seiner Gruppe.
 3. Die Favoriten erscheinen zuoberst. Sie erscheinen nicht zusätzlich in ihrer Gruppe.
 
 ## Elemente ausblenden

@@ -58,14 +58,14 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Abhängig von: 39.3, Spec 06: 19.12_
 
 ## Welle 40 — Oberfläche
-- [ ] 40.1 Katalog und Anpassung im Frontend [Frontend]
+- [x] 40.1 Katalog und Anpassung im Frontend [Frontend]
   - OpenAPI-Client neu erzeugen; Feld `element` an `Menuepunkt`; Vitest-Abgleich `MENUE` ↔ Enum.
   - `StartseiteAnpassungService` (Laden je `mandant|sub`, nur Arbeitsspeicher, Speichern, Zurücksetzen, 412 durch
     Neuladen) und reine Funktion `startseite-layout.ts` nach design.md «Darstellung der Startseite».
   - _Anforderungen: 1.1, 1.3, 5.1, 6.1, 9.5_
   - _Abhängig von: 39.4_
 
-- [ ] 40.2 Startseite mit Favoriten, ausgeblendeten und neuen Elementen [Frontend]
+- [x] 40.2 Startseite mit Favoriten, ausgeblendeten und neuen Elementen [Frontend]
   - `start.ts` auf das Layout umstellen: Abschnitt «Favoriten» mit Stern und zugänglichem Namen, Eingangskorb-Hervorhebung
     auch als Favorit, Leerzustand bei allem ausgeblendet, Pille «Neu», Platzhalter während des Ladens, Hinweis bei
     Ladefehler.
@@ -73,7 +73,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 2.1, 2.2, 2.3, 2.5, 2.6, 3.1, 3.2, 3.4, 3.5, 6.5, 7.1, 7.2_
   - _Abhängig von: 40.1_
 
-- [ ] 40.3 Bearbeitungsmodus [Frontend]
+- [x] 40.3 Bearbeitungsmodus [Frontend]
   - `startseite-bearbeiten.ts` (standalone, signals, OnPush): Knopf «Startseite anpassen», Adresse `/?anpassen`,
     Knöpfe «Favorit», «Ausblenden»/«Einblenden», «Nach oben»/«Nach unten», Abschnitt «Ausgeblendet», «Speichern»,
     «Abbrechen», «Auf Standard zurücksetzen» mit Rückfrage, Rückfrage beim Verlassen mit ungespeicherten Änderungen.
@@ -88,7 +88,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 9.1, 9.2, 9.3, 9.4_
   - _Abhängig von: 40.3_
 
-- [ ] 40.5 Mein Konto verlinkt die Anpassung [Frontend]
+- [x] 40.5 Mein Konto verlinkt die Anpassung [Frontend]
   - Link «Startseite anpassen» unter «Darstellung» (`/?anpassen`); `LokaleEinstellungen` und ihre Rückfrage bleiben
     unverändert (Vitest).
   - _Anforderungen: 4.7, 8.5_
@@ -102,7 +102,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 10.1, 10.2_
   - _Abhängig von: 40.3_
 
-- [ ] 41.2 Folgeänderungen an bestehenden Specs und Übersichten [QA]
+- [x] 41.2 Folgeänderungen an bestehenden Specs und Übersichten [QA]
   - Spec 06, 11.6 (Link), Spec 07, 1.2 (Schnellansicht nach Spec 12), Spec 08 design.md (Datenort «Persönliche
     Startseite»), `tech.md` (`@spec-12`), `README.md` (Liste der Specs).
   - _Anforderungen: 8.4_
