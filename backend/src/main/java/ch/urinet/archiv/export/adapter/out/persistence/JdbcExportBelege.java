@@ -77,7 +77,7 @@ public class JdbcExportBelege implements ExportBelege {
             try (Statement suchpfad = v.createStatement()) {
                 suchpfad.execute("set local search_path to " + s + ", public");
             }
-            if (sicht.filter(Sichtregel::jahresfreigabeDokumente).isPresent()) {
+            if (sicht.isPresent()) {
                 KurzeAbfrage.ohneJit(v);
             }
             List<Kopf> koepfe = new ArrayList<>();
