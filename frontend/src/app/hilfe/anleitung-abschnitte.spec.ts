@@ -206,6 +206,8 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
     expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
     expect(jahresexportSteuer).toContain('ausschliesslich Dokumente, die der Treuhänder sehen darf');
+    expect(jahresexportSteuer).toContain('Steuerjahr vom 01.01. bis zum 31.12.');
+    expect(jahresexportSteuer).toContain('bestätigte Markierung für dieses Steuerjahr');
     expect(jahresexportSteuer).toContain('keine Steuerübersicht und keine PDF-Steuermappe');
     expect(lesen('public/anleitung/jahresexport.md')).toContain('nur eigene Jahresexporte');
     expect(lesen('public/anleitung/jahresexport.md')).toContain('nur Dokumente, die der Treuhänder auch sonst sehen darf');

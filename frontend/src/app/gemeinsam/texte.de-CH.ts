@@ -1931,6 +1931,8 @@ export const TEXTE = {
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
+    steuerjahrHinweis:
+      'Treuhänder wählen im Privatmandanten das Steuerjahr vom 01.01. bis 31.12. Der Export enthält sichtbare Dokumente mit bestätigter Markierung für dieses Steuerjahr.',
     anfordern: 'Export starten',
     angefordert: 'Der Export ist angefordert. Sie erhalten eine E-Mail, sobald er bereit ist.',
     liste: 'Exporte',

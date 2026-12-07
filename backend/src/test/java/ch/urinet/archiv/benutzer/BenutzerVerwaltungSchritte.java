@@ -42,6 +42,7 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.net.URI;
@@ -66,6 +67,7 @@ import java.util.concurrent.TimeUnit;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class BenutzerVerwaltungSchritte {
     private static final String PFAD = "/api/v1/benutzer";
@@ -87,6 +89,7 @@ public class BenutzerVerwaltungSchritte {
     private final List<Map.Entry<String, String>> benutzer = new ArrayList<>();
     private final List<Response> antworten = new ArrayList<>();
     private final List<ApiToken> verwaltungsSchluessel = new ArrayList<>();
+    private final List<String> keycloakBenutzernamen = new ArrayList<>();
     private StepUp urspruenglichesStepUp;
     private IdentitaetsDienst urspruenglicheIdentitaet;
     private BenutzerMitteilung urspruenglicheMitteilung;
@@ -116,7 +119,7 @@ public class BenutzerVerwaltungSchritte {
 
     @Before("@benutzer-verwaltung")
     public void mandantenVorbereiten() throws SQLException {
-        for (String code : List.of(MANDANT, "vhf-gsk")) {
+        for (String code : List.of(MANDANT, "urinet", "vhf-gsk")) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
                          "select 1 from public.mandant where code = ? and aktiv")) {
@@ -164,6 +167,7 @@ public class BenutzerVerwaltungSchritte {
     }
 
     private String keycloakBenutzerAnlegen(String mandant, String benutzername, String rollenname) {
+        keycloakBenutzernamen.add(benutzername);
         Map<String, Object> passwort = Map.of("type", "password", "value", Testanmeldung.PASSWORT, "temporary", false);
         Map<String, Object> otp = Map.of("type", "otp", "userLabel", "Probe",
                 "secretData", "{\"value\":\"" + Testanmeldung.OTP_SECRET + "\"}",
@@ -186,7 +190,33 @@ public class BenutzerVerwaltungSchritte {
     }
 
     @After("@benutzer-verwaltung")
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
+        assertAll("Benutzerverwaltung zurücksetzen", this::keycloakBenutzerEntfernen,
+                this::restlicheAufraeumarbeiten);
+    }
+
+    private void keycloakBenutzerEntfernen() {
+        try {
+            assertAll("Keycloak-Testbenutzer entfernen", keycloakBenutzernamen.stream()
+                    .<Executable>map(benutzername -> () -> {
+                        List<String> ids = given().auth().oauth2(admin)
+                                .queryParam("username", benutzername).queryParam("exact", true)
+                                .get(adminPfad + "/users")
+                                .then().statusCode(200).extract().jsonPath().getList("id");
+                        assertAll("Keycloak-Testbenutzer «" + benutzername + "» entfernen", ids.stream()
+                                .<Executable>map(id -> () -> {
+                                    Response geloescht = given().auth().oauth2(admin)
+                                            .delete(adminPfad + "/users/" + id);
+                                    assertThat(geloescht.statusCode()).as("Testbenutzer entfernen")
+                                            .isIn(204, 404);
+                                }));
+                    }));
+        } finally {
+            keycloakBenutzernamen.clear();
+        }
+    }
+
+    private void restlicheAufraeumarbeiten() throws SQLException {
         if (startseitenProbe && eigeneId != null) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement loeschen = verbindung.prepareStatement(
@@ -206,7 +236,8 @@ public class BenutzerVerwaltungSchritte {
             assertThat(status).isIn(204, 404);
         }
         if (loeschungMitKeycloak && fremdeId != null) {
-            given().auth().oauth2(admin).delete(adminPfad + "/users/" + fremdeId).then().statusCode(204);
+            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + fremdeId).statusCode();
+            assertThat(status).isIn(204, 404);
         }
         if (urspruenglicheIdentitaet != null) {
             QuarkusMock.installMockForType(urspruenglicheIdentitaet, IdentitaetsDienst.class);
@@ -229,11 +260,13 @@ public class BenutzerVerwaltungSchritte {
         }
         if (akteurId != null) {
             tokenWiderrufZeileLoeschen(akteurId);
-            given().auth().oauth2(admin).delete(adminPfad + "/users/" + akteurId).then().statusCode(204);
+            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + akteurId).statusCode();
+            assertThat(status).isIn(204, 404);
         }
         if (zweiterAkteurId != null) {
             tokenWiderrufZeileLoeschen(zweiterAkteurId);
-            given().auth().oauth2(admin).delete(adminPfad + "/users/" + zweiterAkteurId).then().statusCode(204);
+            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + zweiterAkteurId).statusCode();
+            assertThat(status).isIn(204, 404);
         }
     }
 

@@ -22,5 +22,9 @@ export interface Mandantenfunktionen {
      * Die Steuerfunktion ist für den Mandanten freigeschaltet und hat aktive Kategorien (Spec 11)
      */
     steuerVerfuegbar: boolean;
+    /**
+     * Der Treuhänder-Jahresexport im Privatmandanten verwendet das Kalenderjahr (OD-13)
+     */
+    steuerjahrExportVerfuegbar: boolean;
 }
 
