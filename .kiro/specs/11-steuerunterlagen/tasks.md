@@ -183,3 +183,15 @@ Agentenzugriff auf Server, Secrets oder VPS.
     Rollenprüfung und vollständiger Mappe. Keine echten Steuerdaten in CI.
   - _Anforderungen: 4.1–4.4, 5.1–5.5, 6.1–6.5, 7.1–7.5, 12.1–12.3_
   - _Abhängig von: 35.1, 35.2_
+
+- [ ] 35.4 Bedienfläche für die Jahresfreigabe [Frontend] [QA]
+  - Entscheid Fabian 07.12.2026 (OD-15): erst nach dem Stichtag 01.01.2027, nach Spec 01, Welle 31 und Spec 13,
+    Wellen 42 bis 44.
+  - Karte «Freigaben für den Treuhänder» unter «Verwaltung», nur für `inhaber` (A37): je Treuhänder die freigegebenen
+    Steuerjahre, Erteilen und Widerrufen mit Rückfrage, über die bestehenden Endpunkte; keine neue API, kein neues Recht.
+  - Treuhänder mit offener Einladung erscheinen ohne Freigabemöglichkeit mit Hinweis, dass die Freigabe nach der ersten
+    Anmeldung möglich ist (OD-14).
+  - Gestaltung nach `docs/oberflaeche/README.md`, Benutzeranleitung, Hilfe-Katalog; Szenarien mit zwei Mandanten und
+    allen Rollen.
+  - _Anforderungen: 8.3, 8.5_
+  - _Abhängig von: 33.3_
