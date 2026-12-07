@@ -190,7 +190,8 @@ Schaden nehmen.
 
 #### Acceptance Criteria
 1. Das Review SOLL das Archiv im isolierten lokalen Teststack mit einer ZAP-Baseline und einem angemeldeten Scan der API
-   je Rolle prüfen; aktive Scans laufen ausschliesslich lokal (Entscheid Fabian 07.12.2026, E5). Nachweis: Dokument.
+   je Rolle prüfen; aktive Scans laufen ausschliesslich lokal (Entscheid Fabian 07.12.2026, E5). Nachweis: Dokument
+   (`docs/sicherheit/review-2026-12.md`, Abschnitt «Dynamische Prüfung»).
 2. Das Review SOLL die Missbrauchsfälle aus dem Bedrohungsmodell als automatische Tests nachstellen, mindestens: fremde
    und unbekannte IDs je Mandant und Rolle, Zugriff mit zu tiefer Rolle oder Vertraulichkeit, präparierte Dateien
    (übergrosse, verschachtelte, falsch deklarierte), Dokumenttext mit Anweisungen an das Sprachmodell. Die Liste der
