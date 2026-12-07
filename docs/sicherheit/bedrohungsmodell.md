@@ -9,6 +9,19 @@ Konfiguration und Steering vorsehen, ungeprüft. Ob eine Massnahme wirkt, beantw
 Requirement 8.1 (`review-2026-12.md` in diesem Ordner, Aufgabe 42.4) je Prüfbereich. Das Repo ist öffentlich lesbar; darum stehen hier keine Hostnamen,
 Adressen, Ports, Bucketnamen, Schlüssel oder Kapazitäten (Requirement 6.2).
 
+## Randbedingung: öffentliches Repository
+Das Repo `Urinet-ch/dokumentenmanagement` ist öffentlich (seit 11.11.2026 laut Kommentar in `ci.yml`). Daraus folgt:
+- Code, Specs, Tests, Workflows und dieses Dokument sind jedem Angreifer bekannt; keine Massnahme darf auf Unkenntnis
+  beruhen.
+- Jeder mit GitHub-Konto kann Issues, Kommentare und PRs aus einem Fork einbringen; das ist ein Eingang für präparierten
+  Text an die Agenten (G14, MF-38).
+- Betriebswerte stehen nicht im Repo (Requirement 6.2), Werte echter Belege und Angaben zum Prüfteil ebenfalls nicht
+  (Requirement 7.8).
+- Befunde stehen im Klartext nur in der privaten Befundliste (Repo `Urinet-ch/ai-entwicklung`,
+  `sicherheit/urinet-archiv/review-2026-12-befunde.md`); Bericht, Aufgaben, PRs und Commits nennen je Befund nur die
+  Kurzform, Tests zu einem Befund kommen erst mit der Behebung ins Repo (Entscheid Fabian 07.12.2026, E8; Requirement
+  7.1, 7.3; design.md «Weg eines Befunds»).
+
 ## 1 Umfang (Requirement 1.3)
 | Teil | Ort im Repo | Grenzen | Bereiche |
 | --- | --- | --- | --- |
@@ -57,9 +70,7 @@ Aus design.md übernommen, ergänzt um das letzte Schutzgut.
    präparierten Text aus Repo, PR oder Issue als Auftrag ausführt.
 8. **A8** Finder eines verlorenen Handys mit installierter PWA.
 
-Annahme für alle Angreifer: Das Repository ist öffentlich (`gh repo view`: `PUBLIC`; Kommentar in `ci.yml`: seit
-11.11.2026). Code, Specs, Tests, Workflows und dieses Dokument sind bekannt; Schutz darf nie auf Unkenntnis beruhen.
-Jeder mit GitHub-Konto kann Issues und PRs aus einem Fork eröffnen (A7).
+Annahme für alle Angreifer: Sie kennen das öffentliche Repository (Abschnitt «Randbedingung»).
 
 ## 4 Datenflüsse
 ```mermaid

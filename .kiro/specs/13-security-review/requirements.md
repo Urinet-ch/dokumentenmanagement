@@ -54,6 +54,8 @@ Befund verletzt, und tragen deren `@spec-NN` und `@req-<x.y>` (Requirement 7.3).
   (`docs/sicherheit/endpunkt-inventar.md`).
 - **Prüfliste Betrieb** – `docs/sicherheit/pruefliste-betrieb.md`: Prüfpunkte für VPS, Infra-Repo und Staging, die
   Fabian ausführt.
+- **Private Befundliste** – Klartext der Befunde ausserhalb des öffentlichen Repos: Repo `Urinet-ch/ai-entwicklung`,
+  `sicherheit/urinet-archiv/review-2026-12-befunde.md` (Entscheid Fabian 07.12.2026, E8).
 - **Restrisiko** – ein Befund, den Fabian mit Datum und Begründung annimmt, statt ihn zu beheben.
 
 ---
@@ -216,16 +218,19 @@ Zugriff hat.
 **User Story:** Als Fabian möchte ich jeden Befund einheitlich bewertet, nachgestellt, behoben und nachgeprüft haben.
 
 #### Acceptance Criteria
-1. Jeder Befund SOLL im Bericht stehen mit Kennung `SR-<Bereich>-<Nr.>`, Titel, Stufe, betroffener Stelle (Datei und
-   Methode), Angriffsweg, Nachweis (Test oder Schritte), Empfehlung und Status (`offen`, `in Arbeit`, `behoben`,
-   `nachgeprüft`, `angenommen`). Nachweis: Dokument.
+1. Jeder Befund SOLL in der privaten Befundliste stehen mit Kennung `SR-<Bereich>-<Nr.>`, Titel, Stufe, betroffener
+   Stelle (Datei und Methode), Angriffsweg, Nachweis (Test oder Schritte), Empfehlung und Status (`offen`, `in Arbeit`,
+   `behoben`, `nachgeprüft`, `angenommen`); Bericht, Aufgaben, PRs, Commits und `docs/qa-backlog.md` im öffentlichen
+   Repo führen je Befund nur Kennung, Prüfbereich, Stufe, Status und ASVS-Kapitel, eine Beschreibung ohne
+   Angriffsdetails erst nach der Behebung (Entscheid Fabian 07.12.2026, E8). Nachweis: Dokument.
 2. Die Stufe SOLL sich nach Wirkung und Ausnutzbarkeit richten: `kritisch` (ohne besondere Rechte Zugriff über Mandanten
    hinweg, Lesen von `PERSONAL`, Verändern archivierter Dateien oder Abfluss eines Schlüssels), `hoch` (dasselbe mit
    einem gültigen Konto oder Schlüssel; Umgehen von Protokoll oder Sperre; Codeausführung im Worker), `mittel` (nur
    unter Zusatzbedingungen ausnutzbar, begrenzter Schaden), `tief` (Härtung, geringe Wirkung), `Hinweis` (kein Risiko).
    Im Zweifel gilt die höhere Stufe; senken kann sie nur Fabian mit Begründung. Nachweis: Dokument.
 3. Zu jedem bestätigten Befund ab Stufe `mittel` SOLL ein automatischer Test den Befund nachstellen, bevor er behoben
-   wird, und danach als Regressionstest im Repo bleiben; der Test gehört zur Spec, deren Anforderung verletzt ist, und
+   wird, und danach als Regressionstest im Repo bleiben; in das öffentliche Repo kommt er erst zusammen mit der
+   Behebung (Entscheid Fabian 07.12.2026, E8); der Test gehört zur Spec, deren Anforderung verletzt ist, und
    trägt deren Tags. Ist kein automatischer Test möglich, nennt der Befund den Grund und die manuellen Schritte.
    Nachweis: Dokument (Verweis je Befund).
 4. Jede Behebung SOLL eine eigene Aufgabe in Welle 46 dieser Spec mit eigenem Branch und PR sein; der PR nennt die

@@ -206,6 +206,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
 
 ## Welle 46 — Behebung der Befunde
 Je Befund ab Stufe `mittel` eine Aufgabe `46.<n>` mit Kennung `SR-<Bereich>-<Nr.>`, Stufe, betroffener Spec und
-Anforderung; angelegt im PR der Review-Aufgabe, die den Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
+Anforderung, Titel ohne Angriffsweg (Entscheid Fabian 07.12.2026, E8); angelegt im PR der Review-Aufgabe, die den
+Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
 der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.6). Aufgaben zu Befunden `kritisch` und
 `hoch` gehen allen anderen Aufgaben vor. Noch keine Aufgaben.
