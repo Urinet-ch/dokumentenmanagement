@@ -63,6 +63,28 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(adresse).toBe('blob:http://localhost/datei');
   });
 
+  it('übernimmt den RFC-5987-Dateinamen aus Content-Disposition für Treuhänder-Downloads', async () => {
+    anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+    const ergebnis = firstValueFrom(dienst.adresse('d1', 'original', 'download'));
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
+    anfrage.flush(new Blob(['synthetisch'], { type: 'application/pdf' }), {
+      headers: {
+        'Content-Disposition': 'attachment; filename="fallback.pdf"; filename*=UTF-8\'\'Rechnung%20%C3%A4.pdf',
+      },
+    });
+    expect(await ergebnis).toMatchObject({ dateiname: 'Rechnung ä.pdf' });
+  });
+
+  it('lässt ohne gültigen Content-Disposition-Dateinamen den bisherigen Rückfall zu', async () => {
+    anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:http://localhost/datei');
+    const ergebnis = firstValueFrom(dienst.adresse('d1', 'original', 'download'));
+    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
+    anfrage.flush(new Blob(['synthetisch'], { type: 'application/pdf' }));
+    expect(await ergebnis).not.toHaveProperty('dateiname');
+  });
+
   it('übernimmt für Treuhänder im Firmenmandanten die JSON-Download-Adresse', async () => {
     anmeldung.benutzer.mockReturnValue({ rolle: 'treuhaender' });
     const objectUrl = vi.spyOn(URL, 'createObjectURL');
