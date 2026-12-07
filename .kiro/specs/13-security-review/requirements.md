@@ -111,7 +111,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Nachweis: Dokument.
 2. Das Review SOLL B2 Anmeldung und Sitzung prüfen (Priorität 1): Keycloak-Realm (PKCE, TOTP, Passkeys,
    Google-Anmeldung, Redirect-URIs, Token-Laufzeiten, Schutz gegen Durchprobieren), Token-Haltung der PWA, Rechte des
-   Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole. Nachweis: Dokument.
+   Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B2 Anmeldung und Sitzung).
 3. Das Review SOLL B3 Berechtigung prüfen (Priorität 1): serverseitige Durchsetzung der Rechtematrix an jedem Endpunkt
    des Inventars, Vertraulichkeit überall, wo Inhalte austreten (Suche, Vorschau, Chat, Wissensbasis, Export,
    Steuerunterlagen, Startseite, Protokoll), Ununterscheidbarkeit fremder und unbekannter IDs, optimistisches Locking.
