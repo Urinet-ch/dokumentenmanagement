@@ -1,5 +1,5 @@
 # language: de
-@spec-01
+@spec-01 @jahresfreigabe-testidentitaeten
 Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatmandanten
 
   @req-2.32

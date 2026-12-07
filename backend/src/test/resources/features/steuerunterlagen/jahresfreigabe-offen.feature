@@ -15,7 +15,7 @@ Funktionalität: Steuerzugriff des Treuhänders mit Jahresfreigabe
     Wenn Mitarbeiter und Treuhänder ohne Jahresfreigabe Steuerzugriffe versuchen
     Dann werden die Verweigerungen mit der jeweiligen Aktion protokolliert
 
-  @steuer-uebersicht @req-8.3
+  @steuer-uebersicht @req-8.3 @jahresfreigabe-testidentitaeten
   Szenario: Treuhänder mit Jahresfreigabe erhält nur lesenden Zugriff für das freigegebene Jahr
     Angenommen ein Inhaber hat das Steuerjahr freigegeben
     Wenn der Treuhänder die Steuerübersicht und den Export dieses Jahres abruft

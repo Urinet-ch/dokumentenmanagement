@@ -154,6 +154,12 @@ public class ExportSchritte {
         aufraeumen();
     }
 
+    @After("@jahresfreigabe-widerruf-export")
+    public void widerrufExportAufraeumen() throws SQLException {
+        konfigurationenWiederherstellen();
+        vorherigeKonfigurationen.clear();
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es keinen offenen Export")
     public void keinOffenerExport(String mandant) throws SQLException {
         ausfuehren("delete from " + schema(mandant) + ".export");
@@ -382,6 +388,17 @@ public class ExportSchritte {
         ausfuehren("insert into " + s + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
                         + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
                 UUID.randomUUID(), fassung.id(), haupt.id());
+    }
+
+    @Angenommen("«{word}» ist Hauptfassung von «{word}»")
+    public void hauptfassungVon(String hauptName, String beilageName) throws SQLException {
+        Beleg haupt = belege.get(hauptName);
+        Beleg beilage = belege.get(beilageName);
+        String s = schema(haupt.mandant());
+        ausfuehren("update " + s + ".dokument set hauptfassung = false where id = ?", beilage.id());
+        ausfuehren("insert into " + s + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                       + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
+                UUID.randomUUID(), beilage.id(), haupt.id());
     }
 
     @Dann("das ZIP verrät nichts über das Dokument «{word}»")

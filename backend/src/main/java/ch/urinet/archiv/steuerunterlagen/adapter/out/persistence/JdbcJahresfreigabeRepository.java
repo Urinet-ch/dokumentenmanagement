@@ -59,18 +59,16 @@ public class JdbcJahresfreigabeRepository implements JahresfreigabeRepository {
     @Override
     public void widerrufen(MandantCode mandant, int jahr, String treuhaenderId, String akteur, Instant zeit) {
         sperren(jahr, treuhaenderId);
-        Optional<Jahresfreigabe> stand = letzterStand(jahr, treuhaenderId).filter(Jahresfreigabe::aktiv);
-        if (stand.isEmpty()) {
-            return;
-        }
-        Jahresfreigabe freigabe = stand.get();
+        Optional<Jahresfreigabe> stand = letzterStand(jahr, treuhaenderId);
         em.get().createNativeQuery("""
                 insert into steuer_jahresfreigabe
                     (mandant, jahr, treuhaender_id, freigegeben_von, freigegeben_am, widerrufen_von, widerrufen_am)
                 values (:mandant, :jahr, :treuhaender, :freigegebenVon, :freigegebenAm, :akteur, :zeit)
                 """).setParameter("mandant", mandant.wert()).setParameter("jahr", jahr)
-                .setParameter("treuhaender", treuhaenderId).setParameter("freigegebenVon", freigabe.freigegebenVon())
-                .setParameter("freigegebenAm", freigabe.freigegebenAm()).setParameter("akteur", akteur)
+                .setParameter("treuhaender", treuhaenderId)
+                .setParameter("freigegebenVon", stand.map(Jahresfreigabe::freigegebenVon).orElse(akteur))
+                .setParameter("freigegebenAm", stand.map(Jahresfreigabe::freigegebenAm).orElse(zeit))
+                .setParameter("akteur", akteur)
                 .setParameter("zeit", zeit).executeUpdate();
     }
 

@@ -59,7 +59,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn beide Inhaber je einen eigenen Steuer-Nachlauf haben
     Dann sehen beide Inhaber nur ihren eigenen Nachlaufstatus
 
-  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5 @jahresfreigabe-testidentitaeten
   @req-1.4 @req-2.4 @req-9.1 @req-9.2 @req-9.3 @req-5.1 @req-5.5
   Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
