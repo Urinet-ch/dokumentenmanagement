@@ -49,7 +49,8 @@ class JdbcSteuerChatAbfrageTest {
         assertThat(new JdbcSteuerChatAbfrage(datenbank).laden(2091, injection, false)).isEmpty();
 
         assertThat(sql).hasSize(2);
-        assertThat(sql.get(1)).contains("v.kategorie_code = :kategorie").doesNotContain(injection);
+        assertThat(sql).allSatisfy(abfrageSql -> assertThat(abfrageSql).doesNotContain(injection));
+        assertThat(sql.get(1)).contains("v.kategorie_code = :kategorie");
         assertThat(parameter).containsEntry("jahr", 2091)
                 .containsEntry("kategorie", injection)
                 .containsEntry("maxTreffer", 50)

@@ -15,6 +15,14 @@ Funktionalität: Steuerwerkzeug im Chat
     Und verweigert das Steuerwerkzeug Rollen ohne Steuerrecht und ohne Jahresfreigabe
     Und liefert eine injizierte Kategorie ein ausdrückliches Leer-Ergebnis
 
+  @steuer-chat-fixture @req-7.4
+  Szenario: Prompt-Injection in Werkzeugparametern ändert weder SQL noch den verifizierten Kontext
+    Angenommen zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie
+    Wenn der Testagent das produktive Steuerwerkzeug mit einer injizierten Kategorie für «urinet» aufruft
+    Dann liefert das produktive Steuerwerkzeug nur die Treffer des verifizierten Mandanten
+    Und antwortet der produktive Werkzeugpfad mit einem ausdrücklichen Leer-Ergebnis
+    Und weist das produktive Steuerwerkzeug ein ungültiges Steuerjahr ausdrücklich zurück
+
   @steuer-chat-fixture @req-7.1 @req-7.2
   Szenario: Die Trefferbegrenzung ändert vollständige SQL-Summen nicht
     Angenommen 51 synthetische bestätigte Steuerbelege derselben Kategorie
@@ -69,7 +77,7 @@ Funktionalität: Steuerwerkzeug im Chat
     Wenn «inhaber-urinet» den Verlauf des Gesprächs von «inhaber-urinet» abruft
     Dann enthält der Verlauf weder Steuerfrage noch Steuerantwort
 
-  @req-7.4 @req-7.5 @jahresfreigabe-testidentitaeten
+  @req-7.5 @jahresfreigabe-testidentitaeten
   Szenario: Ein Treuhändergespräch bleibt aus Verlauf und Bewertungsexport ausgeschlossen
     Angenommen eine synthetische Jahresfreigabe für das Jahr 2026
     Wenn «inhaber-urinet» das Jahr 2026 für den synthetischen Treuhänder freigibt
