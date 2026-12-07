@@ -9,6 +9,7 @@ import { sichtbareAbschnitte } from './hilfe-sichtbar';
 // Bedingungen, Verweise zwischen Abschnitten und die Namen aus texte.de-CH.ts. Gelesen wird wie in
 // anleitung-inhalt.spec.ts ohne @types/node, Arbeitsverzeichnis frontend/.
 interface Dateisystem {
+  readdirSync(pfad: string): string[];
   readFileSync(pfad: string): Uint8Array;
 }
 const fs = (globalThis as unknown as { process: { getBuiltinModule(name: string): Dateisystem } }).process.getBuiltinModule(
@@ -129,6 +130,12 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     for (const anker of AUFGABE_22_5) expect(hilfeEintrag(anker), anker).toBeDefined();
   });
 
+  it('nennt in keiner Anleitungsdatei interne Rechtecodes', () => {
+    for (const name of fs.readdirSync('public/anleitung').filter((datei) => datei.endsWith('.md'))) {
+      expect(lesen(`public/anleitung/${name}`), name).not.toMatch(/\bA[0-9]{1,2}\b/);
+    }
+  });
+
   it('beschreibt Wissen in Suche und Chat nur in eigenen Abschnitten mit Bedingung A15 (Spec 04, Req 22.5)', () => {
     for (const anker of ['suche', 'chat']) {
       expect(lesen(`public/anleitung/${anker}.md`), anker).not.toMatch(/wissen|analyse vorschlagen/i);
@@ -163,7 +170,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(lesen('public/anleitung/verwaltung-steuer.md')).toContain('keine Steuerberatung');
     const jahresexportSteuer = lesen('public/anleitung/jahresexport-steuer.md');
     expect(jahresexportSteuer).toContain('Jahresfreigabe');
-    expect(jahresexportSteuer).toContain('A37 steht nur dem Inhaber zu');
+    expect(jahresexportSteuer).toContain('Nur Inhaberinnen und Inhaber können ein Steuerjahr');
     expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
     expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
     expect(jahresexportSteuer).toContain('ausschliesslich Dokumente, die der Treuhänder sehen darf');
@@ -190,22 +197,22 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(kategorien).toContain('im Feld «Stabiler Code»');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
     expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
-    expect(text).toContain('A30, A6, A32 und die nötigen Leserechte A2–A4');
-    expect(text).toContain('mit A33 und A32 über die Schnittstelle');
+    expect(text).toContain('Die Steuerübersicht ist derzeit nur für Inhaberinnen und Inhaber verfügbar');
+    expect(text).toContain('Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen');
     expect(text).toContain('wird nicht im Archiv abgelegt');
     expect(text).toContain('Eine Export-Bedienfläche in der App gibt es noch nicht');
     expect(text).toContain('«KI-Steuervorschläge erstellen»');
     expect(text).toContain('ohne Auswahl wird keine bestätigt');
     expect(text).toContain('Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden');
     expect(text).toContain('PDF-Steuermappe anfordern');
-    expect(text).toContain('Jahresfreigaben für Treuhänder erteilen oder widerrufen darf nur der Inhaber (A37)');
+    expect(text).toContain('Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen');
     expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
     const uebersicht = lesen('public/anleitung/steuer.md');
-    expect(uebersicht).toContain('A32');
-    expect(uebersicht).toContain('A30 und A6');
-    expect(uebersicht).toContain('A33 und A32');
+    expect(uebersicht).toContain('Übersicht derzeit nur Inhaberinnen und Inhabern zur Verfügung');
+    expect(uebersicht).toContain('Inhaberinnen und Inhaber können bis zu 100 Markierungen auswählen');
+    expect(uebersicht).toContain('CSV und XLSX über die Schnittstelle direkt herunterladen');
     expect(uebersicht).toContain('nicht als Datei im Archiv abgelegt');
-    expect(uebersicht).toContain('A32 und A34');
+    expect(uebersicht).toContain('Als Inhaberin oder Inhaber können Sie unter «PDF-Steuermappe»');
     for (const aktion of ['PDF-Steuermappe', 'Mappe anfordern', 'Status aktualisieren', 'Mappe herunterladen']) {
       expect(uebersicht).toContain(`«${aktion}»`);
     }
