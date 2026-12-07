@@ -72,6 +72,23 @@ updates:
       # TypeScript-Major folgt dem Update von Angular.
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+  # Spec 13, Req 4.6: WordPress-Plugin (Composer) und Python-Werkzeuge unter tools/ (Entscheid Fabian 07.12.2026, E4)
+  - package-ecosystem: composer
+    directory: /wordpress/urinet-archiv-plugin
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
+  - package-ecosystem: pip
+    directories:
+      - /tools/golden_synth
+      - /tools/probelauf
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "build(deps)"
   - package-ecosystem: maven
     directories:
       - /backend

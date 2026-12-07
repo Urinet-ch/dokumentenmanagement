@@ -57,6 +57,9 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
     Qualität», um einen Absatz zum geplanten Lauf (Entscheid Fabian 07.12.2026, E4).
   - Der Workflow gehört nicht zum Deploy-Nachweis (`pruefe-ci-nachweis.py` unverändert); `mvn verify` der PR-CI bleibt
     unverändert.
+  - Stand 07.12.2026: Wahl OSV-Scanner mit SBOM aus Maven (CycloneDX) statt Trivy, Begründung im PR. Workflow und
+    Eintrag in `ci-fehler.yml` als Patch `docs/betrieb/sicherheit-workflow.diff` (geschützter Pfad, Fabian wendet an);
+    Ausgabe nur als Zählungen, weil das Repo öffentlich ist (Entscheid Fabian 07.12.2026). Haken nach dem ersten Lauf.
   - _Anforderungen: 4.2, 4.3, 4.4, 4.5, 4.6_
   - _Abhängig von: 42.1_
 

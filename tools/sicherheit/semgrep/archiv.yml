@@ -1,0 +1,57 @@
+# Eigene Semgrep-Regeln des Archivs (Spec 13, Req 4.1). Sie prüfen Regeln aus .kiro/steering/tech.md, die kein
+# allgemeines Regelwerk kennt. Schweregrad ERROR nur für Verstösse gegen eine nicht verhandelbare Regel.
+rules:
+  - id: archiv-kein-bypass-governance
+    languages: [java]
+    severity: ERROR
+    message: >-
+      tech.md, Regel 2: Die Anwendung setzt nie bypassGovernanceRetention und verkürzt nie eine Sperre.
+    pattern-either:
+      - pattern: $B.bypassGovernanceRetention(...)
+      - pattern: $B.bypassGovernanceRetention(true)
+
+  - id: archiv-mandant-nie-aus-anfrage
+    languages: [java]
+    severity: ERROR
+    message: >-
+      tech.md, Regel 1: Der Mandant stammt nur aus dem verifizierten Token, nie aus Header oder Query-Parameter.
+    pattern-regex: (?i)@(?:[\w.]+\.)?(HeaderParam|QueryParam|RestHeader|RestQuery)\(\s*"[^"]*mandant
+
+  - id: archiv-geheimnis-nicht-aus-umgebung
+    languages: [java, python]
+    severity: ERROR
+    message: >-
+      tech.md, Regel 7: Geheimnisse nur aus Dateien unter /run/secrets oder einer Token-Datei, nie aus einer
+      Umgebungsvariable.
+    pattern-regex: (System\.getenv|os\.environ(\.get)?|os\.getenv)\s*[\(\[]\s*["'][A-Z0-9_]*(SECRET|PASSWORD|PASSWORT|TOKEN|SCHLUESSEL|KEY)(?!_DATEI|_PFAD|_FILE)[A-Z0-9_]*["']
+
+  - id: archiv-shell-aufruf
+    languages: [java]
+    severity: ERROR
+    message: >-
+      Werkzeuge werden ohne Shell aufgerufen (ProcessBuilder mit Argumentliste); eine Shell macht Dateinamen und
+      Parameter zu Befehlen.
+    pattern-either:
+      - pattern: new ProcessBuilder("sh", "-c", ...)
+      - pattern: new ProcessBuilder("bash", "-c", ...)
+      - pattern: new ProcessBuilder("/bin/sh", "-c", ...)
+      - pattern: new ProcessBuilder("/bin/bash", "-c", ...)
+      - pattern: Runtime.getRuntime().exec(...)
+
+  - id: archiv-angular-sanitizer-umgangen
+    languages: [typescript]
+    severity: WARNING
+    message: >-
+      Der Sanitizer von Angular wird umgangen. Nur mit begründetem Vermerk und nie für Text aus Dokumenten,
+      Wissensseiten oder Modellantworten.
+    pattern-regex: \.bypassSecurityTrust(Html|Script|Style|Url|ResourceUrl)\s*\(
+
+  - id: archiv-innerhtml-bindung
+    languages: [generic]
+    severity: WARNING
+    paths:
+      include: ["*.html", "*.ts"]
+    message: >-
+      Bindung an innerHTML: Der Inhalt muss bereinigt sein; Text aus Dokumenten, Wissensseiten oder Modellantworten
+      nie ungeprüft.
+    pattern-regex: \[innerHTML\]\s*=

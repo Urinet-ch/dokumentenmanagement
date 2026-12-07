@@ -1,0 +1,10 @@
+# Datierte Ausnahmen des Sicherheits-Laufs (Spec 13, Req 4.1 bis 4.5; Format von OSV-Scanner).
+# Jede Ausnahme braucht id, ignoreUntil (Ablaufdatum, höchstens 90 Tage) und reason (Grund und Datum des Entscheids,
+# ohne Angriffsweg: das Repo ist öffentlich). Nach dem Ablaufdatum zählt die Meldung wieder. auswerten.py ausnahmen
+# prüft die Datei in jedem Lauf.
+#
+# Beispiel:
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-01T00:00:00Z
+# reason = "Nicht erreichbar im Archiv, Review 42.6 vom 09.12.2026"
