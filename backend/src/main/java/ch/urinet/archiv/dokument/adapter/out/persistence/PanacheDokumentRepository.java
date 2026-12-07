@@ -102,7 +102,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
     }
 
     @Override
-    // REQUIRED keeps transaction-local set_config and the visibility query on one transaction.
+    // REQUIRED stellt sicher, dass set_config und die Sichtabfrage dieselbe Transaktion verwenden.
     @Transactional(Transactional.TxType.REQUIRED)
     public List<Dokument> finden(Collection<UUID> ids, Sichtregel regel) {
         List<UUID> eindeutigeIds = ids.stream().distinct().toList();
@@ -145,7 +145,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
     }
 
     @Override
-    // REQUIRED keeps transaction-local set_config and the visibility query on one transaction.
+    // REQUIRED stellt sicher, dass set_config und die Sichtabfrage dieselbe Transaktion verwenden.
     @Transactional(Transactional.TxType.REQUIRED)
     public Set<UUID> sichtbareIds(Collection<UUID> ids, Sichtregel regel) {
         List<UUID> eindeutigeIds = ids.stream().distinct().toList();

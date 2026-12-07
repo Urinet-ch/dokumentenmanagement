@@ -38,12 +38,16 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
     Dann antwortet die Jahresfreigabe mit HTTP 204
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
     Wenn der synthetische Treuhänder im Identitätsdienst gesperrt wird
     Und «inhaber-urinet» die Jahresfreigabe für das Jahr 2025 widerruft
     Dann antwortet die Jahresfreigabe mit HTTP 204
     Wenn der synthetische Treuhänder wieder aktiviert wird
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
     Und «treuhaender-urinet» den Jahresexport 2025 anfordert
     Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
 
   # Allgemeine Dokumentzugriffe im Privatmandanten werden mit der Jahresfreigabe unter Spec 01,
   # Req 2.32 geprüft; dieses Feature belegt die REST-Verwaltung und Mandantentrennung.

@@ -158,6 +158,31 @@ public class ExportSchritte {
     public void widerrufExportAufraeumen() throws SQLException {
         konfigurationenWiederherstellen();
         vorherigeKonfigurationen.clear();
+        if (exportId != null) {
+            try (Connection verbindung = datenbank.get().getConnection()) {
+                verbindung.setAutoCommit(false);
+                try {
+                    try (PreparedStatement auftragLoeschen = verbindung.prepareStatement(
+                            "delete from public.auftrag where mandant = 'urinet' and typ = 'EXPORT_JAHR' "
+                                    + "and nutzlast ->> 'exportId' = ?")) {
+                        auftragLoeschen.setString(1, exportId.toString());
+                        auftragLoeschen.executeUpdate();
+                    }
+                    try (PreparedStatement exportLoeschen = verbindung.prepareStatement(
+                            "delete from " + schema("urinet") + ".export where id = ?")) {
+                        exportLoeschen.setObject(1, exportId, Types.OTHER);
+                        exportLoeschen.executeUpdate();
+                    }
+                    verbindung.commit();
+                } catch (SQLException e) {
+                    verbindung.rollback();
+                    throw e;
+                } finally {
+                    verbindung.setAutoCommit(true);
+                }
+            }
+            exportId = null;
+        }
     }
 
     @Angenommen("im Mandanten «{word}» gibt es keinen offenen Export")

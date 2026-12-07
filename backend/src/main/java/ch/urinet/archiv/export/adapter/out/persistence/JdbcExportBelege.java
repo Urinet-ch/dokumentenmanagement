@@ -79,9 +79,7 @@ public class JdbcExportBelege implements ExportBelege {
             try (Statement suchpfad = v.createStatement()) {
                 suchpfad.execute("set local search_path to " + s + ", public");
             }
-            if (sicht.isPresent()) {
-                KurzeAbfrage.ohneJit(v);
-            }
+            KurzeAbfrage.ohneJit(v);
             List<Kopf> koepfe = new ArrayList<>();
             // UUID-Ordnung von PostgreSQL ist bytweise; dieselbe Ordnung nutzt «id > ?»
             String sql = """
