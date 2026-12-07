@@ -135,7 +135,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Abhängig von: 42.2, 42.3, 42.4_
 
 ## Welle 44 — Dynamische Prüfung, Betrieb, Bericht und Abnahme
-- [ ] 44.1 Lokale dynamische Prüfung [QA]
+- [x] 44.1 Lokale dynamische Prüfung [QA]
   - `tools/sicherheit/zap-baseline-lokal.sh` um einen angemeldeten Scan der API je Rolle erweitern; nur gegen den
     isolierten Teststack; Ergebnis im Bericht.
   - _Anforderungen: 5.1_

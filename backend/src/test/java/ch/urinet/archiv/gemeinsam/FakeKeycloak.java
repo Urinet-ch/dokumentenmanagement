@@ -144,12 +144,17 @@ public final class FakeKeycloak implements QuarkusTestResourceLifecycleManager {
 
     static String signiertesJwt(RsaJsonWebKey schluessel, String issuer, String benutzer, List<String> rollen)
             throws JoseException {
+        return signiertesJwt(schluessel, issuer, benutzer, rollen, 5);
+    }
+
+    static String signiertesJwt(RsaJsonWebKey schluessel, String issuer, String benutzer, List<String> rollen,
+                               int gueltigkeitMinuten) throws JoseException {
         JwtClaims inhalt = new JwtClaims();
         inhalt.setIssuer(issuer);
         inhalt.setAudience("archiv-api");
         inhalt.setSubject(benutzer);
         inhalt.setIssuedAtToNow();
-        inhalt.setExpirationTimeMinutesInTheFuture(5);
+        inhalt.setExpirationTimeMinutesInTheFuture(gueltigkeitMinuten);
         inhalt.setClaim("mandant", "urinet");
         inhalt.setClaim("realm_access", Map.of("roles", List.copyOf(rollen)));
         JsonWebSignature signatur = new JsonWebSignature();
