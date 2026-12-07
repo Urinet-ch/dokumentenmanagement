@@ -198,22 +198,6 @@ class ExportJahrHandlerTest {
                         return List.of();
                     }
 
-                    @Test
-                    void steuerjahrIstKalenderjahrAndereExporteFolgenGeschaeftsjahresende() {
-                        ExportJahrHandler handler = new ExportJahrHandler(new SpeichernStub(Optional.empty()), leereBelege(),
-                                ziel(new ExportzielStub(false)).port,
-                                mandant -> new MandantEinstellungen.Werte(new Geschaeftsjahresende("06-30"), Set.of()),
-                                () -> new Konfiguration(1, null, List.of()), (mandant, id) -> { },
-                                (mandant, export) -> new ExportVollstaendigkeit.Dateien(out -> out.write(1), out -> out.write(2)),
-                                Optional.of(Stufe.B.name()));
-                        var steuerjahr = handler.exportjahr(export(ExportStatus.OFFEN), MANDANT, true);
-                        assertThat(steuerjahr.ersterTag()).isEqualTo(LocalDate.of(2025, 1, 1));
-                        assertThat(steuerjahr.letzterTag()).isEqualTo(LocalDate.of(2025, 12, 31));
-                        var geschaeftsjahr = handler.exportjahr(export(ExportStatus.OFFEN), MANDANT, false);
-                        assertThat(geschaeftsjahr.ersterTag()).isEqualTo(LocalDate.of(2024, 7, 1));
-                        assertThat(geschaeftsjahr.letzterTag()).isEqualTo(LocalDate.of(2025, 6, 30));
-                    }
-
                     @Override
                     public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl,
                                              Optional<Sichtregel> filter) {
@@ -245,6 +229,23 @@ class ExportJahrHandlerTest {
                         : Optional.empty());
             }
         }
+    }
+
+    @Test
+    void steuerjahrIstKalenderjahrAndereExporteFolgenGeschaeftsjahresende() {
+        ExportJahrHandler handler = new ExportJahrHandler(new SpeichernStub(Optional.empty()), leereBelege(),
+                ziel(new ExportzielStub(false)).port,
+                mandant -> new MandantEinstellungen.Werte(new Geschaeftsjahresende("06-30"), Set.of()),
+                () -> new Konfiguration(1, null, List.of()), (mandant, id) -> { },
+                (mandant, export) -> new ExportVollstaendigkeit.Dateien(out -> out.write(1), out -> out.write(2)),
+                Optional.of(Stufe.B.name()));
+
+        var steuerjahr = handler.exportjahr(export(ExportStatus.OFFEN), MANDANT, true);
+        assertThat(steuerjahr.ersterTag()).isEqualTo(LocalDate.of(2025, 1, 1));
+        assertThat(steuerjahr.letzterTag()).isEqualTo(LocalDate.of(2025, 12, 31));
+        var geschaeftsjahr = handler.exportjahr(export(ExportStatus.OFFEN), MANDANT, false);
+        assertThat(geschaeftsjahr.ersterTag()).isEqualTo(LocalDate.of(2024, 7, 1));
+        assertThat(geschaeftsjahr.letzterTag()).isEqualTo(LocalDate.of(2025, 6, 30));
     }
 
     private static ExportJahrHandler handler(SpeichernStub speichern, AblagePort ablage, Stufe stufe,

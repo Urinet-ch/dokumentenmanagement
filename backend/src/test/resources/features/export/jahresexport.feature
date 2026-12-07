@@ -54,6 +54,8 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
 
   @req-7.7
   Szenario: Im Firmenmandanten kann der Treuhänder ohne Jahresfreigabe exportieren
+    Wenn «treuhaender-urinet» fragt die Funktionen des Mandanten ab
+    Dann ist der Steuerjahr-Export in den Funktionen nicht verfügbar
     Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
     Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
     Wenn der Worker die Aufträge abarbeitet
@@ -67,9 +69,11 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
   @req-7.7 @jahresfreigabe-testidentitaeten
   Szenario: Der private Treuhänder exportiert nach bestätigtem Steuerjahr statt Geschäftsjahr
     Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «treuhaender-urinet» fragt die Funktionen des Mandanten ab
+    Dann ist der Steuerjahr-Export in den Funktionen verfügbar
     Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
     Und «B_RECHNUNG» hat eine private Steuermarkierung im Status «VORGESCHLAGEN» für das Jahr 2025
-    Und «B_LOHN» hat eine private Steuermarkierung im Status «ABGELEHNT» für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025 mit einer später abgelehnten Version
     Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
     Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
     Und der Worker die Aufträge abarbeitet
@@ -81,6 +85,8 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
     Und die Belegliste enthält das Dokument «B_RECHNUNG» nicht
     Und die Belegliste enthält das Dokument «B_LOHN» nicht
     Und die Belegliste enthält das Dokument «B_ORIGINAL» nicht
+    Und das ZIP verrät nichts über das Dokument «B_RECHNUNG»
+    Und das ZIP verrät nichts über das Dokument «B_LOHN»
     Und das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen
 
   @req-7.7 @jahresfreigabe-testidentitaeten

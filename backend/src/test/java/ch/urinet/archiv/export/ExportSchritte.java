@@ -237,7 +237,23 @@ public class ExportSchritte {
         steuerMarkierungAnlegen(name, jahr, status);
     }
 
-    private void steuerMarkierungAnlegen(String name, int jahr, String status) throws SQLException {
+    @Angenommen("«{word}» hat eine bestätigte private Steuermarkierung für das Jahr {int} mit einer später abgelehnten Version")
+    public void steuerMarkierungSpaeterAbgelehnt(String name, int jahr) throws SQLException {
+        UUID id = steuerMarkierungAnlegen(name, jahr, "BESTAETIGT");
+        String s = schema(belege.get(name).mandant());
+        ausfuehren("""
+                insert into %s.steuer_markierung_version
+                    (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, status,
+                     status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, begruendung,
+                     konfigurationsversion, geaendert_von, zeit_utc)
+                select markierung_id, 2, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, 'ABGELEHNT',
+                       status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, begruendung,
+                       konfigurationsversion, ?, now()
+                from %s.steuer_markierung_version where markierung_id = ? and version = 1
+                """.formatted(s, s), Testanmeldung.sub("inhaber-urinet"), id);
+    }
+
+    private UUID steuerMarkierungAnlegen(String name, int jahr, String status) throws SQLException {
         Beleg beleg = belege.get(name);
         UUID id = UUID.randomUUID();
         String s = schema(beleg.mandant());
@@ -252,6 +268,7 @@ public class ExportSchritte {
                         + "0, 'CHF', 'DOKUMENT', false, null, 'synthetischer-test', ?, now())",
                 id, jahr, status, Testanmeldung.sub("inhaber-urinet"));
         steuerMarkierungen.computeIfAbsent(beleg.mandant(), ignoriert -> new ArrayList<>()).add(id);
+        return id;
     }
 
     @Angenommen("der Inhaber hat dem Treuhänder die Jahresfreigabe für {int} erteilt")

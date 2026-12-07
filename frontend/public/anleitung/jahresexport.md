@@ -26,6 +26,8 @@ Auf der Seite klappen Sie die Übersicht unter «Inhalt des ZIP» auf. Das ZIP e
 - `pruefsummen.sha256`: die SHA-256 jeder Datei im ZIP.
 - `manifeste/`: die Tages-Manifeste des Jahres mit Signatur und Zeitstempel.
 
+Der Vollständigkeitsbericht bezieht sich immer auf das Geschäftsjahr des Mandanten. Im Privatmandanten kann das vom Steuerjahr-Export abweichen: Endet das Geschäftsjahr zum Beispiel am 30.06., umfasst der Bericht für das Geschäftsjahr 2025 den Zeitraum vom 01.07.2024 bis 30.06.2025, während der Treuhänder Belege mit bestätigter Steuermarkierung vom 01.01. bis 31.12.2025 exportiert.
+
 Der Export enthält nur Belege, die bereits archiviert sind. Noch nicht bestätigte Dokumente und Wissensquellen gehören nicht dazu.
 
 ## Treuhänder im Privatmandanten

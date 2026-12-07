@@ -130,11 +130,15 @@ class JdbcExportBelegeTest {
         List<UUID> dokumente = new ArrayList<>();
         UUID markierung = UUID.randomUUID();
         UUID weitereMarkierung = UUID.randomUUID();
+        UUID abgelehnteMarkierung = UUID.randomUUID();
         try {
             mandantenartPrivat(mandant, vorherigeKonfiguration);
             UUID dokument = dokument(mandant.wert(), "NORMAL", true, dokumente);
+            UUID abgelehntesDokument = dokument(mandant.wert(), "NORMAL", true, dokumente);
             geschaeftsjahrSetzen(mandant, dokument, 2024);
             markierungAnlegen(mandant, markierung, dokument, treuhaender, 2025);
+            markierungAnlegen(mandant, abgelehnteMarkierung, abgelehntesDokument, treuhaender, 2025);
+            markierungVersionAnlegen(mandant, abgelehnteMarkierung, 2025, "ABGELEHNT");
             jahresfreigabeAnlegen(mandant, treuhaender, 2025, false);
 
             Sichtregel sicht = Sichtregel.fuer(new Benutzer(treuhaender, Rolle.TREUHAENDER));
@@ -142,7 +146,7 @@ class JdbcExportBelegeTest {
                 var aktiv = thread.submit(() -> kontext.mit(mandant,
                         () -> belege.seite(2025, Optional.empty(), 100, Optional.of(sicht))))
                         .get(30, TimeUnit.SECONDS);
-                assertThat(aktiv).extracting(ExportBelege.Beleg::id).contains(dokument);
+                assertThat(aktiv).extracting(ExportBelege.Beleg::id).contains(dokument).doesNotContain(abgelehntesDokument);
                 var vorjahr = thread.submit(() -> kontext.mit(mandant,
                         () -> belege.seite(2024, Optional.empty(), 100, Optional.of(sicht))))
                         .get(30, TimeUnit.SECONDS);
@@ -188,13 +192,13 @@ class JdbcExportBelegeTest {
                             "delete from " + mandant.schema()
                                     + ".steuer_markierung_version where markierung_id = any (?)")) {
                         loeschen.setArray(1, verbindung.createArrayOf("uuid",
-                                new UUID[]{markierung, weitereMarkierung}));
+                                new UUID[]{markierung, weitereMarkierung, abgelehnteMarkierung}));
                         loeschen.executeUpdate();
                     }
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
                             "delete from " + mandant.schema() + ".steuer_markierung where id = any (?)")) {
                         loeschen.setArray(1, verbindung.createArrayOf("uuid",
-                                new UUID[]{markierung, weitereMarkierung}));
+                                new UUID[]{markierung, weitereMarkierung, abgelehnteMarkierung}));
                         loeschen.executeUpdate();
                     }
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
@@ -215,6 +219,10 @@ class JdbcExportBelegeTest {
     }
 
     private void markierungAufNeuesJahrSetzen(MandantCode mandant, UUID id, int jahr) throws Exception {
+        markierungVersionAnlegen(mandant, id, jahr, "BESTAETIGT");
+    }
+
+    private void markierungVersionAnlegen(MandantCode mandant, UUID id, int jahr, String status) throws Exception {
         try (Connection c = datenbank.getConnection();
              PreparedStatement p = c.prepareStatement("""
                      insert into %s.steuer_markierung_version
@@ -222,12 +230,13 @@ class JdbcExportBelegeTest {
                           status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
                           begruendung, konfigurationsversion, geaendert_von, zeit_utc)
                      select markierung_id, 2, ?, kategorie_code, kategorie_name, kategorie_bereich,
-                            status, status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                            ?, status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
                             begruendung, konfigurationsversion, geaendert_von, now()
                      from %s.steuer_markierung_version where markierung_id = ? and version = 1
                      """.formatted(mandant.schema(), mandant.schema()))) {
             p.setInt(1, jahr);
-            p.setObject(2, id);
+            p.setString(2, status);
+            p.setObject(3, id);
             p.executeUpdate();
         }
     }

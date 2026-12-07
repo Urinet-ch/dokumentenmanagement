@@ -1,7 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Export as ExportEintrag, ExporteService } from '../gemeinsam/api';
+import { MandantFunktionen } from '../gemeinsam/mandant-funktionen';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { Export } from './export';
 import {
@@ -34,15 +37,28 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     apiV1ExporteIdGet: vi.fn(),
     apiV1ExporteIdDateiGet: vi.fn(),
   };
+  const anmeldung = { benutzer: signal<{ rolle: 'inhaber' | 'treuhaender' } | null>(null) };
+  const mandantFunktionen = { steuerjahrExportVerfuegbar: signal(false) };
 
-  async function starten(liste: ExportEintrag[], stabil = true) {
+  async function starten(
+    liste: ExportEintrag[],
+    stabil = true,
+    rolle: 'inhaber' | 'treuhaender' = 'treuhaender',
+    steuerjahrExport = true,
+  ) {
     service.apiV1ExporteGet.mockReset().mockReturnValue(of(liste));
     service.apiV1ExportePost.mockReset();
     service.apiV1ExporteIdGet.mockReset();
     service.apiV1ExporteIdDateiGet.mockReset();
+    anmeldung.benutzer.set({ rolle });
+    mandantFunktionen.steuerjahrExportVerfuegbar.set(steuerjahrExport);
     TestBed.configureTestingModule({
       imports: [Export],
-      providers: [{ provide: ExporteService, useValue: service }],
+      providers: [
+        { provide: ExporteService, useValue: service },
+        { provide: AnmeldungService, useValue: anmeldung },
+        { provide: MandantFunktionen, useValue: mandantFunktionen },
+      ],
     });
     fixture = TestBed.createComponent(Export);
     element = fixture.nativeElement as HTMLElement;
@@ -119,6 +135,20 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
     expect(service.apiV1ExportePost).toHaveBeenCalledWith({ geschaeftsjahr: 2024 });
     expect(element.textContent).toContain(TEXTE.export.angefordert);
     expect(element.textContent).toContain(TEXTE.export.status['OFFEN']);
+  });
+
+  it('zeigt den Steuerjahr-Hinweis nur Treuhändern in Privatmandanten', async () => {
+    await starten([], true, 'inhaber', true);
+    expect(element.textContent).not.toContain(TEXTE.export.steuerjahrHinweis);
+
+    anmeldung.benutzer.set({ rolle: 'treuhaender' });
+    mandantFunktionen.steuerjahrExportVerfuegbar.set(false);
+    fixture.detectChanges();
+    expect(element.textContent).not.toContain(TEXTE.export.steuerjahrHinweis);
+
+    mandantFunktionen.steuerjahrExportVerfuegbar.set(true);
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.export.steuerjahrHinweis);
   });
 
   it('sperrt den Knopf bei einem ungültigen Jahr', async () => {
