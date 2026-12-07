@@ -34,7 +34,6 @@ import {
 import {
   Dokument,
   Dokumentart,
-  DownloadAdresse,
   FortschrittAntwort,
   Quelle,
   SteuerNachlaufResourceService,
@@ -47,7 +46,7 @@ import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
-import { DokumentPort, Variante } from './dokument-port';
+import { DokumentDownloadAdresse, DokumentPort, Variante } from './dokument-port';
 import { MetadatenFormular } from './metadaten-formular';
 import {
   DokumentKlassifikationenService,
@@ -141,7 +140,7 @@ export class DokumentAnsicht {
   protected readonly laden = signal<Laden>('laedt');
   protected readonly dokument = signal<Dokument | null>(null);
   protected readonly vorschau = signal<Vorschau>('laedt');
-  private readonly pdfa = signal<DownloadAdresse | null>(null);
+  private readonly pdfa = signal<DokumentDownloadAdresse | null>(null);
   protected readonly pdfaUrl = computed(() => this.adresseMitSeite(this.pdfa()?.url));
   protected readonly dateiFehler = signal(false);
   /**
@@ -150,11 +149,13 @@ export class DokumentAnsicht {
    */
   private readonly pdfaLaedt = signal(false);
   protected readonly pdfaHinweis = signal(false);
-  private readonly geholt = signal<{ adresse: DownloadAdresse; variante: Variante } | null>(null);
+  private readonly geholt = signal<{ adresse: DokumentDownloadAdresse; variante: Variante } | null>(null);
   protected readonly geholtUrl = computed(() => sichereAdresse(this.geholt()?.adresse.url));
   protected readonly geholterDateiname = computed(() => {
     const geholt = this.geholt();
-    return geholt?.adresse.url.startsWith('blob:') ? this.downloadDateiname(geholt.variante) : null;
+    return geholt?.adresse.url.startsWith('blob:')
+      ? geholt.adresse.dateiname ?? this.downloadDateiname(geholt.variante)
+      : null;
   });
 
   protected readonly arten = signal<readonly Dokumentart[]>([]);
@@ -795,7 +796,7 @@ export class DokumentAnsicht {
           if (url.startsWith('blob:')) {
             const link = document.createElement('a');
             link.href = url;
-            link.download = this.downloadDateiname(variante);
+            link.download = adresse.dateiname ?? this.downloadDateiname(variante);
             link.click();
           } else {
             window.open(url, '_blank', 'noopener,noreferrer');
@@ -826,7 +827,7 @@ export class DokumentAnsicht {
   }
 }
 
-function gueltig(adresse: DownloadAdresse): boolean {
+function gueltig(adresse: DokumentDownloadAdresse): boolean {
   const bis = Date.parse(adresse.gueltigBis);
   return Number.isFinite(bis) && bis - Date.now() > RESERVE_MS;
 }
