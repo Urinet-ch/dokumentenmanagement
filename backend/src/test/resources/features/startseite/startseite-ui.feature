@@ -245,7 +245,7 @@ Funktionalität: Persönliche Startseite im Browser
   Szenario: Die Einführung bleibt über der Schnellansicht und entfällt beim Anpassen
     Angenommen die persönliche Startseiten-API ist bereit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
-    Dann sehe ich die Einführung mit meiner Rolle «inhaber» über den Kacheln
+    Dann sehe ich die Einführung mit meiner Rolle «Inhaber» über den Kacheln
     Wenn ich die Startseite anpasse
     Dann sehe ich die Startseite ohne Einführung
 
