@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -121,14 +122,15 @@ class WerkzeugstarterTest {
     @Test
     void imContainerModusEntferntDieZeitueberschreitungDenContainer() throws Exception {
         String image = WerkzeugImage.sicherstellen();
+        String container = "archiv-ocr-test-" + UUID.randomUUID();
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of(image), "docker",
                 "/usr/bin:/bin");
-        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC(), () -> container);
 
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sleep", "120"), lauf, Instant.now().plusSeconds(5)))
                 .isInstanceOf(OcrFehlgeschlagen.class);
 
-        assertThat(WerkzeugImage.dockerAusgabe("ps", "-a", "-q", "--filter", "name=archiv-ocr-",
+        assertThat(WerkzeugImage.dockerAusgabe("ps", "-a", "-q", "--filter", "name=^/" + container + "$",
                 "--filter", "ancestor=" + image)).isEmpty();
     }
 

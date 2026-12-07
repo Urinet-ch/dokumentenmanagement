@@ -60,6 +60,19 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
     Dann die A25-Stapelliste und das Protokoll bleiben verborgen, solange nicht alle Dokumente sichtbar sind
 
   @req-2.32
+  Szenario: Ein erneuter Abruf derselben Datei wird nach dem Widerruf verweigert
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet
+    Wenn der Inhaber das Jahr 2025 freigibt
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff | jahr | benutzer                  | sichtbar |
+      | datei   | 2025 | synthetischer-treuhaender | ja       |
+    Wenn der Inhaber das Jahr 2025 widerruft
+    Dann sieht der Treuhänder bei den allgemeinen Dokumentzugriffen:
+      | zugriff | jahr | benutzer                  | sichtbar |
+      | datei   | 2025 | synthetischer-treuhaender | nein     |
+
+  @req-2.32
   Szenario: Ein neu gestarteter Quelllauf bleibt für den Treuhänder verborgen
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Angenommen eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet

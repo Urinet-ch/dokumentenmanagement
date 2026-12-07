@@ -97,7 +97,7 @@ public class SteuerJahresfreigabeSchritte {
         }
     }
 
-    @After("@spec-11")
+    @After("@spec-01 or @spec-11")
     public void testfreigabeWiderrufen() {
         if (freigabeAngelegt && treuhaenderId != null) {
             Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
