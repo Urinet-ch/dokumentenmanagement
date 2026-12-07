@@ -11,6 +11,19 @@ RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --cache=lo
 
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5
 ENV KC_RUN_IN_CONTAINER=true
+# Sicherheitsupdates von Ubuntu beim Bau (Spec 13, Req 4.5): Das Temurin-Image wird seltener gebaut, als Ubuntu
+# Korrekturen liefert. Java stammt im Basis-Image nicht aus apt und bleibt auf der Version des Digests; Keycloak kommt
+# aus dem Image oben. Der Deploy baut dieses Image bei jedem Lauf neu. Wiederholung wie im API-Image (langsamer Mirror).
+RUN set -eu; \
+    for versuch in 1 2 3; do \
+        apt-get -o Acquire::Retries=5 update \
+        && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
+        && break; \
+        [ "$versuch" -lt 3 ] || exit 1; \
+        sleep 15; \
+    done \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=1000:0 /opt/keycloak/ /opt/keycloak/
 COPY --chown=1000:0 keycloak/realm-export.json /opt/keycloak/data/import/realm-export.json
 RUN mkdir -p /opt/keycloak/data/archiv-export \
