@@ -226,6 +226,18 @@ public class ExportSchritte {
 
     @Angenommen("«{word}» hat eine bestätigte private Steuermarkierung für das Jahr {int}")
     public void steuerMarkierungAnlegen(String name, int jahr) throws SQLException {
+        steuerMarkierungAnlegen(name, jahr, "BESTAETIGT");
+    }
+
+    @Angenommen("«{word}» hat eine private Steuermarkierung im Status «{word}» für das Jahr {int}")
+    public void steuerMarkierungAnlegen(String name, String status, int jahr) throws SQLException {
+        if (!List.of("VORGESCHLAGEN", "ABGELEHNT").contains(status)) {
+            throw new IllegalArgumentException("Unzulässiger Teststatus: " + status);
+        }
+        steuerMarkierungAnlegen(name, jahr, status);
+    }
+
+    private void steuerMarkierungAnlegen(String name, int jahr, String status) throws SQLException {
         Beleg beleg = belege.get(name);
         UUID id = UUID.randomUUID();
         String s = schema(beleg.mandant());
@@ -236,9 +248,9 @@ public class ExportSchritte {
                         + "(markierung_id, version, steuerjahr, kategorie_code, kategorie_name, "
                         + "kategorie_bereich, status, status_vorher, betrag_uebernommen, waehrung, "
                         + "betrag_quelle, teilbetrag, begruendung, konfigurationsversion, geaendert_von, zeit_utc) "
-                        + "values (?, 1, ?, 'PRIVAT_A', 'Privat A', 'PRIVAT', 'BESTAETIGT', null, "
+                        + "values (?, 1, ?, 'PRIVAT_A', 'Privat A', 'PRIVAT', ?, null, "
                         + "0, 'CHF', 'DOKUMENT', false, null, 'synthetischer-test', ?, now())",
-                id, jahr, Testanmeldung.sub("inhaber-urinet"));
+                id, jahr, status, Testanmeldung.sub("inhaber-urinet"));
         steuerMarkierungen.computeIfAbsent(beleg.mandant(), ignoriert -> new ArrayList<>()).add(id);
     }
 
@@ -439,6 +451,12 @@ public class ExportSchritte {
     public void dokumentNichtInBelegliste(String name) throws Exception {
         assertThat(new String(zip().get("belegliste.csv"), StandardCharsets.UTF_8))
                 .doesNotContain(belege.get(name).id().toString());
+    }
+
+    @Dann("die Belegliste enthält das Dokument «{word}»")
+    public void dokumentInBelegliste(String name) throws Exception {
+        assertThat(new String(zip().get("belegliste.csv"), StandardCharsets.UTF_8))
+                .contains(belege.get(name).id().toString());
     }
 
     @Angenommen("im Mandanten «{word}» liegen die Manifeste vom {word} und vom {word} mit Zeitstempel «{word}»")

@@ -106,6 +106,7 @@ describe('Export: Jahresexport anfordern und herunterladen (Spec 02, Aufgabe 6.5
   it('fordert das gewählte Geschäftsjahr an und lädt die Liste neu', async () => {
     await starten([]);
     expect(element.textContent).toContain(TEXTE.export.keine);
+    expect(element.textContent).toContain(TEXTE.export.steuerjahrHinweis);
     const eingabe = element.querySelector<HTMLInputElement>('[data-test=jahr]')!;
     eingabe.value = '2024';
     eingabe.dispatchEvent(new Event('input'));

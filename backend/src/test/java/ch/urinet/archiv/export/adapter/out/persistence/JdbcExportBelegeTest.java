@@ -118,18 +118,24 @@ class JdbcExportBelegeTest {
 
     @Test
     void privaterTreuhanderSiehtSteuerbelegeNurMitAktiverJahresfreigabe() throws Exception {
-        MandantCode mandant = new MandantCode("urinet");
+        for (String code : List.of("urinet", "vhf-gsk")) {
+            steuerjahrUndFreigaben(new MandantCode(code));
+        }
+    }
+
+    private void steuerjahrUndFreigaben(MandantCode mandant) throws Exception {
         mandantVorhanden(mandant.wert());
         String treuhaender = "synthetischer-treuhaender-" + UUID.randomUUID();
         String vorherigeKonfiguration = konfiguration(mandant);
         List<UUID> dokumente = new ArrayList<>();
         UUID markierung = UUID.randomUUID();
+        UUID weitereMarkierung = UUID.randomUUID();
         try {
             mandantenartPrivat(mandant, vorherigeKonfiguration);
             UUID dokument = dokument(mandant.wert(), "NORMAL", true, dokumente);
-            geschaeftsjahrSetzen(mandant, dokument, 2025);
-            markierungAnlegen(mandant, markierung, dokument, treuhaender);
-            jahresfreigabeAnlegen(mandant, treuhaender, false);
+            geschaeftsjahrSetzen(mandant, dokument, 2024);
+            markierungAnlegen(mandant, markierung, dokument, treuhaender, 2025);
+            jahresfreigabeAnlegen(mandant, treuhaender, 2025, false);
 
             Sichtregel sicht = Sichtregel.fuer(new Benutzer(treuhaender, Rolle.TREUHAENDER));
             try (var thread = Executors.newSingleThreadExecutor()) {
@@ -137,12 +143,41 @@ class JdbcExportBelegeTest {
                         () -> belege.seite(2025, Optional.empty(), 100, Optional.of(sicht))))
                         .get(30, TimeUnit.SECONDS);
                 assertThat(aktiv).extracting(ExportBelege.Beleg::id).contains(dokument);
+                var vorjahr = thread.submit(() -> kontext.mit(mandant,
+                        () -> belege.seite(2024, Optional.empty(), 100, Optional.of(sicht))))
+                        .get(30, TimeUnit.SECONDS);
+                assertThat(vorjahr).extracting(ExportBelege.Beleg::id).doesNotContain(dokument);
+                var inhaber = thread.submit(() -> kontext.mit(mandant,
+                        () -> belege.seite(2024, Optional.empty(), 100)))
+                        .get(30, TimeUnit.SECONDS);
+                assertThat(inhaber).extracting(ExportBelege.Beleg::id).contains(dokument);
 
-                jahresfreigabeAnlegen(mandant, treuhaender, true);
+                markierungAnlegen(mandant, weitereMarkierung, dokument, treuhaender, 2024);
+                var teilweiseFreigegeben = thread.submit(() -> kontext.mit(mandant,
+                        () -> belege.seite(2025, Optional.empty(), 100, Optional.of(sicht))))
+                        .get(30, TimeUnit.SECONDS);
+                assertThat(teilweiseFreigegeben).extracting(ExportBelege.Beleg::id).doesNotContain(dokument);
+                jahresfreigabeAnlegen(mandant, treuhaender, 2024, false);
+                var beideFreigegeben = thread.submit(() -> kontext.mit(mandant,
+                        () -> belege.seite(2025, Optional.empty(), 100, Optional.of(sicht))))
+                        .get(30, TimeUnit.SECONDS);
+                assertThat(beideFreigegeben).extracting(ExportBelege.Beleg::id).contains(dokument);
+
+                jahresfreigabeAnlegen(mandant, treuhaender, 2025, true);
                 var widerrufen = thread.submit(() -> kontext.mit(mandant,
                         () -> belege.seite(2025, Optional.empty(), 100, Optional.of(sicht))))
                         .get(30, TimeUnit.SECONDS);
                 assertThat(widerrufen).extracting(ExportBelege.Beleg::id).doesNotContain(dokument);
+                jahresfreigabeAnlegen(mandant, treuhaender, 2025, false);
+                markierungAufNeuesJahrSetzen(mandant, markierung, 2024);
+                var altesSteuerjahr = thread.submit(() -> kontext.mit(mandant,
+                        () -> belege.seite(2025, Optional.empty(), 100, Optional.of(sicht))))
+                        .get(30, TimeUnit.SECONDS);
+                assertThat(altesSteuerjahr).extracting(ExportBelege.Beleg::id).doesNotContain(dokument);
+                var neuesSteuerjahr = thread.submit(() -> kontext.mit(mandant,
+                        () -> belege.seite(2024, Optional.empty(), 100, Optional.of(sicht))))
+                        .get(30, TimeUnit.SECONDS);
+                assertThat(neuesSteuerjahr).extracting(ExportBelege.Beleg::id).contains(dokument);
             }
         } finally {
             try (Connection verbindung = datenbank.getConnection()) {
@@ -151,18 +186,20 @@ class JdbcExportBelegeTest {
                     befehl.execute("set local session_replication_role = replica");
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
                             "delete from " + mandant.schema()
-                                    + ".steuer_markierung_version where markierung_id = ?")) {
-                        loeschen.setObject(1, markierung);
+                                    + ".steuer_markierung_version where markierung_id = any (?)")) {
+                        loeschen.setArray(1, verbindung.createArrayOf("uuid",
+                                new UUID[]{markierung, weitereMarkierung}));
                         loeschen.executeUpdate();
                     }
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + mandant.schema() + ".steuer_markierung where id = ?")) {
-                        loeschen.setObject(1, markierung);
+                            "delete from " + mandant.schema() + ".steuer_markierung where id = any (?)")) {
+                        loeschen.setArray(1, verbindung.createArrayOf("uuid",
+                                new UUID[]{markierung, weitereMarkierung}));
                         loeschen.executeUpdate();
                     }
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
                             "delete from " + mandant.schema()
-                                    + ".steuer_jahresfreigabe where jahr = 2025 and treuhaender_id = ?")) {
+                                    + ".steuer_jahresfreigabe where treuhaender_id = ?")) {
                         loeschen.setString(1, treuhaender);
                         loeschen.executeUpdate();
                     }
@@ -174,6 +211,24 @@ class JdbcExportBelegeTest {
             }
             Testdokumente.loeschen(datenbank, mandant.wert(), dokumente);
             konfigurationWiederherstellen(mandant, vorherigeKonfiguration);
+        }
+    }
+
+    private void markierungAufNeuesJahrSetzen(MandantCode mandant, UUID id, int jahr) throws Exception {
+        try (Connection c = datenbank.getConnection();
+             PreparedStatement p = c.prepareStatement("""
+                     insert into %s.steuer_markierung_version
+                         (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                          status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                          begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                     select markierung_id, 2, ?, kategorie_code, kategorie_name, kategorie_bereich,
+                            status, status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                            begruendung, konfigurationsversion, geaendert_von, now()
+                     from %s.steuer_markierung_version where markierung_id = ? and version = 1
+                     """.formatted(mandant.schema(), mandant.schema()))) {
+            p.setInt(1, jahr);
+            p.setObject(2, id);
+            p.executeUpdate();
         }
     }
 
@@ -237,7 +292,7 @@ class JdbcExportBelegeTest {
         }
     }
 
-    private void markierungAnlegen(MandantCode mandant, UUID id, UUID dokument, String treuhaender)
+    private void markierungAnlegen(MandantCode mandant, UUID id, UUID dokument, String treuhaender, int jahr)
             throws Exception {
         Instant jetzt = Instant.now();
         try (Connection c = datenbank.getConnection();
@@ -247,7 +302,7 @@ class JdbcExportBelegeTest {
                      + ".steuer_markierung_version (markierung_id, version, steuerjahr, kategorie_code, "
                      + "kategorie_name, kategorie_bereich, status, status_vorher, betrag_uebernommen, waehrung, "
                      + "betrag_quelle, teilbetrag, begruendung, konfigurationsversion, geaendert_von, zeit_utc) "
-                     + "values (?, 1, 2025, 'SYNTHETISCH', 'Synthetisch', 'PRIVAT', 'BESTAETIGT', null, "
+                     + "values (?, 1, ?, 'SYNTHETISCH', 'Synthetisch', 'PRIVAT', 'BESTAETIGT', null, "
                      + "0, 'CHF', 'DOKUMENT', false, null, 'test', ?, ?)")) {
             markierungEinfuegen.setObject(1, id);
             markierungEinfuegen.setObject(2, dokument);
@@ -255,24 +310,26 @@ class JdbcExportBelegeTest {
             markierungEinfuegen.setTimestamp(4, Timestamp.from(jetzt));
             markierungEinfuegen.executeUpdate();
             versionEinfuegen.setObject(1, id);
-            versionEinfuegen.setString(2, treuhaender);
-            versionEinfuegen.setTimestamp(3, Timestamp.from(jetzt));
+            versionEinfuegen.setInt(2, jahr);
+            versionEinfuegen.setString(3, treuhaender);
+            versionEinfuegen.setTimestamp(4, Timestamp.from(jetzt));
             versionEinfuegen.executeUpdate();
         }
     }
 
-    private void jahresfreigabeAnlegen(MandantCode mandant, String treuhaender, boolean widerrufen)
+    private void jahresfreigabeAnlegen(MandantCode mandant, String treuhaender, int jahr, boolean widerrufen)
             throws Exception {
         try (Connection c = datenbank.getConnection();
              PreparedStatement p = c.prepareStatement("insert into " + mandant.schema()
                      + ".steuer_jahresfreigabe (mandant, jahr, treuhaender_id, freigegeben_von, freigegeben_am, "
-                     + "widerrufen_von, widerrufen_am) values (?, 2025, ?, 'synthetischer-inhaber', ?, ?, ?)")) {
+                     + "widerrufen_von, widerrufen_am) values (?, ?, ?, 'synthetischer-inhaber', ?, ?, ?)")) {
             Timestamp freigegeben = Timestamp.from(Instant.now());
             p.setString(1, mandant.wert());
-            p.setString(2, treuhaender);
-            p.setTimestamp(3, freigegeben);
-            p.setString(4, widerrufen ? "synthetischer-inhaber" : null);
-            p.setTimestamp(5, widerrufen ? Timestamp.from(Instant.now()) : null);
+            p.setInt(2, jahr);
+            p.setString(3, treuhaender);
+            p.setTimestamp(4, freigegeben);
+            p.setString(5, widerrufen ? "synthetischer-inhaber" : null);
+            p.setTimestamp(6, widerrufen ? Timestamp.from(Instant.now()) : null);
             p.executeUpdate();
         }
     }
