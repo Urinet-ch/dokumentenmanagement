@@ -1,7 +1,7 @@
 Die Steuerübersicht zeigt bestätigte Steuerwerte archivierter Dokumente für das gewählte Steuerjahr.
-Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. Obwohl die Seite A32
-und die nötigen Dokumentrechte (A2–A4) voraussetzt, ist sie bis zur Jahresfreigabe und vollständigen
-Sichtprüfung nur für Inhaber verfügbar.
+Sie ist nur verfügbar, wenn die Steuerfunktion für Ihren Mandanten aktiv ist. In der PWA steht die
+Übersicht derzeit nur Inhabern mit A32 und den nötigen Dokumentrechten (A2–A4) zur Verfügung.
+Treuhänder können sie auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen.
 
 Wählen Sie ein Steuerjahr und «Anzeigen». Die Übersicht gruppiert die Werte nach Kategorie und
 Währung; die Jahres- und Kategoriesummen werden vom Archiv berechnet. Über «Dokument öffnen»
@@ -18,9 +18,10 @@ Inhabern angezeigt, denen die Rechte zum Bestätigen und Ändern sowie die nöti
 zugewiesen sind. Laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 CSV und XLSX können mit A33 und A32 über die Schnittstelle direkt heruntergeladen werden; eine
-Bedienfläche in der App folgt. Der Export enthält dieselben bestätigten und sichtbaren Werte wie die
-Übersicht und wird nicht als Datei im Archiv abgelegt. Auch der Export ist derzeit nur für Inhaber
-verfügbar und auf 5'000 Zeilen begrenzt. Ist der Export zu gross, schränken Sie ihn auf eine
+Bedienfläche in der App gibt es noch nicht. Der Export enthält dieselben bestätigten und sichtbaren
+Werte wie die Übersicht und wird nicht als Datei im Archiv abgelegt. Treuhänder im Privatmandanten
+benötigen eine aktive Jahresfreigabe und erhalten nur sichtbare Werte. Der Export ist auf 5'000
+Zeilen begrenzt. Ist der Export zu gross, schränken Sie ihn auf eine
 Kategorie mit höchstens 5'000 Zeilen ein.
 
 ## PDF-Steuermappe
@@ -57,7 +58,10 @@ oder «Markierung ablehnen»; beim Ablehnen bestätigen Sie die Rückfrage. Nur 
 archivierter Dokumente zählen in der Übersicht. Eine freie Bedienfläche zum manuellen Anlegen oder
 Ändern einzelner Markierungen ist noch nicht vorhanden.
 
-Die Steuerfreigabe für Treuhänder und eine Bedienfläche für CSV-/XLSX-Exporte folgen.
+Jahresfreigaben erteilen oder widerrufen darf nur der Inhaber (A37); eine Bedienfläche dafür gibt
+es derzeit nicht. Die PWA bietet Treuhändern auch keine PDF-Steuermappe. CSV-/XLSX-Exporte haben
+keine Bedienfläche in der App und werden direkt über die Schnittstelle heruntergeladen. Weitere
+Informationen zum Treuhänder-Jahresexport stehen in der Anleitung «Jahresexport».
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Wenn sie nicht geladen werden
 kann, versuchen Sie es erneut oder wenden Sie sich an die für Ihren Mandanten zuständige Person.

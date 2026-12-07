@@ -63,7 +63,7 @@ const SOLL: readonly Soll[] = [
   { anker: 'vollstaendigkeit', titel: 'Vollständigkeit', eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
   { anker: 'steuer', titel: 'Steuerübersicht', eine: ['A32'], pfade: ['/steuer'] },
   { anker: 'jahresexport', titel: 'Jahresexport', eine: ['EXPORT'], pfade: ['/export'] },
-  { anker: 'jahresexport-steuer', titel: 'Steuerzugriff für Treuhänder (folgt)', eltern: 'jahresexport', eine: ['EXPORT'] },
+  { anker: 'jahresexport-steuer', titel: 'Steuerzugriff für Treuhänder', eltern: 'jahresexport', eine: ['EXPORT'] },
   { anker: 'verwaltung', titel: 'Verwaltung', eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },
   { anker: 'verwaltung-dokumentarten', titel: 'Dokumentarten', eltern: 'verwaltung', eine: ['A11'], pfade: ['/verwaltung/dokumentarten'] },
   { anker: 'verwaltung-steuerkategorien', titel: 'Steuerkategorien', eltern: 'verwaltung', eine: ['A11'], pfade: ['/verwaltung/einstellungen'] },
@@ -152,7 +152,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     }
   });
 
-  it('kennzeichnet noch nicht verfügbare Steuerfunktionen und hält die Kernaussagen fest', () => {
+  it('beschreibt Steuerzugriffe und kennzeichnet fehlende Bedienflächen', () => {
     const inhaber = hilfeEintrag('verwaltung-steuer')!;
     const treuhaender = hilfeEintrag('jahresexport-steuer')!;
     const chat = hilfeEintrag('chat-steuer')!;
@@ -161,9 +161,18 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(sichtbar(inhaber, 'treuhaender')).toBe(false);
     expect(sichtbar(treuhaender, 'treuhaender')).toBe(true);
     expect(lesen('public/anleitung/verwaltung-steuer.md')).toContain('keine Steuerberatung');
-    expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('Jahresfreigabe');
+    const jahresexportSteuer = lesen('public/anleitung/jahresexport-steuer.md');
+    expect(jahresexportSteuer).toContain('Jahresfreigabe');
+    expect(jahresexportSteuer).toContain('A37 steht nur dem Inhaber zu');
+    expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
+    expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
+    expect(jahresexportSteuer).toContain('ausschliesslich Dokumente, die der Treuhänder sehen darf');
+    expect(jahresexportSteuer).toContain('keine Steuerübersicht und keine PDF-Steuermappe');
+    expect(lesen('public/anleitung/jahresexport.md')).toContain('nur eigene Jahresexporte');
+    expect(lesen('public/anleitung/jahresexport.md')).toContain('nur Dokumente, die der Treuhänder auch sonst sehen darf');
     expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('keine Steuerberatung');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('nicht im Gesprächsverlauf gespeichert');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('nur Fragen zu Jahren mit aktiver Jahresfreigabe');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('keine Steuerberatung');
     expect(sichtbar(chat, 'inhaber')).toBe(true);
     expect(sichtbar(chat, 'treuhaender')).toBe(true);
@@ -184,12 +193,13 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(text).toContain('A30, A6, A32 und die nötigen Leserechte A2–A4');
     expect(text).toContain('mit A33 und A32 über die Schnittstelle');
     expect(text).toContain('wird nicht im Archiv abgelegt');
-    expect(text).toContain('Eine Export-Bedienfläche in der App folgt');
+    expect(text).toContain('Eine Export-Bedienfläche in der App gibt es noch nicht');
     expect(text).toContain('«KI-Steuervorschläge erstellen»');
     expect(text).toContain('ohne Auswahl wird keine bestätigt');
     expect(text).toContain('Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden');
     expect(text).toContain('PDF-Steuermappe anfordern');
-    expect(text).toContain('Steuerzugriff für Treuhänder folgen');
+    expect(text).toContain('Jahresfreigaben für Treuhänder erteilen oder widerrufen darf nur der Inhaber (A37)');
+    expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
     const uebersicht = lesen('public/anleitung/steuer.md');
     expect(uebersicht).toContain('A32');
     expect(uebersicht).toContain('A30 und A6');
@@ -206,7 +216,7 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     expect(uebersicht).toContain('«Markierung ablehnen»');
     expect(uebersicht).toContain('Monatsbudget');
     expect(uebersicht).not.toContain('PDF-Mappe folgt');
-    expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('Bis diese Funktionen verfügbar sind, können nur Inhaber');
+    expect(lesen('public/anleitung/jahresexport-steuer.md')).not.toContain('folgen.');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wird das Steuerwerkzeug eingesetzt');
     expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
   });

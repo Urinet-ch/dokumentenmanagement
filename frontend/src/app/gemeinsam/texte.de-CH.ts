@@ -116,7 +116,7 @@ export const TEXTE = {
       '/steuer': 'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen',
       '/wissen': 'Kuratiertes Wissen aus Wissensquellen',
       '/importe': 'Kontakte aus 21.CRM per CSV übernehmen',
-      '/export': 'Alle Belege eines Geschäftsjahres als ZIP',
+      '/export': 'Jahresexport mit den für Sie sichtbaren archivierten Belegen',
       '/verwaltung/dokumentarten': 'Arten, Zusatzfelder und Aufbewahrung',
       '/verwaltung/protokoll': 'Wer hat wann was im Archiv getan',
       '/verwaltung/api-tokens': 'Zugänge für Generatoren und Importe',
@@ -154,7 +154,9 @@ export const TEXTE = {
     findenMitSteuer:
       'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle. Bei aktiver Steuerfunktion können Sie dort auch nach bestätigten Steuerunterlagen fragen. Wird das Steuerwerkzeug verwendet, wird der Durchgang nicht gespeichert.',
     steuerMitMappe:
-      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappe anfordern und herunterladen',
+      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappe anfordern und herunterladen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
+    jahresexportTreuh:
+      'Im Privatmandanten können Sie eigene Jahresexporte nur für Jahre mit aktiver Freigabe nutzen. Das ZIP enthält nur Dokumente, die Sie sehen dürfen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
     wissen: 'Unter «Wissen» finden Sie geprüftes Wissen aus Ihren Unterlagen.',
     hilfe:
       'Über «Hilfe» oben rechts öffnen Sie jederzeit die Anleitung zur Seite, auf der Sie gerade sind. Dort können Sie auch diese Einführung erneut ansehen.',
@@ -2640,7 +2642,7 @@ export const TEXTE = {
       // Bestand und Verwaltung (Aufgabe 22.7)
       importe: 'Importe',
       jahresexport: 'Jahresexport',
-      'jahresexport-steuer': 'Steuerzugriff für Treuhänder (folgt)',
+      'jahresexport-steuer': 'Steuerzugriff für Treuhänder',
       verwaltung: 'Verwaltung',
       'verwaltung-dokumentarten': 'Dokumentarten',
       'verwaltung-steuerkategorien': 'Steuerkategorien',

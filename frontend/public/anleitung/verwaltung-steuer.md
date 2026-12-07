@@ -26,12 +26,14 @@ Die Steuerübersicht ist derzeit nur für Inhaber verfügbar. Für die gemeinsam
 
 ## CSV- und XLSX-Export
 
-CSV und XLSX können mit A33 und A32 über die Schnittstelle direkt heruntergeladen werden. Eine Export-Bedienfläche in der App folgt. Der Export enthält bestätigte, sichtbare Werte und wird nicht im Archiv abgelegt. Er ist derzeit nur für Inhaber verfügbar und auf 5'000 Zeilen begrenzt.
+CSV und XLSX können mit A33 und A32 über die Schnittstelle direkt heruntergeladen werden. Eine Export-Bedienfläche in der App gibt es noch nicht. Der Export enthält bestätigte, sichtbare Werte und wird nicht im Archiv abgelegt. Treuhänder im Privatmandanten benötigen eine aktive Jahresfreigabe und erhalten nur sichtbare Werte. Der Export ist auf 5'000 Zeilen begrenzt.
 
 ## PDF-Mappe und Jahresfreigabe
 
 Inhaber mit A32 und A34 können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
 
-Die Jahresfreigabe und der Steuerzugriff für Treuhänder folgen. Bis dahin stehen die Steuerübersicht und die PDF-Mappe nur Inhabern zur Verfügung.
+Die Steuerübersicht und die PDF-Mappe stehen in der PWA derzeit nur Inhabern zur Verfügung. Treuhänder können diese Ansichten auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
+
+Jahresfreigaben für Treuhänder erteilen oder widerrufen darf nur der Inhaber (A37). Eine Bedienfläche für diese Aktion gibt es derzeit nicht. Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Lassen Sie steuerliche Entscheidungen fachlich prüfen.

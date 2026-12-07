@@ -47,7 +47,9 @@ export function einfuehrungSchritte(
       ? [{
           text: punkt.text,
           beschreibung: pfad === '/steuer' && mappeVerfuegbar && darf('A34')
-            ? texte.steuerMitMappe : TEXTE.start.beschreibung[pfad],
+            ? texte.steuerMitMappe
+            : pfad === '/export' && darf('EXPORT') && !darf('A11')
+              ? texte.jahresexportTreuh : TEXTE.start.beschreibung[pfad],
         }] : [];
   });
   if (bereiche.length) {

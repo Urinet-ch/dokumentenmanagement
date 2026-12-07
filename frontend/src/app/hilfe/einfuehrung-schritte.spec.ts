@@ -93,4 +93,15 @@ describe('Einführung nach Rechten', () => {
       .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
     expect(andereRolle).not.toContain('PDF-Steuermappe');
   });
+
+  it('beschreibt für Treuhänder den Jahresexport mit Jahresfreigabe und Sichtfilter', () => {
+    const jahresexport = einfuehrungSchritte((aktion) => darf('treuhaender', aktion), 'Archiv', 'Treuhänder')
+      .flatMap((schritt) => schritt.bereiche ?? [])
+      .find((bereich) => bereich.text === 'Jahresexport')?.beschreibung;
+
+    expect(jahresexport).toContain('eigene Jahresexporte nur für Jahre mit aktiver Freigabe');
+    expect(jahresexport).toContain('nur Dokumente, die Sie sehen dürfen');
+    expect(jahresexport).toContain('nur der Inhaber');
+    expect(jahresexport).toContain('eine Bedienfläche dafür gibt es derzeit nicht');
+  });
 });
