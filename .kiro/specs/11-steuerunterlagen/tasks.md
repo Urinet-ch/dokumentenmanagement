@@ -151,7 +151,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Abhängig von: 33.2, 33.3_
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
-- [ ] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
+- [x] 34.4 Lesendes Steuerwerkzeug im Chat [Backend] [QA]
   - Festes Werkzeug mit gebundenen SQL-Abfragen, Quellenlinks, Berechtigungsprüfung,
     Injection-Schutz und explizitem Leer-Ergebnis; Steuerfragen, Antworten, Quellen und
     Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport speichern oder als
@@ -159,7 +159,9 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - Erkennung ohne persistierte Nachricht: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` wird `verlauf_vollstaendig = false` dauerhaft am Gespräch gesetzt; damit bleiben auch frühere Antworten für Analysevorschläge gesperrt (Spec 04, design.md, «Umsetzung 38.1»).
   - Der Backend-Anteil für den `inhaber` ist umgesetzt. Nach Integration von 33.3 (#916) erhält der
     `treuhaender` das Werkzeug nur mit aktiver Jahresfreigabe; beim Aufruf wird das konkrete Jahr geprüft.
-    Die Aufgabe bleibt bis zu den übrigen Nachweisen offen.
+    Nachweise: gebundene SQL-Parameter (JUnit), Mandantentrennung, Rollen, Jahresfreigabe, Injection,
+    Leer-Ergebnis und Quellenlinks (Cucumber); Treuhändergespräch, Bewertungsexport und Verlaufssperre
+    (Cucumber); `verlauf_vollstaendig = false` vor Ausgabe des ersten Ereignisses (JUnit und Cucumber).
   - _Anforderungen: 7.1–7.5_
   - _Abhängig von: 33.3, 33.7, 34.1_
 

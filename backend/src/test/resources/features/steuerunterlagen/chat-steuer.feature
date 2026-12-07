@@ -7,7 +7,7 @@ Funktionalität: Steuerwerkzeug im Chat
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
-  @steuer-chat-fixture @req-2.4 @req-7.1 @req-7.2 @req-7.4
+  @steuer-chat-fixture @req-2.4 @req-7.1 @req-7.2 @req-7.3 @req-7.4
   Szenario: Sichtfilter, gebundene Parameter und Summen trennen die Mandanten
     Angenommen zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie
     Wenn die Inhaber das Steuerwerkzeug für ihre Kategorie aufrufen
@@ -23,6 +23,7 @@ Funktionalität: Steuerwerkzeug im Chat
 
   @req-7.5 @req-7.3
   Szenario: Ein Steuerdurchgang bleibt aus Verlauf, Analyse und Bewertungsexport ausgeschlossen
+    Angenommen die Zahl der Wissensentwürfe im Mandanten wird festgehalten
     Wenn «inhaber-urinet» die Frage «Normale Frage» stellt
     Angenommen die letzte normale Chatantwort wird für den Analysevorschlag vorgemerkt
     Und der Inhaber bewertet die normale Antwort
@@ -35,9 +36,11 @@ Funktionalität: Steuerwerkzeug im Chat
     Wenn «inhaber-urinet» im eigenen Gespräch die Frage «SYNTH-STEUERFRAGE-34» stellt
     Dann endet der Stream mit «fertig»
     Und nennt «quellen» genau das Dokument «D1» und den Datenstand von «steuer_uebersicht» mit 1 Belegen
+    Und beginnt jeder Link in «quellen» mit «/dokument/»
     Und ist der Steuerdurchgang weder gespeichert noch bewertbar
     Wenn der Inhaber die vorherige Antwort als Analyse vorschlägt
     Dann wird der frühere Analysevorschlag mit 422 ANALYSE_NICHT_MOEGLICH abgelehnt
+    Und enthält der Analysefehler keine Steuerdaten und entsteht kein Wissensentwurf
     Wenn «inhaber-urinet» den Verlauf des Gesprächs von «inhaber-urinet» abruft
     Dann zeigt der Verlauf mit dem Titel «Normale Frage» diese Nachrichten:
       | rolle     | inhalt                                                                                       | status | quellen |
@@ -65,3 +68,25 @@ Funktionalität: Steuerwerkzeug im Chat
     Und bleibt das neue Steuergespräch ohne Titelinhalt und Nachrichten
     Wenn «inhaber-urinet» den Verlauf des Gesprächs von «inhaber-urinet» abruft
     Dann enthält der Verlauf weder Steuerfrage noch Steuerantwort
+
+  @req-7.4 @req-7.5 @jahresfreigabe-testidentitaeten
+  Szenario: Ein Treuhändergespräch bleibt aus Verlauf und Bewertungsexport ausgeschlossen
+    Angenommen eine synthetische Jahresfreigabe für das Jahr 2026
+    Wenn «inhaber-urinet» das Jahr 2026 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 204
+    Angenommen der Testagent liefert diese Folge:
+      | art      | name              | dokumente | belege | parameter       | wert                   |
+      | werkzeug | steuer_uebersicht |           |        |                 |                        |
+      | ergebnis | steuer_uebersicht | D1        | 1      | steuerjahr=2026 |                        |
+      | text     |                   |           |        |                 | SYNTH-TREUHAENDER-ANTWORT-34 |
+      | ende     |                   |           |        |                 | 5/2                    |
+    Wenn «treuhaender-urinet» die Frage «SYNTH-TREUHAENDER-FRAGE-34» stellt
+    Dann endet der Stream mit «fertig»
+    Und bleibt das neue Steuergespräch ohne Titelinhalt und Nachrichten
+    Wenn «treuhaender-urinet» den Verlauf des Gesprächs von «treuhaender-urinet» abruft
+    Dann enthält der Verlauf weder Steuerfrage noch Steuerantwort
+    Wenn «inhaber-urinet» exportiert die Chat-Auswertung für die letzten 30 Tage
+    Dann ist der Chat-Auswertungs-Export mit Status 200 beantwortet
+    Und enthält der Chat-Auswertungs-Export den Text «SYNTH-TREUHAENDER-FRAGE-34» nicht
+    Und enthält der Chat-Auswertungs-Export den Text «SYNTH-TREUHAENDER-ANTWORT-34» nicht
+    Und enthält der Chat-Auswertungs-Export den Text «Titel D1» nicht
