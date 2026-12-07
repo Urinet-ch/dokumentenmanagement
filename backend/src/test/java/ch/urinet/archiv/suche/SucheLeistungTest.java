@@ -60,6 +60,7 @@ class SucheLeistungTest {
 
     private static final int DOKUMENTE = 10_000;
     private static final int SUCHEN = 200;
+    // Zehn Aufrufe je Abfrageform für JIT und Verbindungen, ohne die gemessenen Anfragen vorwegzunehmen.
     private static final int AUFWAERMEN = 50;
     private static final String MANDANT = "urinet";
     private static final String[] ARTEN = {"AUSGANGSRECHNUNG", "LIEFERANTENBELEG", "OFFERTE", "QUITTUNG", "VERTRAG",
@@ -73,6 +74,8 @@ class SucheLeistungTest {
     private static final String[] DATEIWOERTER = {"Scan", "Kassenzettel", "Fotobeleg", "Ablage", "Einzahlung"};
     private static final String[] PARTNER = {"Probe Sport AG", "Muster Bau GmbH", "Beispiel Technik", "Test Verein",
             "Feld Garage", "Stern Druck AG", "Wald Holz GmbH", "Linden Treuhand"};
+    private static final String[] AUFWAERM_WOERTER = {"Sport", "Bau", "Technik", "Garage", "Druck", "Holz",
+            "Treuhand"};
     private static final String[] VERTRAULICHKEIT = {"NORMAL", "NORMAL", "NORMAL", "INTERN", "PERSONAL"};
 
     @Inject
@@ -179,13 +182,15 @@ class SucheLeistungTest {
         List<Benutzer> benutzer = List.of(new Benutzer("fabian", Rolle.INHABER), new Benutzer("joel", Rolle.MITARBEITER),
                 new Benutzer("treuhand", Rolle.TREUHAENDER));
         List<Suchanfrage> anfragen = anfragen();
+        List<Suchanfrage> aufwaermAnfragen = aufwaermAnfragen();
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
         ExecutorService worker = Executors.newSingleThreadExecutor();
         long[] dauer = new long[SUCHEN];
         long treffer = 0;
         try {
             // Aufwärmen (JIT, Verbindungen, Cache), nicht gemessen
             for (int i = 0; i < AUFWAERMEN; i++) {
-                suchen(worker, benutzer.get(i % benutzer.size()), anfragen.get(i));
+                suchen(worker, benutzer.get(i % benutzer.size()), aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
                 long start = System.nanoTime();
@@ -210,13 +215,15 @@ class SucheLeistungTest {
         List<Benutzer> benutzer = List.of(new Benutzer("fabian", Rolle.INHABER), new Benutzer("joel", Rolle.MITARBEITER),
                 new Benutzer("treuhand", Rolle.TREUHAENDER));
         List<Suchanfrage> anfragen = anfragen();
+        List<Suchanfrage> aufwaermAnfragen = aufwaermAnfragen();
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
         ExecutorService worker = Executors.newSingleThreadExecutor();
         long[] dauer = new long[SUCHEN];
         long treffer = 0;
         String plan;
         try {
             for (int i = 0; i < AUFWAERMEN; i++) {
-                ohneDateiname(worker, benutzer.get(i % benutzer.size()), anfragen.get(i));
+                ohneDateiname(worker, benutzer.get(i % benutzer.size()), aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
                 long start = System.nanoTime();
@@ -244,12 +251,14 @@ class SucheLeistungTest {
         privatKonfigurationVersion = privatKonfigurationAnlegen();
         Benutzer treuhaender = new Benutzer("treuhand", Rolle.TREUHAENDER);
         List<Suchanfrage> anfragen = anfragen();
+        List<Suchanfrage> aufwaermAnfragen = aufwaermAnfragen();
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
         ExecutorService worker = Executors.newSingleThreadExecutor();
         long[] dauer = new long[SUCHEN];
         long treffer = 0;
         try {
             for (int i = 0; i < AUFWAERMEN; i++) {
-                suchen(worker, treuhaender, anfragen.get(i));
+                suchen(worker, treuhaender, aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
                 long start = System.nanoTime();
@@ -348,6 +357,24 @@ class SucheLeistungTest {
                 case 3 -> anfrage("\"" + begriff + " " + wort() + "\" -" + wort(), null, null, null, null);
                 default -> anfrage(null, ARTEN[i % ARTEN.length], LocalDate.of(2023, 1, 1), null,
                         String.format("%d-%03d", 2023 + i % 3, i * 3 % 1000));
+            });
+        }
+        return anfragen;
+    }
+
+    private List<Suchanfrage> aufwaermAnfragen() {
+        List<Suchanfrage> anfragen = new ArrayList<>();
+        for (int i = 0; i < AUFWAERMEN; i++) {
+            String begriff = AUFWAERM_WOERTER[i % AUFWAERM_WOERTER.length];
+            String zweitesWort = AUFWAERM_WOERTER[(i + 1) % AUFWAERM_WOERTER.length];
+            String ausgeschlossen = AUFWAERM_WOERTER[(i + 2) % AUFWAERM_WOERTER.length];
+            anfragen.add(switch (i % 5) {
+                case 0 -> anfrage(begriff, null, null, null, null);
+                case 1 -> anfrage(begriff + " " + zweitesWort, null, null, null, null);
+                case 2 -> anfrage(begriff, ARTEN[i % ARTEN.length], LocalDate.of(2024, 1, 1), Richtung.EINNAHME, null);
+                case 3 -> anfrage("\"" + begriff + " " + zweitesWort + "\" -" + ausgeschlossen, null, null, null, null);
+                default -> anfrage(null, ARTEN[i % ARTEN.length], LocalDate.of(2023, 1, 1), null,
+                        String.format("%d-%03d", 2023 + i % 3, i * 3 + 1));
             });
         }
         return anfragen;
