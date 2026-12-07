@@ -120,8 +120,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients. Nachweis: Dokument.
 5. Das Review SOLL B5 Datei-Eingang und Verarbeitung prüfen (Priorität 1): Grössen- und Typgrenzen, Aufruf der
    Werkzeuge per `ProcessBuilder`, präparierte PDFs, Bilder und Office-Dateien, XML-Verarbeitung, Archive
-   (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser. Nachweis:
-   Dokument.
+   (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B5 Datei-Eingang und Verarbeitung).
 6. Das Review SOLL B6 Eingangskanäle prüfen (Priorität 1): Dienst `sftp`, E-Mail-Eingang, Gmail-Import, Mac-Eingang,
    Drive-Import und QR-Trennblätter, je mit der Frage, wer einem Mandanten Dokumente unterschieben kann und ob die
    Herkunft protokolliert wird. Nachweis: Dokument.
