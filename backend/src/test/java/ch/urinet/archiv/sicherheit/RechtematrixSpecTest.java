@@ -4,6 +4,8 @@ import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Ergebnis;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.startseite.domain.StandardFavoriten;
+import ch.urinet.archiv.startseite.domain.StartseitenElement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -27,6 +29,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
+
+    @Test
+    void startseitenStandardFavoritenEntsprechenDemDesign() throws IOException {
+        String design = Files.readString(Path.of("../.kiro/specs/12-startseite-personalisierung/design.md"));
+        String tabelle = design.split("### Standard-Favoriten", 2)[1].split("## Darstellung", 2)[0];
+        for (Rolle rolle : Rolle.values()) {
+            String favoriten = StandardFavoriten.fuer(rolle.name()).stream()
+                    .map(StartseitenElement::id).map(id -> "`" + id + "`")
+                    .collect(java.util.stream.Collectors.joining(", "));
+            assertThat(tabelle).contains("| `" + rolle.code() + "` | " + favoriten + " |");
+        }
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path REQUIREMENTS = Path.of("../.kiro/specs/01-archiv-kern/requirements.md");

@@ -20,7 +20,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
     durch den Entscheid ersetzen und abweichende Kriterien nachführen, ohne sie stillschweigend umzudeuten.
   - Weicht OE-1 auf B (nur Browser) ab: 39.3 bis 39.5 entfallen, 40.1 speichert wie `FarbschemaService`, und
     «Lokale Einstellungen entfernen» (Spec 06, 11.9) nimmt die Anpassung mit.
-  - _Anforderungen: 1.3, 2.2, 2.4, 3.2, 6.1, 7.2_
+  - Betrifft die Kriterien 1.3, 2.2, 2.4, 3.2, 6.1 und 7.2; deren Nachweis liefern die Umsetzungsaufgaben.
 
 - [ ] 39.2 Element-Katalog, Sichtregel und Standard-Favoriten [Backend]
   - Fachbereich `startseite` anlegen (`domain`, `application`, `adapter`), Enum `StartseitenElement` mit den 20 IDs
@@ -31,7 +31,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 1.1, 1.2, 1.4, 5.1_
   - _Abhängig von: 39.1_
 
-- [ ] 39.3 Datenmodell und Liquibase-Changeset [Backend]
+- [x] 39.3 Datenmodell und Liquibase-Changeset [Backend]
   - Changeset `db/mandant/changesets/<nnn>-startseite-anpassung.xml` nach design.md «Datenmodell»; `<nnn>` = nächste
     freie Nummer gegen `origin/main` zum Zeitpunkt des PR (am 06.12.2026 war `188` die höchste).
   - `JdbcStartseitenSpeicher` mit Version, Ersetzen nur sichtbarer Elemente, Verdichten der Positionen, Entfernen
@@ -50,7 +50,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 1.5, 4.4, 4.5, 5.2, 5.4, 5.5, 6.3, 8.3_
   - _Abhängig von: 39.3_
 
-- [ ] 39.5 Löschung mit dem Benutzer [Backend]
+- [x] 39.5 Löschung mit dem Benutzer [Backend]
   - Port `PersoenlicheDatenEntfernen` in `benutzer/application`, Aufruf in `BenutzerLoeschen.abschluss` neben
     `status.entfernen(id)`; Implementierung im Startseiten-Adapter. Deaktivieren lässt die Anpassung stehen.
   - Szenario: Benutzer löschen entfernt die Anpassung; Deaktivieren und Reaktivieren behalten sie.

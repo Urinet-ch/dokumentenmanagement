@@ -29,9 +29,7 @@ class WerkzeugImageTest {
 
         assertThat(WerkzeugImage.sicherstellen(dockerfile, docker)).isEqualTo(erwartet);
         assertThat(Files.readAllLines(protokoll))
-                .containsExactly(
-                        "image inspect --format={{.Id}} " + erwartet,
-                        "tag " + erwartet + " urinet-archiv-werkzeuge:test");
+                .containsExactly("image inspect --format={{.Id}} " + erwartet);
     }
 
     @Test
@@ -47,7 +45,7 @@ class WerkzeugImageTest {
         assertThat(Files.exists(bereit)).isTrue();
         assertThat(Files.readAllLines(protokoll)).containsExactly(
                 "image inspect --format={{.Id}} " + erwartet,
-                "build -q --target werkzeuge -t " + erwartet + " -t urinet-archiv-werkzeuge:test -");
+                "build -q --target werkzeuge -t " + erwartet + " -");
     }
 
     private String dockerSkript(Path protokoll, Path bereit) throws Exception {

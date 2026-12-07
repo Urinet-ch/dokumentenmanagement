@@ -141,6 +141,44 @@ class SperrpruefungTest {
 
     @Test
     @Tag("req-16.27")
+    void regelSollTagToleriertMitternachtsversatzAberNichtGespeichertenSperrtag() throws Exception {
+        String key = "archiv/mitternacht";
+        Instant hochgeladen = Instant.parse("2016-12-06T22:59:00Z");
+        Instant archiviert = Instant.parse("2016-12-06T23:01:00Z");
+        Instant originalBis = hochgeladen.atZone(Sperrfrist.ZUERICH).plusYears(10).toInstant();
+        LocalDate gespeicherterSperrtag = LocalDate.of(2026, 12, 6);
+        Fixture tolerierterVersatz = fixture(
+                List.of(dokumentUnbefristet(key, "ziel", gespeicherterSperrtag, archiviert)), List.of(),
+                Map.of(new Kennung(key, "ziel"),
+                        new SicherungsSperre("GOVERNANCE", JETZT.plusSeconds(86400))));
+
+        OriginalSperren originale = new OriginalSperren();
+        originale.erfassen(key, "ziel", Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
+        try (var ergebnis = tolerierterVersatz.pruefung.pruefen(MANDANT, 0, arbeitsverzeichnis,
+                Optional.of(originale))) {
+            assertThat(hochgeladen.atZone(Sperrfrist.ZUERICH).toLocalDate())
+                    .isEqualTo(LocalDate.of(2016, 12, 6));
+            assertThat(archiviert.atZone(Sperrfrist.ZUERICH).toLocalDate())
+                    .isEqualTo(LocalDate.of(2016, 12, 7));
+            assertThat(originalBis.atZone(Sperrfrist.ZUERICH).toLocalDate())
+                    .isEqualTo(LocalDate.of(2026, 12, 6));
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isZero();
+        }
+
+        Fixture gespeicherterSperrtagBleibtMassgeblich = fixture(
+                List.of(dokumentUnbefristet(key, "ziel", gespeicherterSperrtag.plusDays(1), archiviert)), List.of(),
+                Map.of(new Kennung(key, "ziel"),
+                        new SicherungsSperre("GOVERNANCE", JETZT.plusSeconds(86400))));
+        OriginalSperren zuKurz = new OriginalSperren();
+        zuKurz.erfassen(key, "ziel", Optional.of(new SicherungsSperre("GOVERNANCE", originalBis)));
+        try (var ergebnis = gespeicherterSperrtagBleibtMassgeblich.pruefung.pruefen(MANDANT, 0,
+                arbeitsverzeichnis, Optional.of(zuKurz))) {
+            assertThat(ergebnis.zaehler().get(ORIGINAL_ZU_KURZ)).isEqualTo(1);
+        }
+    }
+
+    @Test
+    @Tag("req-16.27")
     void auchManifestOriginalWirdUngekapptGeprueft() throws Exception {
         LocalDate datum = LocalDate.of(2026, 11, 15);
         String key = "manifest/" + datum + ".json";
@@ -324,10 +362,16 @@ class SperrpruefungTest {
 
     private static DokumentPrueflaufPort.Pruefdokument dokumentUnbefristet(String key, String version,
                                                                             LocalDate sperreBis) {
+        return dokumentUnbefristet(key, version, sperreBis, JETZT);
+    }
+
+    private static DokumentPrueflaufPort.Pruefdokument dokumentUnbefristet(String key, String version,
+                                                                            LocalDate sperreBis,
+                                                                            Instant archiviert) {
         var datei = new DokumentPrueflaufPort.Datei(key, Optional.of(version), Optional.of("hash"),
                 "original", 1, true);
         return new DokumentPrueflaufPort.Pruefdokument(UUID.randomUUID(), DokumentStatus.ARCHIVIERT,
-                Sperrvorgabe.unbefristet(), Optional.of(JETZT), Optional.of(sperreBis), List.of(datei));
+                Sperrvorgabe.unbefristet(), Optional.of(archiviert), Optional.of(sperreBis), List.of(datei));
     }
 
     private Fixture fixture(List<DokumentPrueflaufPort.Pruefdokument> dokumente,

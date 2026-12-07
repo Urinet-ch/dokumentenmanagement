@@ -21,6 +21,9 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -182,8 +185,15 @@ public class ChatResource {
     }
 
     @Schema(name = "ChatSteuerBewertungEingabe")
+    @JsonIgnoreProperties(ignoreUnknown = false)
     public record SteuerBewertungEingabeDto(@Schema(required = true, minimum = "1", maximum = "5") Integer sterne,
                                             @Schema(nullable = true) String grund) {
+        @JsonAnySetter
+        public void unbekanntesFeld(String name, JsonNode wert) {
+            if (!"freitext".equals(name) || wert != null && !wert.isNull()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+        }
     }
 
     @POST
@@ -342,11 +352,14 @@ public class ChatResource {
             headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
     public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
         aufloesung.pruefen();
-        BewertungEingabe eingabe = bewertungEingabe(bewertungKoerper(body));
-        if (eingabe.freitext() != null) {
+        SteuerBewertungEingabeDto eingabe = steuerBewertungEingabe(bewertungKoerper(body));
+        ChatBewertung.Grund grund;
+        try {
+            grund = eingabe.grund() == null ? null : ChatBewertung.Grund.valueOf(eingabe.grund());
+        } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), eingabe.grund());
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), grund);
         return Response.noContent().build();
     }
 
@@ -392,6 +405,28 @@ public class ChatResource {
     }
 
     private record BewertungEingabe(int sterne, ChatBewertung.Grund grund, String freitext) {
+    }
+
+    static SteuerBewertungEingabeDto steuerBewertungEingabe(String body) throws IOException {
+        try (JsonParser parser = JSON.getFactory().createParser(body)
+                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)) {
+            JsonNode wurzel = JSON.readTree(parser);
+            if (wurzel == null || !wurzel.isObject()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            if (parser.nextToken() != null) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            JsonNode sterne = wurzel.get("sterne");
+            JsonNode grund = wurzel.get("grund");
+            if (sterne == null || !sterne.isIntegralNumber() || !sterne.canConvertToInt()
+                    || grund != null && !grund.isNull() && !grund.isTextual()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            return JSON.treeToValue(wurzel, SteuerBewertungEingabeDto.class);
+        } catch (JsonProcessingException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     /**
