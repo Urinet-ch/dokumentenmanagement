@@ -14,6 +14,7 @@ import jakarta.transaction.Transactional;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -173,7 +174,7 @@ public class ManuelleNeuerzeugungSpeichern {
             if (seite.wissensquelleId() != null) {
                 ids.add(seite.wissensquelleId());
             }
-            seite.quellen().stream().map(Quelleneintrag::dokumentId).filter(java.util.Objects::nonNull)
+            seite.quellen().stream().map(Quelleneintrag::dokumentId).filter(Objects::nonNull)
                     .forEach(ids::add);
         }
         return ids;
@@ -182,7 +183,7 @@ public class ManuelleNeuerzeugungSpeichern {
     static Set<UUID> quellseiten(Wissensseite... seiten) {
         Set<UUID> ids = new HashSet<>();
         for (Wissensseite seite : seiten) {
-            seite.quellen().stream().map(Quelleneintrag::quellSeiteId).filter(java.util.Objects::nonNull)
+            seite.quellen().stream().map(Quelleneintrag::quellSeiteId).filter(Objects::nonNull)
                     .forEach(ids::add);
         }
         return ids;

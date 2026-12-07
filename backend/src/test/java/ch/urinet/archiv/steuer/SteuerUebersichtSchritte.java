@@ -112,13 +112,13 @@ public class SteuerUebersichtSchritte {
             }
         }
         jahr = im(() -> ((Number) em.get().createNativeQuery("""
-                select g from generate_series(2477, 9999) g
-                where not exists (select 1 from steuer_markierung_version v where v.steuerjahr = g)
-                  and not exists (select 1 from m_vhf_gsk.steuer_markierung_version v where v.steuerjahr = g)
-                  and not exists (select 1 from steuer_jahresfreigabe f where f.jahr in (g - 1, g))
-                  and not exists (select 1 from m_vhf_gsk.steuer_jahresfreigabe f where f.jahr in (g - 1, g))
-                  and not exists (select 1 from m_steuer_privat.steuer_markierung_version v where v.steuerjahr = g)
-                  and not exists (select 1 from m_steuer_privat.steuer_jahresfreigabe f where f.jahr in (g - 1, g))
+                select g from generate_series(2477, 9998) g
+                where not exists (select 1 from steuer_markierung_version v where v.steuerjahr in (g, g + 1))
+                  and not exists (select 1 from m_vhf_gsk.steuer_markierung_version v where v.steuerjahr in (g, g + 1))
+                  and not exists (select 1 from steuer_jahresfreigabe f where f.jahr in (g - 1, g, g + 1))
+                  and not exists (select 1 from m_vhf_gsk.steuer_jahresfreigabe f where f.jahr in (g - 1, g, g + 1))
+                  and not exists (select 1 from m_steuer_privat.steuer_markierung_version v where v.steuerjahr in (g, g + 1))
+                  and not exists (select 1 from m_steuer_privat.steuer_jahresfreigabe f where f.jahr in (g - 1, g, g + 1))
                 order by g limit 1
                 """).getSingleResult()).intValue());
         original = ClientProxy.unwrap(kategorien);
@@ -408,6 +408,22 @@ public class SteuerUebersichtSchritte {
                 .then().statusCode(200).extract().asString();
         assertThat(csv).contains("FIRMA_B", "9.99").doesNotContain("999.00", "FIRMA_A");
         assertThat(csv.lines().toList()).hasSize(2);
+
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        String token = Testanmeldung.token("treuhaender-urinet");
+        given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(200);
+        Response uebersichtOhneFreigabe = given().auth().oauth2(token)
+                .get("/api/v1/steuer/uebersicht/" + (jahr + 1));
+        uebersichtOhneFreigabe.then().statusCode(403);
+        keineSteuerdaten(uebersichtOhneFreigabe);
+        for (String format : List.of("csv", "xlsx")) {
+            Response exportOhneFreigabe = given().auth().oauth2(token)
+                    .get("/api/v1/steuerjahre/" + (jahr + 1) + "/export/" + format);
+            exportOhneFreigabe.then().statusCode(403);
+            keineSteuerdaten(exportOhneFreigabe);
+        }
     }
 
     @Dann("erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export")
@@ -426,7 +442,7 @@ public class SteuerUebersichtSchritte {
 
     private void keineSteuerdaten(Response antwort) {
         assertThat(antwort.asString()).doesNotContain(dokument.toString(), "Partner A", "Partner B", "Partner V",
-                "12.34", "3.66", "16.00");
+                "12.34", "3.66", "16.00", "FIRMA_B", "9.99", "999.00");
     }
 
     @Wenn("Mitarbeiter und Treuhänder ohne Jahresfreigabe Steuerzugriffe versuchen")
