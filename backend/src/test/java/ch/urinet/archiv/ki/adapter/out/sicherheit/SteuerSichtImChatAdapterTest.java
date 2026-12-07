@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.adapter.out.sicherheit;
 
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
@@ -48,6 +49,7 @@ class SteuerSichtImChatAdapterTest {
     @Inject SteuerChatAbfrage abfrage;
     @Inject WerkzeugTransaktion transaktion;
     @Inject WerkzeugDaten daten;
+    @Inject IdentitaetsDienst identitaet;
 
     @Test
     @ActivateRequestContext
@@ -89,7 +91,10 @@ class SteuerSichtImChatAdapterTest {
              var r = s.executeQuery()) {
             if (!r.next()) provisionierung.anlegen("urinet", null, null);
         }
-        String id = "test-" + UUID.randomUUID();
+        String suffix = UUID.randomUUID().toString();
+        String id = identitaet.anlegen("urinet",
+                new IdentitaetsDienst.Neuanlage("test-" + suffix, "test-" + suffix + "@example.invalid",
+                        "Test", "Treuhänder"), Rolle.TREUHAENDER);
         Benutzer treuhand = new Benutzer(id, Rolle.TREUHAENDER);
         Benutzer inhaber = new Benutzer("synthetischer-inhaber", Rolle.INHABER);
         try {
@@ -119,6 +124,7 @@ class SteuerSichtImChatAdapterTest {
                         .isInstanceOf(FachFehler.class);
             })).get(1, TimeUnit.MINUTES);
         } finally {
+            identitaet.loeschen("urinet", id);
             try (Connection c = datenbank.getConnection()) {
                 c.setAutoCommit(false);
                 try (var s = c.createStatement()) {

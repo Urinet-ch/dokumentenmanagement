@@ -69,6 +69,23 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
         return anlegenIntern(mandant, neu, Set.of(rolle));
     }
 
+    /** Registriert eine bestehende synthetische Testidentität, deren Kennung aus einem Test-Token stammt. */
+    public synchronized void benutzerFuerTestBereitstellen(String mandant, String id, Rolle rolle) {
+        Objects.requireNonNull(mandant);
+        Objects.requireNonNull(id);
+        Objects.requireNonNull(rolle);
+        Eintrag vorhanden = benutzer.get(id);
+        if (vorhanden != null) {
+            if (!vorhanden.mandant.equals(mandant) || !vorhanden.wert.rollen().contains(rolle)) {
+                throw new IllegalStateException("Testidentität stimmt nicht mit Mandant oder Rolle überein");
+            }
+            return;
+        }
+        Benutzer wert = new Benutzer(id, "test-" + id, id + "@example.invalid", "Test", "Benutzer", true,
+                Set.of(rolle), Set.of(), false, false);
+        benutzer.put(id, new Eintrag(mandant, wert));
+    }
+
     @Override
     public synchronized String anlegenOhneRolle(String mandant, Neuanlage neu) {
         Objects.requireNonNull(mandant);

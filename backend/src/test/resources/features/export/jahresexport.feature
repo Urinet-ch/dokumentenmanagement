@@ -1,5 +1,6 @@
 # language: de
 @spec-02
+@treuhaender-jahresfreigabe
 Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
   «POST /api/v1/exporte» reiht für Inhaber und Treuhänder den Auftrag EXPORT_JAHR ein; der Worker schreibt das ZIP
   stromweise nach «exporte/<id>.zip» (ohne Sperre, Lebenszyklus 7 Tage): die PDF/A-Fassungen der Belege des

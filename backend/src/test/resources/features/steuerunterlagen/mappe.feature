@@ -1,5 +1,6 @@
 # language: de
 @spec-11
+@steuer-mappe
 Funktionalität: Asynchrone PDF-Mappe
   Die Mappe enthält nur archivierte PDF/A-Dateien, wird im Hintergrund erstellt und bleibt
   mandantengebunden sowie zeitlich begrenzt abrufbar.

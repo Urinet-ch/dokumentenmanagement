@@ -1,11 +1,13 @@
 package ch.urinet.archiv.steuerunterlagen;
 
 import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
+import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
+import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -37,6 +39,14 @@ public class SteuerJahresfreigabeSchritte {
     private Response antwort;
     private boolean freigabeAngelegt;
     private long protokollStand;
+
+    @Before("@req-2.30 or @steuer-uebersicht or @steuer-mappe or @treuhaender-jahresfreigabe")
+    public void treuhaenderIdentitaetBereitstellen() {
+        if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
+            throw new IllegalStateException("Die Testidentität benötigt den Identitätsdienst-Stub");
+        }
+        stub.benutzerFuerTestBereitstellen("urinet", Testanmeldung.sub("treuhaender-urinet"), Rolle.TREUHAENDER);
+    }
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
