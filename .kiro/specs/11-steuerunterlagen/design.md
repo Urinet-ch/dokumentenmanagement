@@ -457,6 +457,14 @@ behandelt.
 | OD-11 | A – Steuerfragen, Antworten, Quellen und Werkzeugparameter weder im Gesprächsverlauf noch im Bewertungsexport noch als Wissensbasis-Vorschlag. |
 | OD-12 | A – Eigener Schalter je Mandant, nur mit mindestens einer freigegebenen aktiven Kategorie. |
 
+## Entscheide Fabian (07.12.2026)
+
+| ID | Entscheid |
+| --- | --- |
+| OD-13 | A – Jahresexport des Treuhänders im Privatmandanten nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; kein erzwungenes Geschäftsjahresende 31.12. Umgesetzt in Spec 02, Req 7.7 (geändert) und Aufgabe 37.1. |
+| OD-14 | Eine Jahresfreigabe ist nur für einen Treuhänder möglich, der sich angemeldet hat und im eigenen Mandanten mit Rolle `treuhaender` auflösbar ist (Stand PR #992). Für eine offene Einladung gibt es keine Freigabe; das Verhalten bleibt, keine Änderung an Spec 01. |
+| OD-15 | Bedienfläche für Erteilen und Widerrufen der Jahresfreigabe (A37) in der App, nach dem Stichtag 01.01.2027; bis dahin nur über die API. Aufgabe 35.4. |
+
 OD-8 bleibt bis zum Abschluss der Fachprüfung 32.2 offen; weder Fristen noch physische Löschung
 werden vor deren Ergebnis festgelegt.
 
@@ -481,7 +489,7 @@ werden vor deren Ergebnis festgelegt.
 
 ## Verweise
 
-- Auftrag Fabian, 03.12.2026; Entscheide OD-1 bis OD-12, 04.12.2026.
+- Auftrag Fabian, 03.12.2026; Entscheide OD-1 bis OD-12, 04.12.2026; OD-13 bis OD-15, 07.12.2026.
 - Spec 01 `requirements.md` und `design.md`: Mandantenkontext, Rollenmatrix, Vertraulichkeit,
   KI-Vorschlag, Eingangskorb, Finanzfelder, Versionierung, Audit und Aufbewahrung.
 - Spec 02 `requirements.md` und `design.md`: Chat-Werkzeuge, Quellen, SQL-Kennzahlen und
