@@ -1,5 +1,7 @@
 package ch.urinet.archiv.steuerunterlagen.application;
 
+import ch.urinet.archiv.benutzer.adapter.out.stub.IdentitaetsDienstStub;
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.dokument.application.DokumentRepository;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
@@ -34,6 +36,7 @@ public class SteuerSichtfilterSchritte {
     private static final String TREUHAENDER = "synthetischer-treuhänder";
 
     private final Map<String, Jahresfreigabe> freigaben = new HashMap<>();
+    private final IdentitaetsDienst identitaet = new IdentitaetsDienstStub();
     private final JahresfreigabeRepository repository = new JahresfreigabeRepository() {
         @Override
         public Optional<Jahresfreigabe> letzterStand(int jahr, String treuhaenderId) {
@@ -269,10 +272,18 @@ public class SteuerSichtfilterSchritte {
 
     private void vorbereiten(Rolle rolle, Vertraulichkeit mindestVertraulichkeit) {
         freigaben.clear();
-        benutzer = new Benutzer(rolle == Rolle.TREUHAENDER ? TREUHAENDER : "synthetischer-benutzer", rolle);
+        String benutzerId = "synthetischer-benutzer";
+        if (rolle == Rolle.TREUHAENDER) {
+            String kennung = UUID.randomUUID().toString();
+            benutzerId = identitaet.anlegen("urinet", new IdentitaetsDienst.Neuanlage(
+                    "synthetisch-" + kennung, "synthetisch-" + kennung + "@example.invalid",
+                    "Synthetisch", "Treuhänder"), Rolle.TREUHAENDER);
+        }
+        benutzer = new Benutzer(benutzerId, rolle);
         filter = new SteuerSichtpruefung(repository, dokumente,
                 new TestSteuerkategorienAbfrage(code -> Optional.of(mindestVertraulichkeit)));
         verwaltung = new JahresfreigabeVerwaltung(repository,
+                identitaet,
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
         status = 200;
         sichtbar = false;

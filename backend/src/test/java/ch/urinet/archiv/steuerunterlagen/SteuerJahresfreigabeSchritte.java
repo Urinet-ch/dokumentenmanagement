@@ -1,7 +1,9 @@
 package ch.urinet.archiv.steuerunterlagen;
 
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -28,6 +30,9 @@ public class SteuerJahresfreigabeSchritte {
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    IdentitaetsDienst identitaet;
+
     private String treuhaenderId;
     private Response antwort;
     private boolean freigabeAngelegt;
@@ -36,7 +41,10 @@ public class SteuerJahresfreigabeSchritte {
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
         assertThat(jahr).isBetween(1, 9999);
-        treuhaenderId = "synthetisch-" + UUID.randomUUID();
+        String kennung = UUID.randomUUID().toString();
+        treuhaenderId = identitaet.anlegen("urinet", new IdentitaetsDienst.Neuanlage(
+                "synthetisch-" + kennung, "synthetisch-" + kennung + "@example.invalid",
+                "Synthetisch", "Treuhänder"), Rolle.TREUHAENDER);
         freigabeAngelegt = false;
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(

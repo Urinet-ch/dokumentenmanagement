@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuerunterlagen.application;
 
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -18,15 +19,17 @@ import java.util.Objects;
 public class JahresfreigabeVerwaltung {
 
     private final JahresfreigabeRepository repository;
+    private final IdentitaetsDienst identitaet;
     private final Clock uhr;
 
     @Inject
-    public JahresfreigabeVerwaltung(JahresfreigabeRepository repository) {
-        this(repository, Clock.systemUTC());
+    public JahresfreigabeVerwaltung(JahresfreigabeRepository repository, IdentitaetsDienst identitaet) {
+        this(repository, identitaet, Clock.systemUTC());
     }
 
-    JahresfreigabeVerwaltung(JahresfreigabeRepository repository, Clock uhr) {
+    JahresfreigabeVerwaltung(JahresfreigabeRepository repository, IdentitaetsDienst identitaet, Clock uhr) {
         this.repository = Objects.requireNonNull(repository, "repository");
+        this.identitaet = Objects.requireNonNull(identitaet, "identitaet");
         this.uhr = Objects.requireNonNull(uhr, "uhr");
     }
 
@@ -42,13 +45,17 @@ public class JahresfreigabeVerwaltung {
         repository.widerrufen(mandant, jahr, treuhaenderId.strip(), akteur.id(), Instant.now(uhr));
     }
 
-    private static void pruefen(Benutzer akteur, MandantCode mandant, int jahr, String treuhaenderId) {
+    private void pruefen(Benutzer akteur, MandantCode mandant, int jahr, String treuhaenderId) {
         if (akteur == null || akteur.rolle() != Rolle.INHABER) {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         if (mandant == null || jahr < 1 || jahr > 9999 || treuhaenderId == null || treuhaenderId.isBlank()
                 || treuhaenderId.length() > 255) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        IdentitaetsDienst.Benutzer treuhaender = identitaet.benutzerLesen(mandant.wert(), treuhaenderId.strip());
+        if (!treuhaender.rollen().contains(Rolle.TREUHAENDER)) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
 }

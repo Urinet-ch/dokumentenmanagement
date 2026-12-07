@@ -15,6 +15,12 @@ Funktionalität: Steuerzugriff des Treuhänders nach Jahresfreigabe
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
     Dann antwortet die Jahresfreigabe mit HTTP 204
     Und liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
+    Wenn «inhaber-vhf-gsk» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 404
+    Und liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
+    Wenn «inhaber-vhf-gsk» die Jahresfreigabe für das Jahr 2025 widerruft
+    Dann antwortet die Jahresfreigabe mit HTTP 404
+    Und liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
     Wenn «inhaber-urinet» die Jahresfreigabe für das Jahr 2025 widerruft
     Dann antwortet die Jahresfreigabe mit HTTP 204
     Und Freigabe und Widerruf stehen im Zugriffsprotokoll
