@@ -133,6 +133,22 @@ class PrueflaufHandlerTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void protokollfensterWerdenNachgerechnetUndAbweichungenGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        speicher.protokollAbweichungen = List.of(new ProtokollBlattVergleich.Abweichung(
+                Art.MANIFEST_PRUEFSUMME, "protokoll/zugriff_protokoll/1"));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.protokollGeprueft).containsExactly(Optional.empty(), Optional.of(MANIFEST_DATUM));
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.MANIFEST_PRUEFSUMME,
+                Optional.empty(), "protokoll/zugriff_protokoll/1", Optional.empty()));
+        assertThat(mails).containsExactly(speicher.lauf.id());
+    }
+
+    @Test
     void direkterProbePrueflaufMeldetTechnischePrueffehler() throws Exception {
         Speicher speicher = new Speicher(Stufe.P);
         fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
@@ -803,6 +819,9 @@ class PrueflaufHandlerTest {
         private final Set<Bekannt> bekannt = new HashSet<>();
         private final Set<String> inArchivierung = new HashSet<>();
         private final List<String> lesungen = new ArrayList<>();
+        private Optional<ManifestVergleich.Fenster> protokollFenster = Optional.empty();
+        private List<ProtokollBlattVergleich.Abweichung> protokollAbweichungen = List.of();
+        private final List<Optional<LocalDate>> protokollGeprueft = new ArrayList<>();
         private Runnable nachErsterLesung = () -> { };
         private Runnable nachStapelLesung = () -> { };
 
@@ -828,6 +847,19 @@ class PrueflaufHandlerTest {
         @Override
         public Optional<Lauf> laden(UUID id) {
             return Optional.of(lauf);
+        }
+
+        @Override
+        public Optional<ManifestVergleich.Fenster> naechstesProtokollfenster(Optional<LocalDate> nach) {
+            protokollGeprueft.add(nach);
+            return protokollFenster.filter(f -> nach.map(d -> f.datum().isAfter(d)).orElse(true));
+        }
+
+        @Override
+        public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(
+                ManifestVergleich.Fenster fenster,
+                Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
+            return protokollAbweichungen;
         }
 
         @Override
