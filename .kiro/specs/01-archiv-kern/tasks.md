@@ -685,7 +685,8 @@ Betriebswerte (Hostnamen, Adressen, Kapazitäten) stehen nicht im Repo. Häkchen
 - [ ] 31.8 Go/No-go vor dem ersten echten Beleg [Fabian] [QA]
   - Richtwert 31.12.2026, vor Spec 09, 30.1: Checkliste in `docs/betrieb/start-echtbelege.md` mit Betriebsnachweisen abgehakt, Ergebnis im Wechselprotokoll; bei No-go kommt kein echter Beleg ins Archiv, Fabian entscheidet über Stichtag und Massnahmen
   - _Anforderungen: 16.17_
-  - _Abhängig von: 31.7_
+  - **Ergänzt 07.12.2026 (Entscheid Fabian, Spec 13, E2):** Zur Checkliste gehört die Abnahme des Security Review der Priorität 1 (Spec 13, Requirement 8.2 und 8.3).
+  - _Abhängig von: 31.7; Spec 13, 44.7 (ergänzt 07.12.2026)_
 
 - [ ] 31.9 Restore-Probe auf Stufe B vor dem Bestandsimport [Infra] [Fabian]
   - Richtwert bis 08.01.2027: Restore-Probe auf Stufe B nach dem Probelauf mit echten Belegen (Spec 09, 30.1) und vor dem Import des Bestands (Spec 09, 30.3) grün (16.3); Status nur mit IDs und Zählern
