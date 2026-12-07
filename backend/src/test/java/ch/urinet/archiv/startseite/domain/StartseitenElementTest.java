@@ -8,6 +8,7 @@ import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.startseite.adapter.in.rest.StartseiteResource.StartseitenElementId;
+import ch.urinet.archiv.startseite.application.StandardFavoriten;
 import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitRecht;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.junit.jupiter.api.Test;
@@ -42,7 +43,7 @@ class StartseitenElementTest {
     @Test
     void standardFavoritenSindJeRolleZulaessig() {
         for (Rolle rolle : Rolle.values()) {
-            for (StartseitenElement element : StandardFavoriten.fuer(rolle.name())) {
+            for (StartseitenElement element : StandardFavoriten.fuer(rolle)) {
                 boolean erlaubt = switch (element) {
                     case JAHRESEXPORT -> Exportrecht.erlaubt(rolle);
                     case VOLLSTAENDIGKEIT -> VollstaendigkeitRecht.erlaubt(rolle);
@@ -51,8 +52,13 @@ class StartseitenElementTest {
                 };
                 assertThat(erlaubt).as("%s für %s", element.id(), rolle).isTrue();
             }
-
         }
+
+    }
+
+    @Test
+    void unbekannteRolleHatKeineStandardFavoriten() {
+        assertThat(StandardFavoriten.fuer(null)).isEmpty();
     }
 
     @Test
@@ -79,5 +85,23 @@ class StartseitenElementTest {
         assertThatThrownBy(() -> new Startseitenanpassung(List.of(
                 new Startseitenanpassung.ElementStatus(StartseitenElement.CHAT, ElementZustand.AUSGEBLENDET, 1))))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void startseitenanpassungBegrenztDieAnzahlVorDerDublettenpruefung() {
+        List<Startseitenanpassung.ElementStatus> elemente = new java.util.ArrayList<>(
+                StartseitenElement.katalog().stream()
+                        .map(element -> new Startseitenanpassung.ElementStatus(
+                                element, ElementZustand.AUSGEBLENDET, null))
+                        .toList());
+        assertThat(new Startseitenanpassung(elemente).elemente()).hasSize(20);
+
+        elemente.add(new Startseitenanpassung.ElementStatus(
+                StartseitenElement.EINGANGSKORB, ElementZustand.FAVORIT, 1));
+
+        assertThat(elemente).hasSize(21);
+        assertThatThrownBy(() -> new Startseitenanpassung(elemente))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Zu viele Startseitenelemente");
     }
 }

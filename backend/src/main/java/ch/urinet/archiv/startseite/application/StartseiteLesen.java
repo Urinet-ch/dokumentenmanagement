@@ -36,6 +36,10 @@ public class StartseiteLesen {
     public Ergebnis lesen(Benutzer benutzer, MandantCode mandant) {
         Set<StartseitenElement> sichtbar = sichtbarkeit.sichtbar(benutzer, mandant);
         StartseitenSpeicher.Eintrag eintrag = speicher.lesen(benutzer.id());
+        return ausEintrag(eintrag, sichtbar);
+    }
+
+    Ergebnis ausEintrag(StartseitenSpeicher.Eintrag eintrag, Set<StartseitenElement> sichtbar) {
         List<ch.urinet.archiv.startseite.domain.Startseitenanpassung.ElementStatus> elemente =
                 eintrag.elemente().stream()
                         .filter(zustand -> !zustand.element().entfernt() && sichtbar.contains(zustand.element()))
