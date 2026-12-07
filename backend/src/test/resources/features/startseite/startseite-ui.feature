@@ -14,10 +14,10 @@ Funktionalität: Persönliche Startseite im Browser
     Und ich «Kontakte als Favorit» per Tastatur wähle
     Und ich «Suche nach unten» wähle
     Und ich «Kontakte nach oben» wähle
-    Und ich «Speichern» wähle
+    Dann wird die Favoritenreihenfolge angekündigt
+    Wenn ich «Speichern» wähle
     Dann ist die Startseite gespeichert
     Und sind die Favoriten in der Reihenfolge «Eingangskorb, Kontakte, Erfassen, Suche»
-    Und wird die Favoritenreihenfolge angekündigt
 
   @req-3.1 @req-3.2
   Szenario: Ausblenden betrifft nur die Startseite

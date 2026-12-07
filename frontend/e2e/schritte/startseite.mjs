@@ -66,7 +66,7 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
         geaendertAm: '2026-12-01T12:00:00Z',
         elemente: request.postDataJSON().elemente,
       };
-      return antwort(200, this.startseiteApi.dto);
+      return antwort(200, this.startseiteApi.dto, `"${this.startseiteApi.version}"`);
     }
 
     if (request.method() === 'DELETE') {
@@ -77,7 +77,7 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
         geaendertAm: null,
         elemente: [],
       };
-      return antwort(204);
+      return antwort(204, undefined, `"${this.startseiteApi.version}"`);
     }
     return antwort(405, { fehlercode: 'ANFRAGE_UNGUELTIG' });
   });
@@ -105,7 +105,10 @@ Given('die persönliche Startseiten-API meldet «Kontakte» als neu', async func
 });
 
 When('ich die Startseite anpasse', async function () {
-  await this.seite.getByRole('button', { name: 'Startseite anpassen', exact: true }).click();
+  await this.seite
+    .getByRole('button', { name: 'Startseite anpassen', exact: true })
+    .first()
+    .click();
 });
 
 When(
@@ -117,7 +120,9 @@ When(
 
 When('ich bestätige «Auf Standard zurücksetzen» im Dialog', async function () {
   const name = 'Auf Standard zurücksetzen';
-  await this.seite.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  const dialog = this.seite.getByRole('dialog');
+  await dialog.getByRole('button', { name, exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
 });
 
 When('ich «Kontakte als Favorit» per Tastatur wähle', async function () {
@@ -126,16 +131,24 @@ When('ich «Kontakte als Favorit» per Tastatur wähle', async function () {
   await favorit.press('Enter');
 });
 
-Then('sind die Favoriten in der Reihenfolge «{word}, {word}, {word}»', async function (...namen) {
-  const section = this.seite.locator('#startseite-favoriten').locator('..');
-  assert.deepEqual(await section.locator('li b').allInnerTexts(), namen);
-});
+Then(
+  'sind die Favoriten in der Reihenfolge «{word}, {word}, {word}»',
+  async function (erstes, zweites, drittes) {
+    const section = this.seite.locator('#startseite-favoriten').locator('..');
+    assert.deepEqual(await section.locator('li b').allInnerTexts(), [erstes, zweites, drittes]);
+  },
+);
 
 Then(
   'sind die Favoriten in der Reihenfolge «{word}, {word}, {word}, {word}»',
-  async function (...namen) {
+  async function (erstes, zweites, drittes, viertes) {
     const section = this.seite.locator('#startseite-favoriten').locator('..');
-    assert.deepEqual(await section.locator('li b').allInnerTexts(), namen);
+    assert.deepEqual(await section.locator('li b').allInnerTexts(), [
+      erstes,
+      zweites,
+      drittes,
+      viertes,
+    ]);
   },
 );
 
@@ -175,8 +188,12 @@ Then('bietet die Seitenleiste «Suche» weiterhin an', async function () {
 });
 
 Then('zeigt die Startseite den Leerzustand für ausgeblendete Elemente', async function () {
-  await this.seite.getByText('Alle Elemente sind ausgeblendet.', { exact: false }).waitFor();
-  await this.seite.getByRole('button', { name: 'Startseite anpassen', exact: true }).waitFor();
+  const leerzustand = this.seite.getByText('Alle Elemente sind ausgeblendet.', { exact: false });
+  await leerzustand.waitFor();
+  await leerzustand
+    .locator('..')
+    .getByRole('button', { name: 'Startseite anpassen', exact: true })
+    .waitFor();
 });
 
 Then('zeigt «Kontakte» die Pille «Neu»', async function () {
@@ -185,6 +202,7 @@ Then('zeigt «Kontakte» die Pille «Neu»', async function () {
 });
 
 Then('zeigt die Startseite «Suche» wieder als Favorit', async function () {
+  assert.equal(this.startseiteApi.dto.angepasst, false);
   const section = this.seite.locator('#startseite-favoriten').locator('..');
   await section
     .locator('li b')
