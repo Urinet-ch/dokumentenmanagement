@@ -2,6 +2,7 @@ package ch.urinet.archiv.export.adapter.out.persistence;
 
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.export.application.ExportBelege;
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.sicherheit.application.SichtregelSql;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
@@ -75,6 +76,9 @@ public class JdbcExportBelege implements ExportBelege {
             v.setAutoCommit(false);
             try (Statement suchpfad = v.createStatement()) {
                 suchpfad.execute("set local search_path to " + s + ", public");
+            }
+            if (sicht.filter(Sichtregel::jahresfreigabeDokumente).isPresent()) {
+                KurzeAbfrage.ohneJit(v);
             }
             List<Kopf> koepfe = new ArrayList<>();
             // UUID-Ordnung von PostgreSQL ist bytweise; dieselbe Ordnung nutzt «id > ?»
