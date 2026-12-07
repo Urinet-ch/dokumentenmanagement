@@ -40,6 +40,7 @@ class PartnerAbgleichLeistungTest {
 
     private static final int KONTAKTE = 10_000;
     private static final int ABGLEICHE = 100;
+    private static final int AUFWAERMEN = 50;
     private static final String MANDANT = "urinet";
     private static final String[] TEIL_A = {"Alpen", "Berg", "See", "Tal", "Wald", "Fluss", "Stern", "Sonnen", "Mond",
             "Brunnen", "Linden", "Eichen", "Rosen", "Falken", "Adler", "Hirsch", "Stein", "Gold", "Silber", "Feld"};
@@ -123,7 +124,7 @@ class PartnerAbgleichLeistungTest {
         long[] dauer = new long[ABGLEICHE];
         try {
             // Aufwärmen (JIT, Verbindungen), nicht gemessen
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < AUFWAERMEN; i++) {
                 abgleichen(worker, anfragen.get(i));
             }
             for (int i = 0; i < ABGLEICHE; i++) {
