@@ -27,7 +27,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -65,7 +64,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     private UUID dokument2026;
     private UUID dokumentOhneMarkierung;
     private UUID wissensseite;
-    private final Map<UUID, String> suchbegriffe = new HashMap<>();
+    private String suchbegriff;
     private String wissenspfad;
     private int konfigurationsversion;
     private boolean freigegeben;
@@ -89,10 +88,25 @@ public class DokumentJahresfreigabeEndpunktSchritte {
 
     @Angenommen("eine private Dokument-Jahresfreigabe-Prüfung mit synthetischen Daten ist vorbereitet")
     public void vorbereiten() throws Exception {
+        for (int jahr : List.of(JAHR_1, JAHR_2)) {
+            try (Connection verbindung = datenbank.get().getConnection();
+                 PreparedStatement abfrage = verbindung.prepareStatement(
+                         "select widerrufen_am is null from " + SCHEMA
+                                 + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ? "
+                                 + "order by id desc limit 1")) {
+                abfrage.setInt(1, jahr);
+                abfrage.setString(2, TREUHAENDER);
+                try (ResultSet ergebnis = abfrage.executeQuery()) {
+                    if (ergebnis.next() && ergebnis.getBoolean(1)) {
+                        widerrufen(jahr);
+                    }
+                }
+            }
+        }
         dokument2025 = UUID.randomUUID();
         dokument2026 = UUID.randomUUID();
         wissensseite = UUID.randomUUID();
-        suchbegriffe.clear();
+        suchbegriff = "I916D" + UUID.randomUUID().toString().replace("-", "");
         wissenspfad = "i916d/" + UUID.randomUUID();
         konfigurationsversion = privatKonfigurationAnlegen();
         konfigurationCache.invalidieren(new MandantCode(MANDANT));
@@ -324,8 +338,6 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         UUID id = Testdokumente.anlegen(datenbank.get(),
                 new Testdokumente.Angaben(MANDANT, null, "NORMAL", true,
                         Testanmeldung.sub("inhaber-urinet"), null, "ARCHIVIERT"));
-        String suchbegriff = "I916D" + UUID.randomUUID().toString().replace("-", "");
-        suchbegriffe.put(id, suchbegriff);
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement befehl = verbindung.prepareStatement(
                      "update " + SCHEMA + ".dokument set titel = ?, volltext = ? where id = ?")) {
@@ -538,15 +550,11 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     }
 
     private boolean sucheSichtbar(String benutzer, UUID dokument) {
-        String suchbegriff = suchbegriffe.get(dokument);
-        assertThat(suchbegriff).as("Suchbegriff des synthetischen Dokuments").isNotNull();
         Response antwort = anfrage(benutzer, "/api/v1/dokumente?modus=volltext&q=" + suchbegriff);
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
-        List<String> treffer = ids(antwort, "treffer.id");
-        boolean sichtbar = treffer.contains(dokument.toString());
-        assertThat(antwort.jsonPath().getLong("gesamt"))
-                .as("Suchzähler für genau dieses synthetische Dokument").isEqualTo(sichtbar ? 1 : 0);
-        return sichtbar;
+        assertThat(antwort.jsonPath().getLong("gesamt")).isEqualTo(
+                ids(antwort, "treffer.id").contains(dokument.toString()) ? 1 : 0);
+        return ids(antwort, "treffer.id").contains(dokument.toString());
     }
 
     private boolean wissensseiteSichtbar(String benutzer, UUID dokument) {

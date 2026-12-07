@@ -72,6 +72,7 @@ public class SteuerUebersichtSchritte {
     private static final Instant ZEIT = Instant.parse("2026-01-01T00:00:00Z");
     private final UUID dokument = UUID.randomUUID();
     private int jahr;
+    private boolean jahresfreigabeAktiv;
     private String erwarteterPartner = "Partner A";
     private ExecutorService worker;
     private List<Zeile> ergebnis;
@@ -128,6 +129,9 @@ public class SteuerUebersichtSchritte {
     @After("@steuer-uebersicht")
     public void beenden() throws SQLException {
         try {
+            if (jahresfreigabeAktiv) {
+                treuhaenderFreigabeWiderrufen();
+            }
             Testdokumente.loeschen(datenbank.get(), MANDANT.wert(),
                     Stream.of(dokument, unbestaetigtesDokument, nichtArchiviertesDokument, nurImMandanten)
                             .filter(Objects::nonNull).toList());
@@ -355,9 +359,7 @@ public class SteuerUebersichtSchritte {
 
     @Und("eine aktive Jahresfreigabe erlaubt dem Treuhänder die Übersicht und Exporte")
     public void treuhaenderMitFreigabe() {
-        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
-                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
-                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        jahresfreigabeErteilen();
         String token = Testanmeldung.token("treuhaender-urinet");
         String uebersichtPfad = "/api/v1/steuer/uebersicht/" + jahr;
         String exportPfad = "/api/v1/steuerjahre/" + jahr + "/export/";
@@ -389,6 +391,7 @@ public class SteuerUebersichtSchritte {
                 .post("/api/v1/steuer/jahresfreigaben/" + jahr + "/"
                         + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
                 .then().statusCode(204);
+        jahresfreigabeAktiv = false;
     }
 
     @Und("das Folgejahr enthält nur die bestätigte andere Kategorie, auch im Export")
@@ -409,9 +412,7 @@ public class SteuerUebersichtSchritte {
         assertThat(csv).contains("FIRMA_B", "9.99").doesNotContain("999.00", "FIRMA_A");
         assertThat(csv.lines().toList()).hasSize(2);
 
-        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
-                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
-                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        jahresfreigabeErteilen();
         String token = Testanmeldung.token("treuhaender-urinet");
         given().auth().oauth2(token).get("/api/v1/steuer/uebersicht/" + jahr).then().statusCode(200);
         Response uebersichtOhneFreigabe = given().auth().oauth2(token)
@@ -485,9 +486,14 @@ public class SteuerUebersichtSchritte {
     public void steuerjahrFreigeben() {
         dokumentAnlegen();
         markieren();
+        jahresfreigabeErteilen();
+    }
+
+    private void jahresfreigabeErteilen() {
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType(ContentType.JSON)
                 .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
                 .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        jahresfreigabeAktiv = true;
     }
 
     @Wenn("der Treuhänder die Steuerübersicht und den Export dieses Jahres abruft")
