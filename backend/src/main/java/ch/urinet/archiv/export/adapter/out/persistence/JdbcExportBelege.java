@@ -71,6 +71,8 @@ public class JdbcExportBelege implements ExportBelege {
         String s = schema();
         SichtregelSql.Ausdruck filter = sicht.map(regel -> SichtregelSql.dokument(regel, "d"))
                 .orElse(new SichtregelSql.Ausdruck("", Map.of()));
+        SichtregelSql.Ausdruck hauptFilter = sicht.map(regel -> SichtregelSql.dokument(regel, "n"))
+                .orElse(new SichtregelSql.Ausdruck("", Map.of()));
         try (Connection v = datenquelle.get().getConnection()) {
             v.setAutoCommit(false);
             try (Statement suchpfad = v.createStatement()) {
@@ -97,27 +99,40 @@ public class JdbcExportBelege implements ExportBelege {
                         )
                         select n.id from familie x join %s.dokument n on n.id = x.id
                         where n.hauptfassung and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
-                          and n.geschaeftsjahr = ?
+                          and n.geschaeftsjahr = :hauptJahr
+                          %s
                         limit 1
                     ) h on not d.hauptfassung
                     where d.status = 'ARCHIVIERT'
-                      and (d.geschaeftsjahr = ? or (d.geschaeftsjahr is null and h.id is not null))
-                      and d.id > ?
+                      and (d.geschaeftsjahr = :exportJahr or (d.geschaeftsjahr is null and h.id is not null))
+                      and d.id > :nachId
                       %s
-                    order by d.id limit ?
+                    order by d.id limit :anzahl
                     """.formatted(s, s, s, s, s,
+                    hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
                     filter.bedingung().isBlank() ? "" : "and " + filter.bedingung());
-            PreparedSql vorbereitet = benannteParameterBinden(sql, filter.parameter());
+            Map<String, Object> parameter = new java.util.HashMap<>(filter.parameter());
+            hauptFilter.parameter().forEach((name, wert) -> {
+                Object vorhanden = parameter.putIfAbsent(name, wert);
+                if (vorhanden != null && !vorhanden.equals(wert)) {
+                    throw new IllegalStateException("Sichtfilter mit widersprüchlichem SQL-Parameter: " + name);
+                }
+            });
+            parameter.put("hauptJahr", geschaeftsjahr);
+            parameter.put("exportJahr", geschaeftsjahr);
+            parameter.put("nachId", nach.orElse(VOR_ALLEN));
+            parameter.put("anzahl", anzahl);
+            PreparedSql vorbereitet = benannteParameterBinden(sql, parameter);
             try (PreparedStatement p = v.prepareStatement(vorbereitet.sql())) {
                 p.setQueryTimeout(JdbcExportRepository.ZEITGRENZE_S);
-                p.setInt(1, geschaeftsjahr);
-                p.setInt(2, geschaeftsjahr);
-                p.setObject(3, nach.orElse(VOR_ALLEN), Types.OTHER);
-                int parameter = 4;
+                int index = 1;
                 for (Object wert : vorbereitet.werte()) {
-                    p.setObject(parameter++, wert);
+                    if (wert instanceof UUID id) {
+                        p.setObject(index++, id, Types.OTHER);
+                    } else {
+                        p.setObject(index++, wert);
+                    }
                 }
-                p.setInt(parameter, anzahl);
                 try (ResultSet z = p.executeQuery()) {
                     while (z.next()) {
                         koepfe.add(new Kopf(z.getObject(1, UUID.class), z.getString(2),

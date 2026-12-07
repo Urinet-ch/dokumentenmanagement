@@ -62,7 +62,7 @@ class ExportVerwaltungTest {
             }
 
             @Override
-            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+            public List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle) {
                 throw new AssertionError("Unerwarteter Aufruf");
             }
 
@@ -124,7 +124,7 @@ class ExportVerwaltungTest {
             }
 
             @Override
-            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+            public List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle) {
                 return List.of(export);
             }
 
@@ -196,7 +196,7 @@ class ExportVerwaltungTest {
             }
 
             @Override
-            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+            public List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle) {
                 throw new AssertionError("Unerwarteter Aufruf");
             }
 
@@ -237,7 +237,6 @@ class ExportVerwaltungTest {
         Jahresfreigabe aktiv = new Jahresfreigabe("urinet", 2025, treuhaender.id(), "synthetischer-inhaber",
                 Instant.parse("2025-01-01T00:00:00Z"), null, null);
         Export sichtbarer = export(UUID.randomUUID(), 2025, treuhaender.id(), Rolle.TREUHAENDER.name());
-        Export nichtFreigegeben = export(UUID.randomUUID(), 2024, treuhaender.id(), Rolle.TREUHAENDER.name());
         List<String> parameter = new ArrayList<>();
         ExportRepository repository = new ExportRepository() {
             @Override
@@ -256,11 +255,11 @@ class ExportVerwaltungTest {
             }
 
             @Override
-            public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+            public List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle) {
                 parameter.add(benutzer);
                 parameter.add(rolle);
                 parameter.add(Integer.toString(anzahl));
-                return List.of(sichtbarer, nichtFreigegeben);
+                return List.of(sichtbarer);
             }
 
             @Override

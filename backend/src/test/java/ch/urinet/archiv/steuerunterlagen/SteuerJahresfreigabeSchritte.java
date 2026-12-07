@@ -36,7 +36,7 @@ public class SteuerJahresfreigabeSchritte {
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
         assertThat(jahr).isBetween(1, 9999);
-        treuhaenderId = "synthetisch-" + UUID.randomUUID();
+        treuhaenderId = Testanmeldung.sub("treuhaender-urinet");
         freigabeAngelegt = false;
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -45,6 +45,16 @@ public class SteuerJahresfreigabeSchritte {
             assertThat(zeile.next()).isTrue();
             protokollStand = zeile.getLong(1);
         }
+    }
+
+    @Angenommen("eine unbekannte Treuhänder-Kennung")
+    public void unbekannteKennung() {
+        treuhaenderId = "unbekannt-" + UUID.randomUUID();
+    }
+
+    @Angenommen("die Benutzerkennung von «{word}» als Freigabeziel")
+    public void benutzerkennungAlsZiel(String benutzer) {
+        treuhaenderId = Testanmeldung.sub(benutzer);
     }
 
     @Wenn("«{word}» das Jahr {int} für den synthetischen Treuhänder freigibt")

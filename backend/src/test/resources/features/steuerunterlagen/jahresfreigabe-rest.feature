@@ -21,5 +21,17 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
     Dann liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
 
+  @req-8.3
+  Szenario: Nur ein bestehender aktiver Treuhänder des eigenen Mandanten kann freigegeben werden
+    Angenommen eine unbekannte Treuhänder-Kennung
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 400
+    Angenommen die Benutzerkennung von «mitarbeiter-urinet» als Freigabeziel
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 400
+    Angenommen die Benutzerkennung von «inhaber-vhf-gsk» als Freigabeziel
+    Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
+    Dann antwortet die Jahresfreigabe mit HTTP 400
+
   # Allgemeine Dokumentzugriffe im Privatmandanten werden mit der Jahresfreigabe unter Spec 01,
   # Req 2.32 geprüft; dieses Feature belegt die REST-Verwaltung und Mandantentrennung.

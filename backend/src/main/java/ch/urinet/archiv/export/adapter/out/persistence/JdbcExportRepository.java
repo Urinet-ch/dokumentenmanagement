@@ -62,9 +62,13 @@ public class JdbcExportRepository implements ExportRepository {
     }
 
     @Override
-    public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
-        return lesen("select " + SPALTEN + " from " + schema()
-                + ".export where benutzer = ? and rolle = ? order by erstellt desc, id limit ?",
+    public List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle) {
+        String s = schema();
+        return lesen("select e." + SPALTEN.replace(", ", ", e.") + " from " + s + ".export e "
+                        + "join lateral (select f.widerrufen_am from " + s + ".steuer_jahresfreigabe f "
+                        + "where f.jahr = e.geschaeftsjahr and f.treuhaender_id = e.benutzer "
+                        + "order by f.id desc limit 1) freigabe on freigabe.widerrufen_am is null "
+                        + "where e.benutzer = ? and e.rolle = ? order by e.erstellt desc, e.id limit ?",
                 benutzer, rolle, anzahl);
     }
 

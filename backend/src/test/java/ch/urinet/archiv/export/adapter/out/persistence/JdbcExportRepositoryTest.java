@@ -98,6 +98,28 @@ class JdbcExportRepositoryTest {
     }
 
     @Test
+    void jahresfreigabeFilterGreiftVorDerGrenzeDerTreuhanderliste() throws Exception {
+        mandantVorhanden();
+        String benutzer = "probe-" + UUID.randomUUID();
+        List<Zeile> widerrufene = new ArrayList<>();
+        for (int i = 0; i < ExportVerwaltung.LISTE + 5; i++) {
+            int jahr = 2025 - i;
+            Zeile zeile = new Zeile(UUID.randomUUID(), BASIS.minusSeconds(i));
+            widerrufene.add(zeile);
+            exportzeile(zeile, jahr, benutzer, "TREUHAENDER");
+            jahresfreigabe(jahr, benutzer, true);
+        }
+        Zeile freigegeben = new Zeile(UUID.randomUUID(), BASIS.minusSeconds(100));
+        exportzeile(freigegeben, 1999, benutzer, "TREUHAENDER");
+        jahresfreigabe(1999, benutzer, false);
+
+        List<Export> liste = imMandanten(() -> repository.neuesteEigeneFreigegebene(
+                ExportVerwaltung.LISTE, benutzer, "TREUHAENDER"));
+
+        assertThat(liste).extracting(Export::id).containsExactly(freigegeben.id());
+    }
+
+    @Test
     void fehlerzeilenVorDerFehlerartLassenSichLadenUndLeseneKeineArtVor() throws Exception {
         mandantVorhanden();
         UUID ohneAlles = new UUID(0xE001, 1);
@@ -187,15 +209,38 @@ class JdbcExportRepositoryTest {
     }
 
     private void einfuegen(Zeile zeile) throws SQLException {
+        exportzeile(zeile, 2025, "probe-export", "INHABER");
+    }
+
+    private void exportzeile(Zeile zeile, int jahr, String benutzer, String rolle) throws SQLException {
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + MANDANT.schema()
                      + ".export (id, geschaeftsjahr, status, benutzer, rolle, erstellt, fehler_id) "
-                     + "values (?, 2025, 'FEHLER', 'probe-export', 'INHABER', ?, ?)")) {
+                     + "values (?, ?, 'FEHLER', ?, ?, ?, ?)")) {
             einfuegen.setObject(1, zeile.id());
-            einfuegen.setTimestamp(2, Timestamp.from(zeile.erstellt()));
-            einfuegen.setObject(3, UUID.randomUUID());
+            einfuegen.setInt(2, jahr);
+            einfuegen.setString(3, benutzer);
+            einfuegen.setString(4, rolle);
+            einfuegen.setTimestamp(5, Timestamp.from(zeile.erstellt()));
+            einfuegen.setObject(6, UUID.randomUUID());
             einfuegen.executeUpdate();
             angelegt.add(zeile.id());
+        }
+    }
+
+    private void jahresfreigabe(int jahr, String benutzer, boolean widerrufen) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + MANDANT.schema()
+                     + ".steuer_jahresfreigabe (mandant, jahr, treuhaender_id, freigegeben_von, freigegeben_am, "
+                     + "widerrufen_von, widerrufen_am) values (?, ?, ?, ?, ?, ?, ?)")) {
+            einfuegen.setString(1, MANDANT.wert());
+            einfuegen.setInt(2, jahr);
+            einfuegen.setString(3, benutzer);
+            einfuegen.setString(4, "probe-inhaber");
+            einfuegen.setTimestamp(5, Timestamp.from(BASIS.minusSeconds(1000)));
+            einfuegen.setString(6, widerrufen ? "probe-inhaber" : null);
+            einfuegen.setTimestamp(7, widerrufen ? Timestamp.from(BASIS.minusSeconds(500)) : null);
+            einfuegen.executeUpdate();
         }
     }
 
