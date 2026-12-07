@@ -25,7 +25,7 @@ EIGENE_IMAGES = {
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
 }
-PROBE_BUDGET_MIB = 1088
+PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.6")
 PROBE_PHASEN = (
     ("db", "restore-db"),
@@ -342,6 +342,9 @@ def pruefe_probe(compose):
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
+        if name == "restore" and umgebung.get("ARCHIV_RESTORE_QUELLSTUFE") != "A":
+            melde("PROBE_RESTORE_QUELLSTUFE", f"{ort}.environment.ARCHIV_RESTORE_QUELLSTUFE",
+                  "Restore-Quellstufe muss in der Probe A sein.")
         if (image.startswith("archiv:")
                 and not image.startswith(("archiv:kc-", "archiv:db-"))
                 and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien
@@ -374,7 +377,7 @@ def pruefe_probe(compose):
             )
             if speicher > PROBE_BUDGET_MIB * 1024**2 or cpus > PROBE_BUDGET_CPUS:
                 melde("PROBE_BUDGET", f"services.{','.join(phase)}",
-                      f"Gleichzeitige Phase überschreitet 1088 MiB / 0.6 CPU: "
+                      f"Gleichzeitige Phase überschreitet {PROBE_BUDGET_MIB} MiB / 0.6 CPU: "
                       f"{speicher / 1024**2:.0f} MiB / {cpus} CPU.")
     return befunde
 

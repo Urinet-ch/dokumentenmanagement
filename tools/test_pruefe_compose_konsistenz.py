@@ -71,6 +71,7 @@ def probemodell():
             "kc": {"networks": {"intern": {}}},
             "restore": {
                 "networks": {"intern": {}, "ausgang": {}},
+                "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
                 "secrets": [
                     {"source": "archiv_db_app"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
@@ -318,6 +319,17 @@ class ComposePruefungTest(unittest.TestCase):
                 aendern(daten)
                 self.assertIn(code, {b["code"] for b in pruefung.pruefe_probe(daten)})
 
+    def test_probe_restore_quellstufe_ist_verpflichtend_und_stufe_a(self):
+        for umgebung in ({}, {"ARCHIV_RESTORE_QUELLSTUFE": "B"},
+                         {"ARCHIV_RESTORE_QUELLSTUFE": "ungueltig"}):
+            with self.subTest(umgebung=umgebung):
+                daten = probemodell()
+                daten["services"]["restore"]["environment"] = umgebung
+                self.assertIn(
+                    "PROBE_RESTORE_QUELLSTUFE",
+                    {befund["code"] for befund in pruefung.pruefe_probe(daten)},
+                )
+
     def test_probe_jvm_readiness_braucht_schonfrist(self):
         for name in ("api", "kc", "restore"):
             for start_period, erwartet in (
@@ -370,7 +382,7 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertEqual("archiv-probe", daten["name"])
         self.assertNotIn("PROBE_BUDGET", {b["code"] for b in pruefung.pruefe_probe(daten)})
 
-        for name, feld, wert in (("api", "mem_limit", "384m"), ("restore", "cpus", "0.3")):
+        for name, feld, wert in (("api", "mem_limit", "448m"), ("restore", "cpus", "0.3")):
             with self.subTest(dienst=name, feld=feld):
                 fehlerhaft = copy.deepcopy(daten)
                 fehlerhaft["services"][name][feld] = wert

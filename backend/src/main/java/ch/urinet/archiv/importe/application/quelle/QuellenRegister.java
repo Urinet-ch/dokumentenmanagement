@@ -64,6 +64,9 @@ public interface QuellenRegister {
 
     List<QuellLauf> laeufe(UUID quelleId, int hoechstens);
 
+    /** Quelle und ihre sichtbaren Läufe aus demselben SQL-Stand, leer wenn die Quelle nicht vollständig sichtbar ist. */
+    Optional<List<QuellLauf>> sichtbareLaeufe(String code, Sichtregel sicht, int hoechstens);
+
     /** Beendet einen laufenden Lauf; {@code zaehler} ersetzt die Zähler, sonst bleiben sie. */
     QuellLauf laufBeenden(UUID id, QuellLaufStatus status, Optional<Zaehler> zaehler, int zusaetzlichUebersprungen,
                           List<String> meldungen);

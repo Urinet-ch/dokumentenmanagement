@@ -232,7 +232,7 @@ abstract class MandantenIsolationIT {
                         .then().statusCode(200).extract().header("ETag");
                 given().auth().oauth2(token).get("/api/v1/dokumente/" + fall.eigeneId())
                         .then().statusCode(200);
-                for (String suffix : List.of("", "/datei", "/datei/strom", "/vorschau")) {
+                for (String suffix : List.of("", "/datei", "/vorschau")) {
                     dokumentIsolationPruefen(token, fall.fremdeId(), suffix, "GET", null, null);
                 }
                 dokumentIsolationPruefen(token, fall.fremdeId(), "", "PATCH",
@@ -428,6 +428,8 @@ abstract class MandantenIsolationIT {
             UUID unbekannteId = UUID.randomUUID();
             pruefeRessourcenIsolation(tokenA, "GET", "/api/v1/exporte/" + fremdesId,
                     "/api/v1/exporte/" + unbekannteId, null, null, fremdesId.toString());
+            pruefeRessourcenIsolation(tokenA, "GET", "/api/v1/exporte/" + fremdesId + "/datei",
+                    "/api/v1/exporte/" + unbekannteId + "/datei", null, null, fremdesId.toString());
         } finally {
             jahresexportEntfernen("m_urinet", eigenesId);
             jahresexportEntfernen("m_vhf_gsk", fremdesId);

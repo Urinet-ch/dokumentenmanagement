@@ -109,6 +109,27 @@ class ChatBewertungAuswertungTest {
         assertThat(protokoll).isEmpty();
     }
 
+    @Test
+    void steuerantwortBewertungenErscheinenNurAlsZaehlerUndKennzeichen() throws Exception {
+        FakeSpeicher speicher = new FakeSpeicher();
+        speicher.steuerAntwortBewertungen = 2;
+        ChatBewertungAuswertung anwendung = new ChatBewertungAuswertung(speicher, eintrag -> {},
+                new ChatBewertungZipExport());
+        ByteArrayOutputStream ziel = new ByteArrayOutputStream();
+        LocalDate heute = LocalDate.now(ZoneId.of("Europe/Zurich"));
+
+        try (ChatBewertungAuswertung.Export export = anwendung.vorbereiten(heute.minusDays(1), heute, 1, 5,
+                true, false, new MandantCode("urinet"), "inhaber-test", Optional.empty())) {
+            export.schreiben(ziel);
+        }
+
+        Map<String, String> dateien = entpacken(ziel.toByteArray());
+        assertThat(dateien.get("bewertungen.jsonl")).isEmpty();
+        assertThat(dateien.get("README.txt")).contains("Anzahl Steuerantwort-Bewertungen: 2",
+                "Kennzeichen: STEUERANTWORT")
+                .doesNotContain("Frage", "Antworttext", "Werkzeugparameter");
+    }
+
     private static Map<String, String> entpacken(byte[] zip) throws IOException {
         Map<String, String> dateien = new HashMap<>();
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
@@ -128,6 +149,7 @@ class ChatBewertungAuswertungTest {
         private final List<ExportZeile> zeilen = new ArrayList<>();
         private List<List<String>> namen = List.of();
         private long anzahl = -1;
+        private long steuerAntwortBewertungen;
         private boolean snapshotEingerichtet;
         private int zeilenExportiert;
 
@@ -138,6 +160,11 @@ class ChatBewertungAuswertungTest {
                 @Override
                 public long anzahl() {
                     return anzahl < 0 ? zeilen.size() : anzahl;
+                }
+
+                @Override
+                public long steuerAntwortBewertungen() {
+                    return steuerAntwortBewertungen;
                 }
 
                 @Override

@@ -58,9 +58,10 @@ public sealed interface ChatAusgabe {
         }
     }
 
-    record FertigOhneNachricht(UUID gespraechId, ChatEreignis.Ende tokens) implements ChatAusgabe {
+    record FertigOhneNachricht(UUID gespraechId, UUID laufId, ChatEreignis.Ende tokens) implements ChatAusgabe {
         public FertigOhneNachricht {
             Objects.requireNonNull(gespraechId, "gespraechId");
+            Objects.requireNonNull(laufId, "laufId");
             Objects.requireNonNull(tokens, "tokens");
         }
 

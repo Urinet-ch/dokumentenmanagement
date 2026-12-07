@@ -22,12 +22,24 @@ import {
   Subscription,
   catchError,
   distinctUntilChanged,
+  expand,
   map,
+  EMPTY,
   of,
   startWith,
   switchMap,
+  tap,
+  timer,
 } from 'rxjs';
-import { Dokument, Dokumentart, DownloadAdresse, Quelle, WissensbasisService } from '../gemeinsam/api';
+import {
+  Dokument,
+  Dokumentart,
+  DownloadAdresse,
+  FortschrittAntwort,
+  Quelle,
+  SteuerNachlaufResourceService,
+  WissensbasisService,
+} from '../gemeinsam/api';
 import { anzeigeText, listeZu, zusatzFelder, zusatzGueltig } from './aenderung';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
@@ -35,7 +47,7 @@ import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
-import { Ansicht, DokumentPort, Variante } from './dokument-port';
+import { DokumentPort, Variante } from './dokument-port';
 import { MetadatenFormular } from './metadaten-formular';
 import {
   DokumentKlassifikationenService,
@@ -45,6 +57,8 @@ import {
 import { WissenVerwendung } from '../wissen/wissen-verwendung';
 import { Symbol } from '../gemeinsam/symbol';
 import { DokumentBeziehungen } from './dokument-beziehungen';
+import { SteuerNachlaufVorschlaege } from './steuer-nachlauf-vorschlaege';
+import { SteuerFunktion } from '../steuer/steuer-funktion';
 
 type Laden = 'laedt' | 'ok' | 'fehlt' | 'fehler' | 'verbindung';
 type Vorschau = 'laedt' | 'ok' | 'fehlt' | 'fehler';
@@ -94,6 +108,7 @@ interface Zusatzfeld {
     WissenVerwendung,
     Symbol,
     DokumentBeziehungen,
+    SteuerNachlaufVorschlaege,
   ],
   templateUrl: './dokument-ansicht.html',
   styleUrl: './dokument-ansicht.scss',
@@ -102,6 +117,8 @@ interface Zusatzfeld {
 export class DokumentAnsicht {
   private readonly port = inject(DokumentPort);
   private readonly wissensbasis = inject(WissensbasisService);
+  private readonly steuerNachlauf = inject(SteuerNachlaufResourceService);
+  private readonly steuerFunktion = inject(SteuerFunktion);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -178,12 +195,31 @@ export class DokumentAnsicht {
   protected readonly wissensquelleAktionLaeuft = signal(false);
   protected readonly istWissensquelle = computed(() => {
     const id = this.dokument()?.id;
-    return !!id && this.wissen() && this.wissensquellen().some((quelle) => quelle.dokumentId === id);
+    return (
+      !!id && this.wissen() && this.wissensquellen().some((quelle) => quelle.dokumentId === id)
+    );
   });
   protected readonly darfBearbeiten = computed(() => {
     const d = this.dokument();
     return !!d && AENDERBAR.has(d.status) && this.anmeldung.darf('A6');
   });
+  protected readonly darfSteuerNachlaufStatus = computed(() => {
+    const dokument = this.dokument();
+    return (
+      dokument?.status === 'ARCHIVIERT' && this.anmeldung.darf('A30') && this.anmeldung.darf('A6')
+    );
+  });
+  protected readonly darfSteuerNachlauf = computed(
+    () => this.darfSteuerNachlaufStatus() && this.steuerFunktion.verfuegbar(),
+  );
+  protected readonly steuerNachlaufLaeuft = signal(false);
+  protected readonly steuerNachlaufFortsetzenLaeuft = signal(false);
+  protected readonly steuerNachlaufStatus = signal<FortschrittAntwort | null>(null);
+  protected readonly steuerNachlaufStatusFehler = signal(false);
+  private readonly steuerNachlaufAuftragId = signal<number | null>(null);
+  protected readonly steuerNachlaufAktiv = computed(() =>
+    ['OFFEN', 'LAEUFT'].includes(this.steuerNachlaufStatus()?.status ?? ''),
+  );
   protected readonly bearbeiten = signal(false);
   /** Nur eine bekannte, aktive Art, die sich von der gespeicherten unterscheidet; sonst gilt `?art=` nicht. */
   protected readonly artVorbelegung = computed(() => {
@@ -406,6 +442,129 @@ export class DokumentAnsicht {
     this.wissensquelleAendern(false);
   }
 
+  protected steuerNachlaufStarten(): void {
+    const dokument = this.dokument();
+    if (!dokument || !this.darfSteuerNachlauf() || this.steuerNachlaufLaeuft()) {
+      return;
+    }
+    this.steuerNachlaufLaeuft.set(true);
+    this.abos.add(
+      this.steuerNachlauf.apiV1SteuerNachlaeufePost({ dokumente: [dokument.id] }).subscribe({
+        next: (antwort) => {
+          this.steuerNachlaufLaeuft.set(false);
+          const auftragId = antwort.auftraege?.[0];
+          if (auftragId === undefined || !Number.isSafeInteger(auftragId) || auftragId < 1) {
+            this.melden(this.texte.steuerNachlaufAntwortUngueltig);
+            return;
+          }
+          this.melden(this.texte.steuerNachlaufEingereiht);
+          this.steuerNachlaufAuftragId.set(auftragId);
+          this.steuerNachlaufStatus.set(null);
+          this.steuerNachlaufStatusAbfragen(auftragId);
+        },
+        error: (fehler: unknown) => {
+          this.steuerNachlaufLaeuft.set(false);
+          const code = fehler instanceof HttpErrorResponse ? fehler.status : 0;
+          this.melden(
+            code === 429
+              ? this.texte.steuerNachlaufBudgetErschoepft
+              : code === 409
+                ? this.texte.steuerNachlaufBereitsAktiv
+                : httpFehlerMeldung(fehler),
+          );
+        },
+      }),
+    );
+  }
+
+  protected steuerNachlaufErneutAbfragen(): void {
+    const auftragId = this.steuerNachlaufAuftragId();
+    if (auftragId !== null && Number.isSafeInteger(auftragId) && auftragId > 0) {
+      this.steuerNachlaufStatusAbfragen(auftragId);
+    }
+  }
+
+  protected steuerNachlaufFortsetzen(): void {
+    const stand = this.steuerNachlaufStatus();
+    const auftragId = stand?.auftragId;
+    if (
+      !stand?.fortsetzbar ||
+      !this.darfSteuerNachlauf() ||
+      stand.status !== 'BUDGET_ERSCHOEPFT' ||
+      auftragId === undefined ||
+      !Number.isSafeInteger(auftragId) ||
+      auftragId < 1 ||
+      this.steuerNachlaufFortsetzenLaeuft()
+    ) {
+      return;
+    }
+    this.steuerNachlaufFortsetzenLaeuft.set(true);
+    this.abos.add(
+      this.steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost(auftragId).subscribe({
+        next: () => {
+          this.steuerNachlaufFortsetzenLaeuft.set(false);
+          this.steuerNachlaufStatusFehler.set(false);
+          this.steuerNachlaufStatusAbfragen(auftragId);
+        },
+        error: (fehler: unknown) => {
+          this.steuerNachlaufFortsetzenLaeuft.set(false);
+          const code = fehler instanceof HttpErrorResponse ? fehler.status : 0;
+          this.melden(
+            code === 403
+              ? this.texte.steuerNachlaufFortsetzenVerweigert
+              : code === 429
+                ? this.texte.steuerNachlaufBudgetErschoepft
+                : code === 409
+                  ? this.texte.steuerNachlaufNichtFortsetzbar
+                  : httpFehlerMeldung(fehler),
+          );
+          this.steuerNachlaufStatusAbfragen(auftragId);
+        },
+      }),
+    );
+  }
+
+  protected steuerNachlaufStatusText(stand: FortschrittAntwort): string {
+    switch (stand.status) {
+      case 'OFFEN':
+        return this.texte.steuerNachlaufWartet;
+      case 'LAEUFT':
+        return this.texte.steuerNachlaufVerarbeitung;
+      case 'BUDGET_ERSCHOEPFT':
+        return this.texte.steuerNachlaufBudgetStatus;
+      case 'DEAKTIVIERT':
+        return this.texte.steuerNachlaufDeaktiviert;
+      case 'FERTIG':
+        return this.texte.steuerNachlaufFertig;
+      default:
+        return this.texte.steuerNachlaufFehler;
+    }
+  }
+
+  private steuerNachlaufStatusAbfragen(auftragId: number): void {
+    this.steuerNachlaufAuftragId.set(auftragId);
+    this.steuerNachlaufStatusFehler.set(false);
+    this.abos.add(
+      this.steuerNachlauf
+        .apiV1SteuerNachlaeufeAuftragIdGet(auftragId)
+        .pipe(
+          expand((stand) =>
+            stand.status === 'OFFEN' || stand.status === 'LAEUFT'
+              ? timer(1500).pipe(
+                  switchMap(() => this.steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdGet(auftragId)),
+                )
+              : EMPTY,
+          ),
+          tap((stand) => this.steuerNachlaufStatus.set(stand)),
+          catchError(() => {
+            this.steuerNachlaufStatusFehler.set(true);
+            return EMPTY;
+          }),
+        )
+        .subscribe(),
+    );
+  }
+
   protected vorschauNeuLaden(): void {
     const dokument = this.dokument();
     if (dokument) {
@@ -492,18 +651,20 @@ export class DokumentAnsicht {
   private wissensquellenLaden(id: string): void {
     this.wissensquellenLadezustand.set('laedt');
     this.wissensquelleFehler.set(null);
-    this.abos.add(this.wissensbasis.apiV1WissenQuellenGet().subscribe({
-      next: (quellen) => {
-        if (this.dokument()?.id !== id) return;
-        this.wissensquellen.set(quellen);
-        this.wissensquellenLadezustand.set('ok');
-      },
-      error: (fehler: unknown) => {
-        if (this.dokument()?.id !== id) return;
-        this.wissensquellenLadezustand.set('fehler');
-        this.wissensquelleFehler.set(httpFehlerMeldung(fehler));
-      },
-    }));
+    this.abos.add(
+      this.wissensbasis.apiV1WissenQuellenGet().subscribe({
+        next: (quellen) => {
+          if (this.dokument()?.id !== id) return;
+          this.wissensquellen.set(quellen);
+          this.wissensquellenLadezustand.set('ok');
+        },
+        error: (fehler: unknown) => {
+          if (this.dokument()?.id !== id) return;
+          this.wissensquellenLadezustand.set('fehler');
+          this.wissensquelleFehler.set(httpFehlerMeldung(fehler));
+        },
+      }),
+    );
   }
 
   private wissensquelleAendern(markieren: boolean): void {
@@ -524,34 +685,33 @@ export class DokumentAnsicht {
     const anfrage = markieren
       ? this.wissensbasis.apiV1DokumenteIdWissensquellePost(dokument.id)
       : this.wissensbasis.apiV1DokumenteIdWissensquelleDelete(dokument.id);
-    this.abos.add(anfrage.subscribe({
-      next: () => {
-        this.wissensquelleAktionLaeuft.set(false);
-        this.wissensquelleMeldung.set(
-          markieren ? this.texte.wissensquelleMarkiert : this.texte.wissensquelleEntfernt,
-        );
-        this.wissensquellenLaden(dokument.id);
-      },
-      error: (fehler: unknown) => {
-        this.wissensquelleAktionLaeuft.set(false);
-        this.wissensquelleFehler.set(wissensquelleFehlerMeldung(fehler));
-      },
-    }));
+    this.abos.add(
+      anfrage.subscribe({
+        next: () => {
+          this.wissensquelleAktionLaeuft.set(false);
+          this.wissensquelleMeldung.set(
+            markieren ? this.texte.wissensquelleMarkiert : this.texte.wissensquelleEntfernt,
+          );
+          this.wissensquellenLaden(dokument.id);
+        },
+        error: (fehler: unknown) => {
+          this.wissensquelleAktionLaeuft.set(false);
+          this.wissensquelleFehler.set(wissensquelleFehlerMeldung(fehler));
+        },
+      }),
+    );
   }
 
   private vorschauLaden(id: string): void {
     this.abos.add(
-      this.port
-        .adresse(id, 'pdfa', 'vorschau')
-        .pipe(switchMap((adresse) => this.adresseDatei(id, 'pdfa', 'vorschau', adresse)))
-        .subscribe({
+      this.port.adresse(id, 'pdfa', 'vorschau').subscribe({
         next: (adresse) => {
           this.blobAdresseMerken(adresse.url);
           this.pdfa.set(adresse);
           this.vorschau.set(sichereAdresse(adresse.url) ? 'ok' : 'fehler');
         },
         error: (fehler: unknown) => this.vorschau.set(status(fehler) === 404 ? 'fehlt' : 'fehler'),
-        }),
+      }),
     );
   }
 
@@ -597,10 +757,7 @@ export class DokumentAnsicht {
     fenster.opener = null;
     this.pdfaLaedt.set(true);
     this.abos.add(
-      this.port
-        .adresse(this.id(), 'pdfa', 'vorschau')
-        .pipe(switchMap((adresse) => this.adresseDatei(this.id(), 'pdfa', 'vorschau', adresse)))
-        .subscribe({
+      this.port.adresse(this.id(), 'pdfa', 'vorschau').subscribe({
         next: (adresse) => {
           this.pdfaLaedt.set(false);
           this.blobAdresseMerken(adresse.url);
@@ -618,7 +775,7 @@ export class DokumentAnsicht {
           fenster.close();
           this.dateiFehler.set(true);
         },
-        }),
+      }),
     );
   }
 
@@ -626,10 +783,7 @@ export class DokumentAnsicht {
     this.dateiFehler.set(false);
     this.geholt.set(null);
     this.abos.add(
-      this.port
-        .adresse(this.id(), variante, 'download')
-        .pipe(switchMap((adresse) => this.adresseDatei(this.id(), variante, 'download', adresse)))
-        .subscribe({
+      this.port.adresse(this.id(), variante, 'download').subscribe({
         next: (adresse) => {
           const url = sichereAdresse(adresse.url);
           if (!url) {
@@ -648,7 +802,7 @@ export class DokumentAnsicht {
           }
         },
         error: () => this.dateiFehler.set(true),
-        }),
+      }),
     );
   }
 
@@ -670,27 +824,10 @@ export class DokumentAnsicht {
     url.hash = `page=${seite}`;
     return url.href;
   }
-
-  private adresseDatei(
-    id: string,
-    variante: Variante,
-    ansicht: Ansicht,
-    adresse: DownloadAdresse,
-  ): Observable<DownloadAdresse> {
-    if (!adresse.proxy) return of(adresse);
-    return this.port.datei(id, variante, ansicht).pipe(
-      map((blob) => {
-        const url = URL.createObjectURL(blob);
-        this.blobAdresseMerken(url);
-        return { ...adresse, url, gueltigBis: new Date(Date.now() + 60 * 60_000).toISOString() };
-      }),
-    );
-  }
 }
 
 function gueltig(adresse: DownloadAdresse): boolean {
-  if (adresse.proxy) return true;
-  const bis = Date.parse(adresse.gueltigBis ?? '');
+  const bis = Date.parse(adresse.gueltigBis);
   return Number.isFinite(bis) && bis - Date.now() > RESERVE_MS;
 }
 

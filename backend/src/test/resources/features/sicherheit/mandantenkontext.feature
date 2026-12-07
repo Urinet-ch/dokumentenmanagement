@@ -115,11 +115,3 @@ Funktionalität: Mandanten-Kontext und Rechtematrix
       | A12 | erlaubt | 403                 | 403                  | 403              |
       | A13 | erlaubt | 403                 | 403                  | 403              |
       | A14 | erlaubt | 403                 | 403                  | 403              |
-      | A30 | erlaubt | 403                 | 403                  | 403              |
-      | A31 | erlaubt | 403                 | 403                  | 403              |
-      | A32 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A33 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A34 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A35 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A36 | erlaubt | 403                 | 403                  | 403              |
-      | A37 | erlaubt | 403                 | 403                  | 403              |

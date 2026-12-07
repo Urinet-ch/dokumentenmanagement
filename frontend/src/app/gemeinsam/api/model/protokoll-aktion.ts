@@ -44,6 +44,8 @@ export const ProtokollAktion = {
     WissenAbgeschaltet: 'WISSEN_ABGESCHALTET',
     StapelEmpfangen: 'STAPEL_EMPFANGEN',
     StapelDublette: 'STAPEL_DUBLETTE',
+    SteuerNachlaufStarten: 'STEUER_NACHLAUF_STARTEN',
+    SteuerNachlaufFortsetzen: 'STEUER_NACHLAUF_FORTSETZEN',
     SteuerMarkierungAnlegen: 'STEUER_MARKIERUNG_ANLEGEN',
     SteuerMarkierungAendern: 'STEUER_MARKIERUNG_AENDERN',
     SteuerMarkierungBestaetigen: 'STEUER_MARKIERUNG_BESTAETIGEN',

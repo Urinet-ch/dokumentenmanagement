@@ -3,6 +3,8 @@
 // Aufruf wie `ng build`: node scripts/ng-build.mjs [Argumente von ng build]
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pruefeScannerWorker } from './pruefe-scanner-worker.mjs';
 
 export function version(pom) {
   return (
@@ -36,12 +38,35 @@ export function defines(env, pom, jetzt = new Date()) {
   }).map(([name, text]) => `--define=${name}=${JSON.stringify(text)}`);
 }
 
+export function istEntwicklungsBuild(buildArgs) {
+  const konfigurationsArgument = buildArgs.findIndex(
+    (arg) => arg === '--configuration' || arg === '-c',
+  );
+  const inlineKonfiguration = buildArgs.find(
+    (arg) => arg.startsWith('--configuration=') || arg.startsWith('-c='),
+  );
+  const konfiguration = inlineKonfiguration
+    ? inlineKonfiguration.slice(inlineKonfiguration.indexOf('=') + 1)
+    : konfigurationsArgument >= 0
+      ? buildArgs[konfigurationsArgument + 1]
+      : undefined;
+  return konfiguration?.split(',').includes('development') ?? false;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const buildArgs = process.argv.slice(2);
   const args = [
     'ng',
     'build',
     ...defines(process.env, readFileSync('../backend/pom.xml', 'utf8')),
-    ...process.argv.slice(2),
+    ...buildArgs,
   ];
-  process.exit(spawnSync('npx', args, { stdio: 'inherit' }).status ?? 1);
+  const status = spawnSync('npx', args, { stdio: 'inherit' }).status ?? 1;
+  if (status !== 0) {
+    process.exit(status);
+  }
+
+  if (!istEntwicklungsBuild(buildArgs)) {
+    pruefeScannerWorker(resolve('dist/frontend/browser'));
+  }
 }

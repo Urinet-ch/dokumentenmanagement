@@ -63,11 +63,6 @@ public class MandantProvisionierung {
 
     public Mandant anlegen(String code, String name, String geschaeftsjahresende,
                            Optional<MandantVerwaltungsrollen> rollen) {
-        return anlegen(code, name, geschaeftsjahresende, rollen, false);
-    }
-
-    public Mandant anlegen(String code, String name, String geschaeftsjahresende,
-                           Optional<MandantVerwaltungsrollen> rollen, boolean privatmandant) {
         MandantCode mandantCode;
         Geschaeftsjahresende ende;
         String bucketName;
@@ -99,13 +94,12 @@ public class MandantProvisionierung {
                 ? fortsetzen.map(Mandant::name).orElse(code) : name;
         MandantVerwaltungsrollen verwaltungsrollen = rollen.orElseGet(() -> fortsetzen
                 .map(Mandant::verwaltungsrollen).orElseGet(() -> verwaltungsrollenSeed.fuer(mandantCode)));
-        privatmandant = fortsetzen.map(Mandant::privatmandant).orElse(privatmandant);
         if (fortsetzen.isPresent()
                 && Set.copyOf(fortsetzen.get().verwaltungsrollen().werte()).equals(Set.copyOf(verwaltungsrollen.werte()))) {
             verwaltungsrollen = fortsetzen.get().verwaltungsrollen();
         }
         Mandant mandant = new Mandant(mandantCode, anzeigename, mandantCode.schema(), bucketName, ende, false,
-                verwaltungsrollen, privatmandant);
+                verwaltungsrollen);
         if (fortsetzen.isPresent() && !fortsetzen.get().equals(mandant)) {
             throw new MandantFehler(MandantFehler.Grund.MANDANT_EXISTIERT,
                     "Mandant " + code + " ist in Provisionierung mit anderen Angaben "
@@ -129,7 +123,7 @@ public class MandantProvisionierung {
         bucket.einrichten(bucketName);
         register.aktivieren(mandantCode);
         mandant = new Mandant(mandantCode, anzeigename, mandantCode.schema(), bucketName, ende, true,
-                verwaltungsrollen, privatmandant);
+                verwaltungsrollen);
         LOG.infof("Mandant %s angelegt (Schema %s, Bucket %s, %d Dokumentarten)", code, mandant.schema(), bucketName,
                 konfigurationFuerMandant.arten().size());
         return mandant;

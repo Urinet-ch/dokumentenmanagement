@@ -5,6 +5,7 @@ import ch.urinet.archiv.export.domain.Belegliste;
 import ch.urinet.archiv.export.domain.ExportDateiname;
 import ch.urinet.archiv.export.domain.Geschaeftsjahr;
 import ch.urinet.archiv.export.domain.Pruefsummen;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 
 import java.io.FilterOutputStream;
 import java.io.IOException;
@@ -88,14 +89,20 @@ public class ExportSchreiber {
     private final ExportBelege belege;
     private final Quelle quelle;
     private final int seite;
+    private final Optional<Sichtregel> sicht;
 
     public ExportSchreiber(ExportBelege belege, Quelle quelle, int seite) {
+        this(belege, quelle, seite, Optional.empty());
+    }
+
+    public ExportSchreiber(ExportBelege belege, Quelle quelle, int seite, Optional<Sichtregel> sicht) {
         if (seite < 1) {
             throw new IllegalArgumentException("Seitengrösse mindestens 1");
         }
         this.belege = Objects.requireNonNull(belege, "belege");
         this.quelle = Objects.requireNonNull(quelle, "quelle");
         this.seite = seite;
+        this.sicht = Objects.requireNonNull(sicht, "sicht");
     }
 
     public Ergebnis schreiben(Geschaeftsjahr jahr, OutputStream ziel, ExportVollstaendigkeit.Dateien bericht)
@@ -113,7 +120,7 @@ public class ExportSchreiber {
         int belegdateien = 0;
         Optional<UUID> nach = Optional.empty();
         while (true) {
-            List<ExportBelege.Beleg> liste = belege.seite(jahr.jahr(), nach, seite);
+            List<ExportBelege.Beleg> liste = belege.seite(jahr.jahr(), nach, seite, sicht);
             for (ExportBelege.Beleg beleg : liste) {
                 if (beleg.dateien().isEmpty()) {
                     throw new IllegalStateException("Archiviertes Dokument ohne Datei: " + beleg.id());
@@ -199,16 +206,18 @@ public class ExportSchreiber {
         }
         int manifestdateien = 0;
         Set<LocalDate> mitManifest = new HashSet<>();
-        for (ExportBelege.Manifestdatei m : belege.manifeste(von, bis)) {
-            unterbrochen();
-            String pfad = MANIFESTE + m.datum() + "." + m.endung();
-            Kopie kopie = manifestEintrag(zip, pfad, m.schluessel(), m.sha256());
-            if (!kopie.sha256().equalsIgnoreCase(m.sha256())) {
-                throw new PruefsummeWeichtAb(m.schluessel());
+        if (sicht.isEmpty()) {
+            for (ExportBelege.Manifestdatei m : belege.manifeste(von, bis)) {
+                unterbrochen();
+                String pfad = MANIFESTE + m.datum() + "." + m.endung();
+                Kopie kopie = manifestEintrag(zip, pfad, m.schluessel(), m.sha256());
+                if (!kopie.sha256().equalsIgnoreCase(m.sha256())) {
+                    throw new PruefsummeWeichtAb(m.schluessel());
+                }
+                summen.add(new String[]{kopie.sha256(), pfad});
+                manifestdateien++;
+                mitManifest.add(m.datum());
             }
-            summen.add(new String[]{kopie.sha256(), pfad});
-            manifestdateien++;
-            mitManifest.add(m.datum());
         }
         MessageDigest liste = sha256();
         zip.putNextEntry(new ZipEntry(Belegliste.DATEINAME));
@@ -228,8 +237,8 @@ public class ExportSchreiber {
         zip.closeEntry();
         zip.finish();
         zip.flush();
-        int ohneManifest = archivierungstage.entrySet().stream().filter(t -> !mitManifest.contains(t.getKey()))
-                .mapToInt(Map.Entry::getValue).sum();
+        int ohneManifest = sicht.isPresent() ? 0 : archivierungstage.entrySet().stream()
+                .filter(t -> !mitManifest.contains(t.getKey())).mapToInt(Map.Entry::getValue).sum();
         return new Ergebnis(anzahl, belegdateien, manifestdateien, ohneManifest);
     }
 

@@ -15,14 +15,9 @@ import java.util.regex.Pattern;
 public final class SichtregelSql {
 
     /** Spaltennamen je Sprache: HQL-Attribute der Entität oder SQL-Spalten mit Alias; feste Bezeichner. */
-    public record Spalten(String bestaetigt, String erstelltVon, String vertraulichkeit, String personBenutzer,
-                          String datum) {
-        public Spalten(String bestaetigt, String erstelltVon, String vertraulichkeit, String personBenutzer) {
-            this(bestaetigt, erstelltVon, vertraulichkeit, personBenutzer, "datum");
-        }
-
+    public record Spalten(String bestaetigt, String erstelltVon, String vertraulichkeit, String personBenutzer) {
         public Spalten {
-            for (String spalte : List.of(bestaetigt, erstelltVon, vertraulichkeit, personBenutzer, datum)) {
+            for (String spalte : List.of(bestaetigt, erstelltVon, vertraulichkeit, personBenutzer)) {
                 if (!SPALTE.matcher(spalte).matches()) {
                     throw new IllegalArgumentException("Ungültige Spalte");
                 }
@@ -35,7 +30,7 @@ public final class SichtregelSql {
                 throw new IllegalArgumentException("Ungültiger Alias");
             }
             return new Spalten(alias + ".bestaetigt", alias + ".erstellt_von", alias + ".vertraulichkeit",
-                    alias + ".person_benutzer", alias + ".datum");
+                    alias + ".person_benutzer");
         }
     }
 
@@ -61,44 +56,32 @@ public final class SichtregelSql {
                 (
                     coalesce((select inhalt #>> '{steuer,mandantenart}'
                               from konfiguration_version order by version desc limit 1), 'FIRMA') <> 'PRIVAT'
-                    or (
-                        exists (
-                            select 1 from steuer_markierung m
-                            join lateral (
-                                select v.status from steuer_markierung_version v
-                                where v.markierung_id = m.id order by v.version desc limit 1
-                            ) stand on true
-                            where m.dokument_id = %1$s.id
-                              and stand.status = 'BESTAETIGT'
-                        )
-                        and not exists (
+                    or coalesce((
+                        select bool_and(exists (
                             select 1
-                            from steuer_markierung m
-                            join lateral (
-                                select v.steuerjahr, v.status
-                                from steuer_markierung_version v
-                                where v.markierung_id = m.id
-                                order by v.version desc
-                                limit 1
-                            ) stand on true
-                            where m.dokument_id = %1$s.id
-                              and stand.status = 'BESTAETIGT'
+                            from steuer_jahresfreigabe f
+                            where f.jahr = stand.steuerjahr
+                              and f.treuhaender_id = :jahresfreigabeBenutzer
+                              and f.widerrufen_am is null
                               and not exists (
                                   select 1
-                                  from steuer_jahresfreigabe f
-                                  where f.jahr = stand.steuerjahr
-                                    and f.treuhaender_id = :jahresfreigabeBenutzer
-                                    and f.widerrufen_am is null
-                                    and not exists (
-                                        select 1
-                                        from steuer_jahresfreigabe neuer
-                                        where neuer.jahr = f.jahr
-                                          and neuer.treuhaender_id = f.treuhaender_id
-                                          and neuer.id > f.id
-                                  )
+                                  from steuer_jahresfreigabe neuer
+                                  where neuer.jahr = f.jahr
+                                    and neuer.treuhaender_id = f.treuhaender_id
+                                    and neuer.id > f.id
                               )
-                        )
-                    )
+                        ))
+                        from steuer_markierung m
+                        join lateral (
+                            select v.steuerjahr, v.status
+                            from steuer_markierung_version v
+                            where v.markierung_id = m.id
+                            order by v.version desc
+                            limit 1
+                        ) stand on true
+                        where m.dokument_id = %1$s.id
+                          and stand.status = 'BESTAETIGT'
+                    ), false)
                 )
                 """.formatted(alias);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());

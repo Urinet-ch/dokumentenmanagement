@@ -14,8 +14,6 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 /** Persisteert jaarfreigaven append-only in het schema van de huidige, uit het token afgeleide Mandant. */
 @ApplicationScoped
@@ -41,22 +39,6 @@ public class JdbcJahresfreigabeRepository implements JahresfreigabeRepository {
         return zeilen.stream().findFirst().map(z -> new Jahresfreigabe(
                 (String) z[0], jahr, treuhaenderId, (String) z[1], zeit(z[2]),
                 (String) z[3], z[4] == null ? null : zeit(z[4])));
-    }
-
-    @Override
-    public Set<Integer> freigegebeneJahre(MandantCode mandant, String treuhaenderId) {
-        @SuppressWarnings("unchecked")
-        List<Integer> jahre = em.get().createNativeQuery("""
-                select jahr from (
-                    select distinct on (jahr) jahr, widerrufen_am
-                    from steuer_jahresfreigabe
-                    where mandant = :mandant and treuhaender_id = :treuhaender
-                    order by jahr, id desc
-                ) letzte_freigabe
-                where widerrufen_am is null
-                """).setParameter("mandant", mandant.wert()).setParameter("treuhaender", treuhaenderId)
-                .getResultList();
-        return jahre.stream().collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

@@ -41,7 +41,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     private record Cleanup(String sql, Object wert) {
     }
 
-    private record Stapelbereich(UUID dokument, int seite) {
+    private record Stapelbereich(UUID dokument, int von, int bis) {
     }
 
     private static final String MANDANT = "urinet";
@@ -69,10 +69,13 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     private int konfigurationsversion;
     private boolean freigegeben;
     private boolean freigegeben2026;
-    private boolean markiert2025Auch2026;
     private boolean vorbereitet;
+    private boolean unzugeordneteInhaltsseite;
     private UUID stapel;
     private String stapelSchluessel;
+    private String stapelPruefsumme;
+    private long stapelGroesse;
+    private UUID parallelLauf;
     private final UUID quelle2025 = UUID.randomUUID();
     private final UUID quelle2026 = UUID.randomUUID();
     private final UUID lauf2025 = UUID.randomUUID();
@@ -93,6 +96,8 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         konfigurationsversion = privatKonfigurationAnlegen();
         konfigurationCache.invalidieren(new MandantCode(MANDANT));
         vorbereitet = true;
+        unzugeordneteInhaltsseite = false;
+        parallelLauf = null;
         dokument2025 = dokumentAnlegen(JAHR_1);
         dokument2026 = dokumentAnlegen(JAHR_2);
         dokumentOhneMarkierung = Testdokumente.anlegen(datenbank.get(),
@@ -119,33 +124,71 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     @Wenn("das erste Dokument zusätzlich für das Jahr {int} bestätigt markiert wird")
     public void weiteresJahrMarkieren(int jahr) throws SQLException {
         markierungAnlegen(dokument2025, jahr);
-        markiert2025Auch2026 = true;
     }
 
-    @Dann("die A25-Stapelliste und das Protokoll zeigen nur sichtbare Dokumente")
-    public void stapelSichtbarkeitPruefen() {
-        int erwartet = freigegeben2026 ? 1 : 0;
-        if (freigegeben && (!markiert2025Auch2026 || freigegeben2026)) {
-            erwartet++;
+    @Angenommen("die letzte Inhaltsseite ist keinem Dokument zugeordnet")
+    public void letzteInhaltsseiteNichtZugeordnet() throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement p = c.prepareStatement("update " + SCHEMA
+                     + ".stapel_seite set dokument_id = null, seite_im_dokument = null "
+                     + "where stapel_id = ? and nr = 4")) {
+            p.setObject(1, stapel);
+            assertThat(p.executeUpdate()).isEqualTo(1);
         }
+        unzugeordneteInhaltsseite = true;
+    }
+
+    @Wenn("für die sichtbare Quelle 2025 ein neuer Quelllauf gestartet wird")
+    public void quellenlaufParallelStarten() throws SQLException {
+        parallelLauf = UUID.randomUUID();
+        try (Connection c = datenbank.get().getConnection()) {
+            try (PreparedStatement p = c.prepareStatement("insert into " + SCHEMA
+                    + ".quelle_lauf (id, quelle_id, art, status, gefunden, neu, gestartet) "
+                    + "values (?, ?, 'ECHT', 'LAEUFT', 0, 0, now())")) {
+                p.setObject(1, parallelLauf);
+                p.setObject(2, quelle2025);
+                p.executeUpdate();
+            }
+            try (PreparedStatement p = c.prepareStatement("update " + SCHEMA
+                    + ".quelle set letzter_lauf = ? where id = ?")) {
+                p.setObject(1, parallelLauf);
+                p.setObject(2, quelle2025);
+                assertThat(p.executeUpdate()).isEqualTo(1);
+            }
+        }
+    }
+
+    @Dann("sind die Quellläufe der Quelle 2025 verborgen")
+    public void quelllaeufeParallelVerborgen() {
+        assertThat(anfrage("treuhaender-urinet",
+                "/api/v1/quellen/" + quellenCode + "-a/laeufe").statusCode()).isEqualTo(404);
+    }
+
+    @Dann("die A25-Stapelliste und das Protokoll bleiben verborgen, solange nicht alle Dokumente sichtbar sind")
+    public void stapelSichtbarkeitPruefen() {
+        boolean vollstaendigSichtbar = freigegeben && freigegeben2026 && !unzugeordneteInhaltsseite;
         Response liste = anfrage("treuhaender-urinet", "/api/v1/stapel");
         assertThat(liste.statusCode()).as(liste.asString()).isEqualTo(200);
-        if (erwartet == 0) {
+        if (!vollstaendigSichtbar) {
             assertThat(ids(liste, "id")).doesNotContain(stapel.toString());
             assertThat(anfrage("treuhaender-urinet", "/api/v1/stapel/" + stapel).statusCode()).isEqualTo(404);
             return;
         }
         assertThat(ids(liste, "id")).containsExactly(stapel.toString());
-        assertThat(liste.jsonPath().getInt("[0].dokumente")).isEqualTo(erwartet);
-        assertThat(liste.jsonPath().getInt("[0].seiten")).isEqualTo(erwartet);
-        assertThat(liste.jsonPath().getInt("[0].inhalt")).isEqualTo(erwartet);
+        assertThat(liste.jsonPath().getInt("[0].dokumente")).isEqualTo(2);
+        assertThat(liste.jsonPath().getInt("[0].seiten")).isEqualTo(4);
+        assertThat(liste.jsonPath().getString("[0].sha256")).isEqualTo(stapelPruefsumme);
+        assertThat(liste.jsonPath().getLong("[0].groesse")).isEqualTo(stapelGroesse);
 
         Response protokoll = anfrage("treuhaender-urinet", "/api/v1/stapel/" + stapel);
         assertThat(protokoll.statusCode()).as(protokoll.asString()).isEqualTo(200);
-        assertThat(protokoll.jsonPath().getList("dokumente.id", String.class)).hasSize(erwartet);
-        assertThat(protokoll.jsonPath().getList("seiten")).hasSize(erwartet);
-        assertThat(protokoll.jsonPath().getInt("stapel.dokumente")).isEqualTo(erwartet);
-        assertThat(protokoll.jsonPath().getInt("stapel.seiten")).isEqualTo(erwartet);
+        assertThat(ids(protokoll, "dokumente.id")).containsExactlyInAnyOrder(
+                dokument2025.toString(), dokument2026.toString());
+        assertThat(protokoll.jsonPath().getList("seiten")).hasSize(4);
+        assertThat(protokoll.jsonPath().getInt("stapel.dokumente")).isEqualTo(2);
+        assertThat(protokoll.jsonPath().getInt("stapel.seiten")).isEqualTo(4);
+        assertThat(protokoll.jsonPath().getString("stapel.sha256")).isEqualTo(stapelPruefsumme);
+        assertThat(protokoll.jsonPath().getLong("stapel.groesse")).isEqualTo(stapelGroesse);
     }
 
     @Wenn("der Inhaber das Jahr {int} widerruft")
@@ -211,6 +254,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                 new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", lauf2026),
                 new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneMarkierung),
                 new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", laufOhneDokument),
+                new Cleanup("delete from " + SCHEMA + ".quelle_lauf where id = ?", parallelLauf),
                 new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2025),
                 new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelle2026),
                 new Cleanup("delete from " + SCHEMA + ".quelle where id = ?", quelleOhneMarkierung),
@@ -372,14 +416,16 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         String schluessel = "eingang/stapel/" + stapelId + ".pdf";
         String version = TestAblage.ablegen(MANDANT, schluessel, pdf);
         stapelSchluessel = schluessel;
+        stapelPruefsumme = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf));
+        stapelGroesse = pdf.length;
         try (Connection c = datenbank.get().getConnection()) {
             try (PreparedStatement p = c.prepareStatement("""
                     insert into %s.stapel (id, profil, eingang, sha256, groesse, s3_schluessel, s3_version,
                         seiten, inhalt, trenn, ordner, leer, dokumente, status, bilanz_ok, empfangen)
-                    values (?, 'STAPEL', 'SFTP', ?, ?, ?, ?, 4, 4, 0, 0, 0, 3, 'GETRENNT', true, now())
+                    values (?, 'STAPEL', 'SFTP', ?, ?, ?, ?, 4, 4, 0, 0, 0, 2, 'GETRENNT', true, now())
                     """.formatted(SCHEMA))) {
                 p.setObject(1, stapelId);
-                p.setString(2, HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf)));
+                p.setString(2, stapelPruefsumme);
                 p.setLong(3, pdf.length);
                 p.setString(4, schluessel);
                 p.setString(5, version);
@@ -387,6 +433,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                 stapel = stapelId;
             }
             for (int nr = 1; nr <= 4; nr++) {
+                boolean erstesDokument = nr <= 2;
                 try (PreparedStatement p = c.prepareStatement("""
                         insert into %s.stapel_seite (stapel_id, nr, typ, tinte_anteil, tinte_anteil_genau,
                             knapp_leer, dokument_id, seite_im_dokument)
@@ -394,20 +441,19 @@ public class DokumentJahresfreigabeEndpunktSchritte {
                         """.formatted(SCHEMA))) {
                     p.setObject(1, stapel);
                     p.setInt(2, nr);
-                    p.setObject(3, nr == 1 ? dokument2025 : nr == 2 ? dokument2026
-                            : nr == 3 ? dokumentOhneMarkierung : null);
-                    p.setObject(4, nr == 4 ? null : 1);
+                    p.setObject(3, erstesDokument ? dokument2025 : dokument2026);
+                    p.setInt(4, erstesDokument ? nr : nr - 2);
                     p.executeUpdate();
                 }
             }
-            for (Stapelbereich zuordnung : List.of(new Stapelbereich(dokument2025, 1),
-                    new Stapelbereich(dokument2026, 2), new Stapelbereich(dokumentOhneMarkierung, 3))) {
+            for (Stapelbereich zuordnung : List.of(new Stapelbereich(dokument2025, 1, 2),
+                    new Stapelbereich(dokument2026, 3, 4))) {
                 try (PreparedStatement p = c.prepareStatement("""
                         update %s.dokument set stapel_id = ?, stapel_von = ?, stapel_bis = ? where id = ?
                         """.formatted(SCHEMA))) {
                     p.setObject(1, stapel);
-                    p.setInt(2, zuordnung.seite());
-                    p.setInt(3, zuordnung.seite());
+                    p.setInt(2, zuordnung.von());
+                    p.setInt(3, zuordnung.bis());
                     p.setObject(4, zuordnung.dokument());
                     assertThat(p.executeUpdate()).isEqualTo(1);
                 }
@@ -445,14 +491,18 @@ public class DokumentJahresfreigabeEndpunktSchritte {
     }
 
     private boolean stapelseiteSichtbar(String benutzer, int jahr) {
-        Response antwort = anfrage(benutzer, "/api/v1/stapel/" + stapel + "/seiten/"
-                + (jahr == JAHR_1 ? 1 : 2) + "/vorschau");
-        assertThat(anfrage(benutzer, "/api/v1/stapel/" + stapel + "/seiten/3/vorschau").statusCode()).isEqualTo(404);
-        assertThat(anfrage(benutzer, "/api/v1/stapel/" + stapel + "/seiten/4/vorschau").statusCode()).isEqualTo(404);
-        if (antwort.statusCode() == 404) return false;
-        assertThat(antwort.statusCode()).isEqualTo(200);
-        assertThat(antwort.contentType()).startsWith("image/png");
-        return true;
+        boolean vollstaendigSichtbar = freigegeben && freigegeben2026 && !unzugeordneteInhaltsseite;
+        for (int nummer = 1; nummer <= 4; nummer++) {
+            Response antwort = anfrage(benutzer,
+                    "/api/v1/stapel/" + stapel + "/seiten/" + nummer + "/vorschau");
+            if (!vollstaendigSichtbar) {
+                assertThat(antwort.statusCode()).isEqualTo(404);
+                continue;
+            }
+            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+            assertThat(antwort.contentType()).startsWith("image/png");
+        }
+        return vollstaendigSichtbar;
     }
 
     private boolean registerSichtbar(String benutzer, int jahr) {

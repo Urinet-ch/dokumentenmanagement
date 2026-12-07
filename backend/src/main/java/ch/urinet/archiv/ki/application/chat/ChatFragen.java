@@ -40,7 +40,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import java.util.function.Function;
 
 /**
  * Eine Frage an den Chat (Spec 02, Aufgabe 7.3, Req 3.8, 5.4, 5.5; design.md «Vertrag Welle 7»). Kurze Transaktionen
@@ -78,7 +77,6 @@ public class ChatFragen {
     private final WissenschatZugang wissenschat;
     private final TransactionSynchronizationRegistry transaktionen;
     private final int fragenJeStunde;
-    private final Function<Benutzer, Sichtregel> sichtregeln;
     private final Clock uhr = Clock.systemUTC();
     // je Frage ein Thread; die Zahl begrenzt ChatGrenzen (archiv.chat.gleichzeitig-gesamt)
     private final ExecutorService ausfuehrung = Executors.newThreadPerTaskExecutor(
@@ -88,23 +86,7 @@ public class ChatFragen {
     public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
                       MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
                       TransactionSynchronizationRegistry transaktionen,
-                      @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde,
-                      SichtregelPort sichtregeln) {
-        this(agent, speicher, grenzen, kontext, einstellungen, wissenschat, transaktionen, fragenJeStunde,
-                sichtregeln::fuer);
-    }
-
-    public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
-                      MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
-                      TransactionSynchronizationRegistry transaktionen, int fragenJeStunde) {
-        this(agent, speicher, grenzen, kontext, einstellungen, wissenschat, transaktionen, fragenJeStunde,
-                Sichtregel::fuer);
-    }
-
-    private ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
-                       MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
-                       TransactionSynchronizationRegistry transaktionen, int fragenJeStunde,
-                       Function<Benutzer, Sichtregel> sichtregeln) {
+                      @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde) {
         if (fragenJeStunde < 1) {
             throw new IllegalArgumentException("archiv.chat.fragen-je-stunde muss mindestens 1 sein");
         }
@@ -116,7 +98,6 @@ public class ChatFragen {
         this.wissenschat = wissenschat;
         this.transaktionen = transaktionen;
         this.fragenJeStunde = fragenJeStunde;
-        this.sichtregeln = sichtregeln;
     }
 
     /** Angenommene Frage: Gespräch, Anfrage an den Agenten und belegter Platz (bis {@link #starten} ihn freigibt). */
@@ -241,7 +222,8 @@ public class ChatFragen {
                     synchronized (steuer) {
                         steuer.set(true);
                         if (!steuerVorgemerkt.get()) {
-                            kontext.mit(annahme.anfrage().mandant(), () -> speicher.steuerwerkzeugVormerken(id));
+                            kontext.mit(annahme.anfrage().mandant(),
+                                    () -> speicher.steuerwerkzeugVormerken(id, annahme.laufId()));
                             steuerVorgemerkt.set(true);
                             if (ereignis instanceof ChatEreignis.WerkzeugErgebnis && !abbruch.gesetzt()) {
                                 // Bei überschrittener Rundengrenze gibt es keinen Werkzeugstart.
@@ -285,7 +267,8 @@ public class ChatFragen {
                 case OK -> {
                     strom.accept(new ChatAusgabe.Quellen(antwort.quellen()));
                     if (nachrichtId == null) {
-                        strom.accept(new ChatAusgabe.FertigOhneNachricht(id, antwort.tokens().orElseThrow()));
+                        strom.accept(new ChatAusgabe.FertigOhneNachricht(id, annahme.laufId(),
+                                antwort.tokens().orElseThrow()));
                     } else {
                         strom.accept(new ChatAusgabe.Fertig(id, nachrichtId, antwort.tokens().orElseThrow()));
                     }

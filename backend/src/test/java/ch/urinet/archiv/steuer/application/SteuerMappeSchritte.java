@@ -94,10 +94,13 @@ public class SteuerMappeSchritte {
     private final Map<String, UUID> dokumente = new HashMap<>();
     private final Map<UUID, Integer> dokumentjahre = new HashMap<>();
     private final List<UUID> markierungen = new ArrayList<>();
+    private final List<UUID> mappen = new ArrayList<>();
     private int steuerjahr;
     private UUID mappeId;
     private Long andererAuftrag;
     private Response antwort;
+    private List<Response> treuhaenderMappeAntworten = List.of();
+    private long verweigerungenVorher;
     private SteuerMappeGrenzen.Ueberschritten grenzfehler;
     private SteuerMappeProtokoll originalesProtokoll;
     private SteuerkategorienAbfrageKonfiguration originaleKategorien;
@@ -107,10 +110,13 @@ public class SteuerMappeSchritte {
         dokumente.clear();
         dokumentjahre.clear();
         markierungen.clear();
+        mappen.clear();
         steuerjahr = 0;
         mappeId = null;
         andererAuftrag = null;
         antwort = null;
+        treuhaenderMappeAntworten = List.of();
+        verweigerungenVorher = 0;
         grenzfehler = null;
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -126,6 +132,87 @@ public class SteuerMappeSchritte {
         }
     }
 
+    @Angenommen("der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben")
+    public void treuhaenderJahresfreigabeErteilen() {
+        jahresfreigabeErteilen();
+    }
+
+    @Angenommen("der Inhaber hat die Jahresfreigabe für das isolierte Steuerjahr widerrufen")
+    public void treuhaenderJahresfreigabeWiderrufen() {
+        jahresfreigabeErteilen();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
+                        + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
+                .then().statusCode(204);
+    }
+
+    @Wenn("der Treuhänder die Mappe mit A34 für das isolierte Steuerjahr nutzt")
+    public void treuhaenderMappeFreigegeben() throws SQLException {
+        verweigerungenVorher = a34Verweigerungen();
+        String token = Testanmeldung.token("treuhaender-urinet");
+        Response anforderung = given().auth().oauth2(token)
+                .when().post("/api/v1/steuerjahre/" + steuerjahr + "/mappen");
+        mappen.add(UUID.fromString(anforderung.jsonPath().getString("id")));
+        int anderesJahr = steuerjahr < 9999 ? steuerjahr + 1 : steuerjahr - 1;
+        treuhaenderMappeAntworten = List.of(anforderung,
+                given().auth().oauth2(token).when().get("/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId),
+                given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId),
+                given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)),
+                given().auth().oauth2(token).when().post("/api/v1/steuerjahre/" + anderesJahr + "/mappen"));
+    }
+
+    @Dann("ist die Mappe nur für das freigegebene Jahr erreichbar")
+    public void mappeNurFreigegebenesJahr() throws SQLException {
+        assertThat(treuhaenderMappeAntworten).hasSize(5);
+        assertThat(treuhaenderMappeAntworten.get(0).statusCode()).isEqualTo(202);
+        assertThat(treuhaenderMappeAntworten.get(1).statusCode()).isEqualTo(200);
+        assertThat(treuhaenderMappeAntworten.get(2).statusCode()).isEqualTo(200);
+        assertThat(treuhaenderMappeAntworten.get(3).statusCode()).isEqualTo(200);
+        assertThat(treuhaenderMappeAntworten.get(3).getContentType()).contains("application/pdf");
+        assertThat(treuhaenderMappeAntworten.get(4).statusCode()).isEqualTo(403);
+        assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(1);
+    }
+
+    @Wenn("der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt")
+    public void treuhaenderMappeOhneFreigabe() throws SQLException {
+        verweigerungenVorher = a34Verweigerungen();
+        String token = Testanmeldung.token("treuhaender-urinet");
+        String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
+        treuhaenderMappeAntworten = List.of(
+                given().auth().oauth2(token).when().post(pfad),
+                given().auth().oauth2(token).when().get(pfad + "/" + mappeId),
+                given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId),
+                given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)));
+    }
+
+    @Dann("werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen")
+    public void mappeZugriffeVerweigert() throws SQLException {
+        assertThat(treuhaenderMappeAntworten).hasSize(4).allSatisfy(antwort ->
+                assertThat(antwort.statusCode()).isEqualTo(403));
+        assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(treuhaenderMappeAntworten.size());
+    }
+
+    private void jahresfreigabeErteilen() {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType(io.restassured.http.ContentType.JSON)
+                .body(Map.of("jahr", steuerjahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .when().post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+    }
+
+    private long a34Verweigerungen() throws SQLException {
+        String schema = new MandantCode(MANDANT).schema();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + schema + ".zugriff_protokoll "
+                             + "where benutzer = ? and aktion = 'VERWEIGERT' and details->>'grund' = 'A34'")) {
+            abfrage.setString(1, Testanmeldung.sub("treuhaender-urinet"));
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getLong(1);
+            }
+        }
+    }
+
     @Before("@spec-11 and (@req-6.1 or @req-6.5)")
     public void steuerfunktionAktivieren() {
         originaleKategorien = ClientProxy.unwrap(kategorien);
@@ -137,7 +224,7 @@ public class SteuerMappeSchritte {
 
             @Override
             public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
-                return Set.of("A", "A1", "B", "C", "D", "FREMD", "Z").contains(code)
+                return Set.of("A", "A1", "B", "C", "D", "FREMD", "PERSONAL_TEST", "Z").contains(code)
                         ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         }, SteuerkategorienAbfrageKonfiguration.class);
@@ -154,11 +241,11 @@ public class SteuerMappeSchritte {
             originaleKategorien = null;
         }
         String schema = new MandantCode(MANDANT).schema();
-        if (mappeId != null) {
+        for (UUID id : mappen) {
             ausfuehren("delete from public.auftrag where typ = 'STEUER_MAPPE' and nutzlast->>'mappeId' = ?",
-                    mappeId.toString());
-            ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", mappeId);
-            TestAblage.loeschen(MANDANT, "steuer-mappen/" + mappeId + ".pdf", k -> true);
+                    id.toString());
+            ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", id);
+            TestAblage.loeschen(MANDANT, "steuer-mappen/" + id + ".pdf", k -> true);
         }
         if (andererAuftrag != null) {
             ausfuehren("delete from public.auftrag where id = ?", andererAuftrag);
@@ -207,9 +294,21 @@ public class SteuerMappeSchritte {
                 dokumentId = dokumentAnlegen(name, zeile.get("dokumentstatus"),
                         LocalDate.parse(zeile.get("datum")), steuerjahr);
             }
+            String versatz = zeile.get("steuerjahrversatz");
+            int markierungsjahr = steuerjahr + (versatz == null || versatz.isBlank() ? 0
+                    : Integer.parseInt(versatz));
             markierungAnlegen(dokumentId, zeile.get("code"), zeile.get("kategorie"),
-                    new java.math.BigDecimal(zeile.get("betrag")), zeile.get("markierungsstatus"), steuerjahr);
+                    new java.math.BigDecimal(zeile.get("betrag")), zeile.get("markierungsstatus"), markierungsjahr);
         }
+    }
+
+    @Angenommen("ein bestätigtes PERSONAL-Dokument mit Steuermarkierung liegt vor")
+    public void personalDokumentAnlegen() throws Exception {
+        steuerjahr = freiesSteuerjahr();
+        UUID dokumentId = dokumentAnlegen("personal-map-pe", "ARCHIVIERT", LocalDate.of(steuerjahr, 3, 1),
+                steuerjahr, "PERSONAL", Testanmeldung.sub("mitarbeiter-urinet"));
+        markierungAnlegen(dokumentId, "PERSONAL_TEST", "Persönliche synthetische Kategorie",
+                new java.math.BigDecimal("7.00"), "BESTAETIGT", steuerjahr);
     }
 
     @Angenommen("eine fertige PDF-Mappe für das isolierte Testjahr existiert")
@@ -349,8 +448,13 @@ public class SteuerMappeSchritte {
         Response download = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
         assertThat(download.statusCode()).isEqualTo(404);
-        assertThat(given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
-                .when().get("/api/v1/steuer-mappen/" + mappeId).statusCode()).isEqualTo(404);
+        assertThat(download.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
+                "Synthetische Kategorie", "1.00");
+        Response idStatus = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .when().get("/api/v1/steuer-mappen/" + mappeId);
+        assertThat(idStatus.statusCode()).isEqualTo(404);
+        assertThat(idStatus.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
+                "Synthetische Kategorie", "1.00");
     }
 
     @Und("die Abruffrist der Mappe ist abgelaufen")
@@ -387,7 +491,8 @@ public class SteuerMappeSchritte {
     @Dann("sind Auftrag und Download mit den ursprünglichen Quellen protokolliert")
     public void protokollEnthaeltUrspruenglicheQuellen() throws SQLException {
         String sql = """
-                select aktion, dokument_id, details->>'steuerMarkierungId', details->>'grund', benutzer, zeit
+                select aktion, dokument_id, details->>'steuerMarkierungId', details->>'grund', benutzer, zeit,
+                       details::text
                 from m_urinet.zugriff_protokoll
                 where details->>'grund' like ?
                 order by zeit
@@ -404,6 +509,8 @@ public class SteuerMappeSchritte {
                     String grund = zeilen.getString(4);
                     assertThat(zeilen.getString(5)).isEqualTo(Testanmeldung.sub("inhaber-urinet"));
                     assertThat(zeilen.getTimestamp(6)).isNotNull();
+                    assertThat(zeilen.getString(7)).doesNotContain("Synthetischer Partner",
+                            "Synthetische Kategorie", "1.00");
                     if (grund.endsWith("ANGEFORDERT")) {
                         assertThat(aktion).isEqualTo("EXPORTIEREN");
                         assertThat(dokument).isNull();
@@ -460,14 +567,67 @@ public class SteuerMappeSchritte {
     @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")
     public void andereRollenVerboten() {
         String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
-        for (String rolle : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
-            assertThat(given().auth().oauth2(Testanmeldung.token(rolle))
-                    .when().get("/api/v1/steuer-mappen/" + mappeId).statusCode()).isEqualTo(403);
+        for (String rolle : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            var status = given().auth().oauth2(Testanmeldung.token(rolle))
+                    .when().get("/api/v1/steuer-mappen/" + mappeId);
+            // Die Mappe liegt in «urinet»; im anderen Mandanten wird ihre ID verborgen.
+            assertThat(status.statusCode()).as(rolle)
+                    .isEqualTo(rolle.equals("mitarbeiter-urinet") ? 403 : 404);
             String token = Testanmeldung.token(rolle);
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
             given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
             given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)).then().statusCode(403);
         }
+    }
+
+    @Dann("enthält die fertige Mappe die PERSONAL-Unterlage des berechtigten Inhabers")
+    public void personalUnterlageInMappe() throws Exception {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        try (var pdf = Loader.loadPDF(antwort.asByteArray())) {
+            assertThat(new PDFTextStripper().getText(pdf))
+                    .contains("Persönliche synthetische Kategorie (PERSONAL_TEST)");
+        }
+        Response status = status("inhaber-urinet", mappeId, steuerjahr);
+        assertThat(status.jsonPath().getInt("anzahlDokumente")).isEqualTo(1);
+        assertThat(status.jsonPath().getInt("seiten")).isEqualTo(2);
+    }
+
+    @Und("Mitarbeiter und Geschäftsstelle erhalten keinen Mappen- oder Summenzugriff")
+    public void steuerzugriffFuerAndereRollenVerweigert() {
+        String mappenPfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
+        String statusPfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId;
+        String mappeDownloadPfad = downloadPfad(mappeId, steuerjahr);
+        String uebersichtPfad = "/api/v1/steuer/uebersicht/" + steuerjahr;
+        for (String benutzer : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            String token = Testanmeldung.token(benutzer);
+            List<Response> antworten = List.of(
+                    given().auth().oauth2(token).when().post(mappenPfad),
+                    given().auth().oauth2(token).when().get(statusPfad),
+                    given().auth().oauth2(token).when().get(mappeDownloadPfad),
+                    given().auth().oauth2(token).when().get(uebersichtPfad));
+            for (Response antwort : antworten) {
+                assertThat(antwort.statusCode()).isEqualTo(403);
+                assertThat(antwort.asString()).doesNotContain(mappeId.toString(), "Synthetischer Partner",
+                        "Persönliche synthetische Kategorie", "7.00");
+            }
+        }
+    }
+
+    @Und("der Zugriff auf die PERSONAL-Datei folgt dem Dokumentrecht")
+    public void personalDateiRechte() {
+        String pfad = "/api/v1/dokumente/" + dokumente.get("personal-map-pe");
+        for (String benutzer : List.of("inhaber-urinet", "mitarbeiter-urinet")) {
+            String token = Testanmeldung.token(benutzer);
+            given().auth().oauth2(token).when().get(pfad).then().statusCode(200);
+            given().redirects().follow(false).auth().oauth2(token)
+                    .when().get(pfad + "/datei").then().statusCode(302);
+        }
+        Response fremderAbruf = given().redirects().follow(false)
+                .auth().oauth2(Testanmeldung.token("geschaeftsstelle-vhf-gsk"))
+                .when().get(pfad + "/datei");
+        assertThat(fremderAbruf.statusCode()).isEqualTo(404);
+        assertThat(fremderAbruf.asString()).doesNotContain(dokumente.get("personal-map-pe").toString(),
+                "Synthetischer Partner", "Persönliche synthetische Kategorie", "7.00");
     }
 
     @Wenn("die Grenze «{word}» überschritten wird")
@@ -500,6 +660,7 @@ public class SteuerMappeSchritte {
                 .when().post("/api/v1/steuerjahre/" + jahr + "/mappen");
         assertThat(anforderung.statusCode()).isEqualTo(202);
         mappeId = UUID.fromString(anforderung.jsonPath().getString("id"));
+        mappen.add(mappeId);
         AuftragHandlerVerzeichnis verzeichnis = new AuftragHandlerVerzeichnis(handler, config) {
             @Override
             public Set<AuftragTyp> typen() {
@@ -527,10 +688,11 @@ public class SteuerMappeSchritte {
 
     private int freiesSteuerjahr() throws SQLException {
         String schema = new MandantCode(MANDANT).schema();
-        String sql = "select jahr from generate_series(2026, 9999) jahr "
+        String sql = "select jahre.jahr from generate_series(2026, 9999) as jahre(jahr) "
                 + "where not exists (select 1 from " + schema + ".steuer_markierung_version v "
-                + "where v.steuerjahr = jahr) and not exists (select 1 from " + schema
-                + ".steuer_mappe m where m.steuerjahr = jahr) order by jahr limit 1";
+                + "where v.steuerjahr = jahre.jahr) and not exists (select 1 from " + schema
+                + ".steuer_jahresfreigabe f where f.jahr = jahre.jahr) and not exists (select 1 from " + schema
+                + ".steuer_mappe m where m.steuerjahr = jahre.jahr) order by jahre.jahr limit 1";
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql);
              var ergebnis = abfrage.executeQuery()) {
@@ -542,8 +704,13 @@ public class SteuerMappeSchritte {
     }
 
     private UUID dokumentAnlegen(String name, String dokumentstatus, LocalDate datum, int jahr) throws Exception {
-        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(MANDANT, "QUITTUNG", "NORMAL",
-                true, Testanmeldung.sub("inhaber-urinet"), null, dokumentstatus));
+        return dokumentAnlegen(name, dokumentstatus, datum, jahr, "NORMAL", null);
+    }
+
+    private UUID dokumentAnlegen(String name, String dokumentstatus, LocalDate datum, int jahr, String vertraulichkeit,
+                                 String personBenutzer) throws Exception {
+        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(MANDANT, "QUITTUNG",
+                vertraulichkeit, true, Testanmeldung.sub("inhaber-urinet"), personBenutzer, dokumentstatus));
         dokumente.put(name, id);
         dokumentjahre.put(id, jahr);
         byte[] pdf = synthetischesPdf();

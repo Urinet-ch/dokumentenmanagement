@@ -71,33 +71,6 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
       | application/json;q=0, */*                                             | leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird   |
       | application/json;q=0.5                                                | liefert das Archiv die höchstens 5 Minuten gültige Adresse als JSON, die nicht zwischengespeichert wird |
 
-  @req-2.30 @req-2.32 @req-14.6
-  Szenario: Im Privatmandanten gilt die widerrufbare Jahresfreigabe zusätzlich zur Dokumentensicht
-    Angenommen der Mandant «urinet» ist ein Privatmandant
-    Und das Download-Dokument «D_NORMAL» hat das bestätigte Belegdatum «2025-03-14»
-    Und das Download-Dokument «D_INTERN» hat das bestätigte Belegdatum «2024-06-02»
-    Wenn «treuhaender-urinet» die Download-Adresse von «D_NORMAL» als JSON anfragt
-    Dann antwortet das Archiv mit 404 «NICHT_GEFUNDEN» ohne Adresse
-    Wenn «mitarbeiter-urinet» gibt das Jahr 2025 für «treuhaender-urinet» frei
-    Dann antwortet die Jahresfreigabe mit HTTP 403
-    Wenn «treuhaender-urinet» gibt das Jahr 2025 für «treuhaender-urinet» frei
-    Dann antwortet die Jahresfreigabe mit HTTP 403
-    Wenn «inhaber-urinet» gibt das Jahr 2025 für «treuhaender-urinet» frei
-    Dann antwortet die Jahresfreigabe mit HTTP 204
-    Wenn «mitarbeiter-urinet» die Download-Adresse von «D_NORMAL» als JSON anfragt
-    Dann liefert das Archiv die höchstens 5 Minuten gültige Adresse als JSON, die nicht zwischengespeichert wird
-    Und das Zugriffsprotokoll von «urinet» enthält HERUNTERLADEN von «mitarbeiter-urinet» für «D_NORMAL»
-    Wenn «treuhaender-urinet» die Download-Adresse von «D_INTERN» als JSON anfragt
-    Dann antwortet das Archiv mit 404 «NICHT_GEFUNDEN» ohne Adresse
-    Wenn «treuhaender-urinet» die Download-Adresse von «D_NORMAL» als JSON anfragt
-    Dann liefert das Archiv eine widerrufbare geschützte Adresse
-    Wenn «treuhaender-urinet» die geschützte Datei-Adresse abruft
-    Dann liefert der geschützte Abruf HTTP 200 mit Inhalt «PDF/A D_NORMAL»
-    Wenn «inhaber-urinet» widerruft das Jahr 2025 für «treuhaender-urinet»
-    Dann antwortet die Jahresfreigabe mit HTTP 204
-    Wenn «treuhaender-urinet» die geschützte Datei-Adresse abruft
-    Dann liefert der geschützte Abruf HTTP 404 mit Inhalt «»
-
   @req-14.6 @req-14.5 @req-1.4 @req-9.1
   Szenario: Unsichtbare, fremde, verworfene und fehlende Dateien ergeben 404, falsche Angaben 400
     Dann antwortet der Download so:

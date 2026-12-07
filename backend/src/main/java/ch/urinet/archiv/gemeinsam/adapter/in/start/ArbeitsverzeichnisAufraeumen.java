@@ -7,10 +7,10 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -96,7 +96,7 @@ public class ArbeitsverzeichnisAufraeumen {
 
                 @Override
                 public FileVisitResult visitFileFailed(Path datei, IOException fehler) {
-                    zaehler[1]++;
+                    zaehleFehler(fehler, zaehler);
                     return FileVisitResult.CONTINUE;
                 }
 
@@ -104,16 +104,17 @@ public class ArbeitsverzeichnisAufraeumen {
                 public FileVisitResult postVisitDirectory(Path ordner, IOException fehler) {
                     boolean warAlt = alt.pop();
                     if (fehler != null) {
-                        zaehler[1]++;
+                        zaehleFehler(fehler, zaehler);
                     } else if (warAlt && !ordner.equals(wurzel)
-                            && wurzel.relativize(ordner).getNameCount() >= mindesttiefe && leer(ordner)) {
+                            && wurzel.relativize(ordner).getNameCount() >= mindesttiefe
+                            && leer(ordner, zaehler)) {
                         loeschen(ordner, zaehler);
                     }
                     return FileVisitResult.CONTINUE;
                 }
             });
         } catch (IOException e) {
-            throw new UncheckedIOException("Arbeitsverzeichnis nicht lesbar", e);
+            zaehleFehler(e, zaehler);
         }
         return new Ergebnis(zaehler[0], zaehler[1]);
     }
@@ -125,8 +126,13 @@ public class ArbeitsverzeichnisAufraeumen {
         int[] zaehler = new int[2];
         try (var ordner = Files.newDirectoryStream(zwischenablage, "steuer-mappe-*")) {
             for (Path mappe : ordner) {
-                BasicFileAttributes attribute = Files.readAttributes(mappe, BasicFileAttributes.class,
-                        LinkOption.NOFOLLOW_LINKS);
+                BasicFileAttributes attribute;
+                try {
+                    attribute = Files.readAttributes(mappe, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                } catch (IOException e) {
+                    zaehleFehler(e, zaehler);
+                    continue;
+                }
                 if (!attribute.isDirectory()) {
                     continue;
                 }
@@ -134,29 +140,37 @@ public class ArbeitsverzeichnisAufraeumen {
                 Ergebnis ergebnis = aufraeumen(mappe, grenze, 1);
                 zaehler[0] += ergebnis.geloescht();
                 zaehler[1] += ergebnis.fehler();
-                if (alt && leer(mappe)) {
+                if (alt && leer(mappe, zaehler)) {
                     loeschen(mappe, zaehler);
                 }
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("Mappen-Zwischenablage nicht lesbar", e);
+            zaehleFehler(e, zaehler);
         }
         return new Ergebnis(zaehler[0], zaehler[1]);
     }
 
-    private static boolean leer(Path ordner) {
+    private static boolean leer(Path ordner, int[] zaehler) {
         try (var eintraege = Files.list(ordner)) {
             return eintraege.findAny().isEmpty();
         } catch (IOException e) {
+            zaehleFehler(e, zaehler);
             return false;
         }
     }
 
     private static void loeschen(Path eintrag, int[] zaehler) {
         try {
-            Files.deleteIfExists(eintrag);
-            zaehler[0]++;
+            if (Files.deleteIfExists(eintrag)) {
+                zaehler[0]++;
+            }
         } catch (IOException e) {
+            zaehleFehler(e, zaehler);
+        }
+    }
+
+    static void zaehleFehler(IOException fehler, int[] zaehler) {
+        if (!(fehler instanceof NoSuchFileException)) {
             zaehler[1]++;
         }
     }

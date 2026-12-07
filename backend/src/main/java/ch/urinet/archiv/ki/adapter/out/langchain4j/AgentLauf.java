@@ -11,7 +11,9 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.response.StreamingHandle;
+import dev.langchain4j.model.chat.request.ChatRequest;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -45,10 +47,16 @@ final class AgentLauf {
     private final CompletableFuture<Void> fertig = new CompletableFuture<>();
     private final ChatMemory speicher;
     private int runde;
+    private int werkzeugAnfragen;
     private long tokensEin;
     private long tokensAus;
+    private long gemeldeteTokensEin;
+    private long gemeldeteTokensAus;
     private boolean beendet;
     private boolean regulaer;
+    private long ausstehendeEingabe;
+    private boolean modellAusstehend;
+    private boolean oeffentlicheAbrechnung;
     private volatile StreamingHandle handle;
     /** Nur wenn Wissen zu Beginn freigeschaltet war: gilt die Freischaltung noch (Spec 04, Req 22.9)? */
     private volatile BooleanSupplier wissenNochFrei;
@@ -134,6 +142,15 @@ final class AgentLauf {
         return runde;
     }
 
+    /** Zählt auch unbekannte Werkzeuge und mehrere Aufrufe derselben Modellantwort. */
+    synchronized boolean werkzeugAnfragenZulassen(int anzahl, int grenze) {
+        if (anzahl > grenze - werkzeugAnfragen) {
+            return false;
+        }
+        werkzeugAnfragen += anzahl;
+        return true;
+    }
+
     /** Tokens eines Modellaufrufs (jede Runde und die Schlussantwort). */
     synchronized void tokens(long ein, long aus) {
         tokensEin += ein;
@@ -143,6 +160,40 @@ final class AgentLauf {
     /** Tokens aller bisherigen Modellaufrufe dieses Durchgangs: {ein, aus}. */
     synchronized long[] tokens() {
         return new long[]{tokensEin, tokensAus};
+    }
+
+    synchronized void gemeldeteTokens(long ein, long aus) {
+        gemeldeteTokensEin += ein;
+        gemeldeteTokensAus += aus;
+    }
+
+    synchronized long[] gemeldeteTokens() {
+        return new long[]{gemeldeteTokensEin, gemeldeteTokensAus};
+    }
+
+    synchronized void oeffentlicheAbrechnungAktivieren() {
+        oeffentlicheAbrechnung = true;
+    }
+
+    synchronized boolean modellGestartet(ChatRequest anfrage) {
+        if (beendet || abbruch.gesetzt()) {
+            return false;
+        }
+        if (oeffentlicheAbrechnung) {
+            // Ein Byte je Token plus Reserve für Rahmen und Steuerzeichen ist bewusst höher als übliche Tokenisierung.
+            ausstehendeEingabe = 1024L + 2L * anfrage.toString().getBytes(StandardCharsets.UTF_8).length;
+            modellAusstehend = true;
+        }
+        return true;
+    }
+
+    synchronized long ausstehendeEingabe() {
+        return modellAusstehend ? ausstehendeEingabe : 0;
+    }
+
+    synchronized void modellAbgerechnet() {
+        modellAusstehend = false;
+        ausstehendeEingabe = 0;
     }
 
     void handle(StreamingHandle neu) {

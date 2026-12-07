@@ -1,0 +1,32 @@
+package ch.urinet.archiv.ki.domain.chat;
+
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+class ChatSteuerBewertungTest {
+
+    @Test
+    void speichertNurBewertungsdatenUndSteuerMetadaten() {
+        ChatSteuerBewertung bewertung = new ChatSteuerBewertung(UUID.randomUUID(), "INHABER", 3,
+                ChatBewertung.Grund.UNVOLLSTAENDIG, Instant.now());
+
+        assertThat(bewertung.rolle()).isEqualTo("INHABER");
+        assertThat(bewertung.grund()).isEqualTo(ChatBewertung.Grund.UNVOLLSTAENDIG);
+        assertThat(ChatSteuerBewertung.KENNZEICHEN).isEqualTo("STEUERANTWORT");
+    }
+
+    @Test
+    void prueftSterneUndMetadaten() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
+                UUID.randomUUID(), "INHABER", 6, null, Instant.now()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
+                UUID.randomUUID(), "INHABER", 0, null, Instant.now()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new ChatSteuerBewertung(
+                null, "INHABER", 5, null, Instant.now()));
+    }
+}

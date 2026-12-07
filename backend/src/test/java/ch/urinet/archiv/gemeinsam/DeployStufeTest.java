@@ -321,6 +321,7 @@ class DeployStufeTest {
         Map<String, Map<String, String>> dienste = archivDienste(PROBE);
 
         assertThat(alleDienste.keySet()).contains("api", "restore", "db", "kc");
+        assertThat(dienste.get("restore")).containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "A");
         for (var dienst : alleDienste.entrySet()) {
             assertThat(dienst.getValue()).as("Dienst %s", dienst.getKey())
                     .doesNotContainKeys("labels", "ports");

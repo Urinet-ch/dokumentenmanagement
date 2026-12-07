@@ -4,7 +4,6 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
-import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -202,7 +201,7 @@ public class SucheResource {
                     + "seite und groesse (Spec 02, Req 2.7)", schema = @Schema(type = SchemaType.STRING,
                     enumeration = {VOLLTEXT, HYBRID})) String modus,
             @Context UriInfo uriInfo) {
-        MandantCode mandant = aufloesung.pruefen();
+        aufloesung.pruefen();
         if (status != null && !STATUS.contains(status)) {
             throw ungueltig();
         }
@@ -230,7 +229,7 @@ public class SucheResource {
             return new SuchergebnisDto(treffer, facettenDto(facetten.suchen(benutzer(), anfrage, ergebnis)),
                     treffer.size(), 0, HybridSuche.PWA, HYBRID, ergebnis.degradiert());
         }
-        Suchergebnis ergebnis = suche.suchen(benutzer(), mandant, anfrage);
+        Suchergebnis ergebnis = suche.suchen(benutzer(), anfrage);
         return new SuchergebnisDto(ergebnis.treffer().stream().map(t -> dto(t, null)).toList(),
                 facettenDto(facetten.suchen(benutzer(), anfrage)), ergebnis.gesamt(), anfrage.seite(),
                 anfrage.groesse(), null, null);

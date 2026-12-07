@@ -123,19 +123,6 @@ class BerechtigungTest {
     }
 
     @Test
-    void jahresrechteWerdenZurKontextbezogenenPruefungWeitergereicht() {
-        assertThatCode(() -> mit(true).aktion(TREUHAENDER, Aktion.A34)).doesNotThrowAnyException();
-        assertThatCode(() -> mit(true).dokumentAktion(TREUHAENDER, Aktion.A32, DOKUMENT))
-                .doesNotThrowAnyException();
-        assertThatThrownBy(() -> mit(true).aktion(TREUHAENDER, Aktion.A33))
-                .isInstanceOfSatisfying(Verweigerung.class,
-                        v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_ERLAUBT));
-        assertThatThrownBy(() -> mit(false).dokumentAktion(TREUHAENDER, Aktion.A32, DOKUMENT))
-                .isInstanceOfSatisfying(Verweigerung.class,
-                        v -> assertThat(v.grund()).isEqualTo(Verweigerung.Grund.NICHT_GEFUNDEN));
-    }
-
-    @Test
     void webseitenErfassungErlaubtNurPositivlisteUndPrueftDokumentsichtbarkeit() {
         assertThatCode(() -> mit(true).webseitenErfassung(GESCHAEFTSSTELLE, Aktion.A10, DOKUMENT.toString()))
                 .doesNotThrowAnyException();

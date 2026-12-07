@@ -124,6 +124,19 @@
         "type" : "string",
         "enum" : [ "A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12", "A13", "A14", "A15", "A16", "A17", "A18", "A19", "A20", "A21", "A22", "A23", "A24", "A25", "A26", "A27", "A28", "A29", "A30", "A31", "A32", "A33", "A34", "A35", "A36", "A37" ]
       },
+      "Anfrage" : {
+        "type" : "object",
+        "properties" : {
+          "dokumente" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "format" : "uuid",
+              "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+            }
+          }
+        }
+      },
       "Ansicht" : {
         "type" : "object",
         "properties" : {
@@ -184,6 +197,18 @@
         }
       },
       "Antwort1" : {
+        "type" : "object",
+        "properties" : {
+          "auftraege" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
+      },
+      "Antwort2" : {
         "type" : "object",
         "properties" : {
           "entwurfId" : {
@@ -792,6 +817,14 @@
           "fristAbgelaufenAkzeptiert" : {
             "type" : "boolean",
             "description" : "Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req 9.8)"
+          },
+          "steuerMarkierungen" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/SteuerAuswahl"
+            },
+            "description" : "Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version; nur mit A31 und A7",
+            "maxItems" : 100
           }
         }
       },
@@ -1088,6 +1121,21 @@
             "items" : {
               "$ref" : "#/components/schemas/ChatQuelldokument"
             }
+          }
+        }
+      },
+      "ChatSteuerBewertungEingabe" : {
+        "type" : "object",
+        "required" : [ "sterne" ],
+        "properties" : {
+          "sterne" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1
+          },
+          "grund" : {
+            "type" : [ "string", "null" ]
           }
         }
       },
@@ -1840,25 +1888,17 @@
         }
       },
       "DownloadAdresse" : {
-        "description" : "Vorsignierte URL oder widerrufbar geschützte Stream-Adresse",
+        "description" : "Vorsignierte URL für genau eine Versions-ID (Req 14.6)",
         "type" : "object",
-        "required" : [ "url", "proxy" ],
+        "required" : [ "url", "gueltigBis" ],
         "properties" : {
           "url" : {
             "type" : "string",
-            "description" : "Adresse für GET; bei proxy wird die Berechtigung erneut geprüft"
+            "description" : "nur für GET, bis gueltigBis ein Zugangsschlüssel"
           },
           "gueltigBis" : {
-            "description" : "Ablaufzeitpunkt einer vorsignierten URL; leer bei proxy",
-            "type" : [ "string", "null" ],
-            "anyOf" : [ {
-              "$ref" : "#/components/schemas/Instant"
-            }, {
-              "type" : "null"
-            } ]
-          },
-          "proxy" : {
-            "type" : "boolean"
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
           }
         }
       },
@@ -2253,7 +2293,7 @@
           },
           "url" : {
             "type" : [ "string", "null" ],
-            "description" : "vorsignierte Adresse des ZIP, nur bei GET /exporte/{id} für einen fertigen, nicht abgelaufenen Export"
+            "description" : "Download-Adresse des ZIP, nur bei einem fertigen, nicht abgelaufenen Export"
           },
           "fehlerId" : {
             "description" : "nur bei FEHLER: Fehler-ID des letzten Fehlversuchs, im Log des Archivs nachzuschlagen (keine Werte); fehlt bei älteren Fehlern",
@@ -2281,6 +2321,29 @@
             "maximum" : 2999,
             "minimum" : 1900,
             "description" : "Geschäftsjahr, bezeichnet nach dem Kalenderjahr seines Endes"
+          }
+        }
+      },
+      "FortschrittAntwort" : {
+        "type" : "object",
+        "properties" : {
+          "auftragId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "abgeschlossen" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "gesamt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "fortsetzbar" : {
+            "type" : "boolean"
           }
         }
       },
@@ -3532,6 +3595,35 @@
           }
         }
       },
+      "Korrektur" : {
+        "type" : "object",
+        "properties" : {
+          "steuerjahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "waehrung" : {
+            "type" : "string"
+          },
+          "begruendung" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KorrekturAntwort" : {
+        "type" : "object",
+        "properties" : {
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }
+      },
       "LetzteAktion" : {
         "type" : "object",
         "properties" : {
@@ -3677,7 +3769,7 @@
       },
       "ProtokollAktion" : {
         "type" : "string",
-        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN" ]
+        "enum" : [ "ERFASSEN", "ANZEIGEN", "HERUNTERLADEN", "AENDERN", "BESTAETIGEN", "VERWERFEN", "WIEDERHOLEN", "EXPORTIEREN", "VERWEIGERT", "SPERRE_KONFLIKT", "REGEL_AENDERN", "KONFIGURATION_AENDERN", "WISSEN_ANZEIGEN", "WISSEN_ANNEHMEN", "WISSEN_VERWERFEN", "WISSEN_INGEST", "WISSEN_LINT", "WISSEN_IMPORT", "WISSENSQUELLE_MARKIERT", "WISSENSQUELLE_ENTFERNT", "KONTAKT_ZUSAMMENFUEHREN", "KONTAKT_INAKTIV", "KONTAKT_AKTIV", "BENUTZER_ANLEGEN", "BENUTZER_AENDERN", "BENUTZER_LOESCHEN", "ROLLE_ZUWEISEN", "BENUTZER_ANTRAG", "BENUTZER_ABWEICHUNG", "CHAT_BEWERTUNG_EXPORT", "WISSEN_FREIGESCHALTET", "WISSEN_ABGESCHALTET", "STAPEL_EMPFANGEN", "STAPEL_DUBLETTE", "STEUER_NACHLAUF_STARTEN", "STEUER_NACHLAUF_FORTSETZEN", "STEUER_MARKIERUNG_ANLEGEN", "STEUER_MARKIERUNG_AENDERN", "STEUER_MARKIERUNG_BESTAETIGEN", "STEUER_MARKIERUNG_ABLEHNEN" ]
       },
       "ProtokollEintrag" : {
         "description" : "Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis zur Zeit des Eintrags (Req 10.10)",
@@ -4367,6 +4459,86 @@
           }
         }
       },
+      "Startseite" : {
+        "type" : "object",
+        "required" : [ "angepasst", "geaendertAm", "elemente", "katalog" ],
+        "properties" : {
+          "angepasst" : {
+            "type" : "boolean"
+          },
+          "geaendertAm" : {
+            "type" : [ "string", "null" ],
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/Instant"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "elemente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StartseitenElement"
+            }
+          },
+          "katalog" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StartseitenKatalogelement"
+            }
+          }
+        }
+      },
+      "StartseiteAenderung" : {
+        "type" : "object",
+        "required" : [ "elemente" ],
+        "properties" : {
+          "elemente" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StartseitenElement"
+            },
+            "maxItems" : 20
+          }
+        }
+      },
+      "StartseitenElement" : {
+        "type" : "object",
+        "required" : [ "id", "zustand" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/StartseitenElementId"
+          },
+          "zustand" : {
+            "$ref" : "#/components/schemas/StartseitenZustand"
+          },
+          "position" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "Position nur für Favoriten"
+          }
+        }
+      },
+      "StartseitenElementId" : {
+        "type" : "string",
+        "enum" : [ "eingangskorb", "erfassen", "suche", "chat", "trennblaetter", "stapel", "kontakte", "wissen", "wissen-entwuerfe", "importe", "steuer", "vollstaendigkeit", "jahresexport", "verwaltung-einstellungen", "verwaltung-benutzer", "verwaltung-dokumentarten", "verwaltung-protokoll", "chat-auswertung", "verwaltung-api-tokens", "quellen" ]
+      },
+      "StartseitenKatalogelement" : {
+        "type" : "object",
+        "required" : [ "id", "eingefuehrt" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/StartseitenElementId"
+          },
+          "eingefuehrt" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/LocalDate"
+          }
+        }
+      },
+      "StartseitenZustand" : {
+        "type" : "string",
+        "enum" : [ "FAVORIT", "AUSGEBLENDET" ]
+      },
       "StatusAnsicht" : {
         "type" : "object",
         "properties" : {
@@ -4394,6 +4566,20 @@
           "anzahl" : {
             "type" : "integer",
             "format" : "int64"
+          }
+        }
+      },
+      "SteuerAuswahl" : {
+        "type" : "object",
+        "required" : [ "id", "version" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
           }
         }
       },
@@ -4544,6 +4730,35 @@
           "etag" : {
             "type" : "string",
             "description" : "Starkes ETag des aktuellen Stands"
+          }
+        }
+      },
+      "SteuerVorschlag" : {
+        "type" : "object",
+        "properties" : {
+          "steuerjahr" : {
+            "type" : "string"
+          },
+          "kategorieCode" : {
+            "type" : "string"
+          },
+          "betrag" : {
+            "type" : "number"
+          },
+          "sicherheitSteuerjahr" : {
+            "type" : "number"
+          },
+          "sicherheitKategorie" : {
+            "type" : "number"
+          },
+          "sicherheitBetrag" : {
+            "type" : "number"
+          },
+          "bittePruefen" : {
+            "type" : "boolean"
+          },
+          "waehrung" : {
+            "type" : "string"
           }
         }
       },
@@ -4748,6 +4963,21 @@
         "type" : "string",
         "format" : "uuid",
         "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+      },
+      "UnvollstaendigesErgebnis" : {
+        "type" : "object",
+        "properties" : {
+          "auftragId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "vorschlaege" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/VorschlagStand"
+            }
+          }
+        }
       },
       "UploadErgebnis" : {
         "description" : "Ergebnis einer Datei (Req 3.2, 3.4, 3.8)",
@@ -4968,6 +5198,21 @@
             "items" : {
               "$ref" : "#/components/schemas/Kategorie1"
             }
+          }
+        }
+      },
+      "VorschlagStand" : {
+        "type" : "object",
+        "properties" : {
+          "position" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "vorschlag" : {
+            "$ref" : "#/components/schemas/SteuerVorschlag"
+          },
+          "markierungId" : {
+            "$ref" : "#/components/schemas/UUID"
           }
         }
       },
@@ -5622,6 +5867,8 @@
     "name" : "Konfiguration"
   }, {
     "name" : "Kontakte"
+  }, {
+    "name" : "Mein Konto"
   }, {
     "name" : "Protokoll"
   }, {
@@ -6765,7 +7012,7 @@
     "/api/v1/chat" : {
       "post" : {
         "summary" : "Frage an den Chat",
-        "description" : "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig» {gespraechId, nachrichtId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug fehlt die nachrichtId, da der Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream nicht.",
+        "description" : "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream nicht.",
         "tags" : [ "Chat" ],
         "requestBody" : {
           "content" : {
@@ -6996,6 +7243,63 @@
                 "schema" : {
                   "$ref" : "#/components/schemas/ChatVerlauf"
                 }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/chat/laeufe/{laufId}/bewertung" : {
+      "put" : {
+        "summary" : "Nicht persistierte Steuerantwort bewerten",
+        "description" : "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID stammt aus dem abgeschlossenen Chat-Durchgang.",
+        "tags" : [ "Chat" ],
+        "parameters" : [ {
+          "name" : "laufId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "description" : "Bewertung ohne Steuerinhalte",
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ChatSteuerBewertungEingabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Bewertung gespeichert"
+          },
+          "400" : {
+            "description" : "Bewertung ungültig"
+          },
+          "404" : {
+            "description" : "Steuerlauf nicht gefunden"
+          },
+          "413" : {
+            "description" : "Bewertung zu gross"
+          },
+          "429" : {
+            "description" : "Bewertungslimit erreicht",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Sekunden bis zum nächsten Versuch"
               }
             }
           },
@@ -8272,72 +8576,6 @@
         } ]
       }
     },
-    "/api/v1/dokumente/{id}/datei/strom" : {
-      "get" : {
-        "summary" : "Dokumentdatei widerrufbar streamen",
-        "description" : "Prüft die Dokumentensicht bei jedem Abruf und streamt genau die gespeicherte Version. Für Treuhänder im Privatmandanten.",
-        "tags" : [ "Dokumente" ],
-        "parameters" : [ {
-          "name" : "id",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        }, {
-          "schema" : {
-            "type" : "string",
-            "default" : "download",
-            "enum" : [ "download", "vorschau" ]
-          },
-          "name" : "ansicht",
-          "in" : "query"
-        }, {
-          "description" : "Nummer der Datei (nur original und arbeitsfassung)",
-          "schema" : {
-            "maximum" : 9999,
-            "minimum" : 1,
-            "format" : "int32",
-            "type" : "integer"
-          },
-          "name" : "nr",
-          "in" : "query"
-        }, {
-          "schema" : {
-            "type" : "string",
-            "default" : "pdfa",
-            "enum" : [ "pdfa", "original", "arbeitsfassung" ]
-          },
-          "name" : "variante",
-          "in" : "query"
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "Dateiinhalt",
-            "content" : {
-              "application/octet-stream" : {
-                "schema" : {
-                  "format" : "binary",
-                  "type" : "string"
-                }
-              }
-            }
-          },
-          "404" : {
-            "description" : "Dokument oder Datei nicht sichtbar"
-          },
-          "401" : {
-            "description" : "Not Authorized"
-          },
-          "403" : {
-            "description" : "Not Allowed"
-          }
-        },
-        "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
-        } ]
-      }
-    },
     "/api/v1/dokumente/{id}/steuer-markierungen" : {
       "get" : {
         "summary" : "Steuermarkierungen eines archivierten Dokuments lesen",
@@ -8375,12 +8613,12 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       },
       "post" : {
         "summary" : "Steuermarkierung als Vorschlag anlegen",
-        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Nur archivierte Dokumente; manuelle Beträge benötigen eine Begründung.",
+        "description" : "Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN. Im Eingangskorb kann ein unvollständiger KI-Vorschlag korrigiert werden; manuelle Beträge benötigen eine Begründung.",
         "tags" : [ "Steuerunterlagen" ],
         "parameters" : [ {
           "name" : "id",
@@ -8553,7 +8791,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       },
       "patch" : {
@@ -8817,7 +9055,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },
@@ -9371,6 +9609,168 @@
           },
           "403" : {
             "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/exporte/{id}/datei" : {
+      "get" : {
+        "summary" : "Jahresexport herunterladen",
+        "description" : "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.",
+        "tags" : [ "Exporte" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "ZIP des Jahresexports",
+            "content" : {
+              "application/zip" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jahresfreigabe fehlt oder wurde widerrufen"
+          },
+          "404" : {
+            "description" : "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/ich/startseite" : {
+      "delete" : {
+        "summary" : "Persönliche Startseite auf Standard zurücksetzen",
+        "tags" : [ "Mein Konto" ],
+        "parameters" : [ {
+          "required" : true,
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Anpassung und Elementzustände gelöscht"
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "MANDANT_FEHLT oder NICHT_ERLAUBT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      },
+      "put" : {
+        "summary" : "Persönliche Startseite speichern",
+        "description" : "Ersetzt den sichtbaren Zustand; SICHTBAR wird durch Weglassen ausgedrückt.",
+        "tags" : [ "Mein Konto" ],
+        "parameters" : [ {
+          "required" : true,
+          "name" : "If-Match",
+          "in" : "header",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/StartseiteAenderung"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Gespeicherte Startseite",
+            "headers" : {
+              "ETag" : {
+                "description" : "Neue starke Anpassungsversion"
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Startseite"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "ANFRAGE_UNGUELTIG"
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "MANDANT_FEHLT oder NICHT_ERLAUBT"
+          },
+          "412" : {
+            "description" : "VERSION_KONFLIKT"
+          },
+          "428" : {
+            "description" : "VERSION_FEHLT"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Persönliche Startseite lesen",
+        "tags" : [ "Mein Konto" ],
+        "responses" : {
+          "200" : {
+            "description" : "Sichtbare Anpassung und Element-Katalog",
+            "headers" : {
+              "ETag" : {
+                "description" : "Starke Anpassungsversion; ohne Anpassung \"0\""
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Startseite"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Anmeldung erforderlich"
+          },
+          "403" : {
+            "description" : "MANDANT_FEHLT oder NICHT_ERLAUBT"
           }
         },
         "security" : [ {
@@ -12062,7 +12462,247 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Anfrage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Nachlaufauftrag angenommen",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Antwort1"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Anfrage ungültig"
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigeschaltet"
+          },
+          "404" : {
+            "description" : "Dokument nicht gefunden"
+          },
+          "409" : {
+            "description" : "Steuer-Nachlauf bereits aktiv"
+          },
+          "429" : {
+            "description" : "Steuer-Nachlaufbudget erschöpft"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Starten",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Unvollständige Nachlaufvorschläge",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/UnvollstaendigesErgebnis"
+                  }
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Archiviertes Dokument nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Vorschlaege",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "position",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/Korrektur"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Unbestätigte Markierung aus der Korrektur angelegt",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/KorrekturAntwort"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigeschaltet oder Recht fehlt"
+          },
+          "404" : {
+            "description" : "Nachlaufvorschlag nicht gefunden"
+          },
+          "409" : {
+            "description" : "Nachlaufvorschlag bereits korrigiert"
+          },
+          "422" : {
+            "description" : "Pflichtfeld oder Korrektur ungültig"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "400" : {
+            "description" : "Bad Request"
+          }
+        },
+        "summary" : "Korrigieren",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/{auftragId}" : {
+      "get" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "Nachlaufstatus ohne Dokumentinhalte",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FortschrittAntwort"
+                }
+              }
+            }
+          },
+          "404" : {
+            "description" : "Nachlauf nicht gefunden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          },
+          "403" : {
+            "description" : "Not Allowed"
+          }
+        },
+        "summary" : "Fortschritt",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen" : {
+      "post" : {
+        "parameters" : [ {
+          "name" : "auftragId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Budget-Nachlauf wird fortgesetzt"
+          },
+          "403" : {
+            "description" : "Steuerfunktion nicht freigeschaltet"
+          },
+          "404" : {
+            "description" : "Nachlauf nicht gefunden"
+          },
+          "409" : {
+            "description" : "Nachlauf ist nicht wegen Budget erschöpft oder läuft bereits"
+          },
+          "429" : {
+            "description" : "Monatsbudget ist weiterhin erschöpft"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Fortsetzen",
+        "tags" : [ "Steuer Nachlauf Resource" ],
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },
@@ -12161,7 +12801,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber" ]
         } ]
       }
     },
@@ -12397,7 +13037,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12441,7 +13081,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12483,7 +13123,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "treuhaender" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -13102,7 +13742,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Antwort1"
+                  "$ref" : "#/components/schemas/Antwort2"
                 }
               }
             }

@@ -42,7 +42,8 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      */
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
-            "wissensseite_version_dokument", "wissens_log");
+            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag",
+            "steuer_nachlauf_korrektur");
 
     private final EigentuemerVerbindung eigentuemer;
     private final String appRolle;

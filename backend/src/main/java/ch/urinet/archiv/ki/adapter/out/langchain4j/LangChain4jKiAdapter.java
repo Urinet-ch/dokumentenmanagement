@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.wissen.application.WissenAusgeschaltet;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
+import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.image.Image;
@@ -89,6 +90,7 @@ public class LangChain4jKiAdapter implements KiPort {
                 diagnose(anfrage, schema, benutzerZeichen, "leere Antwort", start);
                 return new Schemafehler("leere Antwort", verbrauch);
             }
+            roh = steuerwerteBereinigen(roh, schema);
             if (!AntwortSchema.gueltig(roh, schema)) {
                 diagnose(anfrage, schema, benutzerZeichen, "Schemafehler", start);
                 return new Schemafehler("Antwort ausserhalb des Schemas", verbrauch);
@@ -102,6 +104,35 @@ public class LangChain4jKiAdapter implements KiPort {
                     : new Ausfall(grund, verbrauch);
         } finally {
             zaehler.zuruecksetzen();
+        }
+    }
+
+    static String steuerwerteBereinigen(String roh, String schema) {
+        ObjectMapper mapper = new ObjectMapper();
+        try {
+            JsonNode antwort = mapper.readTree(roh);
+            if (antwort == null) {
+                return roh;
+            }
+            JsonNode positionen = antwort.path("steuerVorschlaege");
+            JsonNode felder = mapper.readTree(schema).path("properties").path("steuerVorschlaege")
+                    .path("items").path("properties");
+            if (!positionen.isArray() || !felder.isObject()) {
+                return roh;
+            }
+            for (JsonNode position : positionen) {
+                if (position instanceof com.fasterxml.jackson.databind.node.ObjectNode objekt) {
+                    felder.properties().forEach(eintrag -> {
+                        JsonNode wert = objekt.get(eintrag.getKey());
+                        if (wert == null || !AntwortSchema.gueltig(wert.toString(), eintrag.getValue().toString())) {
+                            objekt.putNull(eintrag.getKey());
+                        }
+                    });
+                }
+            }
+            return mapper.writeValueAsString(antwort);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return roh;
         }
     }
 
@@ -219,12 +250,12 @@ public class LangChain4jKiAdapter implements KiPort {
 
     @Override
     public String antwortschema(Anfrage anfrage) {
-        return AntwortSchema.json(anfrage.arten(), anfrage.klassifikationen());
+        return ErfassungAntwortSchema.json(anfrage.arten(), anfrage.klassifikationen(), anfrage.steuerKategorien());
     }
 
     @Override
     public String antwortschemaFuerKennung(Anfrage anfrage) {
-        return schemaFuerKennung(anfrage.arten(), anfrage.klassifikationen());
+        return antwortschema(anfrage);
     }
 
     @Override
@@ -298,11 +329,19 @@ public class LangChain4jKiAdapter implements KiPort {
                 dynamischeWerte.put(e.getKey(), new ObjectMapper().convertValue(e.getValue(), Object.class));
             }
         });
+        List<SteuerVorschlag> steuerVorschlaege = new ArrayList<>();
+        JsonNode steuer = v.path("steuerVorschlaege");
+        if (steuer.isArray()) {
+            steuer.forEach(position -> steuerVorschlaege.add(new SteuerVorschlag(text(position, "steuerjahr"),
+                    text(position, "kategorieCode"), dezimal(position, "betrag"),
+                    dezimal(position, "sicherheitSteuerjahr"), dezimal(position, "sicherheitKategorie"),
+                    dezimal(position, "sicherheitBetrag"))));
+        }
         return new Rohvorschlag(text(v, "art"), text(v, "titel"), text(v, "datum"), text(v, "partnerName"),
                 text(v, "partnerUid"), text(v, "partnerIban"), text(v, "partnerEmail"), text(v, "belegnummer"),
                 text(v, "richtung"), dezimal(v, "betrag"), text(v, "waehrung"), text(v, "faelligkeit"),
                 text(v, "qrReferenz"), text(v, "vertraulichkeit"), tags, sicherheit, dynamischeWerte,
-                dynamischeSicherheit);
+                dynamischeSicherheit, steuerVorschlaege);
     }
 
     private static String text(JsonNode node, String feld) {

@@ -131,6 +131,8 @@
           }
           @if (n.rolle === 'ASSISTENT' && n.status === 'OK' && n.id) {
             <app-chat-bewertung [nachrichtId]="n.id" [datenschutz]="n.id === ersteBewertung()" />
+          } @else if (n.rolle === 'ASSISTENT' && n.status === 'OK' && n.laufId) {
+            <app-chat-bewertung [laufId]="n.laufId" [steuerantwort]="true" />
           }
           @if (n.status === 'ABGEBROCHEN') {
             <p class="gedaempft">{{ texte.abgebrochen }}</p>

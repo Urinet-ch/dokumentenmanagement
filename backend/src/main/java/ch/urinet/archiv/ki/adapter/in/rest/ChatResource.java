@@ -7,6 +7,7 @@ import ch.urinet.archiv.ki.application.chat.ChatAbbruch;
 import ch.urinet.archiv.ki.application.chat.ChatBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatFragen;
 import ch.urinet.archiv.ki.application.chat.ChatGespraecheAnlegen;
+import ch.urinet.archiv.ki.application.chat.ChatSteuerBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
@@ -20,6 +21,9 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -79,17 +83,19 @@ public class ChatResource {
     private final ChatGespraecheAnlegen anlegen;
     private final ChatVerlauf verlauf;
     private final ChatBewertungen bewertungen;
+    private final ChatSteuerBewertungen steuerBewertungen;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final Instance<HttpServerRequest> anfrage;
 
     public ChatResource(ChatFragen fragen, ChatGespraecheAnlegen anlegen, ChatVerlauf verlauf, ChatBewertungen bewertungen,
-                        MandantAufloesung aufloesung, SecurityIdentity identitaet,
+                        ChatSteuerBewertungen steuerBewertungen, MandantAufloesung aufloesung, SecurityIdentity identitaet,
                         Instance<HttpServerRequest> anfrage) {
         this.fragen = fragen;
         this.anlegen = anlegen;
         this.verlauf = verlauf;
         this.bewertungen = bewertungen;
+        this.steuerBewertungen = steuerBewertungen;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.anfrage = anfrage;
@@ -178,6 +184,18 @@ public class ChatResource {
                                       @Schema(nullable = true, maxLength = ChatBewertung.MAX_FREITEXT) String freitext) {
     }
 
+    @Schema(name = "ChatSteuerBewertungEingabe")
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public record SteuerBewertungEingabeDto(@Schema(required = true, minimum = "1", maximum = "5") Integer sterne,
+                                            @Schema(nullable = true) String grund) {
+        @JsonAnySetter
+        public void unbekanntesFeld(String name, JsonNode wert) {
+            if (!"freitext".equals(name) || wert != null && !wert.isNull()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+        }
+    }
+
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
@@ -188,8 +206,8 @@ public class ChatResource {
             description = "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} "
                     + "je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, "
                     + "datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] "
-                    + "vor «fertig» {gespraechId, nachrichtId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug "
-                    + "fehlt die nachrichtId, da der Durchgang nicht gespeichert wird. «fehler» {meldung, "
+                    + "vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug "
+                    + "fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, "
                     + "gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 "
                     + "NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After "
                     + "und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; "
@@ -314,6 +332,37 @@ public class ChatResource {
                 eingabe.grund(), eingabe.freitext()));
     }
 
+    @PUT
+    @Path("/laeufe/{laufId}/bewertung")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Blocking
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Operation(summary = "Nicht persistierte Steuerantwort bewerten",
+            description = "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung "
+                    + "aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
+                    + "stammt aus dem abgeschlossenen Chat-Durchgang.")
+    @RequestBody(required = true, description = "Bewertung ohne Steuerinhalte",
+            content = @Content(schema = @Schema(implementation = SteuerBewertungEingabeDto.class)))
+    @APIResponse(responseCode = "204", description = "Bewertung gespeichert")
+    @APIResponse(responseCode = "400", description = "Bewertung ungültig")
+    @APIResponse(responseCode = "404", description = "Steuerlauf nicht gefunden")
+    @APIResponse(responseCode = "413", description = "Bewertung zu gross")
+    @APIResponse(responseCode = "429", description = "Bewertungslimit erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
+        aufloesung.pruefen();
+        SteuerBewertungEingabeDto eingabe = steuerBewertungEingabe(bewertungKoerper(body));
+        ChatBewertung.Grund grund;
+        try {
+            grund = eingabe.grund() == null ? null : ChatBewertung.Grund.valueOf(eingabe.grund());
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), grund);
+        return Response.noContent().build();
+    }
+
     static String bewertungKoerper(InputStream body) throws IOException {
         byte[] eingabe = body.readNBytes(BEWERTUNG_KOERPER_GRENZE);
         if (eingabe.length == BEWERTUNG_KOERPER_GRENZE) {
@@ -356,6 +405,28 @@ public class ChatResource {
     }
 
     private record BewertungEingabe(int sterne, ChatBewertung.Grund grund, String freitext) {
+    }
+
+    static SteuerBewertungEingabeDto steuerBewertungEingabe(String body) throws IOException {
+        try (JsonParser parser = JSON.getFactory().createParser(body)
+                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)) {
+            JsonNode wurzel = JSON.readTree(parser);
+            if (wurzel == null || !wurzel.isObject()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            if (parser.nextToken() != null) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            JsonNode sterne = wurzel.get("sterne");
+            JsonNode grund = wurzel.get("grund");
+            if (sterne == null || !sterne.isIntegralNumber() || !sterne.canConvertToInt()
+                    || grund != null && !grund.isNull() && !grund.isTextual()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            return JSON.treeToValue(wurzel, SteuerBewertungEingabeDto.class);
+        } catch (JsonProcessingException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     /**
@@ -438,6 +509,14 @@ public class ChatResource {
                 throw new IllegalArgumentException("ungültige Nachrichten-ID");
             }
             return wert;
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+    }
+
+    private static UUID uuid(String id) {
+        try {
+            return UUID.fromString(id);
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }

@@ -9,7 +9,7 @@ Funktionalität: Erfassung durch die Geschäftsstelle
     Und die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
   @req-3.1 @req-3.5
-  Szenario: Die Geschäftsstelle erhält A1 bis A10, aber keine Verwaltungs- oder Steuerrechte
+  Szenario: Die Geschäftsstelle erhält A1 bis A10, aber keine Verwaltungsrechte A11 bis A14
     Dann gilt in der Rechtematrix:
       | Nr. | inhaber | mitarbeiter         | treuhaender          | geschaeftsstelle |
       | A1  | erlaubt | erlaubt             | 403                  | erlaubt          |
@@ -26,14 +26,6 @@ Funktionalität: Erfassung durch die Geschäftsstelle
       | A12 | erlaubt | 403                 | 403                  | 403              |
       | A13 | erlaubt | 403                 | 403                  | 403              |
       | A14 | erlaubt | 403                 | 403                  | 403              |
-      | A30 | erlaubt | 403                 | 403                  | 403              |
-      | A31 | erlaubt | 403                 | 403                  | 403              |
-      | A32 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A33 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A34 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A35 | erlaubt | 403                 | erlaubt (nur lesend) | 403              |
-      | A36 | erlaubt | 403                 | 403                  | 403              |
-      | A37 | erlaubt | 403                 | 403                  | 403              |
 
   @req-3.2 @req-3.3
   Szenario: Die KI erhält nur gerahmte Publikationshinweise und setzt keine Zugriffsstufe

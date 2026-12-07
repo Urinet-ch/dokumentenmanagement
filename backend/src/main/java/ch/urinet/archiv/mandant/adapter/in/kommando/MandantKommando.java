@@ -17,8 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * {@code archiv mandant anlegen <code> [--name <name>] [--geschaeftsjahr-ende MM-TT] [--privatmandant true|false]}
- * (ADR-002). Exit 0 = angelegt,
+ * {@code archiv mandant anlegen <code> [--name <name>] [--geschaeftsjahr-ende MM-TT]} (ADR-002). Exit 0 = angelegt,
  * 1 = fachlicher Fehler ({@code MandantFehler}), 2 = falscher Aufruf, 3 = technischer Fehler (auch beim Start, siehe
  * {@code ArchivMain}). Die Ausgabe nennt nur Codes, Schema und Bucket.
  */
@@ -26,8 +25,7 @@ import java.util.UUID;
 public class MandantKommando {
 
     public static final String AUFRUF = """
-            Aufruf: archiv mandant anlegen <code> [--name <name>] [--geschaeftsjahr-ende MM-TT]
-                   [--privatmandant true|false] [--rollen <rolle,…>]
+            Aufruf: archiv mandant anlegen <code> [--name <name>] [--geschaeftsjahr-ende MM-TT] [--rollen <rolle,…>]
                    archiv mandant export <code>
                    archiv mandant export <code> --download <exportId>
                    archiv mandant abbauen <code> --nach-export <exportId> [--dry-run | --ausfuehren --wer <name> --grund <text>]
@@ -54,8 +52,7 @@ public class MandantKommando {
     }
 
     /** Gelesener Aufruf; {@code name} und {@code ende} sind optional. */
-    public record Aufruf(String code, String name, String ende, Optional<MandantVerwaltungsrollen> rollen,
-                         boolean privatmandant) {
+    public record Aufruf(String code, String name, String ende, Optional<MandantVerwaltungsrollen> rollen) {
     }
 
     public record ExportAufruf(String code, Optional<UUID> id) {
@@ -77,8 +74,6 @@ public class MandantKommando {
         }
         String name = null;
         String ende = null;
-        boolean privatmandant = false;
-        boolean privatmandantAngegeben = false;
         Optional<MandantVerwaltungsrollen> rollen = Optional.empty();
         for (int i = 2; i < argumente.size(); i += 2) {
             if (i + 1 >= argumente.size()) {
@@ -87,14 +82,6 @@ public class MandantKommando {
             switch (argumente.get(i)) {
                 case "--name" -> name = argumente.get(i + 1);
                 case "--geschaeftsjahr-ende" -> ende = argumente.get(i + 1);
-                case "--privatmandant" -> {
-                    if (privatmandantAngegeben || !argumente.get(i + 1).equals("true")
-                            && !argumente.get(i + 1).equals("false")) {
-                        return Optional.empty();
-                    }
-                    privatmandantAngegeben = true;
-                    privatmandant = Boolean.parseBoolean(argumente.get(i + 1));
-                }
                 case "--rollen" -> {
                     if (rollen.isPresent() || argumente.get(i + 1).length() > 100) {
                         return Optional.empty();
@@ -111,7 +98,7 @@ public class MandantKommando {
                 }
             }
         }
-        return Optional.of(new Aufruf(argumente.get(1), name, ende, rollen, privatmandant));
+        return Optional.of(new Aufruf(argumente.get(1), name, ende, rollen));
     }
 
     /** Liest den Exportauftrag oder die Abfrage eines fertigen Exports, ohne Datenbank- oder S3-Zugriff. */
@@ -277,7 +264,7 @@ public class MandantKommando {
         }
         try {
             Mandant mandant = provisionierung.anlegen(aufruf.get().code(), aufruf.get().name(), aufruf.get().ende(),
-                    aufruf.get().rollen(), aufruf.get().privatmandant());
+                    aufruf.get().rollen());
             aus.printf("Mandant %s angelegt: Schema %s, Bucket %s, Geschäftsjahresende %s%n", mandant.code().wert(),
                     mandant.schema(), mandant.bucket(), mandant.geschaeftsjahresende().wert());
             return 0;

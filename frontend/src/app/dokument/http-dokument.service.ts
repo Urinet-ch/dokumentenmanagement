@@ -50,21 +50,16 @@ export class HttpDokumentService extends DokumentPort {
             if (antwort.headers.get('Content-Type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
               return from(blob.text()).pipe(map((text): DownloadAdresse => {
                 const wert: unknown = JSON.parse(text);
-                const gueltigBis = typeof wert === 'object' && wert !== null && 'gueltigBis' in wert
-                  ? wert.gueltigBis
-                  : undefined;
                 if (typeof wert !== 'object' || wert === null || !('url' in wert) || typeof wert.url !== 'string'
-                    || (gueltigBis !== undefined && gueltigBis !== null && typeof gueltigBis !== 'string')
-                    || !('proxy' in wert) || typeof wert.proxy !== 'boolean') {
+                    || !('gueltigBis' in wert) || typeof wert.gueltigBis !== 'string') {
                   throw new Error('Download-Adresse ist ungültig');
                 }
-                return { url: wert.url, gueltigBis, proxy: wert.proxy };
+                return { url: wert.url, gueltigBis: wert.gueltigBis };
               }));
             }
             return of({
               url: URL.createObjectURL(blob),
               gueltigBis: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
-              proxy: false,
             });
           }),
         );
@@ -72,18 +67,6 @@ export class HttpDokumentService extends DokumentPort {
     return this.dokumente.apiV1DokumenteIdDateiGet(id, ansicht, variante === 'original' ? 1 : undefined, variante, 'body', false, {
       httpHeaderAccept: 'application/json',
     });
-  }
-
-  datei(id: string, variante: Variante, ansicht: Ansicht): Observable<Blob> {
-    return this.dokumente.apiV1DokumenteIdDateiStromGet(
-      id,
-      ansicht,
-      variante === 'original' ? 1 : undefined,
-      variante,
-      'body',
-      false,
-      { httpHeaderAccept: 'application/octet-stream' },
-    );
   }
 
   vorschau(id: string, seite: number): Observable<Blob> {

@@ -115,7 +115,6 @@ class Attrappe extends DokumentPort {
   lesen = () => of(DOKUMENT);
   dokumentarten = () => of(ARTEN);
   adresse = () => throwError(() => new Error('nicht erwartet'));
-  datei = () => throwError(() => new Error('nicht erwartet'));
   vorschau = () => throwError(() => new Error('nicht erwartet'));
   kontakte = (): Observable<Kontakt[]> => of([]);
   aendern(id: string, version: number, aenderung: DokumentAenderung): Observable<Dokument> {

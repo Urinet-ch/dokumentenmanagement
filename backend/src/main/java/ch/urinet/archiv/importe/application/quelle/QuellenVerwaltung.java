@@ -255,11 +255,11 @@ public class QuellenVerwaltung {
 
     @Transactional
     public List<QuellLauf> laeufe(String code, Benutzer benutzer) {
-        Quelle quelle = quelle(code);
-        if (eingeschraenkt(benutzer)
-                && !register.eindeutigSichtbareQuellen(Sichtregel.fuer(benutzer)).contains(quelle.id())) {
-            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        if (eingeschraenkt(benutzer)) {
+            return register.sichtbareLaeufe(code, Sichtregel.fuer(benutzer), LAEUFE_MAX)
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         }
+        Quelle quelle = quelle(code);
         return register.laeufe(quelle.id(), LAEUFE_MAX);
     }
 

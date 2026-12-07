@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
@@ -87,6 +88,17 @@ class ArbeitsverzeichnisAufraeumenTest {
         assertThat(andereDateiMitPraefix).exists();
         assertThat(link).isSymbolicLink();
         assertThat(arbeit).isDirectory();
+    }
+
+    @Test
+    void fehlendeEintraegeWerdenUebersprungenUndAndereIoFehlerGezaehlt() {
+        int[] zaehler = new int[2];
+
+        ArbeitsverzeichnisAufraeumen.zaehleFehler(new NoSuchFileException("fehlt"), zaehler);
+        assertThat(zaehler[1]).isZero();
+
+        ArbeitsverzeichnisAufraeumen.zaehleFehler(new IOException("nicht lesbar"), zaehler);
+        assertThat(zaehler[1]).isEqualTo(1);
     }
 
     private static Path datei(Path pfad, FileTime zeit) throws IOException {

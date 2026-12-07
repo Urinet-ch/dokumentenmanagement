@@ -4,6 +4,8 @@ import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Ergebnis;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.startseite.application.StandardFavoriten;
+import ch.urinet.archiv.startseite.domain.StartseitenElement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -23,10 +25,22 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Die Rechtematrix der Domain stimmt Zelle für Zelle mit den Tabellen der Specs überein: Spec 01, Req 2.6 (A1–A14,
  * A24, A30–A37), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29) und Spec 11,
- * design.md (A32–A35). Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
+ * design.md (A32–A33). Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
+
+    @Test
+    void startseitenStandardFavoritenEntsprechenDemDesign() throws IOException {
+        String design = Files.readString(Path.of("../.kiro/specs/12-startseite-personalisierung/design.md"));
+        String tabelle = design.split("### Standard-Favoriten", 2)[1].split("## Darstellung", 2)[0];
+        for (Rolle rolle : Rolle.values()) {
+            String favoriten = StandardFavoriten.fuer(rolle).stream()
+                    .map(StartseitenElement::id).map(id -> "`" + id + "`")
+                    .collect(java.util.stream.Collectors.joining(", "));
+            assertThat(tabelle).contains("| `" + rolle.code() + "` | " + favoriten + " |");
+        }
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path REQUIREMENTS = Path.of("../.kiro/specs/01-archiv-kern/requirements.md");
@@ -153,7 +167,8 @@ class RechtematrixSpecTest {
     }
 
     /**
-     * Liest die Zeilen der ersten Tabelle mit dem gemeinsamen Tabellenkopf der vier Quellen ({@code | Nr. | Aktion |}
+     * Liest die Zeilen der ersten Tabelle mit dem gemeinsamen Tabellenkopf der Berechtigungsquellen
+     * ({@code | Nr. | Aktion |}
      * und die Rollen wie in Spec 01, Req 2.6) in einer {@code requirements.md}; spätere Tabellen derselben Datei nicht.
      * Jede der vier Quellen hat genau eine solche Tabelle.
      */

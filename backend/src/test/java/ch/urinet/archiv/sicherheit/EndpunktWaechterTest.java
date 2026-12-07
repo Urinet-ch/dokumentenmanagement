@@ -99,7 +99,7 @@ class EndpunktWaechterTest {
     // {id} mit optionalem Regex, der selbst Klammern enthalten darf, z. B. {id:[0-9a-f-]{36}}
     private static final String ID = "\\{\\s*id\\s*(:([^{}]|\\{[^{}]*})*)?}";
     private static final Pattern DOKUMENT_ID = Pattern.compile(ID);
-    private static final Pattern HERUNTERLADEN = Pattern.compile(".*" + ID + "/datei(?:/strom)?/?$");
+    private static final Pattern HERUNTERLADEN = Pattern.compile(".*" + ID + "/datei/?$");
     private static final java.nio.file.Path OPENAPI = java.nio.file.Path.of("../frontend/openapi/openapi.json");
     private static final java.nio.file.Path MATRIX = java.nio.file.Path.of("src/test/resources/rechtematrix.json");
     private static final List<String> HTTP_NAMEN = List.of("get", "post", "put", "patch", "delete", "head", "options");
@@ -124,6 +124,16 @@ class EndpunktWaechterTest {
 
         assertThat(ressourcen).as("mindestens die Probe-Ressource").isNotEmpty();
         assertThat(ressourcen.stream().flatMap(k -> verstoesse(k).stream())).isEmpty();
+    }
+
+    @Test
+    void steuerNachlaufErfordertA30UndA6() throws NoSuchMethodException {
+        ErfordertAktion aktionen = ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.class
+                .getMethod("starten", ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.Anfrage.class)
+                .getAnnotation(ErfordertAktion.class);
+
+        assertThat(aktionen.value()).isEqualTo(Aktion.A30);
+        assertThat(aktionen.zusaetzlich()).containsExactly(Aktion.A6);
     }
 
     @Test
@@ -207,8 +217,7 @@ class EndpunktWaechterTest {
                     zelle.path("http").forEach(status -> erwarteteStatus.add(status.asText()));
                     assertThat(erwarteteStatus).as(schluessel + " " + rolle.code() + " HTTP")
                             .isEqualTo(RechtematrixSpecTest.httpErgebnisse(ergebnis));
-                    if (ergebnis.zugaenglich() || ergebnis == Ergebnis.NUR_MIT_JAHRESFREIGABE
-                            || dokumentbezogen) {
+                    if (ergebnis.zugaenglich() || dokumentbezogen) {
                         erwarteteRollen.add(rolle.code());
                     }
                     if (ergebnis == Ergebnis.VERBOTEN) {
@@ -425,7 +434,7 @@ class EndpunktWaechterTest {
                         + (erklaert == null ? "keiner" : erklaert.aktion()));
             }
             Set<String> erwartet = new LinkedHashSet<>(alle || dokumentbezogen ? ALLE
-                    : rollenMitJahresfreigabe(aktion.value()).stream().map(Rolle::code).collect(Collectors.toSet()));
+                    : Rechtematrix.zugelassen(aktion.value()).stream().map(Rolle::code).collect(Collectors.toSet()));
             ErlaubtScope scope = methode.getAnnotation(ErlaubtScope.class);
             if (scope != null) {
                 boolean post = deklarationen.stream().anyMatch(m -> m.isAnnotationPresent(POST.class));
@@ -445,15 +454,6 @@ class EndpunktWaechterTest {
             }
         }
         return verstoesse;
-    }
-
-    private static Set<Rolle> rollenMitJahresfreigabe(Aktion aktion) {
-        return Arrays.stream(Rolle.values())
-                .filter(rolle -> {
-                    Ergebnis ergebnis = Rechtematrix.ergebnis(rolle, aktion);
-                    return ergebnis.zugaenglich() || ergebnis == Ergebnis.NUR_MIT_JAHRESFREIGABE;
-                })
-                .collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** Pfad ohne doppelte und abschliessende Schrägstriche. */
@@ -476,6 +476,19 @@ class EndpunktWaechterTest {
                 ? ohneDoppelte.substring(0, ohneDoppelte.length() - 1) : ohneDoppelte;
     }
 
+    @Test
+    void steuerNachlaufStartWirdAlsAuftragsstartProtokolliert() {
+        assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe", false))
+                .contains(ProtokollAktion.STEUER_NACHLAUF_STARTEN);
+        assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe/{auftragId}/fortsetzen", false))
+                .contains(ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN);
+        assertThat(erwartetesProtokoll(Aktion.A30, "/dokumente/{id}/steuer-markierungen/{markierungId}", false))
+                .contains(ProtokollAktion.STEUER_MARKIERUNG_AENDERN);
+        assertThat(erwartetesProtokoll(Aktion.A30,
+                "/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren", false))
+                .contains(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN);
+    }
+
     /**
      * Protokoll-Aktion nach der Tabelle in design.md «Protokoll und Manifest»; leer, wo nicht einzeln protokolliert
      * (Listen und Suchen ohne Dokumentbezug, auch {@code GET} ohne {@code {id}} bei A6/A8).
@@ -495,7 +508,11 @@ class EndpunktWaechterTest {
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;
             case A30 -> lesend ? null
+                    : normalisiert(pfad).equals("/steuer-nachlaeufe") ? ProtokollAktion.STEUER_NACHLAUF_STARTEN
+                    : normalisiert(pfad).endsWith("/fortsetzen") ? ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN
                     : normalisiert(pfad).endsWith("/steuer-markierungen")
+                    || (normalisiert(pfad).startsWith("/steuer-nachlaeufe/dokumente/")
+                    && normalisiert(pfad).endsWith("/korrigieren"))
                     ? ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN : ProtokollAktion.STEUER_MARKIERUNG_AENDERN;
             case A31 -> normalisiert(pfad).endsWith("/bestaetigen")
                     ? ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN : ProtokollAktion.STEUER_MARKIERUNG_ABLEHNEN;

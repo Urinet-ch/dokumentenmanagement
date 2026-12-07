@@ -13,8 +13,6 @@ export abstract class DokumentPort {
   abstract dokumentarten(): Observable<Dokumentart[]>;
   /** Downloadadresse; Treuhänder erhalten die Datei als geschützten API-Stream, andere Rollen eine URL. */
   abstract adresse(id: string, variante: Variante, ansicht: Ansicht): Observable<DownloadAdresse>;
-  /** Authentifizierter Dateiabruf für Adressen, deren Sichtbarkeit bei jedem Zugriff neu geprüft werden muss. */
-  abstract datei(id: string, variante: Variante, ansicht: Ansicht): Observable<Blob>;
   /** PNG-Vorschau einer Seite (ab 1), mit Token geholt; wird als ANZEIGEN protokolliert. */
   abstract vorschau(id: string, seite: number): Observable<Blob>;
   /** `PATCH` mit `If-Match: "<version>"` (A6, Req 10.1); Antwort ist das geänderte Dokument. */

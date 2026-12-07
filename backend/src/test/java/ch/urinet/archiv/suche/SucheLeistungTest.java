@@ -95,9 +95,11 @@ class SucheLeistungTest {
     private final Random zufall = new Random(45);
     private final List<UUID> ids = new ArrayList<>();
     private final String lauf = "lauf" + Long.toHexString(new Random().nextLong());
+    private Integer privatKonfigurationVersion;
 
     @BeforeEach
     void dokumenteAnlegen() throws SQLException {
+        privatKonfigurationVersion = null;
         String schema = new MandantCode(MANDANT).schema();
         try (Connection verbindung = datenbank.get().getConnection()) {
             try (PreparedStatement abfrage = verbindung.prepareStatement("select 1 from public.mandant where code = ?")) {
@@ -167,6 +169,7 @@ class SucheLeistungTest {
 
     @AfterEach
     void aufraeumen() throws SQLException {
+        privatKonfigurationZuruecksetzen();
         Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
     }
 
@@ -235,6 +238,83 @@ class SucheLeistungTest {
         assertThat(p95).as("p95 in ms").isLessThan(1_000);
     }
 
+    @Test
+    void suchePrivatmandantMitZehntausendDokumenten() throws Exception {
+        privatKonfigurationVersion = privatKonfigurationAnlegen();
+        Benutzer treuhaender = new Benutzer("treuhand", Rolle.TREUHAENDER);
+        List<Suchanfrage> anfragen = anfragen();
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        long[] dauer = new long[SUCHEN];
+        long treffer = 0;
+        try {
+            for (int i = 0; i < 10; i++) {
+                suchen(worker, treuhaender, anfragen.get(i));
+            }
+            for (int i = 0; i < SUCHEN; i++) {
+                long start = System.nanoTime();
+                treffer += suchen(worker, treuhaender, anfragen.get(i)).gesamt();
+                dauer[i] = System.nanoTime() - start;
+            }
+        } finally {
+            worker.shutdown();
+        }
+        Arrays.sort(dauer);
+        long median = dauer[SUCHEN / 2] / 1_000_000;
+        long p95 = dauer[SUCHEN * 95 / 100] / 1_000_000;
+        long max = dauer[SUCHEN - 1] / 1_000_000;
+        System.out.printf("Privatmandant-Suche mit %d Dokumenten: Median %d ms, p95 %d ms, Max %d ms "
+                + "(%d Suchen, keine freigegebenen Jahre)%n", DOKUMENTE, median, p95, max, SUCHEN);
+        assertThat(treffer).as("ohne Jahresfreigabe bleiben die Suchtreffer verborgen").isZero();
+        assertThat(p95).as("p95 in ms").isLessThan(1_000);
+    }
+
+    private int privatKonfigurationAnlegen() throws SQLException {
+        String schema = new MandantCode(MANDANT).schema();
+        String sql = """
+                with aktuell as (
+                    select quelle, inhalt from %s.konfiguration_version order by version desc limit 1
+                ), geaendert as (
+                    select quelle, jsonb_set(inhalt, '{steuer,mandantenart}', '"PRIVAT"'::jsonb, true) as inhalt
+                    from aktuell
+                )
+                insert into %s.konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+                select (select max(version) + 1 from %s.konfiguration_version), 'synthetischer-test',
+                       'Leistungsmessung Privatmandant', quelle, inhalt,
+                       encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                from geaendert
+                returning version
+                """.formatted(schema, schema, schema);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql);
+             ResultSet zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            return zeile.getInt(1);
+        }
+    }
+
+    private void privatKonfigurationZuruecksetzen() throws SQLException {
+        if (privatKonfigurationVersion == null) {
+            return;
+        }
+        String schema = new MandantCode(MANDANT).schema();
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from " + schema + ".konfiguration_version where version = ?")) {
+                befehl.execute("set local session_replication_role = replica");
+                loeschen.setInt(1, privatKonfigurationVersion);
+                loeschen.executeUpdate();
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
+        }
+    }
+
     private Suchergebnis ohneDateiname(ExecutorService worker, Benutzer benutzer, Suchanfrage anfrage)
             throws Exception {
         return worker.submit(() -> kontext.mit(new MandantCode(MANDANT), () -> QuarkusTransaction.requiringNew()
@@ -279,8 +359,7 @@ class SucheLeistungTest {
     }
 
     private Suchergebnis suchen(ExecutorService worker, Benutzer benutzer, Suchanfrage anfrage) throws Exception {
-        return worker.submit(() -> kontext.mit(new MandantCode(MANDANT),
-                () -> suche.suchen(benutzer, kontext.aktuell().orElseThrow(), anfrage)))
+        return worker.submit(() -> kontext.mit(new MandantCode(MANDANT), () -> suche.suchen(benutzer, anfrage)))
                 .get(30, TimeUnit.SECONDS);
     }
 

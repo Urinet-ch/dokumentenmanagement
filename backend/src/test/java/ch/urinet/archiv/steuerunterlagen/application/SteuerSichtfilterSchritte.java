@@ -222,7 +222,7 @@ public class SteuerSichtfilterSchritte {
     }
 
     @Dann("ist die Steueranfrage mit HTTP {int} beantwortet")
-    public void steuerantwort(int erwartet) {
+    public void steueranfrageBeantwortet(int erwartet) {
         assertThat(status).isEqualTo(erwartet);
     }
 

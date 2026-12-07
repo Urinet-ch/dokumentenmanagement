@@ -55,7 +55,6 @@ public class SucheSchritte {
     private final String lauf = "lauf" + UUID.randomUUID().toString().replace("-", "").substring(0, 16);
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private final Map<UUID, String> namen = new HashMap<>();
-    private final Map<String, Boolean> privatmandanten = new HashMap<>();
     private Response antwort;
     private LogMitschnitt log;
 
@@ -92,33 +91,6 @@ public class SucheSchritte {
         }
         dokumente.clear();
         namen.clear();
-        for (Map.Entry<String, Boolean> eintrag : privatmandanten.entrySet()) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement(
-                         "update public.mandant set privatmandant = ? where code = ?")) {
-                befehl.setBoolean(1, eintrag.getValue());
-                befehl.setString(2, eintrag.getKey());
-                befehl.executeUpdate();
-            }
-        }
-        privatmandanten.clear();
-    }
-
-    @Angenommen("für die Suche ist «{word}» als Privatmandant gesetzt")
-    public void privatmandantSetzen(String mandant) throws SQLException {
-        try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement abfrage = verbindung.prepareStatement(
-                     "select privatmandant from public.mandant where code = ?");
-             PreparedStatement aendern = verbindung.prepareStatement(
-                     "update public.mandant set privatmandant = true where code = ?")) {
-            abfrage.setString(1, mandant);
-            try (var zeile = abfrage.executeQuery()) {
-                assertThat(zeile.next()).as("Mandant " + mandant).isTrue();
-                privatmandanten.putIfAbsent(mandant, zeile.getBoolean(1));
-            }
-            aendern.setString(1, mandant);
-            assertThat(aendern.executeUpdate()).isEqualTo(1);
-        }
     }
 
     @Angenommen("im Mandanten «{word}» liegen diese Suchdokumente:")

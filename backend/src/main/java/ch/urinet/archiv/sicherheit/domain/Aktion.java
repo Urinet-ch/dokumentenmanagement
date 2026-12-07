@@ -2,7 +2,7 @@ package ch.urinet.archiv.sicherheit.domain;
 
 /**
  * Zeilen der Rechtematrix (Req 2.6). Die Nummer entspricht der Spalte «Nr.» in requirements.md; Spec 04 ergänzt A15–A19,
- * Spec 06 A20–A23, Spec 02 A24, Spec 09 A25–A29 (Requirement 15.1) und Spec 11 A30–A37 (Requirement 8.5).
+ * Spec 06 A20–A23, Spec 02 A24, Spec 09 A25–A29 (Requirement 15.1) und Spec 11 A30–A37.
  */
 public enum Aktion {
     A1("Dokumente erfassen (Upload, Handy)"),

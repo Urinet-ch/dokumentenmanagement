@@ -1,17 +1,12 @@
 package ch.urinet.archiv.ki.application.chat;
 
 import ch.urinet.archiv.mandant.application.MandantKontext;
-import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.sicherheit.domain.Benutzer;
-import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -27,24 +22,11 @@ public class Werkzeuglauf {
     private final WerkzeugKontextRegister register;
     private final WerkzeugAuswahl auswahl;
     private final MandantKontext mandanten;
-    private final BiFunction<MandantCode, Benutzer, Sichtregel> sichtregeln;
-
-    @Inject
-    public Werkzeuglauf(WerkzeugKontextRegister register, WerkzeugAuswahl auswahl, MandantKontext mandanten,
-                        SichtregelPort sichtregeln) {
-        this(register, auswahl, mandanten, sichtregeln::fuer);
-    }
 
     public Werkzeuglauf(WerkzeugKontextRegister register, WerkzeugAuswahl auswahl, MandantKontext mandanten) {
-        this(register, auswahl, mandanten, (code, benutzer) -> Sichtregel.fuer(benutzer));
-    }
-
-    private Werkzeuglauf(WerkzeugKontextRegister register, WerkzeugAuswahl auswahl, MandantKontext mandanten,
-                         BiFunction<MandantCode, Benutzer, Sichtregel> sichtregeln) {
         this.register = register;
         this.auswahl = auswahl;
         this.mandanten = mandanten;
-        this.sichtregeln = sichtregeln;
     }
 
     public void gesehen(Object lauf, java.util.Collection<java.util.UUID> ids) {
@@ -69,13 +51,6 @@ public class Werkzeuglauf {
         if (!auswahl.erlaubt(kontext, werkzeug)) {
             throw new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
         }
-        return mandanten.mit(kontext.mandant(), () -> {
-            WerkzeugKontext aktuell = new WerkzeugKontext(kontext.mandant(), kontext.benutzer(), kontext.rolle(),
-                    sichtregeln.apply(kontext.mandant(), kontext.benutzer()), kontext.ip(), kontext.modus());
-            if (!auswahl.erlaubt(aktuell, werkzeug)) {
-                throw new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
-            }
-            return arbeit.apply(aktuell);
-        });
+        return mandanten.mit(kontext.mandant(), () -> arbeit.apply(kontext));
     }
 }

@@ -37,7 +37,7 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(anfrage.request.params.get('variante')).toBe('pdfa');
     expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
     expect(anfrage.request.params.has('nr')).toBe(false);
-    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z', proxy: false });
+    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z' });
   });
 
   it('holt beim Original die erste Datei', () => {
@@ -46,25 +46,7 @@ describe('HttpDokumentService (Req 14.6)', () => {
     expect(anfrage.request.params.get('variante')).toBe('original');
     expect(anfrage.request.params.get('nr')).toBe('1');
     expect(anfrage.request.params.get('ansicht')).toBe('download');
-    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z', proxy: false });
-  });
-
-  it('holt eine widerrufbar geschützte Datei als Blob über den Archiv-Endpunkt', () => {
-    dienst.datei('d1', 'pdfa', 'vorschau').subscribe();
-    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei/strom');
-    expect(anfrage.request.params.get('variante')).toBe('pdfa');
-    expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
-    expect(anfrage.request.responseType).toBe('blob');
-    anfrage.flush(new Blob(['pdf'], { type: 'application/pdf' }));
-  });
-
-  it('fragt beim Originalstream die erste Datei an', () => {
-    dienst.datei('d1', 'original', 'download').subscribe();
-    const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei/strom');
-    expect(anfrage.request.params.get('variante')).toBe('original');
-    expect(anfrage.request.params.get('ansicht')).toBe('download');
-    expect(anfrage.request.params.get('nr')).toBe('1');
-    anfrage.flush(new Blob(['pdf'], { type: 'application/pdf' }));
+    anfrage.flush({ url: 'https://s3.example/x', gueltigBis: '2026-11-08T10:05:00Z' });
   });
 
   it('holt Treuhänderdateien als geschützten API-Stream statt als Object-Storage-Link', () => {
@@ -88,7 +70,7 @@ describe('HttpDokumentService (Req 14.6)', () => {
     const anfrage = http.expectOne((r) => r.url === '/api/v1/dokumente/d1/datei');
     expect(anfrage.request.headers.get('Accept')).toBe('application/json');
     expect(anfrage.request.params.get('ansicht')).toBe('vorschau');
-    const adresse = { url: '/datei', gueltigBis: null, proxy: true };
+    const adresse = { url: '/datei', gueltigBis: '2026-11-08T10:05:00Z' };
     anfrage.flush(new Blob([JSON.stringify(adresse)], { type: 'application/json' }), {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     });
