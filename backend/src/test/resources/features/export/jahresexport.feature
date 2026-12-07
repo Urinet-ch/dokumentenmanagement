@@ -54,6 +54,8 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
 
   @req-7.7
   Szenario: Im Firmenmandanten kann der Treuhänder ohne Jahresfreigabe exportieren
+    Wenn «treuhaender-urinet» fragt die Funktionen des Mandanten ab
+    Dann ist der Steuerjahr-Export in den Funktionen nicht verfügbar
     Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
     Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
     Wenn der Worker die Aufträge abarbeitet
@@ -63,6 +65,48 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
       | belege/2025-03-14_AUSGANGSRECHNUNG_2025-007_Mueller-Soehne-AG.pdf |
       | belege/2025-06-30_LOHNABRECHNUNG_{B_LOHN}_ohne-partner.pdf |
       | belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf |
+
+  @req-7.7 @jahresfreigabe-testidentitaeten
+  Szenario: Der private Treuhänder exportiert nach bestätigtem Steuerjahr statt Geschäftsjahr
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «treuhaender-urinet» fragt die Funktionen des Mandanten ab
+    Dann ist der Steuerjahr-Export in den Funktionen verfügbar
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_RECHNUNG» hat eine private Steuermarkierung im Status «VORGESCHLAGEN» für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025 mit einer später abgelehnten Version
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | belege/2024-12-31_QUITTUNG_{B_VORJAHR}_Baeckerei-Beispiel.pdf |
+    Und die Belegliste enthält das Dokument «B_VORJAHR»
+    Und die Belegliste enthält das Dokument «B_RECHNUNG» nicht
+    Und die Belegliste enthält das Dokument «B_LOHN» nicht
+    Und die Belegliste enthält das Dokument «B_ORIGINAL» nicht
+    Und das ZIP verrät nichts über das Dokument «B_RECHNUNG»
+    Und das ZIP verrät nichts über das Dokument «B_LOHN»
+    Und das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen
+
+  @req-7.7 @jahresfreigabe-testidentitaeten
+  Szenario: Die Markierung des Folgejahres nimmt den Beleg nicht in den Export des Vorjahres auf
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2024 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2024 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 0 Belegen
+    Und die Belegliste enthält das Dokument «B_VORJAHR» nicht
+
+  @req-7.7
+  Szenario: Der Inhaber exportiert weiterhin nach Geschäftsjahr
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Wenn «inhaber-urinet» den Jahresexport 2024 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und die Belegliste enthält das Dokument «B_VORJAHR»
 
   @req-7.7
   Szenario: Im Privatmandanten fehlen ohne Jahresfreigabe Anforderung, Status und Download
@@ -96,6 +140,21 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
       | datei |
       | beilagen/zuordnung-offen/{B_LOHN}.pdf |
     Und das ZIP verrät nichts über das Dokument «B_RECHNUNG»
+
+  @req-7.7 @jahresfreigabe-testidentitaeten
+  Szenario: Eine Hauptfassung im Vorjahr wird über ihr Steuerjahr der sichtbaren Beilage zugeordnet
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_VORJAHR» ist Hauptfassung von «B_LOHN»
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/{B_VORJAHR}/{B_LOHN}.pdf |
+    Und die Belegliste enthält das Dokument «B_VORJAHR»
 
   @req-7.7
   Szenario: Der Inhaber-Export behält die Zuordnung zur Hauptfassung
