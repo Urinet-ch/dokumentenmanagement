@@ -10,7 +10,9 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -19,6 +21,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 @TestProfile(LastHistogrammeHttpTest.Messprofil.class)
 @Tag("start-2")
 class LastHistogrammeHttpTest {
+    private static final Pattern ERWARTETES_HISTOGRAMM = Pattern.compile(
+            "(?m)^http_server_requests_seconds_bucket\\{"
+                    + "(?=[^}]*uri=\"/dokumente\")(?=[^}]*method=\"GET\")"
+                    + "(?=[^}]*status=\"200\")(?=[^}]*le=\"1\\.0\")[^}]*} ");
+
     public static class Messprofil implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
@@ -41,9 +48,15 @@ class LastHistogrammeHttpTest {
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .queryParam("modus", "volltext").when().get("/api/v1/dokumente")
                 .then().statusCode(200);
-        String metrik = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
-        assertThat(metrik).containsPattern("(?m)^http_server_requests_seconds_bucket\\{"
-                + "(?=[^}]*uri=\"/dokumente\")(?=[^}]*method=\"GET\")"
-                + "(?=[^}]*status=\"200\")(?=[^}]*le=\"1\\.0\")[^}]*} ");
+        long frist = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+        String metrik;
+        do {
+            metrik = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
+            if (ERWARTETES_HISTOGRAMM.matcher(metrik).find()) {
+                break;
+            }
+            Thread.sleep(100);
+        } while (System.nanoTime() < frist);
+        assertThat(metrik).containsPattern(ERWARTETES_HISTOGRAMM.pattern());
     }
 }
