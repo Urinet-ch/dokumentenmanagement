@@ -14,3 +14,8 @@ werden aufgeführt.
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-05 (`tief`, B8, ASVS V11): Schlüsselwechsel des Datenschlüssels. | Offen (Security Review 2026-12). |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-06 (`Hinweis`, B8, ASVS V16): Zuordnung spät festgeschriebener Zeilen zum Manifest-Fenster. | Offen (Security Review 2026-12). |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-07 (`Hinweis`, B8, ASVS V13): Laufende Prüfung der Bucket-Konfiguration. | Offen (Security Review 2026-12). |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-02 (`tief`, B4, ASVS V16): Quelladresse in Protokollen ohne einheitliche Auflösung. | Offen (Security Review 2026-12). |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-03 (`tief`, B4, ASVS V13): Vertrauensnetz der Quelladresse; Punkt für die Prüfliste Betrieb (44.3). | Offen (Security Review 2026-12). |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-04 (`tief`, B4, ASVS V16): Nachvollziehbarkeit von Schlüsselereignissen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-05 (`Hinweis`, B4, ASVS V6): Absender-Einschränkung der Webseiten-Schlüssel. | Offen (Security Review 2026-12). |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-06 (`Hinweis`, B4, ASVS V16): Spur der Prüfsummen-Abfrage des Import-Tokens. | Offen (Security Review 2026-12). |

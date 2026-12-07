@@ -86,7 +86,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 2.3, 3.3, 3.16_
   - _Abhängig von: 42.2, 42.3, 42.4_
 
-- [ ] 43.4 B4 API-Tokens und Webseiten-Schlüssel [Review]
+- [x] 43.4 B4 API-Tokens und Webseiten-Schlüssel [Review]
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B4 im Bericht; Befunde SR-B4-01 bis SR-B4-06 (1 `mittel`, 3 `tief`,
+    2 `Hinweis`), Aufgabe 46.80; keine Zweitlesung vorgesehen (3.17 nur B1, B3, B5, B8).
   - _Anforderungen: 3.4, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -235,3 +237,10 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
+
+- [ ] 46.80 SR-B4-01 Verfügbarkeit der Schlüsselprüfung unter Last (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 2.5; Spec 03, Req 12.8, 15.1. Prüfbereich B4, ASVS V2, V6.
+  - Ändert voraussichtlich Spec 01, Req 2.5 → im PR unter «Offen für Fabian» (7.7); alternativ Annahme als
+    Restrisiko durch Fabian (7.6).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.4_
