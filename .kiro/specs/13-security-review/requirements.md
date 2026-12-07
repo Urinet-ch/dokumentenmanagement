@@ -131,8 +131,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Budget, Stufen und Missbrauch (Priorität 2). Nachweis: Dokument.
 8. Das Review SOLL B8 Unveränderbarkeit und Nachweis prüfen (Priorität 1): Object Lock und Modi je Präfix, kein
    Bypass-Header, Bucket Policy, Signatur und Zeitstempel der Manifeste, Verschlüsselung in der Datenbank, Trigger gegen
-   `UPDATE` und `DELETE` samt den Rechten der Datenbankrolle, Vollständigkeit des Zugriffsprotokolls. Nachweis:
-   Dokument.
+   `UPDATE` und `DELETE` samt den Rechten der Datenbankrolle, Vollständigkeit des Zugriffsprotokolls.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B8 Unveränderbarkeit und Nachweis).
 9. Das Review SOLL B9 Frontend und PWA prüfen (Priorität 1): XSS über Markdown (Anleitung, Wissensseiten, Chat), CSP,
    Service-Worker-Cache, Inhalte der Offline-Warteschlange, Aufräumen beim Abmelden, verlorenes Gerät,
    Passkey-Ursprünge. Nachweis: Dokument.
