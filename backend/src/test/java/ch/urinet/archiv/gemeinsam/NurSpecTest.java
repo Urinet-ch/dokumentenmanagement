@@ -1,6 +1,7 @@
 package ch.urinet.archiv.gemeinsam;
 
 import ch.urinet.archiv.SzenarienShards;
+import ch.urinet.archiv.sicherheit.EndpunktWaechterTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -27,7 +29,63 @@ class NurSpecTest {
 
     private static final Path REPO = GemeinsamSchritte.REPO;
     private static final Path SKRIPT = REPO.resolve(".github/scripts/nur-spec.py");
+    private static final Path ENDPOINT_INVENTAR = REPO.resolve("docs/sicherheit/endpunkt-inventar.md");
     private static final String NULL = "0".repeat(40);
+    private static final Map<String, String> VERTRAULICHKEIT_NACH_RESSOURCE = Map.ofEntries(
+            Map.entry("AenderungFeedResource", "`geprüft in VertraulichkeitFilterWebseiteTest`"),
+            Map.entry("ApiTokenResource", "`keine Dokumentinhalte`"),
+            Map.entry("ArtKlassifikationResource", "`keine Dokumentinhalte`"),
+            Map.entry("BelegnummerAliasResource", "`keine Dokumentinhalte`"),
+            Map.entry("BenutzerResource", "`keine Dokumentinhalte`"),
+            Map.entry("BrandingResource", "`keine Dokumentinhalte`"),
+            Map.entry("ChatAuswertungResource", "`keine Dokumentinhalte`"),
+            Map.entry("ChatResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("DokumentGeneratorResource", "`keine Dokumentinhalte`"),
+            Map.entry("DokumentResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("DokumentUploadResource", "`keine Dokumentinhalte`"),
+            Map.entry("DokumentVorschauResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("DokumentartResource", "`keine Dokumentinhalte`"),
+            Map.entry("DublettenResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("EingangskorbResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("ExportResource", "`geprüft in ExportrechtTest`"),
+            Map.entry("FunktionenResource", "`keine Dokumentinhalte`"),
+            Map.entry("ImportResource", "`keine Dokumentinhalte`"),
+            Map.entry("KlassifikationResource", "`keine Dokumentinhalte`"),
+            Map.entry("KonfigurationVersionResource", "`keine Dokumentinhalte`"),
+            Map.entry("KonfigurationsdateiResource", "`keine Dokumentinhalte`"),
+            Map.entry("KontaktResource", "`keine Dokumentinhalte`"),
+            Map.entry("LueckenberichtResource", "`keine Dokumentinhalte`"),
+            Map.entry("MandantEinstellungenResource", "`keine Dokumentinhalte`"),
+            Map.entry("OeffentlicherChatResource", "`geprüft in VertraulichkeitFilterWebseiteTest`"),
+            Map.entry("OeffentlicherWissenschatResource", "`geprüft in OeffentlicheWissenAusgabeTest`"),
+            Map.entry("ProtokollResource", "`keine Dokumentinhalte`"),
+            Map.entry("PruefsummenResource", "`keine Dokumentinhalte`"),
+            Map.entry("QuellenResource", "`keine Dokumentinhalte`"),
+            Map.entry("RegelResource", "`keine Dokumentinhalte`"),
+            Map.entry("RollenResource", "`keine Dokumentinhalte`"),
+            Map.entry("StapelResource", "`geprüft in StapelWebTest`"),
+            Map.entry("StartseiteResource", "`keine Dokumentinhalte`"),
+            Map.entry("SteuerExportResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerJahresfreigabeResource", "`keine Dokumentinhalte`"),
+            Map.entry("SteuerMappeResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerMappeStatusResource", "`keine Dokumentinhalte`"),
+            Map.entry("SteuerMarkierungResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerNachlaufResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SteuerUebersichtResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("SucheResource", "`geprüft in VertraulichkeitFilterTest`"),
+            Map.entry("TrennblattResource", "`keine Dokumentinhalte`"),
+            Map.entry("VollstaendigkeitResource", "`keine Dokumentinhalte`"),
+            Map.entry("WebseitenErfassungResource", "`geprüft in WebseitenErfassungTest`"),
+            Map.entry("WebseitenLesenResource", "`geprüft in VertraulichkeitFilterWebseiteTest`"),
+            Map.entry("WissenEinstellungenResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissenEntwurfResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissenExportResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissenImportResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissenIngestResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissenLintResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissensquelleResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissensquellenResource", "`keine Dokumentinhalte`"),
+            Map.entry("WissensseiteResource", "`keine Dokumentinhalte`"));
 
     @TempDir
     Path tmp;
@@ -256,6 +314,77 @@ class NurSpecTest {
                     specTests.contains(n) || specTests.contains(NUTZER_AUSSERHALB.get(n)))
                     .as(n + " nutzt " + klasse + ", ist aber nicht in SPEC_TESTS").isTrue());
         }
+    }
+
+    @Test
+    void endpunktInventarStimmtMitRessourcenUeberein() throws IOException {
+        List<EndpunktWaechterTest.InventarEndpunkt> endpunkte = EndpunktWaechterTest.inventarEndpunkte();
+        assertThat(endpunkte).as("REST-Endpunkte unter /api/v1 und /public/v<n>").isNotEmpty();
+        assertThat(endpunkte.stream().map(e -> e.methode() + " " + e.pfad()).distinct())
+                .as("doppelte REST-Endpunkte").hasSameSizeAs(endpunkte);
+        assertThat(endpunkte.stream().map(EndpunktWaechterTest.InventarEndpunkt::ressource).distinct())
+                .as("jede Ressource braucht eine explizite Vertraulichkeitszuordnung")
+                .containsExactlyInAnyOrderElementsOf(VERTRAULICHKEIT_NACH_RESSOURCE.keySet());
+
+        String erwartet = endpunktInventar(endpunkte);
+        if (Boolean.getBoolean("archiv.endpunkt-inventar.generieren")) {
+            Files.createDirectories(ENDPOINT_INVENTAR.getParent());
+            Files.writeString(ENDPOINT_INVENTAR, erwartet, StandardCharsets.UTF_8);
+            return;
+        }
+        assertThat(Files.readString(ENDPOINT_INVENTAR, StandardCharsets.UTF_8))
+                .as("Inventar weicht von den REST-Ressourcen ab; erwartet:\n" + erwartet)
+                .isEqualTo(erwartet);
+    }
+
+    @Test
+    void endpunktInventarHatFuerJedeRessourceRechteUndNachweis() {
+        assertThat(EndpunktWaechterTest.class.getDeclaredMethods())
+                .anyMatch(m -> m.getName().equals("jederEndpunktFragtDieRegelAb")
+                        && m.isAnnotationPresent(Test.class));
+        assertThat(EndpunktWaechterTest.inventarEndpunkte()).allSatisfy(e -> {
+            assertThat(e.rechte()).as(e.methode() + " " + e.pfad() + " Rechteprüfung").isNotBlank();
+            assertThat(e.mandantenbezug()).as(e.methode() + " " + e.pfad() + " Mandantenbezug").isNotBlank();
+        });
+    }
+
+    @Test
+    void zugeordneteVertraulichkeitstestsExistieren() throws IOException {
+        List<String> testklassen;
+        try (Stream<Path> dateien = Files.walk(REPO.resolve("backend/src/test/java"))) {
+            testklassen = dateien.filter(p -> p.toString().endsWith("Test.java"))
+                    .map(p -> p.getFileName().toString().replace(".java", "")).toList();
+        }
+        assertThat(VERTRAULICHKEIT_NACH_RESSOURCE.values().stream()
+                .filter(v -> v.startsWith("`geprüft in "))
+                .map(v -> v.substring("`geprüft in ".length(), v.length() - 1)))
+                .allSatisfy(test -> assertThat(testklassen).as("Testklasse " + test).contains(test));
+    }
+
+    private static String endpunktInventar(List<EndpunktWaechterTest.InventarEndpunkt> endpunkte) {
+        StringBuilder markdown = new StringBuilder("""
+                # Inventar der REST-Endpunkte
+
+                Aus Produktions-JAX-RS-Ressourcen generiert und gegen den Quellcode geprüft. Der Wächter-Test belegt für
+                jede Zeile die deklarierte Rechteprüfung; Vertraulichkeitstests belegen die gemeinsame Sichtregel. Die
+                Laufzeitdurchsetzung wird im Bereich B3 (Aufgabe 43.3) geprüft.
+                Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
+
+                | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
+                | --- | --- | --- | --- | --- | --- | --- |
+                """);
+        for (EndpunktWaechterTest.InventarEndpunkt e : endpunkte) {
+            String vertraulichkeit = VERTRAULICHKEIT_NACH_RESSOURCE.get(e.ressource());
+            if (vertraulichkeit == null) {
+                throw new IllegalStateException("Keine Vertraulichkeitszuordnung für " + e.ressource());
+            }
+            markdown.append("| `").append(e.pfad()).append("` | `").append(e.methode()).append("` | `")
+                    .append(e.ressource()).append("` | ").append(e.rechte()).append(" | ")
+                    .append(e.mandantenbezug()).append(" | ").append(vertraulichkeit)
+                    .append(" | `EndpunktWaechterTest.jederEndpunktFragtDieRegelAb` |")
+                    .append(System.lineSeparator());
+        }
+        return markdown.toString();
     }
 
     @Test

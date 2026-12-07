@@ -89,9 +89,9 @@ damit kein Endpunkt ungeprüft bleibt.
 1. Das Repository SOLL ein Inventar aller REST-Endpunkte unter `/api/v1` und `/public/v<n>` enthalten mit Pfad, Methode,
    Rechteprüfung (Zeile der Rechtematrix, Markierung wie `@AlleArchivRollen` oder API-Token-Scope), Behandlung der
    Vertraulichkeit und mindestens einem Test, der die Rechteprüfung belegt; das Inventar wird aus dem Code erzeugt,
-   nicht von Hand geschrieben. Nachweis: JUnit.
+   nicht von Hand geschrieben. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 2. FALLS ein Endpunkt keine Rechteprüfung trägt, im Inventar fehlt oder das abgelegte Inventar nicht dem Code
-   entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit.
+   entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 3. Das Review SOLL das Inventar Zeile für Zeile gegen die Rechtematrix (Spec 01, Requirement 2.6, mit den Ergänzungen
    der übrigen Specs) prüfen; jede Abweichung ist ein Befund. Nachweis: Dokument.
 
