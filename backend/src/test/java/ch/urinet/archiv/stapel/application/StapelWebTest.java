@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -28,10 +29,13 @@ class StapelWebTest {
         UUID sichtbar2 = UUID.randomUUID();
         UUID sichtbar3 = UUID.randomUUID();
         UUID gesperrt = UUID.randomUUID();
-        StapelWebSpeicher.Protokoll vollstaendigSichtbar = protokoll(
-                UUID.randomUUID(), sichtbar1, sichtbar2);
+        StapelWebSpeicher.Protokoll vollstaendigSichtbar = protokoll(UUID.randomUUID(), sichtbar1, sichtbar2);
         StapelWebSpeicher.Protokoll teilweiseGesperrt = protokoll(
                 UUID.randomUUID(), sichtbar3, gesperrt);
+        StapelWebSpeicher.Protokoll unvollstaendig = unvollstaendig(protokoll(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()));
+        StapelWebSpeicher.Protokoll spaeterSichtbar = protokoll(
+                UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
         List<Set<UUID>> gepruefteMengen = new ArrayList<>();
         Sichtbarkeit sichtbarkeit = new Sichtbarkeit() {
             @Override
@@ -42,21 +46,32 @@ class StapelWebTest {
             @Override
             public Set<UUID> sichtbareDokumentIds(Benutzer benutzer, java.util.Collection<UUID> dokumentIds) {
                 gepruefteMengen.add(Set.copyOf(dokumentIds));
-                return Set.of(sichtbar1, sichtbar2, sichtbar3);
+                return dokumentIds.stream().filter(id -> !gesperrt.equals(id))
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet());
             }
         };
         Map<UUID, StapelWebSpeicher.Protokoll> protokolle = Map.of(
                 vollstaendigSichtbar.stapel().id(), vollstaendigSichtbar,
-                teilweiseGesperrt.stapel().id(), teilweiseGesperrt);
+                teilweiseGesperrt.stapel().id(), teilweiseGesperrt,
+                unvollstaendig.stapel().id(), unvollstaendig,
+                spaeterSichtbar.stapel().id(), spaeterSichtbar);
+        List<UUID> geleseneIds = new ArrayList<>();
         StapelWebSpeicher speicher = new StapelWebSpeicher() {
             @Override
             public List<Zusammenfassung> listen(Optional<String> status) {
-                return List.of(vollstaendigSichtbar.stapel(), teilweiseGesperrt.stapel());
+                return List.of(vollstaendigSichtbar.stapel(), teilweiseGesperrt.stapel(),
+                        unvollstaendig.stapel(), spaeterSichtbar.stapel());
             }
 
             @Override
             public Optional<Protokoll> lesen(UUID id) {
-                return Optional.ofNullable(protokolle.get(id));
+                throw new AssertionError("Die Protokolle müssen gebündelt gelesen werden");
+            }
+
+            @Override
+            public List<Protokoll> lesenAlle(Collection<UUID> ids) {
+                geleseneIds.addAll(ids);
+                return ids.stream().map(protokolle::get).filter(java.util.Objects::nonNull).toList();
             }
 
             @Override
@@ -74,8 +89,21 @@ class StapelWebTest {
         List<StapelWebSpeicher.Zusammenfassung> ergebnis = stapelWeb.listen(Optional.empty(),
                 new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER));
 
-        assertThat(ergebnis).containsExactly(vollstaendigSichtbar.stapel());
-        assertThat(gepruefteMengen).containsExactly(Set.of(sichtbar1, sichtbar2, sichtbar3, gesperrt));
+        assertThat(ergebnis).containsExactly(vollstaendigSichtbar.stapel(), spaeterSichtbar.stapel());
+        assertThat(geleseneIds).containsExactly(vollstaendigSichtbar.stapel().id(),
+                teilweiseGesperrt.stapel().id(), unvollstaendig.stapel().id(), spaeterSichtbar.stapel().id());
+        assertThat(gepruefteMengen).containsExactly(Set.of(sichtbar1, sichtbar2, sichtbar3, gesperrt,
+                spaeterSichtbar.dokumente().getFirst().id(), spaeterSichtbar.dokumente().getLast().id()));
+    }
+
+    private static StapelWebSpeicher.Protokoll unvollstaendig(StapelWebSpeicher.Protokoll protokoll) {
+        StapelWebSpeicher.Zusammenfassung stapel = protokoll.stapel();
+        StapelWebSpeicher.Zusammenfassung unvollstaendig = new StapelWebSpeicher.Zusammenfassung(stapel.id(),
+                stapel.profil(), stapel.status(), stapel.empfangen(), stapel.sha256(), stapel.groesse(), stapel.seiten(),
+                stapel.inhalt(), stapel.trenn(), stapel.ordner(), stapel.leer(), stapel.dokumente() + 1,
+                stapel.bilanzOk());
+        return new StapelWebSpeicher.Protokoll(unvollstaendig, protokoll.seiten(),
+                protokoll.dokumente(), protokoll.meldungen());
     }
 
     private static StapelWebSpeicher.Protokoll protokoll(UUID stapelId, UUID dokument1, UUID dokument2) {
