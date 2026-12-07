@@ -1,8 +1,7 @@
 package ch.urinet.archiv.steuer.adapter.in.rest;
 
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
-import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
-import ch.urinet.archiv.sicherheit.domain.Aktion;
+import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.steuer.application.SteuerMappeVerwaltung;
@@ -38,8 +37,8 @@ public class SteuerMappeStatusResource {
     @GET
     @Path("/{id}")
     @Blocking
-    @ErfordertAktion(value = Aktion.A34, zusaetzlich = Aktion.A32)
-    @RolesAllowed("inhaber")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "PDF-Steuermappe anhand ihrer ID abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
     @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")

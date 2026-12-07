@@ -1,6 +1,7 @@
 package ch.urinet.archiv.steuer.adapter.out.sicherheit;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import io.quarkus.security.identity.SecurityIdentity;
 import org.junit.jupiter.api.Test;
 
@@ -11,10 +12,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class SteuerSichtfilterPlatzhalterTest {
     @Test
-    void erlaubtNurInhaberBisJahresfreigabeIntegriertIst() {
-        assertThatCode(() -> filter("inhaber").pruefen(2026)).doesNotThrowAnyException();
+    void basisfilterErlaubtNurInhaber() {
+        assertThatCode(() -> filter("inhaber").pruefen(SteuerAktion.A32, 2026)).doesNotThrowAnyException();
         for (String rolle : new String[]{"treuhaender", "mitarbeiter", "geschaeftsstelle", ""}) {
-            assertThatThrownBy(() -> filter(rolle).pruefen(2026)).isInstanceOf(FachFehler.class);
+            assertThatThrownBy(() -> filter(rolle).pruefen(SteuerAktion.A32, 2026)).isInstanceOf(FachFehler.class);
         }
     }
 

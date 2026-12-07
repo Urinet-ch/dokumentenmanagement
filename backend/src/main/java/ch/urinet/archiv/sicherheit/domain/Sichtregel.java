@@ -29,7 +29,8 @@ import java.util.Set;
  *                                  Aufgabe 11.2) der feste Filter dazu ({@link Webseite}); nie beides
  */
 public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern,
-                         Personal personal, boolean eingangskorbNurErfasste, Webseite webseite) {
+                         Personal personal, boolean eingangskorbNurErfasste, Webseite webseite,
+                         boolean jahresfreigabeDokumente) {
 
     /** Kennung des «Benutzers» der Webseiten-Schnittstelle in dieser Regel (nie ein Wert aus der Anfrage). */
     public static final String WEBSEITE = "webseite";
@@ -57,7 +58,13 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
     /** Regel für die App (ohne festen Filter der Webseiten-Schnittstelle). */
     public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
                       boolean eingangskorbNurErfasste) {
-        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, null);
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, null, false);
+    }
+
+    /** Kompatibler Konstruktor für eine App-Sicht ohne Jahresfreigabe. */
+    public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
+                      boolean eingangskorbNurErfasste, Webseite webseite) {
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, webseite, false);
     }
 
     /**
@@ -66,7 +73,7 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
      */
     public static Sichtregel fuerWebseite(Webseite webseite) {
         return new Sichtregel(WEBSEITE, Unbestaetigt.KEINE, true, false, Personal.KEINE, false,
-                Objects.requireNonNull(webseite, "webseite"));
+                Objects.requireNonNull(webseite, "webseite"), false);
     }
 
     private static final Set<Ergebnis> LESEND = Set.of(Ergebnis.ERLAUBT, Ergebnis.NUR_LESEND);
@@ -105,11 +112,13 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
                 LESEND.contains(Rechtematrix.ergebnis(rolle, Aktion.A2)),
                 LESEND.contains(Rechtematrix.ergebnis(rolle, Aktion.A3)),
                 personal,
-                Rechtematrix.ergebnis(rolle, Aktion.A5) == Ergebnis.NUR_SELBST_ERFASSTE);
+                Rechtematrix.ergebnis(rolle, Aktion.A5) == Ergebnis.NUR_SELBST_ERFASSTE,
+                null, rolle == Rolle.TREUHAENDER);
     }
 
     /** Sieht der Benutzer jedes Dokument des Mandanten? Dann braucht die Abfrage kein Prädikat. */
     public boolean uneingeschraenkt() {
-        return webseite == null && unbestaetigt == Unbestaetigt.ALLE && normal && intern && personal == Personal.ALLE;
+        return webseite == null && !jahresfreigabeDokumente && unbestaetigt == Unbestaetigt.ALLE && normal && intern
+                && personal == Personal.ALLE;
     }
 }

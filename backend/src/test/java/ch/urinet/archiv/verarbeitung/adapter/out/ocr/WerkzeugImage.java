@@ -10,15 +10,14 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Verwendet das Image der Stufe {@code werkzeuge} aus {@code Dockerfile.jvm} (ohne Build-Kontext, die Stufe kopiert
- * nichts). Der Tag enthält den SHA-256 des Dockerfiles, damit Tests ein vorgebautes, passendes Image wiederverwenden;
- * der statische Tag bleibt für die Quarkus-Testkonfiguration erhalten. Die Tests rufen die Werkzeuge darin per
+ * nichts). Der Tag enthält den SHA-256 des Dockerfiles, damit Tests ein vorgebautes, passendes Image wiederverwenden.
+ * Die Tests rufen die Werkzeuge darin per
  * {@code docker run} auf (Container-Modus), damit sie auf jedem Rechner mit Docker dieselben Versionen nutzen wie das
  * Image der VPS.
  */
 public final class WerkzeugImage {
 
     private static final String NAME_PREFIX = "urinet-archiv-werkzeuge:";
-    private static final String TEST_NAME = "urinet-archiv-werkzeuge:test";
     private static final Path DOCKERFILE = Path.of("src/main/docker/Dockerfile.jvm");
 
     private WerkzeugImage() {
@@ -39,12 +38,10 @@ public final class WerkzeugImage {
             throw new IllegalStateException("Werkzeug-Image nicht geprüft (Docker nötig, siehe backend/README.md)");
         }
         if (pruefung.exitValue() == 0) {
-            testAliasSetzen(docker, name);
             return name;
         }
 
-        Process bau = new ProcessBuilder(docker, "build", "-q", "--target", "werkzeuge", "-t", name,
-                "-t", TEST_NAME, "-")
+        Process bau = new ProcessBuilder(docker, "build", "-q", "--target", "werkzeuge", "-t", name, "-")
                 .redirectInput(dockerfile.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.INHERIT)
@@ -57,20 +54,6 @@ public final class WerkzeugImage {
             throw new IllegalStateException("Werkzeug-Image nicht gebaut (Docker nötig, siehe backend/README.md)");
         }
         return name;
-    }
-
-    private static void testAliasSetzen(String docker, String name) throws IOException, InterruptedException {
-        Process tag = new ProcessBuilder(docker, "tag", name, TEST_NAME)
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.INHERIT)
-                .start();
-        if (!tag.waitFor(2, TimeUnit.MINUTES)) {
-            tag.destroyForcibly();
-            throw new IllegalStateException("Werkzeug-Image nicht bereitgestellt (Docker nötig, siehe backend/README.md)");
-        }
-        if (tag.exitValue() != 0) {
-            throw new IllegalStateException("Werkzeug-Image nicht bereitgestellt (Docker nötig, siehe backend/README.md)");
-        }
     }
 
     static String imageName(Path dockerfile) throws IOException {

@@ -51,6 +51,7 @@ const SOLL: readonly Soll[] = [
   { anker: 'chat-bewerten', titel: 'Antworten bewerten', eltern: 'chat', eine: ['A2'] },
   { anker: 'chat-wissen', titel: 'Wissen im Chat', eltern: 'chat', eine: ['A15'] },
   { anker: 'chat-auswertung', titel: 'Chat-Auswertung', eltern: 'chat', eine: ['A24'], pfade: ['/chat/auswertung'] },
+  { anker: 'chat-steuer', titel: 'Steuerfragen im Chat', eltern: 'chat', eine: ['A2'] },
   { anker: 'dokument', titel: 'Dokumentansicht', eine: ['A2'], pfade: ['/dokument'] },
   { anker: 'dokument-aendern', titel: 'Angaben ändern', eltern: 'dokument', eine: ['A6'] },
   { anker: 'kontakte', titel: 'Kontakte', eine: ['A6'], pfade: ['/kontakte'] },
@@ -63,11 +64,13 @@ const SOLL: readonly Soll[] = [
   { anker: 'vollstaendigkeit', titel: 'Vollständigkeit', eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
   { anker: 'steuer', titel: 'Steuerübersicht', eine: ['A32'], pfade: ['/steuer'] },
   { anker: 'jahresexport', titel: 'Jahresexport', eine: ['EXPORT'], pfade: ['/export'] },
+  { anker: 'jahresexport-steuer', titel: 'Steuerzugriff für Treuhänder', eltern: 'jahresexport', eine: ['EXPORT'] },
   { anker: 'verwaltung', titel: 'Verwaltung', eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },
   { anker: 'verwaltung-dokumentarten', titel: 'Dokumentarten', eltern: 'verwaltung', eine: ['A11'], pfade: ['/verwaltung/dokumentarten'] },
   { anker: 'verwaltung-steuerkategorien', titel: 'Steuerkategorien', eltern: 'verwaltung', eine: ['A11'], pfade: ['/verwaltung/einstellungen'] },
   { anker: 'verwaltung-protokoll', titel: 'Zugriffsprotokoll', eltern: 'verwaltung', eine: ['A13'], pfade: ['/verwaltung/protokoll'] },
   { anker: 'verwaltung-api-tokens', titel: 'API-Tokens', eltern: 'verwaltung', eine: ['A14'], pfade: ['/verwaltung/api-tokens'] },
+  { anker: 'verwaltung-steuer', titel: 'Steuerbereich', eltern: 'verwaltung', eine: ['A11'] },
   { anker: 'probleme', titel: 'Wenn etwas nicht klappt', pfade: ['/nicht-gefunden'], abgemeldet: true },
 ];
 
@@ -148,6 +151,75 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
         }
       }
     }
+  });
+
+  it('beschreibt Steuerzugriffe und kennzeichnet fehlende Bedienflächen', () => {
+    const inhaber = hilfeEintrag('verwaltung-steuer')!;
+    const treuhaender = hilfeEintrag('jahresexport-steuer')!;
+    const chat = hilfeEintrag('chat-steuer')!;
+
+    expect(sichtbar(inhaber, 'inhaber')).toBe(true);
+    expect(sichtbar(inhaber, 'treuhaender')).toBe(false);
+    expect(sichtbar(treuhaender, 'treuhaender')).toBe(true);
+    expect(lesen('public/anleitung/verwaltung-steuer.md')).toContain('keine Steuerberatung');
+    const jahresexportSteuer = lesen('public/anleitung/jahresexport-steuer.md');
+    expect(jahresexportSteuer).toContain('Jahresfreigabe');
+    expect(jahresexportSteuer).toContain('A37 steht nur dem Inhaber zu');
+    expect(jahresexportSteuer).toContain('Bedienfläche zum Erteilen oder Widerrufen');
+    expect(jahresexportSteuer).toContain('mit aktiver Freigabe für das betreffende Jahr');
+    expect(jahresexportSteuer).toContain('ausschliesslich Dokumente, die der Treuhänder sehen darf');
+    expect(jahresexportSteuer).toContain('keine Steuerübersicht und keine PDF-Steuermappe');
+    expect(lesen('public/anleitung/jahresexport.md')).toContain('nur eigene Jahresexporte');
+    expect(lesen('public/anleitung/jahresexport.md')).toContain('nur Dokumente, die der Treuhänder auch sonst sehen darf');
+    expect(lesen('public/anleitung/jahresexport-steuer.md')).toContain('keine Steuerberatung');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('nicht im Gesprächsverlauf gespeichert');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('nur Fragen zu Jahren mit aktiver Jahresfreigabe');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('keine Steuerberatung');
+    expect(sichtbar(chat, 'inhaber')).toBe(true);
+    expect(sichtbar(chat, 'treuhaender')).toBe(true);
+  });
+
+  it('beschreibt den vorhandenen Kategorieneditor und kennzeichnet ausstehende Steuerbedienwege', () => {
+    const text = lesen('public/anleitung/verwaltung-steuer.md');
+    expect(text).toContain('«Steuerfunktion für diesen Mandanten aktivieren»');
+    expect(text).toContain('«Steuerkonfiguration speichern»');
+    expect(text).toContain('Private Kategorien sind nur für Privatmandanten zulässig');
+    const kategorien = lesen('public/anleitung/verwaltung-steuerkategorien.md');
+    expect(kategorien.replace(/\s+/g, ' ')).toContain(
+      'Der Code steht als Überschrift bei jeder Kategorie und lässt sich dort nicht ändern',
+    );
+    expect(kategorien).toContain('im Feld «Stabiler Code»');
+    expect(text).not.toContain('Platzhalter: Bildschirmbezug für den Steuerschalter');
+    expect(text).not.toContain('Platzhalter: Bildschirmbezug für die Pflege');
+    expect(text).toContain('A30, A6, A32 und die nötigen Leserechte A2–A4');
+    expect(text).toContain('mit A33 und A32 über die Schnittstelle');
+    expect(text).toContain('wird nicht im Archiv abgelegt');
+    expect(text).toContain('Eine Export-Bedienfläche in der App gibt es noch nicht');
+    expect(text).toContain('«KI-Steuervorschläge erstellen»');
+    expect(text).toContain('ohne Auswahl wird keine bestätigt');
+    expect(text).toContain('Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden');
+    expect(text).toContain('PDF-Steuermappe anfordern');
+    expect(text).toContain('Jahresfreigaben für Treuhänder erteilen oder widerrufen darf nur der Inhaber (A37)');
+    expect(text).toContain('Eine Bedienfläche für diese Aktion gibt es derzeit nicht');
+    const uebersicht = lesen('public/anleitung/steuer.md');
+    expect(uebersicht).toContain('A32');
+    expect(uebersicht).toContain('A30 und A6');
+    expect(uebersicht).toContain('A33 und A32');
+    expect(uebersicht).toContain('nicht als Datei im Archiv abgelegt');
+    expect(uebersicht).toContain('A32 und A34');
+    for (const aktion of ['PDF-Steuermappe', 'Mappe anfordern', 'Status aktualisieren', 'Mappe herunterladen']) {
+      expect(uebersicht).toContain(`«${aktion}»`);
+    }
+    expect(uebersicht).toContain('24 Stunden');
+    expect(uebersicht).toContain('Link in der Benachrichtigung');
+    expect(uebersicht).toContain('«Nachlauf fortsetzen»');
+    expect(uebersicht).toContain('«Markierung bestätigen»');
+    expect(uebersicht).toContain('«Markierung ablehnen»');
+    expect(uebersicht).toContain('Monatsbudget');
+    expect(uebersicht).not.toContain('PDF-Mappe folgt');
+    expect(lesen('public/anleitung/jahresexport-steuer.md')).not.toContain('folgen.');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Wird das Steuerwerkzeug eingesetzt');
+    expect(lesen('public/anleitung/chat-steuer.md')).toContain('Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
   });
 
   it('zeigt die Markierung einer Wissensquelle nur Rollen mit diesem Recht', () => {

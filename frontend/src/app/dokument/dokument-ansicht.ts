@@ -34,7 +34,6 @@ import {
 import {
   Dokument,
   Dokumentart,
-  DownloadAdresse,
   FortschrittAntwort,
   Quelle,
   SteuerNachlaufResourceService,
@@ -47,7 +46,7 @@ import { betrag, datum, zeitpunkt } from '../gemeinsam/format';
 import { httpFehlerMeldung } from '../gemeinsam/http-fehler';
 import { Info } from '../gemeinsam/info';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
-import { DokumentPort, Variante } from './dokument-port';
+import { DokumentDownloadAdresse, DokumentPort, Variante } from './dokument-port';
 import { MetadatenFormular } from './metadaten-formular';
 import {
   DokumentKlassifikationenService,
@@ -70,11 +69,15 @@ const RESERVE_MS = 15_000;
 const AENDERBAR = new Set(['EINGANGSKORB', 'FEHLER', 'ARCHIVIERT']);
 const BREIT = '(min-width: 960px)';
 
-/** Nur http(s) darf als vorsignierter Link verwendet werden; so werden etwa javascript:-Adressen ausgeschlossen. */
+/** Externe Links müssen http(s) sein; Blob-Adressen müssen aus dem eigenen Browser-Ursprung stammen. */
 export function sichereAdresse(url: string | null | undefined): string | null {
   try {
     const adresse = new URL(url ?? '');
-    return adresse.protocol === 'https:' || adresse.protocol === 'http:' ? adresse.href : null;
+    return adresse.protocol === 'https:' || adresse.protocol === 'http:'
+      ? adresse.href
+      : adresse.protocol === 'blob:' && typeof location !== 'undefined' && adresse.origin === location.origin
+        ? adresse.href
+        : null;
   } catch {
     return null;
   }
@@ -137,7 +140,7 @@ export class DokumentAnsicht {
   protected readonly laden = signal<Laden>('laedt');
   protected readonly dokument = signal<Dokument | null>(null);
   protected readonly vorschau = signal<Vorschau>('laedt');
-  private readonly pdfa = signal<DownloadAdresse | null>(null);
+  private readonly pdfa = signal<DokumentDownloadAdresse | null>(null);
   protected readonly pdfaUrl = computed(() => this.adresseMitSeite(this.pdfa()?.url));
   protected readonly dateiFehler = signal(false);
   /**
@@ -146,8 +149,14 @@ export class DokumentAnsicht {
    */
   private readonly pdfaLaedt = signal(false);
   protected readonly pdfaHinweis = signal(false);
-  private readonly geholt = signal<{ adresse: DownloadAdresse; variante: Variante } | null>(null);
+  private readonly geholt = signal<{ adresse: DokumentDownloadAdresse; variante: Variante } | null>(null);
   protected readonly geholtUrl = computed(() => sichereAdresse(this.geholt()?.adresse.url));
+  protected readonly geholterDateiname = computed(() => {
+    const geholt = this.geholt();
+    return geholt?.adresse.url.startsWith('blob:')
+      ? geholt.adresse.dateiname ?? this.downloadDateiname(geholt.variante)
+      : null;
+  });
 
   protected readonly arten = signal<readonly Dokumentart[]>([]);
   protected readonly artName = computed(() => {
@@ -343,6 +352,7 @@ export class DokumentAnsicht {
   );
 
   private abos = new Subscription();
+  private readonly blobAdressen = new Set<string>();
 
   constructor() {
     const arten = this.port.dokumentarten().subscribe({
@@ -358,6 +368,8 @@ export class DokumentAnsicht {
       this.bildAbo.unsubscribe();
       medien?.removeEventListener?.('change', wechsel);
       this.bildFreigeben();
+      this.blobAdressen.forEach((url) => URL.revokeObjectURL(url));
+      this.blobAdressen.clear();
     });
     effect(() => {
       const id = this.id();
@@ -695,6 +707,7 @@ export class DokumentAnsicht {
     this.abos.add(
       this.port.adresse(id, 'pdfa', 'vorschau').subscribe({
         next: (adresse) => {
+          this.blobAdresseMerken(adresse.url);
           this.pdfa.set(adresse);
           this.vorschau.set(sichereAdresse(adresse.url) ? 'ok' : 'fehler');
         },
@@ -748,6 +761,7 @@ export class DokumentAnsicht {
       this.port.adresse(this.id(), 'pdfa', 'vorschau').subscribe({
         next: (adresse) => {
           this.pdfaLaedt.set(false);
+          this.blobAdresseMerken(adresse.url);
           const url = this.adresseMitSeite(adresse.url);
           if (!url) {
             fenster.close();
@@ -777,12 +791,30 @@ export class DokumentAnsicht {
             this.dateiFehler.set(true);
             return;
           }
+          this.blobAdresseMerken(url);
           this.geholt.set({ adresse, variante });
-          window.open(url, '_blank', 'noopener,noreferrer');
+          if (url.startsWith('blob:')) {
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = adresse.dateiname ?? this.downloadDateiname(variante);
+            link.click();
+          } else {
+            window.open(url, '_blank', 'noopener,noreferrer');
+          }
         },
         error: () => this.dateiFehler.set(true),
       }),
     );
+  }
+
+  protected downloadDateiname(variante: Variante): string {
+    return `${this.id()}-${variante}`;
+  }
+
+  private blobAdresseMerken(url: string): void {
+    if (url.startsWith('blob:')) {
+      this.blobAdressen.add(url);
+    }
   }
 
   private adresseMitSeite(adresse: string | null | undefined): string | null {
@@ -795,7 +827,7 @@ export class DokumentAnsicht {
   }
 }
 
-function gueltig(adresse: DownloadAdresse): boolean {
+function gueltig(adresse: DokumentDownloadAdresse): boolean {
   const bis = Date.parse(adresse.gueltigBis);
   return Number.isFinite(bis) && bis - Date.now() > RESERVE_MS;
 }

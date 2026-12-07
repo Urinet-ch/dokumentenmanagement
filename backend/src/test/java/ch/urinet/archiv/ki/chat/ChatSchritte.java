@@ -109,6 +109,7 @@ public class ChatSchritte {
     private boolean benutzt;
     private long antwortVorSteuer;
     private Instant steuerBewertungZeit;
+    private String steuerBewertungXmin;
     private List<Map<String, Object>> echteBewertungsversuche;
     private Instant versucheSeit;
     private String testVersuchBenutzer;
@@ -238,11 +239,23 @@ public class ChatSchritte {
     }
 
     @Wenn("«{word}» bewertet die nicht persistierte Steuerantwort mit dem Körper «{}»")
-    public void steuerAntwortBewerten(String benutzer, String body) {
+    public void steuerAntwortBewerten(String benutzer, String body) throws SQLException {
         UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        String sub = Testanmeldung.sub(benutzer);
+        String versuche = "select (select count(*) from m_urinet.chat_bewertung_versuch where benutzer = ?) + "
+                + "(select count(*) from m_vhf_gsk.chat_bewertung_versuch where benutzer = ?)";
+        long versucheVorher = zahl(versuche, sub, sub);
         steuerBewertungAntwort = io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token(benutzer))
                 .contentType("application/json").body(body)
                 .when().put("/api/v1/chat/laeufe/" + lauf + "/bewertung");
+        if (steuerBewertungAntwort.statusCode() == 400 || steuerBewertungAntwort.statusCode() == 413) {
+            assertThat(zahl(versuche, sub, sub)).isEqualTo(versucheVorher);
+        }
+    }
+
+    @Wenn("«{word}» bewertet die nicht persistierte Steuerantwort mit einem Körper von 8 KiB plus 1 Byte")
+    public void steuerAntwortBewertenZuGross(String benutzer) throws SQLException {
+        steuerAntwortBewerten(benutzer, "{\"sterne\":2}" + " ".repeat(8193 - "{\"sterne\":2}".length()));
     }
 
     @Dann("ist die Steuerbewertungsanfrage mit Status {int} beantwortet")
@@ -327,6 +340,9 @@ public class ChatSchritte {
 
     @Angenommen("weitere alte und frische Limitzeilen sowie eine alte präzise Steuerbewertung existieren")
     public void weitereLimitzeilen() throws SQLException {
+        UUID bewerteterLauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        steuerBewertungXmin = (String) zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", bewerteterLauf).getFirst().get("version");
         testVersuchBenutzer = "SYNTH-" + UUID.randomUUID();
         Instant jetzt = Instant.now();
         versucheSeit = jetzt.minus(55, ChronoUnit.MINUTES);
@@ -387,6 +403,13 @@ public class ChatSchritte {
         assertThat(zeilen("select zeit from m_urinet.chat_steuer_bewertung where lauf_id = ?", steuerlaufZeitzone))
                 .singleElement().satisfies(zeile ->
                         assertThat(zeile).containsEntry("zeit", Timestamp.from(Instant.parse("2026-07-01T22:00:00Z"))));
+        assertThat(zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf))
+                .singleElement().satisfies(zeile -> assertThat(zeile).containsEntry("version", steuerBewertungXmin));
+        var bereinigteVersion = zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", steuerlaufZeitzone);
+        kurzlebigeLimitsAufraeumen();
+        assertThat(zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", steuerlaufZeitzone)).isEqualTo(bereinigteVersion);
     }
 
     @Dann("zählt der frische Steuerlauf bis zum Ende des Stundenfensters für das Fragenlimit")

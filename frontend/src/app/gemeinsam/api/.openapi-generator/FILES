@@ -13,6 +13,7 @@ api/exporte.service.ts
 api/importe.service.ts
 api/konfiguration.service.ts
 api/kontakte.service.ts
+api/mein-konto.service.ts
 api/protokoll.service.ts
 api/quellen.service.ts
 api/stapel.service.ts
@@ -72,6 +73,7 @@ model/chat-gespraech.ts
 model/chat-nachricht.ts
 model/chat-quelldokument.ts
 model/chat-quelle.ts
+model/chat-steuer-bewertung-eingabe.ts
 model/chat-verlauf.ts
 model/chat-wissensquelle.ts
 model/datenstand.ts
@@ -195,9 +197,16 @@ model/stapel-meldung.ts
 model/stapel-protokoll.ts
 model/stapel-seite.ts
 model/stapel-zusammenfassung.ts
+model/startseite-aenderung.ts
+model/startseite.ts
+model/startseiten-element-id.ts
+model/startseiten-element.ts
+model/startseiten-katalogelement.ts
+model/startseiten-zustand.ts
 model/status-ansicht.ts
 model/sterne-dto.ts
 model/steuer-auswahl.ts
+model/steuer-jahresfreigabe.ts
 model/steuer-markierung-angaben.ts
 model/steuer-markierung-mehrfach-aendern.ts
 model/steuer-markierung-version.ts

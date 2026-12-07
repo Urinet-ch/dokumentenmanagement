@@ -3,6 +3,7 @@ package ch.urinet.archiv.steuer.application;
 import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.adapter.out.configuration.SteuerkategorienAbfrageKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -93,10 +94,13 @@ public class SteuerMappeSchritte {
     private final Map<String, UUID> dokumente = new HashMap<>();
     private final Map<UUID, Integer> dokumentjahre = new HashMap<>();
     private final List<UUID> markierungen = new ArrayList<>();
+    private final List<UUID> mappen = new ArrayList<>();
     private int steuerjahr;
     private UUID mappeId;
     private Long andererAuftrag;
     private Response antwort;
+    private List<Response> treuhaenderMappeAntworten = List.of();
+    private long verweigerungenVorher;
     private SteuerMappeGrenzen.Ueberschritten grenzfehler;
     private SteuerMappeProtokoll originalesProtokoll;
     private SteuerkategorienAbfrageKonfiguration originaleKategorien;
@@ -106,10 +110,13 @@ public class SteuerMappeSchritte {
         dokumente.clear();
         dokumentjahre.clear();
         markierungen.clear();
+        mappen.clear();
         steuerjahr = 0;
         mappeId = null;
         andererAuftrag = null;
         antwort = null;
+        treuhaenderMappeAntworten = List.of();
+        verweigerungenVorher = 0;
         grenzfehler = null;
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
@@ -125,6 +132,87 @@ public class SteuerMappeSchritte {
         }
     }
 
+    @Angenommen("der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben")
+    public void treuhaenderJahresfreigabeErteilen() {
+        jahresfreigabeErteilen();
+    }
+
+    @Angenommen("der Inhaber hat die Jahresfreigabe für das isolierte Steuerjahr widerrufen")
+    public void treuhaenderJahresfreigabeWiderrufen() {
+        jahresfreigabeErteilen();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
+                        + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
+                .then().statusCode(204);
+    }
+
+    @Wenn("der Treuhänder die Mappe mit A34 für das isolierte Steuerjahr nutzt")
+    public void treuhaenderMappeFreigegeben() throws SQLException {
+        verweigerungenVorher = a34Verweigerungen();
+        String token = Testanmeldung.token("treuhaender-urinet");
+        Response anforderung = given().auth().oauth2(token)
+                .when().post("/api/v1/steuerjahre/" + steuerjahr + "/mappen");
+        mappen.add(UUID.fromString(anforderung.jsonPath().getString("id")));
+        int anderesJahr = steuerjahr < 9999 ? steuerjahr + 1 : steuerjahr - 1;
+        treuhaenderMappeAntworten = List.of(anforderung,
+                given().auth().oauth2(token).when().get("/api/v1/steuerjahre/" + steuerjahr + "/mappen/" + mappeId),
+                given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId),
+                given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)),
+                given().auth().oauth2(token).when().post("/api/v1/steuerjahre/" + anderesJahr + "/mappen"));
+    }
+
+    @Dann("ist die Mappe nur für das freigegebene Jahr erreichbar")
+    public void mappeNurFreigegebenesJahr() throws SQLException {
+        assertThat(treuhaenderMappeAntworten).hasSize(5);
+        assertThat(treuhaenderMappeAntworten.get(0).statusCode()).isEqualTo(202);
+        assertThat(treuhaenderMappeAntworten.get(1).statusCode()).isEqualTo(200);
+        assertThat(treuhaenderMappeAntworten.get(2).statusCode()).isEqualTo(200);
+        assertThat(treuhaenderMappeAntworten.get(3).statusCode()).isEqualTo(200);
+        assertThat(treuhaenderMappeAntworten.get(3).getContentType()).contains("application/pdf");
+        assertThat(treuhaenderMappeAntworten.get(4).statusCode()).isEqualTo(403);
+        assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(1);
+    }
+
+    @Wenn("der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt")
+    public void treuhaenderMappeOhneFreigabe() throws SQLException {
+        verweigerungenVorher = a34Verweigerungen();
+        String token = Testanmeldung.token("treuhaender-urinet");
+        String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
+        treuhaenderMappeAntworten = List.of(
+                given().auth().oauth2(token).when().post(pfad),
+                given().auth().oauth2(token).when().get(pfad + "/" + mappeId),
+                given().auth().oauth2(token).when().get("/api/v1/steuer-mappen/" + mappeId),
+                given().auth().oauth2(token).when().get(downloadPfad(mappeId, steuerjahr)));
+    }
+
+    @Dann("werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen")
+    public void mappeZugriffeVerweigert() throws SQLException {
+        assertThat(treuhaenderMappeAntworten).hasSize(4).allSatisfy(antwort ->
+                assertThat(antwort.statusCode()).isEqualTo(403));
+        assertThat(a34Verweigerungen() - verweigerungenVorher).isEqualTo(treuhaenderMappeAntworten.size());
+    }
+
+    private void jahresfreigabeErteilen() {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType(io.restassured.http.ContentType.JSON)
+                .body(Map.of("jahr", steuerjahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .when().post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+    }
+
+    private long a34Verweigerungen() throws SQLException {
+        String schema = new MandantCode(MANDANT).schema();
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from " + schema + ".zugriff_protokoll "
+                             + "where benutzer = ? and aktion = 'VERWEIGERT' and details->>'grund' = 'A34'")) {
+            abfrage.setString(1, Testanmeldung.sub("treuhaender-urinet"));
+            try (var ergebnis = abfrage.executeQuery()) {
+                assertThat(ergebnis.next()).isTrue();
+                return ergebnis.getLong(1);
+            }
+        }
+    }
+
     @Before("@spec-11 and (@req-6.1 or @req-6.5)")
     public void steuerfunktionAktivieren() {
         originaleKategorien = ClientProxy.unwrap(kategorien);
@@ -132,6 +220,12 @@ public class SteuerMappeSchritte {
             @Override
             public boolean steuerfunktionAktiv() {
                 return true;
+            }
+
+            @Override
+            public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Set.of("A", "A1", "B", "C", "D", "FREMD", "PERSONAL_TEST", "Z").contains(code)
+                        ? Optional.of(Vertraulichkeit.NORMAL) : Optional.empty();
             }
         }, SteuerkategorienAbfrageKonfiguration.class);
     }
@@ -147,11 +241,11 @@ public class SteuerMappeSchritte {
             originaleKategorien = null;
         }
         String schema = new MandantCode(MANDANT).schema();
-        if (mappeId != null) {
+        for (UUID id : mappen) {
             ausfuehren("delete from public.auftrag where typ = 'STEUER_MAPPE' and nutzlast->>'mappeId' = ?",
-                    mappeId.toString());
-            ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", mappeId);
-            TestAblage.loeschen(MANDANT, "steuer-mappen/" + mappeId + ".pdf", k -> true);
+                    id.toString());
+            ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", id);
+            TestAblage.loeschen(MANDANT, "steuer-mappen/" + id + ".pdf", k -> true);
         }
         if (andererAuftrag != null) {
             ausfuehren("delete from public.auftrag where id = ?", andererAuftrag);
@@ -473,9 +567,12 @@ public class SteuerMappeSchritte {
     @Dann("sind Anforderung, Status und Download für die anderen Rollen verboten")
     public void andereRollenVerboten() {
         String pfad = "/api/v1/steuerjahre/" + steuerjahr + "/mappen";
-        for (String rolle : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
-            assertThat(given().auth().oauth2(Testanmeldung.token(rolle))
-                    .when().get("/api/v1/steuer-mappen/" + mappeId).statusCode()).isEqualTo(403);
+        for (String rolle : List.of("mitarbeiter-urinet", "geschaeftsstelle-vhf-gsk")) {
+            var status = given().auth().oauth2(Testanmeldung.token(rolle))
+                    .when().get("/api/v1/steuer-mappen/" + mappeId);
+            // Die Mappe liegt in «urinet»; im anderen Mandanten wird ihre ID verborgen.
+            assertThat(status.statusCode()).as(rolle)
+                    .isEqualTo(rolle.equals("mitarbeiter-urinet") ? 403 : 404);
             String token = Testanmeldung.token(rolle);
             given().auth().oauth2(token).when().post(pfad).then().statusCode(403);
             given().auth().oauth2(token).when().get(pfad + "/" + mappeId).then().statusCode(403);
@@ -563,6 +660,7 @@ public class SteuerMappeSchritte {
                 .when().post("/api/v1/steuerjahre/" + jahr + "/mappen");
         assertThat(anforderung.statusCode()).isEqualTo(202);
         mappeId = UUID.fromString(anforderung.jsonPath().getString("id"));
+        mappen.add(mappeId);
         AuftragHandlerVerzeichnis verzeichnis = new AuftragHandlerVerzeichnis(handler, config) {
             @Override
             public Set<AuftragTyp> typen() {
@@ -590,10 +688,11 @@ public class SteuerMappeSchritte {
 
     private int freiesSteuerjahr() throws SQLException {
         String schema = new MandantCode(MANDANT).schema();
-        String sql = "select jahr from generate_series(2026, 9999) jahr "
+        String sql = "select jahre.jahr from generate_series(2026, 9999) as jahre(jahr) "
                 + "where not exists (select 1 from " + schema + ".steuer_markierung_version v "
-                + "where v.steuerjahr = jahr) and not exists (select 1 from " + schema
-                + ".steuer_mappe m where m.steuerjahr = jahr) order by jahr limit 1";
+                + "where v.steuerjahr = jahre.jahr) and not exists (select 1 from " + schema
+                + ".steuer_jahresfreigabe f where f.jahr = jahre.jahr) and not exists (select 1 from " + schema
+                + ".steuer_mappe m where m.steuerjahr = jahre.jahr) order by jahre.jahr limit 1";
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql);
              var ergebnis = abfrage.executeQuery()) {

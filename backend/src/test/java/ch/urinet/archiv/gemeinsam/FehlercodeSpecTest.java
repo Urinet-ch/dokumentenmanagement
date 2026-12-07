@@ -24,7 +24,7 @@ class FehlercodeSpecTest {
 
     private static final Path DESIGN = Path.of("../.kiro/specs/01-archiv-kern/design.md");
     private static final String KOPF = "| HTTP | `fehlercode` | Wann |";
-    private static final Pattern ZEILE = Pattern.compile("^\\| (\\d{3}) \\| ([^|]+) \\|.*");
+    private static final Pattern ZEILE = Pattern.compile("^\\| (\\d{3}) \\| ([^|]+) \\| (.*) \\|$");
     private static final Pattern CODE = Pattern.compile("`([A-Z][A-Z0-9_]*)`");
 
     @Test
@@ -53,6 +53,17 @@ class FehlercodeSpecTest {
         }
     }
 
+    @Test
+    void fehlercodeTabelleDokumentiertNeutraleHilfetexte() throws IOException {
+        Map<String, String> hinweise = hinweise(Files.readAllLines(DESIGN));
+        for (String code : List.of("MANDANT_FEHLT", "NICHT_ERLAUBT", "ESKALATION_VERBOTEN",
+                "DUBLETTE_PRUEFUNG_AUSSTEHEND")) {
+            assertThat(hinweise.get(code)).as(code)
+                    .contains("zuständige Person");
+        }
+        assertThat(hinweise.get("MANDANT_FEHLT")).contains("nicht an den Inhaber");
+    }
+
     static Map<String, Integer> lesen(List<String> zeilen) {
         int start = zeilen.indexOf(KOPF);
         assertThat(start).as("Tabelle der Fehlercodes in design.md").isNotNegative();
@@ -72,5 +83,23 @@ class FehlercodeSpecTest {
             assertThat(anzahl).as(zeile).isPositive();
         }
         return codes;
+    }
+
+    private static Map<String, String> hinweise(List<String> zeilen) {
+        int start = zeilen.indexOf(KOPF);
+        assertThat(start).as("Tabelle der Fehlercodes in design.md").isNotNegative();
+        Map<String, String> hinweise = new LinkedHashMap<>();
+        for (String zeile : zeilen.subList(start + 2, zeilen.size())) {
+            if (!zeile.startsWith("|")) {
+                break;
+            }
+            Matcher treffer = ZEILE.matcher(zeile);
+            assertThat(treffer.matches()).as(zeile).isTrue();
+            Matcher code = CODE.matcher(treffer.group(2));
+            while (code.find()) {
+                hinweise.put(code.group(1), treffer.group(3));
+            }
+        }
+        return hinweise;
     }
 }

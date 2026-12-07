@@ -18,6 +18,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -59,35 +61,64 @@ public class PanacheStapelWebSpeicher implements StapelWebSpeicher {
     @Override
     @Transactional
     public Optional<Protokoll> lesen(UUID id) {
+        return lesenAlle(List.of(id)).stream().findFirst();
+    }
+
+    @Override
+    @Transactional
+    public List<Protokoll> lesenAlle(Collection<UUID> ids) {
+        List<UUID> stapelIds = ids.stream().distinct().toList();
+        if (stapelIds.isEmpty()) {
+            return List.of();
+        }
         EntityManager em = entityManager.get();
         @SuppressWarnings("unchecked")
-        List<Object[]> kopf = em.createNativeQuery("select " + STAPEL_FELDER + ", meldungen from stapel where id = :id")
-                .setParameter("id", id).getResultList();
-        if (kopf.isEmpty()) {
-            return Optional.empty();
+        List<Object[]> kopfZeilen = em.createNativeQuery(
+                        "select " + STAPEL_FELDER + ", meldungen from stapel where id = any(:ids)")
+                .setParameter("ids", stapelIds.toArray(UUID[]::new)).getResultList();
+        Map<UUID, Object[]> koepfe = new HashMap<>();
+        Map<UUID, List<Seite>> seiten = new HashMap<>();
+        Map<UUID, List<Dokument>> dokumente = new HashMap<>();
+        for (Object[] kopf : kopfZeilen) {
+            UUID stapelId = (UUID) kopf[0];
+            koepfe.put(stapelId, kopf);
+            seiten.put(stapelId, new ArrayList<>());
+            dokumente.put(stapelId, new ArrayList<>());
         }
-        Object[] zeile = kopf.getFirst();
-        Zusammenfassung zusammenfassung = zusammenfassung(zeile);
         @SuppressWarnings("unchecked")
         List<Object[]> seitenZeilen = em.createNativeQuery("""
-                select nr, typ, knapp_leer, dokument_id, seite_im_dokument
-                from stapel_seite where stapel_id = :id order by nr
-                """).setParameter("id", id).getResultList();
-        List<Seite> seiten = new ArrayList<>(seitenZeilen.size());
+                select stapel_id, nr, typ, knapp_leer, dokument_id, seite_im_dokument
+                from stapel_seite where stapel_id = any(:ids) order by stapel_id, nr
+                """).setParameter("ids", stapelIds.toArray(UUID[]::new)).getResultList();
         for (Object[] seite : seitenZeilen) {
-            seiten.add(new Seite(((Number) seite[0]).intValue(), (String) seite[1], (Boolean) seite[2],
-                    (UUID) seite[3], seite[4] == null ? null : ((Number) seite[4]).intValue()));
+            List<Seite> stapelSeiten = seiten.get((UUID) seite[0]);
+            if (stapelSeiten != null) {
+                stapelSeiten.add(new Seite(((Number) seite[1]).intValue(), (String) seite[2],
+                        (Boolean) seite[3], (UUID) seite[4],
+                        seite[5] == null ? null : ((Number) seite[5]).intValue()));
+            }
         }
         @SuppressWarnings("unchecked")
         List<Object[]> dokumentZeilen = em.createNativeQuery("""
-                select id, stapel_von, stapel_bis from dokument
-                where stapel_id = :id order by stapel_von, id
-                """).setParameter("id", id).getResultList();
-        List<Dokument> dokumente = dokumentZeilen.stream()
-                .map(dokument -> new Dokument((UUID) dokument[0], ((Number) dokument[1]).intValue(),
-                        ((Number) dokument[2]).intValue()))
+                select stapel_id, id, stapel_von, stapel_bis from dokument
+                where stapel_id = any(:ids) order by stapel_id, stapel_von, id
+                """).setParameter("ids", stapelIds.toArray(UUID[]::new)).getResultList();
+        for (Object[] dokument : dokumentZeilen) {
+            List<Dokument> stapelDokumente = dokumente.get((UUID) dokument[0]);
+            if (stapelDokumente != null) {
+                stapelDokumente.add(new Dokument((UUID) dokument[1], ((Number) dokument[2]).intValue(),
+                        ((Number) dokument[3]).intValue()));
+            }
+        }
+        return stapelIds.stream()
+                .map(koepfe::get)
+                .filter(java.util.Objects::nonNull)
+                .map(kopf -> {
+                    UUID stapelId = (UUID) kopf[0];
+                    return new Protokoll(zusammenfassung(kopf), seiten.get(stapelId), dokumente.get(stapelId),
+                            meldungen(kopf[13]));
+                })
                 .toList();
-        return Optional.of(new Protokoll(zusammenfassung, seiten, dokumente, meldungen(zeile[13])));
     }
 
     @Override

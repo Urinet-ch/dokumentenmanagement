@@ -426,7 +426,8 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                 Timestamp.from(grenze));
         aendern("delete from " + s + ".chat_bewertung_versuch where zeit <= ?", Timestamp.from(grenze));
         aendern("update " + s + ".chat_steuer_bewertung set zeit = date_trunc('day', zeit, 'Europe/Zurich') "
-                + "where zeit <> date_trunc('day', zeit, 'Europe/Zurich')");
+                + "where zeit <> (date_trunc('day', zeit at time zone 'Europe/Zurich') "
+                + "at time zone 'Europe/Zurich')");
         return geloescht;
     }
 
