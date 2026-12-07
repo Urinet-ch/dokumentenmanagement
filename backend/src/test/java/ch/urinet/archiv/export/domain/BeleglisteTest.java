@@ -1,5 +1,6 @@
 package ch.urinet.archiv.export.domain;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -11,6 +12,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** {@code belegliste.csv} und {@code pruefsummen.sha256} (Spec 02, Req 7.1; Spec 01, design.md: Formel-Injection). */
+@Tag("spec-02")
+@Tag("req-7.1")
 class BeleglisteTest {
 
     private static final UUID ID = UUID.fromString("0f1e2d3c-4b5a-4968-8776-655443322110");

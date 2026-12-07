@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.application;
 
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -13,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Zähler der Schlüsselprüfung (OWASP API4, F2): Auffüllen, Wartezeit, Obergrenze, Sammel-Bucket, IPv6-Präfix. */
+@Tag("spec-01")
+@Tag("req-2.5")
 class ApiTokenPruefGrenzenTest {
 
     private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
