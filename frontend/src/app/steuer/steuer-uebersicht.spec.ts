@@ -65,12 +65,17 @@ describe('Steuerübersicht', () => {
     [...element.querySelectorAll('button')].find(b => b.textContent?.trim() === TEXTE.steuer.mappeDownload)!.click();
     const download = http.expectOne(`/api/v1/steuerjahre/2025/mappen/${id}/download`);
     expect(download.request.responseType).toBe('blob');
-    download.flush(new Blob(['pdf'], { type: 'application/pdf' }));
-    expect(erstellen).toHaveBeenCalled();
-    expect(klick).toHaveBeenCalled();
-    await new Promise(resolve => setTimeout(resolve, 0));
-    expect(freigeben).toHaveBeenCalledWith('blob:mappe');
-    http.verify();
+    vi.useFakeTimers();
+    try {
+      download.flush(new Blob(['pdf'], { type: 'application/pdf' }));
+      expect(erstellen).toHaveBeenCalled();
+      expect(klick).toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(freigeben).toHaveBeenCalledWith('blob:mappe');
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('sperrt die Mappenansicht ohne Inhaberrolle oder eines der beiden Rechte', () => {
