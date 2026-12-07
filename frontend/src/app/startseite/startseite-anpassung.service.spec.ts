@@ -75,11 +75,29 @@ describe('StartseiteAnpassungService (Req 6.1, 6.2, 6.4, 6.5)', () => {
     expect(dienst.stand()).toEqual(dto);
   });
 
-  it('behandelt 404 als stillen Standardlayout-Fallback', () => {
+  it('behält den geladenen Stand offline nur im Arbeitsspeicher', () => {
+    const speichern = vi.spyOn(Storage.prototype, 'setItem');
+    const stand: StartseiteDto = {
+      ...dto,
+      angepasst: true,
+      elemente: [{ id: 'suche', zustand: 'AUSGEBLENDET', position: null }],
+    };
+    http
+      .expectOne((request) => request.method === 'GET')
+      .flush(stand, { headers: { ETag: '"1"' } });
+    online.set(false);
+    TestBed.tick();
+    expect(dienst.stand()).toEqual(stand);
+    expect(dienst.etag()).toBe('"1"');
+    expect(speichern).not.toHaveBeenCalled();
+    speichern.mockRestore();
+  });
+
+  it('meldet auch bei HTTP 404 den Ladefehler und sperrt die Bearbeitung', () => {
     const anfrage = http.expectOne((request) => request.url.endsWith('/api/v1/ich/startseite'));
     anfrage.flush({}, { status: 404, statusText: 'Not Found' });
     expect(dienst.geladen()).toBe(true);
-    expect(dienst.ladefehler()).toBe(false);
+    expect(dienst.ladefehler()).toBe(true);
     expect(dienst.bereit()).toBe(false);
     expect(dienst.stand()).toBeNull();
   });
