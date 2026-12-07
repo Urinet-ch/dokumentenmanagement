@@ -5,6 +5,7 @@
 // Java-Szenarien gegen das echte Backend (features/dokument/eingangskorb.feature, bestaetigen.feature).
 // Alle Daten sind synthetisch.
 import { basisUrl } from './keycloak-attrappe.mjs';
+import { StartseitenElementId } from '../../src/app/gemeinsam/api/model/startseiten-element-id.ts';
 
 // 1×1 Pixel, PNG
 const PNG = Buffer.from(
@@ -35,28 +36,7 @@ const ARTEN = [
   },
 ];
 
-export const STARTSEITE_ELEMENTE = [
-  'eingangskorb',
-  'erfassen',
-  'suche',
-  'chat',
-  'trennblaetter',
-  'stapel',
-  'kontakte',
-  'wissen',
-  'wissen-entwuerfe',
-  'importe',
-  'steuer',
-  'vollstaendigkeit',
-  'jahresexport',
-  'verwaltung-einstellungen',
-  'verwaltung-benutzer',
-  'verwaltung-dokumentarten',
-  'verwaltung-protokoll',
-  'chat-auswertung',
-  'verwaltung-api-tokens',
-  'quellen',
-];
+export const STARTSEITE_ELEMENTE = Object.values(StartseitenElementId);
 
 const json = (route, status, body) =>
   route.fulfill({

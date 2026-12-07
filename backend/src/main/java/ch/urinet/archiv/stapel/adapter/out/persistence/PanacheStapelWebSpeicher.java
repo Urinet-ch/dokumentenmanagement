@@ -22,6 +22,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -112,7 +113,7 @@ public class PanacheStapelWebSpeicher implements StapelWebSpeicher {
         }
         return stapelIds.stream()
                 .map(koepfe::get)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .map(kopf -> {
                     UUID stapelId = (UUID) kopf[0];
                     return new Protokoll(zusammenfassung(kopf), seiten.get(stapelId), dokumente.get(stapelId),

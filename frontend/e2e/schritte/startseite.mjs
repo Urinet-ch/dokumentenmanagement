@@ -81,6 +81,14 @@ Given('die persönliche Startseiten-API ist bereit', async function () {
       ) {
         return antwort(400, { fehlercode: 'ANFRAGE_UNGUELTIG' });
       }
+      if (
+        this.startseiteApi.rechtEntziehen &&
+        elemente.some((element) => element.id === 'verwaltung-benutzer')
+      ) {
+        this.startseiteApi.rechtEntziehen = false;
+        this.keycloak.benutzer.rollen = ['mitarbeiter', 'offline_access'];
+        return antwort(403, { fehlercode: 'NICHT_ERLAUBT' });
+      }
       this.startseiteApi.version++;
       this.startseiteApi.dto = {
         ...this.startseiteApi.dto,
@@ -111,6 +119,10 @@ Given('die Startseiten-API kann den Stand nicht laden', function () {
 
 Given('die Startseite wird auf einem anderen Gerät geändert', function () {
   this.startseiteApi.konflikt = true;
+});
+
+Given('die Startseiten-API entzieht beim Speichern das Recht auf «Benutzer»', function () {
+  this.startseiteApi.rechtEntziehen = true;
 });
 
 Given('das nächste Speichern der Startseite schlägt fehl', function () {
@@ -307,8 +319,8 @@ When('ich bestätige «Auf Standard zurücksetzen» im Dialog', async function (
   await dialog.waitFor({ state: 'hidden' });
 });
 
-When('ich «Kontakte als Favorit» per Tastatur wähle', async function () {
-  const favorit = this.seite.getByRole('button', { name: 'Kontakte als Favorit', exact: true });
+When(/^ich «(.+) als Favorit» per Tastatur wähle$/, async function (element) {
+  const favorit = this.seite.getByRole('button', { name: `${element} als Favorit`, exact: true });
   await favorit.focus();
   await favorit.press('Enter');
 });
@@ -360,6 +372,14 @@ Then('wird «Suche» auf der Startseite angezeigt', async function () {
     .locator('app-start a.karte')
     .filter({ hasText: /^Suche/ })
     .waitFor();
+});
+
+Then('werden die Rechte aktualisiert und der Startseitenfehler angezeigt', async function () {
+  await this.seite
+    .getByRole('alert')
+    .getByText('Ihre Rechte haben sich geändert. Die Startseite wurde neu geladen.')
+    .waitFor();
+  assert.ok(this.keycloak.erneuerungen > 0, 'Access-Token wurde nach HTTP 403 nicht erneuert');
 });
 
 Then('bietet die Seitenleiste «Suche» weiterhin an', async function () {

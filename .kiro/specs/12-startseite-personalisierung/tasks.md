@@ -40,7 +40,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 5.3, 6.2, 6.4, 7.3, 8.1_
   - _Abhängig von: 39.2_
 
-- [ ] 39.4 Endpunkte GET, PUT und DELETE `/api/v1/ich/startseite` [Backend]
+- [x] 39.4 Endpunkte GET, PUT und DELETE `/api/v1/ich/startseite` [Backend]
   - `StartseiteResource` mit `@AlleArchivRollen`, `ETag`/`If-Match`, `Cache-Control: no-store`, Problem Details
     (`ANFRAGE_UNGUELTIG`, `NICHT_ERLAUBT`, `MANDANT_FEHLT`, `VERSION_KONFLIKT`, `VERSION_FEHLT`); OpenAPI mit Enum
     `StartseitenElementId`; `EndpunktWaechterTest` grün.
@@ -81,7 +81,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 2.4, 3.3, 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 9.5_
   - _Abhängig von: 40.2_
 
-- [ ] 40.4 Barrierefreiheit und Geräte [Frontend] [QA]
+- [x] 40.4 Barrierefreiheit und Geräte [Frontend] [QA]
   - Tastaturbedienung ohne Ziehen, Fokus nach Verschieben, Ansagen im Statusbereich, Bedienflächen 44 × 44 px,
     Struktur aus Überschriften und Listen; axe bei 375 und 1280 px, hell und dunkel, mit und ohne Bearbeitungsmodus;
     `npm run pruefe:gestaltung` grün.

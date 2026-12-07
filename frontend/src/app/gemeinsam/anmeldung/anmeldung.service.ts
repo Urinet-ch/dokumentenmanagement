@@ -150,6 +150,11 @@ export class AnmeldungService {
     return this.accessToken();
   }
 
+  /** Holt neue Rollen und Mandantenrechte aus dem erneuerten Access-Token. */
+  async rechteAktualisieren(): Promise<void> {
+    if (this.angemeldet()) await this.erneuern();
+  }
+
   async anmelden(ziel = '/', neuAuthentifizieren = false, fortsetzung?: string): Promise<void> {
     const vorgang: Vorgang = { state: zufall(), nonce: zufall(), verifier: zufall(48), ziel: sicheresZiel(ziel),
       fortsetzung: neuAuthentifizieren ? fortsetzung : undefined };

@@ -164,6 +164,8 @@ export const TEXTE = {
         'Die persönliche Startseite konnte nicht geladen werden. Bearbeiten ist vorübergehend nicht möglich.',
       erneutLaden: 'Erneut versuchen',
       offline: 'Ohne Verbindung können Sie die Startseite nur ansehen.',
+      zeitueberschritten:
+        'Das Laden dauert länger als erwartet. Wählen Sie «Startseite anpassen», um den Stand erneut zu laden.',
       speicherFehler:
         'Die Startseite konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       rechteFehler: 'Ihre Rechte haben sich geändert. Die Startseite wurde neu geladen.',

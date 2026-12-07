@@ -92,6 +92,16 @@ Funktionalität: Persönliche Startseite im Browser
     Wenn ich «Speichern» wähle
     Dann ist die Startseite gespeichert
 
+  @req-5.2
+  Szenario: Nach einem Rechtefehler werden Anmeldung und Startseite neu geladen
+    Angenommen die persönliche Startseiten-API ist bereit
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und die Startseiten-API entzieht beim Speichern das Recht auf «Benutzer»
+    Wenn ich die Startseite anpasse
+    Und ich «Benutzer als Favorit» per Tastatur wähle
+    Und ich «Speichern» wähle
+    Dann werden die Rechte aktualisiert und der Startseitenfehler angezeigt
+
   @req-6.5
   Szenario: Ladefehler zeigt das Standardlayout und sperrt die Bearbeitung
     Angenommen die persönliche Startseiten-API ist bereit

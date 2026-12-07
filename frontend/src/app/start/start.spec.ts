@@ -11,7 +11,10 @@ import { EinfuehrungVermerk } from '../hilfe/einfuehrung-vermerk';
 import { HilfeLeiste } from '../hilfe/hilfe-leiste.service';
 import { BrandingService, STANDARD_BRANDING } from '../gemeinsam/branding.service';
 import { Aktion, darf } from '../gemeinsam/anmeldung/rechte';
-import { StartseiteAnpassungService } from '../startseite/startseite-anpassung.service';
+import {
+  StartseiteAktionsergebnis,
+  StartseiteAnpassungService,
+} from '../startseite/startseite-anpassung.service';
 import { SteuerFunktion } from '../steuer/steuer-funktion';
 import { MENUE } from '../gemeinsam/navigation';
 import { StartseiteDto, StartseiteElement } from '../startseite/startseite-anpassung.service';
@@ -25,6 +28,7 @@ describe('Start', () => {
     ladefehler: signal(false),
     speichert: signal(false),
     bereit: () => false,
+    zeitueberschritten: signal(false),
     erneutLaden: vi.fn(),
     oeffnen: vi.fn(),
     speichern: vi.fn(),
@@ -185,17 +189,21 @@ describe('Start', () => {
 
 describe('Startseitenbearbeitung', () => {
   const online = signal(true);
+  const zeitueberschritten = signal(false);
   const stand = signal<StartseiteDto>({
     angepasst: false,
     geaendertAm: null,
     elemente: [],
     katalog: MENUE.map((punkt) => ({ id: punkt.element, eingefuehrt: 'Bestand' })),
   });
-  const speichern = vi.fn<(elemente: StartseiteElement[]) => Promise<'gespeichert' | 'konflikt'>>();
+  const speichern = vi.fn<(elemente: StartseiteElement[]) => Promise<StartseiteAktionsergebnis>>();
   const zuruecksetzen = vi.fn<() => Promise<'gespeichert' | 'konflikt'>>();
+  const oeffnen = vi.fn();
 
   beforeEach(() => {
     online.set(true);
+    zeitueberschritten.set(false);
+    oeffnen.mockReset();
     stand.set({
       angepasst: false,
       geaendertAm: null,
@@ -217,8 +225,9 @@ describe('Startseitenbearbeitung', () => {
             geladen: signal(true),
             ladefehler: signal(false),
             speichert: signal(false),
-            bereit: () => true,
-            oeffnen: vi.fn(),
+            bereit: () => !zeitueberschritten(),
+            zeitueberschritten,
+            oeffnen,
             speichern,
             zuruecksetzen,
           },
@@ -321,6 +330,36 @@ describe('Startseitenbearbeitung', () => {
     expect(element.querySelector('#startseite-offline')?.textContent).toContain(
       TEXTE.start.anpassen.offline,
     );
+  });
+
+  it('beschreibt den Timeout und lädt beim Klick erneut', async () => {
+    zeitueberschritten.set(true);
+    const fixture = TestBed.createComponent(Start);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const knopf = [...element.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes(TEXTE.start.anpassen.knopf),
+    )!;
+    oeffnen.mockClear();
+    expect(knopf.disabled).toBe(false);
+    expect(knopf.getAttribute('aria-describedby')).toBe('startseite-zeitueberschritten');
+    expect(element.querySelector('#startseite-zeitueberschritten')?.textContent).toContain(
+      TEXTE.start.anpassen.zeitueberschritten,
+    );
+    knopf.click();
+    expect(oeffnen).toHaveBeenCalledOnce();
+    expect(element.querySelector('app-startseite-bearbeiten')).toBeNull();
+  });
+
+  it('zeigt bei HTTP 403 die Rechte-Fehlermeldung im Bearbeitungsmodus', async () => {
+    const { fixture, element, knopf } = await vorbereiten();
+    speichern.mockResolvedValueOnce('rechte');
+    knopf('Speichern').click();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain(
+      TEXTE.start.anpassen.rechteFehler,
+    );
+    expect(element.querySelector('app-startseite-bearbeiten')).not.toBeNull();
   });
 
   it('fragt beim Verlassen und Neuladen nur bei ungespeicherten Änderungen', async () => {
