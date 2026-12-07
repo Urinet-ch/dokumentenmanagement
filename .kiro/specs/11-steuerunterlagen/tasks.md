@@ -172,7 +172,7 @@ Agentenzugriff auf Server, Secrets oder VPS.
   - _Anforderungen: 8.1–8.6, 9.1–9.3, 10.1–10.3_
   - _Abhängig von: 34.2, 34.3, 34.4_
 
-- [ ] 35.2 Benutzeranleitung, Hilfe und Einführung nachführen [Frontend] [QA]
+- [x] 35.2 Benutzeranleitung, Hilfe und Einführung nachführen [Frontend] [QA]
   - Oberfläche, Hilfe-Katalog, Benutzeranleitung und Einführung nach Spec 07 aktualisieren;
     Gestaltung und Barrierefreiheit prüfen.
   - _Anforderungen: 4.1, 5.1, 6.1, 7.1_
