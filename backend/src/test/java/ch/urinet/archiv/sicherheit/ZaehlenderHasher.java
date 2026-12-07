@@ -21,6 +21,7 @@ public class ZaehlenderHasher implements GeheimnisHasher {
     static final AtomicInteger LAUFEND = new AtomicInteger();
     static final AtomicInteger HOECHSTENS = new AtomicInteger();
     private static volatile CountDownLatch bremse = new CountDownLatch(0);
+    private static volatile CountDownLatch eingetreten = new CountDownLatch(0);
 
     @Inject
     @Delegate
@@ -30,8 +31,13 @@ public class ZaehlenderHasher implements GeheimnisHasher {
         HOECHSTENS.set(0);
     }
 
-    static void anhalten() {
+    static void anhalten(int anzahl) {
+        eingetreten = new CountDownLatch(anzahl);
         bremse = new CountDownLatch(1);
+    }
+
+    static boolean wartenBisEingetreten(long frist, TimeUnit einheit) throws InterruptedException {
+        return eingetreten.await(frist, einheit);
     }
 
     static void freigeben() {
@@ -47,6 +53,7 @@ public class ZaehlenderHasher implements GeheimnisHasher {
     public boolean pruefen(String geheimnis, String hash) {
         HOECHSTENS.accumulateAndGet(LAUFEND.incrementAndGet(), Math::max);
         try {
+            eingetreten.countDown();
             bremse.await(10, TimeUnit.SECONDS);
             return hasher.pruefen(geheimnis, hash);
         } catch (InterruptedException e) {

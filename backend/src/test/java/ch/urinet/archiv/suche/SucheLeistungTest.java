@@ -60,6 +60,7 @@ class SucheLeistungTest {
 
     private static final int DOKUMENTE = 10_000;
     private static final int SUCHEN = 200;
+    private static final int AUFWAERMEN = 50;
     private static final String MANDANT = "urinet";
     private static final String[] ARTEN = {"AUSGANGSRECHNUNG", "LIEFERANTENBELEG", "OFFERTE", "QUITTUNG", "VERTRAG",
             "KORRESPONDENZ", "LOHNABRECHNUNG", "VERSICHERUNG"};
@@ -183,7 +184,7 @@ class SucheLeistungTest {
         long treffer = 0;
         try {
             // Aufwärmen (JIT, Verbindungen, Cache), nicht gemessen
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < AUFWAERMEN; i++) {
                 suchen(worker, benutzer.get(i % benutzer.size()), anfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
@@ -214,7 +215,7 @@ class SucheLeistungTest {
         long treffer = 0;
         String plan;
         try {
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < AUFWAERMEN; i++) {
                 ohneDateiname(worker, benutzer.get(i % benutzer.size()), anfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
@@ -247,7 +248,7 @@ class SucheLeistungTest {
         long[] dauer = new long[SUCHEN];
         long treffer = 0;
         try {
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < AUFWAERMEN; i++) {
                 suchen(worker, treuhaender, anfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
