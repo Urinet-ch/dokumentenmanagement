@@ -108,7 +108,7 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
 #### Acceptance Criteria
 1. Das Review SOLL B1 Mandantentrennung prüfen (Priorität 1): Herkunft des Mandanten nur aus Token bzw. API-Token,
    Mandantenwechsel des Workers je Auftrag, native SQL-Abfragen, Suche, Embeddings, Export, Caches und S3-Präfixe.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B1 Mandantentrennung).
 2. Das Review SOLL B2 Anmeldung und Sitzung prüfen (Priorität 1): Keycloak-Realm (PKCE, TOTP, Passkeys,
    Google-Anmeldung, Redirect-URIs, Token-Laufzeiten, Schutz gegen Durchprobieren), Token-Haltung der PWA, Rechte des
    Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole. Nachweis: Dokument.

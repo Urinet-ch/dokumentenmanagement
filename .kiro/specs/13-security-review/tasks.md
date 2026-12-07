@@ -69,9 +69,11 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
 ## Welle 43 — Review der Bereiche mit Priorität 1
 Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danach die übrigen.
 
-- [ ] 43.1 B1 Mandantentrennung [Review]
+- [x] 43.1 B1 Mandantentrennung [Review]
   - Leitfragen und Einstieg nach design.md «Prüfbereiche», B1; Massstab zusätzlich ASVS Level 3 der betreffenden
     Kapitel.
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B1 im Bericht; Befunde SR-B1-01 bis SR-B1-03 (1 `tief`,
+    2 `Hinweis`), keine Aufgabe in Welle 46 (kein Befund ab `mittel`); Zweitlesung folgt in 43.14.
   - _Anforderungen: 3.1, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
