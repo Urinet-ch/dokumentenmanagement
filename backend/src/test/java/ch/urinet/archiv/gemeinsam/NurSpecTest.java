@@ -32,61 +32,24 @@ class NurSpecTest {
     private static final Path SKRIPT = REPO.resolve(".github/scripts/nur-spec.py");
     private static final Path ENDPOINT_INVENTAR = REPO.resolve("docs/sicherheit/endpunkt-inventar.md");
     private static final String NULL = "0".repeat(40);
-    private static final Map<String, String> VERTRAULICHKEIT_NACH_RESSOURCE = Map.ofEntries(
-            Map.entry("AenderungFeedResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("ApiTokenResource", "`keine Dokumentinhalte`"),
-            Map.entry("ArtKlassifikationResource", "`keine Dokumentinhalte`"),
-            Map.entry("BelegnummerAliasResource", "`keine Dokumentinhalte`"),
-            Map.entry("BenutzerResource", "`keine Dokumentinhalte`"),
-            Map.entry("BrandingResource", "`keine Dokumentinhalte`"),
-            Map.entry("ChatAuswertungResource", "`keine Dokumentinhalte`"),
-            Map.entry("ChatResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("DokumentGeneratorResource", "`keine Dokumentinhalte`"),
-            Map.entry("DokumentResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
-            Map.entry("DokumentUploadResource", "`keine Dokumentinhalte`"),
-            Map.entry("DokumentVorschauResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("DokumentartResource", "`keine Dokumentinhalte`"),
-            Map.entry("DublettenResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("EingangskorbResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("ExportResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("FunktionenResource", "`keine Dokumentinhalte`"),
-            Map.entry("ImportResource", "`keine Dokumentinhalte`"),
-            Map.entry("KlassifikationResource", "`keine Dokumentinhalte`"),
-            Map.entry("KonfigurationVersionResource", "`keine Dokumentinhalte`"),
-            Map.entry("KonfigurationsdateiResource", "`keine Dokumentinhalte`"),
-            Map.entry("KontaktResource", "`keine Dokumentinhalte`"),
-            Map.entry("LueckenberichtResource", "`geprüft in RegelnSchritte`"),
-            Map.entry("MandantEinstellungenResource", "`keine Dokumentinhalte`"),
-            Map.entry("OeffentlicherChatResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("OeffentlicherWissenschatResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("ProtokollResource", "`keine Dokumentinhalte`"),
-            Map.entry("PruefsummenResource", "`geprüft in QuellenSchritte`"),
-            Map.entry("QuellenResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
-            Map.entry("RegelResource", "`keine Dokumentinhalte`"),
-            Map.entry("RollenResource", "`keine Dokumentinhalte`"),
-            Map.entry("StapelResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("StartseiteResource", "`keine Dokumentinhalte`"),
-            Map.entry("SteuerExportResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("SteuerJahresfreigabeResource", "`keine Dokumentinhalte`"),
-            Map.entry("SteuerMappeResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("SteuerMappeStatusResource", "`keine Dokumentinhalte`"),
-            Map.entry("SteuerMarkierungResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("SteuerNachlaufResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("SteuerUebersichtResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("SucheResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
-            Map.entry("TrennblattResource", "`keine Dokumentinhalte`"),
-            Map.entry("VollstaendigkeitResource", "`geprüft in VollstaendigkeitResourceTest`"),
-            Map.entry("WebseitenErfassungResource", "`geprüft in WebseitenErfassungTest`"),
-            Map.entry("WebseitenLesenResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("WissenEinstellungenResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissenEntwurfResource", "`Lücke: kein Laufzeittest`"),
-            Map.entry("WissenExportResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissenImportResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissenIngestResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissenLintResource", "`keine Dokumentinhalte`"),
-            Map.entry("WissensquelleResource", "`geprüft in WissenIngestSchritte`"),
-            Map.entry("WissensquellenResource", "`geprüft in DokumentJahresfreigabeEndpunktSchritte`"),
-            Map.entry("WissensseiteResource", "`geprüft in WissenLesenSchritte`"));
+    private static final Set<String> RESSOURCEN_MIT_DOKUMENTDATEN = Set.of(
+            "AenderungFeedResource", "ChatAuswertungResource", "ChatResource", "DokumentGeneratorResource",
+            "DokumentResource", "DokumentUploadResource", "DokumentVorschauResource", "DublettenResource",
+            "EingangskorbResource", "ExportResource", "LueckenberichtResource", "OeffentlicherChatResource",
+            "OeffentlicherWissenschatResource", "PruefsummenResource", "QuellenResource",
+            "KonfigurationsdateiResource", "RegelResource",
+            "StapelResource", "SteuerExportResource", "SteuerJahresfreigabeResource", "SteuerMappeResource",
+            "SteuerMarkierungResource",
+            "SteuerMappeStatusResource", "SteuerNachlaufResource", "SteuerUebersichtResource", "SucheResource",
+            "VollstaendigkeitResource", "WebseitenErfassungResource", "WebseitenLesenResource", "WissenEntwurfResource",
+            "WissenExportResource", "WissenImportResource", "WissenIngestResource", "WissenLintResource",
+            "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BenutzerResource",
+            "BelegnummerAliasResource", "DokumentartResource", "KlassifikationResource");
+    private static final Set<String> RESSOURCEN_OHNE_DOKUMENTDATEN = Set.of(
+            "ApiTokenResource", "ArtKlassifikationResource", "BrandingResource", "FunktionenResource", "ImportResource",
+            "KonfigurationVersionResource", "KontaktResource", "MandantEinstellungenResource",
+            "ProtokollResource", "RollenResource",
+            "StartseiteResource", "TrennblattResource", "WissenEinstellungenResource");
 
     private record Endpunkt(String methode, String pfad) {
     }
@@ -94,14 +57,22 @@ class NurSpecTest {
     private static final Map<Endpunkt, String> LAUFZEITTEST_NACH_ENDPUNKT = Map.ofEntries(
             Map.entry(new Endpunkt("GET", "/api/v1/berichte/luecken"),
                     "`RegelnSchritte (@req-5.4)`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/chat/auswertung"),
+                    "`chat/chat-auswertung.feature (@req-15.5)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/chat/auswertung/export"),
+                    "`chat/chat-auswertung.feature (@req-15.5, @req-15.6)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}/datei"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissen-ingest"),
+                    "`wissen/ingest.feature (@req-5.2, @req-5.7, @req-20.11)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/pruefsummen"),
                     "`QuellenSchritte (@req-10.6)`"),
+            Map.entry(new Endpunkt("DELETE", "/api/v1/dokumente/{id}/wissensquelle"),
+                    "`wissen/markierung.feature (@req-20.3)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/quellen"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/quellen/{code}/laeufe"),
@@ -115,7 +86,11 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/wissen/quellen"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/dokumente/{id}/wissensquelle"),
-                    "`WissenIngestSchritte (@req-20.3)`"),
+                    "`wissen/markierung.feature (@req-20.3)`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensbasis/exporte"),
+                    "`wissen/adapter/out/okf/OkfExportDatenTest`"),
+            Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/exporte/{id}"),
+                    "`wissen/adapter/out/okf/OkfExportDatenTest`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten"),
                     "`WissenLesenSchritte (@req-3.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}"),
@@ -366,9 +341,12 @@ class NurSpecTest {
         assertThat(endpunkte).as("REST-Endpunkte unter /api/v1 und /public/v<n>").isNotEmpty();
         assertThat(endpunkte.stream().map(e -> e.methode() + " " + e.pfad()).distinct())
                 .as("doppelte REST-Endpunkte").hasSameSizeAs(endpunkte);
-        assertThat(endpunkte.stream().map(EndpunktWaechterTest.InventarEndpunkt::ressource).distinct())
+        assertThat(RESSOURCEN_MIT_DOKUMENTDATEN).doesNotContainAnyElementsOf(RESSOURCEN_OHNE_DOKUMENTDATEN);
+        Set<String> bekannteRessourcen = java.util.stream.Stream.concat(RESSOURCEN_MIT_DOKUMENTDATEN.stream(),
+                RESSOURCEN_OHNE_DOKUMENTDATEN.stream()).collect(java.util.stream.Collectors.toSet());
+        assertThat(endpunkte.stream().map(EndpunktWaechterTest.InventarEndpunkt::ressource).distinct().toList())
                 .as("jede Ressource braucht eine explizite Vertraulichkeitszuordnung")
-                .containsExactlyInAnyOrderElementsOf(VERTRAULICHKEIT_NACH_RESSOURCE.keySet());
+                .containsExactlyInAnyOrderElementsOf(bekannteRessourcen);
 
         String erwartet = endpunktInventar(endpunkte);
         if (Boolean.getBoolean("archiv.endpunkt-inventar.generieren")) {
@@ -397,6 +375,18 @@ class NurSpecTest {
         Set<Endpunkt> endpunkte = EndpunktWaechterTest.inventarEndpunkte().stream()
                 .map(e -> new Endpunkt(e.methode(), e.pfad())).collect(java.util.stream.Collectors.toSet());
         assertThat(endpunkte).containsAll(LAUFZEITTEST_NACH_ENDPUNKT.keySet());
+        EndpunktWaechterTest.inventarEndpunkte().forEach(e -> {
+            Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
+            String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+            String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
+            boolean dokumentdaten = bearbeitetDokumentdaten(e.ressource(), endpunkt);
+            assertThat(vertraulichkeit.startsWith("`geprüft in "))
+                    .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(dokumentdaten && test != null);
+            assertThat(vertraulichkeit.equals("`Lücke: kein Laufzeittest`"))
+                    .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(dokumentdaten && test == null);
+            assertThat(vertraulichkeit.equals("`keine Dokumentinhalte`"))
+                    .as(endpunkt.methode() + " " + endpunkt.pfad()).isEqualTo(!dokumentdaten);
+        });
     }
 
     @Test
@@ -406,10 +396,16 @@ class NurSpecTest {
             testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
-        assertThat(VERTRAULICHKEIT_NACH_RESSOURCE.values().stream()
-                .filter(v -> v.startsWith("`geprüft in "))
-                .map(v -> v.substring("`geprüft in ".length(), v.length() - 1)))
-                .allSatisfy(test -> assertThat(testklassen).as("Testklasse " + test).contains(test));
+        LAUFZEITTEST_NACH_ENDPUNKT.values().forEach(test -> {
+            String pfad = test.substring(1, test.length() - 1).split(" \\(", 2)[0];
+            if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
+                assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
+                        .as("Feature " + pfad).isTrue();
+            } else {
+                String klasse = pfad.substring(pfad.lastIndexOf('/') + 1).split("\\.", 2)[0];
+                assertThat(testklassen).as("Testklasse " + klasse).contains(klasse);
+            }
+        });
     }
 
     private static String endpunktInventar(List<EndpunktWaechterTest.InventarEndpunkt> endpunkte) {
@@ -426,19 +422,54 @@ class NurSpecTest {
                 | --- | --- | --- | --- | --- | --- | --- |
                 """);
         for (EndpunktWaechterTest.InventarEndpunkt e : endpunkte) {
-            String vertraulichkeit = VERTRAULICHKEIT_NACH_RESSOURCE.get(e.ressource());
-            if (vertraulichkeit == null) {
+            Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
+            String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
+            if (!RESSOURCEN_MIT_DOKUMENTDATEN.contains(e.ressource())
+                    && !RESSOURCEN_OHNE_DOKUMENTDATEN.contains(e.ressource())) {
                 throw new IllegalStateException("Keine Vertraulichkeitszuordnung für " + e.ressource());
             }
+            String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
             markdown.append("| `").append(e.pfad()).append("` | `").append(e.methode()).append("` | `")
                     .append(e.ressource()).append("` | ").append(e.rechte()).append(" | ")
                     .append(e.mandantenbezug()).append(" | ").append(vertraulichkeit)
-                    .append(" | ").append(LAUFZEITTEST_NACH_ENDPUNKT.getOrDefault(
-                            new Endpunkt(e.methode(), e.pfad()), "`Lücke`"))
+                    .append(" | ").append(test == null ? "`Lücke`" : test)
                     .append(" |")
                     .append(System.lineSeparator());
         }
         return markdown.toString();
+    }
+
+    private static String vertraulichkeit(String ressource, Endpunkt endpunkt, String test) {
+        boolean dokumentdaten = bearbeitetDokumentdaten(ressource, endpunkt);
+        if (!dokumentdaten) {
+            return "`keine Dokumentinhalte`";
+        }
+        if (test == null) {
+            return "`Lücke: kein Laufzeittest`";
+        }
+        String testname = test.substring(1, test.length() - 1).split(" \\(", 2)[0];
+        return "`geprüft in " + testname + "`";
+    }
+
+    private static boolean bearbeitetDokumentdaten(String ressource, Endpunkt endpunkt) {
+        return switch (ressource) {
+            case "KontaktResource" -> endpunkt.pfad().endsWith("/verweise")
+                    || endpunkt.pfad().endsWith("/zusammenfuehren");
+            case "BenutzerResource" -> endpunkt.methode().equals("GET")
+                    && endpunkt.pfad().endsWith("/loeschvorschau");
+            case "DokumentartResource" -> endpunkt.methode().equals("DELETE");
+            case "KlassifikationResource" -> endpunkt.methode().equals("DELETE");
+            case "ProtokollResource" -> endpunkt.methode().equals("GET")
+                    && endpunkt.pfad().equals("/api/v1/protokoll");
+            case "QuellenResource" -> endpunkt.methode().equals("GET");
+            case "KonfigurationsdateiResource" -> endpunkt.methode().equals("POST")
+                    || (endpunkt.methode().equals("PUT") && endpunkt.pfad().equals("/api/v1/konfiguration"));
+            case "RegelResource" -> Set.of("POST", "PATCH").contains(endpunkt.methode());
+            case "SteuerJahresfreigabeResource" -> true;
+            case "WebseitenErfassungResource" -> !endpunkt.pfad().endsWith("/dokumentarten")
+                    && !endpunkt.pfad().contains("/bearbeiter/");
+            default -> RESSOURCEN_MIT_DOKUMENTDATEN.contains(ressource);
+        };
     }
 
     private static String inventarKopf(String inventar) {
