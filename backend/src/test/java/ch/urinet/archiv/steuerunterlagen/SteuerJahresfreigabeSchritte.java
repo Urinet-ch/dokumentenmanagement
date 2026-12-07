@@ -1,5 +1,6 @@
 package ch.urinet.archiv.steuerunterlagen;
 
+import ch.urinet.archiv.benutzer.application.IdentitaetsDienst;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
@@ -28,9 +29,13 @@ public class SteuerJahresfreigabeSchritte {
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    IdentitaetsDienst identitaet;
+
     private String treuhaenderId;
     private Response antwort;
     private boolean freigabeAngelegt;
+    private boolean treuhaenderGesperrt;
     private long protokollStand;
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
@@ -77,6 +82,20 @@ public class SteuerJahresfreigabeSchritte {
         }
     }
 
+    @Wenn("der synthetische Treuhänder im Identitätsdienst gesperrt wird")
+    public void treuhaenderSperren() {
+        identitaet.aktivieren("urinet", treuhaenderId, false);
+        treuhaenderGesperrt = true;
+        assertThat(identitaet.benutzerLesen("urinet", treuhaenderId).aktiv()).isFalse();
+    }
+
+    @Wenn("der synthetische Treuhänder wieder aktiviert wird")
+    public void treuhaenderAktivieren() {
+        identitaet.aktivieren("urinet", treuhaenderId, true);
+        treuhaenderGesperrt = false;
+        assertThat(identitaet.benutzerLesen("urinet", treuhaenderId).aktiv()).isTrue();
+    }
+
     @Dann("antwortet die Jahresfreigabe mit HTTP {int}")
     public void statusPruefen(int status) {
         assertThat(antwort).isNotNull();
@@ -109,6 +128,9 @@ public class SteuerJahresfreigabeSchritte {
 
     @After("@spec-11")
     public void testfreigabeWiderrufen() {
+        if (treuhaenderGesperrt) {
+            treuhaenderAktivieren();
+        }
         if (freigabeAngelegt && treuhaenderId != null) {
             Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                     .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");

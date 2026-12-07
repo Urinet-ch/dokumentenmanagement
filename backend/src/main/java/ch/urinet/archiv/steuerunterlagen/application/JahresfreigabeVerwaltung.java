@@ -14,13 +14,11 @@ import jakarta.transaction.Transactional;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /** Erteilen und Widerrufen einer Jahresfreigabe; Dokument- und Schreibrechte bleiben unberührt. */
 @ApplicationScoped
 public class JahresfreigabeVerwaltung {
 
-    private static final Pattern BENUTZER_ID = Pattern.compile("(?!\\.+$)[A-Za-z0-9._~-]{1,200}");
     private final JahresfreigabeRepository repository;
     private final BenutzerLesen benutzerLesen;
     private final Clock uhr;
@@ -39,6 +37,7 @@ public class JahresfreigabeVerwaltung {
     @Transactional
     public void freigeben(Benutzer akteur, MandantCode mandant, int jahr, String treuhaenderId) {
         String id = pruefen(akteur, mandant, jahr, treuhaenderId);
+        zielPruefen(id);
         repository.freigeben(mandant, jahr, id, akteur.id(), Instant.now(uhr));
     }
 
@@ -53,9 +52,13 @@ public class JahresfreigabeVerwaltung {
             throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
         }
         String id = treuhaenderId == null ? "" : treuhaenderId.strip();
-        if (mandant == null || jahr < 1 || jahr > 9999 || !BENUTZER_ID.matcher(id).matches()) {
+        if (mandant == null || jahr < 1 || jahr > 9999 || !BenutzerLesen.gueltigeKennung(id)) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
+        return id;
+    }
+
+    private void zielPruefen(String id) {
         try {
             BenutzerLesen.BenutzerAnsicht ziel = benutzerLesen.lesen(id);
             if (!id.equals(ziel.id()) || ziel.status() != BenutzerStatus.AKTIV || ziel.rollenkonflikt()
@@ -68,6 +71,5 @@ public class JahresfreigabeVerwaltung {
             }
             throw fehler;
         }
-        return id;
     }
 }

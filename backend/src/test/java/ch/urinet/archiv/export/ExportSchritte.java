@@ -154,6 +154,12 @@ public class ExportSchritte {
         aufraeumen();
     }
 
+    @After("@jahresfreigabe-widerruf-export")
+    public void widerrufExportAufraeumen() throws SQLException {
+        konfigurationenWiederherstellen();
+        vorherigeKonfigurationen.clear();
+    }
+
     @Angenommen("im Mandanten «{word}» gibt es keinen offenen Export")
     public void keinOffenerExport(String mandant) throws SQLException {
         ausfuehren("delete from " + schema(mandant) + ".export");

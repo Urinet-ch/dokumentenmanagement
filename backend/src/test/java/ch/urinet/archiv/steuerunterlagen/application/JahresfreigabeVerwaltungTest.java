@@ -62,23 +62,73 @@ class JahresfreigabeVerwaltungTest {
                 throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
             }
         };
-        JahresfreigabeVerwaltung verwaltung = new JahresfreigabeVerwaltung(
-                new Aufzeichnung(), ausgefallen, Clock.systemUTC());
+        Aufzeichnung repository = new Aufzeichnung();
+        JahresfreigabeVerwaltung verwaltung = new JahresfreigabeVerwaltung(repository, ausgefallen, Clock.systemUTC());
 
         assertThatThrownBy(() -> verwaltung.freigeben(
                 new Benutzer("synthetischer-inhaber", Rolle.INHABER), MANDANT, 2025, TREUHAENDER))
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
                 .isEqualTo(Fehlercode.IDENTITAETSDIENST_FEHLER);
+        verwaltung.widerrufen(new Benutzer("synthetischer-inhaber", Rolle.INHABER), MANDANT, 2025, TREUHAENDER);
+        assertThat(repository.widerrufe).isEqualTo(1);
+    }
+
+    @Test
+    void widerruftAuchBeiInaktivemFehlendemOderFalschGerolltemZiel() {
+        for (BenutzerStatus status : Set.of(BenutzerStatus.EINGELADEN, BenutzerStatus.GESPERRT,
+                BenutzerStatus.DEAKTIVIERT)) {
+            Aufzeichnung repository = new Aufzeichnung();
+            pruefeWiderruf(verwaltung(repository, status, Set.of(Rolle.TREUHAENDER), false), repository);
+        }
+        Aufzeichnung falschGerollt = new Aufzeichnung();
+        pruefeWiderruf(verwaltung(falschGerollt, BenutzerStatus.AKTIV, Set.of(Rolle.INHABER), false), falschGerollt);
+        Aufzeichnung konflikt = new Aufzeichnung();
+        pruefeWiderruf(verwaltung(konflikt, BenutzerStatus.AKTIV, Set.of(Rolle.TREUHAENDER), true), konflikt);
+        Aufzeichnung fehlend = new Aufzeichnung();
+        BenutzerLesen unbekannt = new BenutzerLesen(null, null, null, null) {
+            @Override
+            public BenutzerAnsicht lesen(String id) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+        };
+        pruefeWiderruf(new JahresfreigabeVerwaltung(fehlend, unbekannt, Clock.systemUTC()), fehlend);
+    }
+
+    @Test
+    void widerrufPrueftAkteurMandantJahrUndKennung() {
+        Aufzeichnung repository = new Aufzeichnung();
+        JahresfreigabeVerwaltung verwaltung = verwaltung(repository, BenutzerStatus.GESPERRT,
+                Set.of(Rolle.TREUHAENDER), false);
+        Benutzer inhaber = new Benutzer("synthetischer-inhaber", Rolle.INHABER);
+        assertThatThrownBy(() -> verwaltung.widerrufen(new Benutzer("mitarbeiter", Rolle.MITARBEITER),
+                MANDANT, 2025, TREUHAENDER)).isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.NICHT_ERLAUBT);
+        for (String id : new String[] {null, "", "..", "ungültig/"}) {
+            assertThatThrownBy(() -> verwaltung.widerrufen(inhaber, MANDANT, 2025, id))
+                    .isInstanceOf(FachFehler.class)
+                    .extracting(fehler -> ((FachFehler) fehler).code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        assertThatThrownBy(() -> verwaltung.widerrufen(inhaber, null, 2025, TREUHAENDER))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.widerrufen(inhaber, MANDANT, 0, TREUHAENDER))
+                .isInstanceOf(FachFehler.class);
+        assertThatThrownBy(() -> verwaltung.widerrufen(inhaber, MANDANT, 10000, TREUHAENDER))
+                .isInstanceOf(FachFehler.class);
+        assertThat(repository.widerrufe).isZero();
+    }
+
+    private static void pruefeWiderruf(JahresfreigabeVerwaltung verwaltung, Aufzeichnung repository) {
+        Benutzer inhaber = new Benutzer("synthetischer-inhaber", Rolle.INHABER);
+        verwaltung.widerrufen(inhaber, MANDANT, 2025, " " + TREUHAENDER + " ");
+        verwaltung.widerrufen(inhaber, MANDANT, 2025, TREUHAENDER);
+        assertThat(repository.widerrufe).isEqualTo(2);
+        assertThat(repository.treuhaender).isEqualTo(TREUHAENDER);
     }
 
     private static void pruefeAbgelehnt(JahresfreigabeVerwaltung verwaltung) {
         Benutzer inhaber = new Benutzer("synthetischer-inhaber", Rolle.INHABER);
         assertThatThrownBy(() -> verwaltung.freigeben(inhaber, MANDANT, 2025, TREUHAENDER))
-                .isInstanceOf(FachFehler.class)
-                .extracting(fehler -> ((FachFehler) fehler).code())
-                .isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
-        assertThatThrownBy(() -> verwaltung.widerrufen(inhaber, MANDANT, 2025, TREUHAENDER))
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
                 .isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG);
@@ -98,6 +148,7 @@ class JahresfreigabeVerwaltungTest {
 
     private static final class Aufzeichnung implements JahresfreigabeRepository {
         private boolean freigegeben;
+        private int widerrufe;
         private String treuhaender;
 
         @Override
@@ -114,6 +165,7 @@ class JahresfreigabeVerwaltungTest {
         @Override
         public void widerrufen(MandantCode mandant, int jahr, String treuhaenderId, String akteur, Instant zeit) {
             freigegeben = false;
+            widerrufe++;
             treuhaender = treuhaenderId;
         }
     }

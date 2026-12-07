@@ -7,6 +7,7 @@ import ch.urinet.archiv.export.domain.ExportStatus;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeRepository;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -45,6 +46,9 @@ class JdbcExportRepositoryTest {
 
     @Inject
     JdbcExportRepository repository;
+
+    @Inject
+    JahresfreigabeRepository freigaben;
 
     @Inject
     MandantKontext kontext;
@@ -117,6 +121,58 @@ class JdbcExportRepositoryTest {
                 ExportVerwaltung.LISTE, benutzer, "TREUHAENDER"));
 
         assertThat(liste).extracting(Export::id).containsExactly(freigegeben.id());
+    }
+
+    @Test
+    void widerrufSchreibtAuchOhneOderNachVorherigemWiderrufEineZeile() throws Exception {
+        mandantVorhanden();
+        String benutzer = "probe-" + UUID.randomUUID();
+        int jahr = 8492;
+        try {
+            imMandanten(() -> {
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS);
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(1));
+                return null;
+            });
+            assertThat(imMandanten(() -> freigaben.letzterStand(jahr, benutzer)).orElseThrow().aktiv()).isFalse();
+            imMandanten(() -> {
+                freigaben.freigeben(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(2));
+                return null;
+            });
+            assertThat(imMandanten(() -> freigaben.letzterStand(jahr, benutzer)).orElseThrow().aktiv()).isTrue();
+            imMandanten(() -> {
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(3));
+                return null;
+            });
+            assertThat(imMandanten(() -> freigaben.letzterStand(jahr, benutzer)).orElseThrow().aktiv()).isFalse();
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement p = c.prepareStatement("select count(*) from " + MANDANT.schema()
+                         + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                p.setInt(1, jahr);
+                p.setString(2, benutzer);
+                try (ResultSet r = p.executeQuery()) {
+                    assertThat(r.next()).isTrue();
+                    assertThat(r.getInt(1)).isEqualTo(4);
+                }
+            }
+        } finally {
+            try (Connection c = datenbank.getConnection()) {
+                c.setAutoCommit(false);
+                try (var s = c.createStatement()) {
+                    s.execute("set local session_replication_role = replica");
+                    try (PreparedStatement p = c.prepareStatement("delete from " + MANDANT.schema()
+                            + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                        p.setInt(1, jahr);
+                        p.setString(2, benutzer);
+                        p.executeUpdate();
+                    }
+                    c.commit();
+                } catch (Exception e) {
+                    c.rollback();
+                    throw e;
+                }
+            }
+        }
     }
 
     @Test

@@ -100,11 +100,13 @@ public class JdbcExportBelege implements ExportBelege {
                             join %s.dokument n on n.id = case when b.von_id = x.id then b.zu_id else b.von_id end
                             where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
                               and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
+                              %s
                         )
                         select n.id from familie x join %s.dokument n on n.id = x.id
                         where n.hauptfassung and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
                           and n.geschaeftsjahr = :hauptJahr
                           %s
+                        order by n.id
                         limit 1
                     ) h on not d.hauptfassung
                     where d.status = 'ARCHIVIERT'
@@ -112,7 +114,9 @@ public class JdbcExportBelege implements ExportBelege {
                       and d.id > :nachId
                       %s
                     order by d.id limit :anzahl
-                    """.formatted(s, s, s, s, s,
+                    """.formatted(s, s, s, s,
+                    hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
+                    s,
                     hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
                     filter.bedingung().isBlank() ? "" : "and " + filter.bedingung());
             Map<String, Object> parameter = new java.util.HashMap<>(filter.parameter());
