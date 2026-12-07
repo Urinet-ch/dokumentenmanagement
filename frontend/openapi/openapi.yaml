@@ -10307,7 +10307,7 @@ paths:
         "204":
           description: Jahresfreigabe erteilt
         "400":
-          description: Jahr oder Treuhänder-Kennung ungültig
+          description: "Jahr, Kennung oder Freigabeziel ungültig"
         "403":
           description: Nur der Inhaber darf Jahresfreigaben erteilen
         "401":

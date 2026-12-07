@@ -68,7 +68,7 @@ public class SteuerJahresfreigabeSchritte {
                 .contentType("application/json")
                 .body("{\"jahr\":" + jahr + ",\"treuhaenderId\":\"" + treuhaenderId + "\"}")
                 .post(PFAD);
-        if (antwort.statusCode() == 204) {
+        if (antwort.statusCode() == 204 && "inhaber-urinet".equals(benutzer)) {
             freigabeAngelegt = true;
         }
     }
@@ -77,7 +77,7 @@ public class SteuerJahresfreigabeSchritte {
     public void widerrufen(String benutzer, int jahr) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
                 .post(PFAD + "/" + jahr + "/" + treuhaenderId + "/widerrufen");
-        if (antwort.statusCode() == 204) {
+        if (antwort.statusCode() == 204 && "inhaber-urinet".equals(benutzer)) {
             freigabeAngelegt = false;
         }
     }
@@ -110,6 +110,18 @@ public class SteuerJahresfreigabeSchritte {
         assertThat(anzahl(new MandantCode(andererMandant), 2025)).isZero();
     }
 
+    @Dann("bleibt die Jahresfreigabe im Jahr {int} je Mandant getrennt")
+    public void freigabeJeMandantGetrennt(int jahr) throws SQLException {
+        MandantCode urinet = new MandantCode("urinet");
+        MandantCode vhfGsk = new MandantCode("vhf-gsk");
+        assertThat(anzahl(urinet, 2025)).isPositive();
+        assertThat(letzteFreigabeAktiv(urinet, 2025)).isTrue();
+        assertThat(anzahl(urinet, jahr)).isZero();
+        assertThat(anzahl(vhfGsk, 2025)).isZero();
+        assertThat(anzahl(vhfGsk, jahr)).isPositive();
+        assertThat(letzteFreigabeAktiv(vhfGsk, jahr)).isFalse();
+    }
+
     @Dann("Freigabe und Widerruf stehen im Zugriffsprotokoll")
     public void freigabeUndWiderrufProtokolliert() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
@@ -137,6 +149,31 @@ public class SteuerJahresfreigabeSchritte {
             assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
             freigabeAngelegt = false;
         }
+        if (treuhaenderId != null) {
+            fremdeWiderrufszeileLoeschen(2024);
+        }
+    }
+
+    // Die Tabelle ist append-only; nur die Testzeile im fremden Mandanten wird mit abgeschaltetem Trigger entfernt.
+    private void fremdeWiderrufszeileLoeschen(int jahr) {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var anweisung = verbindung.createStatement()) {
+                anweisung.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_vhf_gsk.steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                    loeschen.setInt(1, jahr);
+                    loeschen.setString(2, treuhaenderId);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Testdaten konnten nicht bereinigt werden", e);
+        }
     }
 
     private long anzahl(MandantCode mandant, int jahr) throws SQLException {
@@ -152,6 +189,22 @@ public class SteuerJahresfreigabeSchritte {
                     throw new IllegalStateException("Zählabfrage lieferte keine Zeile");
                 }
                 return zeile.getLong(1);
+            }
+        }
+    }
+
+    private boolean letzteFreigabeAktiv(MandantCode mandant, int jahr) throws SQLException {
+        String sql = "select widerrufen_am from " + mandant.schema()
+                + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ? order by id desc limit 1";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setInt(1, jahr);
+            abfrage.setString(2, treuhaenderId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                if (!zeile.next()) {
+                    throw new IllegalStateException("Jahresfreigabe fehlt im Mandantenschema");
+                }
+                return zeile.getTimestamp(1) == null;
             }
         }
     }
