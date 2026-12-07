@@ -7,6 +7,7 @@ import ch.urinet.archiv.export.domain.ExportStatus;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.steuerunterlagen.application.JahresfreigabeRepository;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -45,6 +46,9 @@ class JdbcExportRepositoryTest {
 
     @Inject
     JdbcExportRepository repository;
+
+    @Inject
+    JahresfreigabeRepository freigaben;
 
     @Inject
     MandantKontext kontext;
@@ -95,6 +99,80 @@ class JdbcExportRepositoryTest {
         assertThat(liste).extracting(Export::id).containsExactlyElementsOf(erwartet.stream().map(Zeile::id).toList());
         assertThat(liste).extracting(Export::erstellt)
                 .containsExactlyElementsOf(erwartet.stream().map(Zeile::erstellt).toList());
+    }
+
+    @Test
+    void jahresfreigabeFilterGreiftVorDerGrenzeDerTreuhanderliste() throws Exception {
+        mandantVorhanden();
+        String benutzer = "probe-" + UUID.randomUUID();
+        List<Zeile> widerrufene = new ArrayList<>();
+        for (int i = 0; i < ExportVerwaltung.LISTE + 5; i++) {
+            int jahr = 2025 - i;
+            Zeile zeile = new Zeile(UUID.randomUUID(), BASIS.minusSeconds(i));
+            widerrufene.add(zeile);
+            exportzeile(zeile, jahr, benutzer, "TREUHAENDER");
+            jahresfreigabe(jahr, benutzer, true);
+        }
+        Zeile freigegeben = new Zeile(UUID.randomUUID(), BASIS.minusSeconds(100));
+        exportzeile(freigegeben, 1999, benutzer, "TREUHAENDER");
+        jahresfreigabe(1999, benutzer, false);
+
+        List<Export> liste = imMandanten(() -> repository.neuesteEigeneFreigegebene(
+                ExportVerwaltung.LISTE, benutzer, "TREUHAENDER"));
+
+        assertThat(liste).extracting(Export::id).containsExactly(freigegeben.id());
+    }
+
+    @Test
+    void widerrufSchreibtAuchOhneOderNachVorherigemWiderrufEineZeile() throws Exception {
+        mandantVorhanden();
+        String benutzer = "probe-" + UUID.randomUUID();
+        int jahr = 8492;
+        try {
+            imMandanten(() -> {
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS);
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(1));
+                return null;
+            });
+            assertThat(imMandanten(() -> freigaben.letzterStand(jahr, benutzer)).orElseThrow().aktiv()).isFalse();
+            imMandanten(() -> {
+                freigaben.freigeben(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(2));
+                return null;
+            });
+            assertThat(imMandanten(() -> freigaben.letzterStand(jahr, benutzer)).orElseThrow().aktiv()).isTrue();
+            imMandanten(() -> {
+                freigaben.widerrufen(MANDANT, jahr, benutzer, "probe-inhaber", BASIS.plusSeconds(3));
+                return null;
+            });
+            assertThat(imMandanten(() -> freigaben.letzterStand(jahr, benutzer)).orElseThrow().aktiv()).isFalse();
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement p = c.prepareStatement("select count(*) from " + MANDANT.schema()
+                         + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                p.setInt(1, jahr);
+                p.setString(2, benutzer);
+                try (ResultSet r = p.executeQuery()) {
+                    assertThat(r.next()).isTrue();
+                    assertThat(r.getInt(1)).isEqualTo(4);
+                }
+            }
+        } finally {
+            try (Connection c = datenbank.getConnection()) {
+                c.setAutoCommit(false);
+                try (var s = c.createStatement()) {
+                    s.execute("set local session_replication_role = replica");
+                    try (PreparedStatement p = c.prepareStatement("delete from " + MANDANT.schema()
+                            + ".steuer_jahresfreigabe where jahr = ? and treuhaender_id = ?")) {
+                        p.setInt(1, jahr);
+                        p.setString(2, benutzer);
+                        p.executeUpdate();
+                    }
+                    c.commit();
+                } catch (Exception e) {
+                    c.rollback();
+                    throw e;
+                }
+            }
+        }
     }
 
     @Test
@@ -187,15 +265,38 @@ class JdbcExportRepositoryTest {
     }
 
     private void einfuegen(Zeile zeile) throws SQLException {
+        exportzeile(zeile, 2025, "probe-export", "INHABER");
+    }
+
+    private void exportzeile(Zeile zeile, int jahr, String benutzer, String rolle) throws SQLException {
         try (Connection verbindung = datenbank.getConnection();
              PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + MANDANT.schema()
                      + ".export (id, geschaeftsjahr, status, benutzer, rolle, erstellt, fehler_id) "
-                     + "values (?, 2025, 'FEHLER', 'probe-export', 'INHABER', ?, ?)")) {
+                     + "values (?, ?, 'FEHLER', ?, ?, ?, ?)")) {
             einfuegen.setObject(1, zeile.id());
-            einfuegen.setTimestamp(2, Timestamp.from(zeile.erstellt()));
-            einfuegen.setObject(3, UUID.randomUUID());
+            einfuegen.setInt(2, jahr);
+            einfuegen.setString(3, benutzer);
+            einfuegen.setString(4, rolle);
+            einfuegen.setTimestamp(5, Timestamp.from(zeile.erstellt()));
+            einfuegen.setObject(6, UUID.randomUUID());
             einfuegen.executeUpdate();
             angelegt.add(zeile.id());
+        }
+    }
+
+    private void jahresfreigabe(int jahr, String benutzer, boolean widerrufen) throws SQLException {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement("insert into " + MANDANT.schema()
+                     + ".steuer_jahresfreigabe (mandant, jahr, treuhaender_id, freigegeben_von, freigegeben_am, "
+                     + "widerrufen_von, widerrufen_am) values (?, ?, ?, ?, ?, ?, ?)")) {
+            einfuegen.setString(1, MANDANT.wert());
+            einfuegen.setInt(2, jahr);
+            einfuegen.setString(3, benutzer);
+            einfuegen.setString(4, "probe-inhaber");
+            einfuegen.setTimestamp(5, Timestamp.from(BASIS.minusSeconds(1000)));
+            einfuegen.setString(6, widerrufen ? "probe-inhaber" : null);
+            einfuegen.setTimestamp(7, widerrufen ? Timestamp.from(BASIS.minusSeconds(500)) : null);
+            einfuegen.executeUpdate();
         }
     }
 

@@ -10,9 +10,9 @@ Der Code einer bestehenden Kategorie wird als Überschrift angezeigt und lässt 
 
 ## Einzelmarkierungen und KI-Vorschläge
 
-Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Mit A30 und A6 können sie prüfbedürftige Vorschläge ergänzen. Mit A31, A7 und A32 wählen sie gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument aus; ohne Auswahl wird keine bestätigt.
+Im Eingangskorb sehen und prüfen berechtigte Personen KI-Steuervorschläge. Inhaberinnen und Inhaber können unvollständige Vorschläge ergänzen und gespeicherte Steuerpositionen ausdrücklich zur Bestätigung mit dem Dokument auswählen; ohne Auswahl wird keine bestätigt.
 
-In der Ansicht eines archivierten Dokuments starten Inhaber mit A30 und A6 bei aktiver Steuerfunktion «KI-Steuervorschläge erstellen». Der Nachlauf betrifft das geöffnete Dokument und verbraucht Monatsbudget. Bei ausgeschöpftem Budget lässt er sich, falls angeboten, später fortsetzen. Unvollständige Vorschläge lassen sich mit Begründung ergänzen. Mit A31 und A7 können vorgeschlagene Markierungen einzeln bestätigt oder abgelehnt werden. Näheres steht in der [Steuerübersicht](#steuer).
+Inhaberinnen und Inhaber können in der Ansicht eines archivierten Dokuments bei aktiver Steuerfunktion «KI-Steuervorschläge erstellen». Der Nachlauf betrifft das geöffnete Dokument und verbraucht Monatsbudget. Bei ausgeschöpftem Budget lässt er sich, falls angeboten, später fortsetzen. Unvollständige Vorschläge lassen sich mit Begründung ergänzen. Vorgeschlagene Markierungen können einzeln bestätigt oder abgelehnt werden. Näheres steht in der [Steuerübersicht](#steuer).
 
 Eine freie Bedienfläche zum manuellen Anlegen oder Ändern einzelner Markierungen ist noch nicht vorhanden. Auch die KI bestätigt nie automatisch.
 
@@ -22,18 +22,18 @@ Unter «Bestand» öffnen Sie «Steuerübersicht», wählen ein Steuerjahr und �
 
 Die Zeilen erscheinen seitenweise. Jahres- und Kategoriesummen gelten für das ganze Steuerjahr. «Vorherige Seite» und «Nächste Seite» wechseln die Seite; die Auswahl wird dabei zurückgesetzt.
 
-Die Steuerübersicht ist derzeit nur für Inhaber verfügbar. Für die gemeinsame Änderung braucht es A30, A6, A32 und die nötigen Leserechte A2–A4. Wählen Sie auf der aktuellen Seite bis zu 100 Markierungen aus, geben Sie ein neues Steuerjahr oder einen Kategoriecode sowie eine Begründung von höchstens 1'000 Zeichen ein und wählen Sie «Auswahl ändern». Nach der Änderung müssen die Markierungen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
+Die Steuerübersicht ist derzeit nur für Inhaberinnen und Inhaber verfügbar. Wählen Sie auf der aktuellen Seite bis zu 100 Markierungen aus, geben Sie ein neues Steuerjahr oder einen Kategoriecode sowie eine Begründung von höchstens 1'000 Zeichen ein und wählen Sie «Auswahl ändern». Nach der Änderung müssen die Markierungen erneut bestätigt werden. Bei einem Konflikt bleibt die ganze Auswahl unverändert; laden Sie die Übersicht neu und prüfen Sie die Angaben.
 
 ## CSV- und XLSX-Export
 
-CSV und XLSX können mit A33 und A32 über die Schnittstelle direkt heruntergeladen werden. Eine Export-Bedienfläche in der App gibt es noch nicht. Der Export enthält bestätigte, sichtbare Werte und wird nicht im Archiv abgelegt. Treuhänder im Privatmandanten benötigen eine aktive Jahresfreigabe und erhalten nur sichtbare Werte. Der Export ist auf 5'000 Zeilen begrenzt.
+Inhaberinnen und Inhaber können CSV und XLSX über die Schnittstelle direkt herunterladen. Treuhänder im Privatmandanten können das mit einer aktiven Jahresfreigabe für das betreffende Jahr ebenfalls. Eine Export-Bedienfläche in der App gibt es noch nicht. Der Export enthält bestätigte, sichtbare Werte und wird nicht im Archiv abgelegt; Treuhänder erhalten nur Werte aus für sie sichtbaren Dokumenten. Der Export ist auf 5'000 Zeilen begrenzt.
 
 ## PDF-Mappe und Jahresfreigabe
 
-Inhaber mit A32 und A34 können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
+Inhaberinnen und Inhaber können in der [Steuerübersicht](#steuer) für das gewählte Steuerjahr eine PDF-Steuermappe anfordern, ihren Status aktualisieren und die fertige Mappe herunterladen. Der Link in der Benachrichtigung öffnet nach der Anmeldung den Status. Der Download ist 24 Stunden verfügbar.
 
-Die Steuerübersicht und die PDF-Mappe stehen in der PWA derzeit nur Inhabern zur Verfügung. Treuhänder können diese Ansichten auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
+Die Steuerübersicht und die PDF-Mappe stehen in der PWA derzeit nur Inhaberinnen und Inhabern zur Verfügung. Treuhänder können diese Ansichten auch mit einer aktiven Jahresfreigabe noch nicht in der App öffnen. CSV-/XLSX-Exporte haben keine Bedienfläche in der App; sie werden direkt über die Schnittstelle heruntergeladen.
 
-Jahresfreigaben für Treuhänder erteilen oder widerrufen darf nur der Inhaber (A37). Eine Bedienfläche für diese Aktion gibt es derzeit nicht. Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
+Jahresfreigaben für Treuhänder dürfen nur Inhaberinnen und Inhaber erteilen oder widerrufen. Eine Bedienfläche für diese Aktion gibt es derzeit nicht. Der Treuhänder-Jahresexport ist im Privatmandanten auf eigene Exporte, aktive Jahresfreigaben und sichtbare Dokumente beschränkt; mehr dazu steht in der Anleitung «Jahresexport».
 
 Die Übersicht ist eine Arbeitsgrundlage und keine Steuerberatung. Lassen Sie steuerliche Entscheidungen fachlich prüfen.

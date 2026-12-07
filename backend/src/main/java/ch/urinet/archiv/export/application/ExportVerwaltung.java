@@ -98,9 +98,7 @@ public class ExportVerwaltung {
         if (!privaterTreuhender(benutzer)) {
             return repository.neueste(LISTE);
         }
-        return repository.neuesteEigene(LISTE, benutzer.id(), Rolle.TREUHAENDER.name()).stream()
-                .filter(export -> jahresfreigabeAktiv(benutzer, export.geschaeftsjahr()))
-                .toList();
+        return repository.neuesteEigeneFreigegebene(LISTE, benutzer.id(), Rolle.TREUHAENDER.name());
     }
 
     /**

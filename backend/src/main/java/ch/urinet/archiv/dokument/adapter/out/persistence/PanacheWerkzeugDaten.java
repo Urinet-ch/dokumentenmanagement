@@ -309,7 +309,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
 
     @Override
     public KennzahlSeite kennzahl(KennzahlAnfrage anfrage, Sichtregel regel) {
-        ohneJitBeiJahresfreigabe(regel);
+        ohneJitFuerSichtfilter();
         KennzahlSql sql = KennzahlSql.kennzahl(anfrage, regel);
         List<Object[]> gruppen = abfragen(sql.zeilen(), sql.parameter());
         List<KennzahlZeile> zeilen = new ArrayList<>();
@@ -328,7 +328,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
     @Override
     public OffenePostenSeite offenePosten(Richtung richtung, List<ArtRegel> arten, LocalDate von, LocalDate bis,
                                           Sichtregel regel, int hoechstens) {
-        ohneJitBeiJahresfreigabe(regel);
+        ohneJitFuerSichtfilter();
         KennzahlSql sql = KennzahlSql.offenePosten(richtung, arten, von, bis, regel);
         Map<String, Object> parameter = new HashMap<>(sql.parameter());
         parameter.put("hoechstens", hoechstens);
@@ -364,13 +364,11 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
     }
 
     private static VertraulichkeitFilter sicht(Sichtregel regel) {
-        ohneJitBeiJahresfreigabe(regel);
+        ohneJitFuerSichtfilter();
         return VertraulichkeitFilter.sql(regel, "d");
     }
 
-    private static void ohneJitBeiJahresfreigabe(Sichtregel regel) {
-        if (regel.jahresfreigabeDokumente()) {
-            KurzeAbfrage.ohneJit(em());
-        }
+    private static void ohneJitFuerSichtfilter() {
+        KurzeAbfrage.ohneJit(em());
     }
 }

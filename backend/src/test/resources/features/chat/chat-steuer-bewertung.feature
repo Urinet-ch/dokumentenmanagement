@@ -7,6 +7,7 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
+  @req-5.4
   Szenario: Die Benutzerzuordnung einer Steuerbewertung läuft nach dem Rate-Limit-Fenster ab
     Angenommen der Testagent liefert diese Folge:
       | art      | name              | dokumente | belege | parameter                         | wert                   |
@@ -19,6 +20,9 @@ Funktionalität: Steuerantwort ohne Chat-Inhalt bewerten
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":2}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet
     Und ist nur die Steuerbewertung ohne Chat-Inhalte gespeichert
+    Wenn «inhaber-urinet» exportiert die Chat-Auswertung für die letzten 30 Tage
+    Dann ist der Chat-Auswertungs-Export mit Status 200 beantwortet
+    Und enthält der Chat-Auswertungs-Export die Steuerantwort-Bewertung nur als Zähler
     Angenommen der ursprüngliche Bewertungszeitpunkt wird festgehalten
     Wenn «inhaber-urinet» bewertet die nicht persistierte Steuerantwort mit dem Körper «{"sterne":4}»
     Dann ist die Steuerbewertungsanfrage mit Status 204 beantwortet

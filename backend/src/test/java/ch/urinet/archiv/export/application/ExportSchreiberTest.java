@@ -295,6 +295,32 @@ class ExportSchreiberTest {
     }
 
     @Test
+    void sichtbareBeilageNenntKeineNichtSichtbareHauptfassung() throws Exception {
+        UUID hauptId = new UUID(0, 24);
+        UUID beilageId = new UUID(0, 25);
+        var beilage = new ExportBelege.Beleg(beilageId, "QUITTUNG", LocalDate.of(2026, 2, 1),
+                Instant.parse("2026-02-01T08:00:00Z"), Instant.parse("2026-02-01T09:00:00Z"), null,
+                null, null, null, null, List.of(datei("archiv/2026/" + beilageId + "/pdfa.pdf", "sichtbare Beilage")),
+                List.of(), false, null);
+        Optional<Sichtregel> sicht = Optional.of(Sichtregel.fuer(
+                new Benutzer("synthetischer-treuhaender", Rolle.TREUHAENDER)));
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(beilage), List.of(), sicht),
+                quelle(), 10, sicht).schreiben(JAHR, aus, BERICHT);
+
+        assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(0, 1, 0, 0));
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        assertThat(zip).containsKey("beilagen/zuordnung-offen/" + beilageId + ".pdf")
+                .doesNotContainKey("beilagen/" + hauptId + "/" + beilageId + ".pdf");
+        assertThat(zip.keySet()).noneMatch(pfad -> pfad.contains(hauptId.toString()));
+        assertThat(new String(zip.get("belegliste.csv"), StandardCharsets.UTF_8))
+                .doesNotContain(hauptId.toString(), beilageId.toString());
+        assertThat(new String(zip.get(Pruefsummen.DATEINAME), StandardCharsets.US_ASCII))
+                .doesNotContain(hauptId.toString());
+    }
+
+    @Test
     void unterbrechungBrichtZwischenDateienAb() {
         UUID id = new UUID(0, 3);
         var beleg = new ExportBelege.Beleg(id, "QUITTUNG", LocalDate.of(2026, 3, 3), Instant.now(), Instant.now(),

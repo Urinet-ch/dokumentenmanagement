@@ -1,5 +1,7 @@
 package ch.urinet.archiv.steuerunterlagen.application;
 
+import ch.urinet.archiv.benutzer.application.BenutzerLesen;
+import ch.urinet.archiv.benutzer.domain.BenutzerStatus;
 import ch.urinet.archiv.dokument.application.DokumentRepository;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
@@ -23,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 public class SteuerSichtfilterSchritte {
 
     private static final MandantCode MANDANT = new MandantCode("urinet");
-    private static final String TREUHAENDER = "synthetischer-treuhänder";
+    private static final String TREUHAENDER = "synthetischer-treuhaender";
 
     private final Map<String, Jahresfreigabe> freigaben = new HashMap<>();
     private final JahresfreigabeRepository repository = new JahresfreigabeRepository() {
@@ -272,7 +275,7 @@ public class SteuerSichtfilterSchritte {
         benutzer = new Benutzer(rolle == Rolle.TREUHAENDER ? TREUHAENDER : "synthetischer-benutzer", rolle);
         filter = new SteuerSichtpruefung(repository, dokumente,
                 new TestSteuerkategorienAbfrage(code -> Optional.of(mindestVertraulichkeit)));
-        verwaltung = new JahresfreigabeVerwaltung(repository,
+        verwaltung = new JahresfreigabeVerwaltung(repository, treuhaenderLesen(),
                 Clock.fixed(Instant.EPOCH, ZoneOffset.UTC));
         status = 200;
         sichtbar = false;
@@ -292,5 +295,15 @@ public class SteuerSichtfilterSchritte {
 
     private static String schluessel(int jahr, String treuhaender) {
         return jahr + ":" + treuhaender;
+    }
+
+    private static BenutzerLesen treuhaenderLesen() {
+        return new BenutzerLesen(null, null, null, null) {
+            @Override
+            public BenutzerAnsicht lesen(String id) {
+                return new BenutzerAnsicht(id, "", "", "", "", Set.of(Rolle.TREUHAENDER), false,
+                        BenutzerStatus.AKTIV, false, false, false, 0, false, null, null, null, "", "", "");
+            }
+        };
     }
 }

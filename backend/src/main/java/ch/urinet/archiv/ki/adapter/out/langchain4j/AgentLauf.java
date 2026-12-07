@@ -12,19 +12,31 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.internal.JsonSchemaElementUtils;
 import dev.langchain4j.memory.ChatMemory;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.response.StreamingHandle;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.json.JsonArraySchema;
+import dev.langchain4j.model.chat.request.json.JsonBooleanSchema;
+import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
+import dev.langchain4j.model.chat.request.json.JsonIntegerSchema;
+import dev.langchain4j.model.chat.request.json.JsonNumberSchema;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
+import dev.langchain4j.model.chat.request.json.JsonReferenceSchema;
+import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
+import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -49,6 +61,11 @@ final class AgentLauf {
     private static final long RESERVE_EINGABE_TOKENS = 4096;
     /** Zwei Token je Byte Textlänge bilden eine konservative Schätzung. */
     private static final long TOKENS_PRO_BYTE = 2;
+    private static final long RAHMEN_NACHRICHT = 128;
+    private static final long RAHMEN_INHALT = 64;
+    private static final long RAHMEN_WERKZEUG = 128;
+    private static final long PAUSCHALE_NICHT_TEXT = 4096;
+    private static final long PAUSCHALE_UNBEKANNTES_SCHEMA = 4096;
     private static final ObjectMapper JSON = new ObjectMapper();
     /** Grund im {@link ChatEreignis.Ausfall}, wenn Wissen während des Durchgangs wegfällt (Req 22.9). */
     static final String WISSEN_AUSGESCHALTET = "WissenAusgeschaltet";
@@ -203,13 +220,14 @@ final class AgentLauf {
     private static long schaetzen(ChatRequest anfrage) {
         long bytes = 0;
         for (ChatMessage nachricht : anfrage.messages()) {
-            bytes += nachrichtBytes(nachricht);
+            bytes += RAHMEN_NACHRICHT + nachrichtBytes(nachricht);
         }
         for (ToolSpecification werkzeug : anfrage.toolSpecifications()) {
-            bytes += utf8Bytes(werkzeug.name()) + utf8Bytes(werkzeug.description());
+            bytes += RAHMEN_WERKZEUG + utf8Bytes(werkzeug.name()) + utf8Bytes(werkzeug.description());
             if (werkzeug.parameters() != null) {
                 try {
-                    bytes += JSON.writeValueAsBytes(JsonSchemaElementUtils.toMap(werkzeug.parameters(), true)).length;
+                    SchemaSchaetzung schema = new SchemaSchaetzung();
+                    bytes += JSON.writeValueAsBytes(schema.abbilden(werkzeug.parameters())).length + schema.reserve;
                 } catch (JsonProcessingException e) {
                     throw new IllegalStateException("Werkzeugparameter-Schema nicht serialisierbar", e);
                 }
@@ -223,23 +241,78 @@ final class AgentLauf {
             return utf8Bytes(system.text());
         }
         if (nachricht instanceof UserMessage benutzer) {
-            return benutzer.contents().stream()
-                    .filter(TextContent.class::isInstance)
-                    .map(TextContent.class::cast)
-                    .mapToLong(inhalt -> utf8Bytes(inhalt.text()))
-                    .sum();
+            return utf8Bytes(benutzer.name()) + inhaltBytes(benutzer.contents());
         }
         if (nachricht instanceof AiMessage ki) {
-            long bytes = utf8Bytes(ki.text());
+            long bytes = utf8Bytes(ki.text()) + utf8Bytes(ki.thinking())
+                    + PAUSCHALE_NICHT_TEXT * ki.images().size();
             for (ToolExecutionRequest werkzeug : ki.toolExecutionRequests()) {
-                bytes += utf8Bytes(werkzeug.id()) + utf8Bytes(werkzeug.name()) + utf8Bytes(werkzeug.arguments());
+                bytes += RAHMEN_WERKZEUG + utf8Bytes(werkzeug.id())
+                        + utf8Bytes(werkzeug.name()) + utf8Bytes(werkzeug.arguments());
             }
             return bytes;
         }
         if (nachricht instanceof ToolExecutionResultMessage ergebnis) {
-            return utf8Bytes(ergebnis.text());
+            return utf8Bytes(ergebnis.id()) + utf8Bytes(ergebnis.toolName()) + inhaltBytes(ergebnis.contents());
         }
-        return 0;
+        return PAUSCHALE_NICHT_TEXT;
+    }
+
+    private static long inhaltBytes(List<Content> inhalte) {
+        return inhalte.stream().mapToLong(inhalt -> RAHMEN_INHALT
+                + (inhalt instanceof TextContent text ? utf8Bytes(text.text()) : PAUSCHALE_NICHT_TEXT)).sum();
+    }
+
+    /** Nur für die Grössenschätzung, nicht für das an das Modell gesendete Schema. */
+    private static final class SchemaSchaetzung {
+        private long reserve;
+
+        private Map<String, Object> abbilden(JsonSchemaElement element) {
+            reserve += RAHMEN_WERKZEUG;
+            Map<String, Object> schema = new LinkedHashMap<>();
+            if (element.description() != null) {
+                schema.put("description", element.description());
+            }
+            if (element instanceof JsonObjectSchema objekt) {
+                schema.put("type", "object");
+                schema.put("properties", abbilden(objekt.properties()));
+                var pflicht = new LinkedHashSet<>(objekt.properties().keySet());
+                pflicht.addAll(objekt.required());
+                schema.put("required", pflicht);
+                schema.put("additionalProperties", objekt.additionalProperties() == null
+                        ? false : objekt.additionalProperties());
+                if (!objekt.definitions().isEmpty()) {
+                    schema.put("$defs", abbilden(objekt.definitions()));
+                }
+            } else if (element instanceof JsonArraySchema array) {
+                schema.put("type", "array");
+                schema.put("items", array.items() == null ? Map.of() : abbilden(array.items()));
+            } else if (element instanceof JsonEnumSchema enumeration) {
+                schema.put("type", "string");
+                schema.put("enum", enumeration.enumValues());
+            } else if (element instanceof JsonStringSchema) {
+                schema.put("type", "string");
+            } else if (element instanceof JsonIntegerSchema) {
+                schema.put("type", "integer");
+            } else if (element instanceof JsonNumberSchema) {
+                schema.put("type", "number");
+            } else if (element instanceof JsonBooleanSchema) {
+                schema.put("type", "boolean");
+            } else if (element instanceof JsonReferenceSchema referenz) {
+                if (referenz.reference() != null) {
+                    schema.put("$ref", "#/$defs/" + referenz.reference());
+                }
+            } else {
+                reserve += PAUSCHALE_UNBEKANNTES_SCHEMA;
+            }
+            return schema;
+        }
+
+        private Map<String, Object> abbilden(Map<String, JsonSchemaElement> elemente) {
+            Map<String, Object> schema = new LinkedHashMap<>();
+            elemente.forEach((name, element) -> schema.put(name, abbilden(element)));
+            return schema;
+        }
     }
 
     private static long utf8Bytes(String text) {

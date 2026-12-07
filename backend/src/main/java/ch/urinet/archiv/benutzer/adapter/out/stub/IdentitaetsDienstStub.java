@@ -46,6 +46,17 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
         return finden(mandant, id).wert;
     }
 
+    /** Setzt einen bekannten Benutzer für Testfälle mit Identitäten aus dem Test-Realm. */
+    public synchronized void testBenutzerSetzen(String mandant, Benutzer benutzer) {
+        Objects.requireNonNull(mandant);
+        Objects.requireNonNull(benutzer);
+        Eintrag vorhanden = this.benutzer.get(benutzer.id());
+        if (vorhanden != null && !vorhanden.mandant.equals(mandant)) {
+            throw new IllegalArgumentException("Benutzer ist bereits einem anderen Mandanten zugeordnet");
+        }
+        this.benutzer.put(benutzer.id(), new Eintrag(mandant, benutzer));
+    }
+
     @Override
     public synchronized java.util.List<RealmBenutzer> seite(int seite) {
         int start = IdentitaetsDienst.seitenanfang(null, seite, MAX_SEITENGROESSE);
