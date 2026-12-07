@@ -102,7 +102,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Anforderungen: 10.1, 10.2_
   - _Abhängig von: 40.3_
 
-- [ ] 41.2 Folgeänderungen an bestehenden Specs und Übersichten [QA]
+- [x] 41.2 Folgeänderungen an bestehenden Specs und Übersichten [QA]
   - Spec 06, 11.6 (Link), Spec 07, 1.2 (Schnellansicht nach Spec 12), Spec 08 design.md (Datenort «Persönliche
     Startseite»), `tech.md` (`@spec-12`), `README.md` (Liste der Specs).
   - _Anforderungen: 8.4_
