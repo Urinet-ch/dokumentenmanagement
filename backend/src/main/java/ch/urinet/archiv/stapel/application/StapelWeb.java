@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -50,11 +51,13 @@ public class StapelWeb {
         if (!jahresfreigabeDokumente(benutzer)) {
             return stapel;
         }
-        List<StapelWebSpeicher.Protokoll> protokolle = stapel.stream()
-                .map(zusammenfassung -> speicher.lesen(zusammenfassung.id()))
-                .flatMap(Optional::stream)
-                .toList();
-        List<GepruefterStapel> gepruefteStapel = protokolle.stream()
+        Map<UUID, StapelWebSpeicher.Protokoll> protokolle = speicher.lesenAlle(
+                        stapel.stream().map(StapelWebSpeicher.Zusammenfassung::id).toList()).stream()
+                .collect(java.util.stream.Collectors.toMap(protokoll -> protokoll.stapel().id(),
+                        protokoll -> protokoll));
+        List<GepruefterStapel> gepruefteStapel = stapel.stream()
+                .map(zusammenfassung -> protokolle.get(zusammenfassung.id()))
+                .filter(java.util.Objects::nonNull)
                 .map(this::stapelPruefen)
                 .flatMap(Optional::stream)
                 .toList();
