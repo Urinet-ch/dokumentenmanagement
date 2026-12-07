@@ -164,7 +164,6 @@ class SteuerSichtImChatAdapterTest {
                     throw e;
                 }
             }
-            stub.loeschen(mandant.wert(), id);
         }
     }
 }
