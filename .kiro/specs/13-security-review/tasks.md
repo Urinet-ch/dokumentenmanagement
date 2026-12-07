@@ -69,9 +69,11 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
 ## Welle 43 — Review der Bereiche mit Priorität 1
 Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danach die übrigen.
 
-- [ ] 43.1 B1 Mandantentrennung [Review]
+- [x] 43.1 B1 Mandantentrennung [Review]
   - Leitfragen und Einstieg nach design.md «Prüfbereiche», B1; Massstab zusätzlich ASVS Level 3 der betreffenden
     Kapitel.
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B1 im Bericht; Befunde SR-B1-01 bis SR-B1-03 (1 `tief`,
+    2 `Hinweis`), keine Aufgabe in Welle 46 (kein Befund ab `mittel`); Zweitlesung folgt in 43.14.
   - _Anforderungen: 3.1, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -103,8 +105,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.7, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.8 B8 Unveränderbarkeit und Nachweis [Review]
+- [x] 43.8 B8 Unveränderbarkeit und Nachweis [Review]
   - Massstab zusätzlich ASVS Level 3 der betreffenden Kapitel.
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B8 im Bericht; Befunde SR-B8-01 bis SR-B8-07 (1 `hoch`, 3 `mittel`,
+    1 `tief`, 2 `Hinweis`), Aufgaben 46.40 bis 46.43; Zweitlesung folgt in 43.14.
   - _Anforderungen: 3.8, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -212,6 +216,27 @@ Anforderung, Titel ohne Angriffsweg (Entscheid Fabian 07.12.2026, E8); angelegt 
 Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
 der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.6). Aufgaben zu Befunden `kritisch` und
 `hoch` gehen allen anderen Aufgaben vor.
+
+- [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
+  - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
+  - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.8_
+
+- [ ] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`mittel`) [Backend] [Infra]
+  - Betroffen: Spec 01, Req 1.7, 10.3. Prüfbereich B8, ASVS V13, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.8_
+
+- [ ] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 10.3, 15.1, 15.5. Prüfbereich B8, ASVS V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
+
+- [ ] 46.43 SR-B8-03 Vollständigkeitsabgleich zwischen Manifesten und Bestand (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.8_
 
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.

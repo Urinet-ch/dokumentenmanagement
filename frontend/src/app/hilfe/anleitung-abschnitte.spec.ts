@@ -156,6 +156,12 @@ describe('Abschnitte der Anleitung (Spec 07, Req 6.1)', () => {
     }
   });
 
+  it('erwähnt die Startseitenanpassung in «Erste Schritte»', () => {
+    expect(lesen('public/anleitung/erste-schritte.md')).toContain(
+      'Während «Startseite anpassen» geöffnet ist',
+    );
+  });
+
   it('nennt in keiner Anleitungsdatei interne Rechtecodes', () => {
     for (const name of fs.readdirSync('public/anleitung').filter((datei) => datei.endsWith('.md'))) {
       expect(lesen(`public/anleitung/${name}`), name).not.toMatch(/\bA[0-9]{1,2}\b/);
