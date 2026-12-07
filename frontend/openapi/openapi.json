@@ -2222,7 +2222,7 @@
       },
       "Ergebnis" : {
         "type" : "string",
-        "enum" : [ "ERLAUBT", "VERBOTEN", "NICHT_SICHTBAR", "NUR_EIGENE", "NUR_LESEND", "NUR_SELBST_ERFASSTE" ]
+        "enum" : [ "ERLAUBT", "VERBOTEN", "NICHT_SICHTBAR", "NUR_EIGENE", "NUR_LESEND", "NUR_SELBST_ERFASSTE", "NUR_MIT_JAHRESFREIGABE" ]
       },
       "Ergebnis1" : {
         "type" : "object",
@@ -2293,7 +2293,7 @@
           },
           "url" : {
             "type" : [ "string", "null" ],
-            "description" : "vorsignierte Adresse des ZIP, nur bei GET /exporte/{id} für einen fertigen, nicht abgelaufenen Export"
+            "description" : "Download-Adresse des ZIP, nur bei einem fertigen, nicht abgelaufenen Export"
           },
           "fehlerId" : {
             "description" : "nur bei FEHLER: Fehler-ID des letzten Fehlversuchs, im Log des Archivs nachzuschlagen (keine Werte); fehlt bei älteren Fehlern",
@@ -4580,6 +4580,18 @@
             "type" : "integer",
             "format" : "int32",
             "minimum" : 1
+          }
+        }
+      },
+      "SteuerJahresfreigabe" : {
+        "type" : "object",
+        "properties" : {
+          "jahr" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "treuhaenderId" : {
+            "type" : "string"
           }
         }
       },
@@ -8496,7 +8508,7 @@
     "/api/v1/dokumente/{id}/datei" : {
       "get" : {
         "summary" : "Datei eines Dokuments herunterladen",
-        "description" : "Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.",
+        "description" : "Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.",
         "tags" : [ "Dokumente" ],
         "parameters" : [ {
           "name" : "id",
@@ -8534,13 +8546,14 @@
         } ],
         "responses" : {
           "200" : {
-            "description" : "Vorsignierte URL als JSON (nur mit Accept: application/json)",
+            "description" : "Geschützter Stream oder URL als JSON",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DownloadAdresse"
                 }
-              }
+              },
+              "application/octet-stream" : { }
             }
           },
           "302" : {
@@ -9596,6 +9609,46 @@
           },
           "403" : {
             "description" : "Not Allowed"
+          }
+        },
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+        } ]
+      }
+    },
+    "/api/v1/exporte/{id}/datei" : {
+      "get" : {
+        "summary" : "Jahresexport herunterladen",
+        "description" : "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.",
+        "tags" : [ "Exporte" ],
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "ZIP des Jahresexports",
+            "content" : {
+              "application/zip" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Jahresfreigabe fehlt oder wurde widerrufen"
+          },
+          "404" : {
+            "description" : "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+          },
+          "401" : {
+            "description" : "Not Authorized"
           }
         },
         "security" : [ {
@@ -12409,7 +12462,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12653,6 +12706,78 @@
         } ]
       }
     },
+    "/api/v1/steuer/jahresfreigaben" : {
+      "post" : {
+        "tags" : [ "Steuerunterlagen" ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SteuerJahresfreigabe"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "Jahresfreigabe erteilt"
+          },
+          "400" : {
+            "description" : "Jahr oder Treuhänder-Kennung ungültig"
+          },
+          "403" : {
+            "description" : "Nur der Inhaber darf Jahresfreigaben erteilen"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Freigeben",
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
+    "/api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen" : {
+      "post" : {
+        "tags" : [ "Steuerunterlagen" ],
+        "parameters" : [ {
+          "name" : "jahr",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "treuhaenderId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Jahresfreigabe widerrufen"
+          },
+          "400" : {
+            "description" : "Jahr oder Treuhänder-Kennung ungültig"
+          },
+          "403" : {
+            "description" : "Nur der Inhaber darf Jahresfreigaben widerrufen"
+          },
+          "401" : {
+            "description" : "Not Authorized"
+          }
+        },
+        "summary" : "Widerrufen",
+        "security" : [ {
+          "SecurityScheme" : [ "inhaber" ]
+        } ]
+      }
+    },
     "/api/v1/steuer/uebersicht/verfuegbar" : {
       "get" : {
         "summary" : "Verfügbarkeit der Steuerfunktion im eigenen Mandanten",
@@ -12730,7 +12855,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12835,7 +12960,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12883,7 +13008,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12912,7 +13037,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12956,7 +13081,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },
@@ -12998,7 +13123,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber" ]
+          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
         } ]
       }
     },

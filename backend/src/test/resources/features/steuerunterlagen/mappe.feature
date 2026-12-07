@@ -65,8 +65,28 @@ Funktionalität: Asynchrone PDF-Mappe
     Wenn der Inhaber die fertige Mappe herunterzuladen versucht
     Dann wird der Download ohne PDF mit 500 abgewiesen
 
-  @teilnachweis-5.5 @req-6.5
-  Szenario: Bis zur Integration von 33.3 sind andere Rollen für Mappen gesperrt
+  @req-6.5 @req-8.3
+  Szenario: Treuhänder nutzt A34 für genau das freigegebene Steuerjahr
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben
+    Wenn der Treuhänder die Mappe mit A34 für das isolierte Steuerjahr nutzt
+    Dann ist die Mappe nur für das freigegebene Jahr erreichbar
+
+  @req-6.5 @req-8.3
+  Szenario: Treuhänder ohne Jahresfreigabe kann die Mappe nicht nutzen
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Wenn der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt
+    Dann werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen
+
+  @req-6.5 @req-8.3
+  Szenario: Widerrufene Jahresfreigabe sperrt die Mappe und wird protokolliert
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und der Inhaber hat die Jahresfreigabe für das isolierte Steuerjahr widerrufen
+    Wenn der Treuhänder ohne gültige Jahresfreigabe die Mappe anfordert und abfragt
+    Dann werden alle Mappe-Zugriffe mit 403 und VERWEIGERT abgewiesen
+
+  @req-6.5
+  Szenario: Mitarbeiter und Geschäftsstelle sind für Mappen gesperrt
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Dann sind Anforderung, Status und Download für die anderen Rollen verboten
 

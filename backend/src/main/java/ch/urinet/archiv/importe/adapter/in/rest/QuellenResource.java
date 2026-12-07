@@ -13,6 +13,8 @@ import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.application.ErlaubtScope;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -157,7 +159,7 @@ public class QuellenResource {
     @APIResponse(responseCode = "200", content = @Content(mediaType = MediaType.APPLICATION_JSON,
             schema = @Schema(type = SchemaType.ARRAY, implementation = QuelleDto.class)))
     public List<QuelleDto> liste() {
-        return verwaltung.liste().stream().map(QuelleDto::aus).toList();
+        return verwaltung.liste(angemeldeterBenutzer()).stream().map(QuelleDto::aus).toList();
     }
 
     @POST
@@ -285,7 +287,13 @@ public class QuellenResource {
             schema = @Schema(type = SchemaType.ARRAY, implementation = LaufDto.class)))
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN")
     public List<LaufDto> laeufe(@PathParam("code") String code) {
-        return verwaltung.laeufe(code).stream().map(LaufDto::aus).toList();
+        return verwaltung.laeufe(code, angemeldeterBenutzer()).stream().map(LaufDto::aus).toList();
+    }
+
+    private Benutzer angemeldeterBenutzer() {
+        Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
+                .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
+        return new Benutzer(identitaet.getPrincipal().getName(), rolle);
     }
 
     private Optional<String> benutzer() {

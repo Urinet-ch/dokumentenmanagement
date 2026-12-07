@@ -5,6 +5,8 @@ Jede Quelle zeigt ihren Code, Typ und Status. Falls ein Lauf vorhanden ist, sehe
 
 Ein Trockenlauf ermittelt Zähler, ohne Dokumente anzulegen. Ein echter Lauf ist für das passende Importwerkzeug vorgesehen. Starten Sie ihn erst, wenn dieses Werkzeug bereit ist; vor dem Start müssen Sie den Hinweis bestätigen.
 
+Im Privatmandanten sehen Treuhänder nur Quellen, deren abgeschlossene echte Läufe vollständig sichtbaren und freigegebenen Dokumenten zugeordnet sind. Quellen mit Trockenläufen, offenen Läufen oder nicht eindeutig zuordenbaren Zählern und Meldungen bleiben verborgen; nach einem Widerruf können weitere Quellen verschwinden.
+
 Beim Gmail-Import zählen dauerhaft abgelehnte Anhänge zu den Fehlern. Die Laufmeldungen nennen ihre Anzahl und den Grund; prüfen Sie die Nachrichten im Gmail-Label. Bei einem vorübergehenden Lesefehler können Sie einen neuen Lauf starten.
 
 ## Quelle pflegen

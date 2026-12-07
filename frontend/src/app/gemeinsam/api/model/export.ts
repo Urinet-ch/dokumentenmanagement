@@ -35,7 +35,7 @@ export interface Export {
      */
     sha256?: string | null;
     /**
-     * vorsignierte Adresse des ZIP, nur bei GET /exporte/{id} für einen fertigen, nicht abgelaufenen Export
+     * Download-Adresse des ZIP, nur bei einem fertigen, nicht abgelaufenen Export
      */
     url?: string | null;
     /**

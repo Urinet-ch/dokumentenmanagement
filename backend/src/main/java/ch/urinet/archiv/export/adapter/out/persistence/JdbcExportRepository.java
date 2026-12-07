@@ -62,6 +62,13 @@ public class JdbcExportRepository implements ExportRepository {
     }
 
     @Override
+    public List<Export> neuesteEigene(int anzahl, String benutzer, String rolle) {
+        return lesen("select " + SPALTEN + " from " + schema()
+                + ".export where benutzer = ? and rolle = ? order by erstellt desc, id limit ?",
+                benutzer, rolle, anzahl);
+    }
+
+    @Override
     public boolean fertig(UUID id, AbgelegteDatei zip, int anzahl) {
         return aendern("update " + schema() + ".export set status = 'FERTIG', s3_schluessel = ?, s3_version = ?, "
                         + "sha256 = ?, groesse = ?, anzahl = ?, fertig = clock_timestamp() where id = ? and status = 'OFFEN'",

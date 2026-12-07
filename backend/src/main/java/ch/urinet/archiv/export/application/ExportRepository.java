@@ -22,6 +22,9 @@ public interface ExportRepository {
     /** Die neuesten Exporte, neueste zuerst. */
     List<Export> neueste(int anzahl);
 
+    /** Die neuesten Exporte eines Benutzers und einer Rolle, neueste zuerst. */
+    List<Export> neuesteEigene(int anzahl, String benutzer, String rolle);
+
     /** {@code OFFEN} → {@code FERTIG} mit dem abgelegten ZIP; {@code false}, wenn der Export nicht mehr offen ist. */
     boolean fertig(UUID id, AbgelegteDatei zip, int anzahl);
 

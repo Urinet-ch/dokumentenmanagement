@@ -5,6 +5,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.steuer.domain.SteuerMappe;
 import ch.urinet.archiv.steuer.domain.SteuerMappeStatus;
+import ch.urinet.archiv.steuerunterlagen.domain.SteuerAktion;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -50,12 +51,14 @@ public class SteuerMappeVerwaltung {
         return repository.laden(id).orElseThrow();
     }
 
+    @Transactional
     public SteuerMappe status(Benutzer benutzer, int steuerjahr, UUID id) {
         pruefen(benutzer, steuerjahr);
         return repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
     }
 
+    @Transactional
     public SteuerMappe status(Benutzer benutzer, UUID id) {
         SteuerMappe mappe = repository.laden(id)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
@@ -63,6 +66,7 @@ public class SteuerMappeVerwaltung {
         return mappe;
     }
 
+    @Transactional
     public Download download(Benutzer benutzer, int steuerjahr, UUID id) {
         SteuerMappe mappe = status(benutzer, steuerjahr, id);
         if (!mappe.herunterladbar(uhr.instant())) {
@@ -78,7 +82,7 @@ public class SteuerMappeVerwaltung {
     }
 
     private void pruefen(Benutzer benutzer, int steuerjahr) {
-        sichtfilter.pruefen(steuerjahr);
+        sichtfilter.pruefen(SteuerAktion.A34, steuerjahr);
         if (steuerjahr < 1 || steuerjahr > 9999) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }

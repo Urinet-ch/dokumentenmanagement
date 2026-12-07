@@ -25,6 +25,8 @@ public interface QuellenRegister {
 
     List<Quelle> liste();
 
+    Set<UUID> eindeutigSichtbareQuellen(Sichtregel sicht);
+
     /** Mit {@code sperren} gesperrt bis zum Ende der Transaktion (Start eines Laufs). */
     Optional<Quelle> finde(String code, boolean sperren);
 
@@ -61,6 +63,9 @@ public interface QuellenRegister {
     Optional<QuellLauf> lauf(UUID id, boolean sperren);
 
     List<QuellLauf> laeufe(UUID quelleId, int hoechstens);
+
+    /** Quelle und ihre sichtbaren Läufe aus demselben SQL-Stand, leer wenn die Quelle nicht vollständig sichtbar ist. */
+    Optional<List<QuellLauf>> sichtbareLaeufe(String code, Sichtregel sicht, int hoechstens);
 
     /** Beendet einen laufenden Lauf; {@code zaehler} ersetzt die Zähler, sonst bleiben sie. */
     QuellLauf laufBeenden(UUID id, QuellLaufStatus status, Optional<Zaehler> zaehler, int zusaetzlichUebersprungen,

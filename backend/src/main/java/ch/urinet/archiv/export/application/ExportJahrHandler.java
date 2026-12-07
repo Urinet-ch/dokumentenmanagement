@@ -10,8 +10,13 @@ import ch.urinet.archiv.export.domain.ExportFehlerart;
 import ch.urinet.archiv.export.domain.ExportStatus;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.export.domain.Geschaeftsjahr;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
@@ -28,7 +33,8 @@ import java.util.UUID;
  * Handler für {@code EXPORT_JAHR} (Spec 02, Aufgabe 6.5; Req 7.1–7.3, 7.6; design.md «Jahresexport»): schreibt das ZIP
  * stromweise ({@link ExportSchreiber}) nach {@code exporte/<id>.zip}, hält es mit SHA-256, Grösse und Zahl der Belege
  * fest, protokolliert den Abschluss und meldet ihn per E-Mail (nicht in Stufe P). Vorher stellt er den Lebenszyklus
- * des Buckets für {@code exporte/} sicher (7 Tage).
+ * des Buckets für {@code exporte/} sicher (7 Tage). Nur Treuhänder-Exporte im Privatmandanten verwenden die
+ * {@link Sichtregel}; Firmenmandanten und Inhaber behalten den bisherigen Inhalt.
  * <p>
  * Idempotent: Ein Export, der nicht mehr {@code OFFEN} ist, endet ohne Wirkung. Ein neuer Versuch schreibt das ZIP neu
  * (neue Version unter demselben Schlüssel); ein abgebrochener Upload hinterlässt nichts. Nach dem letzten Fehlversuch
@@ -47,19 +53,22 @@ public class ExportJahrHandler implements AuftragHandler {
     private final ExportBelege belege;
     private final AblagePort ablage;
     private final MandantEinstellungen einstellungen;
+    private final KonfigurationLesen konfiguration;
     private final ExportBenachrichtigung benachrichtigung;
     private final ExportVollstaendigkeit vollstaendigkeit;
     private final Stufe stufe;
 
     @Inject
     public ExportJahrHandler(ExportSpeichern speichern, ExportBelege belege, AblagePort ablage,
-                             MandantEinstellungen einstellungen, ExportBenachrichtigung benachrichtigung,
+                             MandantEinstellungen einstellungen, KonfigurationLesen konfiguration,
+                             ExportBenachrichtigung benachrichtigung,
                              ExportVollstaendigkeit vollstaendigkeit,
                              @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
         this.speichern = speichern;
         this.belege = belege;
         this.ablage = ablage;
         this.einstellungen = einstellungen;
+        this.konfiguration = konfiguration;
         this.benachrichtigung = benachrichtigung;
         this.vollstaendigkeit = vollstaendigkeit;
         this.stufe = Stufe.aus(stufe);
@@ -94,7 +103,12 @@ public class ExportJahrHandler implements AuftragHandler {
                 return ablage.sicherungsManifestKopie(mandant, schluessel, sha256, ziel);
             }
         };
-        ExportSchreiber schreiber = new ExportSchreiber(belege, quelle, SEITE);
+        Rolle rolle = Rolle.valueOf(export.rolle());
+        Optional<Sichtregel> sicht = rolle == Rolle.TREUHAENDER
+                && konfiguration.aktuell().steuer().mandantenart() == SteuerMandantenart.PRIVAT
+                ? Optional.of(Sichtregel.fuer(new Benutzer(export.benutzer(), rolle)))
+                : Optional.empty();
+        ExportSchreiber schreiber = new ExportSchreiber(belege, quelle, SEITE, sicht);
         ExportSchreiber.Ergebnis ergebnis;
         AbgelegteDatei zip;
         try (Exportziel ziel = ablage.exportSchreiben(mandant, id)) {

@@ -267,6 +267,9 @@ public interface AblagePort {
     VorsignierteUrl exportUrl(MandantCode mandant, String schluessel, String versionId, Instant gueltigBis,
                               String dateiname);
 
+    /** Streamt genau diese ZIP-Version aus {@code exporte/} in die API-Antwort. */
+    Kopie exportKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel);
+
     /**
      * Prüft, dass {@code schluessel} unter {@code exporte/} im Bucket noch die aktuelle Version {@code versionId} mit
      * genau {@code groesse} Bytes ist (nicht abgelaufen, keine Löschmarke); ändert nichts.

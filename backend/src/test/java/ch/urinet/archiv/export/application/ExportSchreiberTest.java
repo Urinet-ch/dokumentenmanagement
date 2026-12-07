@@ -2,7 +2,11 @@ package ch.urinet.archiv.export.application;
 
 import ch.urinet.archiv.ablage.domain.Kopie;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
+import ch.urinet.archiv.export.domain.Pruefsummen;
 import ch.urinet.archiv.export.domain.Geschaeftsjahr;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
@@ -71,6 +75,11 @@ class ExportSchreiberTest {
     }
 
     private ExportBelege belege(List<ExportBelege.Beleg> alle, List<ExportBelege.Manifestdatei> manifeste) {
+        return belege(alle, manifeste, Optional.empty());
+    }
+
+    private ExportBelege belege(List<ExportBelege.Beleg> alle, List<ExportBelege.Manifestdatei> manifeste,
+                                Optional<Sichtregel> erwarteteSicht) {
         return new ExportBelege() {
             @Override
             public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl) {
@@ -84,6 +93,13 @@ class ExportSchreiberTest {
             public List<Manifestdatei> manifeste(LocalDate von, LocalDate bis) {
                 manifestAbfragen.add(new LocalDate[]{von, bis});
                 return manifeste;
+            }
+
+            @Override
+            public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl,
+                                     Optional<Sichtregel> sicht) {
+                assertThat(sicht).isEqualTo(erwarteteSicht);
+                return seite(geschaeftsjahr, nach, anzahl);
             }
         };
     }
@@ -159,6 +175,32 @@ class ExportSchreiberTest {
             assertThat(f[1]).isEqualTo(LocalDate.of(2026, 12, 31));
         });
         assertThat(ergebnis.ohneManifest()).isEqualTo(1);
+    }
+
+    @Test
+    void gefilterterPrivatTreuhanderExportEnthaeltKeineTagesmanifeste() throws Exception {
+        UUID id = new UUID(0, 12);
+        var beleg = new ExportBelege.Beleg(id, "QUITTUNG", LocalDate.of(2026, 1, 5),
+                Instant.parse("2026-01-05T08:00:00Z"), Instant.parse("2026-01-05T09:00:00Z"), null, null, null, null,
+                null, List.of(datei("archiv/2026/" + id + "/pdfa.pdf", "sichtbarer Beleg")));
+        byte[] manifest = "Manifest mit nicht sichtbaren Dokumenten".getBytes(StandardCharsets.UTF_8);
+        objekte.put("manifest/2026-01-05.json", manifest);
+        var manifestdatei = new ExportBelege.Manifestdatei(LocalDate.of(2026, 1, 5), "json",
+                "manifest/2026-01-05.json", "manifest-version", Pruefsumme.von(manifest));
+        Optional<Sichtregel> sicht = Optional.of(Sichtregel.fuer(new Benutzer("synthetischer-treuhaender",
+                Rolle.TREUHAENDER)));
+        ByteArrayOutputStream aus = new ByteArrayOutputStream();
+
+        ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege(List.of(beleg), List.of(manifestdatei), sicht),
+                quelle(), 10, sicht).schreiben(JAHR, aus, BERICHT);
+
+        assertThat(ergebnis).isEqualTo(new ExportSchreiber.Ergebnis(1, 1, 0, 0));
+        assertThat(manifestAbfragen).isEmpty();
+        assertThat(manifestAufloesungen).isEmpty();
+        Map<String, byte[]> zip = entpacken(aus.toByteArray());
+        assertThat(zip.keySet()).noneMatch(pfad -> pfad.startsWith(ExportSchreiber.MANIFESTE));
+        assertThat(new String(zip.get(Pruefsummen.DATEINAME), StandardCharsets.US_ASCII))
+                .doesNotContain("manifeste/", manifestdatei.sha256());
     }
 
     @Test
