@@ -118,7 +118,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Steuerunterlagen, Startseite, Protokoll), Ununterscheidbarkeit fremder und unbekannter IDs, optimistisches Locking.
    Nachweis: Dokument.
 4. Das Review SOLL B4 API-Tokens und Webseiten-Schlüssel prüfen (Priorität 1): Erzeugung, Prüfung, Scopes, Widerruf,
-   Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients. Nachweis: Dokument.
+   Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B4 API-Tokens und Webseiten-Schlüssel).
 5. Das Review SOLL B5 Datei-Eingang und Verarbeitung prüfen (Priorität 1): Grössen- und Typgrenzen, Aufruf der
    Werkzeuge per `ProcessBuilder`, präparierte PDFs, Bilder und Office-Dateien, XML-Verarbeitung, Archive
    (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser.
