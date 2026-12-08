@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Begrenzung neuer API-Token-Prüfungen je Quelladresse, bevor eine Argon2-Rechnung die {@link HashSperre} belegt. */
+/** Begrenzung neuer API-Token-Prüfungen je Quelladresse, bevor die {@link HashSperre} belegt wird. */
 @ApplicationScoped
 public class ApiTokenPruefGrenzen {
 

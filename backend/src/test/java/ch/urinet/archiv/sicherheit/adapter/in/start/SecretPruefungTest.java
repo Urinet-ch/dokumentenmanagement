@@ -40,11 +40,21 @@ class SecretPruefungTest {
 
     @Test
     void dateiFehlt() throws IOException {
-        dateien("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_db_owner", "archiv_manifest_key");
+        dateien("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_db_owner", "archiv_manifest_key",
+                "archiv_api_token_hash_key");
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_OWNER, String.class))
                 .hasMessageContaining("archiv_db_app")
                 .hasMessageContaining("infomaniak_ai_token")
                 .hasMessageContaining(verzeichnis.toString());
+    }
+
+    @Test
+    void apiTokenSchluesselDateiIstPflicht() throws IOException {
+        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
+
+        assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class))
+                .hasMessageContaining("archiv_api_token_hash_key");
     }
 
     @Test
@@ -74,7 +84,7 @@ class SecretPruefungTest {
     @Test
     void eigentuemerNurBeiMigration() throws IOException {
         dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
-                "archiv_manifest_key", "keycloak_verwaltung_secret");
+                "archiv_manifest_key", "archiv_api_token_hash_key", "keycloak_verwaltung_secret");
         assertThatCode(() -> config("worker", Map.of()).getValue(DB_APP, String.class)).as("Worker")
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class)).as("API")
@@ -138,7 +148,8 @@ class SecretPruefungTest {
 
     private void alleDateien() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
+                "infomaniak_ai_token", "archiv_manifest_key", "archiv_api_token_hash_key",
+                "keycloak_verwaltung_secret");
     }
 
     private void dateien(String... namen) throws IOException {
@@ -156,7 +167,8 @@ class SecretPruefungTest {
         Map<String, String> werte = new HashMap<>();
         werte.put("archiv.rolle", rolle);
         werte.put("%prod." + SecretPruefung.PFLICHT,
-                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key");
+                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key,"
+                        + "archiv_api_token_hash_key");
         werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner");
         werte.put(SecretPruefung.MIGRIEREN, "true");
         werte.put("%prod." + SecretPruefung.ADMIN_URL, "http://kc:8080");

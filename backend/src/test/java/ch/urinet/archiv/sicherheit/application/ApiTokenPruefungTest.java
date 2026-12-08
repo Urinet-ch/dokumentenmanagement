@@ -7,6 +7,8 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.sicherheit.adapter.out.krypto.HmacGeheimnisHasher;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -22,13 +24,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Prüfung eines API-Tokens ohne Datenbank und ohne Argon2 (Req 2.5). */
+/** Prüfung eines API-Tokens mit einem In-Memory-Register (Req 2.5). */
+@Tag("spec-01")
+@Tag("req-2.5")
 class ApiTokenPruefungTest {
 
     private static final Instant START = Instant.parse("2026-11-10T08:00:00Z");
@@ -49,7 +55,7 @@ class ApiTokenPruefungTest {
         assertThat(pruefung.pruefen(unbekannt)).isEmpty();
         assertThat(pruefung.pruefen(ApiToken.neu(zufall))).isEmpty();
 
-        // gleich viel Argon2-Arbeit wie bei einer bekannten ID: Die Antwortzeit verrät nicht, ob die ID existiert
+        // Unbekannte IDs folgen demselben Prüfpfad wie bekannte.
         assertThat(hasher.vergleiche).isEqualTo(2);
         assertThat(hasher.gepruefteHashes).allMatch(h -> h.startsWith("hash:"));
     }
@@ -66,7 +72,7 @@ class ApiTokenPruefungTest {
     }
 
     @Test
-    void ohnePlatzInDerSperreUeberlastetOhneArgon2() throws Exception {
+    void ueberlastetePruefungWirdAbgewiesen() throws Exception {
         CountDownLatch drin = new CountDownLatch(1);
         CountDownLatch los = new CountDownLatch(1);
         hasher.bremse = () -> {
@@ -79,7 +85,7 @@ class ApiTokenPruefungTest {
         CompletableFuture<Optional<ApiClient>> erste = CompletableFuture.supplyAsync(() -> eng.pruefen(bekannt));
         assertThat(drin.await(5, TimeUnit.SECONDS)).isTrue();
 
-        // auch die Attrappe für eine unbekannte ID nimmt den Weg durch die Sperre
+        // Die Attrappe nimmt denselben Prüfpfad.
         assertThatThrownBy(() -> eng.pruefen(ApiToken.neu(zufall))).isInstanceOfSatisfying(FachFehler.class,
                 f -> assertThat(f.code()).isEqualTo(Fehlercode.UEBERLASTET));
         assertThat(hasher.vergleiche).isEqualTo(1);
@@ -106,7 +112,7 @@ class ApiTokenPruefungTest {
         CompletableFuture<Optional<ApiClient>> erste = CompletableFuture.supplyAsync(() -> eng.pruefen(bekannt));
         assertThat(drin.await(5, TimeUnit.SECONDS)).isTrue();
 
-        // 19 MiB je Hash: Auch das Anlegen wartet auf einen Platz, statt das Budget zu überschreiten
+        // Das Anlegen teilt die begrenzten Plätze mit der Prüfung.
         assertThatThrownBy(() -> verwaltung.erstellen("urinet", "Probe", "import"))
                 .isInstanceOfSatisfying(FachFehler.class, f -> assertThat(f.code()).isEqualTo(Fehlercode.UEBERLASTET));
         assertThat(hasher.hashes).isZero();
@@ -121,7 +127,7 @@ class ApiTokenPruefungTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("parallele-pruefungen");
         assertThatThrownBy(() -> new HashSperre(2, Duration.ofMillis(-1)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("wartezeit");
-        // Review PR #40 Nacht, K2: mehr als 16 × 19 MiB Argon2 gleichzeitig sprengt jedes Speicherbudget
+        // Die Obergrenze bleibt auch bei fehlerhafter Konfiguration wirksam.
         assertThatThrownBy(() -> new HashSperre(HashSperre.MAX_PLAETZE + 1, Duration.ofMillis(200)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("parallele-pruefungen");
         assertThatCode(() -> new HashSperre(HashSperre.MAX_PLAETZE, Duration.ofMillis(200))).doesNotThrowAnyException();
@@ -153,6 +159,46 @@ class ApiTokenPruefungTest {
 
         assertThat(pruefung.pruefen(token)).map(ApiClient::id).contains(token.id());
         assertThat(hasher.vergleiche).isEqualTo(1);
+    }
+
+    @Test
+    void berechtigtePruefungBleibtBeiParallelenAnfragenErreichbar() throws Exception {
+        HmacGeheimnisHasher schnellerHasher = new HmacGeheimnisHasher("synthetic-load-test-key-not-a-secret");
+        ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
+                new ApiTokenPruefGrenzen.Einstellung(5, 10, 100), uhr);
+        ApiTokenPruefung unterLast = new ApiTokenPruefung(register, schnellerHasher, uhr,
+                new HashSperre(2, Duration.ofMillis(200)), grenzen, SIGNIERER);
+        ApiToken berechtigt = register.anlegen(ApiToken.neu(zufall), schnellerHasher);
+        int quellen = 20;
+        int pruefungenJeQuelle = 5;
+        ExecutorService ausfuehrer = Executors.newFixedThreadPool(quellen);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<CompletableFuture<Void>> anfragen = new ArrayList<>();
+            for (int i = 0; i < quellen; i++) {
+                String quelle = "synthetic-source-" + i;
+                anfragen.add(CompletableFuture.runAsync(() -> {
+                    warten(start);
+                    for (int anfrage = 0; anfrage < pruefungenJeQuelle; anfrage++) {
+                        assertThat(unterLast.pruefen(ApiToken.neu(zufall), Optional.of(quelle))).isEmpty();
+                    }
+                }, ausfuehrer));
+            }
+            start.countDown();
+
+            assertThat(unterLast.pruefen(berechtigt, Optional.of("synthetic-authorized-source")))
+                    .map(ApiClient::id).contains(berechtigt.id());
+            anfragen.forEach(anfrage -> {
+                try {
+                    anfrage.get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError("Parallele Token-Prüfung fehlgeschlagen", e);
+                }
+            });
+        } finally {
+            start.countDown();
+            ausfuehrer.shutdownNow();
+        }
     }
 
     @Test
@@ -277,7 +323,7 @@ class ApiTokenPruefungTest {
     }
 
     @Test
-    void abgelaufenerPruefCacheRechnetArgon2Erneut() {
+    void abgelaufenerPruefCacheFuehrtNeuePruefungAus() {
         ApiToken token = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
         ApiTokenPruefung kurzerCache = new ApiTokenPruefung(register, hasher, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), Duration.ofSeconds(10), SIGNIERER);
@@ -452,6 +498,13 @@ class ApiTokenPruefungTest {
 
         ApiToken anlegen(ApiToken token, boolean aktiv) {
             return anlegen(token, ApiTokenScope.IMPORT, aktiv, Optional.empty());
+        }
+
+        ApiToken anlegen(ApiToken token, HmacGeheimnisHasher hasher) {
+            ApiClient client = new ApiClient(token.id(), "urinet", "Probe", ApiTokenScope.IMPORT, true, START,
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false);
+            eintraege.put(token.id(), new Zugang(client, hasher.hashen(token.geheimnis())));
+            return token;
         }
 
         ApiToken anlegen(ApiToken token, ApiTokenScope scope, Optional<Instant> gueltigBis) {

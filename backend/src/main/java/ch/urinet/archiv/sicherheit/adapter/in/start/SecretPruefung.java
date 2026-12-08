@@ -38,6 +38,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             "quarkus.s3.aws.credentials.static-provider.access-key-id", "s3_app_zugang_id",
             "quarkus.s3.aws.credentials.static-provider.secret-access-key", "s3_app_zugang_geheimnis",
             "archiv.manifest.schluessel", "archiv_manifest_key",
+            "archiv.api-token.hash-schluessel", "archiv_api_token_hash_key",
             "archiv.verwaltung.keycloak.client-secret", "keycloak_verwaltung_secret");
     private static final String DATEI_QUELLE = "FileSystemConfigSource[";
 

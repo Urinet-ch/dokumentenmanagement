@@ -6,10 +6,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 
 /**
- * Berechnet den Attrappen-Hash für unbekannte Token-IDs beim Start (Req 2.5), damit die erste Anfrage mit unbekannter
- * ID nicht zusätzlich ein {@code hashen} rechnet. Der Hash läuft über die {@code HashSperre}; so entsteht sie beim
- * Start, und ungültige Einstellungen ({@code archiv.api-token.parallele-pruefungen} &lt; 1, negative
- * {@code archiv.api-token.wartezeit}) brechen den Start ab statt jede Token-Anfrage mit 500.
+ * Berechnet beim Start den Attrappen-Hash für unbekannte Token-IDs (Req 2.5). So sind die Prüfressourcen vor der
+ * ersten Anfrage initialisiert und ungültige Einstellungen brechen den Start ab.
  */
 @ApplicationScoped
 public class ApiTokenAttrappeBeimStart {
