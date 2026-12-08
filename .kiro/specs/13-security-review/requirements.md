@@ -47,8 +47,9 @@ Befund verletzt, und tragen deren `@spec-NN` und `@req-<x.y>` (Requirement 7.3).
 - **Stufe** – `kritisch`, `hoch`, `mittel`, `tief` oder `Hinweis` nach Requirement 7.2.
 - **Abdeckungsnotiz** – Abschnitt je Prüfbereich im Bericht: gelesene Pakete und Dateien, ausgeführte Tests und
   Werkzeuge, bewusst Ausgelassenes mit Grund.
-- **Zweitlesung** – unabhängiger zweiter Review eines Bereichs durch den anderen Agenten, ohne Kenntnis der Befunde der
-  ersten Lesung.
+- **Zweitlesung** – unabhängiger zweiter Review eines Bereichs durch einen unabhängigen Claude-Agenten ohne Zugriff auf
+  die erste Lesung, ohne Kenntnis ihrer Befunde (Entscheid Fabian 08.12.2026: statt Copilot, weil dessen Anbieter
+  Security-Review-Inhalte ablehnt).
 - **Bericht** – `docs/sicherheit/review-2026-12.md` mit Befundliste, Abdeckungsnotizen, ASVS-Zuordnung und Restrisiken.
 - **Inventar** – die aus dem Code erzeugte Tabelle «Endpunkt × Methode × Recht × Vertraulichkeit × Test»
   (`docs/sicherheit/endpunkt-inventar.md`).
@@ -139,7 +140,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B8 Unveränderbarkeit und Nachweis).
 9. Das Review SOLL B9 Frontend und PWA prüfen (Priorität 1): XSS über Markdown (Anleitung, Wissensseiten, Chat), CSP,
    Service-Worker-Cache, Inhalte der Offline-Warteschlange, Aufräumen beim Abmelden, verlorenes Gerät,
-   Passkey-Ursprünge. Nachweis: Dokument.
+   Passkey-Ursprünge.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B9 Frontend und PWA).
 10. Das Review SOLL B10 Webseiten-Schnittstelle und WordPress-Plugin prüfen (Priorität 2): `docs/abnahme/owasp-api-top10.md`
     auf den Stand von `main` bringen; im Plugin Nonces, Capabilities, Escaping, Ablage des Schlüssels und ausgehende
     Aufrufe. Nachweis: Dokument.
@@ -162,8 +164,9 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
     Pfade und Ausgabeorte. Nachweis: Dokument.
 16. Der Bericht SOLL je Prüfbereich eine Abdeckungsnotiz enthalten: gelesene Pakete und Dateien, ausgeführte Tests und
     Werkzeuge, bewusst Ausgelassenes mit Grund, Quellstand (Commit). Nachweis: Dokument.
-17. Die Bereiche B1, B3, B5 und B8 SOLLEN eine Zweitlesung durch den anderen Agenten erhalten, der die Befunde der ersten
-    Lesung dabei nicht kennt; die Ergebnisse beider Lesungen stehen im Bericht. Nachweis: Dokument.
+17. Die Bereiche B1, B3, B5 und B8 SOLLEN eine Zweitlesung durch einen unabhängigen Claude-Agenten ohne Zugriff auf die
+    erste Lesung erhalten, der deren Befunde dabei nicht kennt; die Ergebnisse beider Lesungen stehen im Bericht.
+    Nachweis: Dokument.
 
 ### Requirement 4: Automatische Analyse
 **User Story:** Als Fabian möchte ich bekannte Schwachstellen in Code, Abhängigkeiten und Images automatisch und

@@ -108,6 +108,17 @@ Funktionalität: Chat in der PWA
     Wenn ich auf die Quelle «Rechnung Vereinsfest Seedorf» tippe
     Dann bin ich auf der Seite des Dokuments «Rechnung Vereinsfest Seedorf»
 
+  @req-6.1
+  Szenario: Die Antwort zeigt Verweise als Text
+    Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich die Seite «/chat» öffne
+    Und ich mich anmelde
+    Und ich die Frage «![Bild](https://example.invalid/bild) [Link](https://example.invalid/ziel)» sende
+    Dann sehe ich die Antwort:
+      """
+      Antwort auf «![Bild](https://example.invalid/bild) [Link](https://example.invalid/ziel)».
+      """
+
   @req-5.5
   Szenario: Mehr als 100 Fragen in der Stunde
     Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»

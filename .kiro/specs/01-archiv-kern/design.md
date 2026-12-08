@@ -1208,7 +1208,7 @@ Drive-Import (Req 12):
 | Aktion | Endpunkt bzw. Auslöser |
 | --- | --- |
 | `ERFASSEN` | `POST /dokumente`, `POST /dokumente/generator` |
-| `ANZEIGEN` | `GET /dokumente/{id}`, `GET /dokumente/{id}/vorschau` |
+| `ANZEIGEN` | `GET /dokumente/{id}`, `GET /dokumente/{id}/vorschau`, jede Seite von `GET /stapel/{id}/seiten/{nummer}/vorschau` (A25; Dokument-ID der Seite, Stapel-ID in `details`) |
 | `HERUNTERLADEN` | `GET /dokumente/{id}/datei` |
 | `AENDERN` | `PATCH /dokumente/{id}` |
 | `BESTAETIGEN` | `POST /dokumente/{id}/bestaetigen` |

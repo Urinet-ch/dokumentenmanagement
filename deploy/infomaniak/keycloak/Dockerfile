@@ -3,13 +3,13 @@
 # Der Deploy-Workflow taggt das Image als archiv:kc-<version> (Compose-Policy der VPS). Build-Kontext: deploy/.
 FROM quay.io/keycloak/keycloak:26.8.2-3@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 AS keycloak
 
-FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:c7eef3dfeb81468533ea48c67bddaa8c7ca916454259e4d0d734d12bcff8e125 AS build
+FROM eclipse-temurin:25.0.5.1_2-jdk-noble@sha256:e1a6ad3d4280bd8c0e501c240b51c85534caf2322a2ae9156fc64ed263f3892f AS build
 ENV KC_RUN_IN_CONTAINER=true
 COPY --from=keycloak --chown=1000:0 /opt/keycloak/ /opt/keycloak/
 USER 1000:0
 RUN /opt/keycloak/bin/kc.sh build --db=postgres --health-enabled=true --cache=local
 
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd
 ENV KC_RUN_IN_CONTAINER=true
 # Sicherheitsupdates von Ubuntu beim Bau (Spec 13, Req 4.5): Das Temurin-Image wird seltener gebaut, als Ubuntu
 # Korrekturen liefert. Java stammt im Basis-Image nicht aus apt und bleibt auf der Version des Digests; Keycloak kommt

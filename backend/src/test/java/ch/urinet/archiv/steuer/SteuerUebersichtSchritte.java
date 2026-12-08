@@ -99,7 +99,7 @@ public class SteuerUebersichtSchritte {
     @Inject JdbcSteuerUebersicht uebersicht;
     @Inject SteuerkategorienAbfrageKonfiguration kategorien;
 
-    @Before("@steuer-uebersicht")
+    @Before("@infra-steuer-uebersicht-testsetup")
     public void vorbereiten() throws SQLException {
         erwarteterPartner = "Partner A";
         worker = Executors.newSingleThreadExecutor();

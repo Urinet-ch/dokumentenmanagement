@@ -7,11 +7,18 @@ import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.PdfaFehlt;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import ch.urinet.archiv.wissen.domain.WissenVertraulichkeitsvermerk;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.IIOImage;
@@ -25,6 +32,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -35,7 +43,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -51,7 +61,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OcrMyPdfAdapterTest {
 
     private static final Path BASIS = Path.of("target/ocr-arbeit/adapter").toAbsolutePath();
+    private static final Path HEIC_PIXEL_PROBE = Path.of("target/ocr-arbeit/heic-pixel-probe").toAbsolutePath();
+    private static final Pattern HEIF_BILD =
+            Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static String image;
+    private static long heicPixel;
 
     private final List<Befehl> befehle = Collections.synchronizedList(new ArrayList<>());
     private OcrMyPdfAdapter adapter;
@@ -59,6 +73,7 @@ class OcrMyPdfAdapterTest {
     @BeforeAll
     static void imageBauen() throws Exception {
         image = WerkzeugImage.sicherstellen();
+        heicPixel = heicPixelAusTestdatei();
     }
 
     @BeforeEach
@@ -138,6 +153,31 @@ class OcrMyPdfAdapterTest {
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("python3");
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: HEIC knapp unter der Pixelgrenze")
+    void heicKnappUnterDerPixelgrenzeWirdVerarbeitet() throws Exception {
+        adapter = adapterMitGrenzen(heicPixel + 1, 500);
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(befehle).extracting(Befehl::programm).startsWith("heif-info", "heif-convert");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: HEIC knapp über der Pixelgrenze")
+    void heicKnappUeberDerPixelgrenzeWirdVorDerUmwandlungAbgelehnt() throws Exception {
+        adapter = adapterMitGrenzen(heicPixel - 1, 500);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .hasMessageContaining("Pixelgrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("heif-info");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 
@@ -302,6 +342,31 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("req-5.1")
+    void eingebetteteDateiWirdNichtAlsSeitentextUebernommen() throws Exception {
+        byte[] eingabe = OcrTestdateien.textPdf("Sichtbarer Seitentext");
+        try (var dokument = Loader.loadPDF(eingabe); var ausgabe = new ByteArrayOutputStream()) {
+            var datei = new PDComplexFileSpecification();
+            datei.setFile("beilage.txt");
+            datei.setEmbeddedFile(new PDEmbeddedFile(dokument,
+                    new ByteArrayInputStream("Inhalt der Beilage".getBytes(StandardCharsets.UTF_8))));
+            var baum = new PDEmbeddedFilesNameTreeNode();
+            baum.setNames(Map.of("beilage.txt", datei));
+            var namen = new PDDocumentNameDictionary(dokument.getDocumentCatalog());
+            namen.setEmbeddedFiles(baum);
+            dokument.getDocumentCatalog().setNames(namen);
+            dokument.save(ausgabe);
+            eingabe = ausgabe.toByteArray();
+        }
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, eingabe)));
+
+        assertThat(p.ergebnis.volltext()).contains("Sichtbarer Seitentext").doesNotContain("Inhalt der Beilage");
+        assertThat(p.vorschauNamen).containsExactly("vorschau-1.png");
+    }
+
+    @Test
     void tabellenzeilenBehaltenSpaltenbezugUmbruchUndPlatzhalter() throws Exception {
         Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, OcrTestdateien.tabellenPdf())));
 
@@ -413,6 +478,38 @@ class OcrMyPdfAdapterTest {
 
     private Befehl ocrmypdf() {
         return befehle.stream().filter(b -> b.programm().equals("ocrmypdf")).reduce((a, b) -> b).orElseThrow();
+    }
+
+    private static long heicPixelAusTestdatei() throws Exception {
+        Files.createDirectories(HEIC_PIXEL_PROBE);
+        Path laufverzeichnis = Files.createTempDirectory(HEIC_PIXEL_PROBE, "lauf-");
+        Path heic = laufverzeichnis.resolve("foto.heic");
+        try {
+            Files.write(heic, OcrTestdateien.heic());
+            var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, laufverzeichnis,
+                    Optional.of(image), "docker", "/usr/bin:/bin");
+            var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+            var lauf = starter.ausfuehren(Befehl.von("heif-info", heic.toString()), laufverzeichnis,
+                    Instant.now().plus(Duration.ofMinutes(5)));
+            assertThat(lauf.exitCode()).as("heif-info für die synthetische Testdatei").isZero();
+
+            Matcher bild = HEIF_BILD.matcher(lauf.ausgabe());
+            long pixel = 0;
+            while (bild.find()) {
+                pixel = Math.max(pixel, Math.multiplyExact(
+                        Long.parseLong(bild.group(1)), Long.parseLong(bild.group(2))));
+            }
+            assertThat(pixel).as("Pixelzahl der HEIC-Testdatei").isPositive();
+            return pixel;
+        } finally {
+            try (var dateien = Files.list(laufverzeichnis)) {
+                for (Path datei : dateien.toList()) {
+                    Files.deleteIfExists(datei);
+                }
+            }
+            Files.deleteIfExists(laufverzeichnis);
+            Files.deleteIfExists(HEIC_PIXEL_PROBE);
+        }
     }
 
     private OcrMyPdfAdapter adapterMitGrenzen(long maxPixel, int maxSeiten) {
