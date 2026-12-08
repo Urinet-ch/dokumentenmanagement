@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** REST- und Mandantentrennungs-Gegenproben für Jahresfreigaben mit synthetischen Identitäten. */
 public class SteuerJahresfreigabeSchritte {
@@ -140,18 +141,21 @@ public class SteuerJahresfreigabeSchritte {
 
     @After
     public void testfreigabeWiderrufen() {
-        if (treuhaenderGesperrt) {
-            treuhaenderAktivieren();
-        }
-        if (freigabeAngelegt && treuhaenderId != null) {
-            Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");
-            assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
-            freigabeAngelegt = false;
-        }
-        if (treuhaenderId != null) {
-            fremdeWiderrufszeileLoeschen(2024);
-        }
+        assertAll("Jahresfreigabe zurücksetzen",
+                () -> {
+                    if (treuhaenderGesperrt) treuhaenderAktivieren();
+                },
+                () -> {
+                    if (freigabeAngelegt && treuhaenderId != null) {
+                        Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                                .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");
+                        assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
+                        freigabeAngelegt = false;
+                    }
+                },
+                () -> {
+                    if (treuhaenderId != null) fremdeWiderrufszeileLoeschen(2024);
+                });
     }
 
     // Die Tabelle ist append-only; nur die Testzeile im fremden Mandanten wird mit abgeschaltetem Trigger entfernt.

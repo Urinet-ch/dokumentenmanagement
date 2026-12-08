@@ -83,8 +83,10 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.2, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.3 B3 Berechtigung [Review]
+- [x] 43.3 B3 Berechtigung [Review]
   - Inventar Zeile für Zeile gegen die Rechtematrix; jede Abweichung und jede Lücke aus 42.3 ist ein Befund.
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B3 im Bericht; Befunde SR-B3-01 bis SR-B3-10 (1 `hoch`, 2 `mittel`,
+    4 `tief`, 3 `Hinweis`), Aufgaben 46.120 bis 46.122; Zweitlesung folgt in 43.14.
   - _Anforderungen: 2.3, 3.3, 3.16_
   - _Abhängig von: 42.2, 42.3, 42.4_
 
@@ -289,3 +291,20 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
+
+- [ ] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
+  - Betroffen: Spec 01, Req 10.2, 10.8; Spec 09, Req 15.1. Prüfbereich B3, ASVS V16, V8.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
+
+- [ ] 46.121 SR-B3-02 Sichtregeln beim Download der Steuermappe (`mittel`) [Backend]
+  - Betroffen: Spec 11, Req 6.5, 8.3; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.3_
+
+- [ ] 46.122 SR-B3-03 Chat-Verlauf und Sichtänderungen (`mittel`) [Backend]
+  - Betroffen: Spec 02, Req 3, 5.2; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8, V14.
+  - Ändert voraussichtlich das Verhalten des Chat-Verlaufs nach Spec 02 → im PR unter «Offen für Fabian» (7.7);
+    alternativ Annahme als Restrisiko durch Fabian (7.6).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.3_

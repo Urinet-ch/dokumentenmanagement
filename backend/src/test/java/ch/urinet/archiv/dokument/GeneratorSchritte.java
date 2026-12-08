@@ -25,6 +25,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.apache.http.entity.mime.HttpMultipartMode;
 
 import java.io.IOException;
@@ -54,6 +55,7 @@ import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 4.7 (Req 11.1–11.11): {@code POST /api/v1/dokumente/generator} mit einem API-Token vom Scope
@@ -112,73 +114,96 @@ public class GeneratorSchritte {
     private Map<String, Integer> dublettenVersionen;
 
     @After
-    public void aufraeumen() throws Exception {
-        if (dublettenAlias != null && mandant != null) {
-            ausfuehren("delete from " + schema(mandant) + ".belegnummer_alias "
-                    + "where art = 'AUSGANGSRECHNUNG' and alias = ?", dublettenAlias);
-        }
-        if (bestaetigungsDokument != null && bestaetigungsStatus != null && mandant != null) {
-            ausfuehren("update " + schema(mandant) + ".dokument set status = ? where id = ?",
-                    bestaetigungsStatus, bestaetigungsDokument);
-        }
-        for (String pdf : clientPdfs) {
-            for (String id : dokumenteZurPdf(mandant, pdf)) {
-                dokumente.putIfAbsent("client " + id, new Ort(mandant, UUID.fromString(id)));
-            }
-        }
-        if (skript != null) {
-            try (Stream<Path> pfade = Files.walk(skript)) {
-                for (Path pfad : pfade.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(pfad);
-                }
-            }
-        }
-        Map<String, List<UUID>> jeMandant = new HashMap<>();
-        for (Ort ort : dokumente.values()) {
-            ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = ?", ort.id().toString());
-            Map<String, Object> z = zeile(ort, "status, eingang");
-            if (!z.isEmpty() && !"ARCHIVIERT".equals(z.get("status"))) {
-                int jahr = ((Timestamp) z.get("eingang")).toInstant().atZone(ZUERICH).getYear();
-                ablage.loeschenEingang(new MandantCode(ort.mandant()), jahr, ort.id());
-            }
-            jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id());
-        }
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            try (Connection verbindung = datenbank.get().getConnection()) {
-                verbindung.setAutoCommit(false);
-                try (var befehl = verbindung.createStatement()) {
-                    befehl.execute("set local session_replication_role = replica");
-                    try (PreparedStatement beziehungen = verbindung.prepareStatement(
-                            "delete from " + schema(e.getKey())
-                                    + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)");
-                         PreparedStatement dubletten = verbindung.prepareStatement(
-                                 "delete from " + schema(e.getKey())
-                                         + ".dublette where dokument_id = any (?) or kandidat_id = any (?)")) {
-                        var ids = verbindung.createArrayOf("uuid", e.getValue().toArray());
-                        for (PreparedStatement abfrage : List.of(beziehungen, dubletten)) {
-                            abfrage.setArray(1, ids);
-                            abfrage.setArray(2, ids);
-                            abfrage.executeUpdate();
+    public void aufraeumen() {
+        assertAll("Generator zurücksetzen",
+                () -> {
+                    if (dublettenAlias != null && mandant != null) {
+                        ausfuehren("delete from " + schema(mandant) + ".belegnummer_alias "
+                                + "where art = 'AUSGANGSRECHNUNG' and alias = ?", dublettenAlias);
+                    }
+                },
+                () -> {
+                    if (bestaetigungsDokument != null && bestaetigungsStatus != null && mandant != null) {
+                        ausfuehren("update " + schema(mandant) + ".dokument set status = ? where id = ?",
+                                bestaetigungsStatus, bestaetigungsDokument);
+                    }
+                },
+                () -> assertAll("Client-Dokumente ermitteln", clientPdfs.stream().<Executable>map(pdf -> () -> {
+                    for (String id : dokumenteZurPdf(mandant, pdf)) {
+                        dokumente.putIfAbsent("client " + id, new Ort(mandant, UUID.fromString(id)));
+                    }
+                })),
+                () -> {
+                    if (skript != null) {
+                        try (Stream<Path> pfade = Files.walk(skript)) {
+                            assertAll("Skriptdateien entfernen", pfade.sorted(Comparator.reverseOrder())
+                                    .<Executable>map(pfad -> () -> Files.delete(pfad)));
                         }
                     }
-                    verbindung.commit();
-                } catch (SQLException fehler) {
-                    verbindung.rollback();
-                    throw fehler;
+                },
+                this::dokumenteAufraeumen,
+                () -> {
+                    if (generatorLauf != null) {
+                        ausfuehren("update " + schema(mandant) + ".quelle set letzter_lauf = null where letzter_lauf = ?",
+                                generatorLauf);
+                    }
+                },
+                () -> {
+                    if (generatorLauf != null) {
+                        ausfuehren("delete from " + schema(mandant) + ".quelle_lauf where id = ?", generatorLauf);
+                    }
+                },
+                () -> assertAll("Kontakte entfernen", kontakte.stream().<Executable>map(kontakt -> () ->
+                        ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?", kontakt.id()))),
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))));
+    }
+
+    private void dokumenteAufraeumen() {
+        Map<String, List<UUID>> jeMandant = new HashMap<>();
+        dokumente.values().forEach(ort ->
+                jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id()));
+        assertAll("Dokumente entfernen",
+                () -> assertAll("Aufträge und Eingang entfernen", dokumente.values().stream().<Executable>map(ort ->
+                        () -> assertAll("Dokument vorbereiten",
+                                () -> ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = ?",
+                                        ort.id().toString()),
+                                () -> {
+                                    Map<String, Object> z = zeile(ort, "status, eingang");
+                                    if (!z.isEmpty() && !"ARCHIVIERT".equals(z.get("status"))) {
+                                        int jahr = ((Timestamp) z.get("eingang")).toInstant().atZone(ZUERICH).getYear();
+                                        ablage.loeschenEingang(new MandantCode(ort.mandant()), jahr, ort.id());
+                                    }
+                                }))),
+                () -> assertAll("Mandanten zurücksetzen", jeMandant.entrySet().stream().<Executable>map(e ->
+                        () -> assertAll("Dokumentdaten entfernen",
+                                () -> dokumentBeziehungenEntfernen(e),
+                                () -> Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue())))));
+    }
+
+    private void dokumentBeziehungenEntfernen(Map.Entry<String, List<UUID>> e) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement beziehungen = verbindung.prepareStatement(
+                        "delete from " + schema(e.getKey())
+                                + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)");
+                     PreparedStatement dubletten = verbindung.prepareStatement(
+                             "delete from " + schema(e.getKey())
+                                     + ".dublette where dokument_id = any (?) or kandidat_id = any (?)")) {
+                    var ids = verbindung.createArrayOf("uuid", e.getValue().toArray());
+                    for (PreparedStatement abfrage : List.of(beziehungen, dubletten)) {
+                        abfrage.setArray(1, ids);
+                        abfrage.setArray(2, ids);
+                        abfrage.executeUpdate();
+                    }
                 }
+                verbindung.commit();
+            } catch (SQLException fehler) {
+                verbindung.rollback();
+                throw fehler;
             }
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
-        if (generatorLauf != null) {
-            ausfuehren("update " + schema(mandant) + ".quelle set letzter_lauf = null where letzter_lauf = ?",
-                    generatorLauf);
-            ausfuehren("delete from " + schema(mandant) + ".quelle_lauf where id = ?", generatorLauf);
-        }
-        for (Ort kontakt : kontakte) {
-            ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?", kontakt.id());
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
         }
     }
 

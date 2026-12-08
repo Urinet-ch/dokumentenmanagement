@@ -85,6 +85,9 @@ public class ManifestAbgleich implements ManifestVergleich {
                 return new Unbrauchbar(fenster.datum(), "Eintrag doppelt");
             }
         }
-        return new Eintraege(fenster.datum(), eintraege);
+        Map<String, ManifestVergleich.ProtokollWurzel> protokolle = new HashMap<>();
+        inhalt.protokolle().forEach((tabelle, wurzel) ->
+                protokolle.put(tabelle, new ManifestVergleich.ProtokollWurzel(wurzel.anzahl(), wurzel.sha256())));
+        return new Eintraege(fenster.datum(), eintraege, protokolle);
     }
 }
