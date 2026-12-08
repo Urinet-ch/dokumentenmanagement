@@ -82,6 +82,16 @@ When('ich mich unter «Mein Konto» abmelde', async function () {
   await seiteKonto(this).getByRole('button', { name: 'Abmelden', exact: true }).click();
 });
 
+Then('fragt die App vor dem Abmelden nach den eigenen Aufnahmen', async function () {
+  const frage = this.seite.locator('[data-test=abmelde-frage]');
+  await frage.waitFor();
+  assert.match(await frage.innerText(), /eigene Erfassung.*noch nicht hochgeladen/);
+});
+
+When('ich meine Aufnahmen «Behalten und abmelden» wähle', async function () {
+  await this.seite.getByRole('button', { name: 'Behalten und abmelden', exact: true }).click();
+});
+
 Then(/^zeigt die Kopfzeile rechts nur «(.+)» und «(.+)»$/, async function (erstes, zweites) {
   assert.deepEqual(await rechtsInDerKopfzeile(this), [erstes, zweites]);
 });

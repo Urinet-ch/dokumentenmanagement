@@ -78,6 +78,21 @@ Funktionalität: Handy-Erfassung
     Wenn ich die Seite neu lade
     Dann zeigt der Zähler «Wartet auf Upload: 1»
 
+  @req-4.4
+  Szenario: Beim Abmelden entscheide ich bewusst über meine nicht hochgeladene Aufnahme
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Wenn ich mich unter «Mein Konto» abmelde
+    Dann fragt die App vor dem Abmelden nach den eigenen Aufnahmen
+    Wenn ich meine Aufnahmen «Behalten und abmelden» wähle
+    Dann hat Keycloak die Abmeldung erhalten
+    Und liegen 1 Erfassung im lokalen Speicher
+
   @req-4.4 @req-4.5 @req-4.7 @req-4.9
   Szenario: Offline erfasste Seiten lädt die App hoch, sobald die Verbindung besteht
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt

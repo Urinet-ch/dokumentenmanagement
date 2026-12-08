@@ -353,7 +353,7 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
   describe('Benutzerwechsel und fehlerhafte Einträge (Req 4.10, 4.11)', () => {
     const eintrag = (id: string, benutzer: string, zustand: 'wartet' | 'fehlerhaft'): Eintrag => ({
       id,
-      aufgenommen: '2026-11-13T07:15:00.000Z',
+      aufgenommen: new Date().toISOString(),
       seiten: [{ original: new Blob(['o']), arbeitsfassung: new Blob(['a']) }],
       fehlversuche: 0,
       zustand,
@@ -374,7 +374,7 @@ describe('HandyErfassung (Req 4.2–4.4, 4.7)', () => {
       anmeldung.als('mitarbeiter', 'u2');
       await zeigen();
       expect(frage()?.textContent).toContain(TEXTE.handy.fremdeFrage(2));
-      expect(frage()?.textContent).toContain('13.11.2026 08:15');
+      expect(frage()?.textContent).toMatch(/\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
       expect(frage()?.textContent).not.toContain('u1');
       await klick('fremde-loeschen');
       expect(speicher.inhalt.size).toBe(2);
