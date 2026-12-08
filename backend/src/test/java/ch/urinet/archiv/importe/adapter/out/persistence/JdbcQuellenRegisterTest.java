@@ -75,6 +75,7 @@ class JdbcQuellenRegisterTest {
             provisionierung.anlegen("urinet", null, null);
         }
         String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String nichtZuordenbar = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
         String konfiguration = gmailKonfiguration("mail.example.invalid", 12345, "test@example.invalid",
                 "2020-01-01");
         String geaenderteKonfiguration = gmailKonfiguration("postfach.example.invalid", 23456,
@@ -104,7 +105,7 @@ class JdbcQuellenRegisterTest {
                     register.anlegen(quelleId, code, "Synthetische Quelle", QuellenTyp.GMAIL_LABEL,
                             konfiguration, Optional.empty());
                     register.geheimnisSetzen(code, verschluesselung.verschluesseln(
-                            "altes-synthetisches-geheimnis".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "synthetisches-app-passwort".getBytes(java.nio.charset.StandardCharsets.UTF_8),
                             "quelle:m_urinet:" + code));
                     return verwaltung.laufStarten(code, "ECHT", Optional.empty());
                 });
@@ -112,23 +113,21 @@ class JdbcQuellenRegisterTest {
                     handler.ausfuehren(gmailAuftrag(laufVorhandenesGeheimnis.id()));
                     return null;
                 })).get(30, TimeUnit.SECONDS);
-                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().geheimnisGesetzt())
-                        .isFalse();
                 assertThat(in(thread, "urinet", () -> register.lauf(laufVorhandenesGeheimnis.id(), false))
-                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
-                assertThat(abrufe).hasValue(0);
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.FERTIG);
+                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().geheimnisGesetzt())
+                        .isTrue();
+                assertThat(abrufe).hasValue(1);
 
-                QuellLauf unveraenderterLauf = in(thread, "urinet", () -> {
-                    verwaltung.geheimnisSetzen(code, "synthetisches-app-passwort");
-                    return verwaltung.laufStarten(code, "ECHT", Optional.empty());
-                });
+                QuellLauf unveraenderterLauf = in(thread, "urinet",
+                        () -> verwaltung.laufStarten(code, "ECHT", Optional.empty()));
                 thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
                     handler.ausfuehren(gmailAuftrag(unveraenderterLauf.id()));
                     return null;
                 })).get(30, TimeUnit.SECONDS);
                 assertThat(in(thread, "urinet", () -> register.lauf(unveraenderterLauf.id(), false))
                         .orElseThrow().status()).isEqualTo(QuellLaufStatus.FERTIG);
-                assertThat(abrufe).hasValue(1);
+                assertThat(abrufe).hasValue(2);
 
                 in(thread, "urinet", () -> {
                     Quelle quelle = register.finde(code, false).orElseThrow();
@@ -145,19 +144,39 @@ class JdbcQuellenRegisterTest {
                 })).get(30, TimeUnit.SECONDS);
                 assertThat(in(thread, "urinet", () -> register.lauf(geaenderterLauf.id(), false))
                         .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
-                assertThat(abrufe).hasValue(1);
+                assertThat(abrufe).hasValue(2);
+
+                QuellLauf laufNichtZuordenbar = in(thread, "urinet", () -> {
+                    register.anlegen(UUID.randomUUID(), nichtZuordenbar, "Synthetische Quelle",
+                            QuellenTyp.GMAIL_LABEL, konfiguration, Optional.empty());
+                    register.geheimnisSetzen(nichtZuordenbar, verschluesselung.verschluesseln(
+                            "nicht-zuordenbares-synthetisches-geheimnis"
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "quelle:m_vhf_gsk:" + nichtZuordenbar));
+                    return verwaltung.laufStarten(nichtZuordenbar, "ECHT", Optional.empty());
+                });
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(laufNichtZuordenbar.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(laufNichtZuordenbar.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+                assertThat(in(thread, "urinet", () -> register.geheimnisLaden(nichtZuordenbar))).isEmpty();
+                assertThat(abrufe).hasValue(2);
             } finally {
                 try (Connection verbindung = datenbank.getConnection()) {
-                    for (String sql : List.of(
-                            "delete from m_urinet.gmail_label_fortschritt where quelle_id "
-                                    + "in (select id from m_urinet.quelle where code = ?)",
-                            "update m_urinet.quelle set letzter_lauf = null where code = ?",
-                            "delete from m_urinet.quelle_lauf where quelle_id "
-                                    + "in (select id from m_urinet.quelle where code = ?)",
-                            "delete from m_urinet.quelle where code = ?")) {
-                        try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
-                            befehl.setString(1, code);
-                            befehl.executeUpdate();
+                    for (String quelle : List.of(code, nichtZuordenbar)) {
+                        for (String sql : List.of(
+                                "delete from m_urinet.gmail_label_fortschritt where quelle_id "
+                                        + "in (select id from m_urinet.quelle where code = ?)",
+                                "update m_urinet.quelle set letzter_lauf = null where code = ?",
+                                "delete from m_urinet.quelle_lauf where quelle_id "
+                                        + "in (select id from m_urinet.quelle where code = ?)",
+                                "delete from m_urinet.quelle where code = ?")) {
+                            try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                                befehl.setString(1, quelle);
+                                befehl.executeUpdate();
+                            }
                         }
                     }
                 }

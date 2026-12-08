@@ -549,7 +549,12 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 - Der AES-GCM-Bezug des App-Passworts bindet zusätzlich Quelle, Host, Port und Benutzer. Eine Änderung dieser
   Serverangaben löscht das gespeicherte Passwort atomar mit der Konfigurationsänderung; bei einem unpassenden Bezug
   wird es verworfen und der Lauf fail closed beendet. Damit sind vor dieser Änderung gespeicherte Passwörter nicht
-  mehr verwendbar und müssen vor dem nächsten Gmail-Import neu eingegeben werden. Eine Datenbankmigration ist nicht nötig.
+  mehr verwendbar. Entscheid Fabian 08.12.2026: Bestehende Passwörter werden beim ersten Zugriff aus ihrem bisherigen
+  Bezug für Mandant und Quelle entschlüsselt und an die dann gespeicherten Serverangaben gebunden; danach gelten
+  unverändert die neuen Bindungsregeln. Kann das Archiv den Altbestand nicht eindeutig entschlüsseln, löscht es ihn,
+  beendet den Lauf fail closed und protokolliert den Vorgang ohne Zugangsdaten oder Serverangaben. Der Eintrag
+  «gespeicherter Zugang gebunden» bestätigt die erfolgreiche Übernahme; «gespeicherter Zugang nicht zuordenbar und
+  verworfen» weist auf die notwendige Neueingabe hin. Eine Datenbankmigration ist nicht nötig.
 - `GmailQuelllaufStarten` reiht `QUELLLAUF_GMAIL` ein. `GmailImportHandler` liest das Label über
   `ImapPostfach.abrufenNurLesend`; der Ordner ist `READ_ONLY`, Abrufe verwenden `BODY.PEEK`, das Schliessen expungiert
   nicht, und es gibt keinen Aufruf zum Anlegen, Abonnieren, Verschieben oder Markieren.
@@ -594,7 +599,8 @@ Korrespondenz ohne Anhang ist optional.
 - Nachweise: `quellen.feature` (`@req-7.1` bis `@req-7.8`), `ImapPostfachTest` (GreenMail: Flags, Grenzen,
   falsches Passwort), `MailErfassenGmailTest` (Anhänge, Hinweis, Korrespondenz und Deduplizierung),
   `GmailImportHandlerTest` (sicherer Anmeldefehler und abgebrochener Trockenlauf), `JdbcQuellenRegisterTest`
-  (Mandantentrennung und Herkunftsspalte).
+  (Mandantentrennung, Herkunftsspalte sowie Übernahme, Bindung und fail-closed-Verhalten
+  gespeicherter Zugänge).
 
 ### 7. Mac-Eingang (`tools/drive_import`, Betriebsart `eingang`)
 - Das Drive-Import-Werkzeug hat Token-Datei (`TokenDatei`), Client mit Wiederholung bei 429/503 und Ordner-Hinweis schon; der Mac-Eingang wird ein Unterbefehl desselben Jars statt eines neuen Werkzeugs: `eingang einrichten` (Ordner anlegen, launchd-Plist schreiben), `eingang starten` (von launchd aufgerufen), `eingang status`.

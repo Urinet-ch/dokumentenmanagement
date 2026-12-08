@@ -21,10 +21,12 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import org.jboss.logging.Logger;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +41,8 @@ import java.util.regex.Pattern;
  */
 @ApplicationScoped
 public class QuellenVerwaltung {
+
+    private static final Logger LOG = Logger.getLogger(QuellenVerwaltung.class);
 
     /** Interne Worker-Ansicht; das Passwort wird nie an REST oder Logs ausgegeben. */
     public record GmailVerbindung(String code, GmailLabelKonfiguration konfiguration, String appPasswort,
@@ -205,6 +209,8 @@ public class QuellenVerwaltung {
         try {
             konfiguration = gmailKonfigurationLeser.lesen(quelle.konfiguration());
         } catch (IllegalArgumentException e) {
+            register.geheimnisLoeschen(quelle.code());
+            LOG.warnf("Gmail-Import: Zugang ohne gültige Serverangaben verworfen, quelle=%s", quelle.id());
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         byte[] chiffrat = register.geheimnisLaden(quelle.code())
@@ -212,16 +218,45 @@ public class QuellenVerwaltung {
         if (!verschluesselung.verfuegbar()) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+        String gmailBezug = gmailBezug(quelle, konfiguration);
+        String passwort = gmailGeheimnisLesen(quelle, chiffrat, gmailBezug);
+        return new GmailVerbindung(quelle.code(), konfiguration, passwort, lauf.art());
+    }
+
+    private String gmailGeheimnisLesen(Quelle quelle, byte[] chiffrat, String gmailBezug) {
+        byte[] klartext;
+        boolean altbestand = false;
         try {
-            String passwort = new String(verschluesselung.entschluesseln(chiffrat,
-                    gmailBezug(quelle, konfiguration)),
-                    StandardCharsets.UTF_8);
-            return new GmailVerbindung(quelle.code(), konfiguration, passwort, lauf.art());
+            klartext = verschluesselung.entschluesseln(chiffrat, gmailBezug);
         } catch (IllegalArgumentException e) {
-            register.geheimnisLoeschen(quelle.code());
-            throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            try {
+                klartext = verschluesselung.entschluesseln(chiffrat, bezug(quelle.code()));
+                altbestand = true;
+            } catch (IllegalArgumentException nichtZuordenbar) {
+                register.geheimnisLoeschen(quelle.code());
+                LOG.warnf("Gmail-Import: gespeicherter Zugang nicht zuordenbar und verworfen, quelle=%s",
+                        quelle.id());
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            } catch (IllegalStateException nichtVerfuegbar) {
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            }
         } catch (IllegalStateException e) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
+        try {
+            if (altbestand) {
+                byte[] neuChiffrat;
+                try {
+                    neuChiffrat = verschluesselung.verschluesseln(klartext, gmailBezug);
+                } catch (IllegalStateException e) {
+                    throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+                }
+                register.geheimnisSetzen(quelle.code(), neuChiffrat);
+                LOG.infof("Gmail-Import: gespeicherter Zugang gebunden, quelle=%s", quelle.id());
+            }
+            return new String(klartext, StandardCharsets.UTF_8);
+        } finally {
+            Arrays.fill(klartext, (byte) 0);
         }
     }
 
