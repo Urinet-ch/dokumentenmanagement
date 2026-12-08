@@ -300,7 +300,7 @@ public class ChatAuswertungSchritte {
     @Wenn("«{word}» exportiert die Chat-Auswertung für die letzten 30 Tage")
     public void auswertungExportieren(String benutzer) throws IOException {
         LocalDate bis = LocalDate.now(ZoneId.of("Europe/Zurich"));
-        String token = Testanmeldung.anmelden(benutzer, true).path("access_token");
+        String token = Testanmeldung.token(benutzer);
         urspruenglichesStepUp = ClientProxy.unwrap(stepUp);
         QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
             @Override

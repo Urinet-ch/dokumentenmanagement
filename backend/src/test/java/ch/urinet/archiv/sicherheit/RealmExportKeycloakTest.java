@@ -353,8 +353,7 @@ class RealmExportKeycloakTest {
         assertThat(cookieAllein.statusCode()).isEqualTo(401);
         assertThat(cookieAllein.jsonPath().getString("fehlercode")).isEqualTo("STEP_UP_NOETIG");
 
-        // Keycloak lässt denselben TOTP-Code nicht zweimal zu.
-        Thread.sleep((31 - (System.currentTimeMillis() / 1000) % 30) * 1000);
+        // Nach 61 Sekunden ist auch das 30-Sekunden-TOTP-Fenster der ersten Anmeldung abgelaufen.
         PwaBrowser.Anmeldung erneut = browser.anmelden(true, true);
         assertThat(erneut.claims().path("auth_time").isIntegralNumber()).isTrue();
         assertThat(erneut.claims().path("auth_time").asLong()).isGreaterThan(ersteZeit);
