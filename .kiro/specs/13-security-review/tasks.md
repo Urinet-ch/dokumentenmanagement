@@ -285,7 +285,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.6_
 
-- [ ] 46.101 SR-B6-02 Bindung des gespeicherten App-Passworts an die Serverangaben der Gmail-Quelle (`hoch`) [Backend]
+- [ ] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
