@@ -1,6 +1,7 @@
 import { After, AfterAll, Before, Then, When, setDefaultTimeout } from '@cucumber/cucumber';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import axe from 'axe-core';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
@@ -55,4 +56,29 @@ Then(/^liefert der Deep Link «(.+)» die Startseite$/, async function (pfad) {
   assert.equal(antwort.status(), 200);
   assert.match(antwort.headers()['content-type'] ?? '', /text\/html/);
   assert.match(await antwort.text(), /<app-root/);
+});
+
+Then('hat die aktuelle Seite keine kritischen oder schweren axe-Befunde', async function () {
+  if (!(await this.seite.evaluate(() => typeof window.axe !== 'undefined'))) {
+    await this.seite.evaluate(axe.source);
+  }
+  const befunde = await this.seite.evaluate(async () =>
+    window.axe.run(document, {
+      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
+    }),
+  );
+  const schwere = befunde.violations
+    .filter(({ impact }) => impact === 'critical' || impact === 'serious')
+    .map(({ id, impact }) => ({ id, impact }));
+  const rest = befunde.violations
+    .filter(({ impact }) => impact !== 'critical' && impact !== 'serious')
+    .map(({ id, impact }) => ({ id, impact }));
+  if (rest.length) {
+    console.info(`[KA11Y] ${new URL(this.seite.url()).pathname}: ${JSON.stringify(rest)}`);
+  }
+  assert.deepEqual(
+    schwere,
+    [],
+    `Schwere axe-Befunde auf ${new URL(this.seite.url()).pathname}: ${JSON.stringify(schwere)}`,
+  );
 });
