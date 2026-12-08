@@ -20,7 +20,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -44,6 +46,9 @@ final class MailTeile {
     private static final Pattern SKRIPT = Pattern.compile("(?is)<(script|style|head)\\b.*?</\\1\\s*>");
     private static final Pattern UMBRUCH = Pattern.compile("(?i)<br\\s*/?>|</(p|div|tr|li|h[1-6])\\s*>");
     private static final Pattern TAG = Pattern.compile("(?s)<[^>]*>");
+    private static final Pattern ERGEBNIS_PASS = Pattern.compile("(?i)^\\s*(?:dmarc|dkim)\\s*=\\s*pass\\b");
+    private static final Pattern D_DOMAIN = Pattern.compile("(?i)(?:^|\\s)header\\.d=([^\\s;]+)");
+    private static final Pattern FROM_DOMAIN = Pattern.compile("(?i)(?:^|\\s)header\\.from=([^\\s;]+)");
 
     private final Path verzeichnis;
     private final long eingebettetAb;
@@ -90,6 +95,63 @@ final class MailTeile {
             LOG.debugf("Absender nicht lesbar (%s)", e.getClass().getName());
         }
         return Optional.empty();
+    }
+
+    /** Bestätigung des eigenen Empfangsservers; fremde und ältere Ergebnisse gelten nicht. */
+    static boolean absenderBestaetigt(MimeMessage nachricht, String authservId) {
+        if (authservId == null || authservId.isBlank()) {
+            return false;
+        }
+        Optional<String> absender = absender(nachricht);
+        if (absender.isEmpty()) {
+            return false;
+        }
+        String domain = domain(absender.get());
+        if (domain.isEmpty()) {
+            return false;
+        }
+        try {
+            String[] ergebnisse = nachricht.getHeader("Authentication-Results");
+            if (ergebnisse == null || ergebnisse.length == 0) {
+                return false;
+            }
+            String[] teile = ergebnisse[0].split(";", -1);
+            if (teile.length < 2 || !teile[0].strip().equalsIgnoreCase(authservId.strip())) {
+                return false;
+            }
+            for (int i = 1; i < teile.length; i++) {
+                String ergebnis = teile[i].strip();
+                if (!ERGEBNIS_PASS.matcher(ergebnis).find()) {
+                    continue;
+                }
+                Matcher from = FROM_DOMAIN.matcher(ergebnis);
+                if (ergebnis.regionMatches(true, 0, "dmarc=", 0, 6)
+                        && from.find() && domainGleich(from.group(1), domain)) {
+                    return true;
+                }
+                Matcher dkim = D_DOMAIN.matcher(ergebnis);
+                if (ergebnis.regionMatches(true, 0, "dkim=", 0, 5)
+                        && dkim.find() && domainGleich(dkim.group(1), domain)) {
+                    return true;
+                }
+            }
+        } catch (MessagingException e) {
+            LOG.debugf("Absenderbestätigung nicht lesbar (%s)", e.getClass().getName());
+        }
+        return false;
+    }
+
+    private static String domain(String adresse) {
+        int trenner = adresse.lastIndexOf('@');
+        return trenner < 0 ? "" : adresse.substring(trenner + 1).strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean domainGleich(String wert, String domain) {
+        String normalisiert = wert.strip();
+        if (normalisiert.length() >= 2 && normalisiert.startsWith("\"") && normalisiert.endsWith("\"")) {
+            normalisiert = normalisiert.substring(1, normalisiert.length() - 1);
+        }
+        return normalisiert.equalsIgnoreCase(domain);
     }
 
     static String betreff(MimeMessage nachricht) {

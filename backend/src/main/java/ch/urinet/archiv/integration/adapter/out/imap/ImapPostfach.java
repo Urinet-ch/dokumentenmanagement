@@ -97,6 +97,7 @@ public class ImapPostfach implements PostfachPort {
     private final long maxGroesse;
     private final Duration zurueckstellen;
     private final long eingebettetAb;
+    private final String authservId;
     private final Clock uhr;
     /** Gescheiterte Nachrichten (Postfach, UIDVALIDITY, UID) → frühester nächster Versuch. */
     private final Map<String, Instant> zurueckgestellt = new ConcurrentHashMap<>();
@@ -109,13 +110,21 @@ public class ImapPostfach implements PostfachPort {
                         @ConfigProperty(name = "archiv.mail.arbeitsverzeichnis") Path arbeitsverzeichnis,
                         @ConfigProperty(name = "archiv.mail.max-groesse") MemorySize maxGroesse,
                         @ConfigProperty(name = "archiv.mail.zurueckstellen") Duration zurueckstellen,
-                        @ConfigProperty(name = "archiv.mail.eingebettet-ab") MemorySize eingebettetAb) {
+                        @ConfigProperty(name = "archiv.mail.eingebettet-ab") MemorySize eingebettetAb,
+                        @ConfigProperty(name = "archiv.mail.authserv-id") Optional<String> authservId) {
         this(zeitgrenze, archiviert, quarantaene, caDatei, arbeitsverzeichnis, maxGroesse.asLongValue(), zurueckstellen,
-                eingebettetAb.asLongValue(), Clock.systemUTC());
+                eingebettetAb.asLongValue(), authservId.orElse(""), Clock.systemUTC());
     }
 
     ImapPostfach(Duration zeitgrenze, String archiviert, String quarantaene, Optional<Path> caDatei,
                  Path arbeitsverzeichnis, long maxGroesse, Duration zurueckstellen, long eingebettetAb, Clock uhr) {
+        this(zeitgrenze, archiviert, quarantaene, caDatei, arbeitsverzeichnis, maxGroesse, zurueckstellen,
+                eingebettetAb, "", uhr);
+    }
+
+    ImapPostfach(Duration zeitgrenze, String archiviert, String quarantaene, Optional<Path> caDatei,
+                 Path arbeitsverzeichnis, long maxGroesse, Duration zurueckstellen, long eingebettetAb,
+                 String authservId, Clock uhr) {
         this.zeitgrenze = zeitgrenze;
         this.archiviert = archiviert;
         this.quarantaene = quarantaene;
@@ -124,6 +133,7 @@ public class ImapPostfach implements PostfachPort {
         this.maxGroesse = maxGroesse;
         this.zurueckstellen = zurueckstellen;
         this.eingebettetAb = eingebettetAb;
+        this.authservId = authservId;
         this.uhr = uhr;
     }
 
@@ -366,7 +376,7 @@ public class ImapPostfach implements PostfachPort {
                         .or(() -> Optional.ofNullable(empfangen(nachricht)));
                 return verarbeiter.verarbeiten(new Nachricht(messageId(kopie, eml), MailTeile.absender(kopie),
                         Optional.ofNullable(MailTeile.betreff(kopie)), datum.map(Date::toInstant), eml,
-                        teile.anhaenge(), teile.text()));
+                        teile.anhaenge(), teile.text(), MailTeile.absenderBestaetigt(kopie, authservId)));
             }
         } finally {
             loeschen(verzeichnis);

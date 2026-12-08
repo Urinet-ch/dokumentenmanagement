@@ -60,6 +60,32 @@ class MailTeileTest {
     }
 
     @Test
+    void absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+        MimeMessage bestaetigt = neuGelesen(nachricht);
+
+        assertThat(MailTeile.absenderBestaetigt(bestaetigt, "mail-auth")).isTrue();
+        assertThat(MailTeile.absenderBestaetigt(bestaetigt, "")).isFalse();
+
+        bestaetigt.setHeader("Authentication-Results", "anderer-auth; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(bestaetigt, "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungAkzeptiertAusrichteteSignaturUndVerlangtEinenTreffer() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dkim=pass header.d=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isTrue();
+
+        nachricht.setHeader("Authentication-Results", "mail-auth; dkim=pass header.d=another.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.removeHeader("Authentication-Results");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
     void eingebettetesLogoInMultipartRelatedIstKeinAnhangAuchMitDateinamenUndInline() throws Exception {
         MimeMultipart alternativ = new MimeMultipart("alternative");
         alternativ.addBodyPart(text("Bitte offerieren Sie", "plain"));
@@ -161,6 +187,13 @@ class MailTeileTest {
         nachricht.setSubject("Test");
         nachricht.setContent(inhalt);
         nachricht.saveChanges();
+        return nachricht;
+    }
+
+    private static MimeMessage nachrichtFuerAbsenderpruefung() throws Exception {
+        MimeMessage nachricht = new MimeMessage(SITZUNG);
+        nachricht.setFrom("sender@example.invalid");
+        nachricht.setText("synthetisch");
         return nachricht;
     }
 

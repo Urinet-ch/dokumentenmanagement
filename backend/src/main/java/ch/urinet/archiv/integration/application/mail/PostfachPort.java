@@ -59,12 +59,18 @@ public interface PostfachPort {
      *
      * @param messageId Message-ID; fehlt sie im Kopf, {@code sha256:<Prüfsumme der Nachricht>}
      * @param absender  Adresse aus {@code From}, nur wenn es genau eine gibt
+     * @param absenderBestaetigt Bestätigung durch den konfigurierten Empfangsserver
      * @param eml       die Nachricht unverändert (RFC 5322)
      * @param anhaenge  alle Teile, die kein Text der Nachricht sind, decodiert, auch aus angehängten Nachrichten
      * @param text      Text der Nachricht ({@code text/plain}, sonst {@code text/html} ohne Markup), leer ohne Text
      */
     record Nachricht(String messageId, Optional<String> absender, Optional<String> betreff, Optional<Instant> datum,
-                     Path eml, List<Anhang> anhaenge, String text) {
+                     Path eml, List<Anhang> anhaenge, String text, boolean absenderBestaetigt) {
+        public Nachricht(String messageId, Optional<String> absender, Optional<String> betreff, Optional<Instant> datum,
+                         Path eml, List<Anhang> anhaenge, String text) {
+            this(messageId, absender, betreff, datum, eml, anhaenge, text, false);
+        }
+
         public Nachricht {
             Objects.requireNonNull(messageId, "messageId");
             Objects.requireNonNull(absender, "absender");

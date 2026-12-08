@@ -239,6 +239,13 @@ public class MailSchritte {
                 neueId());
     }
 
+    @Angenommen("im Postfach liegt eine Mail von «{}» ohne bestätigte Absenderprüfung")
+    public void mailOhneBestaetigung(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(), false);
+    }
+
     @Angenommen("im Postfach liegt eine Mail von «{}» vom «{}» mit dem Betreff «{}» und diesen Anhängen:")
     public void mailMitAnhaengen(String von, String datum, String betreff, DataTable tabelle) throws Exception {
         List<Teil> teile = new ArrayList<>();
@@ -306,6 +313,7 @@ public class MailSchritte {
         // unverändert zustellen (ohne saveChanges), damit Kopf und Aufbau wie von Gmail bleiben
         MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()),
                 new ByteArrayInputStream(roh.getBytes(StandardCharsets.UTF_8)));
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
         postfaecher.get("urinet").zustellen(nachricht);
         nachrichten.add(messageId);
         letzteNachricht = nachricht;
@@ -709,7 +717,16 @@ public class MailSchritte {
     }
 
     private void zustellen(MimeMessage nachricht, String messageId) throws Exception {
+        zustellen(nachricht, messageId, true);
+    }
+
+    private void zustellen(MimeMessage nachricht, String messageId, boolean bestaetigt) throws Exception {
         nachricht.saveChanges();
+        if (bestaetigt) {
+            nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+        } else {
+            nachricht.removeHeader("Authentication-Results");
+        }
         nachricht.setHeader("Message-ID", messageId);
         postfaecher.get("urinet").zustellen(nachricht);
         nachrichten.add(messageId);

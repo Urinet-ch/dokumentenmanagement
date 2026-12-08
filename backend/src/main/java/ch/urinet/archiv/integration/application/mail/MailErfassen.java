@@ -79,7 +79,7 @@ public class MailErfassen {
         Optional<String> absender = MailKopf.wert(nachricht.absender(), MailKopf.MAX_ABSENDER);
         Optional<String> betreff = MailKopf.wert(nachricht.betreff(), MailKopf.MAX_BETREFF);
         String kurz = kurzform(id);
-        boolean zugelassen = zulassung.zugelassen(nachricht.absender());
+        boolean zugelassen = nachricht.absenderBestaetigt() && zulassung.zugelassen(nachricht.absender());
         Optional<MailStatus> vorhanden = register.status(mandant, id);
         if (vorhanden.isPresent()) {
             // eine Mail aus der Quarantäne, deren Absender inzwischen zugelassen ist, prüft das Archiv neu; erfasst wurde

@@ -64,6 +64,14 @@ Funktionalität: E-Mail-Eingang
     Dann hat das Archiv im Mandanten «urinet» zur Mail genau ein Dokument angelegt
     Und das Dokument der Mail ist das Foto «IMG_0042.jpg» als «image/jpeg», nicht Korrespondenz
 
+  @req-1.2 @req-1.4
+  Szenario: Ein bestätigter und zugelassener Absender wird erfasst
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit dem Betreff «Synthetische Nachricht» und einem PDF «synthetisch.pdf»
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann hat das Archiv im Mandanten «urinet» zur Mail genau ein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesem Dokument
+
   @req-1.3 @req-1.6
   Szenario: Eine Mail ohne unterstützten Anhang wird Korrespondenz mit .eml und PDF/A aus dem Text im Eingangskorb
     Angenommen die Verarbeitung ist bereit
@@ -97,6 +105,17 @@ Funktionalität: E-Mail-Eingang
     Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
     Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
     Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und im Mandanten «vhf-gsk» ist zur Mail nichts entstanden
+
+  @req-1.4
+  Szenario: Eine Mail ohne bestätigte Absenderprüfung kommt in die Quarantäne
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» ohne bestätigte Absenderprüfung
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+    Und im Mandanten «vhf-gsk» ist zur Mail nichts entstanden
 
   @req-1.4 @req-1.5
   Szenario: Kopfwerte mit Steuerzeichen oder überlanger Message-ID kommen bereinigt in die Quarantäne
