@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
@@ -45,6 +46,7 @@ public class GoogleAnmeldungSchritte {
 
     private int tokenAnfragenVorher;
     private String benutzerId;
+    private String benutzername;
     private String email;
     private String sub;
     private Browser browser;
@@ -96,6 +98,38 @@ public class GoogleAnmeldungSchritte {
     public void unbekanntAbgewiesen() {
         abgewiesenDurchFlow();
         assertThat(benutzerNachEmail(email)).isEmpty();
+    }
+
+    @After("@google-oidc")
+    public void testidentitaetenEntfernen() {
+        try {
+            if (benutzername != null) {
+                String token = adminToken();
+                List<String> ids = given().auth().oauth2(token)
+                        .queryParam("username", benutzername).queryParam("exact", true)
+                        .get(adminPfad("/users"))
+                        .then().statusCode(200).extract().jsonPath().getList("id");
+                for (String id : ids) {
+                    Response geloescht = given().auth().oauth2(token)
+                            .delete(adminPfad("/users/{id}"), id);
+                    assertThat(geloescht.statusCode()).as("Testbenutzer entfernen")
+                            .isIn(204, 404);
+                }
+            }
+        } finally {
+            if (ExportKeycloak.oidcTestIdp != null) {
+                ExportKeycloak.oidcTestIdp.zuruecksetzen();
+            }
+            benutzername = null;
+            benutzerId = null;
+            email = null;
+            sub = null;
+            browser = null;
+            rueckruf = null;
+            seite = null;
+            sitzungsToken = null;
+            sitzungsTokenPayload = null;
+        }
     }
 
     @Dann("wird das Konto trotz gleicher E-Mail nicht automatisch verknüpft")
@@ -162,7 +196,7 @@ public class GoogleAnmeldungSchritte {
     }
 
     private void benutzerAnlegen(boolean mitTotp) {
-        String benutzername = "google-test-" + UUID.randomUUID();
+        benutzername = "google-test-" + UUID.randomUUID();
         List<Map<String, Object>> credentials = mitTotp
                 ? List.of(Map.of("type", "password", "value", Testanmeldung.PASSWORT, "temporary", false),
                         Map.of("type", "otp", "userLabel", "Synthetischer Test",

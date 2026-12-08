@@ -518,6 +518,8 @@ public class ChatSchritte {
         UUID id = gespraechAusDb();
         assertThat(ereignis("fertig").daten().has("nachrichtId")).isFalse();
         assertThat(zahl("select count(*) from m_urinet.chat_nachricht where gespraech_id = ?", id)).isZero();
+        assertThat(zahl("select count(*) from m_urinet.chat_gespraech "
+                + "where id = ? and not verlauf_vollstaendig", id)).isEqualTo(1);
         assertThat(texte("select titel from m_urinet.chat_gespraech where id = ?", id))
                 .containsExactly("Neues Gespräch");
     }
@@ -662,6 +664,7 @@ public class ChatSchritte {
         assertThat(dokumenteDa).singleElement().satisfies(q -> {
             assertThat(q.path("id").asText()).isEqualTo(dokument(dok).toString());
             assertThat(q.path("titel").asText()).isEqualTo("Titel " + dok);
+            assertThat(q.path("link").asText()).isEqualTo("/dokument/" + dokument(dok));
         });
         assertThat(staende).singleElement().satisfies(q -> {
             assertThat(q.path("werkzeug").asText()).isEqualTo(werkzeug);
