@@ -1,9 +1,10 @@
 # Inventar der REST-Endpunkte
 
 Aus Produktions-JAX-RS-Ressourcen generiert. Der Wächter prüft statische Rechte-Markierungen, nicht die
-Laufzeitdurchsetzung. «Test» nennt nur einen Laufzeitnachweis für die konkrete Operation; `Lücke`
+Laufzeitdurchsetzung. «Test» nennt zugeordnete Laufzeitnachweise für die konkrete Operation; `Lücke`
 bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
-geprüft.
+geprüft. «geprüft in» bezeichnet zugeordnete Laufzeittests, nicht zwingend einen Nachweis der
+Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -36,7 +37,7 @@ Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` 
 | `/api/v1/branding` | `GET` | `BrandingResource` | @Oeffentlich | Kein Mandantenbezug (öffentlich) | `keine Dokumentinhalte` | `Lücke` |
 | `/api/v1/chat` | `POST` | `ChatResource` | @AlleArchivRollen; Rollen: geschaeftsstelle, inhaber, mitarbeiter, treuhaender | Mandant aus verifiziertem Token-Claim | `Lücke: kein Laufzeittest` | `Lücke` |
 | `/api/v1/chat/auswertung` | `GET` | `ChatAuswertungResource` | A24 (@ErfordertAktion); Rollen: inhaber | Mandant aus verifiziertem Token-Claim | `geprüft in chat/chat-auswertung.feature` | `chat/chat-auswertung.feature (@req-15.5)` |
-| `/api/v1/chat/auswertung/export` | `POST` | `ChatAuswertungResource` | A24 (@ErfordertAktion); Rollen: inhaber | Mandant aus verifiziertem Token-Claim | `geprüft in chat/chat-auswertung.feature` | `chat/chat-auswertung.feature (@req-15.5, @req-15.6)` |
+| `/api/v1/chat/auswertung/export` | `POST` | `ChatAuswertungResource` | A24 (@ErfordertAktion); Rollen: inhaber | Mandant aus verifiziertem Token-Claim | `geprüft in chat/chat-auswertung.feature, chat/chat-steuer-bewertung.feature` | `chat/chat-auswertung.feature (@req-15.5, @req-15.6); chat/chat-steuer-bewertung.feature (@req-15.6)` |
 | `/api/v1/chat/gespraeche` | `GET` | `ChatResource` | @AlleArchivRollen; Rollen: geschaeftsstelle, inhaber, mitarbeiter, treuhaender | Mandant aus verifiziertem Token-Claim | `Lücke: kein Laufzeittest` | `Lücke` |
 | `/api/v1/chat/gespraeche` | `POST` | `ChatResource` | @AlleArchivRollen; Rollen: geschaeftsstelle, inhaber, mitarbeiter, treuhaender | Mandant aus verifiziertem Token-Claim | `Lücke: kein Laufzeittest` | `Lücke` |
 | `/api/v1/chat/gespraeche/{id}` | `GET` | `ChatResource` | @AlleArchivRollen; Rollen: geschaeftsstelle, inhaber, mitarbeiter, treuhaender | Mandant aus verifiziertem Token-Claim | `Lücke: kein Laufzeittest` | `Lücke` |

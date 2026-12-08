@@ -36,20 +36,21 @@ class NurSpecTest {
             "AenderungFeedResource", "ChatAuswertungResource", "ChatResource", "DokumentGeneratorResource",
             "DokumentResource", "DokumentUploadResource", "DokumentVorschauResource", "DublettenResource",
             "EingangskorbResource", "ExportResource", "LueckenberichtResource", "OeffentlicherChatResource",
-            "OeffentlicherWissenschatResource", "PruefsummenResource", "QuellenResource",
-            "KonfigurationsdateiResource", "RegelResource",
+            "OeffentlicherWissenschatResource", "PruefsummenResource",
             "StapelResource", "SteuerExportResource", "SteuerJahresfreigabeResource", "SteuerMappeResource",
             "SteuerMarkierungResource",
             "SteuerMappeStatusResource", "SteuerNachlaufResource", "SteuerUebersichtResource", "SucheResource",
-            "VollstaendigkeitResource", "WebseitenErfassungResource", "WebseitenLesenResource", "WissenEntwurfResource",
+            "VollstaendigkeitResource", "WebseitenLesenResource", "WissenEntwurfResource",
             "WissenExportResource", "WissenImportResource", "WissenIngestResource", "WissenLintResource",
-            "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BenutzerResource",
-            "BelegnummerAliasResource", "DokumentartResource", "KlassifikationResource");
+            "WissensquelleResource", "WissensquellenResource", "WissensseiteResource", "BelegnummerAliasResource");
     private static final Set<String> RESSOURCEN_OHNE_DOKUMENTDATEN = Set.of(
             "ApiTokenResource", "ArtKlassifikationResource", "BrandingResource", "FunktionenResource", "ImportResource",
-            "KonfigurationVersionResource", "KontaktResource", "MandantEinstellungenResource",
-            "ProtokollResource", "RollenResource",
+            "KonfigurationVersionResource", "MandantEinstellungenResource", "RollenResource",
             "StartseiteResource", "TrennblattResource", "WissenEinstellungenResource");
+    private static final Set<String> RESSOURCEN_GEMISCHT = Set.of(
+            "BenutzerResource", "DokumentartResource", "KlassifikationResource", "KontaktResource",
+            "KonfigurationsdateiResource", "ProtokollResource", "QuellenResource", "RegelResource",
+            "WebseitenErfassungResource");
 
     private record Endpunkt(String methode, String pfad) {
     }
@@ -60,7 +61,8 @@ class NurSpecTest {
             Map.entry(new Endpunkt("GET", "/api/v1/chat/auswertung"),
                     "`chat/chat-auswertung.feature (@req-15.5)`"),
             Map.entry(new Endpunkt("POST", "/api/v1/chat/auswertung/export"),
-                    "`chat/chat-auswertung.feature (@req-15.5, @req-15.6)`"),
+                    "`chat/chat-auswertung.feature (@req-15.5, @req-15.6); "
+                            + "chat/chat-steuer-bewertung.feature (@req-15.6)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente"),
                     "`DokumentJahresfreigabeEndpunktSchritte (@req-2.32)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/dokumente/{id}"),
@@ -342,11 +344,19 @@ class NurSpecTest {
         assertThat(endpunkte.stream().map(e -> e.methode() + " " + e.pfad()).distinct())
                 .as("doppelte REST-Endpunkte").hasSameSizeAs(endpunkte);
         assertThat(RESSOURCEN_MIT_DOKUMENTDATEN).doesNotContainAnyElementsOf(RESSOURCEN_OHNE_DOKUMENTDATEN);
-        Set<String> bekannteRessourcen = java.util.stream.Stream.concat(RESSOURCEN_MIT_DOKUMENTDATEN.stream(),
-                RESSOURCEN_OHNE_DOKUMENTDATEN.stream()).collect(java.util.stream.Collectors.toSet());
+        assertThat(RESSOURCEN_GEMISCHT).doesNotContainAnyElementsOf(RESSOURCEN_MIT_DOKUMENTDATEN)
+                .doesNotContainAnyElementsOf(RESSOURCEN_OHNE_DOKUMENTDATEN);
+        Set<String> bekannteRessourcen = Stream.of(RESSOURCEN_MIT_DOKUMENTDATEN, RESSOURCEN_OHNE_DOKUMENTDATEN,
+                        RESSOURCEN_GEMISCHT).flatMap(Set::stream).collect(java.util.stream.Collectors.toSet());
         assertThat(endpunkte.stream().map(EndpunktWaechterTest.InventarEndpunkt::ressource).distinct().toList())
                 .as("jede Ressource braucht eine explizite Vertraulichkeitszuordnung")
                 .containsExactlyInAnyOrderElementsOf(bekannteRessourcen);
+        for (String ressource : RESSOURCEN_GEMISCHT) {
+            assertThat(endpunkte.stream().filter(e -> e.ressource().equals(ressource))
+                    .map(e -> bearbeitetDokumentdaten(ressource, new Endpunkt(e.methode(), e.pfad())))
+                    .distinct().toList()).as(ressource + " hat Operationen beider Kategorien")
+                    .containsExactlyInAnyOrder(true, false);
+        }
 
         String erwartet = endpunktInventar(endpunkte);
         if (Boolean.getBoolean("archiv.endpunkt-inventar.generieren")) {
@@ -396,8 +406,7 @@ class NurSpecTest {
             testklassen = dateien.filter(p -> p.toString().endsWith(".java"))
                     .map(p -> p.getFileName().toString().replace(".java", "")).toList();
         }
-        LAUFZEITTEST_NACH_ENDPUNKT.values().forEach(test -> {
-            String pfad = test.substring(1, test.length() - 1).split(" \\(", 2)[0];
+        LAUFZEITTEST_NACH_ENDPUNKT.values().stream().flatMap(test -> testPfade(test).stream()).forEach(pfad -> {
             if (pfad.endsWith(".feature") || pfad.contains(".feature/")) {
                 assertThat(Files.exists(REPO.resolve("backend/src/test/resources/features").resolve(pfad)))
                         .as("Feature " + pfad).isTrue();
@@ -408,14 +417,25 @@ class NurSpecTest {
         });
     }
 
+    @Test
+    void mehrereLaufzeitnachweiseWerdenEinzelnAusgewiesen() {
+        Endpunkt export = new Endpunkt("POST", "/api/v1/chat/auswertung/export");
+        String test = LAUFZEITTEST_NACH_ENDPUNKT.get(export);
+        assertThat(testPfade(test)).containsExactly("chat/chat-auswertung.feature",
+                "chat/chat-steuer-bewertung.feature");
+        assertThat(vertraulichkeit("ChatAuswertungResource", export, test))
+                .isEqualTo("`geprüft in chat/chat-auswertung.feature, chat/chat-steuer-bewertung.feature`");
+    }
+
     private static String endpunktInventar(List<EndpunktWaechterTest.InventarEndpunkt> endpunkte) {
         StringBuilder markdown = new StringBuilder("""
                 # Inventar der REST-Endpunkte
 
                 Aus Produktions-JAX-RS-Ressourcen generiert. Der Wächter prüft statische Rechte-Markierungen, nicht die
-                Laufzeitdurchsetzung. «Test» nennt nur einen Laufzeitnachweis für die konkrete Operation; `Lücke`
+                Laufzeitdurchsetzung. «Test» nennt zugeordnete Laufzeitnachweise für die konkrete Operation; `Lücke`
                 bedeutet, dass dafür kein solcher Nachweis zugeordnet ist. Die Lücken werden in B3 (Aufgabe 43.3)
-                geprüft.
+                geprüft. «geprüft in» bezeichnet zugeordnete Laufzeittests, nicht zwingend einen Nachweis der
+                Vertraulichkeit: In 43.3 jede solche Zeile und den Inhalt der Tests einzeln daraufhin prüfen.
                 Zur Aktualisierung diesen Test mit `-Darchiv.endpunkt-inventar.generieren=true` starten.
 
                 | Pfad | Methode | Ressource | Rechteprüfung | Mandantenbezug | Vertraulichkeit | Test |
@@ -425,7 +445,8 @@ class NurSpecTest {
             Endpunkt endpunkt = new Endpunkt(e.methode(), e.pfad());
             String test = LAUFZEITTEST_NACH_ENDPUNKT.get(endpunkt);
             if (!RESSOURCEN_MIT_DOKUMENTDATEN.contains(e.ressource())
-                    && !RESSOURCEN_OHNE_DOKUMENTDATEN.contains(e.ressource())) {
+                    && !RESSOURCEN_OHNE_DOKUMENTDATEN.contains(e.ressource())
+                    && !RESSOURCEN_GEMISCHT.contains(e.ressource())) {
                 throw new IllegalStateException("Keine Vertraulichkeitszuordnung für " + e.ressource());
             }
             String vertraulichkeit = vertraulichkeit(e.ressource(), endpunkt, test);
@@ -447,8 +468,12 @@ class NurSpecTest {
         if (test == null) {
             return "`Lücke: kein Laufzeittest`";
         }
-        String testname = test.substring(1, test.length() - 1).split(" \\(", 2)[0];
-        return "`geprüft in " + testname + "`";
+        return "`geprüft in " + String.join(", ", testPfade(test)) + "`";
+    }
+
+    private static List<String> testPfade(String test) {
+        return Arrays.stream(test.substring(1, test.length() - 1).split("; "))
+                .map(eintrag -> eintrag.split(" \\(", 2)[0]).toList();
     }
 
     private static boolean bearbeitetDokumentdaten(String ressource, Endpunkt endpunkt) {
@@ -465,10 +490,14 @@ class NurSpecTest {
             case "KonfigurationsdateiResource" -> endpunkt.methode().equals("POST")
                     || (endpunkt.methode().equals("PUT") && endpunkt.pfad().equals("/api/v1/konfiguration"));
             case "RegelResource" -> Set.of("POST", "PATCH").contains(endpunkt.methode());
-            case "SteuerJahresfreigabeResource" -> true;
             case "WebseitenErfassungResource" -> !endpunkt.pfad().endsWith("/dokumentarten")
                     && !endpunkt.pfad().contains("/bearbeiter/");
-            default -> RESSOURCEN_MIT_DOKUMENTDATEN.contains(ressource);
+            default -> {
+                if (RESSOURCEN_GEMISCHT.contains(ressource)) {
+                    throw new IllegalStateException("Gemischte Ressource ohne Zuordnung: " + ressource);
+                }
+                yield RESSOURCEN_MIT_DOKUMENTDATEN.contains(ressource);
+            }
         };
     }
 
