@@ -16,8 +16,9 @@ Richtwerte (vorgeschlagen 07.12.2026, entschieden mit dem Merge dieser Spec): We
 22.12.2026, Welle 44 bis 30.12.2026, damit die Abnahme (44.7) vor Spec 01, Aufgabe 31.8 liegt. Verfehlt das Review einen
 Richtwert, entscheidet Fabian; das Review wird nicht gekürzt.
 
-Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Copilot), **[Backend]**, **[Infra]**,
-**[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
+Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (unabhängiger Claude-Agent ohne Zugriff auf
+die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Security-Review-Inhalte ablehnt),
+**[Backend]**, **[Infra]**, **[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
 
 ## Welle 42 — Grundlagen
 - [x] 42.1 Entscheide E1 bis E7 festhalten [Fabian]
