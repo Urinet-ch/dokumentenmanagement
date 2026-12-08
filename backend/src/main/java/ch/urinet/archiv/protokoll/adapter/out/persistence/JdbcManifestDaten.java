@@ -308,6 +308,7 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                     blattHashwerte(blaetter(tabelle, fenster.von().orElse(null), fenster.bis(), true)));
         }
         List<ProtokollBlattVergleich.Abweichung> ergebnis = new ArrayList<>();
+        // Req 9.9 ist noch nicht umgesetzt: Bis die Löschfunktion explizite Vermerke liefert, wird keine Löschung erlaubt.
         for (ProtokollBlattAbgleich.Abweichung abweichung : ProtokollBlattAbgleich.pruefen(
                 wurzeln, festgehalten, neuBerechnet, java.util.Set.of())) {
             String schluessel = "protokoll/" + abweichung.tabelle()

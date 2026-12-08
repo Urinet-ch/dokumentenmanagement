@@ -45,10 +45,6 @@ public class PrueflaufSpeichern {
         this.protokoll = protokoll;
     }
 
-    public PrueflaufSpeichern(PrueflaufRegister register, DokumentPrueflaufPort dokumente, AuftragService auftraege) {
-        this(register, dokumente, auftraege, null);
-    }
-
     /** Legt den Lauf an und reiht Teil 1 ein; leer, wenn für den Monat schon ein Lauf besteht. */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Optional<UUID> anlegen(Optional<String> monat, Stufe stufe) {

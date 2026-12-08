@@ -149,6 +149,34 @@ class PrueflaufHandlerTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void fehlerBeimNachrechnenMeldetPrueffehlerUndFaehrtFort() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        speicher.protokollFehler = new IllegalStateException("synthetischer Fehler");
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.PRUEFFEHLER, Optional.empty(),
+                "protokoll/" + MANIFEST_DATUM, Optional.empty()));
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void unbrauchbaresProtokollmanifestWirdGemeldetUndDerLaufFaehrtFort() throws Exception {
+        Speicher speicher = new Speicher(Stufe.P);
+        speicher.protokollFenster = Optional.of(MANIFEST_FENSTER);
+        manifestInhalt.put(MANIFEST_DATUM, new Unbrauchbar(MANIFEST_DATUM, "synthetisch unbrauchbar"));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).contains(new Abweichung(Art.MANIFEST_EINTRAG_FEHLT,
+                Optional.empty(), "protokoll/" + MANIFEST_DATUM, Optional.empty()));
+        assertThat(speicher.lauf.stand().phase()).isEqualTo(Phase.ABGESCHLOSSEN);
+    }
+
+    @Test
     void direkterProbePrueflaufMeldetTechnischePrueffehler() throws Exception {
         Speicher speicher = new Speicher(Stufe.P);
         fehler.put(SCHLUESSEL, new IllegalStateException("synthetisch"));
@@ -821,6 +849,7 @@ class PrueflaufHandlerTest {
         private final List<String> lesungen = new ArrayList<>();
         private Optional<ManifestVergleich.Fenster> protokollFenster = Optional.empty();
         private List<ProtokollBlattVergleich.Abweichung> protokollAbweichungen = List.of();
+        private RuntimeException protokollFehler;
         private final List<Optional<LocalDate>> protokollGeprueft = new ArrayList<>();
         private Runnable nachErsterLesung = () -> { };
         private Runnable nachStapelLesung = () -> { };
@@ -830,7 +859,7 @@ class PrueflaufHandlerTest {
         }
 
         Speicher(Stufe stufe, int anzahl) {
-            super(null, null, null);
+            super(null, null, null, null);
             lauf = new Lauf(UUID.randomUUID(), stufe, 0, Fortsetzung.beginn(Phase.DATEIEN), Zaehler.NULL);
             for (int i = 0; i < anzahl; i++) {
                 UUID id = i == 0 ? DOKUMENT : new UUID(DOKUMENT.getMostSignificantBits(), i);
@@ -859,6 +888,9 @@ class PrueflaufHandlerTest {
         public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(
                 ManifestVergleich.Fenster fenster,
                 Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
+            if (protokollFehler != null) {
+                throw protokollFehler;
+            }
             return protokollAbweichungen;
         }
 
