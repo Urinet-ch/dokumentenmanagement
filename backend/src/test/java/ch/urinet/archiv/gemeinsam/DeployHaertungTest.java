@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -33,6 +34,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Apps auf {@code -api}, nicht für {@code archiv}; darum prüft das Repo sie selbst – auch für die Restore-Probe
  * ({@code deploy/probe/compose.yml}).
  */
+@Tag("spec-01")
+@Tag("req-16.28")
+@Tag("req-16.30")
 class DeployHaertungTest {
 
     private static final Path REPO = GemeinsamSchritte.REPO;

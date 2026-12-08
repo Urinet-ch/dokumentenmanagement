@@ -16,6 +16,7 @@ import io.cucumber.java.de.Und;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
@@ -34,6 +35,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Schritte zu Req 1.1, 1.5 und 9.6 (Spec 05: 1.6): Mandanten anlegen, getrennt halten und migrieren. */
 public class MandantSchritte {
@@ -286,14 +288,14 @@ public class MandantSchritte {
 
     /** Ohne Aufräumen bräche jeder spätere Start im selben Container am fehlenden Schema ab. */
     @After
-    public void aufraeumen() throws SQLException {
-        for (String code : eingetragen) {
+    public void aufraeumen() {
+        assertAll("Testmandanten entfernen", eingetragen.stream().<Executable>map(code -> () -> {
             try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement loeschen =
                     verbindung.prepareStatement("delete from public.mandant where code = ?")) {
                 loeschen.setString(1, code);
                 loeschen.executeUpdate();
             }
-        }
+        }));
         eingetragen.clear();
     }
 
