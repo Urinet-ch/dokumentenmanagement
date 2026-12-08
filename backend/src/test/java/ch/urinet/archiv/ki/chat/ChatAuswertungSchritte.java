@@ -43,6 +43,7 @@ import java.util.zip.ZipInputStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class ChatAuswertungSchritte {
 
@@ -91,11 +92,18 @@ public class ChatAuswertungSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (urspruenglichesStepUp != null) {
-            QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
-            urspruenglichesStepUp = null;
-        }
+    public void aufraeumen() {
+        assertAll("Chat-Auswertung zurücksetzen",
+                () -> {
+                    if (urspruenglichesStepUp != null) {
+                        QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
+                        urspruenglichesStepUp = null;
+                    }
+                },
+                this::testdatenEntfernen);
+    }
+
+    private void testdatenEntfernen() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection()) {
             for (String id : apiClientIds) {
                 try (PreparedStatement loeschen = verbindung.prepareStatement(

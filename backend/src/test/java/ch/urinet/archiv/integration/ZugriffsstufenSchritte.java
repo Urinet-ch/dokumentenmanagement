@@ -18,6 +18,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.net.Socket;
@@ -36,6 +37,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu den Zugriffsstufen der Webseiten-Schnittstelle (Spec 03, Aufgabe 11.1) gegen die Probe
@@ -66,19 +68,19 @@ public class ZugriffsstufenSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (String id : tokenIds) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                befehl.setString(1, id);
-                befehl.executeUpdate();
-            }
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(d -> jeMandant.computeIfAbsent(d.mandant(), m -> new ArrayList<>()).add(d.id()));
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
+        assertAll("Webseiten-Zugriffsstufen zurücksetzen",
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+                        befehl.setString(1, id);
+                        befehl.executeUpdate();
+                    }
+                })),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))));
         dokumente.clear();
         tokenIds.clear();
         schluessel.clear();
