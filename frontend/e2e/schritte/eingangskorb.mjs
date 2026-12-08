@@ -11,6 +11,25 @@ import { dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { echteDokumente } from '../hilfen/echtes-backend.mjs';
 import { platzhalterPruefen } from '../hilfen/platzhalter.mjs';
 
+// VORLÄUFIG (Diagnose des Flakes page-has-heading-one im CI-Job «Browser-Szenarien (rest)»): Zustand bei einem Befund
+async function diagnose(seite, wo, befunde) {
+  if (!befunde.length) return;
+  console.log('DIAG', wo, JSON.stringify(await seite.evaluate(() => ({
+    url: location.pathname,
+    h1: [...document.querySelectorAll('h1')].map((h) => ({
+      text: h.textContent?.trim().slice(0, 40), inert: h.closest('[inert]')?.tagName ?? null,
+      ariaHidden: h.closest('[aria-hidden=true]')?.tagName ?? null, sichtbar: h.checkVisibility(),
+    })),
+    inert: [...document.querySelectorAll('[inert]')].map((e) => `${e.tagName}#${e.id}`),
+    drawer: [...document.querySelectorAll('mat-sidenav')].map((e) => `${e.id}:${e.className}`),
+    backdrop: document.querySelector('.mat-drawer-backdrop')?.className ?? null,
+    overlays: document.querySelectorAll('.cdk-overlay-pane').length,
+    dialoge: document.querySelectorAll('dialog[open], [popover]:popover-open').length,
+    fokus: `${document.activeElement?.tagName}#${document.activeElement?.id ?? ''}`,
+    breite: window.innerWidth,
+  }))));
+}
+
 Then(/^erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand$/, async function () {
   const hinweis = this.seite.locator('.treuhaender-hinweis');
   await hinweis.waitFor();
@@ -47,6 +66,7 @@ Then(
           ),
         );
         const befunde = await axeBefunde(this.seite, null);
+      await diagnose(this.seite, `${schema} ${breite}`, befunde);
         assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
         assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
         if (bildordner) {
@@ -147,6 +167,7 @@ Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata
           document.documentElement.scrollWidth > document.documentElement.clientWidth,
         );
         const befunde = await axeBefunde(this.seite, null);
+      await diagnose(this.seite, `${schema} ${breite}`, befunde);
         assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
         assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
         if (bildordner) {
@@ -238,6 +259,7 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis ohne Layo
       }
       assert.equal(await blase.isVisible(), true);
       const befunde = await axeBefunde(this.seite, null);
+      await diagnose(this.seite, `${schema} ${breite}`, befunde);
       assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
       if (bildordner) {
         await this.seite.screenshot({ path: join(bildordner, `partnersuche-${breite}-${schema}.png`), fullPage: true });
