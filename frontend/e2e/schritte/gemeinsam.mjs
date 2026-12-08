@@ -11,14 +11,15 @@ const WCAG_21_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 setDefaultTimeout(30_000);
 
 export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
-  const regelTags = tags ?? WCAG_21_A_AA;
+  // null: alle axe-Regeln (auch best-practice), wie die früheren Einzelprüfungen ohne runOnly
+  const regelTags = tags;
   if (!(await seite.evaluate(() => typeof window.axe !== 'undefined'))) {
     await seite.evaluate(axe.source);
   }
   const befunde = await seite.evaluate(async (runTags) => {
     const ergebnis = await window.axe.run(
       document,
-      { runOnly: { type: 'tag', values: runTags } },
+      runTags ? { runOnly: { type: 'tag', values: runTags } } : {},
     );
     return ergebnis.violations.map(({ id, impact, nodes }) => ({
       id,
