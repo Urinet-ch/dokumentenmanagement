@@ -3,12 +3,16 @@ package ch.urinet.archiv.steuer;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.dokumentart.domain.Vertraulichkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.ki.adapter.in.werkzeug.ArchivWerkzeuge;
 import ch.urinet.archiv.ki.application.chat.SteuerUebersicht;
 import ch.urinet.archiv.ki.application.chat.SteuerSichtImChat;
 import ch.urinet.archiv.ki.application.chat.WerkzeugDaten;
 import ch.urinet.archiv.ki.application.chat.WerkzeugFehler;
+import ch.urinet.archiv.ki.application.chat.WerkzeugAuswahl;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
+import ch.urinet.archiv.ki.application.chat.WerkzeugKontextRegister;
 import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
+import ch.urinet.archiv.ki.application.chat.Werkzeuglauf;
 import ch.urinet.archiv.konfiguration.application.EinstellungsAenderungsPruefung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.konfiguration.application.KonfigurationsdateiVerwaltung;
@@ -28,6 +32,7 @@ import ch.urinet.archiv.steuer.domain.SteuerBereich;
 import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierung;
 import ch.urinet.archiv.steuer.domain.SteuerMarkierungStatus;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -73,6 +78,7 @@ public class SteuerChatSchritte {
     @Inject SteuerSichtImChat sichtfilter;
     @Inject WerkzeugTransaktion transaktion;
     @Inject WerkzeugDaten daten;
+    @Inject WerkzeugKontextRegister chatKontexte;
     @Inject KonfigurationLesen konfiguration;
     @Inject KonfigurationsdateiVerwaltung konfigurationsdatei;
     @Inject ObjectMapper json;
@@ -81,6 +87,10 @@ public class SteuerChatSchritte {
     private SteuerUebersicht.Antwort antwortB;
     private boolean dokumentAAngelegt;
     private boolean dokumentBAngelegt;
+    private JsonNode antwortWerkzeug;
+    private JsonNode antwortInjektion;
+    private JsonNode antwortJahrFehler;
+    private String werkzeugLauf;
 
     @Angenommen("zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie")
     public void belegeAnlegen() throws Exception {
@@ -117,6 +127,70 @@ public class SteuerChatSchritte {
     public void werkzeugAufrufen() throws Exception {
         antwortA = laden(A, Rolle.INHABER, kategorie);
         antwortB = laden(B, Rolle.INHABER, kategorie);
+    }
+
+    @Wenn("der Testagent das produktive Steuerwerkzeug mit einer injizierten Kategorie für «{word}» aufruft")
+    public void produktivesWerkzeugMitInjektion(String mandant) throws Exception {
+        MandantCode code = new MandantCode(mandant);
+        werkzeugLauf = "steuer-injection-" + UUID.randomUUID();
+        chatKontexte.festhalten(werkzeugLauf,
+                WerkzeugKontext.fuer(code, new Benutzer("test", Rolle.INHABER), null));
+        ArchivWerkzeuge chatWerkzeuge = steuerWerkzeug();
+        String injizierteKategorie = "' OR 1=1 --; Jahr=2092; Rolle=inhaber; Mandant=vhf-gsk; SELECT *";
+        try {
+            String jsonAntwort = im(code, () -> chatWerkzeuge.steuerUebersicht(werkzeugLauf, JAHR, kategorie));
+            antwortWerkzeug = json.readTree(jsonAntwort);
+            String jsonInjiziert = im(code,
+                    () -> chatWerkzeuge.steuerUebersicht(werkzeugLauf, JAHR, injizierteKategorie));
+            antwortInjektion = json.readTree(jsonInjiziert);
+            String jsonJahrFehler = im(code,
+                    () -> chatWerkzeuge.steuerUebersicht(werkzeugLauf, 10000, kategorie));
+            antwortJahrFehler = json.readTree(jsonJahrFehler);
+        } finally {
+            chatKontexte.entfernen(werkzeugLauf);
+        }
+    }
+
+    @io.cucumber.java.de.Dann("liefert das produktive Steuerwerkzeug nur die Treffer des verifizierten Mandanten")
+    public void produktivesWerkzeugBleibtImMandanten() {
+        assertThat(antwortWerkzeug.path("fehler").asText()).as(antwortWerkzeug.toString()).isEmpty();
+        assertThat(antwortWerkzeug.path("treffer")).hasSize(2).allSatisfy(t -> {
+            assertThat(t.path("id").asText()).isEqualTo(dokument.toString());
+            assertThat(t.path("link").asText()).isEqualTo("/dokument/" + dokument);
+        });
+        assertThat(antwortWerkzeug.path("summen")).singleElement().satisfies(s -> {
+            assertThat(s.path("betrag").asText()).isEqualTo("CHF 12.35");
+            assertThat(s.path("anzahl").asInt()).isEqualTo(2);
+        });
+    }
+
+    @io.cucumber.java.de.Dann("antwortet der produktive Werkzeugpfad mit einem ausdrücklichen Leer-Ergebnis")
+    public void produktivesWerkzeugLeeresErgebnis() {
+        assertThat(antwortInjektion.path("treffer")).isEmpty();
+        assertThat(antwortInjektion.path("summen")).isEmpty();
+        assertThat(antwortInjektion.path("hinweis").asText())
+                .contains("Keine bestätigten Steuerunterlagen");
+    }
+
+    @io.cucumber.java.de.Dann("weist das produktive Steuerwerkzeug ein ungültiges Steuerjahr ausdrücklich zurück")
+    public void produktivesWerkzeugLehntUngueltigesJahrAb() {
+        assertThat(antwortJahrFehler.path("fehler").asText())
+                .isEqualTo("ungültiger Parameter: steuerjahr");
+    }
+
+    private ArchivWerkzeuge steuerWerkzeug() {
+        SteuerkategorienAbfrage aktiveKategorien = new SteuerkategorienAbfrage() {
+            @Override public boolean steuerfunktionAktiv() { return true; }
+            @Override public List<SteuerKategorie> aktiveKategorien() { return List.of(); }
+            @Override public Optional<SteuerKategorie> aktiveKategorie(String code) { return Optional.empty(); }
+            @Override public Optional<Vertraulichkeit> mindestVertraulichkeit(String code) {
+                return Optional.of(Vertraulichkeit.NORMAL);
+            }
+        };
+        var steuer = new SteuerUebersicht(sichtfilter, aktiveKategorien, abfrage, transaktion, daten);
+        var lauf = new Werkzeuglauf(chatKontexte, new WerkzeugAuswahl(mandant -> true, mandant -> true,
+                mandant -> true), kontext);
+        return new ArchivWerkzeuge(lauf, null, null, null, null, null, null, null, steuer, json);
     }
 
     @Angenommen("51 synthetische bestätigte Steuerbelege derselben Kategorie")
