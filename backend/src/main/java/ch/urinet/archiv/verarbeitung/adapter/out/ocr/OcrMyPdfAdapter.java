@@ -57,6 +57,22 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern HEIF_BILD = Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static final Pattern PDF_BILD =
             Pattern.compile("(?m)^\\s*\\d+\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b");
+    static final String BILDKOPF = """
+            import sys
+            from PIL import Image
+            Image.MAX_IMAGE_PIXELS = None
+            with Image.open(sys.argv[1]) as bild:
+                for nummer in range(int(sys.argv[3]) + 1):
+                    try:
+                        bild.seek(nummer)
+                    except EOFError:
+                        break
+                    if nummer >= int(sys.argv[3]):
+                        sys.exit(43)
+                    breite, hoehe = bild.size
+                    if breite < 1 or hoehe < 1 or breite * hoehe > int(sys.argv[2]):
+                        sys.exit(42)
+            """;
     /**
      * Seitenbilder ohne die teure PNG-Kompression (A4 mit 300 dpi: rund 0.15 s statt 6.5 s CPU je Seite; Nachtrag PR
      * #93): graue Seiten (QR) als TIFF mit LZW, farbige Seiten (Bildweg) als unkomprimiertes PPM ({@code pdftoppm} ohne
@@ -67,6 +83,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern SEITE = Pattern.compile("seite-(\\d+)\\.(?:tif|ppm)");
     /** Auflösung des Golden-Laufs ({@code pdftoppm -r 300}). */
     static final int RENDER_DPI = 300;
+    private static final int VORSCHAU_DPI = 72;
     static final int MIN_DPI = 10;
 
     private final OcrEinstellungen einstellungen;
@@ -237,7 +254,7 @@ public class OcrMyPdfAdapter implements OcrPort {
             }
             List<Path> quellen = kopieren(eingabe.quellen());
             Path eingang = eingabe.istPdf() ? quellen.getFirst() : bilderZuPdf(eingabe.quellen(), quellen);
-            boolean seitenGeprueft = pruefeSeiten(eingang, eingabe.istPdf());
+            boolean seitenGeprueft = pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI);
             if (seitenGeprueft) {
                 pruefeBilder(eingang);
             } else if (!eingabe.istPdf()) {
@@ -291,13 +308,33 @@ public class OcrMyPdfAdapter implements OcrPort {
                     Path jpeg = datei("heic-" + (i + 1) + ".jpg");
                     erfolgreich(Befehl.von("heif-convert", "--quiet", "-q", "92", kopien.get(i).toString(),
                             jpeg.toString()));
-                    argumente.addAll(heicBilder(jpeg, i + 1));
+                    List<String> bilder = heicBilder(jpeg, i + 1);
+                    for (String bild : bilder) {
+                        pruefeBildkopf(Path.of(bild));
+                    }
+                    argumente.addAll(bilder);
                 } else {
+                    pruefeBildkopf(kopien.get(i));
                     argumente.add(kopien.get(i).toString());
                 }
             }
             erfolgreich(new Befehl("img2pdf", argumente));
             return datei("bilder.pdf");
+        }
+
+        private void pruefeBildkopf(Path bild) throws InterruptedException {
+            Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("python3", "-c", BILDKOPF, bild.toString(),
+                    Long.toString(einstellungen.maxPixel()), Integer.toString(einstellungen.maxSeiten())),
+                    verzeichnis, frist);
+            if (lauf.exitCode() == 42) {
+                throw ressourcenGrenze("Bild überschreitet die Pixelgrenze");
+            }
+            if (lauf.exitCode() == 43) {
+                throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
+            }
+            if (!lauf.erfolgreich() || lauf.ausgabeAbgeschnitten()) {
+                throw werkzeugFehler("Bildkopf", lauf);
+            }
         }
 
         private void pruefeHeif(Path heic) throws InterruptedException {
@@ -331,19 +368,19 @@ public class OcrMyPdfAdapter implements OcrPort {
             }
         }
 
-        private boolean pruefeSeiten(Path pdf, boolean pixelPruefen) throws InterruptedException {
+        private boolean pruefeSeiten(Path pdf, int mindestDpi) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfinfo", pdf.toString()), verzeichnis, frist);
             if (!lauf.erfolgreich()) {
                 return false;
             }
             int anzahl = Seiteninfo.lesen(lauf.ausgabe()).seiten();
-            if (anzahl < 1) {
+            if (anzahl < 1 || lauf.ausgabeAbgeschnitten()) {
                 throw werkzeugFehler("pdfinfo", lauf);
             }
             if (anzahl > einstellungen.maxSeiten()) {
                 throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
             }
-            if (!pixelPruefen) {
+            if (mindestDpi == 0) {
                 return true;
             }
             Seiteninfo info = seiteninfo(pdf, 1, anzahl);
@@ -351,7 +388,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                 double[] format = info.formate().get(nummer);
                 OptionalInt dpi = format == null ? OptionalInt.empty()
                         : dpi(format[0], format[1], einstellungen.maxPixel());
-                if (dpi.isEmpty() || dpi.getAsInt() < RENDER_DPI) {
+                if (dpi.isEmpty() || dpi.getAsInt() < mindestDpi) {
                     throw ressourcenGrenze("PDF-Seite überschreitet die Pixelgrenze");
                 }
             }
@@ -463,6 +500,13 @@ public class OcrMyPdfAdapter implements OcrPort {
 
         /** PNG je Seite mit 72 dpi; ohne PDF/A nur soweit lesbar (Req 5.9). */
         private List<Path> vorschau(Path pdf, boolean pflicht) throws IOException, InterruptedException {
+            if (!pruefeSeiten(pdf, VORSCHAU_DPI)) {
+                if (pflicht) {
+                    throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+                            "PDF-Seiten konnten nicht geprüft werden");
+                }
+                return List.of();
+            }
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdftoppm", "-q", "-r", "72", "-png",
                     pdf.toString(), datei("vorschau").toString()), verzeichnis, frist);
             if (!lauf.erfolgreich()) {
@@ -478,7 +522,7 @@ public class OcrMyPdfAdapter implements OcrPort {
         String layoutText(Path pdf) throws IOException, InterruptedException {
             Path kopie = datei("modell.pdf");
             Files.copy(pdf, kopie);
-            if (!pruefeSeiten(kopie, false)) {
+            if (!pruefeSeiten(kopie, 0)) {
                 throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, "PDF-Seiten konnten nicht geprüft werden");
             }
             Path text = datei("layout.txt");
@@ -530,7 +574,7 @@ public class OcrMyPdfAdapter implements OcrPort {
         private Seiteninfo seiteninfo(Path pdf, int von, int bis) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfinfo", "-box", "-f", Integer.toString(von),
                     "-l", Integer.toString(bis), pdf.toString()), verzeichnis, frist);
-            if (!lauf.erfolgreich()) {
+            if (!lauf.erfolgreich() || lauf.ausgabeAbgeschnitten()) {
                 throw werkzeugFehler("pdfinfo", lauf);
             }
             return Seiteninfo.lesen(lauf.ausgabe());
