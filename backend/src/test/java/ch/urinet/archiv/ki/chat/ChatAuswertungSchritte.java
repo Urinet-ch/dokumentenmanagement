@@ -255,6 +255,14 @@ public class ChatAuswertungSchritte {
         }
         gespraeche.computeIfAbsent(mandant, ignored -> new ArrayList<>()).add(gespraech);
         try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement frage = verbindung.prepareStatement("insert into " + s
+                     + ".chat_nachricht (gespraech_id, rolle, inhalt, zeit) values (?, 'BENUTZER', ?, ?)")) {
+            frage.setObject(1, gespraech);
+            frage.setString(2, "Synthetische Frage");
+            frage.setTimestamp(3, Timestamp.from(jetzt));
+            frage.executeUpdate();
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement daten = verbindung.prepareStatement("with antworten as ("
                      + "insert into " + s + ".chat_nachricht "
                      + "(gespraech_id, rolle, inhalt, status, quellen, zeit) "

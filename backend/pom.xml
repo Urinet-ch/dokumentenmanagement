@@ -15,7 +15,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- Quarkus 3.40 LTS; 3.40.1.2 ist das aktuelle Patch-Release (CVE-Fixes) -->
-        <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
+        <quarkus.platform.version>3.40.2</quarkus.platform.version>
         <quinoa.version>2.9.3</quinoa.version>
         <quarkus-cucumber.version>1.5.0</quarkus-cucumber.version>
         <archunit.version>1.5.1</archunit.version>
@@ -40,7 +40,7 @@
         <!-- Swiss QR Code (Aufgabe 3.2, Req 7.11): dieselbe Version wie im Golden-Lauf (spikes/golden-lauf) -->
         <zxing.version>3.5.4</zxing.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <greenmail.version>2.1.15</greenmail.version>
+        <greenmail.version>2.1.16</greenmail.version>
         <!-- Gleiche Version wie deploy/infomaniak/sftp/pom.xml (ScanEingangVersionTest) -->
         <sshd.version>2.20.1</sshd.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
