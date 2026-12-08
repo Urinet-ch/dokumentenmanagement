@@ -1,6 +1,5 @@
 package ch.urinet.archiv.ki.application.chat;
 
-import ch.urinet.archiv.dokument.application.DokumentSichtbarkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.WissenschatZugang;
@@ -11,6 +10,7 @@ import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
 import ch.urinet.archiv.ki.domain.chat.Quelle;
 import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
+import ch.urinet.archiv.sicherheit.application.Sichtbarkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -38,10 +38,10 @@ public class ChatVerlauf {
 
     private final ChatSpeicher speicher;
     private final WissenschatZugang wissenschat;
-    private final DokumentSichtbarkeit dokumentSichtbarkeit;
+    private final Sichtbarkeit dokumentSichtbarkeit;
 
     public ChatVerlauf(ChatSpeicher speicher, WissenschatZugang wissenschat,
-                       DokumentSichtbarkeit dokumentSichtbarkeit) {
+                       Sichtbarkeit dokumentSichtbarkeit) {
         this.speicher = speicher;
         this.wissenschat = wissenschat;
         this.dokumentSichtbarkeit = dokumentSichtbarkeit;
