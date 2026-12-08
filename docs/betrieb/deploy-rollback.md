@@ -3,6 +3,14 @@
 Stand: Abgleich der versionierten Konfiguration am 27.11.2026;
 kein Zugriff auf den Zielhost. Deploys laufen über die Pipeline.
 
+## Image-Build bei Updates prüfen
+
+Der Build gibt für die API-, Datenbank-, Keycloak- und SFTP-Images die installierten Paketnamen (Datenbank: Debian, übrige: Ubuntu) und
+Versionen im Build-Log aus. Bei einem Image-Build mit Betriebssystem-Updates die Paketliste im jeweiligen
+Build-Schritt prüfen und sicherstellen, dass die erwarteten aktualisierten Versionen enthalten sind. Die Ausgabe
+ist ein Log-Nachweis des gebauten Image-Inhalts, kein separater Inventar-Export. Images werden weiterhin über die
+CI- und Deploy-Pipeline gebaut und ausgerollt.
+
 ## Wirkung und Grenzen
 
 Der Rollback verwendet die **aktuelle** Compose-Datei. Er setzt das Hauptimage

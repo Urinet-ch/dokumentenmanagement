@@ -31,8 +31,8 @@ import ch.urinet.archiv.verarbeitung.application.PrueflaufProbe;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -68,6 +68,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.head;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 
+@Tag("spec-01")
 class RestoreProbeKommandoTest {
 
     private static final List<String> sperrArgumente = new java.util.ArrayList<>();
