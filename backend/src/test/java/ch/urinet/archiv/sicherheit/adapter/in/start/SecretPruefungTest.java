@@ -49,12 +49,25 @@ class SecretPruefungTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("req-2.5")
     void apiTokenSchluesselDateiIstPflicht() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
                 "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
 
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class))
                 .hasMessageContaining("archiv_api_token_hash_key");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-2.5")
+    void apiTokenSchluesselIstFuerWorkerNichtPflicht() throws IOException {
+        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
+                "infomaniak_ai_token", "archiv_manifest_key");
+
+        assertThatCode(() -> config("worker", Map.of()).getValue(DB_APP, String.class))
+                .doesNotThrowAnyException();
     }
 
     @Test
@@ -87,7 +100,8 @@ class SecretPruefungTest {
     void workerLehntZugaengeAusDerUmgebungOhneWertInDerMeldungAb() throws IOException {
         alleDateien();
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
-            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")) {
+            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")
+                    || ziel.getValue().equals("archiv_api_token_hash_key")) {
                 continue;
             }
             assertThatThrownBy(() -> config("worker", Map.of(SecretPruefung.MIGRIEREN, "false",
@@ -110,7 +124,7 @@ class SecretPruefungTest {
 
     @Test
     void keycloakSecretNurFuerApiUndKommando() throws IOException {
-        dateien("archiv_db_app");
+        dateien("archiv_db_app", "archiv_api_token_hash_key");
         Map<String, String> ohneMigration = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false");
 
@@ -126,7 +140,7 @@ class SecretPruefungTest {
 
     @Test
     void keycloakSecretErstMitAdminAdresse() throws IOException {
-        dateien("archiv_db_app");
+        dateien("archiv_db_app", "archiv_api_token_hash_key");
         Map<String, String> ohneAdresse = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, "");
 
@@ -140,7 +154,7 @@ class SecretPruefungTest {
 
     @Test
     void ohnePflichtlisteKeinePruefung() {
-        SmallRyeConfig config = builder("api", Map.of()).withProfile("dev").build();
+        SmallRyeConfig config = builder("worker", Map.of()).withProfile("dev").build();
         assertThatCode(() -> config.getOptionalValue(DB_APP, String.class)).doesNotThrowAnyException();
     }
 
@@ -148,7 +162,7 @@ class SecretPruefungTest {
     @Tag("req-16.24")
     void stufePOhneKiUndManifestSchluesselZulaessigUndStufeBVerlangtKiToken() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "keycloak_verwaltung_secret");
+                "keycloak_verwaltung_secret", "archiv_api_token_hash_key");
         String pflichtOhneKiOderManifest = "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
         SmallRyeConfig stufeP = config("api", Map.of(SecretPruefung.PFLICHT, pflichtOhneKiOderManifest));
 
@@ -184,8 +198,7 @@ class SecretPruefungTest {
         Map<String, String> werte = new HashMap<>();
         werte.put("archiv.rolle", rolle);
         werte.put("%prod." + SecretPruefung.PFLICHT,
-                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key,"
-                        + "archiv_api_token_hash_key");
+                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key");
         werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner");
         werte.put(SecretPruefung.MIGRIEREN, "true");
         werte.put("%prod." + SecretPruefung.ADMIN_URL, "http://kc:8080");

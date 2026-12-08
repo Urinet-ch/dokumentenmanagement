@@ -17,8 +17,9 @@ import java.util.function.Function;
 
 /**
  * Fail closed für Secret-Dateien (tech.md Regel 7, design.md «Secrets und Konfiguration»), schon in der
- * Konfigurationsphase: Liest Quarkus in RUNTIME_INIT einen Zugang aus {@link #ZIELE} (Agroal, Liquibase, S3, Manifest), prüft der
- * Interceptor vorher alle Pflicht-Dateien. Jeder Schlüssel aus {@code archiv.secrets.pflicht} muss aus einer Datei unter
+ * Konfigurationsphase: Liest Quarkus in RUNTIME_INIT einen Zugang aus {@link #ZIELE} (Agroal, Liquibase, S3, Manifest,
+ * API-Token-Prüfung), prüft der Interceptor vorher alle Pflicht-Dateien. Jeder Schlüssel aus
+ * {@code archiv.secrets.pflicht} muss aus einer Datei unter
  * {@code smallrye.config.source.file.locations} kommen und darf nicht leer sein; {@code archiv.secrets.pflicht-migration}
  * nur, wenn beim Start migriert wird (API, Admin-Kommando), der Worker nicht. Zusätzlich muss der Zugang selbst aus der
  * Datei stammen: Ein Wert aus Umgebungsvariable oder Systemproperty statt {@code ${<datei>}} zählt nicht. Sonst bricht
@@ -68,14 +69,17 @@ public class SecretPruefung implements ConfigSourceInterceptor {
 
     static void pruefen(Function<String, ConfigValue> lesen) {
         Set<String> pflicht = new LinkedHashSet<>(werte(lesen, PFLICHT));
+        Set<String> rollen = new LinkedHashSet<>(werte(lesen, "archiv.rolle"));
+        if (rollen.contains("api") || rollen.contains("kommando")) {
+            pflicht.add("archiv_api_token_hash_key");
+        }
         ConfigValue migrieren = lesen.apply(MIGRIEREN);
         if (migrieren != null && Boolean.parseBoolean(migrieren.getValue())) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
         // Pflicht erst, wenn die Admin-Adresse gesetzt ist (Spec 06, 19.3); ohne sie meldet der Adapter «nicht erreichbar».
         if (!pflicht.isEmpty() && !werte(lesen, ADMIN_URL).isEmpty()
-                && werte(lesen, "archiv.rolle").stream()
-                .anyMatch(rolle -> rolle.equals("api") || rolle.equals("kommando"))) {
+                && rollen.stream().anyMatch(rolle -> rolle.equals("api") || rolle.equals("kommando"))) {
             pflicht.add("keycloak_verwaltung_secret");
         }
         if (pflicht.isEmpty()) {
@@ -118,7 +122,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         String roh = ziel.getRawValue() != null ? ziel.getRawValue() : ziel.getValue();
         String referenz = roh == null ? null : roh.trim();
         return ausDatei(ziel) || ("${" + datei + "}").equals(referenz)
-                || (datei.equals("keycloak_verwaltung_secret")
-                && ("${" + datei + ":}").equals(referenz));
+                || ((datei.equals("keycloak_verwaltung_secret") || datei.equals("archiv_api_token_hash_key"))
+                        && ("${" + datei + ":}").equals(referenz));
     }
 }

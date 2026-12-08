@@ -2,6 +2,7 @@ package ch.urinet.archiv.sicherheit.adapter.out.krypto;
 
 import ch.urinet.archiv.sicherheit.application.GeheimnisHasher;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import javax.crypto.Mac;
@@ -10,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Base64;
+import java.util.Optional;
 
 @ApplicationScoped
 public class HmacGeheimnisHasher implements GeheimnisHasher {
@@ -22,9 +24,15 @@ public class HmacGeheimnisHasher implements GeheimnisHasher {
 
     private final byte[] schluessel;
 
-    public HmacGeheimnisHasher(@ConfigProperty(name = "archiv.api-token.hash-schluessel") String schluessel) {
+    @Inject
+    public HmacGeheimnisHasher(
+            @ConfigProperty(name = "archiv.api-token.hash-schluessel") Optional<String> schluessel) {
+        this(schluessel.orElse(""));
+    }
+
+    public HmacGeheimnisHasher(String schluessel) {
         byte[] bytes = schluessel.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < SCHLUESSEL_MIN_BYTES || bytes.length > SCHLUESSEL_MAX_BYTES) {
+        if (bytes.length != 0 && (bytes.length < SCHLUESSEL_MIN_BYTES || bytes.length > SCHLUESSEL_MAX_BYTES)) {
             throw new IllegalArgumentException("API-Token-Schlüssel muss zwischen 32 und 4096 Byte lang sein");
         }
         this.schluessel = bytes.clone();
@@ -52,6 +60,9 @@ public class HmacGeheimnisHasher implements GeheimnisHasher {
     }
 
     private byte[] berechnen(String geheimnis) {
+        if (schluessel.length == 0) {
+            throw new IllegalStateException("API-Token-Schlüssel ist nicht konfiguriert");
+        }
         try {
             Mac mac = Mac.getInstance(ALGORITHMUS);
             mac.init(new SecretKeySpec(schluessel, ALGORITHMUS));

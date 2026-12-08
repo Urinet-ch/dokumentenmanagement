@@ -32,4 +32,13 @@ class HmacGeheimnisHasherTest {
         assertThatThrownBy(() -> new HmacGeheimnisHasher("too-short"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void fehlenderSchluesselVerhindertDasHashen() {
+        HmacGeheimnisHasher ohneSchluessel = new HmacGeheimnisHasher("");
+
+        assertThatThrownBy(() -> ohneSchluessel.hashen("synthetic-token-value"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("nicht konfiguriert");
+    }
 }
