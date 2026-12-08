@@ -142,7 +142,7 @@ public class SteuerExportAuditSchritte {
         assertThat(logs.volltext()).doesNotContain(PARTNER, BETRAG);
     }
 
-    @After("@steuer-export")
+    @After("@infra-steuer-export-testaufraeumen")
     public void aufraeumen() {
         assertAll("Steuerexport zurücksetzen",
                 () -> { if (logs != null) logs.close(); },

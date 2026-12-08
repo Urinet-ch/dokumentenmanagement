@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <!--
+        Härtung des Mandantenregisters (Entscheid Fabian 08.12.2026, design.md «Mandant»):
+        schema_name ist immer aus code abgeleitet (wie MandantCode#schema), und die App-Rolle ändert im Register nur
+        die Einstellungen, die sie selbst pflegt. Eintragen, Aktivieren und Abbau laufen über die Eigentümer-Verbindung.
+        MandantMigration vergibt dieselben Rechte bei jedem Start erneut (LiquibaseMandantDatenbank#gemeinsamesSchemaBerechtigen).
+    -->
+    <changeSet id="047-mandant-register-haertung" author="claude">
+        <sql>
+            alter table mandant add constraint mandant_schema_name_ck
+                check (schema_name = 'm_' || replace(code, '-', '_'));
+        </sql>
+        <sql splitStatements="false">
+            do $$
+            begin
+                if exists (select 1 from pg_roles where rolname = 'archiv_app') then
+                    execute 'revoke all on public.mandant from archiv_app';
+                    execute 'grant select on public.mandant to archiv_app';
+                    execute 'grant update (geschaeftsjahr_ende, kennungen, wissen_freigeschaltet) on public.mandant to archiv_app';
+                end if;
+            end
+            $$;
+        </sql>
+        <rollback>
+            <sql>alter table mandant drop constraint mandant_schema_name_ck;</sql>
+            <sql splitStatements="false">
+                do $$
+                begin
+                    if exists (select 1 from pg_roles where rolname = 'archiv_app') then
+                        execute 'grant select, insert, update, delete on public.mandant to archiv_app';
+                    end if;
+                end
+                $$;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

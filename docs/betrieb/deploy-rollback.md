@@ -3,6 +3,14 @@
 Stand: Abgleich der versionierten Konfiguration am 27.11.2026;
 kein Zugriff auf den Zielhost. Deploys laufen über die Pipeline.
 
+## Image-Build bei Updates prüfen
+
+Der Build gibt für die API-, Datenbank-, Keycloak- und SFTP-Images die installierten Paketnamen (Datenbank: Debian, übrige: Ubuntu) und
+Versionen im Build-Log aus. Bei einem Image-Build mit Betriebssystem-Updates die Paketliste im jeweiligen
+Build-Schritt prüfen und sicherstellen, dass die erwarteten aktualisierten Versionen enthalten sind. Die Ausgabe
+ist ein Log-Nachweis des gebauten Image-Inhalts, kein separater Inventar-Export. Images werden weiterhin über die
+CI- und Deploy-Pipeline gebaut und ausgerollt.
+
 ## Wirkung und Grenzen
 
 Der Rollback verwendet die **aktuelle** Compose-Datei. Er setzt das Hauptimage
@@ -110,3 +118,9 @@ beim Start auf Keycloak über `archiv-auth`. Dadurch entstand ein Deadlock und
 beide Routen antworteten mit 404. Router und ihre Middlewares werden daher am
 selben Dienst definiert, damit die Route nicht von der Gesundheit eines
 anderen Dienstes abhängt. Die statische Compose-Prüfung deckt diese Zuordnung ab.
+
+## Rückfall vor der Härtung des Mandantenregisters (Changeset `047`)
+Der Rollback lässt den Check-Constraint `mandant_schema_name_ck` stehen. Er ist mit älteren Images verträglich, weil
+auch sie den Schemanamen immer aus dem Mandant-Code bilden. Ein älteres Image vergibt beim Start die früheren Rechte
+der App-Rolle auf `public.mandant` wieder (alle Spalten); das nächste Deploy ab Changeset `047` nimmt sie beim Start
+wieder zurück. Kein Eingriff in der Datenbank nötig.

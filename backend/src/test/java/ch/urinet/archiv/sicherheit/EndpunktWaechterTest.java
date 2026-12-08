@@ -574,6 +574,12 @@ public class EndpunktWaechterTest {
                 .contains(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN);
     }
 
+    @Test
+    void stapelVorschauWirdAlsAnzeigeProtokolliert() {
+        assertThat(erwartetesProtokoll(Aktion.A25, "/stapel/{id}/seiten/{nummer}/vorschau", true))
+                .contains(ProtokollAktion.ANZEIGEN);
+    }
+
     /**
      * Protokoll-Aktion nach der Tabelle in design.md «Protokoll und Manifest»; leer, wo nicht einzeln protokolliert
      * (Listen und Suchen ohne Dokumentbezug, auch {@code GET} ohne {@code {id}} bei A6/A8).
@@ -604,7 +610,9 @@ public class EndpunktWaechterTest {
             case A32 -> mitId ? ProtokollAktion.ANZEIGEN : null;
             case A34 -> normalisiert(pfad).endsWith("/download") ? ProtokollAktion.HERUNTERLADEN
                     : !lesend ? ProtokollAktion.EXPORTIEREN : null;
-            case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26, A27, A28, A29,
+            case A25 -> normalisiert(pfad).equals("/stapel/{id}/seiten/{nummer}/vorschau")
+                    ? ProtokollAktion.ANZEIGEN : null;
+            case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A26, A27, A28, A29,
                     A33, A35, A36, A37 -> null;
         });
     }

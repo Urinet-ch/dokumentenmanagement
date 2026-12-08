@@ -241,7 +241,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         }
     }
 
-    @After("@req-2.32")
+    @After("@infra-jahresfreigabe-endpunkt-testaufraeumen")
     public void aufraeumen() {
         assertAll("Jahresfreigabe-Szenario zurücksetzen",
                 () -> {

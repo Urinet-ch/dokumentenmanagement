@@ -11,6 +11,7 @@ Funktionalität: Handy-Erfassung
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Erfassen» wähle
+    Dann hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Dann hat die App die Rückkamera geöffnet
     Wenn ich 2 Seiten aufnehme
     Dann zeigt Seite 1 «Kanten erkannt, zugeschnitten und entzerrt.»
@@ -170,6 +171,24 @@ Funktionalität: Handy-Erfassung
 
   # Aufgabe 3.9 (Req 4.10, 4.11): Das Gerät behält die Aufnahme eines anderen Inhabers (Archiv antwortet 503, sie wartet),
   # bis der neue Benutzer entscheidet. Die Prüfung der Aufnahmen liest IndexedDB direkt (Anzahl, nie Inhalte).
+  @req-4.10
+  Szenario: Eine wartende Aufnahme wird beim Wechsel in einen anderen Mandanten nicht übertragen
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Wenn ich mich unter «Mein Konto» abmelde
+    Dann hat Keycloak die Abmeldung erhalten
+    Angenommen Keycloak kennt mich als «geschaeftsstelle» im Mandanten «vhf-gsk»
+    Wenn ich mich anmelde
+    Und ich im Menü «Erfassen» wähle
+    Dann zeigt der Zähler «Wartet auf Upload: 0»
+    Und liegen 1 Erfassung im lokalen Speicher
+    Und hat das Archiv einen Upload-Versuch erhalten
+
   @req-4.10
   Szenario: Beim Wechsel des Benutzers fragt die App nach den Aufnahmen des Vorgängers; «Behalten» ändert nichts
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt

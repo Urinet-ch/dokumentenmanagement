@@ -8,7 +8,8 @@ Funktionalität: Sichtbare Dubletten im Eingangskorb vergleichen
     Angenommen eine synthetische sichtbare Dublette liegt im Eingangskorb
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Dublettenvergleich beide Dokumente und die Trefferstufe
-    Und ist der Dublettenvergleich bei 375 und 1280 px in beiden Farbschemata barrierefrei
+    Und ist der Dublettenvergleich bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @teilnachweis-11.4
   Szenario: Ein nicht sichtbares Gegenstück wird nicht preisgegeben
@@ -32,4 +33,5 @@ Funktionalität: Sichtbare Dubletten im Eingangskorb vergleichen
     Wenn ich nach «Seedorf» suche
     Und ich den Treffer «Rechnung Vereinsfest Seedorf» öffne
     Dann zeigt die Dokumentansicht die verknüpfte Fassung und den Anhang
-    Und ist die Dokumentansicht mit Verknüpfungen bei 375 und 1280 px in beiden Farbschemata barrierefrei
+    Und ist die Dokumentansicht mit Verknüpfungen bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde

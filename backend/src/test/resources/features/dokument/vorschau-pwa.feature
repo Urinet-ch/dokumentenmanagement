@@ -10,7 +10,7 @@ Funktionalität: PDF-Vorschau als geprüfter Link, Download nur auf Klick
   Hintergrund:
     Angenommen die PWA spricht mit dem Archiv im Testmodus
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Der PDF-Link ist sicher und löst ohne Klick keinen Abruf aus
     Angenommen «inhaber» im Mandanten «urinet» hat das PDF «Vorschau-Test.pdf» im Eingangskorb mit dem Titel «Vorschau Test Link»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
@@ -20,7 +20,7 @@ Funktionalität: PDF-Vorschau als geprüfter Link, Download nur auf Klick
     Und liefert die Ablage beim Öffnen des Links Content-Type «application/pdf» und Content-Disposition «inline»
     Und hat der Browser keine Datei heruntergeladen
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Erst der Klick auf «PDF/A herunterladen» löst einen Download aus
     Angenommen «inhaber» im Mandanten «urinet» hat das PDF «Download-Test.pdf» im Eingangskorb mit dem Titel «Vorschau Test download»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet

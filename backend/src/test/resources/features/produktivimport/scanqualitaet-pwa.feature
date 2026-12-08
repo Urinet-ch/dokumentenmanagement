@@ -13,7 +13,8 @@ Funktionalität: Scanqualitätsvermerke im Eingangskorb
     Dann zeigt die Scanqualität die erste Seite und ihren Grund
     Wenn ich die zweite markierte Seite wähle
     Dann zeigt die Scanqualität die zweite Seite und ihren Grund
-    Und ist der Eingangskorb mit Scanqualität ohne Überlauf und axe-Befund
+    Und ist der Eingangskorb mit Scanqualität ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich beim Eintrag «Scan Muster» auf «Bestätigen» tippe
     Dann hat das Archiv «Scan Muster» bestätigt mit:
       | art    | LIEFERANTENRECHNUNG |

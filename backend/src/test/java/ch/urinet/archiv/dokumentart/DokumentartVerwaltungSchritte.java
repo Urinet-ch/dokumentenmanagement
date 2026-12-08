@@ -71,6 +71,8 @@ public class DokumentartVerwaltungSchritte {
     private void mandantAufraeumen(String mandant) {
         String schema = new MandantCode(mandant).schema();
         assertAll("Mandant zurücksetzen",
+                // Dokumente anderer Schritte mit einer Probe-Art zuerst (dokument_art_fk), egal in welcher Reihenfolge
+                // die @After-Hooks laufen
                 () -> Testdokumente.loeschenMitArt(datenbank.get(), mandant, PRAEFIX),
                 () -> assertAll("Referenzen entfernen",
                         List.of("dateinamen_regel", "belegnummer_alias").stream().<Executable>map(tabelle -> () ->

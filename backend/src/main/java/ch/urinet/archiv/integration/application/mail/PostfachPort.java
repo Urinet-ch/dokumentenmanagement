@@ -47,6 +47,10 @@ public interface PostfachPort {
         default void zuGross(String messageId) throws Exception {
             throw new IllegalStateException("Übergrosse Nachricht kann nicht verbucht werden");
         }
+
+        default void zerlegungAbgelehnt(String messageId) throws Exception {
+            throw new IllegalStateException("Nachricht kann nicht als abgelehnt verbucht werden");
+        }
     }
 
     /** IMAP-Ordner nach der Verarbeitung (Req 1.4, 1.5). */

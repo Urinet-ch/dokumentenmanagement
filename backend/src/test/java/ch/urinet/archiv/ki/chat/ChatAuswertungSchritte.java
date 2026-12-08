@@ -255,6 +255,14 @@ public class ChatAuswertungSchritte {
         }
         gespraeche.computeIfAbsent(mandant, ignored -> new ArrayList<>()).add(gespraech);
         try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement frage = verbindung.prepareStatement("insert into " + s
+                     + ".chat_nachricht (gespraech_id, rolle, inhalt, zeit) values (?, 'BENUTZER', ?, ?)")) {
+            frage.setObject(1, gespraech);
+            frage.setString(2, "Synthetische Frage");
+            frage.setTimestamp(3, Timestamp.from(jetzt));
+            frage.executeUpdate();
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement daten = verbindung.prepareStatement("with antworten as ("
                      + "insert into " + s + ".chat_nachricht "
                      + "(gespraech_id, rolle, inhalt, status, quellen, zeit) "
@@ -300,7 +308,7 @@ public class ChatAuswertungSchritte {
     @Wenn("«{word}» exportiert die Chat-Auswertung für die letzten 30 Tage")
     public void auswertungExportieren(String benutzer) throws IOException {
         LocalDate bis = LocalDate.now(ZoneId.of("Europe/Zurich"));
-        String token = Testanmeldung.anmelden(benutzer, true).path("access_token");
+        String token = Testanmeldung.token(benutzer);
         urspruenglichesStepUp = ClientProxy.unwrap(stepUp);
         QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
             @Override

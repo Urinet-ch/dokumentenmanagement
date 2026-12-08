@@ -8,7 +8,7 @@ Funktionalität: Archivierung (ARCHIVIEREN) mit Fehlerfall und Wiederholung
   Hintergrund:
     Angenommen die Archivierung ist bereit
 
-  @req-6.4 @req-6.8
+  @req-6.4 @req-6.8 @infra-ablage-testaufraeumen
   Szenario: Eine abweichende Prüfsumme stoppt die Archivierung, nach der Korrektur archiviert «wiederholen»
     Angenommen im Mandanten «urinet» liegt das Dokument «A» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Wenn «inhaber-urinet» das Dokument «A» so bestätigt:
@@ -42,7 +42,7 @@ Funktionalität: Archivierung (ARCHIVIEREN) mit Fehlerfall und Wiederholung
     Und liegen alle Dateien von «A» unter archiv/ mit Versions-ID und Sperre bis mindestens heute
     Und ist der Eingang von «A» leer
 
-  @req-3.12 @req-16.7
+  @req-3.12 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Die Mail zur gescheiterten Archivierung nennt den Dateinamen nicht
     Angenommen im Mandanten «urinet» liegt das Dokument «A» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und das Dokument «A» hat den Dateinamen «Geheimname_Mailprobe-4711.pdf»
