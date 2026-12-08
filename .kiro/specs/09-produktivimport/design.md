@@ -546,6 +546,10 @@ Quelllauf-Endpunkte brauchen eine ausdrücklich gelistete Ausnahme (Folgeänderu
 #### Umsetzung (Aufgabe 29.4, 28.11.2026)
 - `GmailLabelKonfiguration` validiert Quelle, Startdatum und Laufgrenze; `quelle.geheimnis` speichert das App-Passwort über
   `Verschluesselung` mit mandantenspezifischem Bezug. Nur der Worker entschlüsselt es; Antworten und Logs enthalten es nicht.
+- Der AES-GCM-Bezug des App-Passworts bindet zusätzlich Quelle, Host, Port und Benutzer. Eine Änderung dieser
+  Serverangaben löscht das gespeicherte Passwort atomar mit der Konfigurationsänderung; bei einem unpassenden Bezug
+  wird es verworfen und der Lauf fail closed beendet. Damit sind vor dieser Änderung gespeicherte Passwörter nicht
+  mehr verwendbar und müssen vor dem nächsten Gmail-Import neu eingegeben werden. Eine Datenbankmigration ist nicht nötig.
 - `GmailQuelllaufStarten` reiht `QUELLLAUF_GMAIL` ein. `GmailImportHandler` liest das Label über
   `ImapPostfach.abrufenNurLesend`; der Ordner ist `READ_ONLY`, Abrufe verwenden `BODY.PEEK`, das Schliessen expungiert
   nicht, und es gibt keinen Aufruf zum Anlegen, Abonnieren, Verschieben oder Markieren.

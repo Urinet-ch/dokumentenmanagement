@@ -184,6 +184,19 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Dann antwortet das Quellenregister mit Status 201
     Und ist für den Gmail-Quelllauf ein Auftrag «QUELLLAUF_GMAIL» eingereiht
 
+  @req-7.1
+  Szenario: Geänderte Serverangaben verwerfen den gespeicherten Zugang
+    Wenn «inhaber-urinet» die Gmail-Quelle «gmail» mit synthetischer Konfiguration setzt
+    Dann antwortet das Quellenregister mit Status 200
+    Wenn «inhaber-urinet» das Geheimnis der Quelle «gmail» setzt
+    Dann antwortet das Quellenregister mit Status 204
+    Wenn «inhaber-urinet» die Gmail-Quelle «gmail» mit geänderter Serverkonfiguration setzt
+    Dann antwortet das Quellenregister mit Status 200
+    Wenn «inhaber-urinet» das Quellenregister abfragt
+    Dann enthält das Quellenregister diese Quellen:
+      | code | typ         | status | geheimnis |
+      | gmail | GMAIL_LABEL | OFFEN  | nein      |
+
   @req-7.2
   Szenario: Ein Gmail-Label bleibt beim lesenden Abruf unverändert
     Angenommen ein Gmail-Label mit einer synthetischen Nachricht existiert
