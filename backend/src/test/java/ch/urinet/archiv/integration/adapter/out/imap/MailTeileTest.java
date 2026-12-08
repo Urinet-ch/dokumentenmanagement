@@ -140,6 +140,18 @@ class MailTeileTest {
     }
 
     @Test
+    void absenderbestaetigungWertetKeineErgebnisseAusKommentarenOderZitaten() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; spf=pass (synthetic dmarc=pass header.from=example.invalid)");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; spf=pass reason=\"synthetic dmarc=pass header.from=example.invalid\"");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
     void absenderbestaetigungErkenntGleichheitszeichenImWert() throws Exception {
         MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
         nachricht.setHeader("Authentication-Results",
@@ -147,6 +159,10 @@ class MailTeileTest {
                         + "dmarc=pass header.from=example.invalid");
 
         assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isTrue();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; smtp=pass smtp.mailfrom=synthetic=value; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
     }
 
     @Test

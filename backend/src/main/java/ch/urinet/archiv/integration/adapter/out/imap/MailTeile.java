@@ -57,6 +57,10 @@ final class MailTeile {
     private static final Pattern UMBRUCH = Pattern.compile("(?i)<br\\s*/?>|</(p|div|tr|li|h[1-6])\\s*>");
     private static final Pattern TAG = Pattern.compile("(?s)<[^>]*>");
     private static final Pattern AUTH_KEYWORD = Pattern.compile("[A-Za-z0-9_-]+");
+    private static final Pattern AUTH_ADRESSE_MIT_GLEICH = Pattern.compile(
+            "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+                    + "@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+                    + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*");
 
     private final Path verzeichnis;
     private final long eingebettetAb;
@@ -347,7 +351,11 @@ final class MailTeile {
             wert.append(token.wert());
             i++;
         }
-        return wert.isEmpty() ? Optional.empty() : Optional.of(new AuthWert(wert.toString(), i));
+        if (wert.isEmpty() || wert.indexOf("=") >= 0
+                && !AUTH_ADRESSE_MIT_GLEICH.matcher(wert).matches()) {
+            return Optional.empty();
+        }
+        return Optional.of(new AuthWert(wert.toString(), i));
     }
 
     private static boolean authKeyword(String wert) {
