@@ -17,6 +17,7 @@ Funktionalität: Eingangskorb in der PWA
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eingangskorb 2 Einträge
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Und zeigt der Eintrag «Rechnung Bürobedarf» ein Vorschaubild
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Art» den Wert «Lieferantenrechnung» ohne «bitte prüfen»
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Belegdatum» den Wert «02.11.2026» ohne «bitte prüfen»

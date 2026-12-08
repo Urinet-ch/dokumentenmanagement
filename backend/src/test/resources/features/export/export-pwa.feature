@@ -13,6 +13,7 @@ Funktionalität: Jahresexport in der PWA
     Und die Export-Schnittstelle ist eine Attrappe
     Und ich bin als «<rolle>» im Mandanten «urinet» angemeldet
     Und ich im Menü «Jahresexport» wähle
+    Dann hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     # Hilfetext hinter dem Info-Symbol (Auftrag Fabian 29.11.2026, docs/ui-vereinfachung-2911.md)
     Und beschreibt der Info-Hinweis «Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.» das Feld «Geschäftsjahr»
     Wenn ich das Info-Symbol zu «Geschäftsjahr» antippe

@@ -8,6 +8,7 @@ Funktionalität: Anmeldung in der PWA mit OIDC und PKCE
   Szenario: Anmeldung mit PKCE, Tokens nur im Arbeitsspeicher
     Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
     Wenn ich die Startseite öffne
+    Dann hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Und ich mich anmelde
     Dann hat die Anmeldung PKCE mit S256 verwendet
     Und sehe ich «Test mitarbeiter» und «urinet» in der Kopfzeile
