@@ -38,6 +38,7 @@ public class MandantAufloesung {
             }
             if (ausAnmeldung instanceof MandantAusAnmeldung.Anonym && kontext.inProvisionierung(code)) {
                 return verzeichnis.aktivesSchema(code).or(() -> verzeichnis.schemaInProvisionierung(code))
+                        .filter(code.schema()::equals)
                         .orElseThrow(() -> new MandantVerweigert("Mandant unbekannt oder inaktiv"));
             }
             return aktivesSchema(code);
@@ -73,6 +74,7 @@ public class MandantAufloesung {
 
     private String aktivesSchema(MandantCode code) {
         return verzeichnis.aktivesSchema(code)
+                .filter(code.schema()::equals)
                 .orElseThrow(() -> new MandantVerweigert("Mandant unbekannt oder inaktiv"));
     }
 }
