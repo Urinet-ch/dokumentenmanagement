@@ -376,11 +376,20 @@ public class WissenManuellerEntwurfSchritte {
     private void inTransaktion(SqlArbeit arbeit) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection()) {
             verbindung.setAutoCommit(false);
-            try (var befehl = verbindung.createStatement()) {
-                befehl.execute("set local session_replication_role = replica");
+            try {
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                arbeit.ausfuehren(verbindung);
+                verbindung.commit();
+            } catch (SQLException | RuntimeException | Error e) {
+                try {
+                    verbindung.rollback();
+                } catch (SQLException rollbackFehler) {
+                    e.addSuppressed(rollbackFehler);
+                }
+                throw e;
             }
-            arbeit.ausfuehren(verbindung);
-            verbindung.commit();
         }
     }
 

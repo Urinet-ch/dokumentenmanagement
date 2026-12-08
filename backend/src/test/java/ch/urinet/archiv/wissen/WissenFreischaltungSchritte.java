@@ -100,6 +100,7 @@ public class WissenFreischaltungSchritte {
                                 Testanmeldung.sub(benutzer)))),
                 () -> assertAll("Widerrufs-Zwischenspeicher abwarten",
                         widerrufeneSitzungen.keySet().stream().<Executable>map(benutzer -> () -> {
+                            // der Zwischenspeicher des Widerrufs hält höchstens wenige Sekunden
                             long bis = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
                             while (tokenWiderruf.widerrufen(Testanmeldung.sub(benutzer), Instant.EPOCH)
                                     && System.nanoTime() < bis) {
