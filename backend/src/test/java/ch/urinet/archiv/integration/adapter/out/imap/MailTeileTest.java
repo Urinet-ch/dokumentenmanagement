@@ -17,12 +17,15 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Auswahl der Anhänge und des Textes (Spec 02, Req 1.2, 1.3): eingebettete Bilder sind kein Anhang, angehängte
@@ -57,6 +60,68 @@ class MailTeileTest {
         assertThat(MailTeile.ohneMarkup("<html><head><style>p{}</style></head><body><p>Guten Tag</p>"
                 + "<script>alert(1)</script>Rechnung&nbsp;&amp;&nbsp;Offerte<br>Gruss</body></html>"))
                 .isEqualTo("Guten Tag\nRechnung & Offerte\nGruss");
+    }
+
+    @Test
+    void mimeTiefeAnDerGrenzeUndDarueber() throws Exception {
+        MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(3)));
+        assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 3, Duration.ofSeconds(5)).text())
+                .isEqualTo("Synthetischer Text");
+        assertThatThrownBy(() -> MailTeile.lesen(neuGelesen(nachricht(verschachtelt(4))), verzeichnis,
+                SCHWELLE, false, 3, Duration.ofSeconds(5)))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+        assertThatThrownBy(() -> MailTeile.lesen(neuGelesen(nachricht(verschachtelt(4))), verzeichnis,
+                SCHWELLE, true, 3, Duration.ofSeconds(5)))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+    }
+
+    @Test
+    void zeitgrenzeUndGrosserHtmlText() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("<p>" + "x".repeat(MailTeile.MAX_TEXT) + "</p>", "html"));
+        MimeMessage nachricht = neuGelesen(nachricht(inhalt));
+        assertThatThrownBy(() -> MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 32, Duration.ofNanos(1)))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+        assertTimeoutPreemptively(Duration.ofSeconds(3), () ->
+                assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE).text()).isNotEmpty());
+    }
+
+    @Test
+    void zeitgrenzeGiltAuchBeiDerHtmlBereinigung() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("<p>" + "x".repeat(20_000) + "</p>", "html"));
+        MimeMessage nachricht = neuGelesen(nachricht(inhalt));
+        AtomicLong uhr = new AtomicLong();
+        assertThatThrownBy(() -> MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 32,
+                Duration.ofNanos(500), Duration.ofNanos(20), uhr::getAndIncrement))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+        uhr.set(0);
+        assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 32, Duration.ofNanos(500),
+                Duration.ofNanos(500), uhr::getAndIncrement).text()).hasSize(20_000);
+    }
+
+    @Test
+    void normaleNachrichtMitAnhangBleibtUnveraendert() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("Synthetischer Text", "plain"));
+        inhalt.addBodyPart(datei(PDF, "application/pdf", "beilage.pdf", Part.ATTACHMENT, null));
+        MailTeile teile = lesen(inhalt);
+        assertThat(teile.text()).isEqualTo("Synthetischer Text");
+        assertThat(namen(teile)).containsExactly("beilage.pdf");
+        assertThat(Files.readAllBytes(teile.anhaenge().getFirst().datei())).isEqualTo(PDF);
+    }
+
+    private static MimeMultipart verschachtelt(int tiefe) throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("Synthetischer Text", "plain"));
+        for (int i = 1; i < tiefe; i++) {
+            MimeBodyPart teil = new MimeBodyPart();
+            teil.setContent(inhalt);
+            MimeMultipart aussen = new MimeMultipart("mixed");
+            aussen.addBodyPart(teil);
+            inhalt = aussen;
+        }
+        return inhalt;
     }
 
     @Test
