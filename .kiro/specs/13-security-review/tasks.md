@@ -237,13 +237,16 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.5_
 
 - [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
+  - Nachprüfung 08.12.2026 (7.5): nicht bestanden – Hauptteil aus PR #1041 wirksam; offen bleiben die Ergänzungen
+    aus der Zweitlesung (SR-B5-Z5, SR-B5-Z6). Nach deren Umsetzung erneut nachprüfen.
   - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
   - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
     Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
-- [ ] 46.22 SR-B5-03 Grenzen beim Zerlegen eingehender Mails (Stufe `mittel`) [Backend]
+- [x] 46.22 SR-B5-03 Grenzen beim Zerlegen eingehender Mails (Stufe `mittel`) [Backend]
+  - Erledigt 08.12.2026: PR #1042; Nachprüfung (7.5) bestanden.
   - Betroffen: Spec 02, Requirement 1.2 und 1.3; Klartext in der privaten Befundliste (E8).
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
@@ -268,6 +271,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
+  - Nachprüfung 08.12.2026 (7.5): nicht bestanden – PR #1034 teilweise wirksam, Ergänzung nötig (Klartext in der
+    privaten Befundliste, E8).
   - Betroffen: Spec 01, Req 10.3, 15.1, 15.5. Prüfbereich B8, ASVS V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -307,7 +312,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
 
-- [ ] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
+- [x] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
+  - Erledigt 08.12.2026: PR #1053; Nachprüfung (7.5) bestanden.
   - Betroffen: Spec 01, Req 10.2, 10.8; Spec 09, Req 15.1. Prüfbereich B3, ASVS V16, V8.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
