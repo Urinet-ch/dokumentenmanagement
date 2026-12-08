@@ -39,7 +39,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             "quarkus.s3.aws.credentials.static-provider.access-key-id", "s3_app_zugang_id",
             "quarkus.s3.aws.credentials.static-provider.secret-access-key", "s3_app_zugang_geheimnis",
             "archiv.manifest.schluessel", "archiv_manifest_key",
-            "archiv.api-token.hash-schluessel", "archiv_api_token_hash_key",
+            "archiv.api-token.hash-schluessel", "archiv_db_app",
             "archiv.verwaltung.keycloak.client-secret", "keycloak_verwaltung_secret");
     private static final String DATEI_QUELLE = "FileSystemConfigSource[";
 
@@ -76,9 +76,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         }
         boolean tokenRolle = rollen.contains("api") || rollen.contains("kommando");
         if (tokenRolle && !pflicht.isEmpty()) {
-            pflicht.add("archiv_api_token_hash_key");
-        } else if (!tokenRolle) {
-            pflicht.remove("archiv_api_token_hash_key");
+            pflicht.add("archiv_db_app");
         }
         // Pflicht erst, wenn die Admin-Adresse gesetzt ist (Spec 06, 19.3); ohne sie meldet der Adapter «nicht erreichbar».
         if (!pflicht.isEmpty() && !werte(lesen, ADMIN_URL).isEmpty()
@@ -125,7 +123,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         String roh = ziel.getRawValue() != null ? ziel.getRawValue() : ziel.getValue();
         String referenz = roh == null ? null : roh.trim();
         return ausDatei(ziel) || ("${" + datei + "}").equals(referenz)
-                || ((datei.equals("keycloak_verwaltung_secret") || datei.equals("archiv_api_token_hash_key"))
+                || (datei.equals("keycloak_verwaltung_secret")
                         && ("${" + datei + ":}").equals(referenz));
     }
 }

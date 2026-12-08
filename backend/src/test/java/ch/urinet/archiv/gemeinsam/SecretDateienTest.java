@@ -60,13 +60,14 @@ public class SecretDateienTest {
                 .isEqualTo("attrappe-schluessel-id");
         assertThat(config.getValue("quarkus.s3.aws.credentials.static-provider.secret-access-key", String.class))
                 .isEqualTo("attrappe-geheimnis");
-        assertThat(config.getValue("quarkus.datasource.password", String.class)).isEqualTo("attrappe-app");
+        assertThat(config.getValue("quarkus.datasource.password", String.class))
+                .isEqualTo("synthetic-app-database-password-not-a-secret");
         assertThat(config.getValue("quarkus.liquibase.password", String.class)).isEqualTo("attrappe-owner");
         assertThat(config.getValue("infomaniak_ai_token", String.class).strip()).isEqualTo("attrappe-ki-token");
         assertThat(config.getValue("archiv.manifest.schluessel", String.class))
                 .isEqualTo("attrappe-manifest-schluessel");
         assertThat(config.getValue("archiv.api-token.hash-schluessel", String.class))
-                .isEqualTo("synthetic-hmac-test-key-placeholder-not-secret");
+                .isEqualTo("synthetic-app-database-password-not-a-secret");
         assertThat(config.getValue("archiv.verwaltung.keycloak.client-secret", String.class))
                 .isEqualTo("attrappe-keycloak-client");
     }

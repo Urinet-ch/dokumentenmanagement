@@ -40,8 +40,7 @@ class SecretPruefungTest {
 
     @Test
     void dateiFehlt() throws IOException {
-        dateien("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_db_owner", "archiv_manifest_key",
-                "archiv_api_token_hash_key");
+        dateien("s3_app_zugang_id", "s3_app_zugang_geheimnis", "archiv_db_owner", "archiv_manifest_key");
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_OWNER, String.class))
                 .hasMessageContaining("archiv_db_app")
                 .hasMessageContaining("infomaniak_ai_token")
@@ -51,22 +50,26 @@ class SecretPruefungTest {
     @Test
     @Tag("spec-01")
     @Tag("req-2.5")
-    void apiTokenSchluesselDateiIstPflicht() throws IOException {
-        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
+    void apiTokenSchluesselErfordertAppGeheimnisDatei() throws IOException {
+        dateien("s3_app_zugang_id");
+        Map<String, String> ohneAppGeheimnis = Map.of(SecretPruefung.PFLICHT, "s3_app_zugang_id",
+                SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, "");
 
-        assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class))
-                .hasMessageContaining("archiv_api_token_hash_key");
+        assertThatThrownBy(() -> config("api", ohneAppGeheimnis)
+                .getValue("quarkus.s3.aws.credentials.static-provider.access-key-id", String.class))
+                .hasMessageContaining("archiv_db_app");
     }
 
     @Test
     @Tag("spec-01")
     @Tag("req-2.5")
     void apiTokenSchluesselIstFuerWorkerNichtPflicht() throws IOException {
-        dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "infomaniak_ai_token", "archiv_manifest_key");
+        dateien("s3_app_zugang_id");
+        Map<String, String> ohneAppGeheimnis = Map.of(SecretPruefung.PFLICHT, "s3_app_zugang_id",
+                SecretPruefung.MIGRIEREN, "false");
 
-        assertThatCode(() -> config("worker", Map.of()).getValue(DB_APP, String.class))
+        assertThatCode(() -> config("worker", ohneAppGeheimnis)
+                .getValue("quarkus.s3.aws.credentials.static-provider.access-key-id", String.class))
                 .doesNotThrowAnyException();
     }
 
@@ -100,8 +103,7 @@ class SecretPruefungTest {
     void workerLehntZugaengeAusDerUmgebungOhneWertInDerMeldungAb() throws IOException {
         alleDateien();
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
-            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")
-                    || ziel.getValue().equals("archiv_api_token_hash_key")) {
+            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")) {
                 continue;
             }
             assertThatThrownBy(() -> config("worker", Map.of(SecretPruefung.MIGRIEREN, "false",
@@ -115,7 +117,7 @@ class SecretPruefungTest {
     @Test
     void eigentuemerNurBeiMigration() throws IOException {
         dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
-                "archiv_manifest_key", "archiv_api_token_hash_key", "keycloak_verwaltung_secret");
+                "archiv_manifest_key", "keycloak_verwaltung_secret");
         assertThatCode(() -> config("worker", Map.of()).getValue(DB_APP, String.class)).as("Worker")
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class)).as("API")
@@ -124,7 +126,7 @@ class SecretPruefungTest {
 
     @Test
     void keycloakSecretNurFuerApiUndKommando() throws IOException {
-        dateien("archiv_db_app", "archiv_api_token_hash_key");
+        dateien("archiv_db_app");
         Map<String, String> ohneMigration = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false");
 
@@ -140,7 +142,7 @@ class SecretPruefungTest {
 
     @Test
     void keycloakSecretErstMitAdminAdresse() throws IOException {
-        dateien("archiv_db_app", "archiv_api_token_hash_key");
+        dateien("archiv_db_app");
         Map<String, String> ohneAdresse = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",
                 SecretPruefung.MIGRIEREN, "false", SecretPruefung.ADMIN_URL, "");
 
@@ -162,7 +164,7 @@ class SecretPruefungTest {
     @Tag("req-16.24")
     void stufePOhneKiUndManifestSchluesselZulaessigUndStufeBVerlangtKiToken() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "keycloak_verwaltung_secret", "archiv_api_token_hash_key");
+                "keycloak_verwaltung_secret");
         String pflichtOhneKiOderManifest = "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
         SmallRyeConfig stufeP = config("api", Map.of(SecretPruefung.PFLICHT, pflichtOhneKiOderManifest));
 
@@ -179,8 +181,7 @@ class SecretPruefungTest {
 
     private void alleDateien() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id", "s3_app_zugang_geheimnis",
-                "infomaniak_ai_token", "archiv_manifest_key", "archiv_api_token_hash_key",
-                "keycloak_verwaltung_secret");
+                "infomaniak_ai_token", "archiv_manifest_key", "keycloak_verwaltung_secret");
     }
 
     private void dateien(String... namen) throws IOException {
@@ -198,8 +199,7 @@ class SecretPruefungTest {
         Map<String, String> werte = new HashMap<>();
         werte.put("archiv.rolle", rolle);
         werte.put("%prod." + SecretPruefung.PFLICHT,
-                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key,"
-                        + "archiv_api_token_hash_key");
+                "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key");
         werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner");
         werte.put(SecretPruefung.MIGRIEREN, "true");
         werte.put("%prod." + SecretPruefung.ADMIN_URL, "http://kc:8080");

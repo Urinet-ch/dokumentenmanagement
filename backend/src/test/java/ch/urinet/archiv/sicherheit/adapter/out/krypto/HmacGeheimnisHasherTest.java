@@ -34,11 +34,8 @@ class HmacGeheimnisHasherTest {
     }
 
     @Test
-    void fehlenderSchluesselVerhindertDasHashen() {
-        HmacGeheimnisHasher ohneSchluessel = new HmacGeheimnisHasher("");
-
-        assertThatThrownBy(() -> ohneSchluessel.hashen("synthetic-token-value"))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("nicht konfiguriert");
+    void fehlenderSchluesselWirdAbgelehnt() {
+        assertThatThrownBy(() -> new HmacGeheimnisHasher(""))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

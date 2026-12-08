@@ -2,7 +2,6 @@ package ch.urinet.archiv.sicherheit.adapter.out.krypto;
 
 import ch.urinet.archiv.sicherheit.application.GeheimnisHasher;
 import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import javax.crypto.Mac;
@@ -11,31 +10,26 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.Base64;
-import java.util.Optional;
 
 @ApplicationScoped
 public class HmacGeheimnisHasher implements GeheimnisHasher {
 
     private static final String ALGORITHMUS = "HmacSHA256";
     private static final String FORMAT = "hmac-sha256$v1$";
+    private static final byte[] KDF_KONTEXT = "urinet/archiv/api-token-hash/v1".getBytes(StandardCharsets.UTF_8);
     private static final int SCHLUESSEL_MIN_BYTES = 32;
     private static final int SCHLUESSEL_MAX_BYTES = 4096;
     private static final int HASH_BYTES = 32;
 
     private final byte[] schluessel;
 
-    @Inject
     public HmacGeheimnisHasher(
-            @ConfigProperty(name = "archiv.api-token.hash-schluessel") Optional<String> schluessel) {
-        this(schluessel.orElse(""));
-    }
-
-    public HmacGeheimnisHasher(String schluessel) {
+            @ConfigProperty(name = "archiv.api-token.hash-schluessel") String schluessel) {
         byte[] bytes = schluessel.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length != 0 && (bytes.length < SCHLUESSEL_MIN_BYTES || bytes.length > SCHLUESSEL_MAX_BYTES)) {
+        if (bytes.length < SCHLUESSEL_MIN_BYTES || bytes.length > SCHLUESSEL_MAX_BYTES) {
             throw new IllegalArgumentException("API-Token-Schlüssel muss zwischen 32 und 4096 Byte lang sein");
         }
-        this.schluessel = bytes.clone();
+        this.schluessel = ableiten(bytes);
     }
 
     @Override
@@ -60,13 +54,20 @@ public class HmacGeheimnisHasher implements GeheimnisHasher {
     }
 
     private byte[] berechnen(String geheimnis) {
-        if (schluessel.length == 0) {
-            throw new IllegalStateException("API-Token-Schlüssel ist nicht konfiguriert");
-        }
         try {
             Mac mac = Mac.getInstance(ALGORITHMUS);
             mac.init(new SecretKeySpec(schluessel, ALGORITHMUS));
             return mac.doFinal(geheimnis.getBytes(StandardCharsets.UTF_8));
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA-256 ist nicht verfügbar", e);
+        }
+    }
+
+    private static byte[] ableiten(byte[] geheimnis) {
+        try {
+            Mac mac = Mac.getInstance(ALGORITHMUS);
+            mac.init(new SecretKeySpec(geheimnis, ALGORITHMUS));
+            return mac.doFinal(KDF_KONTEXT);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("HMAC-SHA-256 ist nicht verfügbar", e);
         }
