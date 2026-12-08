@@ -66,8 +66,8 @@ public class SecretDateienTest {
         assertThat(config.getValue("infomaniak_ai_token", String.class).strip()).isEqualTo("attrappe-ki-token");
         assertThat(config.getValue("archiv.manifest.schluessel", String.class))
                 .isEqualTo("attrappe-manifest-schluessel");
-        assertThat(config.getValue("archiv.api-token.hash-schluessel", String.class))
-                .isEqualTo("synthetic-app-database-password-not-a-secret");
+        assertThat(config.getValue("archiv.api-token.pepper-datei", String.class))
+                .isEqualTo("synthetic-test-pepper-for-token-verification");
         assertThat(config.getValue("archiv.verwaltung.keycloak.client-secret", String.class))
                 .isEqualTo("attrappe-keycloak-client");
     }

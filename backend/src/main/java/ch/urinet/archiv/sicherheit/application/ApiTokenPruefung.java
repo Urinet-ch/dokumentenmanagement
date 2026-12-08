@@ -28,7 +28,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Die Attrappe entsteht beim Start ({@link #attrappeBerechnen()}), nicht bei der ersten Anfrage, und zwar über die
  * {@link HashSperre}: So entsteht auch die Sperre beim Start, und ungültige Einstellungen brechen ihn ab.
  * <p>
- * Prüfungen laufen über die {@link HashSperre}; auch die Attrappe nimmt denselben Prüfpfad.
+ * Prüfungen historischer Werte laufen über die {@link HashSperre}; aktuelle HMAC-Vergleiche benötigen keinen Platz.
+ * Auch die Attrappe nimmt denselben Vergleichspfad.
  * <p>
  * {@code zuletzt} wird höchstens einmal pro Minute und Token nachgeführt; ein Fehler dabei bricht die Anfrage nicht ab
  * und wird nur mit ID und Ursachen-Kette (Klassennamen, SQLState) geloggt, nie mit Meldungen.
@@ -101,20 +102,34 @@ public class ApiTokenPruefung {
     public Optional<ApiClient> pruefen(ApiToken token, Optional<String> quelle) {
         Optional<ApiClientRegister.Zugang> zugang = register.finden(token.id());
         if (zugang.isEmpty()) {
-            pruefGrenzen.pruefen(quelle);
             String attrappeHash = attrappeBerechnen();
-            sperre.ausfuehren(() -> hasher.pruefen(token.geheimnis(), attrappeHash));
+            boolean passt = pruefenMitSperre(token.geheimnis(), attrappeHash);
+            if (!passt) {
+                pruefGrenzen.pruefen(quelle);
+            }
             return Optional.empty();
         }
         ApiClient client = zugang.get().client();
+        Instant jetzt = uhr.instant();
+        boolean nutzbar = client.aktiv() && client.gueltigBis().filter(bis -> !bis.isAfter(jetzt)).isEmpty();
         boolean passt = cacheTreffer(client, token.geheimnis());
         boolean ausCache = passt;
         if (!passt) {
-            pruefGrenzen.pruefen(quelle);
-            passt = sperre.ausfuehren(() -> hasher.pruefen(token.geheimnis(), zugang.get().hash()));
+            String gespeicherterHash = zugang.get().hash();
+            java.util.function.Supplier<Boolean> vergleichen = () -> {
+                boolean stimmt = hasher.pruefen(token.geheimnis(), gespeicherterHash);
+                if (stimmt && nutzbar && hasher.erneuerungNoetig(gespeicherterHash)) {
+                    register.hashErsetzen(client.id(), gespeicherterHash, hasher.hashen(token.geheimnis()));
+                }
+                return stimmt;
+            };
+            passt = hasher.benoetigtSperre(gespeicherterHash)
+                    ? sperre.ausfuehren(vergleichen) : vergleichen.get();
+            if (!passt) {
+                pruefGrenzen.pruefen(quelle);
+            }
         }
-        Instant jetzt = uhr.instant();
-        if (!passt || !client.aktiv() || client.gueltigBis().filter(bis -> !bis.isAfter(jetzt)).isPresent()) {
+        if (!passt || !nutzbar) {
             return Optional.empty();
         }
         // Nur nach erfolgreicher Prüfung einschreiben; der Ablauf ist absolut und wird nicht verlängert.
@@ -193,6 +208,12 @@ public class ApiTokenPruefung {
     }
 
     private record CacheEintrag(byte[] geheimnisHmac, Instant ablauf) {
+    }
+
+    private boolean pruefenMitSperre(String geheimnis, String hash) {
+        return hasher.benoetigtSperre(hash)
+                ? sperre.ausfuehren(() -> hasher.pruefen(geheimnis, hash))
+                : hasher.pruefen(geheimnis, hash);
     }
 
     private static ApiTokenPruefGrenzen testGrenzen(Clock uhr) {

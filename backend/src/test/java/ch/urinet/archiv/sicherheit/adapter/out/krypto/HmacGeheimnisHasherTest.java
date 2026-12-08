@@ -35,7 +35,9 @@ class HmacGeheimnisHasherTest {
 
     @Test
     void fehlenderSchluesselWirdAbgelehnt() {
-        assertThatThrownBy(() -> new HmacGeheimnisHasher(""))
-                .isInstanceOf(IllegalArgumentException.class);
+        HmacGeheimnisHasher ohnePepper = new HmacGeheimnisHasher("");
+
+        assertThatThrownBy(() -> ohnePepper.hashen("synthetic-token-value"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Pepper fehlt");
     }
 }

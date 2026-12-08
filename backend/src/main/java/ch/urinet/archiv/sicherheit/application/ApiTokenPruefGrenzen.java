@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/** Begrenzung neuer API-Token-Prüfungen je Quelladresse, bevor die {@link HashSperre} belegt wird. */
+/** Begrenzung fehlgeschlagener API-Token-Prüfungen je Quellpräfix. */
 @ApplicationScoped
 public class ApiTokenPruefGrenzen {
 
@@ -73,7 +73,6 @@ public class ApiTokenPruefGrenzen {
     private Einstellung einstellung;
     private final Clock uhr;
     private final Map<String, Bucket> quellen = new HashMap<>();
-    private Bucket sammel;
     private Instant letzteBereinigung = Instant.EPOCH;
 
     @Inject
@@ -98,10 +97,9 @@ public class ApiTokenPruefGrenzen {
     public synchronized void einstellen(Einstellung neu) {
         this.einstellung = neu;
         quellen.clear();
-        sammel = null;
     }
 
-    /** Jede Prüfung ohne gültigen Cache-Treffer nimmt vor der HashSperre eine Marke. */
+    /** Nur fehlgeschlagene Prüfungen nehmen eine Marke; erfolgreiche Prüfungen bleiben auch bei voller Tabelle verfügbar. */
     public synchronized void pruefen(Optional<String> quelle) {
         Instant jetzt = uhr.instant();
         String adresse = quelle.filter(wert -> !wert.isBlank()).map(String::strip).map(ApiTokenPruefGrenzen::schluessel)
@@ -115,14 +113,14 @@ public class ApiTokenPruefGrenzen {
         bucket.nehmen();
     }
 
-    /** IPv6 zählt je /64 (ein Angreifer besitzt ein ganzes Präfix); alles andere unverändert. */
+    /** IPv6 zählt je /48; alles andere unverändert. */
     static String schluessel(String adresse) {
         if (adresse.indexOf(':') < 0 || adresse.length() > 45) {
             return adresse;
         }
         try {
             if (InetAddress.ofLiteral(adresse) instanceof Inet6Address v6) {
-                return HexFormat.of().formatHex(v6.getAddress(), 0, 8) + "/64";
+                return HexFormat.of().formatHex(v6.getAddress(), 0, 6) + "/48";
             }
         } catch (IllegalArgumentException e) {
             // keine Adresse: unverändert zählen
@@ -141,10 +139,7 @@ public class ApiTokenPruefGrenzen {
                 quellen.values().removeIf(eintrag -> eintrag.voll(jetzt));
             }
             if (quellen.size() >= einstellung.maxQuellen()) {
-                if (sammel == null) {
-                    sammel = new Bucket(einstellung, jetzt);
-                }
-                return sammel;
+                throw new ZuVieleAnfragen(ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG, 1);
             }
         }
         Bucket neu = new Bucket(einstellung, jetzt);
@@ -158,7 +153,6 @@ public class ApiTokenPruefGrenzen {
 
     synchronized void fuerSzenarioZuruecksetzen() {
         quellen.clear();
-        sammel = null;
         letzteBereinigung = Instant.EPOCH;
     }
 }

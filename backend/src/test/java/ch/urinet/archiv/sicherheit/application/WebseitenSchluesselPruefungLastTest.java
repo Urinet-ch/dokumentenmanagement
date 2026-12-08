@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.application;
 
 import ch.urinet.archiv.sicherheit.adapter.out.krypto.HmacGeheimnisHasher;
+import ch.urinet.archiv.sicherheit.application.GeheimnisHasher;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
@@ -22,6 +23,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Tag("spec-03")
 @Tag("req-12.8")
@@ -40,34 +42,49 @@ class WebseitenSchluesselPruefungLastTest {
         ApiToken token = ApiToken.neu(zufall);
         register.anlegen(token, hasher);
         ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
-                new ApiTokenPruefGrenzen.Einstellung(5, 10, 100), uhr);
-        ApiTokenPruefung pruefung = new ApiTokenPruefung(register, hasher, uhr,
+                new ApiTokenPruefGrenzen.Einstellung(5, 1, 1), uhr);
+        int quellen = 20;
+        CountDownLatch fremdePruefungen = new CountDownLatch(quellen);
+        CountDownLatch fortsetzen = new CountDownLatch(1);
+        GeheimnisHasher unterBeobachtung = new GeheimnisHasher() {
+            @Override
+            public String hashen(String geheimnis) {
+                return hasher.hashen(geheimnis);
+            }
+
+            @Override
+            public boolean pruefen(String geheimnis, String hash) {
+                boolean passt = hasher.pruefen(geheimnis, hash);
+                if (!passt) {
+                    fremdePruefungen.countDown();
+                    warten(fortsetzen);
+                }
+                return passt;
+            }
+
+            @Override
+            public boolean benoetigtSperre(String hash) {
+                return hasher.benoetigtSperre(hash);
+            }
+        };
+        ApiTokenPruefung pruefung = new ApiTokenPruefung(register, unterBeobachtung, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), grenzen, Duration.ofMinutes(5),
                 geheimnis -> geheimnis.getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
         assertThat(pruefung.pruefen(token, Optional.of("synthetic-authorized-source"))).isPresent();
         uhr.weiter(Duration.ofMinutes(6));
+        grenzen.pruefen(Optional.of("synthetic-limited-source"));
 
-        int quellen = 20;
-        int pruefungenJeQuelle = 5;
         ExecutorService ausfuehrer = Executors.newFixedThreadPool(quellen);
-        CountDownLatch bereit = new CountDownLatch(quellen);
-        CountDownLatch start = new CountDownLatch(1);
         try {
             List<CompletableFuture<Void>> anfragen = new ArrayList<>();
             for (int i = 0; i < quellen; i++) {
                 String quelle = "synthetic-source-" + i;
-                anfragen.add(CompletableFuture.runAsync(() -> {
-                    bereit.countDown();
-                    warten(start);
-                    for (int anfrage = 0; anfrage < pruefungenJeQuelle; anfrage++) {
-                        assertThat(pruefung.pruefen(ApiToken.neu(zufall),
-                                Optional.of(quelle))).isEmpty();
-                    }
-                }, ausfuehrer));
+                anfragen.add(CompletableFuture.runAsync(() -> assertThatThrownBy(() ->
+                        pruefung.pruefen(ApiToken.neu(zufall), Optional.of(quelle)))
+                        .isInstanceOf(ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen.class), ausfuehrer));
             }
-            assertThat(bereit.await(5, TimeUnit.SECONDS)).isTrue();
-            start.countDown();
+            assertThat(fremdePruefungen.await(5, TimeUnit.SECONDS)).isTrue();
 
             assertThat(pruefung.pruefen(token, Optional.of("synthetic-authorized-source")))
                     .map(ApiClient::id).contains(token.id());
@@ -79,7 +96,7 @@ class WebseitenSchluesselPruefungLastTest {
                 }
             });
         } finally {
-            start.countDown();
+            fortsetzen.countDown();
             ausfuehrer.shutdownNow();
         }
     }
@@ -111,6 +128,11 @@ class WebseitenSchluesselPruefungLastTest {
         @Override
         public void anlegen(ApiClient client, String hash) {
             throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean hashErsetzen(String id, String erwarteterHash, String neuerHash) {
+            return false;
         }
 
         @Override

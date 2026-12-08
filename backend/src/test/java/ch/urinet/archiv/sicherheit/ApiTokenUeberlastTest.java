@@ -116,7 +116,7 @@ class ApiTokenUeberlastTest {
     }
 
     @Test
-    void ohneFreienPlatzSofort503MitRetryAfterUndOhneArgon2() throws Exception {
+    void ohneFreienPlatzSofort503MitRetryAfterUndOhnePruefwert() throws Exception {
         String oidc = Testanmeldung.token("inhaber-urinet");
         ZaehlenderHasher.anhalten(PARALLELE_PRUEFUNGEN);
         List<CompletableFuture<HttpResponse<String>>> belegt = new ArrayList<>();
