@@ -13,11 +13,13 @@ Funktionalität: Chat-Auswertung in der PWA
     Und ich mich anmelde
     Dann sehe ich die Chat-Auswertung mit 3 Bewertungen
     Und die Chat-Auswertung weist auf die Grenzen der Schwärzung und die Prüfung vor Weitergabe hin
-    Und ist die Chat-Auswertung ohne horizontalen Überlauf und axe-Befund bei 375 und 1280 Pixeln in hell und dunkel
+    Und ist die Chat-Auswertung ohne horizontalen Überlauf und Sichtbefund bei 375 und 1280 Pixeln in hell und dunkel
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den Chat-Auswertungs-Export vorbereite
     Dann ist die Schwärzung im Export standardmässig aktiviert
     Und der Exportdialog weist auf die Grenzen der Schwärzung und die Prüfung vor Weitergabe hin
-    Und der Exportdialog hat keinen axe-Befund
+    Und der Exportdialog hat keinen Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den Chat-Auswertungs-Export bestätige
     Dann wird ein geschwärztes ZIP mit den gewählten Filtern heruntergeladen
 

@@ -82,6 +82,23 @@ class SecretPruefungTest {
     }
 
     @Test
+    @Tag("spec-01")
+    @Tag("req-16.7")
+    void workerLehntZugaengeAusDerUmgebungOhneWertInDerMeldungAb() throws IOException {
+        alleDateien();
+        for (var ziel : SecretPruefung.ZIELE.entrySet()) {
+            if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")) {
+                continue;
+            }
+            assertThatThrownBy(() -> config("worker", Map.of(SecretPruefung.MIGRIEREN, "false",
+                            ziel.getKey(), "synthetischer-wert"))
+                    .getValue(DB_APP, String.class))
+                    .as(ziel.getKey()).hasMessageContaining(ziel.getValue())
+                    .hasMessageNotContaining("synthetischer-wert");
+        }
+    }
+
+    @Test
     void eigentuemerNurBeiMigration() throws IOException {
         dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
                 "archiv_manifest_key", "archiv_api_token_hash_key", "keycloak_verwaltung_secret");

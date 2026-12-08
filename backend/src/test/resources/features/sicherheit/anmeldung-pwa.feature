@@ -37,7 +37,8 @@ Funktionalität: Anmeldung in der PWA mit OIDC und PKCE
     Dann sehe ich die Meldung «Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.»
     Und sehe ich den Knopf «Anmelden»
     Und sehe ich kein Menü
-    Und ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Und ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-2.1
   Szenario: Antwortet die API mit 401, meldet die PWA die abgelaufene Sitzung

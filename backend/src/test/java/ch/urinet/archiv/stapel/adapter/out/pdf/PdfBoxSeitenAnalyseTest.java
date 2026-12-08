@@ -3,6 +3,8 @@ package ch.urinet.archiv.stapel.adapter.out.pdf;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.stapel.domain.TrennblattCode;
 import ch.urinet.archiv.stapel.domain.TrennblattSatz;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.qrcode.QRCodeWriter;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
@@ -15,6 +17,7 @@ import org.apache.pdfbox.pdmodel.common.PDStream;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -98,6 +101,35 @@ class PdfBoxSeitenAnalyseTest {
         var seite = analyseStandard().analysieren(datei, SCHWELLE).getFirst();
         assertThat(seite.typ()).isEqualTo(AnalysierteSeite.Typ.ORDNER);
         assertThat(seite.code()).isEqualTo(code);
+    }
+
+    @Test
+    @Tag("spec-09")
+    @Tag("req-3.1")
+    void ungueltigeTrennblattCodesBleibenSeiteninhalt() throws Exception {
+        Path datei = temp.resolve("seiten.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            for (String text : List.of("URINET-TRENN;v=2;art=QUITTUNG",
+                    "URINET-ORDNER;v=1;titel=Probe;titel=Andere")) {
+                var matrix = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 300, 300);
+                var bild = new BufferedImage(300, 300, BufferedImage.TYPE_BYTE_GRAY);
+                for (int y = 0; y < 300; y++) {
+                    for (int x = 0; x < 300; x++) {
+                        bild.getRaster().setSample(x, y, 0, matrix.get(x, y) ? 0 : 255);
+                    }
+                }
+                PDPage seite = new PDPage(PDRectangle.A4);
+                dokument.addPage(seite);
+                try (var inhalt = new PDPageContentStream(dokument, seite)) {
+                    inhalt.drawImage(LosslessFactory.createFromImage(dokument, bild), 200, 300, 170, 170);
+                }
+            }
+            dokument.save(datei.toFile());
+        }
+        var seiten = analyseStandard().analysieren(datei, SCHWELLE);
+        assertThat(seiten).extracting(AnalysierteSeite::typ)
+                .containsExactly(AnalysierteSeite.Typ.INHALT, AnalysierteSeite.Typ.INHALT);
+        assertThat(seiten).extracting(AnalysierteSeite::code).containsOnlyNulls();
     }
 
     @ParameterizedTest
