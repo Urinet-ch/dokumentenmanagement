@@ -29,6 +29,7 @@ class EinstellungsInventarTest {
                 .containsExactlyInAnyOrder(
                         "archiv.apps.urinet.ch",
                         "archiv.dump",
+                        "archiv.endpunkt-inventar.generieren",
                         "archiv.einfuehrung",
                         "archiv.example.invalid",
                         "archiv.ki.token-datei",
