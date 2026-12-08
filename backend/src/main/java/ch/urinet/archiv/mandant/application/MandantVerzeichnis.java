@@ -6,7 +6,8 @@ import java.util.Optional;
 
 /**
  * Driven Port: Schema eines aktiven Mandanten aus {@code public.mandant}; leer, wenn der Mandant fehlt oder inaktiv
- * ist. Ohne Cache, damit ein deaktivierter Mandant sofort gesperrt ist.
+ * ist. Ein zurückgegebenes Schema muss {@link MandantCode#schema()} entsprechen; Abweichungen gelten als nicht
+ * verfügbar. Ohne Cache, damit ein deaktivierter Mandant sofort gesperrt ist.
  */
 public interface MandantVerzeichnis {
 
