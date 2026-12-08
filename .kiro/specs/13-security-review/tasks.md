@@ -233,6 +233,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
 
 - [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
   - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
+  - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
+    Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
@@ -240,6 +242,13 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 02, Requirement 1.2 und 1.3; Klartext in der privaten Befundliste (E8).
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
+
+- [ ] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
+    als neu eingestuft; Klartext privat (E8).
+  - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.14_
 
 - [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
@@ -308,3 +317,11 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     alternativ Annahme als Restrisiko durch Fabian (7.6).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.3_
+
+- [ ] 46.123 SR-B3-Z1 Sichtumfang des Webseiten-Erfassungsschlüssels (`mittel`) [Backend]
+  - Betroffen: Spec 03, Req 10.8, 10.14; Spec 01, Req 2.6. Prüfbereich B3, ASVS V8. Aus der Zweitlesung, im Abgleich
+    der Lesungen (43.14) als neu eingestuft; Klartext privat (E8). Zusammenhang SR-B4-05.
+  - Ändert voraussichtlich Spec 03, Req 10.8 (Entscheid vom 13.11.2026) → im PR unter «Offen für Fabian» (7.7);
+    alternativ Annahme als Restrisiko durch Fabian (7.6) mit Ergänzung im Bedrohungsmodell.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.14_
