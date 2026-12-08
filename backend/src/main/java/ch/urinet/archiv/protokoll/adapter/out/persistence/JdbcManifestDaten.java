@@ -170,7 +170,8 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     @Override
     public Optional<Zustaendig> zustaendig(Instant zeitpunkt) {
         java.util.Objects.requireNonNull(zeitpunkt, "zeitpunkt");
-        String sql = "select datum, von, bis, sha256 from " + schema() + ".manifest where (von is null or von <= ?) "
+        String sql = "select datum, von, bis, sha256, vorher_sha256 from " + schema()
+                + ".manifest where (von is null or von <= ?) "
                 + "and bis > ? order by datum limit 1";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             p.setObject(1, zeit(zeitpunkt), Types.TIMESTAMP_WITH_TIMEZONE);
@@ -181,7 +182,8 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                 }
                 return Optional.of(new Zustaendig(r.getObject(1, LocalDate.class),
                         Optional.ofNullable(r.getObject(2, OffsetDateTime.class)).map(OffsetDateTime::toInstant),
-                        r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4)));
+                        r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4),
+                        Optional.ofNullable(r.getString(5))));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Zuständiges Manifest nicht gelesen", e);
@@ -274,7 +276,7 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
 
     @Override
     public Optional<ManifestVergleich.Fenster> naechstes(Optional<LocalDate> nach) {
-        String sql = "select datum, von, bis, sha256 from " + schema()
+        String sql = "select datum, von, bis, sha256, vorher_sha256 from " + schema()
                 + ".manifest where (cast(? as date) is null or datum > ?) order by datum limit 1";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             KurzeAbfrage.ohneJit(v);
@@ -286,10 +288,71 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                 }
                 return Optional.of(new ManifestVergleich.Fenster(r.getObject(1, LocalDate.class),
                         Optional.ofNullable(r.getObject(2, OffsetDateTime.class)).map(OffsetDateTime::toInstant),
-                        r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4)));
+                        r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4),
+                        Optional.ofNullable(r.getString(5))));
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Protokollfenster nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public Optional<ManifestVergleich.Fenster> fenster(LocalDate datum) {
+        String sql = "select datum, von, bis, sha256, vorher_sha256 from " + schema() + ".manifest where datum = ?";
+        try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            KurzeAbfrage.ohneJit(v);
+            p.setObject(1, datum);
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ManifestVergleich.Fenster(r.getObject(1, LocalDate.class),
+                        Optional.ofNullable(r.getObject(2, OffsetDateTime.class)).map(OffsetDateTime::toInstant),
+                        r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4),
+                        Optional.ofNullable(r.getString(5))));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Protokollfenster nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public List<ProtokollBlattVergleich.Abweichung> pruefeKette(ManifestVergleich.Fenster fenster) {
+        String s = schema();
+        try (Connection v = verbindung()) {
+            KurzeAbfrage.ohneJit(v);
+            OffsetDateTime von;
+            String vorherSha256;
+            try (PreparedStatement p = v.prepareStatement(
+                    "select von, vorher_sha256 from " + s + ".manifest where datum = ?")) {
+                p.setObject(1, fenster.datum());
+                try (ResultSet r = p.executeQuery()) {
+                    if (!r.next()) {
+                        throw new IllegalStateException("Protokollfenster fehlt");
+                    }
+                    von = r.getObject(1, OffsetDateTime.class);
+                    vorherSha256 = r.getString(2);
+                }
+            }
+            try (PreparedStatement p = v.prepareStatement("select bis, sha256 from " + s
+                    + ".manifest where datum < ? order by datum desc limit 1")) {
+                p.setObject(1, fenster.datum());
+                try (ResultSet r = p.executeQuery()) {
+                    if (r.next()) {
+                        Instant bis = r.getObject(1, OffsetDateTime.class).toInstant();
+                        String sha256 = r.getString(2);
+                        if (von != null && von.toInstant().equals(bis) && sha256.equals(vorherSha256)) {
+                            return List.of();
+                        }
+                    } else if (von == null && vorherSha256 == null) {
+                        return List.of();
+                    }
+                }
+            }
+            return List.of(new ProtokollBlattVergleich.Abweichung(PrueflaufRegister.Art.MANIFEST_PRUEFSUMME,
+                    "protokoll/manifest-kette"));
+        } catch (SQLException e) {
+            throw new IllegalStateException("Manifestkette nicht gelesen", e);
         }
     }
 
