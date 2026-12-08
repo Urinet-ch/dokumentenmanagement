@@ -182,7 +182,7 @@ class VerarbeitenHandlerTest {
         Map<String, Object> dokument = hilfe.dokument(URINET, id);
         assertThat(dokument).containsEntry("status", "EINGANGSKORB")
                 .containsEntry("pdfa_fehlt", true).containsEntry("s3_pdfa", null);
-        assertThat((String) dokument.get("fehler")).contains("nicht sicher prüfen");
+        assertThat((String) dokument.get("fehler")).contains("nicht geprüft");
         assertThat(hilfe.auftraege(ArchivierenHandler.TYP.wert(), id)).isEmpty();
         assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
     }
