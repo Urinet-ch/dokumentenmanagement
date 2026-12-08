@@ -102,7 +102,7 @@ public class GoogleAnmeldungSchritte {
         assertThat(benutzerNachEmail(email)).isEmpty();
     }
 
-    @After("@google-oidc")
+    @After("@infra-google-oidc-testaufraeumen")
     public void testidentitaetenEntfernen() {
         assertAll("Google-Testidentitäten zurücksetzen",
                 () -> {

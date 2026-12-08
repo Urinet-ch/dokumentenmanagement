@@ -31,7 +31,7 @@ public class VerwaltungRechteSchritte {
     private long vorher;
     private Response antwort;
 
-    @Before("@verwaltung-rechte-http")
+    @Before("@infra-verwaltung-rechte-http-test")
     public void mandantenVorbereiten() throws SQLException {
         for (String code : List.of("urinet", "vhf-gsk")) {
             try (Connection verbindung = datenbank.get().getConnection();

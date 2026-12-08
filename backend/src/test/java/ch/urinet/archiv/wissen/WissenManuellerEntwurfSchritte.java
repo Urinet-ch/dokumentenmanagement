@@ -345,7 +345,7 @@ public class WissenManuellerEntwurfSchritte {
         }
     }
 
-    @After("@wissen-manuell")
+    @After("@infra-wissen-manuell-testaufraeumen")
     public void aufraeumen() {
         if (entwurf == null) {
             return;

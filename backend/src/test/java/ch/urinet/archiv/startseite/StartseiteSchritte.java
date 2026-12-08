@@ -86,7 +86,7 @@ public class StartseiteSchritte {
         assertThat(antwort.<List<String>>path("katalog.id")).doesNotContain(erstes, zweites);
     }
 
-    @After("@spec-12")
+    @After("@infra-startseite-testaufraeumen")
     public void anpassungenEntfernen() {
         assertAll("Startseiten-Anpassungen zurücksetzen", TESTBENUTZER.stream().<Executable>map(benutzer -> () -> {
             String token = Testanmeldung.token(benutzer);

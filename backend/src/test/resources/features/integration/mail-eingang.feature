@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: E-Mail-Eingang
   Das Archiv ruft das Postfach jedes Mandanten per IMAP über TLS ab, erfasst Anhänge zugelassener Absender wie einen
   Upload und legt Mails ohne Anhang als Korrespondenz ab. Die Szenarien laufen gegen GreenMail (IMAP über TLS mit
@@ -117,14 +117,32 @@ Funktionalität: E-Mail-Eingang
     Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
     Und im Mandanten «vhf-gsk» ist zur Mail nichts entstanden
 
-  @req-1.4 @req-1.5
+  @req-1.4
+  Szenario: Ein negatives Prüfergebnis des konfigurierten Servers führt zur Quarantäne
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit negativem Prüfergebnis
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+
+  @req-1.4
+  Szenario: Ein positives Ergebnis in einem tieferen Kopf wird nicht verwendet
+    Angenommen für «urinet» ist «sender@example.invalid» zusätzlich zugelassen
+    Und im Postfach liegt eine Mail von «sender@example.invalid» mit Prüfergebnissen in mehreren Köpfen
+    Wenn der Mail-Eingang das Postfach von «urinet» abruft
+    Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
+    Und hat das Archiv im Mandanten «urinet» zur Mail kein Dokument angelegt
+    Und «mail_eingang» von «urinet» führt die Mail als «QUARANTAENE» ohne Dokument
+
+  @req-1.4 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Kopfwerte mit Steuerzeichen oder überlanger Message-ID kommen bereinigt in die Quarantäne
     Angenommen im Postfach liegt eine Mail von «fremd@example.invalid» mit Steuerzeichen im Betreff und einer Message-ID aus 4000 Zeichen
     Wenn der Mail-Eingang das Postfach von «urinet» abruft
     Dann liegt die Mail im Ordner «Quarantaene» und der Posteingang ist leer
     Und «mail_eingang» von «urinet» führt die Mail unter dem Hash ihrer Message-ID als «QUARANTAENE» mit bereinigtem Betreff
 
-  @req-1.4 @req-1.5
+  @req-1.4 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Ist der Absender später zugelassen, erfasst das Archiv die Mail aus der Quarantäne, wenn sie wieder im Posteingang liegt
     Angenommen im Postfach liegt eine Mail von «spaet@example.invalid» mit dem Betreff «Vergessen» und einem PDF «beleg.pdf»
     Und der Mail-Eingang hat das Postfach von «urinet» abgerufen
@@ -135,7 +153,7 @@ Funktionalität: E-Mail-Eingang
     Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesem Dokument
     Und liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Scheitert die Erfassung, bleibt nichts eingetragen und die Mail im Posteingang, der nächste Abruf erfasst sie
     Angenommen im Postfach liegt eine Mail von «inhaber@example.invalid» mit dem Betreff «Ablage gestört» und einem PDF «beleg.pdf»
     Und der Object Storage nimmt keine Datei mehr an
@@ -147,7 +165,7 @@ Funktionalität: E-Mail-Eingang
     Und «mail_eingang» von «urinet» führt die Mail als «ERFASST» mit diesem Dokument
     Und liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
 
-  @req-1.4 @req-1.5
+  @req-1.4 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Fehlen die Ordner, legt das Archiv sie an
     Angenommen das Postfach von «urinet» hat weder «Archiviert» noch «Quarantaene»
     Und im Postfach liegt eine Mail von «inhaber@example.invalid» mit dem Betreff «Erster Abruf» und einem PDF «beleg.pdf»
@@ -156,7 +174,7 @@ Funktionalität: E-Mail-Eingang
     Dann gibt es im Postfach die Ordner «Archiviert» und «Quarantaene» mit je einer Mail
     Und die Ordner «Archiviert» und «Quarantaene» sind abonniert
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Ein vorhandener, nicht abonnierter Zielordner wird abonniert
     Angenommen der vorhandene Ordner «Archiviert» ist nicht abonniert
     Und im Postfach liegt eine Mail von «inhaber@example.invalid» mit dem Betreff «Vorhandener Ordner» und einem PDF «beleg.pdf»
@@ -164,7 +182,7 @@ Funktionalität: E-Mail-Eingang
     Dann liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
     Und der Ordner «Archiviert» ist abonniert
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Scheitert das Abonnieren, wird die Mail trotzdem verschoben
     Angenommen das Log des Mail-Eingangs wird mitgeschnitten
     Und das Abonnieren von «Archiviert» schlägt fehl
@@ -173,7 +191,7 @@ Funktionalität: E-Mail-Eingang
     Dann liegt die Mail im Ordner «Archiviert» und der Posteingang ist leer
     Und das Abonnieren von «Archiviert» wird nur als Warnung protokolliert
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Dieselbe Message-ID erfasst das Archiv nie zweimal
     Angenommen im Postfach liegt eine Mail von «inhaber@example.invalid» mit dem Betreff «Zweimal gesendet» und einem PDF «beleg.pdf»
     Und der Mail-Eingang hat das Postfach von «urinet» abgerufen

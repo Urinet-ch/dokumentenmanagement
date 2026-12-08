@@ -25,6 +25,19 @@ class OcrEinstellungenTest {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("archiv.ocr.zeitgrenze");
     }
 
+    @Test
+    void ressourcengrenzenMuessenPositivSein() {
+        assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 0, 1, 1,
+                Path.of("/tmp/archiv-ocr"), Optional.empty(), "docker", "/usr/bin"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-speicher-bytes");
+        assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 1, 0, 1,
+                Path.of("/tmp/archiv-ocr"), Optional.empty(), "docker", "/usr/bin"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-pixel");
+        assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 1, 1, 0,
+                Path.of("/tmp/archiv-ocr"), Optional.empty(), "docker", "/usr/bin"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-seiten");
+    }
+
     /**
      * {@code archiv.ocr.zeitgrenze} nutzt nur {@code VERARBEITEN} ({@code KI_VORSCHLAG} gibt sein Restbudget mit);
      * {@code quarkus.s3.api-call-timeout} gilt für jeden Auftragstyp, darum gegen die kürzeste Auftragszeitgrenze

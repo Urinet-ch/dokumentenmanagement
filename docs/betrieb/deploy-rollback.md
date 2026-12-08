@@ -118,3 +118,9 @@ beim Start auf Keycloak über `archiv-auth`. Dadurch entstand ein Deadlock und
 beide Routen antworteten mit 404. Router und ihre Middlewares werden daher am
 selben Dienst definiert, damit die Route nicht von der Gesundheit eines
 anderen Dienstes abhängt. Die statische Compose-Prüfung deckt diese Zuordnung ab.
+
+## Rückfall vor der Härtung des Mandantenregisters (Changeset `047`)
+Der Rollback lässt den Check-Constraint `mandant_schema_name_ck` stehen. Er ist mit älteren Images verträglich, weil
+auch sie den Schemanamen immer aus dem Mandant-Code bilden. Ein älteres Image vergibt beim Start die früheren Rechte
+der App-Rolle auf `public.mandant` wieder (alle Spalten); das nächste Deploy ab Changeset `047` nimmt sie beim Start
+wieder zurück. Kein Eingriff in der Datenbank nötig.

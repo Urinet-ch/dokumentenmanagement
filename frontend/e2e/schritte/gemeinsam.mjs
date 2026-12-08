@@ -1,12 +1,34 @@
 import { After, AfterAll, Before, Then, When, setDefaultTimeout } from '@cucumber/cucumber';
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import axe from 'axe-core';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
+const WCAG_21_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 setDefaultTimeout(30_000);
+
+export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
+  // null: alle axe-Regeln (auch best-practice), wie die früheren Einzelprüfungen ohne runOnly
+  const regelTags = tags;
+  if (!(await seite.evaluate(() => typeof window.axe !== 'undefined'))) {
+    await seite.evaluate(axe.source);
+  }
+  const befunde = await seite.evaluate(async (runTags) => {
+    const ergebnis = await window.axe.run(
+      document,
+      runTags ? { runOnly: { type: 'tag', values: runTags } } : {},
+    );
+    return ergebnis.violations.map(({ id, impact, nodes }) => ({
+      id,
+      impact,
+      nodes: nodes.map(({ target, html, failureSummary }) => ({ target, html, failureSummary })),
+    }));
+  }, regelTags);
+  return befunde;
+}
 
 Before(async function ({ pickle }) {
   // Der Standard (chromium-headless-shell) hat keinen PDF-Viewer und lädt ein <object type=application/pdf> nie; Szenarien
@@ -55,4 +77,22 @@ Then(/^liefert der Deep Link «(.+)» die Startseite$/, async function (pfad) {
   assert.equal(antwort.status(), 200);
   assert.match(antwort.headers()['content-type'] ?? '', /text\/html/);
   assert.match(await antwort.text(), /<app-root/);
+});
+
+Then('hat die aktuelle Seite keine kritischen oder schweren axe-Befunde', async function () {
+  const befunde = await axeBefunde(this.seite);
+  const schwere = befunde
+    .filter(({ impact }) => impact === 'critical' || impact === 'serious')
+    .map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target) }));
+  const rest = befunde
+    .filter(({ impact }) => impact !== 'critical' && impact !== 'serious')
+    .map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target) }));
+  if (rest.length) {
+    console.info(`[KA11Y] ${new URL(this.seite.url()).pathname}: ${JSON.stringify(rest)}`);
+  }
+  assert.deepEqual(
+    schwere,
+    [],
+    `Schwere axe-Befunde auf ${new URL(this.seite.url()).pathname}: ${JSON.stringify(schwere)}`,
+  );
 });

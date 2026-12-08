@@ -8,7 +8,7 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
   Hintergrund:
     Angenommen die Archivierung ist bereit
 
-  @req-8.1 @req-7.6
+  @req-8.1 @req-7.6 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Der Eingangskorb zeigt den Vorschlag und markiert unsichere Felder
     Angenommen im Mandanten «urinet» liegt das Dokument «V» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und das Dokument «V» hat den KI-Vorschlag '{"art":"QUITTUNG","titel":"Quittung Test","datum":"2026-03-10","belegnummer":"Q-1","betrag":12.50,"faelligkeit":null}' mit den Sicherheiten '{"art":0.95,"titel":0.8,"datum":0.5,"belegnummer":0.7}'
@@ -17,7 +17,7 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
     Wenn «inhaber-urinet» das Dokument «V» mit Warnungen liest
     Dann zeigt das Dokument «V» den Vorschlag der Art «QUITTUNG» und «bitte prüfen» bei "belegnummer, betrag, datum"
 
-  @req-8.1 @req-10.2
+  @req-8.1 @req-10.2 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Ausserhalb des Eingangskorbs liefert das Archiv keinen Vorschlag
     Angenommen im Mandanten «urinet» liegt das Dokument «A» im Status «ARCHIVIERUNG», erfasst von «inhaber-urinet»
     Und das Dokument «A» hat den KI-Vorschlag '{"art":"QUITTUNG"}' mit den Sicherheiten '{"art":0.2}'
@@ -25,7 +25,7 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
     Dann zeigt das Dokument «A» weder Vorschlag noch «bitte prüfen»
     Und steht im Zugriffsprotokoll für «A» 1 Mal «ANZEIGEN» von «inhaber-urinet»
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Eingangskorb und Dokument liefern die gespeicherten Finanz- und Vertragsangaben
     # Die Bestätigung ersetzt finanz und vertrag ganz (3.4); die Oberfläche muss die gespeicherten Werte kennen, etwa bei
     # einem Generator-Dokument ohne Vorschlag, und sendet sie unverändert mit (Review PR #68, M1).
@@ -74,7 +74,7 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
     Dann zeigt der Eingangskorb beim Dokument «F» den Fehlertext "Verarbeitung fehlgeschlagen (synthetisch)", ohne PDF/A nein
     Und zeigt der Eingangskorb beim Dokument «P» den Fehlertext "Keine PDF/A-Fassung möglich", ohne PDF/A ja
 
-  @req-8.1 @req-10.2 @sicherheits-header
+  @req-8.1 @req-10.2 @sicherheits-header @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Das Vorschaubild einer Seite wird geliefert und protokolliert
     Angenommen im Mandanten «urinet» liegt das Dokument «V» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und für das Dokument «V» liegt ein Vorschaubild der Seite 1
@@ -82,7 +82,7 @@ Funktionalität: Eingangskorb – Angaben für die Oberfläche
     Dann liefert das Archiv das Vorschaubild von «V» als PNG, nicht im Cache gespeichert
     Und enthält das Zugriffsprotokoll für «V» einen Eintrag «ANZEIGEN» von «inhaber-urinet»
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Eine Seite ausserhalb des Dokuments gibt es nicht
     Angenommen im Mandanten «urinet» liegt das Dokument «V» im Status «EINGANGSKORB», erfasst von «inhaber-urinet»
     Und für das Dokument «V» liegt ein Vorschaubild der Seite 1

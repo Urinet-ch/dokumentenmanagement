@@ -90,7 +90,7 @@ public class WissenFreischaltungSchritte {
     private Integer versionVorWissen;
     private String benutzerVorWissen;
 
-    @After("@wissen-freischaltung")
+    @After("@infra-wissen-freischaltung-testaufraeumen")
     public void standardWiederherstellen() {
         assertAll("Wissensfreischaltung zurücksetzen",
                 () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->

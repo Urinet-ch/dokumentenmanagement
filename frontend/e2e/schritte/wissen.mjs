@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { DOKUMENTE, sucheAttrappe } from '../hilfen/suche-attrappe.mjs';
 import { basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 
@@ -109,7 +109,6 @@ Then('zeigt die Wissensquellenliste Titel, Art, Markierungsdatum und Ingest-Stat
   await liste.getByRole('button', {
     name: `Wissensquelle entfernen: «${dokument.titel}»`,
   }).waitFor();
-  await this.seite.evaluate(axe.source);
   await pruefenAnsichten(this.seite);
 });
 
@@ -178,15 +177,11 @@ When('ich die Wissensoberfläche auf 375 Pixeln öffne', async function () {
   await this.seite.getByRole('navigation', { name: 'Hauptnavigation' })
     .getByRole('link', { name: 'Wissen', exact: true }).click();
   await this.seite.getByRole('heading', { name: 'Wissen', exact: true }).waitFor();
-  await this.seite.evaluate(axe.source);
 });
 
 async function pruefen(seite) {
   await pruefenUeberlauf(seite);
-  const ergebnis = await seite.evaluate(() => window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-  }));
-  assert.deepEqual(ergebnis.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })), []);
+  assert.deepEqual(await axeBefunde(seite), []);
 }
 
 async function pruefenUeberlauf(seite) {
@@ -255,7 +250,6 @@ Then('stehen Wissensseiten mit Titel, Typ und Beschreibung über den Dokumenttre
     const wissensBereich = await wissen.boundingBox();
     const dokumentBereich = await this.seite.locator('[aria-labelledby=treffer-titel]').boundingBox();
     assert.ok(wissensBereich.y + wissensBereich.height <= dokumentBereich.y);
-    await this.seite.evaluate(axe.source);
     await pruefen(this.seite);
     const link = wissen.getByRole('link', { name: zeile.titel });
     assert.equal(await link.getAttribute('href'), `/wissen/${zeile.pfad}`);
@@ -263,7 +257,7 @@ Then('stehen Wissensseiten mit Titel, Typ und Beschreibung über den Dokumenttre
     await this.seite.getByRole('heading', { name: zeile.titel }).waitFor();
   });
 
-Then('sind Index, Seite, Quellen und Log ohne horizontales Scrollen und ohne axe-Befund bedienbar', async function () {
+Then('sind Index, Seite, Quellen und Log ohne horizontales Scrollen und ohne Sichtbefund bedienbar', async function () {
   const seite = this.seite;
   await seite.getByText('Quelle prüfen', { exact: true }).waitFor();
   for (const feld of ['Suchbegriff', 'Seitentyp', 'Schlagwort']) await seite.getByLabel(feld).waitFor();

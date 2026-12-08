@@ -6,6 +6,7 @@ import jakarta.mail.Address;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
 import jakarta.mail.Part;
+import jakarta.mail.internet.ContentType;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimePart;
@@ -14,15 +15,21 @@ import org.jboss.logging.Logger;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.io.UnsupportedEncodingException;
+import java.nio.charset.Charset;
+import java.nio.charset.IllegalCharsetNameException;
 import java.nio.charset.StandardCharsets;
+import java.nio.charset.UnsupportedCharsetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.regex.Matcher;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 
 /**
@@ -41,27 +48,45 @@ final class MailTeile {
 
     static final int MAX_TIEFE = 5;
     static final int MAX_TEXT = 1_000_000;
+    static final int STANDARD_MIME_TIEFE = 32;
+    static final Duration STANDARD_ZEITGRENZE = Duration.ofSeconds(5);
+    static final Duration STANDARD_HTML_ZEITGRENZE = Duration.ofMillis(500);
 
     private static final Logger LOG = Logger.getLogger(MailTeile.class);
     private static final Pattern SKRIPT = Pattern.compile("(?is)<(script|style|head)\\b.*?</\\1\\s*>");
     private static final Pattern UMBRUCH = Pattern.compile("(?i)<br\\s*/?>|</(p|div|tr|li|h[1-6])\\s*>");
     private static final Pattern TAG = Pattern.compile("(?s)<[^>]*>");
-    private static final Pattern ERGEBNIS_PASS = Pattern.compile("(?i)^\\s*(?:dmarc|dkim)\\s*=\\s*pass\\b");
-    private static final Pattern D_DOMAIN = Pattern.compile("(?i)(?:^|\\s)header\\.d=([^\\s;]+)");
-    private static final Pattern FROM_DOMAIN = Pattern.compile("(?i)(?:^|\\s)header\\.from=([^\\s;]+)");
+    private static final Pattern AUTH_KEYWORD = Pattern.compile("[A-Za-z0-9_-]+");
 
     private final Path verzeichnis;
     private final long eingebettetAb;
     private final boolean strikt;
+    private final int maxMimeTiefe;
+    private final long beginn;
+    private final long zeitNanos;
+    private final long htmlZeitNanos;
+    private final LongSupplier uhr;
+    private long htmlBeginn;
+    private boolean htmlBereinigung;
     private final List<Anhang> anhaenge = new ArrayList<>();
     private String text;
     private String html;
     private int dateien;
 
-    private MailTeile(Path verzeichnis, long eingebettetAb, boolean strikt) {
+    private MailTeile(Path verzeichnis, long eingebettetAb, boolean strikt, int maxMimeTiefe, Duration zeitgrenze,
+                      Duration htmlZeitgrenze, LongSupplier uhr) {
+        if (maxMimeTiefe < 1 || maxMimeTiefe > 64 || zeitgrenze.isZero() || zeitgrenze.isNegative()
+                || htmlZeitgrenze.isZero() || htmlZeitgrenze.isNegative()) {
+            throw new IllegalArgumentException("Ungültige Grenzen für die Mail-Zerlegung");
+        }
         this.verzeichnis = verzeichnis;
         this.eingebettetAb = eingebettetAb;
         this.strikt = strikt;
+        this.maxMimeTiefe = maxMimeTiefe;
+        this.zeitNanos = zeitgrenze.toNanos();
+        this.htmlZeitNanos = htmlZeitgrenze.toNanos();
+        this.uhr = uhr;
+        this.beginn = uhr.getAsLong();
     }
 
     static MailTeile lesen(MimeMessage nachricht, Path verzeichnis, long eingebettetAb) {
@@ -69,8 +94,26 @@ final class MailTeile {
     }
 
     static MailTeile lesen(MimeMessage nachricht, Path verzeichnis, long eingebettetAb, boolean strikt) {
-        MailTeile teile = new MailTeile(verzeichnis, eingebettetAb, strikt);
-        teile.teil(nachricht, 0, false);
+        return lesen(nachricht, verzeichnis, eingebettetAb, strikt, STANDARD_MIME_TIEFE, STANDARD_ZEITGRENZE);
+    }
+
+    static MailTeile lesen(MimeMessage nachricht, Path verzeichnis, long eingebettetAb, boolean strikt,
+                           int maxMimeTiefe, Duration zeitgrenze) {
+        return lesen(nachricht, verzeichnis, eingebettetAb, strikt, maxMimeTiefe, zeitgrenze,
+                STANDARD_HTML_ZEITGRENZE, System::nanoTime);
+    }
+
+    static MailTeile lesen(MimeMessage nachricht, Path verzeichnis, long eingebettetAb, boolean strikt,
+                           int maxMimeTiefe, Duration zeitgrenze, Duration htmlZeitgrenze, LongSupplier uhr) {
+        MailTeile teile = new MailTeile(verzeichnis, eingebettetAb, strikt, maxMimeTiefe, zeitgrenze,
+                htmlZeitgrenze, uhr);
+        try {
+            teile.teil(nachricht, 0, 0, false);
+            teile.text = teile.text != null ? teile.text : teile.html != null ? teile.bereinigen(teile.html) : "";
+            teile.pruefen();
+        } catch (StackOverflowError e) {
+            throw new GrenzeUeberschritten();
+        }
         return teile;
     }
 
@@ -79,7 +122,7 @@ final class MailTeile {
     }
 
     String text() {
-        String t = text != null ? text : html != null ? ohneMarkup(html) : "";
+        String t = text;
         return t.length() > MAX_TEXT ? t.substring(0, MAX_TEXT) : t;
     }
 
@@ -115,23 +158,22 @@ final class MailTeile {
             if (ergebnisse == null || ergebnisse.length == 0) {
                 return false;
             }
-            String[] teile = ergebnisse[0].split(";", -1);
-            if (teile.length < 2 || !teile[0].strip().equalsIgnoreCase(authservId.strip())) {
+            Optional<List<String>> teile = authResultsTeile(ergebnisse[0]);
+            if (teile.isEmpty() || teile.get().size() < 2
+                    || !authservId(teile.get().getFirst(), authservId)) {
                 return false;
             }
-            for (int i = 1; i < teile.length; i++) {
-                String ergebnis = teile[i].strip();
-                if (!ERGEBNIS_PASS.matcher(ergebnis).find()) {
+            for (int i = 1; i < teile.get().size(); i++) {
+                Optional<AuthErgebnis> ergebnis = authErgebnis(teile.get().get(i));
+                if (ergebnis.isEmpty()) {
+                    return false;
+                }
+                if (!ergebnis.get().methode().equalsIgnoreCase("dmarc")
+                        || !ergebnis.get().resultat().equalsIgnoreCase("pass")) {
                     continue;
                 }
-                Matcher from = FROM_DOMAIN.matcher(ergebnis);
-                if (ergebnis.regionMatches(true, 0, "dmarc=", 0, 6)
-                        && from.find() && domainGleich(from.group(1), domain)) {
-                    return true;
-                }
-                Matcher dkim = D_DOMAIN.matcher(ergebnis);
-                if (ergebnis.regionMatches(true, 0, "dkim=", 0, 5)
-                        && dkim.find() && domainGleich(dkim.group(1), domain)) {
+                Optional<String> headerFrom = ergebnis.get().headerFrom();
+                if (headerFrom.isPresent() && domainGleich(headerFrom.get(), domain)) {
                     return true;
                 }
             }
@@ -141,17 +183,249 @@ final class MailTeile {
         return false;
     }
 
+    private static Optional<List<String>> authResultsTeile(String kopf) {
+        List<String> teile = new ArrayList<>();
+        StringBuilder aktuell = new StringBuilder();
+        int kommentarTiefe = 0;
+        boolean zitat = false;
+        boolean escape = false;
+        for (int i = 0; i < kopf.length(); i++) {
+            char zeichen = kopf.charAt(i);
+            if (kommentarTiefe > 0) {
+                if (escape) {
+                    escape = false;
+                } else if (zeichen == '\\') {
+                    escape = true;
+                } else if (zeichen == '(') {
+                    kommentarTiefe++;
+                } else if (zeichen == ')') {
+                    kommentarTiefe--;
+                }
+                continue;
+            }
+            if (zitat) {
+                aktuell.append(zeichen);
+                if (escape) {
+                    escape = false;
+                } else if (zeichen == '\\') {
+                    escape = true;
+                } else if (zeichen == '"') {
+                    zitat = false;
+                }
+            } else if (zeichen == '"') {
+                zitat = true;
+                aktuell.append(zeichen);
+            } else if (zeichen == '(') {
+                kommentarTiefe = 1;
+                aktuell.append(' ');
+            } else if (zeichen == ')') {
+                return Optional.empty();
+            } else if (zeichen == ';') {
+                teile.add(aktuell.toString());
+                aktuell.setLength(0);
+            } else {
+                aktuell.append(zeichen);
+            }
+        }
+        if (kommentarTiefe != 0 || zitat || escape) {
+            return Optional.empty();
+        }
+        teile.add(aktuell.toString());
+        return Optional.of(teile);
+    }
+
+    private static boolean authservId(String kopf, String erwartet) {
+        Optional<List<AuthToken>> tokens = authTokens(kopf, false);
+        if (tokens.isEmpty() || tokens.get().isEmpty() || tokens.get().size() > 2
+                || !tokens.get().getFirst().wert().equalsIgnoreCase(erwartet.strip())) {
+            return false;
+        }
+        return tokens.get().size() == 1
+                || !tokens.get().get(1).zitat() && tokens.get().get(1).wert().matches("[0-9]+");
+    }
+
+    private static Optional<AuthErgebnis> authErgebnis(String teil) {
+        Optional<List<AuthToken>> optionalTokens = authTokens(teil, true);
+        if (optionalTokens.isEmpty()) {
+            return Optional.empty();
+        }
+        List<AuthToken> tokens = optionalTokens.get();
+        if (tokens.size() < 3 || tokens.get(0).zitat() || !authKeyword(tokens.get(0).wert())) {
+            return Optional.empty();
+        }
+        int methodGleich = 1;
+        if (tokens.get(methodGleich).wert().equals("/")) {
+            if (tokens.size() < 5 || tokens.get(methodGleich + 1).zitat()
+                    || !tokens.get(methodGleich + 1).wert().matches("[0-9]+")) {
+                return Optional.empty();
+            }
+            methodGleich += 2;
+        }
+        if (methodGleich + 1 >= tokens.size() || tokens.get(methodGleich).zitat()
+                || !tokens.get(methodGleich).wert().equals("=") || tokens.get(methodGleich + 1).zitat()
+                || !authKeyword(tokens.get(methodGleich + 1).wert())) {
+            return Optional.empty();
+        }
+        String methode = tokens.get(0).wert();
+        String resultat = tokens.get(methodGleich + 1).wert();
+        String headerFrom = null;
+        boolean eigenschaftGesehen = false;
+        boolean grundGesehen = false;
+        List<String> eigenschaften = new ArrayList<>();
+        for (int i = methodGleich + 2; i < tokens.size();) {
+            if (tokens.get(i).zitat() || !authKeyword(tokens.get(i).wert())) {
+                return Optional.empty();
+            }
+            String name;
+            int gleich;
+            if (tokens.get(i).wert().equalsIgnoreCase("reason")) {
+                if (eigenschaftGesehen || grundGesehen) {
+                    return Optional.empty();
+                }
+                grundGesehen = true;
+                name = "reason";
+                gleich = i + 1;
+            } else {
+                if (i + 3 >= tokens.size() || tokens.get(i + 1).zitat()
+                        || !tokens.get(i + 1).wert().equals(".") || tokens.get(i + 2).zitat()
+                        || !authKeyword(tokens.get(i + 2).wert())) {
+                    return Optional.empty();
+                }
+                name = tokens.get(i).wert() + "." + tokens.get(i + 2).wert();
+                gleich = i + 3;
+                eigenschaftGesehen = true;
+            }
+            if (gleich >= tokens.size() || tokens.get(gleich).zitat()
+                    || !tokens.get(gleich).wert().equals("=")) {
+                return Optional.empty();
+            }
+            String normalisiert = name.toLowerCase(Locale.ROOT);
+            if (eigenschaften.contains(normalisiert)) {
+                return Optional.empty();
+            }
+            eigenschaften.add(normalisiert);
+            Optional<AuthWert> wert = authWert(tokens, gleich + 1);
+            if (wert.isEmpty()) {
+                return Optional.empty();
+            }
+            if (name.equalsIgnoreCase("header.from")) {
+                if (headerFrom != null) {
+                    return Optional.empty();
+                }
+                headerFrom = wert.get().wert();
+            }
+            i = wert.get().naechsterIndex();
+        }
+        return Optional.of(new AuthErgebnis(methode, resultat, Optional.ofNullable(headerFrom)));
+    }
+
+    private static Optional<AuthWert> authWert(List<AuthToken> tokens, int start) {
+        if (start >= tokens.size()) {
+            return Optional.empty();
+        }
+        AuthToken erster = tokens.get(start);
+        if (erster.wert().equals("=") || erster.wert().equals(".")) {
+            return Optional.empty();
+        }
+        if (erster.zitat()) {
+            if (start + 1 < tokens.size() && !tokens.get(start + 1).whitespaceVorher()) {
+                return Optional.empty();
+            }
+            return Optional.of(new AuthWert(erster.wert(), start + 1));
+        }
+        StringBuilder wert = new StringBuilder();
+        int i = start;
+        while (i < tokens.size() && (i == start || !tokens.get(i).whitespaceVorher())) {
+            AuthToken token = tokens.get(i);
+            if (token.zitat() || token.wert().equals("=")) {
+                return Optional.empty();
+            }
+            wert.append(token.wert());
+            i++;
+        }
+        return wert.isEmpty() ? Optional.empty() : Optional.of(new AuthWert(wert.toString(), i));
+    }
+
+    private static boolean authKeyword(String wert) {
+        return AUTH_KEYWORD.matcher(wert).matches();
+    }
+
+    private static Optional<List<AuthToken>> authTokens(String teil, boolean punktTrennen) {
+        List<AuthToken> tokens = new ArrayList<>();
+        boolean abstand = false;
+        for (int i = 0; i < teil.length();) {
+            char zeichen = teil.charAt(i);
+            if (Character.isWhitespace(zeichen)) {
+                abstand = true;
+                i++;
+                continue;
+            }
+            if (zeichen == '"') {
+                StringBuilder wert = new StringBuilder();
+                boolean geschlossen = false;
+                for (i++; i < teil.length(); i++) {
+                    zeichen = teil.charAt(i);
+                    if (zeichen == '\\') {
+                        if (++i >= teil.length()) {
+                            return Optional.empty();
+                        }
+                        wert.append(teil.charAt(i));
+                    } else if (zeichen == '"') {
+                        geschlossen = true;
+                        i++;
+                        break;
+                    } else {
+                        if (Character.isISOControl(zeichen) && !Character.isWhitespace(zeichen)) {
+                            return Optional.empty();
+                        }
+                        wert.append(zeichen);
+                    }
+                }
+                if (!geschlossen) {
+                    return Optional.empty();
+                }
+                tokens.add(new AuthToken(wert.toString(), true, abstand));
+                abstand = false;
+            } else if (zeichen == '=' || punktTrennen && zeichen == '.' || zeichen == '/') {
+                tokens.add(new AuthToken(String.valueOf(zeichen), false, abstand));
+                abstand = false;
+                i++;
+            } else {
+                int start = i;
+                while (i < teil.length() && !Character.isWhitespace(teil.charAt(i))
+                        && teil.charAt(i) != '=' && teil.charAt(i) != '"'
+                        && (!punktTrennen || teil.charAt(i) != '.')) {
+                    if (Character.isISOControl(teil.charAt(i))) {
+                        return Optional.empty();
+                    }
+                    i++;
+                }
+                if (start == i) {
+                    return Optional.empty();
+                }
+                tokens.add(new AuthToken(teil.substring(start, i), false, abstand));
+                abstand = false;
+            }
+        }
+        return Optional.of(tokens);
+    }
+
+    private record AuthErgebnis(String methode, String resultat, Optional<String> headerFrom) {
+    }
+
+    private record AuthWert(String wert, int naechsterIndex) {
+    }
+
+    private record AuthToken(String wert, boolean zitat, boolean whitespaceVorher) {
+    }
+
     private static String domain(String adresse) {
         int trenner = adresse.lastIndexOf('@');
         return trenner < 0 ? "" : adresse.substring(trenner + 1).strip().toLowerCase(Locale.ROOT);
     }
 
     private static boolean domainGleich(String wert, String domain) {
-        String normalisiert = wert.strip();
-        if (normalisiert.length() >= 2 && normalisiert.startsWith("\"") && normalisiert.endsWith("\"")) {
-            normalisiert = normalisiert.substring(1, normalisiert.length() - 1);
-        }
-        return normalisiert.equalsIgnoreCase(domain);
+        return wert.equalsIgnoreCase(domain);
     }
 
     static String betreff(MimeMessage nachricht) {
@@ -162,18 +436,24 @@ final class MailTeile {
         }
     }
 
-    private void teil(Part teil, int tiefe, boolean inRelated) {
+    private void teil(Part teil, int tiefe, int mimeTiefe, boolean inRelated) {
+        pruefen();
+        if (mimeTiefe > maxMimeTiefe) {
+            throw new GrenzeUeberschritten();
+        }
         try {
             if (teil.isMimeType("multipart/*")) {
                 Multipart teile = (Multipart) teil.getContent();
                 boolean related = teil.isMimeType("multipart/related");
                 for (int i = 0; i < teile.getCount(); i++) {
-                    teil(teile.getBodyPart(i), tiefe, related);
+                    pruefen();
+                    teil(teile.getBodyPart(i), tiefe, mimeTiefe + 1, related);
                 }
+                pruefen();
                 return;
             }
             if (teil.isMimeType("message/rfc822") && tiefe < MAX_TIEFE && teil.getContent() instanceof Part innen) {
-                teil(innen, tiefe + 1, false);
+                teil(innen, tiefe + 1, mimeTiefe + 1, false);
                 return;
             }
             Optional<String> name = name(teil);
@@ -191,6 +471,9 @@ final class MailTeile {
             } else if (teil.isMimeType("text/html") && html == null) {
                 html = inhalt(teil);
             }
+            pruefen();
+        } catch (GrenzeUeberschritten e) {
+            throw e;
         } catch (MessagingException | IOException | RuntimeException e) {
             if (strikt) {
                 throw new IllegalStateException("Gmail-Nachricht enthält einen nicht lesbaren Teil", e);
@@ -216,8 +499,13 @@ final class MailTeile {
 
     private Path speichern(Part teil) throws MessagingException, IOException {
         Path datei = verzeichnis.resolve("anhang-" + (++dateien));
-        try (InputStream ein = teil.getInputStream()) {
-            Files.copy(ein, datei);
+        try (InputStream ein = teil.getInputStream(); var aus = Files.newOutputStream(datei)) {
+            byte[] puffer = new byte[8192];
+            int gelesen;
+            while ((gelesen = ein.read(puffer)) != -1) {
+                pruefen();
+                aus.write(puffer, 0, gelesen);
+            }
         }
         return datei;
     }
@@ -234,27 +522,90 @@ final class MailTeile {
         }
     }
 
-    private static String inhalt(Part teil) throws MessagingException, IOException {
+    private String inhalt(Part teil) throws MessagingException, IOException {
+        Charset zeichensatz = StandardCharsets.UTF_8;
         try {
-            Object inhalt = teil.getContent();
-            if (inhalt instanceof String s) {
-                return s;
+            String name = new ContentType(teil.getContentType()).getParameter("charset");
+            if (name != null) {
+                zeichensatz = Charset.forName(MimeUtility.javaCharset(name));
             }
-        } catch (UnsupportedEncodingException e) {
-            // unbekannter Zeichensatz: unten als UTF-8 lesen
+        } catch (IllegalCharsetNameException | UnsupportedCharsetException e) {
+            LOG.debug("Mail-Eingang: unbekannter Zeichensatz, UTF-8 wird verwendet");
         }
-        try (InputStream ein = teil.getInputStream()) {
-            return new String(ein.readNBytes(MAX_TEXT), StandardCharsets.UTF_8);
+        try (Reader ein = new InputStreamReader(teil.getInputStream(), zeichensatz)) {
+            StringBuilder inhalt = new StringBuilder();
+            char[] puffer = new char[8192];
+            while (inhalt.length() < MAX_TEXT) {
+                pruefen();
+                int gelesen = ein.read(puffer, 0, Math.min(puffer.length, MAX_TEXT - inhalt.length()));
+                if (gelesen == -1) {
+                    break;
+                }
+                inhalt.append(puffer, 0, gelesen);
+            }
+            return inhalt.toString();
         }
     }
 
     static String ohneMarkup(String html) {
-        String t = SKRIPT.matcher(html).replaceAll(" ");
-        t = UMBRUCH.matcher(t).replaceAll("\n");
-        t = TAG.matcher(t).replaceAll("");
-        return t.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
-                .replace("&#39;", "'").replace("&amp;", "&").replaceAll("[ \\t]+", " ").replaceAll(" ?\n ?", "\n")
-                .replaceAll("\\n{3,}", "\n\n")
-                .strip();
+        return new MailTeile(Path.of("."), 0, false, STANDARD_MIME_TIEFE, STANDARD_ZEITGRENZE, STANDARD_HTML_ZEITGRENZE,
+                System::nanoTime).bereinigen(html.substring(0, Math.min(html.length(), MAX_TEXT)));
+    }
+
+    private String bereinigen(String html) {
+        htmlBeginn = uhr.getAsLong();
+        htmlBereinigung = true;
+        String t = ersetzen(SKRIPT, html, " ");
+        t = ersetzen(UMBRUCH, t, "\n");
+        t = ersetzen(TAG, t, "");
+        t = t.replace("&nbsp;", " ").replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                .replace("&#39;", "'").replace("&amp;", "&");
+        t = ersetzen(Pattern.compile("[ \\t]+"), t, " ");
+        t = ersetzen(Pattern.compile(" ?\n ?"), t, "\n");
+        return ersetzen(Pattern.compile("\\n{3,}"), t, "\n\n").strip();
+    }
+
+    private String ersetzen(Pattern muster, String text, String ersatz) {
+        pruefen();
+        String ergebnis = muster.matcher(new TextMitFrist(text)).replaceAll(ersatz);
+        pruefen();
+        return ergebnis;
+    }
+
+    private void pruefen() {
+        long jetzt = uhr.getAsLong();
+        if (jetzt - beginn >= zeitNanos || htmlBereinigung && jetzt - htmlBeginn >= htmlZeitNanos) {
+            throw new GrenzeUeberschritten();
+        }
+    }
+
+    static final class GrenzeUeberschritten extends RuntimeException {
+        GrenzeUeberschritten() {
+            super("Grenze der Mail-Zerlegung überschritten");
+        }
+    }
+
+    private final class TextMitFrist implements CharSequence {
+        private final String wert;
+        private int zugriffe;
+
+        private TextMitFrist(String wert) {
+            this.wert = wert;
+        }
+
+        @Override public int length() { return wert.length(); }
+
+        @Override public char charAt(int index) {
+            if (++zugriffe % 1024 == 0) {
+                pruefen();
+            }
+            return wert.charAt(index);
+        }
+
+        @Override public CharSequence subSequence(int start, int end) {
+            return new TextMitFrist(wert.substring(start, end));
+        }
+
+        @Override public String toString() { return wert; }
     }
 }
