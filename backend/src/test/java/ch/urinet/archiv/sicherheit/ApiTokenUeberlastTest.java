@@ -42,6 +42,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 @QuarkusTest
 @Tag("start-2")
+@Tag("spec-01")
+@Tag("req-2.5")
 @TestProfile(ApiTokenUeberlastTest.LasttestProfil.class)
 class ApiTokenUeberlastTest {
 

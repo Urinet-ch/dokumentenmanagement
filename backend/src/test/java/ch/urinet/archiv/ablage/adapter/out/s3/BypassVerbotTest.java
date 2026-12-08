@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ablage.adapter.out.s3;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
@@ -22,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Bypass-Schutz im Produktionscode (Req 6.5): Interceptor in allen Profilen und kein Header-Text in {@code src/main}. */
+@Tag("spec-01")
+@Tag("req-6.5")
 class BypassVerbotTest {
 
     private static S3Client client(boolean mitVerbot) {

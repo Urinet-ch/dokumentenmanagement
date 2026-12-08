@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,8 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Negativtests zur Secret-Prüfung der Workflows (Req 16.7, Nachbesserung PR #42). */
+@Tag("spec-01")
+@Tag("req-16.7")
 class WorkflowSecretsTest {
 
     private static final Set<String> ERLAUBT = Set.of("ARCHIV_DB_APP");
