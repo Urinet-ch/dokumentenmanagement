@@ -90,6 +90,7 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       url.pathname === '/api/v1/dokumentarten' ||
       url.pathname === '/api/v1/klassifikationen' ||
       url.pathname === '/api/v1/kontakte' ||
+      /^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|bestaetigen|verwerfen|wiederholen)$/.test(
         url.pathname,
@@ -138,6 +139,9 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, { eintraege, gesamt: archiv.eintraege.length, seite, groesse });
     }
     if (url.pathname === '/api/v1/stapel') {
+      return json(route, 200, []);
+    }
+    if (/^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname)) {
       return json(route, 200, []);
     }
     if (url.pathname === '/api/v1/dubletten') {
