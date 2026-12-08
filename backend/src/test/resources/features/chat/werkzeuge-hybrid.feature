@@ -26,7 +26,7 @@ Funktionalität: Hybridsuche im Chat-Werkzeug dokumente_suchen (Aufgabe 7.1d)
     Und nennt der Treffer «C_POLICE» im Chat die Seiten "2-3"
     Und erhielt der Reranker im Chat nur Texte von «C_POLICE»
 
-  @req-5.7
+  @req-2.2
   Szenario: Die Seiten der Fundstelle erscheinen nur, wenn sie im Dokument liegen
     Angenommen im Mandanten «urinet» liegen diese Hybrid-Chat-Dokumente:
       | name     | titel    | art          | datum      | text                   | abschnitte | seiten |
@@ -99,7 +99,7 @@ Funktionalität: Hybridsuche im Chat-Werkzeug dokumente_suchen (Aufgabe 7.1d)
       | anzahl | 1               |
     Dann hat der Chat genau 1 Treffer
 
-  @req-3.1 @req-3.13
+  @req-3.1 @req-2.2
   Szenario: Ein Begriff nur im Dateinamen trifft auch hybrid nicht
     Angenommen im Mandanten «urinet» liegen diese Hybrid-Chat-Dokumente:
       | name     | titel    | art           | datum      | text                       | dateiname                | abschnitte |
@@ -109,7 +109,7 @@ Funktionalität: Hybridsuche im Chat-Werkzeug dokumente_suchen (Aufgabe 7.1d)
     Dann hat der Chat keine Treffer
     Und ging kein Aufruf an den Reranker
 
-  @req-3.1 @req-3.13
+  @req-3.1 @req-2.2
   Szenario: Der Dateiname steht in keiner Antwort und in keinem Text an den Reranker
     Angenommen im Mandanten «urinet» liegen diese Hybrid-Chat-Dokumente:
       | name     | titel    | art           | datum      | text                       | dateiname                | abschnitte |
