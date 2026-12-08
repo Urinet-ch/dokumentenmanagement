@@ -4,7 +4,8 @@
 > Bedienhilfe; diese Datei ergänzt sie mit ausführlicheren Erläuterungen und den Themen, die nicht zur Bedienung in der App gehören.
 > Betreiberwege, Notweg, Alarme und Geheimnisse bleiben hier dokumentiert.
 >
-> **Bedienung in der App:** «Hilfe» in der Kopfzeile oder `/hilfe` zeigt die für Ihre Rolle sichtbaren Abschnitte.
+> **Bedienung in der App:** Mit «Zum Inhalt springen» am Seitenanfang gelangen Sie direkt zum Hauptinhalt. «Hilfe» in der
+> Kopfzeile oder `/hilfe` zeigt die für Ihre Rolle sichtbaren Abschnitte.
 > Benutzer, Rollen, Einstellungen, Dokumentarten, Zugriffsprotokoll und API-Tokens stehen unter `/hilfe#verwaltung`;
 > Ihr Konto und Passkeys unter `/hilfe#erste-schritte-konto` und `/hilfe#erste-schritte-passkey`.
 > Die nur für Inhaber sichtbare «Chat-Auswertung» und «Steuerübersicht» sind unter `/hilfe#chat-auswertung` und

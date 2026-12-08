@@ -13,6 +13,7 @@ Bedienung wird nur in der App gepflegt (Spec 07, Requirement 7.7).
 | Eingangskorb prüfen, Angaben ergänzen und bestätigen | `/hilfe#eingangskorb` |
 | Dokument suchen, öffnen und Angaben ändern | `/hilfe#suche`, `/hilfe#dokument` |
 | Meldungen beim Hochladen («bereits vorhanden», Dateityp, Grösse) | `/hilfe#erfassen` |
+| Mit der Tastatur direkt zum Hauptinhalt springen | «Zum Inhalt springen» am Seitenanfang |
 | Stapel nach dem Scan prüfen und angehaltene Stapel bearbeiten | `/hilfe#stapel` |
 | Quellenläufe und Vollständigkeit prüfen | `/hilfe#quellen`, `/hilfe#vollstaendigkeit` |
 | Wissen nachschlagen, Wissensentwürfe und Quellen bearbeiten (wenn Wissen freigeschaltet ist) | `/hilfe#wissen`, `/hilfe#wissen-entwuerfe`, `/hilfe#wissen-quellen` |
