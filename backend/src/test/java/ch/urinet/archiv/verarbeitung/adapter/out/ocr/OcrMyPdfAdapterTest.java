@@ -12,6 +12,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.IIOImage;
@@ -51,6 +52,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OcrMyPdfAdapterTest {
 
     private static final Path BASIS = Path.of("target/ocr-arbeit/adapter").toAbsolutePath();
+    private static final long HEIC_PIXEL = 700_000;
     private static String image;
 
     private final List<Befehl> befehle = Collections.synchronizedList(new ArrayList<>());
@@ -138,6 +140,31 @@ class OcrMyPdfAdapterTest {
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("python3");
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: HEIC knapp unter der Pixelgrenze")
+    void heicKnappUnterDerPixelgrenzeWirdVerarbeitet() throws Exception {
+        adapter = adapterMitGrenzen(HEIC_PIXEL + 1, 500);
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(befehle).extracting(Befehl::programm).startsWith("heif-info", "heif-convert");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: HEIC knapp über der Pixelgrenze")
+    void heicKnappUeberDerPixelgrenzeWirdVorDerUmwandlungAbgelehnt() throws Exception {
+        adapter = adapterMitGrenzen(HEIC_PIXEL - 1, 500);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .hasMessageContaining("Pixelgrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("heif-info");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 
