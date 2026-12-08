@@ -8,4 +8,5 @@ Funktionalität: Nicht gefundene Verwaltungsseite
     Wenn ich die geschützte Verwaltungsseite ohne Neuladen aufrufe
     Dann bin ich auf der Seite «/nicht-gefunden»
     Und sehe ich die Überschrift «404 – Seite nicht gefunden»
-    Und ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Und ist die Fehleransicht bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
