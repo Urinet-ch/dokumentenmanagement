@@ -273,6 +273,23 @@ class RealmExportKeycloakTest {
 
     @Test
     @Order(2)
+    @Tag("spec-06")
+    @Tag("req-5.2")
+    void verwaltungDienstkontoKannKeineFremdenClientZugaengeLesen() {
+        String client = clientId("archiv-verwaltung");
+        String testSecret = adminGet(REALM + "/clients/{id}/client-secret", client).path("value");
+        String token = given().formParam("grant_type", "client_credentials")
+                .formParam("client_id", "archiv-verwaltung")
+                .formParam("client_secret", testSecret)
+                .post(realmUrl() + "/protocol/openid-connect/token")
+                .then().statusCode(200).extract().path("access_token");
+        given().auth().oauth2(token)
+                .get(ExportKeycloak.basisUrl + REALM + "/clients/{id}/client-secret", clientId("archiv-api"))
+                .then().statusCode(403);
+    }
+
+    @Test
+    @Order(2)
     void einladungOhnePasswortErreichtMailpit() {
         assertThat(adminGet(REALM).jsonPath().getString("emailTheme")).isEqualTo("urinet-archiv");
         assertThat(adminGet(REALM).jsonPath().getString("loginTheme")).isEqualTo("urinet-archiv");

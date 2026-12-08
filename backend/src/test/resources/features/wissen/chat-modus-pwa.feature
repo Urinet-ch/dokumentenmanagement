@@ -11,11 +11,13 @@ Funktionalität: Den Modus eines Chat-Gesprächs wählen
     Wenn ich die Seite «/chat» öffne
     Und ich mich anmelde
     Und ich wähle den Wissenschat
-    Dann ist der Chat in beiden Farbschemata ohne axe-Befund und Überlauf sichtbar
+    Dann ist der Chat in beiden Farbschemata ohne Sichtbefund und Überlauf sichtbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich die Frage «Welche Regel gilt?» sende
     Dann sehe ich die Antwort «Antwort auf «Welche Regel gilt?».»
     Und ist der Wissensmodus im Gespräch und in der Liste festgehalten
-    Und ist der Chat in beiden Farbschemata ohne axe-Befund und Überlauf sichtbar
+    Und ist der Chat in beiden Farbschemata ohne Sichtbefund und Überlauf sichtbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite |

@@ -7,12 +7,18 @@ import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.PdfaFehlt;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import ch.urinet.archiv.wissen.domain.WissenVertraulichkeitsvermerk;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDDocumentNameDictionary;
+import org.apache.pdfbox.pdmodel.PDEmbeddedFilesNameTreeNode;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
+import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import javax.imageio.IIOImage;
@@ -26,6 +32,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -36,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -326,6 +334,31 @@ class OcrMyPdfAdapterTest {
         assertThat(befehle.stream().filter(b -> b.programm().equals("pdftotext"))
                 .map(Befehl::argumente).toList()).anySatisfy(argumente -> assertThat(argumente).contains("-layout"));
         assertThat(ocrmypdf().argumente()).contains("--skip-text");
+    }
+
+    @Test
+    @Tag("spec-01")
+    @Tag("req-5.1")
+    void eingebetteteDateiWirdNichtAlsSeitentextUebernommen() throws Exception {
+        byte[] eingabe = OcrTestdateien.textPdf("Sichtbarer Seitentext");
+        try (var dokument = Loader.loadPDF(eingabe); var ausgabe = new ByteArrayOutputStream()) {
+            var datei = new PDComplexFileSpecification();
+            datei.setFile("beilage.txt");
+            datei.setEmbeddedFile(new PDEmbeddedFile(dokument,
+                    new ByteArrayInputStream("Inhalt der Beilage".getBytes(StandardCharsets.UTF_8))));
+            var baum = new PDEmbeddedFilesNameTreeNode();
+            baum.setNames(Map.of("beilage.txt", datei));
+            var namen = new PDDocumentNameDictionary(dokument.getDocumentCatalog());
+            namen.setEmbeddedFiles(baum);
+            dokument.getDocumentCatalog().setNames(namen);
+            dokument.save(ausgabe);
+            eingabe = ausgabe.toByteArray();
+        }
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, eingabe)));
+
+        assertThat(p.ergebnis.volltext()).contains("Sichtbarer Seitentext").doesNotContain("Inhalt der Beilage");
+        assertThat(p.vorschauNamen).containsExactly("vorschau-1.png");
     }
 
     @Test

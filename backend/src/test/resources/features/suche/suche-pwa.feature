@@ -122,7 +122,8 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Und das Farbschema ist «<schema>»
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich die Suche über das Menü öffne
-    Dann ist der Partnerfilter zugänglich und ohne axe-Befund bedienbar
+    Dann ist der Partnerfilter zugänglich und ohne Sichtbefund bedienbar
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |

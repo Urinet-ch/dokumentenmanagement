@@ -57,6 +57,6 @@ Then('zeigt die Scanqualität die zweite Seite und ihren Grund', async function 
   assert.equal(await bereich.getByRole('button', { name: 'Seite 2' }).getAttribute('aria-pressed'), 'true');
 });
 
-Then('ist der Eingangskorb mit Scanqualität ohne Überlauf und axe-Befund', async function () {
+Then('ist der Eingangskorb mit Scanqualität ohne Überlauf und Sichtbefund', async function () {
   await ohneUeberlaufUndAxe(this, 'scanqualitaet', process.env.SCANQUALITAET_BILDER);
 });
