@@ -143,6 +143,7 @@ Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata
       }, breite);
       for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
+        await this.seite.getByRole('heading', { level: 1 }).waitFor({ state: 'visible' });
         const ueberlauf = await this.seite.evaluate(() =>
           document.documentElement.scrollWidth > document.documentElement.clientWidth,
         );
