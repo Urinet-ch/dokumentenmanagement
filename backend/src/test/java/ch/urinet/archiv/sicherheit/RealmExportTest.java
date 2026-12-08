@@ -49,6 +49,23 @@ class RealmExportTest {
 
         JsonNode verwaltung = client(export, "archiv-verwaltung");
         JsonNode pwa = client(export, "archiv-pwa");
+        List<JsonNode> defaultRoles = new ArrayList<>();
+        export.path("roles").path("realm").forEach(role -> {
+            if ("default-roles-urinet-archiv".equals(role.path("name").asText())) {
+                defaultRoles.add(role);
+            }
+        });
+        assertThat(defaultRoles).hasSize(1);
+        assertThat(pwa.path("defaultClientScopes")).extracting(JsonNode::asText)
+                .containsExactly("web-origins", "acr", "profile", "roles", "basic", "email");
+        assertThat(pwa.path("optionalClientScopes")).isEmpty();
+        assertThat(defaultRoles.getFirst().path("composites").path("realm"))
+                .extracting(JsonNode::asText).doesNotContain("offline_access");
+        assertThat(export.path("revokeRefreshToken").asBoolean()).isTrue();
+        assertThat(export.path("refreshTokenMaxReuse").asInt()).isZero();
+        assertThat(export.path("offlineSessionIdleTimeout").asInt()).isEqualTo(1800);
+        assertThat(export.path("offlineSessionMaxLifespanEnabled").asBoolean()).isTrue();
+        assertThat(export.path("offlineSessionMaxLifespan").asInt()).isEqualTo(2592000);
         assertThat(pwa.path("redirectUris")).extracting(JsonNode::asText).containsExactly("${ARCHIV_BASIS_URL}/*");
         assertThat(pwa.path("webOrigins")).extracting(JsonNode::asText).containsExactly("${ARCHIV_BASIS_URL}");
         assertThat(pwa.path("attributes").path("post.logout.redirect.uris").asText())
@@ -67,7 +84,7 @@ class RealmExportTest {
         assertThat(dienstkonto.path("username").asText()).isEqualTo("service-account-archiv-verwaltung");
         assertThat(dienstkonto.path("clientRoles").size()).isEqualTo(1);
         assertThat(dienstkonto.path("clientRoles").path("realm-management")).extracting(JsonNode::asText)
-                .containsExactlyInAnyOrder("query-users", "view-users", "manage-users");
+                .containsExactlyInAnyOrder("query-users", "view-users", "manage-users", "manage-consent");
         assertThat(dienstkonto.has("realmRoles")).isFalse();
         ObjectNode bereinigt = export.deepCopy();
         bereinigt.remove("identityProviders");

@@ -489,18 +489,22 @@ ein neuer Benutzer nie als früherer erscheint.
 Mit Aufgabe 19.2 (Export und Tests) und 19.3 (Stufe A, [Fabian]); bestehende Anmeldung und Benutzer bleiben unverändert:
 1. Client `archiv-verwaltung`: vertraulich, Dienstkonto an, Standard-Fluss und Direct Grant aus, im Export kein Secret;
    Rollen des Dienstkontos `query-users`, `view-users`, `manage-users` (Client
-   `realm-management`); keine weiteren. Härtung (FGAP v2, `map-roles` nur auf die vier Archiv-Rollen) nach dem Spike 19.1. Ergebnis des Spikes: FGAP wirkt nicht, solange `manage-users` gehalten wird (siehe «Umsetzung 19.1»; entschieden 20.11.2026: `manage-users` bleibt, Option (a)).
+   `realm-management`); keine weiteren. Härtung (FGAP v2, `map-roles` nur auf die vier Archiv-Rollen) nach dem Spike 19.1. Ergebnis des Spikes: FGAP wirkt nicht, solange `manage-users` gehalten wird (siehe «Umsetzung 19.1»; entschieden 20.11.2026: `manage-users` bleibt, Option (a)). Für Aufgabe 46.60 kommt `manage-consent` dazu, ausschliesslich damit der Adapter die PWA-Einwilligung eines Benutzers widerrufen kann.
 2. SMTP des Realms (Host, Port, Absender `archiv@urinet.ch`, Anzeigename «UriNet Archiv», Zugang als Secret
    `keycloak_smtp_passwort`); ohne SMTP kann Keycloak keine Einladung senden.
 3. Passwort-Richtlinie `length(12) and notUsername and notEmail`.
 4. Access-Token-Lebensdauer ausdrücklich 300 s; Lebensdauer von Aktions-Links des Admins 86'400 s
-   (`actionTokenGeneratedByAdminLifespan`).
+   (`actionTokenGeneratedByAdminLifespan`). Aufgabe 46.60 setzt `revokeRefreshToken=true`, `refreshTokenMaxReuse=0` und
+   eine begrenzte Offline-Sitzungslaufzeit; `archiv-pwa` erhält nur die benötigten Standard-Scopes und keine optionalen
+   Client-Scopes.
 5. Ereignisse: `eventsEnabled`, `adminEventsEnabled` (ohne Objekt-Darstellung), Aufbewahrung 400 Tage (34'560'000 s); mit
    den Ereignissen von O.8 zusammen.
 6. Anzeige: E-Mail-Texte und Theme auf Deutsch (Aufgabe 20.8); Benutzerprofil unverändert (E-Mail, Benutzername und
    `mandant` nur Admin).
 7. `auth_time` im Access-Token von `archiv-pwa` (Mapper, falls nicht schon vorhanden).
 8. Passkey-Anmeldeweg (Aufgabe 24.1, Requirement 10): Relying-Party-ID als Platzhalter im Export; Wert beim Einspielen (Betrieb).
+9. Aufgabe 46.60: `offline_access` ist keine Standardrolle; Offline-Sitzungen werden zeitlich begrenzt. Bestehende
+   PWA-Einwilligungen auf Stufe A sind bei der Nachrüstung zu widerrufen, da der Realm-Import nur bei der Erstanlage wirkt.
 Auf bestehenden Instanzen (Stufe A) legt Aufgabe 19.3 diese Änderungen einmalig per `kcadm.sh` im Wegwerf-Container an (der
 Realm-Import wirkt nur beim ersten Start); der Export bleibt die Quelle für Stufe B.
 
