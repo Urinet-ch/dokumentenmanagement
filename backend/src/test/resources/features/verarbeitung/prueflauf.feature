@@ -64,7 +64,7 @@ Funktionalität: Monatlicher Prüflauf (PRUEFLAUF)
     Und meldet der Prüflauf für «D» nichts
     Und hat der Inhaber eine Mail zum Prüflauf erhalten, die nur IDs nennt
 
-  @req-15.9 @req-6.9
+  @req-15.9 @req-6.9 @infra-ablage-testaufraeumen
   Szenario: Der Prüflauf verlängert die Sperre unbefristeter Dokumente, befristete bleiben unverändert
     Angenommen im Mandanten «urinet» ist das unbefristete Dokument «U» archiviert, gesperrt für 2 Stunden
     Und im Mandanten «urinet» ist das Dokument «F» bis 31.12.2036 aufzubewahren und archiviert, gesperrt für 2 Stunden

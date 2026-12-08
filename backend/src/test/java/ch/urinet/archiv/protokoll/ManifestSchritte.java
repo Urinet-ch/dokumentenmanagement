@@ -141,7 +141,7 @@ public class ManifestSchritte {
     private List<String> versionenVorher = List.of();
     private String ausgabe = "";
 
-    @After("@spec-01 and (@req-15.1 or @req-15.4 or @req-15.6 or @req-15.7 or @req-15.8 or @req-15.11 or @req-16.7)")
+    @After("@infra-manifest-testaufraeumen")
     public void aufraeumen() {
         if (!stoerungen.isEmpty()) {
             WireMock admin = new WireMock("localhost", tsaPort.orElseThrow());

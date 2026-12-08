@@ -165,7 +165,7 @@ Funktionalität: Suche und Dokumentansicht im Browser
     Wenn ich das Info-Symbol zu «Suchbegriff» antippe
     Dann ist der Info-Hinweis «Sucht in Volltext, Titel, Partner und Tags.» verborgen
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Ein Treffer öffnet die Dokumentansicht mit Vorschau und Download über eine vorsignierte Adresse
     Angenommen ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und ich die Suche über das Menü öffne

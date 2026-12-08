@@ -15,7 +15,7 @@ Funktionalität: Wissensseiten mit sichtbaren gewichteten Treffern suchen
       | volltext | false      |
       | hybrid   | true       |
 
-  @req-9.6 @wissensnachberechnung
+  @req-9.6 @wissensnachberechnung @infra-wissensnachberechnung-testaufraeumen
   Szenario: Nachberechnung bleibt ein Auftrag mit Schreibrecht
     Wenn der Inhaber die Nachberechnung der Wissensembeddings zweimal startet
     Dann ist die Nachberechnung ein Auftrag und für Mitarbeiter und Treuhänder gesperrt

@@ -260,7 +260,7 @@ Funktionalität: CSV-Import aus 21.CRM – Erkennung und Spaltenzuordnung (Aufga
       | 21crm-verkaufschancen-beispiel.csv | verkaufschance |
       | nur-kopfzeile.csv                  | kontakt        |
 
-  @req-16.7
+  @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Das Log des CSV-Imports enthält die Prüfsumme, aber keine Feldwerte und keinen Dateinamen
     Angenommen der CSV-Import schneidet das Log mit
     Wenn «inhaber-urinet» die Kontakt-CSV mit dem Wert «Geheimwert-4711» unter dem Dateinamen «Kunden-Geheim.csv» hochlädt

@@ -117,7 +117,7 @@ public class BenutzerVerwaltungSchritte {
     private boolean startseitenProbe;
     private final Map<String, Rolle> gleichzeitigeRollen = new ConcurrentHashMap<>();
 
-    @Before("@benutzer-verwaltung")
+    @Before("@infra-benutzer-verwaltung-testdaten")
     public void mandantenVorbereiten() throws SQLException {
         for (String code : List.of(MANDANT, "urinet", "vhf-gsk")) {
             try (Connection verbindung = datenbank.get().getConnection();
@@ -189,7 +189,7 @@ public class BenutzerVerwaltungSchritte {
         return id;
     }
 
-    @After("@benutzer-verwaltung")
+    @After("@infra-benutzer-verwaltung-testdaten")
     public void aufraeumen() {
         assertAll("Benutzerverwaltung zurücksetzen", this::keycloakBenutzerEntfernen,
                 this::restlicheAufraeumarbeiten);

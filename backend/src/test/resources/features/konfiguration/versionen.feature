@@ -27,7 +27,7 @@ Funktionalität: Konfigurationsversionen
     Dann antwortet die Konfigurationsverwaltung mit Status 200
     Und enthält die aktuelle Konfiguration die Art «PROBE_KONF_TRENNUNG» nicht
 
-  @req-1.3 @req-1.5
+  @req-1.3 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Änderungen verlangen die aktuelle Version und bewahren frühere Abbilder
     Wenn «inhaber-urinet» eine Dokumentart ohne If-Match anlegt:
       """
@@ -102,7 +102,7 @@ Funktionalität: Konfigurationsversionen
     Dann antwortet die Konfigurationsverwaltung mit Status 200
     Und ist die Konfigurationsversion um eins gestiegen
 
-  @req-1.3 @req-1.5
+  @req-1.3 @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Löschen verlangt die aktuelle Version und erzeugt genau eine Version
     Wenn «inhaber-urinet» eine Dokumentart mit der aktuellen Version anlegt:
       """

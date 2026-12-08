@@ -65,7 +65,7 @@ public class MacEingangSchritte {
         archiv.start();
     }
 
-    @After("@mac-eingang")
+    @After("@infra-mac-eingang-testaufraeumen")
     public void aufraeumen() {
         assertAll("Mac-Eingang zurücksetzen",
                 () -> { if (archiv != null) archiv.stop(); },

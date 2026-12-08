@@ -1,5 +1,5 @@
 # language: de
-@spec-04 @wissen-widerspruch
+@spec-04 @wissen-widerspruch @infra-wissen-widerspruch-testaufraeumen
 Funktionalität: Widersprüche bleiben bis zur begründeten Entscheidung sichtbar
 
   @req-7.1 @req-7.2 @req-7.3 @req-7.4 @req-7.5

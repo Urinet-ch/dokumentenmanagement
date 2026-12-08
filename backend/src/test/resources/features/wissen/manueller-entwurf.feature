@@ -1,5 +1,5 @@
 # language: de
-@spec-04 @wissen-manuell
+@spec-04 @wissen-manuell @infra-wissen-manuell-testaufraeumen
 Funktionalität: Manuelle Wissensentwürfe
 
   @req-6.2 @req-6.9 @req-12.2
