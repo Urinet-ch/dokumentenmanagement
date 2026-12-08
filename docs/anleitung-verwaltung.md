@@ -1,15 +1,16 @@
 # Anleitung für Inhaber: Einstellungen, Benutzer und Rollen
 
-> **Stand:** Die Abschnitte «Für den Betreiber» (Admin-Kommando, Notweg, Alarme, Geheimnisse) beschreiben den Code auf `main`.
-> Die Benutzeraktionen und Dialoge der App (Aufgabe 20.7, PR #531) sind ebenfalls auf `main`; die folgenden Abschnitte zu Einladen,
-> Rollen, Sperren und Löschen beschreiben deren Bedienung. Nicht in der App-Hilfe enthaltene Betreiberwege bleiben hier dokumentiert.
+> **Stand:** Die Benutzerverwaltung und Einstellungen sind in der App umgesetzt. Die Anleitung in der App ist die aktuelle
+> Bedienhilfe; diese Datei ergänzt sie mit ausführlicheren Erläuterungen und den Themen, die nicht zur Bedienung in der App gehören.
+> Betreiberwege, Notweg, Alarme und Geheimnisse bleiben hier dokumentiert.
 >
-> **Bedienung in der App:** Die Seiten «Dokumentarten», «Zugriffsprotokoll» und «API-Tokens» beschreibt die Anleitung in der App
-> unter «Hilfe», Abschnitt «Verwaltung» (`/hilfe#verwaltung`). Nach Spec 07, Requirement 7.7 gehört die Bedienung von Benutzern
-> und Einstellungen ebenfalls dorthin; diese Datei behält, was nicht in die App gehört (Wege des Betreibers, Notweg nach Spec 06,
-> Requirement 9.3). **[offen:** Übernahme in die Hilfe der App und die Kontaktstellen sind nicht Teil dieser Aufgabe.**]**
-> Die Dokumentation zu Aufgabe 21.5 ist gegen den Code auf `main` geprüft. Die Ausführung und Bestätigung von Rotationen sowie
-> tatsächliche Verwahrorte bleiben Betreiberaufgaben (siehe [Geheimnisse rotieren](geheimnisse-rotieren.md)).
+> **Bedienung in der App:** «Hilfe» in der Kopfzeile oder `/hilfe` zeigt die für Ihre Rolle sichtbaren Abschnitte.
+> Benutzer, Rollen, Einstellungen, Dokumentarten, Zugriffsprotokoll und API-Tokens stehen unter `/hilfe#verwaltung`;
+> Ihr Konto und Passkeys unter `/hilfe#erste-schritte-konto` und `/hilfe#erste-schritte-passkey`.
+> Die nur für Inhaber sichtbare «Chat-Auswertung» und «Steuerübersicht» sind unter `/hilfe#chat-auswertung` und
+> `/hilfe#steuer` beschrieben. Für «Stapel» und «Wissen» gelten `/hilfe#stapel` und `/hilfe#wissen` (Wissen nur,
+> wenn es für den Mandanten freigeschaltet ist). Die Ausführung und Bestätigung von Rotationen sowie tatsächliche
+> Verwahrorte bleiben Betreiberaufgaben (siehe [Geheimnisse rotieren](geheimnisse-rotieren.md)).
 
 Die Verwaltung finden Sie nur als **Inhaber** unter «Verwaltung». Alle Änderungen gelten nur für Ihren Mandanten und stehen im
 Zugriffsprotokoll (`/verwaltung/protokoll`), ohne E-Mail-Adressen und Namen.
