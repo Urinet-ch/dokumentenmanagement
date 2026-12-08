@@ -47,6 +47,7 @@ public class StapelWebSchritte {
     private boolean testmandantenBereit;
     private UUID stapelDokument;
     private String originalSchluessel;
+    private Instant protokollZeitpunkt;
 
     @Angenommen("Web-Stapel für beide Testmandanten liegen vor")
     public void stapelVorbereiten() throws SQLException {
@@ -85,6 +86,37 @@ public class StapelWebSchritte {
                         """)) {
             aendern.setObject(1, urinetStapel);
             aendern.setObject(2, stapelDokument);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("die Vorschauseite verweist auf ein archiviertes Dokument")
+    public void vorschauseiteDokumentAnlegen() throws SQLException {
+        stapelDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben("urinet", "QUITTUNG",
+                "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.dokument set stapel_id = ?, stapel_von = 1, stapel_bis = 1 where id = ?
+                        """)) {
+            aendern.setObject(1, urinetStapel);
+            aendern.setObject(2, stapelDokument);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.stapel_seite
+                        set typ = 'INHALT', knapp_leer = false, dokument_id = ?, seite_im_dokument = 1
+                        where stapel_id = ? and nr = 1
+                        """)) {
+            aendern.setObject(1, stapelDokument);
+            aendern.setObject(2, urinetStapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.stapel set inhalt = 1, leer = 0, dokumente = 1 where id = ?
+                        """)) {
+            aendern.setObject(1, urinetStapel);
             assertThat(aendern.executeUpdate()).isEqualTo(1);
         }
     }
@@ -136,6 +168,13 @@ public class StapelWebSchritte {
                 .get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
     }
 
+    @Wenn("«{word}» die Vorschau des eigenen Stapels mit Cache-Anfrage abruft")
+    public void eigeneVorschauMitCacheAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .header("Cache-Control", "no-cache")
+                .when().get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
+    }
+
     @Dann("antwortet die Vorschau mit HTTP {int} und Inhaltstyp «{word}»")
     public void vorschauStatusUndInhaltstyp(int status, String inhaltstyp) {
         antwort.then().statusCode(status).contentType(inhaltstyp);
@@ -185,12 +224,50 @@ public class StapelWebSchritte {
 
     @Angenommen("der Stand der Stapel-Zugriffsprotokolle von «{word}» ist gemerkt")
     public void zugriffsprotokollStandMerken(String mandant) throws SQLException {
+        protokollZeitpunkt = Instant.now();
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("select coalesce(max(id), 0) from " + schema(mandant)
                         + ".zugriff_protokoll"); var zeile = abfrage.executeQuery()) {
             assertThat(zeile.next()).isTrue();
             protokollStand.put(mandant, zeile.getLong(1));
         }
+    }
+
+    @Dann("ist genau ein Seitenvorschau-Eintrag für «{word}» vorhanden")
+    public void seitenvorschauEinmalProtokolliert(String benutzer) throws SQLException {
+        String schema = schema("urinet");
+        long stand = java.util.Objects.requireNonNull(protokollStand.get("urinet"), "Protokollstand nicht gemerkt");
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("""
+                        select benutzer, rolle, aktion, dokument_id, zeit, details->>'stapelId'
+                        from %s.zugriff_protokoll
+                        where id > ? and benutzer = ? and aktion = 'ANZEIGEN'
+                          and details->>'stapelId' = ?
+                        """.formatted(schema))) {
+            abfrage.setLong(1, stand);
+            abfrage.setString(2, Testanmeldung.sub(benutzer));
+            abfrage.setString(3, urinetStapel.toString());
+            try (var zeilen = abfrage.executeQuery()) {
+                assertThat(zeilen.next()).isTrue();
+                assertThat(zeilen.getString("benutzer")).isEqualTo(Testanmeldung.sub(benutzer));
+                assertThat(zeilen.getString("rolle")).isEqualTo("INHABER");
+                assertThat(zeilen.getString("aktion")).isEqualTo("ANZEIGEN");
+                assertThat(zeilen.getObject("dokument_id", UUID.class)).isEqualTo(stapelDokument);
+                Instant zeit = zeilen.getTimestamp("zeit").toInstant();
+                assertThat(zeit).isAfter(protokollZeitpunkt.minusSeconds(1))
+                        .isBefore(Instant.now().plusSeconds(1));
+                assertThat(zeilen.getString(6)).isEqualTo(urinetStapel.toString());
+                assertThat(zeilen.next()).isFalse();
+            }
+        }
+        antwort.then().statusCode(200).contentType("image/png");
+        assertThat(antwort.header("Cache-Control")).contains("no-store");
+    }
+
+    @Dann("antwortet die Vorschau mit HTTP 500 ohne Bild")
+    public void vorschauProtokollFehler() {
+        antwort.then().statusCode(500);
+        assertThat(antwort.contentType()).isNotEqualTo("image/png");
     }
 
     @Dann("ist eine Verweigerung «{word}» für «{word}» im Zugriffsprotokoll vermerkt")
