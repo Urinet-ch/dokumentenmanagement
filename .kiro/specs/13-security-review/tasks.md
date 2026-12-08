@@ -147,7 +147,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.14, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.14 Zweitlesung B1, B3, B5 und B8 [Zweitlesung]
+- [x] 43.14 Zweitlesung B1, B3, B5 und B8 [Zweitlesung]
+  - Erledigt 08.12.2026: Zweitlesung B1/B8 (#1051) und B3/B5 (#1066) durch unabhängige Claude-Agenten; Abgleich der
+    Lesungen je Bereich im Bericht (Abschnitte B1, B3, B5, B8).
   - Auftrag ohne die Befunde der ersten Lesung; Ergebnis als eigener Unterabschnitt je Bereich im Bericht, danach
     Abgleich beider Lesungen durch [Review].
   - _Anforderungen: 3.17_
@@ -235,14 +237,26 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.5_
 
 - [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
+  - Nachprüfung 08.12.2026 (7.5): nicht bestanden – Hauptteil aus PR #1041 wirksam; offen bleiben die Ergänzungen
+    aus der Zweitlesung (SR-B5-Z5, SR-B5-Z6). Nach deren Umsetzung erneut nachprüfen.
   - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
+  - Abgleich der Lesungen (43.14): `SR-B5-Z5` und `SR-B5-Z6` ergänzen diesen Befund (Rückfallpfad der OCR,
+    Wiederholung nach Ressourcengrenzen); mit der Behebung bzw. der Nachprüfung erledigen.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
 
-- [ ] 46.22 SR-B5-03 Grenzen beim Zerlegen eingehender Mails (Stufe `mittel`) [Backend]
+- [x] 46.22 SR-B5-03 Grenzen beim Zerlegen eingehender Mails (Stufe `mittel`) [Backend]
+  - Erledigt 08.12.2026: PR #1042; Nachprüfung (7.5) bestanden.
   - Betroffen: Spec 02, Requirement 1.2 und 1.3; Klartext in der privaten Befundliste (E8).
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.5_
+
+- [ ] 46.23 SR-B5-Z2 Grenzen des Anfragekörpers (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 3.6. Prüfbereich B5, ASVS V15, V5. Aus der Zweitlesung, im Abgleich der Lesungen (43.14)
+    als neu eingestuft; Klartext privat (E8).
+  - Ändert die Behebung den Betrieb (Eingang), steht das im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.14_
 
 - [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
@@ -257,6 +271,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.42 SR-B8-02 Prüfung der Protokoll-Hashes aus den Manifesten (`mittel`) [Backend]
+  - Nachprüfung 08.12.2026 (7.5): nicht bestanden – PR #1034 teilweise wirksam, Ergänzung nötig (Klartext in der
+    privaten Befundliste, E8).
   - Betroffen: Spec 01, Req 10.3, 15.1, 15.5. Prüfbereich B8, ASVS V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
@@ -296,7 +312,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
 
-- [ ] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
+- [x] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
+  - Erledigt 08.12.2026: PR #1053; Nachprüfung (7.5) bestanden.
   - Betroffen: Spec 01, Req 10.2, 10.8; Spec 09, Req 15.1. Prüfbereich B3, ASVS V16, V8.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
@@ -312,6 +329,14 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     alternativ Annahme als Restrisiko durch Fabian (7.6).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.3_
+
+- [ ] 46.123 SR-B3-Z1 Sichtumfang des Webseiten-Erfassungsschlüssels (`mittel`) [Backend]
+  - Betroffen: Spec 03, Req 10.8, 10.14; Spec 01, Req 2.6. Prüfbereich B3, ASVS V8. Aus der Zweitlesung, im Abgleich
+    der Lesungen (43.14) als neu eingestuft; Klartext privat (E8). Zusammenhang SR-B4-05.
+  - Ändert voraussichtlich Spec 03, Req 10.8 (Entscheid vom 13.11.2026) → im PR unter «Offen für Fabian» (7.7);
+    alternativ Annahme als Restrisiko durch Fabian (7.6) mit Ergänzung im Bedrohungsmodell.
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.14_
 
 - [ ] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
   - Betroffen: Spec 01, Req 2.1, 14.6; Spec 06, Req 7.7 (Muster). Prüfbereich B9, ASVS V14.
