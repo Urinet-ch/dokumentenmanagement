@@ -13,6 +13,7 @@ import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -28,6 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Szenarioschritte für die Gmail-Nachrichtenerfassung; die Dateien und Inhalte sind synthetisch. */
 public class GmailErfassungSchritte {
@@ -148,13 +150,12 @@ public class GmailErfassungSchritte {
         assertThat(register.herkunft).isEmpty();
     }
 
-    @After("@gmail-verarbeitung")
+    @After("@infra-gmail-verarbeitung-testaufraeumen")
     public void aufraeumen() throws IOException {
         if (verzeichnis != null && Files.exists(verzeichnis)) {
             try (var dateien = Files.walk(verzeichnis)) {
-                for (Path datei : dateien.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.deleteIfExists(datei);
-                }
+                assertAll("Gmail-Testdateien entfernen", dateien.sorted(Comparator.reverseOrder())
+                        .<Executable>map(datei -> () -> Files.deleteIfExists(datei)));
             }
         }
     }

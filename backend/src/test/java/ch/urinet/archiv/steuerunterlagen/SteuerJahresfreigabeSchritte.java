@@ -20,6 +20,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** REST- und Mandantentrennungs-Gegenproben für Jahresfreigaben mit synthetischen Identitäten. */
 public class SteuerJahresfreigabeSchritte {
@@ -37,12 +38,16 @@ public class SteuerJahresfreigabeSchritte {
     private boolean freigabeAngelegt;
     private boolean treuhaenderGesperrt;
     private long protokollStand;
+    private long urinet2024FreigabenVorher;
+    private long vhfGsk2024FreigabenVorher;
 
     @Angenommen("eine synthetische Jahresfreigabe für das Jahr {int}")
     public void synthetischeFreigabe(int jahr) throws SQLException {
         assertThat(jahr).isBetween(1, 9999);
         treuhaenderId = Testanmeldung.sub("treuhaender-urinet");
         freigabeAngelegt = false;
+        urinet2024FreigabenVorher = anzahl(new MandantCode("urinet"), 2024);
+        vhfGsk2024FreigabenVorher = anzahl(new MandantCode("vhf-gsk"), 2024);
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(
                      "select coalesce(max(id), 0) from m_urinet.zugriff_protokoll");
@@ -116,9 +121,9 @@ public class SteuerJahresfreigabeSchritte {
         MandantCode vhfGsk = new MandantCode("vhf-gsk");
         assertThat(anzahl(urinet, 2025)).isPositive();
         assertThat(letzteFreigabeAktiv(urinet, 2025)).isTrue();
-        assertThat(anzahl(urinet, jahr)).isZero();
+        assertThat(anzahl(urinet, jahr)).isEqualTo(urinet2024FreigabenVorher);
         assertThat(anzahl(vhfGsk, 2025)).isZero();
-        assertThat(anzahl(vhfGsk, jahr)).isPositive();
+        assertThat(anzahl(vhfGsk, jahr)).isEqualTo(vhfGsk2024FreigabenVorher + 1);
         assertThat(letzteFreigabeAktiv(vhfGsk, jahr)).isFalse();
     }
 
@@ -138,20 +143,23 @@ public class SteuerJahresfreigabeSchritte {
         }
     }
 
-    @After("@spec-01 or @spec-11")
+    @After
     public void testfreigabeWiderrufen() {
-        if (treuhaenderGesperrt) {
-            treuhaenderAktivieren();
-        }
-        if (freigabeAngelegt && treuhaenderId != null) {
-            Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");
-            assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
-            freigabeAngelegt = false;
-        }
-        if (treuhaenderId != null) {
-            fremdeWiderrufszeileLoeschen(2024);
-        }
+        assertAll("Jahresfreigabe zurücksetzen",
+                () -> {
+                    if (treuhaenderGesperrt) treuhaenderAktivieren();
+                },
+                () -> {
+                    if (freigabeAngelegt && treuhaenderId != null) {
+                        Response widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                                .post(PFAD + "/2025/" + treuhaenderId + "/widerrufen");
+                        assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
+                        freigabeAngelegt = false;
+                    }
+                },
+                () -> {
+                    if (treuhaenderId != null) fremdeWiderrufszeileLoeschen(2024);
+                });
     }
 
     // Die Tabelle ist append-only; nur die Testzeile im fremden Mandanten wird mit abgeschaltetem Trigger entfernt.

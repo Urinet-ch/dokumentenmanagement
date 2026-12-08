@@ -20,6 +20,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -47,6 +48,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.1a (Req 3.5, 5.1, 5.2): synthetische Dokumente per JDBC, die Werkzeuge direkt über CDI,
@@ -91,32 +93,32 @@ public class WerkzeugSchritte {
     private String letztesBis;
 
     @After
-    public void aufraeumen() throws SQLException {
-        artenWiederAktivieren();
-        laeufe.forEach(register::entfernen);
-        laeufe.clear();
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            beziehungenLoeschen(eintrag.getKey(), eintrag.getValue());
-        }
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, List<String>> e : angelegteArten.entrySet()) {
-                ausfuehren(verbindung, "delete from " + schema(e.getKey()) + ".dokumentart where code = any(?)",
-                        (Object) verbindung.createArrayOf("text", e.getValue().toArray()));
-            }
-            angelegteArten.clear();
-            for (Ort kontakt : kontakte.values()) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?")) {
-                    loeschen.setObject(1, kontakt.id());
-                    loeschen.executeUpdate();
-                }
-            }
-        }
+        assertAll("Chat-Werkzeuge zurücksetzen",
+                this::artenWiederAktivieren,
+                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(id -> () -> register.entfernen(id))),
+                () -> assertAll("Beziehungen entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        beziehungenLoeschen(eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Dokumentarten entfernen", angelegteArten.entrySet().stream().<Executable>map(e -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection()) {
+                        ausfuehren(verbindung, "delete from " + schema(e.getKey()) + ".dokumentart where code = any(?)",
+                                (Object) verbindung.createArrayOf("text", e.getValue().toArray()));
+                    }
+                })),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?")) {
+                        loeschen.setObject(1, kontakt.id());
+                        loeschen.executeUpdate();
+                    }
+                })));
+        laeufe.clear();
+        angelegteArten.clear();
         dokumente.clear();
         namen.clear();
         kontakte.clear();
@@ -688,13 +690,13 @@ public class WerkzeugSchritte {
         }
     }
 
-    private void artenWiederAktivieren() throws SQLException {
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, List<String>> e : deaktivierteArten.entrySet()) {
+    private void artenWiederAktivieren() {
+        assertAll("Dokumentarten aktivieren", deaktivierteArten.entrySet().stream().<Executable>map(e -> () -> {
+            try (Connection verbindung = datenbank.get().getConnection()) {
                 ausfuehren(verbindung, "update " + schema(e.getKey()) + ".dokumentart set aktiv = true "
                         + "where code = any(?)", (Object) verbindung.createArrayOf("text", e.getValue().toArray()));
             }
-        }
+        }));
         deaktivierteArten.clear();
     }
 

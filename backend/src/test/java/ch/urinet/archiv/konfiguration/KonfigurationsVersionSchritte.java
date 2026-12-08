@@ -29,6 +29,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -45,6 +46,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class KonfigurationsVersionSchritte {
 
@@ -495,7 +497,7 @@ public class KonfigurationsVersionSchritte {
         }, StepUp.class);
     }
 
-    @Before("@20-1-abbild or @20-2-rest")
+    @Before("@infra-konfigurationsgrenzen-testsetup")
     public void grenzenFuerEinstellungsszenarienIsolieren(Scenario szenario) throws SQLException {
         urspruenglicheGrenzen = ClientProxy.unwrap(grenzen);
         kleineEinstellungsgrenze = szenario.getSourceTagNames().contains("@grenze-einstellungen-zwei");
@@ -871,30 +873,35 @@ public class KonfigurationsVersionSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException, IOException {
+    public void aufraeumen() {
         String benutzer = "inhaber-urinet";
-        Testdokumente.loeschen(datenbank.get(), "urinet", eigeneDokumente);
+        assertAll("Konfigurationsversion zurücksetzen",
+                () -> Testdokumente.loeschen(datenbank.get(), "urinet", eigeneDokumente),
+                () -> {
+                    if (dateiWiederherstellen && ausgangsdatei != null) {
+                        ausgangsdateiWiederherstellen();
+                    }
+                },
+                () -> {
+                    if (kiTexteWiederherstellen && kiRolleVorher != null && kiFeldregelnVorher != null) {
+                        Response stand = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(KI_TEXTE);
+                        Response wiederherstellen = given().auth().oauth2(Testanmeldung.token(benutzer))
+                                .header("If-Match", stand.getHeader("ETag")).contentType(ContentType.JSON)
+                                .body(JSON.createObjectNode().put("rolle", kiRolleVorher).put("feldregeln", kiFeldregelnVorher)
+                                        .put("grund", "Testwerte wiederherstellen").toString())
+                                .when().patch(KI_TEXTE);
+                        assertThat(wiederherstellen.statusCode()).as(wiederherstellen.asString()).isEqualTo(200);
+                    }
+                },
+                () -> assertAll("Dokumentarten entfernen", eigeneArten.stream().<Executable>map(code -> () -> {
+                    String aktuelleEtag = etag(benutzer);
+                    Response loeschen = given().auth().oauth2(Testanmeldung.token(benutzer))
+                            .header("If-Match", aktuelleEtag).when().delete(DOKUMENTARTEN + "/" + code);
+                    assertThat(loeschen.statusCode()).as(loeschen.asString()).isIn(204, 404);
+                })));
         eigeneDokumente.clear();
-        if (dateiWiederherstellen && ausgangsdatei != null) {
-            ausgangsdateiWiederherstellen();
-        }
         dateiWiederherstellen = false;
         ausgangsdatei = null;
-        if (kiTexteWiederherstellen && kiRolleVorher != null && kiFeldregelnVorher != null) {
-            Response stand = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(KI_TEXTE);
-            Response wiederherstellen = given().auth().oauth2(Testanmeldung.token(benutzer))
-                    .header("If-Match", stand.getHeader("ETag")).contentType(ContentType.JSON)
-                    .body(JSON.createObjectNode().put("rolle", kiRolleVorher).put("feldregeln", kiFeldregelnVorher)
-                            .put("grund", "Testwerte wiederherstellen").toString())
-                    .when().patch(KI_TEXTE);
-            assertThat(wiederherstellen.statusCode()).as(wiederherstellen.asString()).isEqualTo(200);
-        }
-        for (String code : eigeneArten) {
-            String aktuelleEtag = etag(benutzer);
-            Response loeschen = given().auth().oauth2(Testanmeldung.token(benutzer)).header("If-Match", aktuelleEtag)
-                    .when().delete(DOKUMENTARTEN + "/" + code);
-            assertThat(loeschen.statusCode()).as(loeschen.asString()).isIn(204, 404);
-        }
         eigeneArten.clear();
     }
 

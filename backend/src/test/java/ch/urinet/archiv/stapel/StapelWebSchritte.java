@@ -27,6 +27,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class StapelWebSchritte {
 
@@ -260,30 +261,37 @@ public class StapelWebSchritte {
     }
 
     @After
-    public void testdatenEntfernen() throws SQLException {
+    public void testdatenEntfernen() {
         if (!testmandantenBereit) {
             return;
         }
-        try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement loeschen = verbindung.prepareStatement("""
-                     delete from public.auftrag
-                     where typ = 'STAPEL_TRENNEN'
-                       and nutzlast ->> 'stapelId' in (?, ?)
-                     """)) {
-            loeschen.setString(1, urinetStapel.toString());
-            loeschen.setString(2, vhfStapel.toString());
-            loeschen.executeUpdate();
-        }
-        if (stapelDokument != null) {
-            Testdokumente.loeschen(datenbank.get(), "urinet", java.util.List.of(stapelDokument));
-            stapelDokument = null;
-        }
-        stapelLoeschen(URINET, urinetStapel);
-        stapelLoeschen(VHF_GSK, vhfStapel);
-        if (originalSchluessel != null) {
-            TestAblage.loeschen("urinet", originalSchluessel, originalSchluessel::equals);
-            originalSchluessel = null;
-        }
+        assertAll("Stapel-Webdaten entfernen",
+                () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement("""
+                                 delete from public.auftrag
+                                 where typ = 'STAPEL_TRENNEN'
+                                   and nutzlast ->> 'stapelId' in (?, ?)
+                                 """)) {
+                        loeschen.setString(1, urinetStapel.toString());
+                        loeschen.setString(2, vhfStapel.toString());
+                        loeschen.executeUpdate();
+                    }
+                },
+                () -> {
+                    if (stapelDokument != null) {
+                        Testdokumente.loeschen(datenbank.get(), "urinet", java.util.List.of(stapelDokument));
+                        stapelDokument = null;
+                    }
+                },
+                () -> stapelLoeschen(URINET, urinetStapel),
+                () -> stapelLoeschen(VHF_GSK, vhfStapel),
+                () -> {
+                    if (originalSchluessel != null) {
+                        TestAblage.loeschen("urinet", originalSchluessel, originalSchluessel::equals);
+                        originalSchluessel = null;
+                    }
+                });
     }
 
     private void stapelEintragen(MandantCode mandant, UUID id, String status, boolean knappLeer)

@@ -60,6 +60,7 @@ import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SteuerChatSchritte {
     private static final MandantCode A = new MandantCode("urinet");
@@ -114,13 +115,15 @@ public class SteuerChatSchritte {
         dokumentBAngelegt = true;
     }
 
-    @After("@steuer-chat-fixture")
-    public void testdatenEntfernen() throws SQLException {
-        try {
-            if (dokumentAAngelegt) Testdokumente.loeschen(datenbank.get(), A.wert(), dokumenteA);
-        } finally {
-            if (dokumentBAngelegt) Testdokumente.loeschen(datenbank.get(), B.wert(), List.of(dokument));
-        }
+    @After("@infra-steuer-chat-fixture")
+    public void testdatenEntfernen() {
+        assertAll("Steuer-Chat-Testdaten entfernen",
+                () -> {
+                    if (dokumentAAngelegt) Testdokumente.loeschen(datenbank.get(), A.wert(), dokumenteA);
+                },
+                () -> {
+                    if (dokumentBAngelegt) Testdokumente.loeschen(datenbank.get(), B.wert(), List.of(dokument));
+                });
     }
 
     @Wenn("die Inhaber das Steuerwerkzeug für ihre Kategorie aufrufen")

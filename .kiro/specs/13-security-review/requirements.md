@@ -97,7 +97,8 @@ damit kein Endpunkt ungeprüft bleibt.
 2. FALLS ein Endpunkt keine Rechteprüfung trägt, im Inventar fehlt oder das abgelegte Inventar nicht dem Code
    entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 3. Das Review SOLL das Inventar Zeile für Zeile gegen die Rechtematrix (Spec 01, Requirement 2.6, mit den Ergänzungen
-   der übrigen Specs) prüfen; jede Abweichung ist ein Befund. Nachweis: Dokument.
+   der übrigen Specs) prüfen; jede Abweichung ist ein Befund.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B3 Berechtigung).
 
 ### Requirement 3: Review der Prüfbereiche
 **User Story:** Als Fabian möchte ich jeden Teil des Archivs von der Eingabe bis zur Wirkung geprüft haben, damit ich
@@ -116,7 +117,7 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
 3. Das Review SOLL B3 Berechtigung prüfen (Priorität 1): serverseitige Durchsetzung der Rechtematrix an jedem Endpunkt
    des Inventars, Vertraulichkeit überall, wo Inhalte austreten (Suche, Vorschau, Chat, Wissensbasis, Export,
    Steuerunterlagen, Startseite, Protokoll), Ununterscheidbarkeit fremder und unbekannter IDs, optimistisches Locking.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B3 Berechtigung).
 4. Das Review SOLL B4 API-Tokens und Webseiten-Schlüssel prüfen (Priorität 1): Erzeugung, Prüfung, Scopes, Widerruf,
    Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients.
    Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B4 API-Tokens und Webseiten-Schlüssel).

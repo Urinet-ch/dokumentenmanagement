@@ -18,6 +18,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayInputStream;
 import java.net.URI;
@@ -42,6 +43,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 4.5, Req 14.6: Download über eine vorsignierte Adresse für die gespeicherte Versions-ID. Die
@@ -68,15 +70,14 @@ public class DownloadSchritte {
     private Response antwort;
 
     @After
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-            for (UUID id : eintrag.getValue()) {
-                TestAblage.loeschen(eintrag.getKey(), "eingang/" + JAHR + "/" + id + "/", k -> true);
-            }
-        }
+        assertAll("Downloads zurücksetzen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                assertAll("Mandant zurücksetzen",
+                        () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()),
+                        () -> assertAll("Dateien entfernen", eintrag.getValue().stream().<Executable>map(id -> () ->
+                                TestAblage.loeschen(eintrag.getKey(), "eingang/" + JAHR + "/" + id + "/", k -> true))))));
         dokumente.clear();
         pdfaSchluessel.clear();
     }

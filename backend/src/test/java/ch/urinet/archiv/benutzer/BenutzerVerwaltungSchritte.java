@@ -117,7 +117,7 @@ public class BenutzerVerwaltungSchritte {
     private boolean startseitenProbe;
     private final Map<String, Rolle> gleichzeitigeRollen = new ConcurrentHashMap<>();
 
-    @Before("@benutzer-verwaltung")
+    @Before("@infra-benutzer-verwaltung-testdaten")
     public void mandantenVorbereiten() throws SQLException {
         for (String code : List.of(MANDANT, "urinet", "vhf-gsk")) {
             try (Connection verbindung = datenbank.get().getConnection();
@@ -189,7 +189,7 @@ public class BenutzerVerwaltungSchritte {
         return id;
     }
 
-    @After("@benutzer-verwaltung")
+    @After("@infra-benutzer-verwaltung-testdaten")
     public void aufraeumen() {
         assertAll("Benutzerverwaltung zurücksetzen", this::keycloakBenutzerEntfernen,
                 this::restlicheAufraeumarbeiten);
@@ -216,58 +216,58 @@ public class BenutzerVerwaltungSchritte {
         }
     }
 
-    private void restlicheAufraeumarbeiten() throws SQLException {
-        if (startseitenProbe && eigeneId != null) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement loeschen = verbindung.prepareStatement(
-                         "delete from m_" + SCHEMA + ".startseite_anpassung where benutzer = ?")) {
-                loeschen.setString(1, eigeneId);
-                loeschen.executeUpdate();
-            }
-        }
-        if (log != null) {
-            log.close();
-        }
-        if (urspruenglichesStepUp != null) {
-            QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
-        }
-        if (loeschungMitKeycloak && eigeneId != null) {
-            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + eigeneId).statusCode();
-            assertThat(status).isIn(204, 404);
-        }
-        if (loeschungMitKeycloak && fremdeId != null) {
-            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + fremdeId).statusCode();
-            assertThat(status).isIn(204, 404);
-        }
-        if (urspruenglicheIdentitaet != null) {
-            QuarkusMock.installMockForType(urspruenglicheIdentitaet, IdentitaetsDienst.class);
-        }
-        if (urspruenglicheMitteilung != null) {
-            QuarkusMock.installMockForType(urspruenglicheMitteilung, BenutzerMitteilung.class);
-        }
-        for (var eintrag : benutzer) {
-            identitaet.loeschen(eintrag.getKey(), eintrag.getValue());
-            tokenWiderrufZeileLoeschen(eintrag.getValue());
-        }
-        if (loeschDokument != null) {
-            Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(loeschDokument));
-        }
-        if (eigeneId != null) {
-            tokenWiderrufZeileLoeschen(eigeneId);
-        }
-        for (ApiToken token : verwaltungsSchluessel) {
-            apiTokens.widerrufen(new MandantCode("urinet"), token.id(), Optional.empty());
-        }
-        if (akteurId != null) {
-            tokenWiderrufZeileLoeschen(akteurId);
-            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + akteurId).statusCode();
-            assertThat(status).isIn(204, 404);
-        }
-        if (zweiterAkteurId != null) {
-            tokenWiderrufZeileLoeschen(zweiterAkteurId);
-            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + zweiterAkteurId).statusCode();
-            assertThat(status).isIn(204, 404);
-        }
+    private void restlicheAufraeumarbeiten() {
+        assertAll("Restliche Aufräumarbeiten",
+                () -> {
+                    if (startseitenProbe && eigeneId != null) {
+                        try (Connection verbindung = datenbank.get().getConnection();
+                             PreparedStatement loeschen = verbindung.prepareStatement(
+                                     "delete from m_" + SCHEMA + ".startseite_anpassung where benutzer = ?")) {
+                            loeschen.setString(1, eigeneId);
+                            loeschen.executeUpdate();
+                        }
+                    }
+                },
+                () -> { if (log != null) log.close(); },
+                () -> {
+                    if (urspruenglichesStepUp != null) {
+                        QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
+                    }
+                },
+                () -> {
+                    if (urspruenglicheIdentitaet != null) {
+                        QuarkusMock.installMockForType(urspruenglicheIdentitaet, IdentitaetsDienst.class);
+                    }
+                },
+                () -> {
+                    if (urspruenglicheMitteilung != null) {
+                        QuarkusMock.installMockForType(urspruenglicheMitteilung, BenutzerMitteilung.class);
+                    }
+                },
+                () -> { if (loeschungMitKeycloak && eigeneId != null) keycloakBenutzerLoeschen(eigeneId); },
+                () -> { if (loeschungMitKeycloak && fremdeId != null) keycloakBenutzerLoeschen(fremdeId); },
+                () -> assertAll("Benutzer entfernen", benutzer.stream().<Executable>map(eintrag ->
+                        () -> assertAll("Benutzer und Widerruf entfernen",
+                                () -> identitaet.loeschen(eintrag.getKey(), eintrag.getValue()),
+                                () -> tokenWiderrufZeileLoeschen(eintrag.getValue())))),
+                () -> {
+                    if (loeschDokument != null) {
+                        Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(loeschDokument));
+                    }
+                },
+                () -> { if (eigeneId != null) tokenWiderrufZeileLoeschen(eigeneId); },
+                () -> assertAll("Verwaltungsschlüssel widerrufen", verwaltungsSchluessel.stream()
+                        .<Executable>map(token -> () ->
+                                apiTokens.widerrufen(new MandantCode("urinet"), token.id(), Optional.empty()))),
+                () -> { if (akteurId != null) tokenWiderrufZeileLoeschen(akteurId); },
+                () -> { if (akteurId != null) keycloakBenutzerLoeschen(akteurId); },
+                () -> { if (zweiterAkteurId != null) tokenWiderrufZeileLoeschen(zweiterAkteurId); },
+                () -> { if (zweiterAkteurId != null) keycloakBenutzerLoeschen(zweiterAkteurId); });
+    }
+
+    private void keycloakBenutzerLoeschen(String id) {
+        int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + id).statusCode();
+        assertThat(status).isIn(204, 404);
     }
 
     private void tokenWiderrufZeileLoeschen(String id) throws SQLException {

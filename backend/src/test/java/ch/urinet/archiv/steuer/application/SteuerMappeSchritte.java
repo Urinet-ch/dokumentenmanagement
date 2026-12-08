@@ -37,6 +37,7 @@ import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
@@ -59,6 +60,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Ende-zu-Ende-Szenarien der asynchronen Mappe mit synthetischen PDF-Dateien. */
 public class SteuerMappeSchritte {
@@ -106,7 +108,7 @@ public class SteuerMappeSchritte {
     private SteuerMappeProtokoll originalesProtokoll;
     private SteuerkategorienAbfrageKonfiguration originaleKategorien;
 
-    @Before("@spec-11")
+    @Before("@infra-steuermappe-testsetup")
     public void vorbereiten() throws SQLException {
         dokumente.clear();
         dokumentjahre.clear();
@@ -223,7 +225,7 @@ public class SteuerMappeSchritte {
         }
     }
 
-    @Before("@spec-11 and (@req-6.1 or @req-6.5)")
+    @Before("@infra-steuermappe-freigabe-test")
     public void steuerfunktionAktivieren() {
         originaleKategorien = ClientProxy.unwrap(kategorien);
         QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
@@ -240,58 +242,75 @@ public class SteuerMappeSchritte {
         }, SteuerkategorienAbfrageKonfiguration.class);
     }
 
-    @After("@spec-11 and (@req-6.1 or @req-6.5)")
-    public void aufraeumen() throws SQLException {
-        if (jahresfreigabeAktiv) {
-            given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .when().post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
-                            + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
-                    .then().statusCode(204);
-            jahresfreigabeAktiv = false;
-        }
-        if (originalesProtokoll != null) {
-            QuarkusMock.installMockForType(originalesProtokoll, SteuerMappeProtokoll.class);
-            originalesProtokoll = null;
-        }
-        if (originaleKategorien != null) {
-            QuarkusMock.installMockForType(originaleKategorien, SteuerkategorienAbfrageKonfiguration.class);
-            originaleKategorien = null;
-        }
+    @After("@infra-steuermappe-freigabe-test")
+    public void aufraeumen() {
         String schema = new MandantCode(MANDANT).schema();
-        for (UUID id : mappen) {
-            ausfuehren("delete from public.auftrag where typ = 'STEUER_MAPPE' and nutzlast->>'mappeId' = ?",
-                    id.toString());
-            ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", id);
-            TestAblage.loeschen(MANDANT, "steuer-mappen/" + id + ".pdf", k -> true);
-        }
-        if (andererAuftrag != null) {
-            ausfuehren("delete from public.auftrag where id = ?", andererAuftrag);
-        }
-        if (!dokumente.isEmpty()) {
-            try (Connection verbindung = datenbank.get().getConnection()) {
-                verbindung.setAutoCommit(false);
-                try (Statement befehl = verbindung.createStatement()) {
-                    befehl.execute("set local session_replication_role = replica");
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + schema + ".steuer_markierung_version where markierung_id = any (?)")) {
-                        loeschen.setArray(1, verbindung.createArrayOf("uuid", markierungen.toArray()));
-                        loeschen.executeUpdate();
+        assertAll("Steuermappe zurücksetzen",
+                () -> {
+                    if (jahresfreigabeAktiv) {
+                        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                                .when().post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
+                                        + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
+                                .then().statusCode(204);
+                        jahresfreigabeAktiv = false;
                     }
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + schema + ".steuer_markierung where id = any (?)")) {
-                        loeschen.setArray(1, verbindung.createArrayOf("uuid", markierungen.toArray()));
-                        loeschen.executeUpdate();
+                },
+                () -> {
+                    if (originalesProtokoll != null) {
+                        QuarkusMock.installMockForType(originalesProtokoll, SteuerMappeProtokoll.class);
+                        originalesProtokoll = null;
                     }
-                    verbindung.commit();
-                } catch (SQLException e) {
-                    verbindung.rollback();
-                    throw e;
+                },
+                () -> {
+                    if (originaleKategorien != null) {
+                        QuarkusMock.installMockForType(originaleKategorien, SteuerkategorienAbfrageKonfiguration.class);
+                        originaleKategorien = null;
+                    }
+                },
+                () -> assertAll("Mappen entfernen", mappen.stream()
+                        .<Executable>map(id -> () ->
+                                assertAll("Mappe entfernen",
+                                        () -> ausfuehren("delete from public.auftrag where typ = 'STEUER_MAPPE'"
+                                                + " and nutzlast->>'mappeId' = ?", id.toString()),
+                                        () -> ausfuehren("delete from " + schema + ".steuer_mappe where id = ?", id),
+                                        () -> TestAblage.loeschen(MANDANT, "steuer-mappen/" + id + ".pdf", k -> true)))),
+                () -> {
+                    if (andererAuftrag != null) {
+                        ausfuehren("delete from public.auftrag where id = ?", andererAuftrag);
+                    }
+                },
+                () -> { if (!dokumente.isEmpty()) markierungenEntfernen(schema); },
+                () -> assertAll("Archivdateien entfernen", dokumente.values().stream()
+                        .<Executable>map(id -> () ->
+                                TestAblage.loeschen(MANDANT, "archiv/" + dokumentjahre.get(id) + "/" + id + "/",
+                                        k -> true))),
+                () -> {
+                    if (!dokumente.isEmpty()) {
+                        Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente.values());
+                    }
+                });
+    }
+
+    private void markierungenEntfernen(String schema) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + schema + ".steuer_markierung_version where markierung_id = any (?)")) {
+                    loeschen.setArray(1, verbindung.createArrayOf("uuid", markierungen.toArray()));
+                    loeschen.executeUpdate();
                 }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + schema + ".steuer_markierung where id = any (?)")) {
+                    loeschen.setArray(1, verbindung.createArrayOf("uuid", markierungen.toArray()));
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
             }
-            for (UUID id : dokumente.values()) {
-                TestAblage.loeschen(MANDANT, "archiv/" + dokumentjahre.get(id) + "/" + id + "/", k -> true);
-            }
-            Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente.values());
         }
     }
 

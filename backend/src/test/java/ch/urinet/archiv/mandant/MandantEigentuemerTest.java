@@ -1,6 +1,7 @@
 package ch.urinet.archiv.mandant;
 
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
+import ch.urinet.archiv.mandant.application.MandantAbbauRegister;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
@@ -64,6 +65,9 @@ class MandantEigentuemerTest {
     @Inject
     MandantRegister register;
 
+    @Inject
+    MandantAbbauRegister abbauRegister;
+
     @Test
     void expliziteVerwaltungsrollenWerdenImRegisterGespeichert() throws SQLException {
         var ausgabe = new ByteArrayOutputStream();
@@ -113,7 +117,9 @@ class MandantEigentuemerTest {
                             .as(tabelle + " " + recht).isFalse();
                 }
 
-                for (String tabelle : List.of("mandant", "auftrag", "api_client", "verwaltung_vorgang")) {
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', '" + recht + "')"))
+                        .as("public.mandant " + recht).isEqualTo(recht.equals("SELECT"));
+                for (String tabelle : List.of("auftrag", "api_client", "verwaltung_vorgang")) {
                     assertThat(wahr(befehl, "has_table_privilege('public." + tabelle + "', '" + recht + "')"))
                             .as("public." + tabelle + " " + recht).isTrue();
                 }
@@ -160,6 +166,110 @@ class MandantEigentuemerTest {
             assertThat(wert(befehl, "select nextval('m_probe_eigner.spaeter_seq')")).isEqualTo("1");
             assertThat(wahr(befehl, "has_sequence_privilege('m_probe_eigner.spaeter_seq', 'USAGE')")).isTrue();
             assertThat(wahr(befehl, "has_sequence_privilege('m_probe_eigner.spaeter_seq', 'SELECT')")).isTrue();
+        }
+    }
+
+    /**
+     * Mandantenregister (Changeset 047, design.md «Mandant»; Req 1.1, 1.2): {@code archiv_app} liest und ändert nur die
+     * Einstellungen; Schema, Code, Status und Abbau-Felder, Einfügen und Löschen bleiben dem Eigentümer. Auch ein
+     * früher vergebenes Tabellenrecht nimmt der Start zurück.
+     */
+    @Test
+    void appRolleAendertImRegisterNurEinstellungen() throws SQLException {
+        try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+             Statement befehl = eigentuemer.createStatement()) {
+            befehl.execute("insert into public.mandant (code, name, schema_name, bucket, aktiv) "
+                    + "values ('probe-register', 'Probe', 'm_probe_register', 'probe-register', false)");
+            befehl.execute("grant insert, update, delete on public.mandant to archiv_app");
+        }
+        datenbank.gemeinsamesSchemaBerechtigen();
+
+        String zeile = " where code = 'probe-register'";
+        try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+            befehl.execute("update public.mandant set geschaeftsjahr_ende = '06-30'" + zeile);
+            befehl.execute("update public.mandant set kennungen = '{\"uid\":null,\"ibans\":[]}'" + zeile);
+            befehl.execute("update public.mandant set wissen_freigeschaltet = true" + zeile);
+            assertThat(wert(befehl, "select geschaeftsjahr_ende from public.mandant" + zeile)).isEqualTo("06-30");
+            befehl.executeQuery("select wissen_freigeschaltet from public.mandant" + zeile + " for update").close();
+
+            for (String zuweisung : List.of("schema_name = 'm_urinet'", "code = 'probe-anders'", "aktiv = false",
+                    "name = 'x'", "bucket = 'x'", "verwaltung_rollen = array['inhaber']",
+                    "deaktiviert_am = now()", "vollexport_bestaetigt = gen_random_uuid()", "abbau_wer = 'x'",
+                    "abbau_grund = 'x'", "abbau_abgeschlossen = true")) {
+                verweigert(befehl, "update public.mandant set " + zuweisung + zeile);
+            }
+            verweigert(befehl, "insert into public.mandant (code, name, schema_name, bucket) "
+                    + "values ('probe-app', 'x', 'm_probe_app', 'probe-app')");
+            verweigert(befehl, "delete from public.mandant" + zeile);
+            verweigert(befehl, "truncate public.mandant");
+            assertThat(wert(befehl, "select schema_name from public.mandant" + zeile)).isEqualTo("m_probe_register");
+            assertThat(wert(befehl, "select aktiv from public.mandant" + zeile)).isEqualTo("f");
+        }
+    }
+
+    /** Der Schemaname ist immer aus dem Code abgeleitet (Changeset 047), auch für den Eigentümer. */
+    @Test
+    void registerLehntAbweichendenSchemanamenAb() throws SQLException {
+        try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+             Statement befehl = eigentuemer.createStatement()) {
+            eigentuemer.setAutoCommit(false);
+            try {
+                befehl.execute("insert into public.mandant (code, name, schema_name, bucket) "
+                        + "values ('probe-schema-ck', 'x', 'm_probe_schema_ck', 'probe-schema-ck')");
+                befehl.execute("savepoint gueltig");
+                for (String sql : List.of(
+                        "update public.mandant set schema_name = 'm_urinet' where code = 'probe-schema-ck'",
+                        "update public.mandant set code = 'probe-anders' where code = 'probe-schema-ck'",
+                        "insert into public.mandant (code, name, schema_name, bucket) "
+                                + "values ('probe-falsch', 'x', 'm_probe_richtig', 'probe-falsch')",
+                        "insert into public.mandant (code, name, schema_name, bucket) "
+                                + "values ('probe-strich', 'x', 'm_probe-strich', 'probe-strich')")) {
+                    assertThatThrownBy(() -> befehl.execute(sql)).as(sql).isInstanceOf(SQLException.class)
+                            .hasMessageContaining("mandant_schema_name_ck");
+                    befehl.execute("rollback to savepoint gueltig");
+                }
+            } finally {
+                eigentuemer.rollback();
+            }
+        }
+    }
+
+    /** Eintragen, Aktivieren und Abbau schreiben als Eigentümer, nicht als App-Rolle (Changeset 047). */
+    @Test
+    void registerSchreibtUeberDenEigentuemer() throws SQLException {
+        try (Connection admin = verbinden(); Statement befehl = admin.createStatement()) {
+            befehl.execute("create function public.probe_register_rolle() returns trigger language plpgsql as $$ "
+                    + "begin if new.code like 'probe-schreiber%' and current_user <> 'archiv_owner' then "
+                    + "raise exception 'Probe: Register als % geschrieben', current_user; end if; return new; end $$");
+            befehl.execute("create trigger probe_register_rolle before insert or update on public.mandant "
+                    + "for each row execute function public.probe_register_rolle()");
+        }
+        try {
+            var code = new MandantCode("probe-schreiber");
+            datenbank.schemaAnlegen(code.schema());
+            String praefix = ConfigProvider.getConfig().getValue("archiv.ablage.bucket-praefix", String.class);
+            register.eintragen(new Mandant(code, "Probe", code.schema(), code.bucket(praefix),
+                    new Geschaeftsjahresende("12-31"), false, new MandantVerwaltungsrollen(List.of("inhaber"))));
+            register.aktivieren(code);
+            UUID export = UUID.randomUUID();
+            assertThat(abbauRegister.deaktivieren(code, export, java.time.Instant.now(), "probe", "Probe")).isTrue();
+            assertThat(abbauRegister.deaktivieren(code, export, java.time.Instant.now(), "probe", "Probe")).isTrue();
+            assertThat(abbauRegister.deaktivieren(code, UUID.randomUUID(), java.time.Instant.now(), "probe", "Probe"))
+                    .isFalse();
+            assertThat(abbauRegister.abschliessen(code)).isTrue();
+            assertThat(abbauRegister.status(code)).hasValueSatisfying(status -> {
+                assertThat(status.abgeschlossen()).isTrue();
+                assertThat(status.vollexportBestaetigt()).contains(export);
+                assertThat(status.mandant().aktiv()).isFalse();
+            });
+            assertThatThrownBy(() -> register.aktivieren(code)).isInstanceOf(IllegalStateException.class);
+            assertThat(abbauRegister.deaktivieren(new MandantCode("probe-schreiber-fehlt"), export,
+                    java.time.Instant.now(), "probe", "Probe")).isFalse();
+        } finally {
+            try (Connection admin = verbinden(); Statement befehl = admin.createStatement()) {
+                befehl.execute("drop trigger probe_register_rolle on public.mandant");
+                befehl.execute("drop function public.probe_register_rolle()");
+            }
         }
     }
 

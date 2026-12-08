@@ -25,6 +25,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.io.BufferedReader;
@@ -65,6 +66,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum öffentlichen Chatbot (Spec 03, Aufgabe 11.3, Req 6.1–6.5) gegen {@code POST /public/v1/chat}. Das
@@ -140,58 +142,65 @@ public class OeffentlicherChatSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (originEigenschaft != null) {
-            System.clearProperty(originEigenschaft);
-        }
-        if (budgetFehlerTrigger != null) {
-            ausfuehren("drop trigger if exists " + budgetFehlerTrigger + " on public.mandant_budget");
-            ausfuehren("drop function if exists public." + budgetFehlerFunktion + "()");
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
-        if (wissenSeite != null) {
-            ausfuehren("delete from m_urinet.wissensseite_quelle where seite_id = ?", wissenSeite);
-            ausfuehren("delete from m_urinet.wissensseite_dokument where seite_id = ?", wissenSeite);
-            ausfuehren("delete from m_urinet.wissensseite where id = ?", wissenSeite);
-        }
-        if (wissenVerbrauchBereinigen) {
-            ausfuehren("delete from m_urinet.ki_verbrauch where zweck = 'WISSEN_CHAT' and id > ?",
-                    wissenVerbrauchVorher);
-        }
-        if (wissenBudgetProbe != null) {
-            ausfuehren("delete from m_urinet.ki_verbrauch where id = ?", wissenBudgetProbe);
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(d -> jeMandant.computeIfAbsent(d.mandant(), m -> new ArrayList<>()).add(d.id()));
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
-        for (Map.Entry<String, Set<String>> e : reihen.entrySet()) {
-            for (String code : e.getValue()) {
-                ausfuehren("delete from " + schema(e.getKey()) + ".dokumentart where code = ?", code);
-            }
-        }
-        for (String mandant : budgetMandanten) {
-            ausfuehren("delete from public.mandant_budget where mandant = ?", mandant);
-        }
-        for (String mandant : frageMandanten) {
-            ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage");
-            ausfuehren("delete from " + schema(mandant) + ".ki_verbrauch where zweck = 'CHAT'");
-        }
-        dokumente.clear();
-        reihen.clear();
-        tokenIds.clear();
-        schluessel.clear();
-        schluesselMandant.clear();
-        budgetMandanten.clear();
-        frageMandanten.clear();
-        ip = null;
-        gespraech = null;
-        netzStrom = null;
-        netzStatus = 0;
-        paralleleAntworten = List.of();
+        assertAll("Öffentlichen Chat zurücksetzen",
+                () -> { if (originEigenschaft != null) System.clearProperty(originEigenschaft); },
+                () -> {
+                    if (budgetFehlerTrigger != null) {
+                        assertAll("Budget-Auslöser entfernen",
+                                () -> ausfuehren("drop trigger if exists " + budgetFehlerTrigger + " on public.mandant_budget"),
+                                () -> ausfuehren("drop function if exists public." + budgetFehlerFunktion + "()"));
+                    }
+                },
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> {
+                    if (wissenSeite != null) {
+                        assertAll("Wissensseite entfernen",
+                                () -> ausfuehren("delete from m_urinet.wissensseite_quelle where seite_id = ?", wissenSeite),
+                                () -> ausfuehren("delete from m_urinet.wissensseite_dokument where seite_id = ?", wissenSeite),
+                                () -> ausfuehren("delete from m_urinet.wissensseite where id = ?", wissenSeite));
+                    }
+                },
+                () -> {
+                    if (wissenVerbrauchBereinigen) {
+                        ausfuehren("delete from m_urinet.ki_verbrauch where zweck = 'WISSEN_CHAT' and id > ?",
+                                wissenVerbrauchVorher);
+                    }
+                },
+                () -> {
+                    if (wissenBudgetProbe != null) {
+                        ausfuehren("delete from m_urinet.ki_verbrauch where id = ?", wissenBudgetProbe);
+                    }
+                },
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))),
+                () -> assertAll("Reihen entfernen", reihen.entrySet().stream().<Executable>map(e -> () ->
+                        assertAll("Mandant zurücksetzen", e.getValue().stream().<Executable>map(code -> () ->
+                                ausfuehren("delete from " + schema(e.getKey()) + ".dokumentart where code = ?", code))))),
+                () -> assertAll("Budgets entfernen", budgetMandanten.stream().<Executable>map(mandant -> () ->
+                        ausfuehren("delete from public.mandant_budget where mandant = ?", mandant))),
+                () -> assertAll("Fragen entfernen", frageMandanten.stream().<Executable>map(mandant -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage"),
+                                () -> ausfuehren("delete from " + schema(mandant)
+                                        + ".ki_verbrauch where zweck = 'CHAT'")))),
+                () -> {
+                    dokumente.clear();
+                    reihen.clear();
+                    tokenIds.clear();
+                    schluessel.clear();
+                    schluesselMandant.clear();
+                    budgetMandanten.clear();
+                    frageMandanten.clear();
+                    ip = null;
+                    gespraech = null;
+                    netzStrom = null;
+                    netzStatus = 0;
+                    paralleleAntworten = List.of();
+                });
     }
 
     // ---- Vorbereitung

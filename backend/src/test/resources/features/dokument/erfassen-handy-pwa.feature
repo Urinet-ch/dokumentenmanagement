@@ -11,6 +11,7 @@ Funktionalität: Handy-Erfassung
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Erfassen» wähle
+    Dann hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Dann hat die App die Rückkamera geöffnet
     Wenn ich 2 Seiten aufnehme
     Dann zeigt Seite 1 «Kanten erkannt, zugeschnitten und entzerrt.»

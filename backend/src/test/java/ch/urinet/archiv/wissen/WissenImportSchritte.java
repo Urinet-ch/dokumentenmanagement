@@ -27,6 +27,7 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
@@ -50,6 +51,7 @@ import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class WissenImportSchritte {
     private static final String API = "/api/v1/wissensentwuerfe";
@@ -715,8 +717,20 @@ public class WissenImportSchritte {
         }
     }
 
-    @After("@wissen-import")
-    public void aufraeumen() throws SQLException {
+    @After("@infra-wissen-import-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Wissensimport zurücksetzen",
+                this::entwuerfeAufraeumen,
+                () -> assertAll("Dokumente entfernen", dokumente.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))));
+        tokenIds.clear();
+        entwuerfe.clear();
+        dokumente.clear();
+    }
+
+    private void entwuerfeAufraeumen() throws SQLException {
         if (entwuerfe.isEmpty() && dokumente.isEmpty()) {
             return;
         }
@@ -747,14 +761,5 @@ public class WissenImportSchritte {
             }
             c.commit();
         }
-        for (var eintrag : dokumente.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
-        tokenIds.clear();
-        entwuerfe.clear();
-        dokumente.clear();
     }
 }

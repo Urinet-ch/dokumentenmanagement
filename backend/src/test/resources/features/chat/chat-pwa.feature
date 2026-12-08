@@ -5,7 +5,7 @@
 # Szenarien belegen nur die Oberfläche; Rechte, Sichtbarkeit, Protokoll (Req 4.3) und Rate-Limit belegt das Backend.
 # Den Menüpunkt schaltet Aufgabe 7.4b ein, darum öffnen die Szenarien die Seite über die Adresse. Alle Daten sind
 # synthetisch.
-@spec-02 @browser @attrappe
+@spec-02 @browser @attrappe @infra-export-mail-testaufraeumen
 Funktionalität: Chat in der PWA
 
   Grundlage:

@@ -24,6 +24,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -49,6 +50,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zur Webseiten-Schnittstelle unter {@code /public/} (Spec 03, Aufgabe 11.6): Anmeldung, Problem Details und
@@ -423,20 +425,25 @@ public class WebseitenSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException, IOException {
-        if (grenzenVorher != null) {
-            pruefGrenzen.einstellen(grenzenVorher);
-            grenzenVorher = null;
-        }
-        hashSperreFreigeben();
-        Files.deleteIfExists(absenderDatei);
-        for (String id : tokenIds) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                befehl.setString(1, id);
-                befehl.executeUpdate();
-            }
-        }
+    public void aufraeumen() {
+        assertAll("Webseitenzugang zurücksetzen",
+                () -> {
+                    if (grenzenVorher != null) {
+                        pruefGrenzen.einstellen(grenzenVorher);
+                        grenzenVorher = null;
+                    }
+                },
+                this::hashSperreFreigeben,
+                () -> Files.deleteIfExists(absenderDatei),
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream()
+                        .<Executable>map(id -> () -> {
+                            try (Connection verbindung = datenbank.get().getConnection();
+                                 PreparedStatement befehl = verbindung.prepareStatement(
+                                         "delete from public.api_client where id = ?")) {
+                                befehl.setString(1, id);
+                                befehl.executeUpdate();
+                            }
+                        })));
     }
 
     private String erstellen(String webseite, String stufe, boolean absenderPruefen) {

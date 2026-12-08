@@ -64,6 +64,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SteuerUebersichtSchritte {
     private static final MandantCode MANDANT = new MandantCode("urinet");
@@ -126,21 +127,21 @@ public class SteuerUebersichtSchritte {
         QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfrageKonfiguration.class);
     }
 
-    @After("@steuer-uebersicht")
-    public void beenden() throws SQLException {
-        try {
-            if (jahresfreigabeAktiv) {
-                treuhaenderFreigabeWiderrufen();
-            }
-            Testdokumente.loeschen(datenbank.get(), MANDANT.wert(),
-                    Stream.of(dokument, unbestaetigtesDokument, nichtArchiviertesDokument, nurImMandanten)
-                            .filter(Objects::nonNull).toList());
-            Testdokumente.loeschen(datenbank.get(), VERBAND.wert(), List.of(dokument));
-            Testdokumente.loeschen(datenbank.get(), PRIVAT.wert(), List.of(dokument));
-        } finally {
-            if (original != null) QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
-            if (worker != null) worker.shutdown();
-        }
+    @After("@infra-steuer-uebersicht-testaufraeumen")
+    public void beenden() {
+        assertAll("Steuerübersicht zurücksetzen",
+                () -> { if (jahresfreigabeAktiv) treuhaenderFreigabeWiderrufen(); },
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT.wert(),
+                        Stream.of(dokument, unbestaetigtesDokument, nichtArchiviertesDokument, nurImMandanten)
+                                .filter(Objects::nonNull).toList()),
+                () -> Testdokumente.loeschen(datenbank.get(), VERBAND.wert(), List.of(dokument)),
+                () -> Testdokumente.loeschen(datenbank.get(), PRIVAT.wert(), List.of(dokument)),
+                () -> {
+                    if (original != null) {
+                        QuarkusMock.installMockForType(original, SteuerkategorienAbfrageKonfiguration.class);
+                    }
+                },
+                () -> { if (worker != null) worker.shutdown(); });
     }
 
     @Angenommen("ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres")

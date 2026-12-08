@@ -22,6 +22,7 @@ import jakarta.inject.Inject;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.model.LifecycleRule;
 
 import java.io.ByteArrayInputStream;
@@ -58,6 +59,7 @@ import java.util.zip.ZipInputStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 6.5 (Req 7.1–7.6): synthetische Belege mit Dateien unter {@code archiv/} in MinIO, wie
@@ -96,48 +98,36 @@ public class ExportSchritte {
     private Integer freigegebenesJahr;
     private String downloadAdresse;
 
-    @After("@spec-02")
-    public void aufraeumen() throws SQLException {
-        if (freigegebenesJahr != null) {
-            jahresfreigabeWiderrufen(freigegebenesJahr);
-        }
-        steuerMarkierungenLoeschen();
-        konfigurationenWiederherstellen();
+    @After("@infra-export-mail-testaufraeumen")
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         for (Beleg b : belege.values()) {
             jeMandant.computeIfAbsent(b.mandant(), m -> new ArrayList<>()).add(b.id());
-            TestAblage.loeschen(b.mandant(), "archiv/" + b.jahr() + "/" + b.id() + "/", k -> true);
         }
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            try (Connection verbindung = datenbank.get().getConnection()) {
-                verbindung.setAutoCommit(false);
-                try (Statement befehl = verbindung.createStatement()) {
-                    befehl.execute("set local session_replication_role = replica");
-                    try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + schema(e.getKey())
-                            + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
-                        loeschen.setArray(1, verbindung.createArrayOf("uuid", e.getValue().toArray()));
-                        loeschen.setArray(2, verbindung.createArrayOf("uuid", e.getValue().toArray()));
-                        loeschen.executeUpdate();
+        assertAll("Jahresexport zurücksetzen",
+                () -> {
+                    if (freigegebenesJahr != null) jahresfreigabeWiderrufen(freigegebenesJahr);
+                },
+                this::steuerMarkierungenLoeschen,
+                this::konfigurationenWiederherstellen,
+                () -> assertAll("Archivdateien entfernen", belege.values().stream().<Executable>map(b -> () ->
+                        TestAblage.loeschen(b.mandant(), "archiv/" + b.jahr() + "/" + b.id() + "/", k -> true))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> beziehungenLoeschen(e.getKey(), e.getValue()),
+                                () -> Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue())))),
+                () -> assertAll("Manifeste entfernen", manifeste.stream().<Executable>map(m -> () ->
+                        assertAll("Manifest zurücksetzen",
+                                () -> manifestLoeschen(m[0], LocalDate.parse(m[1])),
+                                () -> TestAblage.loeschen(m[0], "manifest/" + m[1] + ".", k -> true)))),
+                () -> assertAll("Exporte entfernen", List.of("urinet", "vhf-gsk").stream().<Executable>map(mandant -> () -> {
+                    if (vorhanden(mandant)) {
+                        assertAll("Mandant zurücksetzen",
+                                () -> ausfuehren("delete from " + schema(mandant) + ".export"),
+                                () -> TestAblage.loeschen(mandant, "exporte/", k -> true));
                     }
-                    verbindung.commit();
-                } catch (SQLException fehler) {
-                    verbindung.rollback();
-                    throw fehler;
-                }
-            }
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
-        for (String[] m : manifeste) {
-            manifestLoeschen(m[0], LocalDate.parse(m[1]));
-            TestAblage.loeschen(m[0], "manifest/" + m[1] + ".", k -> true);
-        }
-        for (String mandant : List.of("urinet", "vhf-gsk")) {
-            if (vorhanden(mandant)) {
-                ausfuehren("delete from " + schema(mandant) + ".export");
-                TestAblage.loeschen(mandant, "exporte/", k -> true);
-            }
-        }
-        ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR'");
+                })),
+                () -> ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR'"));
         belege.clear();
         manifeste.clear();
         protokollStand.clear();
@@ -149,15 +139,40 @@ public class ExportSchritte {
         downloadAdresse = null;
     }
 
-    @After("@spec-04 and @req-1.6")
+    private void beziehungenLoeschen(String mandant, List<UUID> ids) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + schema(mandant)
+                        + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                    loeschen.setArray(1, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.setArray(2, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException fehler) {
+                verbindung.rollback();
+                throw fehler;
+            }
+        }
+    }
+
+    @After("@infra-export-wissensquelle-testaufraeumen")
     public void wissensquelleAufraeumen() throws SQLException {
         aufraeumen();
     }
 
-    @After("@jahresfreigabe-widerruf-export")
-    public void widerrufExportAufraeumen() throws SQLException {
-        konfigurationenWiederherstellen();
+    @After("@infra-jahresfreigabe-widerruf-export-testaufraeumen")
+    public void widerrufExportAufraeumen() {
+        assertAll("Widerrufsexport zurücksetzen",
+                this::konfigurationenWiederherstellen,
+                this::einzelnenExportLoeschen);
         vorherigeKonfigurationen.clear();
+        exportId = null;
+    }
+
+    private void einzelnenExportLoeschen() throws SQLException {
         if (exportId != null) {
             try (Connection verbindung = datenbank.get().getConnection()) {
                 verbindung.setAutoCommit(false);
@@ -181,7 +196,6 @@ public class ExportSchritte {
                     verbindung.setAutoCommit(true);
                 }
             }
-            exportId = null;
         }
     }
 
@@ -340,8 +354,8 @@ public class ExportSchritte {
                 .then().statusCode(204);
     }
 
-    private void steuerMarkierungenLoeschen() throws SQLException {
-        for (Map.Entry<String, List<UUID>> eintrag : steuerMarkierungen.entrySet()) {
+    private void steuerMarkierungenLoeschen() {
+        assertAll("Steuermarkierungen entfernen", steuerMarkierungen.entrySet().stream().<Executable>map(eintrag -> () -> {
             try (Connection verbindung = datenbank.get().getConnection()) {
                 verbindung.setAutoCommit(false);
                 try {
@@ -365,30 +379,31 @@ public class ExportSchritte {
                     throw fehler;
                 }
             }
-        }
+        }));
     }
 
-    private void konfigurationenWiederherstellen() throws SQLException {
-        for (Map.Entry<String, String> eintrag : vorherigeKonfigurationen.entrySet()) {
-            String s = schema(eintrag.getKey());
-            String sql = """
-                    with naechste as (
-                        select coalesce(max(version), 0) + 1 as nummer from %s.konfiguration_version
-                    ), neu as (
-                        select nummer, jsonb_set(?::jsonb, '{version}', to_jsonb(nummer), true) as inhalt
-                        from naechste
-                    )
-                    insert into %s.konfiguration_version (version, wer, quelle, inhalt, sha256)
-                    select nummer, 'synthetischer-test', 'DATEI', inhalt,
-                        encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
-                    from neu
-                    """.formatted(s, s);
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
-                einfuegen.setString(1, eintrag.getValue());
-                assertThat(einfuegen.executeUpdate()).isEqualTo(1);
-            }
-        }
+    private void konfigurationenWiederherstellen() {
+        assertAll("Konfigurationen wiederherstellen", vorherigeKonfigurationen.entrySet().stream()
+                .<Executable>map(eintrag -> () -> {
+                    String s = schema(eintrag.getKey());
+                    String sql = """
+                            with naechste as (
+                                select coalesce(max(version), 0) + 1 as nummer from %s.konfiguration_version
+                            ), neu as (
+                                select nummer, jsonb_set(?::jsonb, '{version}', to_jsonb(nummer), true) as inhalt
+                                from naechste
+                            )
+                            insert into %s.konfiguration_version (version, wer, quelle, inhalt, sha256)
+                            select nummer, 'synthetischer-test', 'DATEI', inhalt,
+                                encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                            from neu
+                            """.formatted(s, s);
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
+                        einfuegen.setString(1, eintrag.getValue());
+                        assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+                    }
+                }));
     }
 
     @Angenommen("im Mandanten «{word}» liegen diese Belege:")

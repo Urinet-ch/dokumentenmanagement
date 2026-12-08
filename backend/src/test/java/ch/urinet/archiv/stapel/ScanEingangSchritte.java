@@ -32,11 +32,11 @@ import org.apache.sshd.core.CoreModuleProperties;
 import org.apache.sshd.server.SshServer;
 import org.apache.sshd.sftp.client.SftpClient;
 import org.apache.sshd.sftp.client.SftpClientFactory;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -60,6 +60,7 @@ import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum Scan-Eingang (Spec 09, Requirements 1.2 bis 1.5 und 1.7). Der Dienst {@code sftp} aus
@@ -84,7 +85,7 @@ public class ScanEingangSchritte {
     private final Map<String, String> hashes = new LinkedHashMap<>();
     private boolean sshRsa;
 
-    @Before("@req-1.5")
+    @Before("@infra-scan-eingang-ssh-rsa")
     public void sshRsaKonfigurieren() {
         sshRsa = true;
     }
@@ -124,31 +125,20 @@ public class ScanEingangSchritte {
     }
 
     @After
-    public void aufraeumen() throws IOException {
-        try {
-            worker.aufraeumen(verzeichnis == null ? null : verzeichnis.resolve("eingang"));
-        } catch (Exception e) {
-            throw new IOException("Scan-Testdaten konnten nicht aufgeräumt werden", e);
-        }
-        if (client != null) {
-            client.stop();
-        }
-        if (server != null) {
-            server.stop(true);
-        }
-        if (verzeichnis != null) {
-            try (Stream<Path> pfade = Files.walk(verzeichnis)) {
-                pfade.sorted(Comparator.reverseOrder()).forEach(p -> {
-                    try {
-                        Files.delete(p);
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
+    public void aufraeumen() {
+        assertAll("Scan-Eingang zurücksetzen",
+                () -> worker.aufraeumen(verzeichnis == null ? null : verzeichnis.resolve("eingang")),
+                () -> { if (client != null) client.stop(); },
+                () -> { if (server != null) server.stop(true); },
+                () -> {
+                    if (verzeichnis != null) {
+                        try (Stream<Path> pfade = Files.walk(verzeichnis)) {
+                            assertAll("Scan-Dateien entfernen", pfade.sorted(Comparator.reverseOrder())
+                                    .<Executable>map(pfad -> () -> Files.delete(pfad)));
+                        }
                     }
-                    hochgeladeneDateien.clear();
-                    hashes.clear();
-                });
-            }
-        }
+                },
+                () -> { hochgeladeneDateien.clear(); hashes.clear(); });
     }
 
     @Wenn("sich «{word}» mit seinem Schlüssel anmeldet")

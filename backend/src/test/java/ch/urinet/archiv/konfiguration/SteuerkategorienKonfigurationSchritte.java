@@ -28,6 +28,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SteuerkategorienKonfigurationSchritte {
 
@@ -258,20 +259,23 @@ public class SteuerkategorienKonfigurationSchritte {
     }
 
     @After
-    public void ausgangskonfigurationWiederherstellen() throws IOException, SQLException {
-        if (!markierteTestdokumente.isEmpty()) {
-            Testdokumente.loeschen(datenbank.get(), "urinet", markierteTestdokumente);
-        }
-        if (!dateiWiederherstellen || ausgangsdatei == null) {
-            return;
-        }
-        Response stand = given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).when().get(KONFIGURATION);
-        assertThat(stand.statusCode()).as(stand.asString()).isEqualTo(200);
-        ObjectNode zurueck = ausgangsdatei.deepCopy();
-        zurueck.put("basisVersion", stand.jsonPath().getInt("basisVersion"));
-        Response einspielen = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                .header("X-Aenderungsgrund", "Testwerte wiederherstellen").contentType(ContentType.JSON)
-                .body(JSON.writeValueAsString(zurueck)).when().put(KONFIGURATION);
-        assertThat(einspielen.statusCode()).as(einspielen.asString()).isEqualTo(200);
+    public void ausgangskonfigurationWiederherstellen() {
+        assertAll("Steuerkonfiguration zurücksetzen",
+                () -> {
+                    if (!markierteTestdokumente.isEmpty()) {
+                        Testdokumente.loeschen(datenbank.get(), "urinet", markierteTestdokumente);
+                    }
+                },
+                () -> {
+                    if (!dateiWiederherstellen || ausgangsdatei == null) return;
+                    Response stand = given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).when().get(KONFIGURATION);
+                    assertThat(stand.statusCode()).as(stand.asString()).isEqualTo(200);
+                    ObjectNode zurueck = ausgangsdatei.deepCopy();
+                    zurueck.put("basisVersion", stand.jsonPath().getInt("basisVersion"));
+                    Response einspielen = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                            .header("X-Aenderungsgrund", "Testwerte wiederherstellen").contentType(ContentType.JSON)
+                            .body(JSON.writeValueAsString(zurueck)).when().put(KONFIGURATION);
+                    assertThat(einspielen.statusCode()).as(einspielen.asString()).isEqualTo(200);
+                });
     }
 }

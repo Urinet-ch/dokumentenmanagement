@@ -16,6 +16,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -37,6 +38,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 4.5 (Req 14.1–14.5, 14.7): synthetische Dokumente per JDBC mit Finanzangaben und Volltext,
@@ -59,38 +61,45 @@ public class SucheSchritte {
     private LogMitschnitt log;
 
     @After(order = 1)
-    public void aufraeumen() throws SQLException {
-        if (log != null) {
-            log.close();
-            log = null;
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            try (Connection verbindung = datenbank.get().getConnection()) {
-                verbindung.setAutoCommit(false);
-                try (var befehl = verbindung.createStatement()) {
-                    befehl.execute("set local session_replication_role = replica");
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + new MandantCode(eintrag.getKey()).schema()
-                                    + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
-                        var ids = verbindung.createArrayOf("uuid", eintrag.getValue().toArray());
-                        loeschen.setArray(1, ids);
-                        loeschen.setArray(2, ids);
-                        loeschen.executeUpdate();
+        assertAll("Suche zurücksetzen",
+                () -> {
+                    if (log != null) {
+                        log.close();
+                        log = null;
                     }
-                    verbindung.commit();
-                } catch (SQLException e) {
-                    verbindung.rollback();
-                    throw e;
-                } finally {
-                    verbindung.setAutoCommit(true);
-                }
-            }
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
+                },
+                () -> assertAll("Mandanten zurücksetzen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> beziehungenLoeschen(eintrag.getKey(), eintrag.getValue()),
+                                () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue())))));
         dokumente.clear();
         namen.clear();
+    }
+
+    private void beziehungenLoeschen(String mandant, List<UUID> dokumentIds) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from " + new MandantCode(mandant).schema()
+                                + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                    var ids = verbindung.createArrayOf("uuid", dokumentIds.toArray());
+                    loeschen.setArray(1, ids);
+                    loeschen.setArray(2, ids);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
+        }
     }
 
     @Angenommen("im Mandanten «{word}» liegen diese Suchdokumente:")

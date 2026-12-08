@@ -24,6 +24,7 @@ import io.cucumber.java.de.Wenn;
 import io.quarkus.scheduler.Scheduler;
 import jakarta.activation.DataHandler;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import jakarta.enterprise.inject.Instance;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
@@ -60,6 +61,7 @@ import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Req 1.1–1.6 (Aufgabe 6.1): Postfach in GreenMail ({@link TestPostfach}), Abruf über
@@ -105,38 +107,55 @@ public class MailSchritte {
     private MimeMessage letzteNachricht;
     private LogMitschnitt log;
 
-    @After("@spec-02")
-    public void aufraeumen() throws SQLException {
-        S3Stoerung.aus();
-        if (log != null) {
-            log.close();
-            log = null;
-        }
-        for (Map.Entry<String, Set<UUID>> eintrag : vorhandeneDokumente.entrySet()) {
-            String mandant = eintrag.getKey();
-            Set<UUID> neueDokumente = emailDokumentIds(mandant);
-            neueDokumente.removeAll(eintrag.getValue());
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement auftraege = verbindung.prepareStatement(
-                         "delete from public.auftrag where mandant = ? and nutzlast->>'dokumentId' = any (?)");
-                 PreparedStatement maileingang = verbindung.prepareStatement(
-                         "delete from " + schema(mandant) + ".mail_eingang where dokument_ids && ?")) {
-                auftraege.setString(1, mandant);
-                auftraege.setArray(2, verbindung.createArrayOf("text",
-                        neueDokumente.stream().map(UUID::toString).toArray()));
-                auftraege.executeUpdate();
-                maileingang.setArray(1, verbindung.createArrayOf("uuid", neueDokumente.toArray()));
-                maileingang.executeUpdate();
-            }
-            Testdokumente.loeschen(datenbank.get(), mandant, neueDokumente);
-            if (!neueDokumente.isEmpty()) {
-                for (String praefix : List.of("eingang/", "vorschau/")) {
-                    TestAblage.loeschen(mandant, praefix, schluessel -> neueDokumente.stream()
-                            .anyMatch(id -> schluessel.contains("/" + id + "/")));
-                }
-            }
-        }
-        vorhandeneDokumente.clear();
+    @After("@infra-export-mail-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Mail-Eingang zurücksetzen",
+                S3Stoerung::aus,
+                () -> {
+                    if (log != null) {
+                        log.close();
+                        log = null;
+                    }
+                },
+                () -> assertAll("Mandanten zurücksetzen", vorhandeneDokumente.entrySet().stream()
+                        .<Executable>map(eintrag -> () -> {
+                            String mandant = eintrag.getKey();
+                            Set<UUID> neueDokumente = emailDokumentIds(mandant);
+                            neueDokumente.removeAll(eintrag.getValue());
+                            assertAll("Mail-Testdaten entfernen",
+                                    () -> {
+                                        try (Connection verbindung = datenbank.get().getConnection();
+                                             PreparedStatement auftraege = verbindung.prepareStatement(
+                                                     "delete from public.auftrag where mandant = ? "
+                                                             + "and nutzlast->>'dokumentId' = any (?)")) {
+                                            auftraege.setString(1, mandant);
+                                            auftraege.setArray(2, verbindung.createArrayOf("text",
+                                                    neueDokumente.stream().map(UUID::toString).toArray()));
+                                            auftraege.executeUpdate();
+                                        }
+                                    },
+                                    () -> {
+                                        try (Connection verbindung = datenbank.get().getConnection();
+                                             PreparedStatement maileingang = verbindung.prepareStatement(
+                                                     "delete from " + schema(mandant)
+                                                             + ".mail_eingang where dokument_ids && ?")) {
+                                            maileingang.setArray(1, verbindung.createArrayOf("uuid",
+                                                    neueDokumente.toArray()));
+                                            maileingang.executeUpdate();
+                                        }
+                                    },
+                                    () -> Testdokumente.loeschen(datenbank.get(), mandant, neueDokumente),
+                                    () -> {
+                                        if (!neueDokumente.isEmpty()) {
+                                            assertAll("Dateien entfernen", List.of("eingang/", "vorschau/").stream()
+                                                    .<Executable>map(praefix -> () ->
+                                                            TestAblage.loeschen(mandant, praefix, schluessel ->
+                                                                    neueDokumente.stream().anyMatch(id ->
+                                                                            schluessel.contains("/" + id + "/")))));
+                                        }
+                                    });
+                        })),
+                vorhandeneDokumente::clear);
     }
 
     @Dann("räumt die Mail-Testhilfe nur neue E-Mail-Dokumente auf")

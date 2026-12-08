@@ -41,6 +41,7 @@ import io.agroal.api.AgroalDataSource;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -49,11 +50,13 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -63,6 +66,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 7.1–7.3, 7.5, 7.8, 7.11 und 7.12 (Aufgabe 3.2), immer im Mandanten {@code urinet}. Das Sprachmodell
@@ -142,7 +146,7 @@ public class KiVorschlagSchritte {
     }
 
     @After
-    public void dublettenAufraeumen() throws Exception {
+    public void dublettenAufraeumen() {
         if (dublettenArchiv == null && dublettenErster == null && dublettenZweiter == null) {
             return;
         }
@@ -150,19 +154,18 @@ public class KiVorschlagSchritte {
         if (dublettenArchiv != null) {
             ids.add(dublettenArchiv);
         }
-        for (UUID dokument : new UUID[]{dublettenErster, dublettenZweiter}) {
-            if (dokument != null) {
-                ids.add(dokument);
-                ablage.loeschenEingang(new MandantCode(MANDANT), VerarbeitungTestHilfe.JAHR, dokument);
-            }
-        }
-        for (UUID dokument : ids) {
-            auftraege.ausfuehren("delete from m_urinet.dublette where dokument_id = '" + dokument
-                    + "' or kandidat_id = '" + dokument + "'");
-            auftraege.ausfuehren("delete from public.auftrag where mandant = 'urinet' and nutzlast ->> 'dokumentId' = '"
-                    + dokument + "'");
-        }
-        Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
+        List<UUID> eingang = Stream.of(dublettenErster, dublettenZweiter).filter(Objects::nonNull).toList();
+        ids.addAll(eingang);
+        assertAll("KI-Dubletten zurücksetzen",
+                () -> assertAll("Eingänge entfernen", eingang.stream().<Executable>map(dokument -> () ->
+                        ablage.loeschenEingang(new MandantCode(MANDANT), VerarbeitungTestHilfe.JAHR, dokument))),
+                () -> assertAll("Dubletten und Aufträge entfernen", ids.stream().<Executable>map(dokument -> () ->
+                        assertAll("Dokument zurücksetzen",
+                                () -> auftraege.ausfuehren("delete from m_urinet.dublette where dokument_id = '" + dokument
+                                        + "' or kandidat_id = '" + dokument + "'"),
+                                () -> auftraege.ausfuehren("delete from public.auftrag where mandant = 'urinet' "
+                                        + "and nutzlast ->> 'dokumentId' = '" + dokument + "'")))),
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT, ids));
     }
 
     @After
@@ -465,26 +468,31 @@ public class KiVorschlagSchritte {
         }
     }
 
-    @After("@steuer-nachlauf-durchlauf")
-    public void nachlaufAufraeumen() throws Exception {
-        try (var verbindung = datenbank.get().getConnection()) {
-            if (nachlaufBudgetZeile != null) {
-                try (var loeschen = verbindung.prepareStatement("delete from m_urinet.ki_verbrauch where id = ?")) {
-                    loeschen.setLong(1, nachlaufBudgetZeile);
-                    loeschen.executeUpdate();
-                }
-            }
-            if (nachlaufAuftrag != null) {
-                try (var loeschen = verbindung.prepareStatement("delete from public.auftrag where id = ?")) {
-                    loeschen.setLong(1, nachlaufAuftrag);
-                    loeschen.executeUpdate();
-                }
-            }
-        }
+    @After("@infra-steuer-nachlauf-durchlauf-testaufraeumen")
+    public void nachlaufAufraeumen() {
         List<UUID> ids = new ArrayList<>();
         if (nachlaufAuswahl != null) ids.add(nachlaufAuswahl);
         if (nachlaufNichtAusgewaehlt != null) ids.add(nachlaufNichtAusgewaehlt);
-        Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
+        assertAll("KI-Nachlauf zurücksetzen",
+                () -> {
+                    if (nachlaufBudgetZeile != null) {
+                        try (var verbindung = datenbank.get().getConnection();
+                             var loeschen = verbindung.prepareStatement("delete from m_urinet.ki_verbrauch where id = ?")) {
+                            loeschen.setLong(1, nachlaufBudgetZeile);
+                            loeschen.executeUpdate();
+                        }
+                    }
+                },
+                () -> {
+                    if (nachlaufAuftrag != null) {
+                        try (var verbindung = datenbank.get().getConnection();
+                             var loeschen = verbindung.prepareStatement("delete from public.auftrag where id = ?")) {
+                            loeschen.setLong(1, nachlaufAuftrag);
+                            loeschen.executeUpdate();
+                        }
+                    }
+                },
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT, ids));
     }
 
     @Angenommen("der Mandant «{word}» hat die UID «{}»")
@@ -500,20 +508,27 @@ public class KiVorschlagSchritte {
     }
 
     @After
-    public void kennungenZuruecksetzen() throws Exception {
-        if (kennungenGeaendert) {
-            konfigurationCache.invalidieren(kennungenMandant);
-            kennungenGeaendert = false;
-            kennungenMandant = null;
-        }
-        if (kontakt != null) {
-            hilfe.kontaktLoeschen(MANDANT, kontakt);
-            kontakt = null;
-        }
-        if (andererKontakt != null) {
-            hilfe.kontaktLoeschen(MANDANT, andererKontakt);
-            andererKontakt = null;
-        }
+    public void kennungenZuruecksetzen() {
+        assertAll("Kennungen und Kontakte zurücksetzen",
+                () -> {
+                    if (kennungenGeaendert) {
+                        konfigurationCache.invalidieren(kennungenMandant);
+                        kennungenGeaendert = false;
+                        kennungenMandant = null;
+                    }
+                },
+                () -> {
+                    if (kontakt != null) {
+                        hilfe.kontaktLoeschen(MANDANT, kontakt);
+                        kontakt = null;
+                    }
+                },
+                () -> {
+                    if (andererKontakt != null) {
+                        hilfe.kontaktLoeschen(MANDANT, andererKontakt);
+                        andererKontakt = null;
+                    }
+                });
     }
 
     @Angenommen("im Mandanten gibt es den Kontakt «{}» mit der IBAN «{word}»")

@@ -52,11 +52,26 @@ public interface ManifestVergleich {
     }
 
     /** Einträge des Manifests: Dokument, Variante und Nr. → SHA-256. */
-    record Eintraege(LocalDate datum, Map<Eintrag, String> sha256) implements Manifest {
+    record Eintraege(LocalDate datum, Map<Eintrag, String> sha256,
+                     Map<String, ProtokollWurzel> protokollWurzeln) implements Manifest {
 
         public Eintraege {
             Objects.requireNonNull(datum, "datum");
             sha256 = Map.copyOf(sha256);
+            protokollWurzeln = Map.copyOf(protokollWurzeln);
+        }
+
+        public Eintraege(LocalDate datum, Map<Eintrag, String> sha256) {
+            this(datum, sha256, Map.of());
+        }
+    }
+
+    record ProtokollWurzel(long anzahl, String sha256) {
+        public ProtokollWurzel {
+            if (anzahl < 0) {
+                throw new IllegalArgumentException("anzahl ist negativ");
+            }
+            Objects.requireNonNull(sha256, "sha256");
         }
     }
 

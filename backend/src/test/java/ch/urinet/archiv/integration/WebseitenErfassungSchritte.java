@@ -17,6 +17,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.security.MessageDigest;
@@ -41,6 +42,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Schritte für Upload, Referenzen, Bearbeiter und Listen der Webseiten-Erfassung (Spec 03, Aufgabe 11.10 Teil 1). */
 public class WebseitenErfassungSchritte {
@@ -74,45 +76,51 @@ public class WebseitenErfassungSchritte {
     private String gemerktesEtag;
 
     @After
-    public void aufraeumen() throws SQLException {
-        for (Map.Entry<String, Set<UUID>> eintrag : dokumente.entrySet()) {
-            List<UUID> ids = List.copyOf(eintrag.getValue());
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement befehl = verbindung.prepareStatement(
-                         "delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG', 'ARCHIVIEREN', 'EMBEDDING') "
-                                 + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))")) {
-                befehl.setString(1, String.join(",", ids.stream().map(UUID::toString).toList()));
-                befehl.executeUpdate();
-            }
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), ids);
-            TestAblage.loeschen(eintrag.getKey(), "eingang/",
-                    key -> ids.stream().anyMatch(id -> key.contains(id.toString())));
-        }
-        for (String mandant : mandantenMitTestart) {
-            Response stand = inhaber(mandant).get("/api/v1/dokumentarten");
-            assertThat(stand.statusCode()).as(stand.asString()).isEqualTo(200);
-            Response geloescht = inhaber(mandant).header("If-Match", stand.getHeader("ETag"))
-                    .when().delete("/api/v1/dokumentarten/WEBTEST_ERFASSUNG");
-            assertThat(geloescht.statusCode()).as(geloescht.asString()).isEqualTo(204);
-        }
-        for (Zugang zugang : schluessel.values()) {
-            ausfuehren("delete from public.api_client where id = ?", zugang.tokenId());
-        }
-        schluessel.clear();
-        webseitenKennungen.clear();
-        dateien.clear();
-        idsJeReferenz.clear();
-        dokumente.clear();
-        mandantenMitTestart.clear();
-        letzte = null;
-        letzteId = null;
-        letzteReferenz = null;
-        letzteDatei = null;
-        letzterSchluessel = null;
-        paralleleAntworten = List.of();
-        filterDokument = null;
-        dokumenteVorher = 0;
-        gemerktesEtag = null;
+    public void aufraeumen() {
+        assertAll("Webseiten-Erfassung zurücksetzen",
+                () -> assertAll("Dokumente entfernen", dokumente.entrySet().stream().<Executable>map(eintrag -> () -> {
+                    List<UUID> ids = List.copyOf(eintrag.getValue());
+                    assertAll("Mandant zurücksetzen",
+                            () -> {
+                                try (Connection verbindung = datenbank.get().getConnection();
+                                     PreparedStatement befehl = verbindung.prepareStatement(
+                                             "delete from public.auftrag where typ in "
+                                                     + "('VERARBEITEN', 'KI_VORSCHLAG', 'ARCHIVIEREN', 'EMBEDDING') "
+                                                     + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))")) {
+                                    befehl.setString(1, String.join(",", ids.stream().map(UUID::toString).toList()));
+                                    befehl.executeUpdate();
+                                }
+                            },
+                            () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), ids),
+                            () -> TestAblage.loeschen(eintrag.getKey(), "eingang/",
+                                    key -> ids.stream().anyMatch(id -> key.contains(id.toString()))));
+                })),
+                () -> assertAll("Testarten entfernen", mandantenMitTestart.stream().<Executable>map(mandant -> () -> {
+                    Response stand = inhaber(mandant).get("/api/v1/dokumentarten");
+                    assertThat(stand.statusCode()).as(stand.asString()).isEqualTo(200);
+                    Response geloescht = inhaber(mandant).header("If-Match", stand.getHeader("ETag"))
+                            .when().delete("/api/v1/dokumentarten/WEBTEST_ERFASSUNG");
+                    assertThat(geloescht.statusCode()).as(geloescht.asString()).isEqualTo(204);
+                })),
+                () -> assertAll("Schlüssel entfernen", schluessel.values().stream().<Executable>map(zugang -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", zugang.tokenId()))),
+                () -> {
+                    schluessel.clear();
+                    webseitenKennungen.clear();
+                    dateien.clear();
+                    idsJeReferenz.clear();
+                    dokumente.clear();
+                    mandantenMitTestart.clear();
+                    letzte = null;
+                    letzteId = null;
+                    letzteReferenz = null;
+                    letzteDatei = null;
+                    letzterSchluessel = null;
+                    paralleleAntworten = List.of();
+                    filterDokument = null;
+                    dokumenteVorher = 0;
+                    gemerktesEtag = null;
+                });
     }
 
     @Angenommen("der Erfassungs-Schlüssel «{word}» für die Webseite «{word}» im Mandanten «{word}» ist angelegt")

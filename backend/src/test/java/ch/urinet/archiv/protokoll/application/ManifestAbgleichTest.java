@@ -11,7 +11,9 @@ import ch.urinet.archiv.protokoll.adapter.out.json.JacksonJsonLeser;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Sha256;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintraege;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintrag;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Fenster;
@@ -54,6 +56,24 @@ class ManifestAbgleichTest {
 
         assertThat(ergebnis).isEqualTo(new Eintraege(DATUM, Map.of(new Eintrag(DOKUMENT, "original", 1), "a".repeat(64),
                 new Eintrag(DOKUMENT, "pdfa", 1), "b".repeat(64))));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void liefertProtokollwurzelnAusDemGelesenenManifest() {
+        var wurzel = new ProtokollHash(1, "a".repeat(64));
+        var protokolle = new TreeMap<String, ProtokollHash>();
+        protokolle.put(ProtokollHash.ZUGRIFF_PROTOKOLL, wurzel);
+        byte[] json = new ManifestInhalt(MANDANT.wert(), DATUM, FENSTER.von(), FENSTER.bis(), "d".repeat(64),
+                new ch.urinet.archiv.protokoll.domain.Vorher("e".repeat(64), List.of()), List.of(), protokolle,
+                List.of()).kanonisch();
+
+        Manifest ergebnis = ManifestAbgleich.auswerten(LESER, MANDANT, fenster(json), json);
+
+        assertThat(ergebnis).isInstanceOf(Eintraege.class);
+        assertThat(((Eintraege) ergebnis).protokollWurzeln())
+                .containsEntry(ProtokollHash.ZUGRIFF_PROTOKOLL,
+                        new ManifestVergleich.ProtokollWurzel(1, "a".repeat(64)));
     }
 
     @Test

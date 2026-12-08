@@ -26,6 +26,7 @@ import io.cucumber.java.de.Wenn;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import jakarta.transaction.TransactionManager;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.lang.reflect.Proxy;
@@ -44,6 +45,7 @@ import java.time.Duration;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class StapelTrennungSchritte {
     private static final UUID STAPEL_ID = UUID.fromString("93cb042d-93b0-4b6c-9b67-a0d0489434f7");
@@ -291,9 +293,8 @@ public class StapelTrennungSchritte {
     public void aufraeumen() throws IOException {
         if (arbeitsverzeichnis != null && Files.exists(arbeitsverzeichnis)) {
             try (Stream<Path> pfade = Files.walk(arbeitsverzeichnis)) {
-                for (Path pfad : pfade.sorted(java.util.Comparator.reverseOrder()).toList()) {
-                    Files.delete(pfad);
-                }
+                assertAll("Arbeitsverzeichnis entfernen", pfade.sorted(java.util.Comparator.reverseOrder())
+                        .<Executable>map(pfad -> () -> Files.delete(pfad)));
             }
         }
     }

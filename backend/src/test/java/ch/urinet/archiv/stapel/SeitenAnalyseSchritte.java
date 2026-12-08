@@ -24,6 +24,7 @@ import java.util.List;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SeitenAnalyseSchritte {
     private static final String EINSTELLUNGEN = "/api/v1/mandant/einstellungen";
@@ -126,20 +127,25 @@ public class SeitenAnalyseSchritte {
     }
 
     @After
-    public void aufraeumen() throws IOException {
-        if (pdf != null) {
-            Files.deleteIfExists(pdf);
-        }
-        if (urinetGeaendert) {
-            Response aktuell = einstellungen("inhaber-urinet");
-            String wert = urinetSchwelleVorher == null ? "null" : urinetSchwelleVorher;
-            Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
-                    .header("If-Match", aktuell.header("ETag"))
-                    .contentType("application/merge-patch+json")
-                    .body("{\"stapel\":{\"leerSchwelleProzent\":" + wert + "}}")
-                    .patch(EINSTELLUNGEN);
-            assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
-        }
+    public void aufraeumen() {
+        assertAll("Seitenanalyse zurücksetzen",
+                () -> {
+                    if (pdf != null) {
+                        Files.deleteIfExists(pdf);
+                    }
+                },
+                () -> {
+                    if (urinetGeaendert) {
+                        Response aktuell = einstellungen("inhaber-urinet");
+                        String wert = urinetSchwelleVorher == null ? "null" : urinetSchwelleVorher;
+                        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                                .header("If-Match", aktuell.header("ETag"))
+                                .contentType("application/merge-patch+json")
+                                .body("{\"stapel\":{\"leerSchwelleProzent\":" + wert + "}}")
+                                .patch(EINSTELLUNGEN);
+                        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+                    }
+                });
     }
 
     private Response einstellungen(String benutzer) {

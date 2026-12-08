@@ -26,6 +26,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class ChatAnalyseSchritte {
     @Inject
@@ -56,16 +57,26 @@ public class ChatAnalyseSchritte {
         }
     }
 
-    @After("@wissen-analyse")
-    public void aufraeumen() throws SQLException {
+    @After("@infra-wissen-analyse-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Wissensanalyse zurücksetzen",
+                () -> {
+                    if (entwurf != null) {
+                        assertAll("Entwurf entfernen",
+                                () -> aufraeumen("delete from m_urinet.wissens_aenderung where entwurf_id = ?", entwurf),
+                                () -> aufraeumen("delete from m_urinet.wissens_entwurf where id = ?", entwurf));
+                    }
+                },
+                () -> {
+                    if (gespraech != null) {
+                        aufraeumen("delete from m_urinet.chat_gespraech where id = ?", gespraech);
+                    }
+                });
+    }
+
+    private void aufraeumen(String sql, UUID id) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection()) {
-            if (entwurf != null) {
-                loeschen(verbindung, "delete from m_urinet.wissens_aenderung where entwurf_id = ?", entwurf);
-                loeschen(verbindung, "delete from m_urinet.wissens_entwurf where id = ?", entwurf);
-            }
-            if (gespraech != null) {
-                loeschen(verbindung, "delete from m_urinet.chat_gespraech where id = ?", gespraech);
-            }
+            loeschen(verbindung, sql, id);
         }
     }
 

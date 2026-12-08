@@ -6,27 +6,28 @@ import io.cucumber.java.Before;
 import io.cucumber.java.de.Angenommen;
 import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.SimpleFileVisitor;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.options;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class MacEingangSchritte {
 
@@ -64,29 +65,18 @@ public class MacEingangSchritte {
         archiv.start();
     }
 
-    @After("@mac-eingang")
-    public void aufraeumen() throws IOException {
-        if (archiv != null) {
-            archiv.stop();
-        }
-        if (temporaer != null) {
-            Files.walkFileTree(temporaer, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) throws IOException {
-                    Files.delete(datei);
-                    return FileVisitResult.CONTINUE;
-                }
-
-                @Override
-                public FileVisitResult postVisitDirectory(Path ordner, IOException ursache) throws IOException {
-                    if (ursache != null) {
-                        throw ursache;
+    @After("@infra-mac-eingang-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Mac-Eingang zurücksetzen",
+                () -> { if (archiv != null) archiv.stop(); },
+                () -> {
+                    if (temporaer != null) {
+                        try (Stream<Path> pfade = Files.walk(temporaer)) {
+                            assertAll("Dateien entfernen", pfade.sorted(Comparator.reverseOrder())
+                                    .<Executable>map(pfad -> () -> Files.delete(pfad)));
+                        }
                     }
-                    Files.delete(ordner);
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-        }
+                });
     }
 
     @Wenn("der Mac-Eingang eingerichtet wird")

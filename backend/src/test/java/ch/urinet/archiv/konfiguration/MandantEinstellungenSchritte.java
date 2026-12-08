@@ -25,6 +25,7 @@ import java.util.Map;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class MandantEinstellungenSchritte {
     private static final String PFAD = "/api/v1/mandant/einstellungen";
@@ -460,22 +461,27 @@ public class MandantEinstellungenSchritte {
         assertThat(jetzt.asString()).isEqualTo(andererMandant.asString());
     }
 
-    @After("@20-2-rest")
+    @After("@infra-einstellungen-rest-testaufraeumen")
     public void aufraeumen() {
-        if (wissenVorher != null) {
-            String aktuell = export("inhaber-urinet").header("ETag");
-            Response wiederhergestellt = given().auth().oauth2(token()).header("If-Match", aktuell)
-                    .contentType("application/json")
-                    .body(wissenVorher).put("/api/v1/wissensbasis/einstellungen");
-            assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
-            wissenVorher = null;
-            geaendert = false;
-        }
-        if (geaendert) {
-            etag = export("inhaber-urinet").header("ETag");
-            versionZuruecksetzen();
-            geaendert = false;
-        }
+        assertAll("Mandanteneinstellungen zurücksetzen",
+                () -> {
+                    if (wissenVorher != null) {
+                        String aktuell = export("inhaber-urinet").header("ETag");
+                        Response wiederhergestellt = given().auth().oauth2(token()).header("If-Match", aktuell)
+                                .contentType("application/json")
+                                .body(wissenVorher).put("/api/v1/wissensbasis/einstellungen");
+                        assertThat(wiederhergestellt.statusCode()).as(wiederhergestellt.asString()).isEqualTo(200);
+                        wissenVorher = null;
+                        geaendert = false;
+                    }
+                },
+                () -> {
+                    if (geaendert) {
+                        etag = export("inhaber-urinet").header("ETag");
+                        versionZuruecksetzen();
+                        geaendert = false;
+                    }
+                });
     }
 
     private long protokollAnzahl() throws SQLException {
