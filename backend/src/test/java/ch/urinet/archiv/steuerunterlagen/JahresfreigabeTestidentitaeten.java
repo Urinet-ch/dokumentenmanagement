@@ -27,6 +27,7 @@ public class JahresfreigabeTestidentitaeten {
             throw new IllegalStateException("Test-Identitätsdienst ist nicht verfügbar");
         }
         benutzerSetzen(stub, "urinet", "treuhaender-urinet", Rolle.TREUHAENDER);
+        benutzerSetzen(stub, "vhf-gsk", "treuhaender-vhf-gsk", Rolle.TREUHAENDER);
     }
 
     @Before("@infra-jahresfreigabe-zielpruefung")

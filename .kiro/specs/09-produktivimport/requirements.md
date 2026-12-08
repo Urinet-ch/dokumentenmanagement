@@ -263,11 +263,13 @@ ohnehin alle Dokumente sehen darf, damit der Scan-Eingang keine Hintertür zu fr
 | A28 | Quellen pflegen (Status, Bemerkung, Konfiguration, Geheimnis, Lauf starten) | erlaubt | 403 | 403 | 403 |
 | A29 | Lücken begründen und Begründung zurückziehen | erlaubt | 403 | 403 | 403 |
 
-   ¹ Für `geschaeftsstelle` gelten bei A28 und A29 403, bis Spec 03, 3.5 die Verwaltungsrechte entscheidet. A25 und
-   A26 folgen A3 und A4: Ein Stapel enthält Seiten aller Vertraulichkeitsstufen, darum sieht ihn nur, wer alle Stufen
-   sieht. Im Privatmandanten muss der Treuhänder für A25 zusätzlich eine aktive Jahresfreigabe für alle dem Stapel
-   zugeordneten Dokumente haben (Spec 01, 2.32); eine Teilansicht des Stapels ist nicht zulässig. Sind die Nummern
-   A25 bis A29 beim Merge schon vergeben, verschiebt Aufgabe 27.1 sie fortlaufend.
+   ¹ Für `geschaeftsstelle` gelten bei A28 und A29 403, bis Spec 03, 3.5 die Verwaltungsrechte entscheidet. A25 zeigt
+   nur Seiten von Dokumenten, die der Benutzer nach Spec 01, 2.21 sehen darf; unbestätigte Dokumente sind für den
+   Treuhänder nicht sichtbar. Im Privatmandanten muss der Treuhänder für A25 zusätzlich eine aktive Jahresfreigabe
+   für alle dem Stapel zugeordneten Dokumente haben (Spec 01, 2.32); eine Teilansicht des Stapels ist dort nicht
+   zulässig. A26 folgt A3 und A4: Ein Stapel enthält Seiten aller Vertraulichkeitsstufen, darum darf ihn nur
+   bearbeiten, wer alle Stufen sieht. Sind die Nummern A25 bis A29 beim Merge schon vergeben, verschiebt Aufgabe
+   27.1 sie fortlaufend.
 2. FALLS ein Benutzer ohne das Recht einer Aktion A25 bis A29 sie ausführt, DANN SOLL das Archiv mit HTTP 403 `NICHT_ERLAUBT` antworten und `VERWEIGERT` protokollieren (Spec 01, 10.7).
 
 ### Requirement 16: Probelauf, Stichtag und Produktivimport (Abnahme)
