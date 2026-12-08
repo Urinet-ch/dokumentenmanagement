@@ -33,7 +33,7 @@ Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Co
   - _Anforderungen: 1.1, 1.3, 1.4_
   - _Abhängig von: 42.1_
 
-- [ ] 42.3 Inventar der Endpunkte mit Wächter [Backend] [QA]
+- [x] 42.3 Inventar der Endpunkte mit Wächter [Backend] [QA]
   - JUnit-Test nach design.md «Inventar der Endpunkte» auf Basis von `EndpunktWaechterTest`; erzeugt und vergleicht
     `docs/sicherheit/endpunkt-inventar.md`; gepflegte Zuordnung für Vertraulichkeit und Test je Endpunkt.
   - Endpunkte ohne belegenden Test nicht stillschweigend eintragen: als Lücke im PR auflisten, sie werden Befunde in
