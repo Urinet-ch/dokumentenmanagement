@@ -11,16 +11,32 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.context.control.ActivateRequestContext;
 import jakarta.transaction.Transactional;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Register in {@code public.mandant}; auch beim Start und im Admin-Kommando, darum mit eigenem Request-Kontext (Tenant-Resolver). */
+/**
+ * Register in {@code public.mandant}; auch beim Start und im Admin-Kommando, darum mit eigenem Request-Kontext
+ * (Tenant-Resolver). Gelesen wird über Hibernate mit der App-Rolle; Eintragen, Aktivieren und Abbau schreiben über die
+ * Eigentümer-Verbindung, weil die App-Rolle im Register nur Einstellungen ändern darf (Changeset 047, design.md
+ * «Mandant»).
+ */
 @ApplicationScoped
 @ActivateRequestContext
 public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegister {
+
+    private final EigentuemerVerbindung eigentuemer;
+
+    public PanacheMandantRegister(EigentuemerVerbindung eigentuemer) {
+        this.eigentuemer = eigentuemer;
+    }
 
     @Override
     @Transactional
@@ -29,17 +45,21 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
     }
 
     @Override
-    @Transactional
     public void eintragen(Mandant mandant) {
-        MandantEintrag eintrag = new MandantEintrag();
-        eintrag.code = mandant.code().wert();
-        eintrag.name = mandant.name();
-        eintrag.schemaName = mandant.schema();
-        eintrag.bucket = mandant.bucket();
-        eintrag.geschaeftsjahrEnde = mandant.geschaeftsjahresende().wert();
-        eintrag.verwaltungRollen = mandant.verwaltungsrollen().alsArray();
-        eintrag.aktiv = mandant.aktiv();
-        eintrag.persist();
+        try (Connection verbindung = eigentuemer.oeffnen(); PreparedStatement einfuegen = verbindung.prepareStatement(
+                "insert into public.mandant (code, name, schema_name, bucket, geschaeftsjahr_ende, verwaltung_rollen, "
+                        + "aktiv) values (?, ?, ?, ?, ?, ?, ?)")) {
+            einfuegen.setString(1, mandant.code().wert());
+            einfuegen.setString(2, mandant.name());
+            einfuegen.setString(3, mandant.schema());
+            einfuegen.setString(4, mandant.bucket());
+            einfuegen.setString(5, mandant.geschaeftsjahresende().wert());
+            einfuegen.setArray(6, verbindung.createArrayOf("text", mandant.verwaltungsrollen().alsArray()));
+            einfuegen.setBoolean(7, mandant.aktiv());
+            einfuegen.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Mandant " + mandant.code().wert() + " nicht eingetragen", e);
+        }
     }
 
     @Override
@@ -61,13 +81,11 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
     }
 
     @Override
-    @Transactional
     public void aktivieren(MandantCode code) {
-        MandantEintrag eintrag = MandantEintrag.findById(code.wert());
-        if (eintrag == null || !inProvisionierung(eintrag)) {
+        if (aendern("update public.mandant set aktiv = true where code = ? and not aktiv and deaktiviert_am is null "
+                + "and vollexport_bestaetigt is null and not abbau_abgeschlossen", code) != 1) {
             throw new IllegalStateException("Mandant nicht in Provisionierung: " + code.wert());
         }
-        eintrag.aktiv = true;
     }
 
     private static boolean inProvisionierung(MandantEintrag eintrag) {
@@ -107,33 +125,47 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
                 Optional.ofNullable(eintrag.vollexportBestaetigt), eintrag.abbauAbgeschlossen));
     }
 
+    /**
+     * Deaktiviert einen aktiven Mandanten in einer Anweisung; ist er schon inaktiv, gilt das als Erfolg, wenn derselbe
+     * Vollexport bestätigt ist (Wiederholung des Abbaus).
+     */
     @Override
-    @Transactional
     public boolean deaktivieren(MandantCode code, UUID vollexportId, Instant jetzt, String wer, String grund) {
-        MandantEintrag eintrag = MandantEintrag.findById(code.wert());
-        if (eintrag == null) {
-            return false;
+        try (Connection verbindung = eigentuemer.oeffnen();
+             PreparedStatement aendern = verbindung.prepareStatement("update public.mandant set aktiv = false, "
+                     + "deaktiviert_am = ?, vollexport_bestaetigt = ?, abbau_wer = ?, abbau_grund = ? "
+                     + "where code = ? and aktiv");
+             PreparedStatement lesen = verbindung.prepareStatement(
+                     "select vollexport_bestaetigt from public.mandant where code = ?")) {
+            aendern.setObject(1, OffsetDateTime.ofInstant(jetzt, ZoneOffset.UTC));
+            aendern.setObject(2, vollexportId);
+            aendern.setString(3, wer);
+            aendern.setString(4, grund);
+            aendern.setString(5, code.wert());
+            if (aendern.executeUpdate() == 1) {
+                return true;
+            }
+            lesen.setString(1, code.wert());
+            try (ResultSet zeile = lesen.executeQuery()) {
+                return zeile.next() && vollexportId.equals(zeile.getObject(1, UUID.class));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Mandant " + code.wert() + " nicht deaktiviert", e);
         }
-        if (!eintrag.aktiv) {
-            return vollexportId.equals(eintrag.vollexportBestaetigt);
-        }
-        eintrag.aktiv = false;
-        eintrag.deaktiviertAm = OffsetDateTime.ofInstant(jetzt, java.time.ZoneOffset.UTC);
-        eintrag.vollexportBestaetigt = vollexportId;
-        eintrag.abbauWer = wer;
-        eintrag.abbauGrund = grund;
-        return true;
     }
 
     @Override
-    @Transactional
     public boolean abschliessen(MandantCode code) {
-        MandantEintrag eintrag = MandantEintrag.findById(code.wert());
-        if (eintrag == null || eintrag.aktiv || eintrag.deaktiviertAm == null
-                || eintrag.vollexportBestaetigt == null) {
-            return false;
+        return aendern("update public.mandant set abbau_abgeschlossen = true where code = ? and not aktiv "
+                + "and deaktiviert_am is not null and vollexport_bestaetigt is not null", code) == 1;
+    }
+
+    private int aendern(String sql, MandantCode code) {
+        try (Connection verbindung = eigentuemer.oeffnen(); PreparedStatement aendern = verbindung.prepareStatement(sql)) {
+            aendern.setString(1, code.wert());
+            return aendern.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Register für Mandant " + code.wert() + " nicht geändert", e);
         }
-        eintrag.abbauAbgeschlossen = true;
-        return true;
     }
 }

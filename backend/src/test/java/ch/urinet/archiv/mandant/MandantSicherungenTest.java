@@ -55,7 +55,7 @@ class MandantSicherungenTest {
                     + " (code, name, schema_name, bucket, geschaeftsjahr_ende) values (?, ?, ?, ?, ?)")) {
                 einfuegen.setString(1, code);
                 einfuegen.setString(2, code);
-                einfuegen.setString(3, "m_ck_" + code.replace('-', '_'));
+                einfuegen.setString(3, "m_" + code.replace('-', '_'));
                 einfuegen.setString(4, "urinet-archiv-ck-" + code);
                 einfuegen.setString(5, ende);
                 einfuegen.executeUpdate();
