@@ -62,16 +62,24 @@ public class OcrMyPdfAdapter implements OcrPort {
             from PIL import Image
             Image.MAX_IMAGE_PIXELS = None
             with Image.open(sys.argv[1]) as bild:
-                for nummer in range(int(sys.argv[3]) + 1):
-                    try:
-                        bild.seek(nummer)
-                    except EOFError:
-                        break
-                    if nummer >= int(sys.argv[3]):
-                        sys.exit(43)
+                def pruefen():
                     breite, hoehe = bild.size
                     if breite < 1 or hoehe < 1 or breite * hoehe > int(sys.argv[2]):
                         sys.exit(42)
+                if bild.format == "PNG":
+                    # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
+                    if bild.n_frames > int(sys.argv[3]):
+                        sys.exit(43)
+                    pruefen()
+                else:
+                    for nummer in range(int(sys.argv[3]) + 1):
+                        try:
+                            bild.seek(nummer)
+                        except EOFError:
+                            break
+                        if nummer >= int(sys.argv[3]):
+                            sys.exit(43)
+                        pruefen()
             """;
     /**
      * Seitenbilder ohne die teure PNG-Kompression (A4 mit 300 dpi: rund 0.15 s statt 6.5 s CPU je Seite; Nachtrag PR
