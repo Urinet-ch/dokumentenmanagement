@@ -90,7 +90,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.4, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.5 B5 Datei-Eingang und Verarbeitung [Review]
+- [x] 43.5 B5 Datei-Eingang und Verarbeitung [Review]
+  - Erledigt 07.12.2026 (erste Lesung): Abdeckungsnotiz, Befunde SR-B5-01 bis SR-B5-06 in Kurzform und
+    ASVS-Zuordnung im Bericht, Abschnitt B5; Behebungen 46.20 bis 46.22, `tief` und Hinweis in `docs/qa-backlog.md`.
   - _Anforderungen: 3.5, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -214,6 +216,22 @@ Anforderung, Titel ohne Angriffsweg (Entscheid Fabian 07.12.2026, E8); angelegt 
 Befund meldet. Ablauf nach design.md «Weg eines Befunds»: Test,
 der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.6). Aufgaben zu Befunden `kritisch` und
 `hoch` gehen allen anderen Aufgaben vor.
+
+- [ ] 46.20 SR-B5-01 Abschottung der Datei-Werkzeuge (Stufe `hoch`) [Backend] [Infra]
+  - Betroffen: Spec 01, Requirement 5.1 (Verarbeitung); Klartext in der privaten Befundliste (E8). Ändert die
+    Behebung Betrieb oder Speicherbudget, steht das im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.5_
+
+- [ ] 46.21 SR-B5-02 Ressourcengrenzen der Verarbeitung (Stufe `mittel`) [Backend]
+  - Betroffen: Spec 01, Requirement 5.1 und 5.6; Klartext in der privaten Befundliste (E8).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.5_
+
+- [ ] 46.22 SR-B5-03 Grenzen beim Zerlegen eingehender Mails (Stufe `mittel`) [Backend]
+  - Betroffen: Spec 02, Requirement 1.2 und 1.3; Klartext in der privaten Befundliste (E8).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.5_
 
 - [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
