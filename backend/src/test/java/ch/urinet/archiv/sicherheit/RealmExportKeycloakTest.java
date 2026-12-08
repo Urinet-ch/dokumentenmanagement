@@ -3,6 +3,7 @@ package ch.urinet.archiv.sicherheit;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.MandantBucketAttrappe;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.sicherheit.application.TokenWiderruf;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -32,6 +33,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.security.MessageDigest;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashMap;
@@ -83,6 +85,7 @@ class RealmExportKeycloakTest {
     private static final String PASSWORT = "Probe-Passwort-1";
     // Pfad unter /api/, den es nie geben wird: angemeldet ergibt immer 404
     private static final String PROBE_PFAD = "/api/v1/anmeldung-probe";
+    private static final String ZUGANG_PROBE_PFAD = "/api/v1/mandant/einstellungen";
 
     private String admin;
 
@@ -91,6 +94,9 @@ class RealmExportKeycloakTest {
 
     @Inject
     MandantProvisionierung provisionierung;
+
+    @Inject
+    TokenWiderruf tokenWiderruf;
 
     @BeforeAll
     void vorbereiten() throws SQLException {
@@ -222,6 +228,17 @@ class RealmExportKeycloakTest {
 
     @Test
     @Order(2)
+    void pwaClientScopesSindFestgelegt() {
+        String client = clientId("archiv-pwa");
+        assertThat(adminGet(REALM + "/clients/{id}/default-client-scopes", client)
+                .jsonPath().<String>getList("name"))
+                .containsExactlyInAnyOrder("web-origins", "acr", "profile", "roles", "basic", "email");
+        assertThat(adminGet(REALM + "/clients/{id}/optional-client-scopes", client)
+                .jsonPath().<String>getList("name")).doesNotContain("offline_access");
+    }
+
+    @Test
+    @Order(2)
     void verknuepfungIstNichtTeilDerBenutzerrolleUndEreignisseSindAktiv() {
         List<Map<String, Object>> composites = adminGet(
                 REALM + "/clients/{id}/roles/manage-account/composites", clientId("account"))
@@ -235,6 +252,11 @@ class RealmExportKeycloakTest {
         assertThat(realm.get("eventsExpiration")).isEqualTo(34560000);
         assertThat(((Map<String, Object>) realm.get("attributes")).get("adminEventsExpiration")).isEqualTo("34560000");
         assertThat(realm.get("accessTokenLifespan")).isEqualTo(300);
+        assertThat(realm.get("revokeRefreshToken")).isEqualTo(true);
+        assertThat(realm.get("refreshTokenMaxReuse")).isEqualTo(0);
+        assertThat(realm.get("offlineSessionIdleTimeout")).isEqualTo(1800);
+        assertThat(realm.get("offlineSessionMaxLifespanEnabled")).isEqualTo(true);
+        assertThat(realm.get("offlineSessionMaxLifespan")).isEqualTo(2592000);
         assertThat(realm.get("actionTokenGeneratedByAdminLifespan")).isEqualTo(86400);
         assertThat(realm.get("passwordPolicy")).isEqualTo("length(12) and notUsername and notEmail");
         assertThat((List<String>) realm.get("enabledEventTypes"))
@@ -251,7 +273,7 @@ class RealmExportKeycloakTest {
         String realmManagement = clientId("realm-management");
         List<String> rollen = adminGet(REALM + "/users/{user}/role-mappings/clients/{client}", konto, realmManagement)
                 .jsonPath().getList("name");
-        assertThat(rollen).containsExactlyInAnyOrder("query-users", "view-users", "manage-users");
+        assertThat(rollen).containsExactlyInAnyOrder("query-users", "view-users", "manage-users", "manage-consent");
         assertThat(adminGet(REALM + "/users/{user}/role-mappings/realm", konto).jsonPath().<String>getList("name"))
                 .doesNotContain("realm-admin");
 
@@ -265,10 +287,13 @@ class RealmExportKeycloakTest {
         JsonNode claims = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
         assertThat(claims.path("scope").asText()).contains("kc-admin-api");
         assertThat(claims.path("resource_access").path("realm-management").path("roles").toString())
-                .contains("query-users", "view-users", "manage-users")
+                .contains("query-users", "view-users", "manage-users", "manage-consent")
                 .doesNotContain("realm-admin", "manage-realm", "manage-clients", "impersonation");
         given().auth().oauth2(token).get(ExportKeycloak.basisUrl + REALM + "/users?max=1").then().statusCode(200);
         given().auth().oauth2(token).get(ExportKeycloak.basisUrl + REALM + "/clients").then().statusCode(403);
+        String user = adminGet(REALM + "/users?exact=true&username=step-up").path("[0].id");
+        given().auth().oauth2(token).get(ExportKeycloak.basisUrl + REALM + "/users/{id}/consents", user)
+                .then().statusCode(200);
     }
 
     @Test
@@ -338,6 +363,18 @@ class RealmExportKeycloakTest {
     @Test
     @Order(5)
     void stepUpVerlangtFrischeAuthentifizierungUndPromptLoginErneuertAuthTime() throws Exception {
+        adminTokenErneuern();
+        int bisher = adminGet(REALM).path("accessTokenLifespan");
+        try {
+            adminPut("", Map.of("accessTokenLifespan", 1800));
+            prueftFrischeAuthentifizierung();
+        } finally {
+            adminTokenErneuern();
+            adminPut("", Map.of("accessTokenLifespan", bisher));
+        }
+    }
+
+    private void prueftFrischeAuthentifizierung() throws Exception {
         String client = clientId("archiv-pwa");
         String erlaubteUmleitung = adminGet(REALM + "/clients/{id}", client)
                 .jsonPath().<String>getList("redirectUris").getFirst();
@@ -429,14 +466,18 @@ class RealmExportKeycloakTest {
             this.rueckruf = rueckruf;
         }
 
-        private record Anmeldung(JsonNode claims, String accessToken) {
+        private record Anmeldung(JsonNode claims, String accessToken, String refreshToken, String idToken) {
         }
 
         private Anmeldung anmelden(boolean prompt, boolean interaktiv) throws Exception {
+            return anmelden(prompt, interaktiv, "openid");
+        }
+
+        private Anmeldung anmelden(boolean prompt, boolean interaktiv, String scope) throws Exception {
             String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
                     MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
             String url = realmUrl() + "/protocol/openid-connect/auth?client_id=archiv-pwa&response_type=code"
-                    + "&scope=openid&redirect_uri=" + enc(rueckruf)
+                    + "&scope=" + enc(scope) + "&redirect_uri=" + enc(rueckruf)
                     + "&code_challenge_method=S256&code_challenge=" + enc(challenge)
                     + "&state=" + enc(UUID.randomUUID().toString())
                     + (prompt ? "&prompt=login" : "");
@@ -464,18 +505,25 @@ class RealmExportKeycloakTest {
                 if (ziel.toString().startsWith(rueckruf + "?")) {
                     String code = java.util.Arrays.stream(ziel.getRawQuery().split("&"))
                             .filter(paar -> paar.startsWith("code=")).findFirst().orElseThrow().substring(5);
-                    String token = given().formParam("grant_type", "authorization_code")
+                    Response token = given().formParam("grant_type", "authorization_code")
                             .formParam("client_id", "archiv-pwa").formParam("redirect_uri", rueckruf)
                             .formParam("code_verifier", verifier)
                             .formParam("code", java.net.URLDecoder.decode(code, StandardCharsets.UTF_8))
                             .post(realmUrl() + "/protocol/openid-connect/token")
-                            .then().statusCode(200).extract().path("access_token");
-                    JsonNode claims = new ObjectMapper().readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-                    return new Anmeldung(claims, token);
+                            .then().statusCode(200).extract().response();
+                    String accessToken = token.path("access_token");
+                    JsonNode claims = jwtClaims(accessToken);
+                    return new Anmeldung(claims, accessToken, token.path("refresh_token"), token.path("id_token"));
                 }
                 antwort = senden(HttpRequest.newBuilder(ziel).GET());
             }
             throw new IllegalStateException("Zu viele Weiterleitungen bei der PWA-Anmeldung");
+        }
+
+        private HttpResponse<String> abmelden(String idToken) throws Exception {
+            String url = realmUrl() + "/protocol/openid-connect/logout?client_id=archiv-pwa&id_token_hint="
+                    + enc(idToken) + "&post_logout_redirect_uri=" + enc(rueckruf);
+            return senden(HttpRequest.newBuilder(URI.create(url)).GET());
         }
 
         /** Nur der erste Schritt im Browser-Flow: Benutzername und Passwort; liefert die Antwort danach. */
@@ -733,9 +781,85 @@ class RealmExportKeycloakTest {
         }
     }
 
+    @Test
+    @Order(6)
+    void pwaAbmeldungBeendetDieErneuerung() throws Exception {
+        aufNeuenTotpWarten();
+        PwaBrowser browser = new PwaBrowser(pwaRueckruf());
+        PwaBrowser.Anmeldung anmeldung = browser.anmelden(false, true);
+        assertThat(anmeldung.refreshToken()).isNotBlank();
+        Response erneuert = given().formParam("grant_type", "refresh_token").formParam("client_id", "archiv-pwa")
+                .formParam("refresh_token", anmeldung.refreshToken())
+                .post(realmUrl() + "/protocol/openid-connect/token");
+        assertThat(erneuert.statusCode()).isEqualTo(200);
+        String refreshToken = erneuert.path("refresh_token");
+        assertThat(refreshToken).isNotBlank().isNotEqualTo(anmeldung.refreshToken());
+
+        HttpResponse<String> abmeldung = browser.abmelden(anmeldung.idToken());
+        assertThat(abmeldung.statusCode()).isBetween(300, 399);
+        assertThat(given().formParam("grant_type", "refresh_token").formParam("client_id", "archiv-pwa")
+                .formParam("refresh_token", refreshToken)
+                .post(realmUrl() + "/protocol/openid-connect/token").statusCode()).isNotEqualTo(200);
+    }
+
+    @Test
+    @Order(7)
+    void widerrufenesTokenWirdAnDerApiAbgelehnt() throws Exception {
+        aufNeuenTotpWarten();
+        PwaBrowser browser = new PwaBrowser(pwaRueckruf());
+        String token = browser.anmelden(false, true).accessToken();
+        JsonNode claims = jwtClaims(token);
+        assertThat(given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).statusCode()).isEqualTo(200);
+
+        tokenWiderruf.setzen(claims.path("sub").asText(), Instant.ofEpochSecond(claims.path("iat").asLong() + 1));
+
+        given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).then().statusCode(401);
+    }
+
+    @Test
+    @Order(8)
+    void abgelaufenesTokenWirdAnDerApiAbgelehnt() throws Exception {
+        aufNeuenTotpWarten();
+        adminTokenErneuern();
+        int bisher = adminGet(REALM).path("accessTokenLifespan");
+        try {
+            adminPut("", Map.of("accessTokenLifespan", 5));
+            PwaBrowser browser = new PwaBrowser(pwaRueckruf());
+            String token = browser.anmelden(false, true).accessToken();
+            assertThat(given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).statusCode()).isEqualTo(200);
+            Thread.sleep(6000);
+            given().auth().oauth2(token).get(ZUGANG_PROBE_PFAD).then().statusCode(401);
+        } finally {
+            adminTokenErneuern();
+            adminPut("", Map.of("accessTokenLifespan", bisher));
+        }
+    }
+
+    private String pwaRueckruf() {
+        adminTokenErneuern();
+        String uri = adminGet(REALM + "/clients/{id}", clientId("archiv-pwa"))
+                .jsonPath().<String>getList("redirectUris").getFirst();
+        return uri.replace("*", "test-callback");
+    }
+
+    private static JsonNode jwtClaims(String token) throws Exception {
+        return new ObjectMapper().readTree(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
+    }
+
+    private static void aufNeuenTotpWarten() throws InterruptedException {
+        Thread.sleep((31 - (System.currentTimeMillis() / 1000) % 30) * 1000);
+    }
+
     private void adminPut(String pfad, Object inhalt) {
         given().auth().oauth2(admin).contentType(ContentType.JSON).body(inhalt)
                 .put(ExportKeycloak.basisUrl + REALM + pfad).then().statusCode(204);
+    }
+
+    private void adminTokenErneuern() {
+        admin = given().formParam("grant_type", "password").formParam("client_id", "admin-cli")
+                .formParam("username", ExportKeycloak.ADMIN).formParam("password", ExportKeycloak.ADMIN_PASSWORT)
+                .post(ExportKeycloak.basisUrl + "/realms/master/protocol/openid-connect/token")
+                .then().statusCode(200).extract().path("access_token");
     }
 
     private int clientTokenStatus(String client, String testwert) {

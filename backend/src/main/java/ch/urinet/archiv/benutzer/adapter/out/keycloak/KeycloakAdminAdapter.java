@@ -57,6 +57,7 @@ import java.util.stream.StreamSupport;
 public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentitaet {
     /** Credential-Typ der Passkeys (WebAuthn passwordless); nur dieser Typ wird je gelöscht. */
     static final String PASSKEY_TYP = "webauthn-passwordless";
+    private static final String PWA_CLIENT_ID = "archiv-pwa";
     static final int MAX_ANTWORT = 1024 * 1024;
     static final Duration WARTEZEIT_PARALLEL = Duration.ofMillis(200);
     static final Duration WIEDERHOLUNGSABSTAND = Duration.ofMillis(200);
@@ -396,6 +397,15 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     public void sitzungenBeenden(String mandant, String id) {
         benutzerAbrufen(mandant, id);
         nur204(request("POST", user(id) + "/logout", null, null, false, Set.of(204)));
+        JsonNode consents = json(request("GET", user(id) + "/consents", null, null, true, Set.of()));
+        if (!consents.isArray()) {
+            throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+        }
+        boolean pwaConsent = StreamSupport.stream(consents.spliterator(), false)
+                .anyMatch(consent -> PWA_CLIENT_ID.equals(consent.path("clientId").asText()));
+        if (pwaConsent) {
+            nur204(request("DELETE", user(id) + "/consents/" + PWA_CLIENT_ID, null, null, false, Set.of(204)));
+        }
     }
 
     @Override
@@ -948,6 +958,8 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                 || path.matches(rootMuster + "/roles/" + id + "/users") && method.equals("GET")
                 || path.matches(usersMuster + "/" + id + "/execute-actions-email") && method.equals("PUT")
                 || path.matches(usersMuster + "/" + id + "/logout") && method.equals("POST")
+                || path.matches(usersMuster + "/" + id + "/consents") && method.equals("GET")
+                || path.matches(usersMuster + "/" + id + "/consents/" + id) && method.equals("DELETE")
                 || path.matches(usersMuster + "/" + id + "/credentials") && method.equals("GET")
                 || path.matches(usersMuster + "/" + id + "/credentials/" + id)
                 && method.equals("DELETE")

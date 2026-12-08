@@ -6,6 +6,11 @@
   "registrationAllowed": false,
   "accessTokenLifespan": 300,
   "actionTokenGeneratedByAdminLifespan": 86400,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "offlineSessionIdleTimeout": 1800,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 2592000,
   "passwordPolicy": "length(12) and notUsername and notEmail",
   "eventsEnabled": true,
   "eventsExpiration": 34560000,
@@ -83,7 +88,6 @@
         "composite": true,
         "composites": {
           "realm": [
-            "offline_access",
             "uma_authorization"
           ],
           "client": {
@@ -670,6 +674,15 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [],
       "frontchannelLogout": true,
       "redirectUris": [
         "${ARCHIV_BASIS_URL}/*"
@@ -1078,7 +1091,8 @@
         "realm-management": [
           "query-users",
           "view-users",
-          "manage-users"
+          "manage-users",
+          "manage-consent"
         ]
       }
     }
