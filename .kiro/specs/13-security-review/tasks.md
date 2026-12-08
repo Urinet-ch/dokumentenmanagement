@@ -102,7 +102,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.5, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.6 B6 Eingangskanäle [Review]
+- [x] 43.6 B6 Eingangskanäle [Review]
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B6 im Bericht; Befunde SR-B6-01 bis SR-B6-07 (2 `hoch`, 2 `tief`,
+    3 `Hinweis`), Aufgaben 46.100 und 46.101.
   - _Anforderungen: 3.6, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -279,17 +281,28 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.4_
 
+- [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
+  - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.6_
+
+- [ ] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
+  - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.6_
+
 - [ ] 46.120 SR-B3-01 Spur der Seitenvorschau von Stapeln im Zugriffsprotokoll (`hoch`) [Backend]
   - Betroffen: Spec 01, Req 10.2, 10.8; Spec 09, Req 15.1. Prüfbereich B3, ASVS V16, V8.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
 
-- [ ] 46.121 SR-B3-02 Sichtprüfung der gespeicherten Quellen beim Download der Steuermappe (`mittel`) [Backend]
+- [ ] 46.121 SR-B3-02 Sichtregeln beim Download der Steuermappe (`mittel`) [Backend]
   - Betroffen: Spec 11, Req 6.5, 8.3; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.3_
 
-- [ ] 46.122 SR-B3-03 Gespeicherter Chat-Verlauf nach Sichtänderung oder Widerruf (`mittel`) [Backend]
+- [ ] 46.122 SR-B3-03 Chat-Verlauf und Sichtänderungen (`mittel`) [Backend]
   - Betroffen: Spec 02, Req 3, 5.2; Spec 01, Req 2.32. Prüfbereich B3, ASVS V8, V14.
   - Ändert voraussichtlich das Verhalten des Chat-Verlaufs nach Spec 02 → im PR unter «Offen für Fabian» (7.7);
     alternativ Annahme als Restrisiko durch Fabian (7.6).

@@ -15,6 +15,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -27,6 +28,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class SteuerNachlaufIsolationsSchritte {
 
@@ -129,21 +131,22 @@ public class SteuerNachlaufIsolationsSchritte {
     }
 
     @After("@steuer-nachlauf-isolation")
-    public void aufraeumen() throws Exception {
-        for (long auftrag : auftraege) {
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement loeschen = verbindung.prepareStatement(
-                         "delete from public.auftrag where id = ?")) {
-                loeschen.setLong(1, auftrag);
-                loeschen.executeUpdate();
-            }
-        }
-        if (urinet != null) {
-            Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinet));
-        }
-        if (vhf != null) {
-            Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhf));
-        }
+    public void aufraeumen() {
+        assertAll("Steuernachlauf zurücksetzen",
+                () -> assertAll("Aufträge entfernen", auftraege.stream().<Executable>map(auftrag -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from public.auftrag where id = ?")) {
+                        loeschen.setLong(1, auftrag);
+                        loeschen.executeUpdate();
+                    }
+                })),
+                () -> {
+                    if (urinet != null) Testdokumente.loeschen(datenbank.get(), "urinet", List.of(urinet));
+                },
+                () -> {
+                    if (vhf != null) Testdokumente.loeschen(datenbank.get(), "vhf-gsk", List.of(vhf));
+                });
         status.clear();
         nachlaufIds.clear();
         auftraege.clear();

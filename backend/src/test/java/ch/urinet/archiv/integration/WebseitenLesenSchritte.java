@@ -26,6 +26,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -72,6 +73,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu den lesenden Endpunkten der Webseiten-Schnittstelle (Spec 03, Aufgabe 11.2) gegen {@code /public/v1}.
@@ -129,47 +131,60 @@ public class WebseitenLesenSchritte {
     private int alteLinksExitCode;
 
     @After
-    public void aufraeumen() throws SQLException, InterruptedException, IOException {
-        if (alteLinksCsv != null) {
-            Files.deleteIfExists(alteLinksCsv);
-            alteLinksCsv = null;
-        }
-        offeneStreams.forEach(RohClient::close);
-        offeneStreams.clear();
-        // der nächste Lauf braucht freie Plätze: die API gibt sie nach dem Abbruch des Clients von selbst frei
-        long bis = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
-        while (plaetze.belegt() > 0 && System.nanoTime() < bis) {
-            Thread.sleep(50);
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(d -> jeMandant.computeIfAbsent(d.mandant(), m -> new ArrayList<>()).add(d.id()));
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-            for (UUID id : e.getValue()) {
-                TestAblage.loeschen(e.getKey(), "eingang/" + JAHR + "/" + id + "/", k -> true);
-            }
-        }
-        for (String mandant : mandantenMitReihen) {
-            ausfuehren("delete from " + new MandantCode(mandant).schema()
-                    + ".dokumentart where code like 'WEBTEST\\_%'");
-        }
-        for (String mandant : mandantenMitKlassifikationen) {
-            ausfuehren("delete from " + new MandantCode(mandant).schema()
-                    + ".klassifikation where code like 'webtest\\_%'");
-        }
-        if (embeddingGesetzt) {
-            embeddingGesetzt = false;
-            KiWireMock.zuruecksetzen();
-        }
-        dokumente.clear();
-        tokenIds.clear();
-        schluessel.clear();
-        cursor.clear();
-        mandantenMitReihen.clear();
-        mandantenMitKlassifikationen.clear();
+        assertAll("Webseiten-Lesezugang zurücksetzen",
+                () -> {
+                    if (alteLinksCsv != null) {
+                        Files.deleteIfExists(alteLinksCsv);
+                        alteLinksCsv = null;
+                    }
+                },
+                () -> assertAll("Streams schliessen", offeneStreams.stream()
+                        .<Executable>map(stream -> stream::close)),
+                offeneStreams::clear,
+                () -> {
+                    // Die API gibt die Plätze nach dem Abbruch des Clients von selbst frei.
+                    long bis = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+                    while (plaetze.belegt() > 0 && System.nanoTime() < bis) {
+                        try {
+                            Thread.sleep(50);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                            throw e;
+                        }
+                    }
+                },
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream()
+                        .<Executable>map(id -> () ->
+                                ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream()
+                        .<Executable>map(e -> () ->
+                                assertAll("Mandant zurücksetzen",
+                                        () -> Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()),
+                                        () -> assertAll("Dateien entfernen", e.getValue().stream()
+                                                .<Executable>map(id -> () ->
+                                                        TestAblage.loeschen(e.getKey(),
+                                                                "eingang/" + JAHR + "/" + id + "/", k -> true)))))),
+                () -> assertAll("Reihen entfernen", mandantenMitReihen.stream()
+                        .<Executable>map(mandant -> () ->
+                                ausfuehren("delete from " + new MandantCode(mandant).schema()
+                                        + ".dokumentart where code like 'WEBTEST\\_%'"))),
+                () -> assertAll("Klassifikationen entfernen", mandantenMitKlassifikationen.stream()
+                        .<Executable>map(mandant -> () ->
+                                ausfuehren("delete from " + new MandantCode(mandant).schema()
+                                        + ".klassifikation where code like 'webtest\\_%'"))),
+                () -> { if (embeddingGesetzt) KiWireMock.zuruecksetzen(); },
+                () -> {
+                    embeddingGesetzt = false;
+                    dokumente.clear();
+                    tokenIds.clear();
+                    schluessel.clear();
+                    cursor.clear();
+                    mandantenMitReihen.clear();
+                    mandantenMitKlassifikationen.clear();
+                });
     }
 
     @Angenommen("der Webseiten-Lesezugang «{word}» der Webseite «{word}» im Mandanten «{word}» hat die höchste Stufe «{word}»")

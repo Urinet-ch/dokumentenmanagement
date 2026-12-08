@@ -24,6 +24,7 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.restassured.http.ContentType;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -41,6 +42,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 7.7, 7.9 und 7.10 (Aufgabe 3.3), im Mandanten {@code urinet}: Beleg verarbeiten, über die REST-API
@@ -259,12 +261,12 @@ public class KiLernenSchritte {
     }
 
     @After
-    public void aufraeumen() throws Exception {
-        schalter.setzen(null);
-        Testdokumente.loeschen(datenbank.get(), MANDANT, belege.values());
-        for (UUID id : kontakte.values()) {
-            hilfe.kontaktLoeschen(MANDANT, id);
-        }
+    public void aufraeumen() {
+        assertAll("KI-Lernen zurücksetzen",
+                () -> schalter.setzen(null),
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT, belege.values()),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(id -> () ->
+                        hilfe.kontaktLoeschen(MANDANT, id))));
         kontakte.clear();
         belege.clear();
     }
