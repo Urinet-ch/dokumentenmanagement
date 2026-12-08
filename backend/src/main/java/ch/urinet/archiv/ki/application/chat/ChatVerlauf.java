@@ -1,15 +1,24 @@
 package ch.urinet.archiv.ki.application.chat;
 
+import ch.urinet.archiv.dokument.application.DokumentSichtbarkeit;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.ki.application.WissenschatZugang;
+import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
+import ch.urinet.archiv.ki.domain.chat.ChatRolle;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
+import ch.urinet.archiv.ki.domain.chat.Quelle;
+import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -23,13 +32,33 @@ import java.util.UUID;
 public class ChatVerlauf {
 
     public static final int LISTE = 20;
+    public static final String ANTWORT_AUSGEBLENDET =
+            "[Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.]";
 
     private final ChatSpeicher speicher;
     private final WissenschatZugang wissenschat;
+    private final DokumentSichtbarkeit dokumentSichtbarkeit;
 
-    public ChatVerlauf(ChatSpeicher speicher, WissenschatZugang wissenschat) {
+    public ChatVerlauf(ChatSpeicher speicher, WissenschatZugang wissenschat,
+                       DokumentSichtbarkeit dokumentSichtbarkeit) {
         this.speicher = speicher;
         this.wissenschat = wissenschat;
+        this.dokumentSichtbarkeit = dokumentSichtbarkeit;
+    }
+
+    public record SichtbarerVerlauf(Gespraech gespraech, Set<UUID> sichtbareDokumente) {
+        public SichtbarerVerlauf {
+            sichtbareDokumente = Set.copyOf(sichtbareDokumente);
+        }
+    }
+
+    public record ModellVerlauf(List<VerlaufEintrag> verlauf, List<UUID> geseheneDokumente,
+                               List<UUID> nummerierteTreffer) {
+        public ModellVerlauf {
+            verlauf = List.copyOf(verlauf);
+            geseheneDokumente = List.copyOf(geseheneDokumente);
+            nummerierteTreffer = List.copyOf(nummerierteTreffer);
+        }
     }
 
     public List<GespraechKopf> gespraeche(Benutzer benutzer) {
@@ -38,13 +67,64 @@ public class ChatVerlauf {
                 : liste.stream().filter(kopf -> kopf.modus() != Chatmodus.WISSEN).toList();
     }
 
-    public Gespraech gespraech(Benutzer benutzer, UUID id) {
+    public SichtbarerVerlauf gespraech(Benutzer benutzer, UUID id) {
         Gespraech gespraech = speicher.gespraech(id, benutzer.id())
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         if (gespraech.kopf().modus() == Chatmodus.WISSEN) {
             wissenschat.freischaltungPruefen();
         }
-        return gespraech;
+        Set<UUID> sichtbareDokumente = dokumentSichtbarkeit.sichtbareDokumentIds(
+                benutzer, dokumentIds(gespraech.nachrichten()));
+        List<ChatNachricht> nachrichten = gespraech.nachrichten().stream()
+                .map(n -> antwortAusblenden(n, sichtbareDokumente)).toList();
+        return new SichtbarerVerlauf(new Gespraech(gespraech.kopf(), nachrichten), sichtbareDokumente);
+    }
+
+    /** Verlauf für den nächsten Modellaufruf nach derselben aktuellen Dokumentensicht wie beim REST-Verlauf. */
+    public ModellVerlauf fuerModell(Benutzer benutzer, UUID gespraech, int anzahl, boolean wissen) {
+        List<ChatNachricht> nachrichten = speicher.verlaufNachrichten(gespraech, anzahl, wissen);
+        List<ChatWerkzeugDokument> werkzeugDokumente = speicher.werkzeugDokumente(gespraech).stream()
+                .filter(w -> wissen || !WerkzeugAuswahl.wissenswerkzeug(w.werkzeug())).toList();
+        List<UUID> alleIds = new ArrayList<>(dokumentIds(nachrichten));
+        werkzeugDokumente.stream().map(ChatWerkzeugDokument::dokumentId).forEach(alleIds::add);
+        Set<UUID> sichtbareDokumente = dokumentSichtbarkeit.sichtbareDokumentIds(benutzer, alleIds);
+
+        List<VerlaufEintrag> verlauf = VerlaufEintrag.normalisieren(nachrichten.stream()
+                .map(n -> new VerlaufEintrag(n.rolle(), antwortAusblenden(n, sichtbareDokumente).inhalt()))
+                .toList());
+        List<ChatWerkzeugDokument> sichtbareWerkzeugDokumente = werkzeugDokumente.stream()
+                .filter(w -> sichtbareDokumente.contains(w.dokumentId())).toList();
+        List<UUID> geseheneDokumente = sichtbareWerkzeugDokumente.stream()
+                .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
+        List<UUID> nummerierteTreffer = sichtbareWerkzeugDokumente.stream()
+                .filter(w -> WerkzeugAuswahl.DOKUMENTE_SUCHEN.equals(w.werkzeug()))
+                .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
+        return new ModellVerlauf(verlauf, geseheneDokumente, nummerierteTreffer);
+    }
+
+    private static ChatNachricht antwortAusblenden(ChatNachricht nachricht, Set<UUID> sichtbareDokumente) {
+        if (nachricht.rolle() != ChatRolle.ASSISTENT
+                || nachricht.quellen().stream().flatMap(q -> dokumentIds(q).stream())
+                .allMatch(sichtbareDokumente::contains)) {
+            return nachricht;
+        }
+        return new ChatNachricht(nachricht.id(), nachricht.rolle(), ANTWORT_AUSGEBLENDET, nachricht.quellen(),
+                nachricht.status(), nachricht.zeit(), false);
+    }
+
+    private static Set<UUID> dokumentIds(Collection<ChatNachricht> nachrichten) {
+        Set<UUID> ids = new LinkedHashSet<>();
+        nachrichten.stream().flatMap(n -> n.quellen().stream()).forEach(q -> ids.addAll(dokumentIds(q)));
+        return Set.copyOf(ids);
+    }
+
+    private static Set<UUID> dokumentIds(Quelle quelle) {
+        return switch (quelle) {
+            case Quelle.Dokument d -> Set.of(d.id());
+            case Quelle.Wissen w -> w.dokumente().stream().map(Quelle.Dokument::id)
+                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+            case Quelle.Stand ignored -> Set.of();
+        };
     }
 
     /**

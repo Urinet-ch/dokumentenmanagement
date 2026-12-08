@@ -174,6 +174,7 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
     Und ist das Gespräch «Frage in vhf-gsk» nur im Mandanten «vhf-gsk» gespeichert
 
   Szenario: Folgefragen erhalten den Verlauf, und der Verlauf zeigt Antworten mit Quellen
+    Angenommen im Mandanten «urinet» liegt das für «inhaber-urinet» sichtbare Chat-Dokument «D1»
     Angenommen der Testagent liefert diese Folge:
       | art      | name            | dokumente | belege | parameter | wert         |
       | werkzeug | dokument_zeigen |           |        |           |              |
@@ -193,6 +194,26 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
       | ASSISTENT | Antwort eins | OK     | D1      |
       | BENUTZER  | Frage zwei   |        |         |
       | ASSISTENT | Antwort eins | OK     | D1      |
+
+  @req-5.6
+  Szenario: Der gespeicherte Verlauf folgt der aktuellen Dokumentensicht
+    Angenommen im Mandanten «urinet» liegt das für «mitarbeiter-urinet» sichtbare Chat-Dokument «D1»
+    Und der Testagent liefert diese Folge:
+      | art      | name            | dokumente | belege | parameter | wert         |
+      | werkzeug | dokument_zeigen |           |        |           |              |
+      | ergebnis | dokument_zeigen | D1        |        | id=D1     |              |
+      | text     |                 |           |        |           | Antwort eins |
+      | ende     |                 |           |        |           | 10/2         |
+    Wenn «mitarbeiter-urinet» die Frage «Frage eins» stellt
+    Und das Chat-Dokument «D1» auf INTERN umgestuft wird
+    Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage zwei» stellt
+    Dann erhielt der Testagent zur letzten Frage diesen Verlauf:
+      | rolle     | inhalt                                                                    |
+      | BENUTZER  | Frage eins                                                                |
+      | ASSISTENT | [Antwort ausgeblendet: Eine Quelle ist nicht mehr sichtbar.]             |
+    Und hat der letzte Agentenlauf keine unsichtbaren Dokument-IDs zur Auswahl
+    Wenn «mitarbeiter-urinet» den Verlauf des Gesprächs von «mitarbeiter-urinet» abruft
+    Dann blendet der Verlauf Antworten und Quellen aus
 
   Szenario: Die Gesprächsliste zeigt höchstens 20 eigene Gespräche, neueste zuerst
     Angenommen im Mandanten «urinet» hat «inhaber-urinet» 21 Gespräche

@@ -328,10 +328,10 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
         frage(g, "Frage drei");
         antwort(URINET, g, "Antwort, die auf Wissen aufbaut");
 
-        assertThat(im(URINET, () -> speicher.verlaufOhneWissen(g, 20)))
-                .extracting(ch.urinet.archiv.ki.domain.chat.VerlaufEintrag::inhalt)
+        assertThat(im(URINET, () -> speicher.verlaufNachrichten(g, 20, false)))
+                .extracting(ch.urinet.archiv.ki.domain.chat.ChatNachricht::inhalt)
                 .containsExactly("Frage eins", "Antwort eins", "Frage zwei", "Frage drei");
-        assertThat(im(URINET, () -> speicher.verlauf(g, 20))).hasSize(6);
+        assertThat(im(URINET, () -> speicher.verlaufNachrichten(g, 20, true))).hasSize(6);
     }
 
     private void frage(UUID gespraech, String text) {
