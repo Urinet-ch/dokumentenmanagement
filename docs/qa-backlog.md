@@ -28,6 +28,13 @@ werden aufgeführt.
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-04 (`tief`, B4, ASVS V16): Nachvollziehbarkeit von Schlüsselereignissen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-05 (`Hinweis`, B4, ASVS V6): Absender-Einschränkung der Webseiten-Schlüssel. | Offen (Security Review 2026-12). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-06 (`Hinweis`, B4, ASVS V16): Spur der Prüfsummen-Abfrage des Import-Tokens. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-04 (`Hinweis`, B3, ASVS V8): Einheitliche Sicht des Treuhänders auf unbestätigte Dokumente; Entscheid Fabian zur Auslegung. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-05 (`tief`, B3, ASVS V8, V16): Rechteprüfung der Webseitenfreigabe einer Wissensseite. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-06 (`tief`, B3, ASVS V8): Antworten auf fremde und unbekannte IDs bei Steuermappe und Jahresexport. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-07 (`tief`, B3, ASVS V16): Betroffene IDs im Protokoll des Steuer-Tabellenexports. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-08 (`tief`, B3, ASVS V8): Zuordnung der Laufzeittests im Inventar der Endpunkte (mit 44.2). | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-10 (`Hinweis`, B3, ASVS V8): Eigene Prüfung der Aktion A36 (Steuerkategorien). | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-03 (`tief`, B6, ASVS V2): Message-ID als gemeinsamer Schlüssel der Mail-Kanäle. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`, B6, ASVS V2): Mengengrenzen und Vorrang im Mail- und Scan-Eingang. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Offen (Security Review 2026-12). |
