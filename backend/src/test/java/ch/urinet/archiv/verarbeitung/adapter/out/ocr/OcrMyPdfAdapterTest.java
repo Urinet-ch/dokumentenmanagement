@@ -145,7 +145,8 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(
                 OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(101, 100))), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
-                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("python3");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -170,7 +171,8 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(
                 OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
-                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("heif-info");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -278,7 +280,8 @@ class OcrMyPdfAdapterTest {
 
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
-                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
                 .hasMessageContaining("Seitengrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -317,7 +320,8 @@ class OcrMyPdfAdapterTest {
 
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class)
-                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE))
                 .hasMessageContaining("Pixelgrenze");
         assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
@@ -412,13 +416,17 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
-    void verschluesseltesPdfErgibtPdfaFehlt() throws Exception {
-        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, OcrTestdateien.verschluesseltesPdf())));
+    @DisplayName("SR-B5-02: Verarbeitungsprüfung")
+    void fehlendeSeitenpruefungStartetKeineWeiterenWerkzeuge() throws Exception {
+        OcrErgebnis ergebnis = verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.PDF, OcrTestdateien.verschluesseltesPdf()))).ergebnis;
 
-        assertThat(p.ergebnis.pdfa()).isEmpty();
-        assertThat(p.ergebnis.pdfaFehlt()).map(PdfaFehlt::grund).contains(PdfaFehlt.Grund.VERSCHLUESSELT);
-        assertThat(p.ergebnis.pdfaFehlt().orElseThrow().fehlertext()).contains("verschlüsselt");
-        assertThat(p.ergebnis.volltext()).isEmpty();
+        assertThat(ergebnis.pdfa()).isEmpty();
+        assertThat(ergebnis.pdfaFehlt()).contains(new PdfaFehlt(PdfaFehlt.Grund.PRUEFUNG));
+        assertThat(ergebnis.volltext()).isEmpty();
+        assertThat(ergebnis.vorschaubilder()).isEmpty();
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo");
+        assertThat(laufverzeichnisse()).isEmpty();
     }
 
     @Test
@@ -462,12 +470,51 @@ class OcrMyPdfAdapterTest {
 
     @Test
     void laufverzeichnisWirdAuchNachFehlerGeloescht() throws Exception {
-        byte[] kaputt = "kein PDF".getBytes();
+        OcrQuelle quelle = new OcrQuelle(Quelltyp.PDF, () -> {
+            throw new IOException("Synthetischer Lesefehler");
+        });
 
-        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, kaputt)), e -> e))
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle), e -> e))
                 .isInstanceOf(OcrFehlgeschlagen.class)
-                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
-                .hasMessageNotContaining("kein PDF");
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.EIN_AUSGABE));
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Verarbeitungsprüfung")
+    void verarbeitungspruefung() throws Exception {
+        Pruefung p = verarbeiten(OcrEingabe.von(
+                quelle(Quelltyp.PDF, OcrTestdateien.textPdf("Testseite", "synthetischer Text"))));
+        assertThat(p.pdfa).isTrue();
+        assertThat(befehle).extracting(Befehl::programm).contains("ocrmypdf");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Werkzeuggrenze")
+    void werkzeuggrenzeWirdErkannt() throws Exception {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, 512L * 1024 * 1024, 25_000_000, 500,
+                BASIS, Optional.of(image), "docker", "/usr/bin:/bin");
+        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
+                befehle.add(befehl);
+                if (befehl.programm().equals("ocrmypdf")) {
+                    return new Lauf(137, "");
+                }
+                return super.ausfuehren(befehl, laufverzeichnis, frist);
+            }
+        };
+        adapter = new OcrMyPdfAdapter(einstellungen, starter, Clock.systemUTC());
+        byte[] pdf = OcrTestdateien.textPdf("Testseite", "synthetischer Text");
+
+        assertThatThrownBy(() -> adapter.verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE));
+        assertThat(befehle).extracting(Befehl::programm)
+                .containsExactly("pdfinfo", "pdfinfo", "pdfimages", "pdftotext", "ocrmypdf");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 

@@ -19,6 +19,7 @@ import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -28,6 +29,7 @@ import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -106,6 +108,39 @@ class VerarbeitungResilienzTest {
         auftraege.aendern(auftrag, "nicht_vor = now()");
         starten(worker(ablage, ocr)).get(5, TimeUnit.MINUTES);
         assertFertig(id, auftrag, original);
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Wiederholungsverhalten")
+    void ressourcengrenzeBeendetVerarbeitungOhneAutomatischeWiederholung() throws Exception {
+        UUID id = dokument();
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        OcrPort begrenzt = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) {
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
+                        "Synthetische Verarbeitungsgrenze");
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+        };
+
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
+        assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
+                .contains("Zeit- oder Ressourcengrenze")
+                .doesNotContain("nach 3 Versuchen");
     }
 
     @Test
