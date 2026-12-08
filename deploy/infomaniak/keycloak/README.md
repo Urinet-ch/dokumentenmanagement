@@ -327,6 +327,14 @@ Danach die wirksamen Realm-Einstellungen, Scope-Zuordnungen und den Widerruf ein
 Keine anderen Clients oder Benutzersitzungen ändern. Der Nachweis `RealmExportKeycloakTest` prüft den Export gegen einen
 frisch importierten Keycloak; er ersetzt die Prüfung der bestehenden Stufe A nicht.
 
+Die Vorlage [`sr-b2-01-nachruesten-vorlage.sh`](./sr-b2-01-nachruesten-vorlage.sh) wird wie die anderen Vorlagen im
+Wegwerf-Container zuerst mit `bash <vorlagenpfad>/vorlage-ausfuehren.sh <vorlagenpfad>/sr-b2-01-nachruesten-vorlage.sh --pruefen` aufgerufen
+(Exit 0: nichts zu tun; Exit 10: Änderungen nötig), dann mit
+`bash <vorlagenpfad>/vorlage-ausfuehren.sh <vorlagenpfad>/sr-b2-01-nachruesten-vorlage.sh` zum Angleichen und
+Nachprüfen. Ein weiterer Prüflauf muss Exit 0 ergeben; `<vorlagenpfad>` bezeichnet das im Container eingehängte Verzeichnis.
+Stufe A wurde am 08.12.2026 nachgerüstet. Der lokale Nachweis:
+`bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-keycloak-test.sh` (Wegwerf-Keycloak, nicht in der CI).
+
 ## Kontoverwaltung einschränken (Aufgabe 26.2)
 Spec 06, Req 11.5: In der Kontoverwaltung ändert ein Benutzer weder Benutzername, Name, E-Mail noch Mandant und verknüpft kein
 Google-Konto (eine bestehende Verknüpfung darf er lösen, entschieden von Fabian am 28.11.2026). Der Realm-Export regelt das seit 26.2 selbst (Vor- und Nachname nur für `admin` änderbar; die Pflichtaktion

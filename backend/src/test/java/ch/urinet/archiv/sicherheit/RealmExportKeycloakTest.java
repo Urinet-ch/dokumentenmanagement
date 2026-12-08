@@ -129,6 +129,13 @@ class RealmExportKeycloakTest {
                 "users", List.of(benutzer("ohne-totp", false), benutzer("mit-totp-1", true),
                         benutzer("mit-totp-2", true), benutzer("step-up", true)),
                 "clients", List.of(probeClient("probe-fremd", false), probeClient("probe-mit-audience", true))));
+        Map<String, Object> standardRolle = adminGet(REALM + "/roles/default-roles-urinet-archiv").as(Map.class);
+        for (String name : List.of("step-up", "mit-totp-1")) {
+            String benutzer = adminGet(REALM + "/users?exact=true&username=" + name).path("[0].id");
+            given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(standardRolle))
+                    .post(ExportKeycloak.basisUrl + REALM + "/users/{id}/role-mappings/realm", benutzer)
+                    .then().statusCode(204);
+        }
         String stepUpBenutzer = adminGet(REALM + "/users?exact=true&username=step-up").path("[0].id");
         Map<String, Object> inhaberRolle = adminGet(REALM + "/roles/inhaber").as(Map.class);
         given().auth().oauth2(admin).contentType(ContentType.JSON).body(List.of(inhaberRolle))
@@ -875,6 +882,7 @@ class RealmExportKeycloakTest {
                 if (token.statusCode() == 200) {
                     JsonNode claims = jwtClaims(token.path("access_token"));
                     assertThat(claims.path("scope").asText()).doesNotContain("offline_access");
+                    assertThat(jwtClaims(token.path("refresh_token")).path("typ").asText()).isNotEqualTo("Offline");
                 }
             } else {
                 assertThat(query).contains("error=");
