@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit;
 
 import ch.urinet.archiv.ArchivMain;
+import ch.urinet.archiv.mandant.MandantBucketAttrappe;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -36,7 +38,16 @@ class TokenKommandoStartTest {
         public Map<String, String> getConfigOverrides() {
             return Map.of("quarkus.log.console.enable", "false",
                     "quarkus.log.file.enable", "true",
-                    "quarkus.log.file.path", LOG.toString());
+                    "quarkus.log.file.path", LOG.toString(),
+                    "quarkus.compose.devservices.enabled", "false",
+                    "archiv.ablage.stub", "true",
+                    "quarkus.s3.aws.credentials.type", "anonymous",
+                    "quarkus.s3.endpoint-override", "http://127.0.0.1:1");
+        }
+
+        @Override
+        public Set<Class<?>> getEnabledAlternatives() {
+            return Set.of(MandantBucketAttrappe.class);
         }
     }
 

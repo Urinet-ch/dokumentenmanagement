@@ -1,7 +1,7 @@
 # QA-Backlog
 
-Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026, abgeglichen mit
-`origin/main`. Stand: 07.12.2026. Nur Punkte, die auf dem aktuellen Stand noch offen sind,
+Offene Soll- und Kann-Punkte aus den Reviews vom 26. und 27.11.2026 sowie bestätigte CI-Flakes,
+abgeglichen mit `origin/main`. Stand: 08.12.2026. Nur Punkte, die auf dem aktuellen Stand noch offen sind,
 werden aufgeführt.
 
 | PR | Datei | Vorschlag | Status |
@@ -14,3 +14,4 @@ werden aufgeführt.
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-05 (`tief`, B8, ASVS V11): Schlüsselwechsel des Datenschlüssels. | Offen (Security Review 2026-12). |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-06 (`Hinweis`, B8, ASVS V16): Zuordnung spät festgeschriebener Zeilen zum Manifest-Fenster. | Offen (Security Review 2026-12). |
 | Spec 13, 43.8 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-07 (`Hinweis`, B8, ASVS V13): Laufende Prüfung der Bucket-Konfiguration. | Offen (Security Review 2026-12). |
+| CI-Lauf 47779298586 | `backend/src/test/java/ch/urinet/archiv/suche/SucheLeistungTest.java` | Drei p95-Messungen lagen im ersten Versuch knapp über 1'000 ms (1'045–1'074 ms); der zweite Versuch desselben Heads war grün. | Offen: Ursache der schwankenden CI-Messung untersuchen; Grenzwert und Testumfang bleiben unverändert. |
