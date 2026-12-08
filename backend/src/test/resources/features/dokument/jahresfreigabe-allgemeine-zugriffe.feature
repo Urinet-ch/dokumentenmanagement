@@ -46,6 +46,7 @@ Funktionalität: Jahresfreigabe begrenzt allgemeine Dokumentzugriffe im Privatma
       | quelllaeufe    | 2025 | synthetischer-treuhaender   | nein     |
     Dann die A25-Stapelliste und das Protokoll bleiben verborgen, solange nicht alle Dokumente sichtbar sind
 
+  # Regression Testdaten-Leck. Der Tag bleibt: an @req-2.32 hängt das Aufräumen (@After) der Schrittklasse.
   @req-2.32
   Szenario: Vorhandene Testfreigaben werden vor der Prüfung widerrufen
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
