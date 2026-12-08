@@ -134,6 +134,8 @@ public class ImapPostfach implements PostfachPort {
                 || htmlZeitgrenze.isZero() || htmlZeitgrenze.isNegative()) {
             throw new IllegalArgumentException("Ungültige Grenzen für die Mail-Zerlegung");
         }
+        zerlegungZeitgrenze.toNanos();
+        htmlZeitgrenze.toNanos();
         this.zeitgrenze = zeitgrenze;
         this.archiviert = archiviert;
         this.quarantaene = quarantaene;
