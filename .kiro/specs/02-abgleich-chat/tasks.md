@@ -53,7 +53,7 @@ und erfüllt die Definition of Done aus `tech.md`.
 ## Welle 7 — Chat-Agent
 
 - [x] 7.1 Werkzeuge [Backend]
-  - Erledigt 15.11.2026 (PR #145, #152, #161, #177): `dokumente_suchen`, `dokument_zeigen`, `fristen`, `kennzahl`, `offene_posten` und `vollstaendigkeit`; Hybridsuche mit Volltext-Rückfall und Fundstellen; Mandanten- und Sichtfilter auch in Summen, Anzahlen und Lücken. `ReqAbdeckungTest` grün; Umsetzungsvermerke in design.md «Umsetzung 7.1a» und «Umsetzung (Aufgabe 7.1c, 14.11.2026)».
+  - Erledigt 15.11.2026 (PR #145, #152, #161, #177): `dokumente_suchen`, `dokument_zeigen`, `fristen`, `kennzahl`, `offene_posten` und `vollstaendigkeit`; Hybridsuche mit Volltext-Rückfall und Fundstellen; Mandanten- und Sichtfilter auch in Summen, Anzahlen und Lücken. `ReqAbdeckungTest` grün; Umsetzungsvermerke in design.md «Umsetzung (Aufgabe 7.1, Teil a)» und «Umsetzung (Aufgabe 7.1, Teil c, 14.11.2026)».
   - Nachweis der Unterpunkte (15.11.2026): Werkzeuge je Datei `backend/src/test/resources/features/chat/*.feature` (u. a. `vollstaendigkeit.feature` mit zwei Mandanten und den Rollen `inhaber`, `treuhaender`, `geschaeftsstelle`, `mitarbeiter`); Sichtfilter in Summen, Anzahlen und Lücken in `vollstaendigkeit.feature` und `agent.feature`; die Spec-01-Ergänzung (Suche ohne Dateinamen) in design.md «Umsetzung 4.10».
   - `ArchivWerkzeuge` mit `dokumente_suchen`, `dokument_zeigen`, `kennzahl`, `offene_posten`, `fristen`, `vollstaendigkeit`; Mandant/Benutzer aus Kontext; Sichtbarkeitsfilter nach Rechtematrix (Spec 01, 2.6) auch in Summen, Anzahlen und Lücken
   - je Werkzeug Szenarien mit zwei Mandanten und den Rollen `inhaber`, `mitarbeiter`, `treuhaender`
@@ -74,7 +74,7 @@ und erfüllt die Definition of Done aus `tech.md`.
 
 - [x] 7.4 Chat-Oberfläche [Frontend]
   - Chat-Seite mit Streaming, Werkzeug-Hinweis, Quellen-Chips (öffnen Dokument), letzte 20 Gespräche; 375 px
-  - Erledigt 14./15.11.2026 (PR #147 Seite gegen Attrappe, PR #172 Menüpunkt «Chat» und Durchstich gegen das echte Archiv mit WireMock als Sprachmodell; design.md «Umsetzung (Aufgabe 7.4b, 15.11.2026)»). Offen bleibt der Nachweis mit dem echten Modell in 9.1 (Gate Phase 1)
+  - Erledigt 14./15.11.2026 (PR #147 Seite gegen Attrappe, PR #172 Menüpunkt «Chat» und Durchstich gegen das echte Archiv mit WireMock als Sprachmodell; design.md «Umsetzung (Aufgabe 7.4, Teil b, 15.11.2026)»). Offen bleibt der Nachweis mit dem echten Modell in 9.1 (Gate Phase 1)
   - _Anforderungen: 4.3, 6.1–6.3_
 
 ## Welle 8 — AbaNinja (entfällt, Entscheid 15.11.2026: kein Abo, E1 = nein)
