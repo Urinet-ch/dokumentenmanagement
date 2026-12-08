@@ -11,6 +11,7 @@ import io.quarkus.test.junit.TestProfile;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -35,8 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Zeitüberschreitung mitten in OCRmyPDF (Aufgabe 2.6, Teil b): Der Adapter beendet den Container nach
- * {@code archiv.ocr.zeitgrenze}, der Versuch zählt als Fehlversuch, nichts wird abgelegt oder gespeichert, und der
- * nächste Versuch verarbeitet das Dokument genau einmal. Die Zeitgrenze ist kurz, das erste Dokument lang genug, dass
+ * {@code archiv.ocr.zeitgrenze}, der Auftrag wird als fehlgeschlagen markiert und nichts wird abgelegt. Die Zeitgrenze
+ * ist kurz, das erste Dokument lang genug, dass
  * OCRmyPDF sie sicher überschreitet; ein Beobachter hält fest, dass dabei ein Container mit {@code ocrmypdf} lief.
  */
 @Tag("start-4")
@@ -101,7 +102,8 @@ class VerarbeitenZeitgrenzeTest {
     }
 
     @Test
-    void zeitueberschreitungInOcrMyPdfSchreibtNichtsUndDerNaechsteVersuchVerarbeitetEinmal() throws Exception {
+    @DisplayName("SR-B5-02: Wiederholungsverhalten")
+    void zeitueberschreitungInOcrMyPdfBeendetAutomatischeWiederholung() throws Exception {
         hilfe.vorbereiten();
         List<Quelle> dateien = new ArrayList<>();
         for (int nr = 1; nr <= SEITEN; nr++) {
@@ -134,28 +136,18 @@ class VerarbeitenZeitgrenzeTest {
         assertThat(container()).as("kein Werkzeug-Container bleibt zurück").isEmpty();
         assertThat(verzeichnisse()).as("Arbeitsverzeichnisse gelöscht").isEqualTo(verzeichnisseVorher);
         AuftragTestHilfe.Zeile zeile = auftraege.zeile(auftrag);
-        assertThat(zeile.status()).isEqualTo("OFFEN");
+        assertThat(zeile.status()).isEqualTo("FEHLER");
         assertThat(zeile.versuche()).isEqualTo(1);
-        assertThat(zeile.fehler()).startsWith("fehlgeschlagen fehler-id=");
+        assertThat(zeile.fehler()).startsWith("ocr_zeitgrenze fehler-id=");
         Map<String, Object> dokument = hilfe.dokument("urinet", id);
-        assertThat(dokument).containsEntry("status", "VERARBEITUNG").containsEntry("s3_pdfa", null)
+        assertThat(dokument).containsEntry("status", "FEHLER").containsEntry("s3_pdfa", null)
                 .containsEntry("seiten", null).containsEntry("volltext", null);
+        assertThat((String) dokument.get("fehler"))
+                .contains("Zeit- oder Ressourcengrenze")
+                .doesNotContain("nach 3 Versuchen");
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.pdfaSchluessel(id))).isEmpty();
         assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.vorschauOrdner(id))).isEmpty();
         assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
-
-        // nächster Versuch mit einer Seite: schafft die Zeitgrenze
-        auftraege.ausfuehren("delete from m_urinet.dokument_datei where dokument_id = '" + id + "' and nr > 1");
-        auftraege.aendern(auftrag, "nicht_vor = now()");
-        hilfe.abarbeiten();
-
-        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
-        dokument = hilfe.dokument("urinet", id);
-        String pdfa = VerarbeitungTestHilfe.pdfaSchluessel(id);
-        assertThat(dokument).containsEntry("status", "EINGANGSKORB").containsEntry("seiten", 1);
-        assertThat(hilfe.versionen("urinet", pdfa)).containsExactly(pdfa + "@" + dokument.get("s3_version_pdfa"));
-        assertThat(hilfe.versionen("urinet", VerarbeitungTestHilfe.vorschauOrdner(id))).hasSize(1);
-        assertThat(hilfe.auftragStatus("KI_VORSCHLAG", id)).containsExactly("FERTIG");
     }
 
     private List<String> container() {
