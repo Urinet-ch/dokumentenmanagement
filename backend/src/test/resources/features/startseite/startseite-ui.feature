@@ -1,5 +1,5 @@
 # language: de
-@spec-12 @browser @attrappe
+@spec-12 @browser @attrappe @infra-startseite-testaufraeumen
 Funktionalität: Persönliche Startseite im Browser
   Die Startseite kann individuell angepasst werden, ohne die Navigation oder Berechtigungen zu verändern.
 

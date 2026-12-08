@@ -1,5 +1,5 @@
 # language: de
-@spec-11 @jahresfreigabe-testidentitaeten
+@spec-11 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten @infra-steuermappe-testsetup
 Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
 
   Hintergrund:
@@ -21,7 +21,7 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
     Dann liegt diese Jahresfreigabe ausschliesslich im eigenen Mandantenschema
 
-  @req-8.3 @jahresfreigabe-zielpruefung
+  @req-8.3 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
   Szenario: Nur ein bestehender aktiver Treuhänder des eigenen Mandanten kann freigegeben werden
     Angenommen eine unbekannte Treuhänder-Kennung
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
@@ -33,7 +33,7 @@ Funktionalität: Jahresfreigaben im eigenen Mandantenschema verwalten
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt
     Dann antwortet die Jahresfreigabe mit HTTP 400
 
-  @req-8.3 @jahresfreigabe-widerruf-export
+  @req-8.3 @jahresfreigabe-widerruf-export @infra-jahresfreigabe-widerruf-export-testaufraeumen
   Szenario: Eine Freigabe bleibt nach Sperrung und Widerruf auch nach Reaktivierung entzogen
     Angenommen der Mandant «urinet» ist privat konfiguriert
     Wenn «inhaber-urinet» das Jahr 2025 für den synthetischen Treuhänder freigibt

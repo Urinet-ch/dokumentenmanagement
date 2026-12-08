@@ -235,7 +235,7 @@ public class WissenQuelldokumentSchritte {
         }
     }
 
-    @After("@quellen-aenderung")
+    @After("@infra-wissen-quellen-aenderung-testaufraeumen")
     public void aufraeumen() {
         assertAll("Wissensquelle zurücksetzen",
                 this::seiteAufraeumen,

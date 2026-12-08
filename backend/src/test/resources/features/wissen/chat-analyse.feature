@@ -1,5 +1,5 @@
 # language: de
-@spec-04 @wissen-analyse
+@spec-04 @wissen-analyse @infra-wissen-analyse-testsetup @infra-wissen-analyse-testaufraeumen
 Funktionalität: Analysevorschläge aus dem Chat
 
   @req-12.4 @req-11.7

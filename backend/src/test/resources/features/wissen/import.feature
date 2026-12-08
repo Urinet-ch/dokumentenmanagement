@@ -1,5 +1,5 @@
 # language: de
-@spec-04 @wissen-import
+@spec-04 @wissen-import @infra-wissen-import-testaufraeumen
 Funktionalität: Wissenspakete synchron und ohne KI als Entwurf importieren
 
   Grundlage:

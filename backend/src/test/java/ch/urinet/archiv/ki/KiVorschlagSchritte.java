@@ -468,7 +468,7 @@ public class KiVorschlagSchritte {
         }
     }
 
-    @After("@steuer-nachlauf-durchlauf")
+    @After("@infra-steuer-nachlauf-durchlauf-testaufraeumen")
     public void nachlaufAufraeumen() {
         List<UUID> ids = new ArrayList<>();
         if (nachlaufAuswahl != null) ids.add(nachlaufAuswahl);

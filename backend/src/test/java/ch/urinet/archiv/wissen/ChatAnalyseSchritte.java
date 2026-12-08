@@ -57,7 +57,7 @@ public class ChatAnalyseSchritte {
         }
     }
 
-    @After("@wissen-analyse")
+    @After("@infra-wissen-analyse-testaufraeumen")
     public void aufraeumen() {
         assertAll("Wissensanalyse zurücksetzen",
                 () -> {

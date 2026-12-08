@@ -717,7 +717,7 @@ public class WissenImportSchritte {
         }
     }
 
-    @After("@wissen-import")
+    @After("@infra-wissen-import-testaufraeumen")
     public void aufraeumen() {
         assertAll("Wissensimport zurücksetzen",
                 this::entwuerfeAufraeumen,

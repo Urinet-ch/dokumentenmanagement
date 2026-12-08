@@ -107,7 +107,7 @@ public class MailSchritte {
     private MimeMessage letzteNachricht;
     private LogMitschnitt log;
 
-    @After("@spec-02")
+    @After("@infra-export-mail-testaufraeumen")
     public void aufraeumen() {
         assertAll("Mail-Eingang zurücksetzen",
                 S3Stoerung::aus,

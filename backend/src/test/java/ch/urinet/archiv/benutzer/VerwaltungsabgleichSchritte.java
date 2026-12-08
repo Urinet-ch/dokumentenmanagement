@@ -60,7 +60,7 @@ public class VerwaltungsabgleichSchritte {
     private UUID mehrereRollen;
     private UUID fremdeRolle;
 
-    @Before("@verwaltung-abgleich")
+    @Before("@infra-verwaltung-abgleich-testdaten")
     public void vorbereiten() throws Exception {
         for (MandantCode code : List.of(URINET, VHF)) {
             try (Connection verbindung = datenquelle.get().getConnection();
@@ -77,7 +77,7 @@ public class VerwaltungsabgleichSchritte {
         original = ClientProxy.unwrap(identitaet);
     }
 
-    @After("@verwaltung-abgleich")
+    @After("@infra-verwaltung-abgleich-testdaten")
     public void identitaetWiederherstellen() {
         if (original != null) {
             QuarkusMock.installMockForType(original, AbgleichIdentitaet.class);

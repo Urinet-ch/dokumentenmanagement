@@ -2,7 +2,7 @@
 @spec-06 @browser
 Funktionalität: Nicht gefundene Verwaltungsseite
 
-  @req-8.1 @req-8.2 @qa-fehlerseiten
+  @req-8.1 @req-8.2 @qa-fehlerseiten @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Die Nicht-gefunden-Seite ist barrierefrei
     Angenommen ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet
     Wenn ich die geschützte Verwaltungsseite ohne Neuladen aufrufe

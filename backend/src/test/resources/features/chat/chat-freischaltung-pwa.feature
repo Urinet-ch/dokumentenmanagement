@@ -4,7 +4,7 @@
 # BrowserBackendTest schaltet den Chat dort auf den echten Agenten; das Sprachmodell ist der WireMock von KiWireMock
 # (gestreamter Tool-Call «dokument_zeigen», danach gestreamter Text). Kein Request an Infomaniak. Das Dokument ist
 # synthetisch (ein Text-PDF ohne Inhalt, Titel gesetzt über die Testhilfe für den Status).
-@spec-02 @browser
+@spec-02 @browser @infra-export-mail-testaufraeumen
 Funktionalität: Chat im Menü, Frage, Quelle und Protokoll gegen das echte Archiv
 
   @req-4.3

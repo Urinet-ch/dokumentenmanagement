@@ -2,7 +2,7 @@
 @spec-06 @browser @attrappe @20-5-einstellungen
 Funktionalität: Einstellungen in der PWA verwalten
 
-  @req-8.1 @req-8.2 @req-8.3 @req-8.4 @req-8.5 @req-8.7
+  @req-8.1 @req-8.2 @req-8.3 @req-8.4 @req-8.5 @req-8.7 @infra-mandant-bericht-planung-testaufraeumen
   Szenariogrundriss: Einstellungen prüfen, bestätigen und nach Step-up einmal speichern
     Angenommen die Einstellungen liefern synthetische Daten
     Und das Browserfenster ist <breite> Pixel breit

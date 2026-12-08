@@ -1,5 +1,5 @@
 # language: de
-@spec-11 @browser @attrappe
+@spec-11 @browser @attrappe @infra-steuermappe-testsetup
 Funktionalität: Steuer-Vorschläge im Eingangskorb
   Die Browser-Attrappe belegt die Darstellung; Validierung und Speicherung prüfen die Backendtests.
 

@@ -9,7 +9,7 @@ Funktionalität: Überwachung, Alarm an den Inhaber und Kennzahlen
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
-  @req-16.5 @req-16.7
+  @req-16.5 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Ein zu lange hängendes Dokument meldet die Überwachung genau einmal und nur mit IDs
     Angenommen im Mandanten «urinet» steht das Dokument «A» seit 120 Minuten im Status «FEHLER»
     Und im Mandanten «urinet» steht das Dokument «B» seit 10 Minuten im Status «VERARBEITUNG»
@@ -38,7 +38,7 @@ Funktionalität: Überwachung, Alarm an den Inhaber und Kennzahlen
     Wenn die Überwachung läuft
     Dann hat der Inhaber zu «A» Alarm-Mails zu den Status «VERARBEITUNG,FEHLER,VERARBEITUNG» erhalten, die nur ID und Status nennen
 
-  @req-16.5 @req-16.7 @req-15.8
+  @req-16.5 @req-16.7 @req-15.8 @infra-manifest-testaufraeumen
   Szenario: Ein Manifest-Auftrag in FEHLER meldet die Überwachung genau einmal, das Nachholen erledigt den Alarm
     Angenommen der Mandant «mu-fehler» ist am «10.01.2026» angelegt
     Und der Zeitstempeldienst «haupt» antwortet mit HTTP 503
@@ -54,7 +54,7 @@ Funktionalität: Überwachung, Alarm an den Inhaber und Kennzahlen
     Dann ist der Alarm zum Manifest «10.01.2026» von «mu-fehler» erledigt
     Und hat der Inhaber genau eine Mail zum fehlenden Manifest «10.01.2026» von «mu-fehler» erhalten, die nur Mandant, Datum und Status nennt
 
-  @req-16.5 @req-16.7 @req-15.8
+  @req-16.5 @req-16.7 @req-15.8 @infra-manifest-testaufraeumen
   Szenario: Ein neuer Manifest-Auftrag nach einem Fehlschlag hebt den Alarm nicht auf, der nächste Fehlschlag meldet nicht nochmals
     Angenommen der Mandant «mu-neustart» ist am «10.01.2026» angelegt
     Wenn der Manifest-Lauf für «mu-neustart» bis «10.01.2026» läuft
@@ -72,7 +72,7 @@ Funktionalität: Überwachung, Alarm an den Inhaber und Kennzahlen
     Dann hat der Inhaber genau eine Mail zum fehlenden Manifest «11.01.2026» von «mu-neustart» erhalten, die nur Mandant, Datum und Status nennt
     Und ist der Alarm zum Manifest «11.01.2026» von «mu-neustart» offen
 
-  @req-16.5 @req-15.8
+  @req-16.5 @req-15.8 @infra-manifest-testaufraeumen
   Szenario: Ohne Fortschritt innerhalb der Frist meldet die Überwachung den ersten fälligen Tag ohne Manifest
     Angenommen der Mandant «mu-frist-innen» ist am «10.01.2026» angelegt
     Und für «mu-frist-innen» wurde das Manifest «10.01.2026» vor 5 Stunden festgehalten
@@ -87,7 +87,7 @@ Funktionalität: Überwachung, Alarm an den Inhaber und Kennzahlen
     Und hat der Inhaber keine Mail zu einem fehlenden Manifest von «mu-frist-innen» erhalten
     Und hat der Inhaber keine Mail zu einem fehlenden Manifest von «mu-frisch» erhalten
 
-  @req-16.5 @req-15.8
+  @req-16.5 @req-15.8 @infra-manifest-testaufraeumen
   Szenario: Ein Nachholen über mehr als 7 Tage mit Folgeauftrag meldet die Überwachung nicht
     Angenommen der Mandant «mu-nachholen» ist am «10.01.2026» angelegt
     Wenn der erste Manifest-Lauf für «mu-nachholen» bis «20.01.2026» läuft
@@ -99,7 +99,7 @@ Funktionalität: Überwachung, Alarm an den Inhaber und Kennzahlen
     Dann hat «mu-nachholen» genau je ein Manifest für die Tage vom «10.01.2026» bis «20.01.2026»
     Und hat der Inhaber keine Mail zu einem fehlenden Manifest von «mu-nachholen» erhalten
 
-  @sicherung @req-16.5 @req-16.7
+  @sicherung @req-16.5 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Fehlende Sicherungen melden einmalig und ein neuer Export erledigt den Alarm
     Angenommen die Sicherungsüberwachung ist aktiviert und es gibt keine Exporte für den Betriebsmandanten
     Wenn die Überwachung läuft

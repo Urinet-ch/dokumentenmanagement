@@ -1,5 +1,5 @@
 # language: de
-@spec-11 @browser @attrappe @steuer-pwa
+@spec-11 @browser @attrappe @steuer-pwa @infra-steuermappe-testsetup
 Funktionalität: Steuerübersicht in der PWA
   Die Browserprobe verwendet synthetische Antworten; Rechte, Summen und Historie prüft das Backend.
 

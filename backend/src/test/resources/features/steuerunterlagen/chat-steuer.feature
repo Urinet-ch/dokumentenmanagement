@@ -1,5 +1,5 @@
 # language: de
-@spec-11
+@spec-11 @infra-steuermappe-testsetup
 @steuer-chat
 Funktionalität: Steuerwerkzeug im Chat
   Alle Angaben sind synthetisch; der Testagent simuliert den Werkzeugdurchgang.
@@ -7,7 +7,7 @@ Funktionalität: Steuerwerkzeug im Chat
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
 
-  @steuer-chat-fixture @req-2.4 @req-7.1 @req-7.2 @req-7.3 @req-7.4
+  @steuer-chat-fixture @req-2.4 @req-7.1 @req-7.2 @req-7.3 @req-7.4 @infra-steuer-chat-fixture
   Szenario: Sichtfilter, gebundene Parameter und Summen trennen die Mandanten
     Angenommen zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie
     Wenn die Inhaber das Steuerwerkzeug für ihre Kategorie aufrufen
@@ -15,7 +15,7 @@ Funktionalität: Steuerwerkzeug im Chat
     Und verweigert das Steuerwerkzeug Rollen ohne Steuerrecht und ohne Jahresfreigabe
     Und liefert eine injizierte Kategorie ein ausdrückliches Leer-Ergebnis
 
-  @steuer-chat-fixture @req-7.4
+  @steuer-chat-fixture @req-7.4 @infra-steuer-chat-fixture
   Szenario: Prompt-Injection in Werkzeugparametern ändert weder SQL noch den verifizierten Kontext
     Angenommen zwei Mandanten haben synthetische Steuerbelege mit derselben Kategorie
     Wenn der Testagent das produktive Steuerwerkzeug mit einer injizierten Kategorie für «urinet» aufruft
@@ -23,7 +23,7 @@ Funktionalität: Steuerwerkzeug im Chat
     Und antwortet der produktive Werkzeugpfad mit einem ausdrücklichen Leer-Ergebnis
     Und weist das produktive Steuerwerkzeug ein ungültiges Steuerjahr ausdrücklich zurück
 
-  @steuer-chat-fixture @req-7.1 @req-7.2
+  @steuer-chat-fixture @req-7.1 @req-7.2 @infra-steuer-chat-fixture
   Szenario: Die Trefferbegrenzung ändert vollständige SQL-Summen nicht
     Angenommen 51 synthetische bestätigte Steuerbelege derselben Kategorie
     Wenn der Inhaber die Steuerübersicht dieser Kategorie aufruft
@@ -77,7 +77,7 @@ Funktionalität: Steuerwerkzeug im Chat
     Wenn «inhaber-urinet» den Verlauf des Gesprächs von «inhaber-urinet» abruft
     Dann enthält der Verlauf weder Steuerfrage noch Steuerantwort
 
-  @req-7.5 @jahresfreigabe-testidentitaeten
+  @req-7.5 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
   Szenario: Ein Treuhändergespräch bleibt aus Verlauf und Bewertungsexport ausgeschlossen
     Angenommen eine synthetische Jahresfreigabe für das Jahr 2026
     Wenn «inhaber-urinet» das Jahr 2026 für den synthetischen Treuhänder freigibt
