@@ -10,6 +10,12 @@ Funktionalität: WordPress-Grundgerüst
     Dann sind die Schlüssel verschlüsselt gespeichert und auf der Einstellungsseite nicht sichtbar
 
   @req-7.1
+  Szenario: Die Einstellungsseite zeigt Rollennamen als Text
+    Angenommen ein WordPress mit dem Archiv-Plugin
+    Wenn ein Rollenname auf der Einstellungsseite angezeigt wird
+    Dann bleibt der Rollenname Text und der Schlüssel verborgen
+
+  @req-7.1
   Szenario: Die Einstellungsanfrage ohne Content-Length bleibt begrenzt
     Angenommen ein WordPress mit dem Archiv-Plugin
     Wenn die Einstellungsdaten ohne Längenangabe als Eingabestrom eintreffen

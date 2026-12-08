@@ -41,6 +41,21 @@ final class GrundgeruestTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( $werte['lese_schluessel'], $html );
 	}
 
+	public function test_rollenname_bleibt_text_auf_der_einstellungsseite(): void {
+		add_role( 'synthetische_rolle', 'Probe <img src="https://example.invalid/bild">', array() );
+		try {
+			wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+			ob_start();
+			Urinet_Archiv_Einstellungen::seite();
+			$html = ob_get_clean();
+			$this->assertStringContainsString( 'Probe &lt;img', $html );
+			$this->assertStringNotContainsString( '<img src=', $html );
+			$this->assertStringNotContainsString( $this->token, $html );
+		} finally {
+			remove_role( 'synthetische_rolle' );
+		}
+	}
+
 	public function test_erste_speicherung_verschluesselt_den_schluessel_einmal(): void {
 		delete_option( Urinet_Archiv_Einstellungen::OPTION );
 		Urinet_Archiv_Einstellungen::registrieren();
