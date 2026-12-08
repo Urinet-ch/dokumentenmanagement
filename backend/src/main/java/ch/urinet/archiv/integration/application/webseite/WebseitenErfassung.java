@@ -13,6 +13,7 @@ import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnis;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.DokumentSuche;
 import ch.urinet.archiv.suche.domain.Suchanfrage;
 import ch.urinet.archiv.suche.domain.Suchergebnis;
@@ -50,7 +51,7 @@ public class WebseitenErfassung {
     }
 
     public Erfassungsergebnis hochladen(String webseite, String referenz, Path datei, String dateiname, String hinweis,
-                                        Benutzer benutzer) {
+                                        Benutzer benutzer, Sichtregel sichtregel) {
         referenzPruefen(referenz);
         port.sperren(webseite, referenz);
         Optional<WebseitenErfassungPort.Referenz> bisher = port.referenzFinden(webseite, referenz);
@@ -63,7 +64,7 @@ public class WebseitenErfassung {
             if (!bisher.get().sha256().equals(empfangen.sha256())) {
                 throw new FachFehler(Fehlercode.REFERENZ_VERGEBEN);
             }
-            Optional<Dokument> sichtbar = lesen.sichtbar(benutzer, bisher.get().dokumentId());
+            Optional<Dokument> sichtbar = lesen.sichtbar(sichtregel, bisher.get().dokumentId());
             return new Erfassungsergebnis(sichtbar.orElse(null), referenz, false, true);
         }
         if (bisher.isPresent()) {
@@ -80,7 +81,7 @@ public class WebseitenErfassung {
         if (ergebnis instanceof UploadErgebnis.Angenommen angenommen) {
             UUID id = angenommen.id();
             port.referenzSetzen(webseite, referenz, id, empfangen.sha256());
-            return new Erfassungsergebnis(lesen.lesen(benutzer, id), referenz, false, false);
+            return new Erfassungsergebnis(lesen.lesen(sichtregel, id), referenz, false, false);
         }
         UploadErgebnis.Dublette dublette = (UploadErgebnis.Dublette) ergebnis;
         if (dublette.vorhandenId().isEmpty()) {
@@ -88,25 +89,25 @@ public class WebseitenErfassung {
         }
         UUID id = dublette.vorhandenId().orElseThrow();
         port.referenzSetzen(webseite, referenz, id, empfangen.sha256());
-        return new Erfassungsergebnis(lesen.lesen(benutzer, id), referenz, true, false);
+        return new Erfassungsergebnis(lesen.lesen(sichtregel, id), referenz, true, false);
     }
 
-    public Dokument status(Benutzer benutzer, String webseite, String referenz) {
+    public Dokument status(Sichtregel sichtregel, String webseite, String referenz) {
         referenzPruefen(referenz);
         WebseitenErfassungPort.Referenz eintrag = port.referenzFinden(webseite, referenz)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        return lesen.lesen(benutzer, eintrag.dokumentId());
+        return lesen.lesen(sichtregel, eintrag.dokumentId());
     }
 
-    public Dokument detail(Benutzer benutzer, UUID id) {
-        return lesen.lesen(benutzer, id);
+    public Dokument detail(Sichtregel sichtregel, UUID id) {
+        return lesen.lesen(sichtregel, id);
     }
 
     public Optional<String> referenz(String webseite, UUID dokumentId) {
         return Optional.ofNullable(port.referenzen(webseite, List.of(dokumentId)).get(dokumentId));
     }
 
-    public Liste liste(Benutzer benutzer, String webseite, String status, String reihe, Integer jahr,
+    public Liste liste(Sichtregel sichtregel, String webseite, String status, String reihe, Integer jahr,
                        Boolean veroeffentlicht, String begriff, int seite, int groesse) {
         if (status != null) {
             try {
@@ -117,10 +118,10 @@ public class WebseitenErfassung {
         }
         Suchanfrage anfrage = new Suchanfrage(begriff, reihe, null, null, null, null, null, null, List.of(), status,
                 null, null, null, seite, groesse, jahr, veroeffentlicht);
-        Suchergebnis ergebnis = suche.suchen(benutzer, anfrage, false);
+        Suchergebnis ergebnis = suche.suchen(sichtregel, anfrage, false);
         List<UUID> ids = ergebnis.treffer().stream().map(treffer -> treffer.id()).toList();
         Map<UUID, String> referenzen = port.referenzen(webseite, ids);
-        List<Dokument> eintraege = ids.stream().map(id -> lesen.sichtbar(benutzer, id)).flatMap(Optional::stream)
+        List<Dokument> eintraege = ids.stream().map(id -> lesen.sichtbar(sichtregel, id)).flatMap(Optional::stream)
                 .toList();
         return new Liste(eintraege, referenzen, ergebnis.gesamt());
     }

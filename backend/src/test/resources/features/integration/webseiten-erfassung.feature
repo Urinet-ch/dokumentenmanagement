@@ -162,6 +162,17 @@ Funktionalität: Erfassung über einen Webseiten-Schlüssel
     Wenn der Schlüssel «B» die Liste ohne Filter abruft
     Dann weist kein Eintrag der letzten Liste die Referenz «ref-040» aus
 
+  @req-10.8
+  Szenario: Erfassungsschlüssel sehen nur Webseitenquellen und eigene Referenzen
+    Angenommen der Erfassungs-Schlüssel «A» für die Webseite «erfassung-a» im Mandanten «urinet» ist angelegt
+    Und der Erfassungs-Schlüssel «B» für die Webseite «erfassung-b» im Mandanten «urinet» ist angelegt
+    Und im Mandanten «urinet» liegen fremde Dokumente mit verschiedenen Vertraulichkeiten und eine Datei für die Referenzprobe
+    Wenn der Schlüssel «A» die Datei «referenzprobe.pdf» mit Referenz «ref-sicht» hochlädt
+    Und der Schlüssel «A» die Datei «web-a-sicht.pdf» mit Referenz «ref-web-a» hochlädt
+    Und der Schlüssel «B» die Datei «web-b-sicht.pdf» mit Referenz «ref-web-b» hochlädt
+    Dann sind andere Dokumente desselben Mandanten in Liste, Suche, Detail, Datei und Eingangskorb nicht sichtbar
+    Und die PWA-Gegenprobe der Geschäftsstelle sieht weiterhin ihre Dokumente
+
   @req-1.4 @req-9.1 @req-9.4 @req-12.1
   Szenario: Referenzen und Dokumente sind je Webseite und Mandant getrennt, Leseschlüssel dürfen nicht erfassen
     Angenommen der Erfassungs-Schlüssel «A» für die Webseite «erfassung-a» im Mandanten «urinet» ist angelegt

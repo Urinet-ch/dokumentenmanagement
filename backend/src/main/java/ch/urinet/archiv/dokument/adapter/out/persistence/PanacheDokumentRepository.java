@@ -85,7 +85,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
 
     @Override
     public Optional<Dokument> finden(UUID id, Sichtregel regel) {
-        if (regel.jahresfreigabeDokumente()) {
+        if (regel.jahresfreigabeDokumente() || regel.erfassung() != null) {
             VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
                     .und("d.id = :id", Map.of("id", id));
             Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
@@ -132,7 +132,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
 
     @Override
     public boolean sichtbar(UUID id, Sichtregel regel) {
-        if (regel.jahresfreigabeDokumente()) {
+        if (regel.jahresfreigabeDokumente() || regel.erfassung() != null) {
             VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
                     .und("d.id = :id", Map.of("id", id));
             Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
@@ -216,8 +216,8 @@ public class PanacheDokumentRepository implements DokumentRepository {
 
     @Override
     public Seite<Dokument> eingangskorb(Sichtregel regel, int seite, int groesse) {
-        if (regel.jahresfreigabeDokumente()) {
-            return eingangskorbMitJahresfreigabe(regel, seite, groesse);
+        if (regel.jahresfreigabeDokumente() || regel.erfassung() != null) {
+            return eingangskorbMitSqlSicht(regel, seite, groesse);
         }
         Map<String, Object> parameter = new HashMap<>();
         parameter.put("status", EINGANGSKORB);
@@ -244,7 +244,7 @@ public class PanacheDokumentRepository implements DokumentRepository {
         return new Seite<>(eintraege, gesamt);
     }
 
-    private Seite<Dokument> eingangskorbMitJahresfreigabe(Sichtregel regel, int seite, int groesse) {
+    private Seite<Dokument> eingangskorbMitSqlSicht(Sichtregel regel, int seite, int groesse) {
         VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
         String statussen = EINGANGSKORB.stream().map(s -> "'" + s + "'").collect(java.util.stream.Collectors.joining(", "));
         VertraulichkeitFilter filter = sicht.und("d.status in (" + statussen + ")", Map.of());

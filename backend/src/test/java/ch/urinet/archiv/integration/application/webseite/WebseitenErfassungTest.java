@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -60,7 +61,7 @@ class WebseitenErfassungTest {
         };
         var service = new WebseitenErfassung(port, dokumente, null, null, null);
         var ergebnis = service.hochladen("probe", "ref-1", Path.of("synthetisch.pdf"), "intern.pdf", null,
-                new Benutzer("token:probe", Rolle.GESCHAEFTSSTELLE));
+                new Benutzer("token:probe", Rolle.GESCHAEFTSSTELLE), Sichtregel.fuerWebseitenErfassung("probe"));
         assertThat(ergebnis.dokument()).isNull();
         assertThat(ergebnis.dublette()).isTrue();
         assertThat(ergebnis.idempotent()).isFalse();

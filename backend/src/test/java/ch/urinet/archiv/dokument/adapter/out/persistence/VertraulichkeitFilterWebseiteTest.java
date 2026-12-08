@@ -64,4 +64,20 @@ class VertraulichkeitFilterWebseiteTest {
         assertThat(VertraulichkeitFilter.sql(app, "d").bedingung()).doesNotContain("veroeffentlicht");
         assertThat(VertraulichkeitFilter.sql(app, "d").parameter()).doesNotContainKey("stufen");
     }
+
+    @Test
+    void erfassungssichtBegrenztAufWebseitenquelleOderEigeneReferenz() {
+        Sichtregel regel = Sichtregel.fuerWebseitenErfassung("web-a");
+        VertraulichkeitFilter f = VertraulichkeitFilter.sql(regel, "d");
+
+        assertThat(f.bedingung()).contains("d.quelle = 'WEBSEITE'")
+                .contains("exists (select 1 from webseite_referenz wr")
+                .contains("wr.dokument_id = d.id and wr.webseite = :erfassungsWebseite")
+                .doesNotContain("vertraulichkeit", "bestaetigt");
+        assertThat(f.parameter()).containsOnlyKeys("erfassungsWebseite")
+                .containsEntry("erfassungsWebseite", "web-a");
+        assertThat(regel.uneingeschraenkt()).isFalse();
+        assertThatThrownBy(() -> VertraulichkeitFilter.fuer(regel))
+                .isInstanceOf(IllegalStateException.class);
+    }
 }

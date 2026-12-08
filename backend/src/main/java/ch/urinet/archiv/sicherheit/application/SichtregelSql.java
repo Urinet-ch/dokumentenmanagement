@@ -92,6 +92,9 @@ public final class SichtregelSql {
     /** Prädikat über die angegebenen Spalten; der feste Filter der Webseite gehört nicht dazu. */
     public static Ausdruck praedikat(Sichtregel regel, Spalten spalten) {
         Map<String, Object> parameter = new HashMap<>();
+        if (regel.erfassung() != null) {
+            return new Ausdruck("1 = 1", parameter);
+        }
         if (regel.uneingeschraenkt()) {
             return new Ausdruck("1 = 1", parameter);
         }

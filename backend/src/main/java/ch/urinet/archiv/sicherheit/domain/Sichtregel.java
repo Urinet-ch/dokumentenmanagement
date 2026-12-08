@@ -27,10 +27,11 @@ import java.util.Set;
  * @param eingangskorbNurErfasste   im Eingangskorb nur selbst erfasste Dokumente (A5)
  * @param webseite                  {@code null} für Benutzer der App; für die Webseiten-Schnittstelle (Spec 03,
  *                                  Aufgabe 11.2) der feste Filter dazu ({@link Webseite}); nie beides
+ * @param erfassung                 optionaler Scope eines Erfassungsschlüssels; nie gleichzeitig mit {@code webseite}
  */
 public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern,
                          Personal personal, boolean eingangskorbNurErfasste, Webseite webseite,
-                         boolean jahresfreigabeDokumente) {
+                         boolean jahresfreigabeDokumente, Erfassung erfassung) {
 
     /** Kennung des «Benutzers» der Webseiten-Schnittstelle in dieser Regel (nie ein Wert aus der Anfrage). */
     public static final String WEBSEITE = "webseite";
@@ -55,16 +56,33 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
         }
     }
 
+    /** Scope eines verifizierten Webseiten-Erfassungsschlüssels. */
+    public record Erfassung(String webseite) {
+        public Erfassung {
+            Objects.requireNonNull(webseite, "webseite");
+            if (webseite.isBlank()) {
+                throw new IllegalArgumentException("Leere Webseite");
+            }
+        }
+    }
+
     /** Regel für die App (ohne festen Filter der Webseiten-Schnittstelle). */
     public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
                       boolean eingangskorbNurErfasste) {
-        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, null, false);
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, null, false, null);
     }
 
     /** Kompatibler Konstruktor für eine App-Sicht ohne Jahresfreigabe. */
     public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
                       boolean eingangskorbNurErfasste, Webseite webseite) {
-        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, webseite, false);
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, webseite, false, null);
+    }
+
+    /** Kompatibler Konstruktor für eine App-Sicht mit Jahresfreigabe. */
+    public Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean normal, boolean intern, Personal personal,
+                      boolean eingangskorbNurErfasste, Webseite webseite, boolean jahresfreigabeDokumente) {
+        this(benutzer, unbestaetigt, normal, intern, personal, eingangskorbNurErfasste, webseite,
+                jahresfreigabeDokumente, null);
     }
 
     /**
@@ -74,6 +92,15 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
     public static Sichtregel fuerWebseite(Webseite webseite) {
         return new Sichtregel(WEBSEITE, Unbestaetigt.KEINE, true, false, Personal.KEINE, false,
                 Objects.requireNonNull(webseite, "webseite"), false);
+    }
+
+    /**
+     * Sicht für die verifizierte Webseiten-Erfassung: nur Quellen aus diesem Mandanten oder Dokumente mit Referenz
+     * dieser Webseite. Die Vertraulichkeitsstufe und der Bestätigungsstatus schränken diese Sicht nicht ein.
+     */
+    public static Sichtregel fuerWebseitenErfassung(String webseite) {
+        return new Sichtregel(WEBSEITE, Unbestaetigt.ALLE, true, true, Personal.ALLE, false,
+                null, false, new Erfassung(webseite));
     }
 
     private static final Set<Ergebnis> LESEND = Set.of(Ergebnis.ERLAUBT, Ergebnis.NUR_LESEND);
@@ -99,6 +126,9 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
         Objects.requireNonNull(benutzer, "benutzer");
         Objects.requireNonNull(unbestaetigt, "unbestaetigt");
         Objects.requireNonNull(personal, "personal");
+        if (webseite != null && erfassung != null) {
+            throw new IllegalArgumentException("Sichtregeln der Webseiten-Schnittstellen sind getrennt");
+        }
     }
 
     public static Sichtregel fuer(Benutzer benutzer) {
@@ -118,7 +148,8 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
 
     /** Sieht der Benutzer jedes Dokument des Mandanten? Dann braucht die Abfrage kein Prädikat. */
     public boolean uneingeschraenkt() {
-        return webseite == null && !jahresfreigabeDokumente && unbestaetigt == Unbestaetigt.ALLE && normal && intern
+        return webseite == null && erfassung == null && !jahresfreigabeDokumente
+                && unbestaetigt == Unbestaetigt.ALLE && normal && intern
                 && personal == Personal.ALLE;
     }
 }

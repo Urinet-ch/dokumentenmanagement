@@ -16,6 +16,7 @@ import ch.urinet.archiv.sicherheit.application.WebseitenZugang;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -257,7 +258,7 @@ public class WebseitenErfassungResource {
             @Parameter(hidden = true) MultipartFormDataInput formular) {
         formularPruefen(formular, datei, referenz, hinweis);
         Erfassungsergebnis ergebnis = erfassung.hochladen(webseite(), referenz, datei.uploadedFile(),
-                datei.fileName(), hinweis, benutzer());
+                datei.fileName(), hinweis, benutzer(), sichtregel());
         UploadDto antwort = uploadDto(ergebnis);
         Response.ResponseBuilder response = ergebnis.dublette() || ergebnis.idempotent()
                 ? Response.ok(antwort) : Response.accepted(antwort);
@@ -333,10 +334,10 @@ public class WebseitenErfassungResource {
             if (uriInfo.getQueryParameters().keySet().stream().anyMatch(k -> !k.equals("referenz"))) {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
             }
-            Dokument dokument = erfassung.status(benutzer(), webseite(), referenz);
+            Dokument dokument = erfassung.status(sichtregel(), webseite(), referenz);
             return Response.ok(statusDto(dokument, referenz)).tag(etag(dokument)).build();
         }
-        Liste ergebnis = erfassung.liste(benutzer(), webseite(), status, reihe, jahr,
+        Liste ergebnis = erfassung.liste(sichtregel(), webseite(), status, reihe, jahr,
                 bool(veroeffentlicht), begriff, seite, groesse);
         List<DokumentDto> eintraege = ergebnis.dokumente().stream()
                 .map(d -> dokumentDto(d, ergebnis.referenzen().get(d.id()))).toList();
@@ -365,7 +366,7 @@ public class WebseitenErfassungResource {
             @HeaderParam("X-Archiv-Bearbeiter")
             @Parameter(in = ParameterIn.HEADER, required = true, description = "Zuvor gemeldete Bearbeiterkennung")
             String bearbeiter) {
-        Dokument dokument = erfassung.detail(benutzer(), id);
+        Dokument dokument = erfassung.detail(sichtregel(), id);
         return Response.ok(detailsDto(dokument, erfassung.referenz(webseite(), id).orElse(null)))
                 .tag(etag(dokument)).build();
     }
@@ -385,7 +386,7 @@ public class WebseitenErfassungResource {
     @APIResponse(responseCode = "503", ref = "Ueberlastet")
     public ListeDto eingangskorb(@QueryParam("seite") @DefaultValue("0") int seite,
                                  @QueryParam("groesse") @DefaultValue("20") int groesse) {
-        var treffer = lesen.eingangskorb(benutzer(), seite, groesse);
+        var treffer = lesen.eingangskorb(sichtregel(), seite, groesse);
         return new ListeDto(treffer.eintraege().stream()
                 .map(d -> dokumentDto(d, erfassung.referenz(webseite(), d.id()).orElse(null))).toList(),
                 seite, groesse, treffer.gesamt());
@@ -607,7 +608,7 @@ public class WebseitenErfassungResource {
         if (http.method() == io.vertx.core.http.HttpMethod.HEAD) {
             return Response.status(Response.Status.METHOD_NOT_ALLOWED).header(HttpHeaders.ALLOW, "GET").build();
         }
-        var strom = auslieferung.erfassung(aufloesung.pruefen(), benutzer(), id, IpAdresse.aus(ip),
+        var strom = auslieferung.erfassung(aufloesung.pruefen(), benutzer(), sichtregel(), id, IpAdresse.aus(ip),
                 webseite() + "/" + bearbeiter, () -> http.response().close());
         try {
             StreamingOutput ausgabe = strom.lauf()::senden;
@@ -627,7 +628,7 @@ public class WebseitenErfassungResource {
     private Response veroeffentlichung(UUID id, String ifMatch, String bearbeiter, boolean wert) {
         fassungsBearbeiter.setzen(webseite() + "/" + bearbeiter);
         Dokument d = pflege.aendern(benutzer(), id, Versionskopf.version(ifMatch), true, () -> {
-            Dokument aktuell = erfassung.detail(benutzer(), id);
+            Dokument aktuell = lesen.lesen(benutzer(), id);
             JsonNode bisher = json(aktuell.zusatz());
             ObjectNode zusatz = bisher instanceof ObjectNode objekt ? objekt.deepCopy() : json.createObjectNode();
             zusatz.put("veroeffentlicht", wert);
@@ -643,7 +644,7 @@ public class WebseitenErfassungResource {
         if (!eingabe.has("zusatz")) {
             return;
         }
-        Dokument bisher = erfassung.detail(benutzer(), id);
+        Dokument bisher = lesen.lesen(benutzer(), id);
         String art = eingabe.hasNonNull("art") ? eingabe.path("art").asText() : bisher.art();
         JsonNode alt = json(bisher.zusatz());
         JsonNode flag = alt == null ? null : alt.get("veroeffentlicht");
@@ -760,6 +761,10 @@ public class WebseitenErfassungResource {
 
     private Benutzer benutzer() {
         return new Benutzer(identitaet.getPrincipal().getName(), Rolle.GESCHAEFTSSTELLE);
+    }
+
+    private Sichtregel sichtregel() {
+        return Sichtregel.fuerWebseitenErfassung(webseite());
     }
 
     private static void formularPruefen(MultipartFormDataInput formular, FileUpload datei, String referenz,
