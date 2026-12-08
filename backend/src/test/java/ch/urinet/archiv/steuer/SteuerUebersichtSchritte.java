@@ -127,7 +127,7 @@ public class SteuerUebersichtSchritte {
         QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfrageKonfiguration.class);
     }
 
-    @After("@steuer-uebersicht")
+    @After("@infra-steuer-uebersicht-testaufraeumen")
     public void beenden() {
         assertAll("Steuerübersicht zurücksetzen",
                 () -> { if (jahresfreigabeAktiv) treuhaenderFreigabeWiderrufen(); },

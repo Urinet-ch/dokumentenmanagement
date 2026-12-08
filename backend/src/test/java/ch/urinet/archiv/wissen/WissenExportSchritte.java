@@ -39,6 +39,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
@@ -346,7 +347,7 @@ public class WissenExportSchritte {
         return new Yaml(new SafeConstructor(new LoaderOptions())).load(markdown.substring(4, ende));
     }
 
-    @After("@wissen-export")
+    @After("@infra-wissen-export-testaufraeumen")
     public void aufraeumen() {
         assertAll("Wissensexport zurücksetzen",
                 this::exportLoeschen,
@@ -394,15 +395,24 @@ public class WissenExportSchritte {
                     () -> {
                         try (Connection c = datenbank.get().getConnection()) {
                             c.setAutoCommit(false);
-                            try (var sql = c.createStatement()) {
-                                sql.execute("set local session_replication_role = replica");
+                            try {
+                                try (var sql = c.createStatement()) {
+                                    sql.execute("set local session_replication_role = replica");
+                                }
+                                try (PreparedStatement log = c.prepareStatement(
+                                        "delete from m_urinet.zugriff_protokoll where dokument_id = ?")) {
+                                    log.setObject(1, exportId);
+                                    log.executeUpdate();
+                                }
+                                c.commit();
+                            } catch (SQLException | RuntimeException | Error e) {
+                                try {
+                                    c.rollback();
+                                } catch (SQLException rollbackFehler) {
+                                    e.addSuppressed(rollbackFehler);
+                                }
+                                throw e;
                             }
-                            try (PreparedStatement log = c.prepareStatement(
-                                    "delete from m_urinet.zugriff_protokoll where dokument_id = ?")) {
-                                log.setObject(1, exportId);
-                                log.executeUpdate();
-                            }
-                            c.commit();
                         }
                     });
         }

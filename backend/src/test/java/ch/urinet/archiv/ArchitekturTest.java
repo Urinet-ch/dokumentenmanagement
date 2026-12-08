@@ -4,8 +4,13 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
+import com.tngtech.archunit.core.domain.JavaAnnotation;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaParameter;
+import com.tngtech.archunit.core.domain.JavaType;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.junit.AnalyzeClasses;
@@ -17,6 +22,7 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Table;
 import org.junit.jupiter.api.Test;
 
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -118,6 +124,78 @@ class ArchitekturTest {
                             || (zugriff.getTarget().getOwner().isEquivalentTo(MandantKontext.class)
                             && Set.of("mit", "zurProvisionierung").contains(zugriff.getTarget().getName()))))
             .because("die Mandant-Herkunft liegt bei MandantAufloesung (SR-B1-03)");
+
+    /**
+     * Ergänzung zu {@link #architekturregelMandantHerkunft} (SR-B1-03): JAX-RS bzw. Jackson binden einen
+     * {@code MandantCode} über dessen öffentlichen Konstruktor selbst, ohne Aufruf im Bytecode der Ressource. Darum hat
+     * keine Methode mit JAX-RS-Annotation (Endpunkt, Unterressource, Setter, Filter) oder mit JAX-RS-Parameter einen
+     * Parameter, dessen Typ einen {@code MandantCode} enthält – direkt, als Typargument oder als Feld eines eigenen Typs
+     * (Body, {@code @BeanParam}).
+     */
+    @ArchTest
+    static final ArchRule mandantNieAusDerAnfrage = methods()
+            .that().areDeclaredInClassesThat().resideInAPackage("..adapter.in..")
+            .and(DescribedPredicate.describe("JAX-RS-Methoden", ArchitekturTest::jaxRs))
+            .should(new ArchCondition<>("keinen MandantCode aus Pfad, Query, Header, Formular oder Body binden") {
+                @Override
+                public void check(JavaMethod methode, ConditionEvents ereignisse) {
+                    for (JavaParameter parameter : methode.getParameters()) {
+                        mandantCodeIn(parameter.getType(), new HashSet<>()).ifPresent(weg -> ereignisse.add(
+                                SimpleConditionEvent.violated(methode, methode.getFullName() + " bindet in Parameter "
+                                        + parameter.getIndex() + " einen MandantCode (" + weg + ")")));
+                    }
+                }
+            })
+            .allowEmptyShould(true)
+            .because("die Mandant-Herkunft liegt bei MandantAufloesung, nie bei der Anfrage (SR-B1-03)");
+
+    /** Felder (auch Record-Komponenten und injizierte {@code @QueryParam}-Felder) in REST-Adaptern: kein MandantCode. */
+    @ArchTest
+    static final ArchRule keinMandantCodeFeldInRest = fields()
+            .that().areDeclaredInClassesThat().resideInAPackage("..adapter.in.rest..")
+            .should(new ArchCondition<>("keinen MandantCode halten") {
+                @Override
+                public void check(JavaField feld, ConditionEvents ereignisse) {
+                    if (feld.getType().getAllInvolvedRawTypes().stream()
+                            .anyMatch(typ -> typ.isEquivalentTo(MandantCode.class))) {
+                        ereignisse.add(SimpleConditionEvent.violated(feld, feld.getFullName() + " hält einen MandantCode"));
+                    }
+                }
+            })
+            .allowEmptyShould(true)
+            .because("die Mandant-Herkunft liegt bei MandantAufloesung, nie bei der Anfrage (SR-B1-03)");
+
+    private static boolean jaxRs(JavaMethod methode) {
+        return methode.getAnnotations().stream().anyMatch(ArchitekturTest::jaxRsAnnotation)
+                || methode.getParameters().stream().flatMap(parameter -> parameter.getAnnotations().stream())
+                .anyMatch(ArchitekturTest::jaxRsAnnotation);
+    }
+
+    private static boolean jaxRsAnnotation(JavaAnnotation<?> annotation) {
+        String paket = annotation.getRawType().getPackageName();
+        return paket.startsWith("jakarta.ws.rs") || paket.startsWith("org.jboss.resteasy.reactive");
+    }
+
+    /** Weg zum MandantCode im Typ: direkt, als Typargument oder als (geerbtes) Feld eines Typs des Archivs. */
+    private static Optional<String> mandantCodeIn(JavaType typ, Set<JavaClass> besucht) {
+        for (JavaClass roh : typ.getAllInvolvedRawTypes()) {
+            if (roh.isEquivalentTo(MandantCode.class)) {
+                return Optional.of(roh.getSimpleName());
+            }
+            if (roh.getPackageName().startsWith("ch.urinet.archiv") && besucht.add(roh)) {
+                for (JavaField feld : roh.getAllFields()) {
+                    if (feld.getModifiers().contains(JavaModifier.STATIC)) {
+                        continue;
+                    }
+                    Optional<String> weg = mandantCodeIn(feld.getType(), besucht);
+                    if (weg.isPresent()) {
+                        return Optional.of(roh.getSimpleName() + "." + feld.getName() + " → " + weg.get());
+                    }
+                }
+            }
+        }
+        return Optional.empty();
+    }
 
     /** {@code domain} hängt nur vom JDK und von Domain-Typen ab; CommonMark ist auf den Markdown-Parser begrenzt. */
     @ArchTest

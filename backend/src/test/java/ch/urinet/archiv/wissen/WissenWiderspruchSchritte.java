@@ -281,7 +281,7 @@ public class WissenWiderspruchSchritte {
         return Testanmeldung.token("inhaber-urinet");
     }
 
-    @After("@wissen-widerspruch")
+    @After("@infra-wissen-widerspruch-testaufraeumen")
     public void aufraeumen() {
         assertAll("Wissenswiderspruch zurücksetzen",
                 this::wissensdatenAufraeumen,

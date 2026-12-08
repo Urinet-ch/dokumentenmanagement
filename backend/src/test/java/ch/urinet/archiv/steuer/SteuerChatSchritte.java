@@ -115,7 +115,7 @@ public class SteuerChatSchritte {
         dokumentBAngelegt = true;
     }
 
-    @After("@steuer-chat-fixture")
+    @After("@infra-steuer-chat-fixture")
     public void testdatenEntfernen() {
         assertAll("Steuer-Chat-Testdaten entfernen",
                 () -> {

@@ -80,7 +80,7 @@ public class AblageSchritte {
         docId = UUID.randomUUID();
     }
 
-    @After("@spec-01 and (@req-6.2 or @req-6.3 or @req-6.4 or @req-6.9 or @req-6.12 or @req-14.6)")
+    @After("@infra-ablage-testaufraeumen")
     public void aufraeumen() {
         if (verwaltung != null) {
             assertAll("Test-Bucket und Client aufräumen",

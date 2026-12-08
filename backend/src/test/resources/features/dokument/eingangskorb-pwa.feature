@@ -13,10 +13,11 @@ Funktionalität: Eingangskorb in der PWA
       | Rechnung Bürobedarf | LIEFERANTENRECHNUNG | 2026-11-02 | 1234.5 | Papeterie Muster AG | betrag   |
       | Quittung Parkhaus | QUITTUNG            | 2026-11-03 |        |                    |          |
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eingangskorb 2 Einträge
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Und zeigt der Eintrag «Rechnung Bürobedarf» ein Vorschaubild
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Art» den Wert «Lieferantenrechnung» ohne «bitte prüfen»
     Und zeigt der Eintrag «Rechnung Bürobedarf» bei «Belegdatum» den Wert «02.11.2026» ohne «bitte prüfen»
@@ -44,7 +45,7 @@ Funktionalität: Eingangskorb in der PWA
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
     Dann scrollt die Seite nicht horizontal
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Den Partner wählt der Inhaber über die Suche
     Angenommen das Archiv kennt den Kontakt «Papeterie Muster AG» in «Altdorf»
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne

@@ -98,7 +98,7 @@ public class ExportSchritte {
     private Integer freigegebenesJahr;
     private String downloadAdresse;
 
-    @After("@spec-02")
+    @After("@infra-export-mail-testaufraeumen")
     public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         for (Beleg b : belege.values()) {
@@ -158,12 +158,12 @@ public class ExportSchritte {
         }
     }
 
-    @After("@spec-04 and @req-1.6")
+    @After("@infra-export-wissensquelle-testaufraeumen")
     public void wissensquelleAufraeumen() throws SQLException {
         aufraeumen();
     }
 
-    @After("@jahresfreigabe-widerruf-export")
+    @After("@infra-jahresfreigabe-widerruf-export-testaufraeumen")
     public void widerrufExportAufraeumen() {
         assertAll("Widerrufsexport zurücksetzen",
                 this::konfigurationenWiederherstellen,

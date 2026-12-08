@@ -53,6 +53,10 @@ docker build -f backend/src/main/docker/Dockerfile.jvm -t urinet-archiv backend
 .github/scripts/pruefe-liquibase.sh origin/main
 ```
 
+Beim Bau der API-, Datenbank-, Keycloak- und SFTP-Images erscheinen die installierten Pakete (Datenbank: Debian, übrige: Ubuntu) mit ihren
+Versionen im jeweiligen Build-Log. Die operative Prüfung dieser Paketlisten bei Updates ist unter
+[Deploy und Rollback](docs/betrieb/deploy-rollback.md) beschrieben.
+
 Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte bei jedem PR aus (ausser bei reinen Spec-Anpassungen, siehe unten), ohne Secrets, ohne echte KI und
 ohne Golden-Lauf. Die Backend-Tests verteilt sie auf fünf parallele Jobs: «Backend-Tests» (alles ohne Gruppe, ohne eigenen
 Quarkus-Start, dazu ArchUnit, Abdeckung und SpotBugs) und vier «Backend-Gruppe» (`gruppe-1` bis `gruppe-4`): Klassen mit

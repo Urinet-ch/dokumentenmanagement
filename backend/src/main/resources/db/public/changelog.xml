@@ -28,4 +28,5 @@
     <include file="changesets/044-token-widerruf.xml" relativeToChangelogFile="true"/>
     <include file="changesets/045-mandant-wissen-freigeschaltet.xml" relativeToChangelogFile="true"/>
     <include file="changesets/046-dublettenpruefung-nachholen.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/047-mandant-register-haertung.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
