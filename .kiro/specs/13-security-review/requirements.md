@@ -140,7 +140,8 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B8 Unveränderbarkeit und Nachweis).
 9. Das Review SOLL B9 Frontend und PWA prüfen (Priorität 1): XSS über Markdown (Anleitung, Wissensseiten, Chat), CSP,
    Service-Worker-Cache, Inhalte der Offline-Warteschlange, Aufräumen beim Abmelden, verlorenes Gerät,
-   Passkey-Ursprünge. Nachweis: Dokument.
+   Passkey-Ursprünge.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B9 Frontend und PWA).
 10. Das Review SOLL B10 Webseiten-Schnittstelle und WordPress-Plugin prüfen (Priorität 2): `docs/abnahme/owasp-api-top10.md`
     auf den Stand von `main` bringen; im Plugin Nonces, Capabilities, Escaping, Ablage des Schlüssels und ausgehende
     Aufrufe. Nachweis: Dokument.
