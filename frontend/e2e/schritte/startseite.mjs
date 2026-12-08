@@ -1,6 +1,6 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { archivAttrappe, STARTSEITE_ELEMENTE as ELEMENTE } from '../hilfen/archiv-attrappe.mjs';
 import { basisUrl, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 
@@ -696,9 +696,8 @@ Then('zeigt die Startseite «Suche» wieder als Favorit', async function () {
 });
 
 Then(
-  'ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund',
+  'ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund',
   async function () {
-    await this.seite.evaluate(axe.source);
     for (const breite of [375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: 900 });
       await this.seite.waitForFunction((viewport) => {
@@ -749,15 +748,10 @@ Then(
             `Überlappende Kacheln bei ${breite}px, ${farbschema}`,
           );
         }
-        const befunde = await this.seite.evaluate(() =>
-          window.axe.run(document, {
-            runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-          }),
-        );
         assert.deepEqual(
-          befunde.violations.map(({ id }) => id),
+          await axeBefunde(this.seite),
           [],
-          `axe-Befunde bei ${breite}px, ${farbschema}`,
+          `Sichtbefunde bei ${breite}px, ${farbschema}`,
         );
         if (process.env.STARTSEITE_BILDER) {
           const modus = (await this.seite.locator('app-startseite-bearbeiten').count())

@@ -16,6 +16,10 @@ When('die Webseiten-Schlüssel und die Rolle der Geschäftsstelle eingestellt we
   this.test = 'test_(verschluesselung_und_keine_ausgabe_des_schluessels|erfassungsschluessel_und_geschaeftsstellenrolle)';
 });
 
+When('ein Rollenname auf der Einstellungsseite angezeigt wird', function () {
+  this.test = 'test_rollenname_bleibt_text_auf_der_einstellungsseite';
+});
+
 When('Gäste, Mitglieder und Personen mit beiden Rollen Dokumente abrufen', function () {
   this.test = 'test_stufen_und_cache_sind_getrennt';
 });
@@ -125,7 +129,7 @@ When('das Plugin mit der unterstützten PHP-Version und WordPress geprüft wird'
   this.codingStandards = true;
 });
 
-Then(/^(?:sind alle Archiv-Shortcodes und Gutenberg-Blöcke registriert|sind die Schlüssel verschlüsselt gespeichert und auf der Einstellungsseite nicht sichtbar|prüft das Plugin die Grösse und das feste Schema der Anfrage|meldet das Plugin die jeweilige höchste Stufe und trennt die Cache-Einträge|liefert das Plugin eine freundliche Meldung ohne technische Einzelheiten|gibt das Plugin keinen veralteten Cache aus und bricht bei Feed-Ausfall geschlossen ab|prüft das Plugin ablaufende Sperren und die Länge eines Teil-Streams|zeigt das Plugin Schema-Felder und sperrt die öffentliche Zugriffsstufe|bestehen die Plugin-Tests und die WordPress-Coding-Standards-Prüfung)$/, async function () {
+Then(/^(?:sind alle Archiv-Shortcodes und Gutenberg-Blöcke registriert|sind die Schlüssel verschlüsselt gespeichert und auf der Einstellungsseite nicht sichtbar|bleibt der Rollenname Text und der Schlüssel verborgen|prüft das Plugin die Grösse und das feste Schema der Anfrage|meldet das Plugin die jeweilige höchste Stufe und trennt die Cache-Einträge|liefert das Plugin eine freundliche Meldung ohne technische Einzelheiten|gibt das Plugin keinen veralteten Cache aus und bricht bei Feed-Ausfall geschlossen ab|prüft das Plugin ablaufende Sperren und die Länge eines Teil-Streams|zeigt das Plugin Schema-Felder und sperrt die öffentliche Zugriffsstufe|bestehen die Plugin-Tests und die WordPress-Coding-Standards-Prüfung)$/, async function () {
   if (this.browserTest) {
     const art = this.page.locator('[data-urinet-art]');
     const merkblatt = this.page.locator('fieldset[data-urinet-zusatz-art="merkblatt"]');

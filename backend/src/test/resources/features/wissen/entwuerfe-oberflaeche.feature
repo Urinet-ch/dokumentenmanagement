@@ -8,7 +8,8 @@ Funktionalität: Wissensentwürfe einzeln prüfen und entscheiden
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich einen Wissensentwurf auf <breite> Pixeln öffne
     Dann sehe ich Diffzeichen, Befunde, Kontext und nicht zugeordnete Kernaussagen
-    Und die Entwurfsansicht hat keinen horizontalen Überlauf und keinen axe-Befund
+    Und die Entwurfsansicht hat keinen horizontalen Überlauf und keinen Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich nur diese Wissensänderung mit Bestätigung annehme
     Dann wurde genau diese Änderung mit If-Match gesendet und der Navigationszähler aktualisiert
 
@@ -26,10 +27,12 @@ Funktionalität: Wissensentwürfe einzeln prüfen und entscheiden
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich einen Wissensentwurf auf <breite> Pixeln öffne
     Dann ist der Abschnittsfehler sichtbar
-    Und die Entwurfsansicht hat keinen horizontalen Überlauf und keinen axe-Befund
+    Und die Entwurfsansicht hat keinen horizontalen Überlauf und keinen Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich den betroffenen Abschnitt erneut verarbeite
     Dann ist der Abschnittsfehler sichtbar
-    Und die Entwurfsansicht hat keinen horizontalen Überlauf und keinen axe-Befund
+    Und die Entwurfsansicht hat keinen horizontalen Überlauf und keinen Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |

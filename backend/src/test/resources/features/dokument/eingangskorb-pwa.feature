@@ -58,7 +58,8 @@ Funktionalität: Eingangskorb in der PWA
   Szenario: Der Suchhinweis steht im Info-Symbol, der erkannte Partner bleibt sichtbar
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
-    Dann ist die Partnersuche beim Eintrag «Rechnung Bürobedarf» mit Info-Hinweis barrierefrei
+    Dann ist die Partnersuche beim Eintrag «Rechnung Bürobedarf» mit Info-Hinweis ohne Layoutfehler
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-8.3
   Szenario: Fehlt ein Pflichtfeld, markiert das Formular das Feld

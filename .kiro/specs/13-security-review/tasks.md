@@ -16,8 +16,9 @@ Richtwerte (vorgeschlagen 07.12.2026, entschieden mit dem Merge dieser Spec): We
 22.12.2026, Welle 44 bis 30.12.2026, damit die Abnahme (44.7) vor Spec 01, Aufgabe 31.8 liegt. Verfehlt das Review einen
 Richtwert, entscheidet Fabian; das Review wird nicht gekürzt.
 
-Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (Copilot), **[Backend]**, **[Infra]**,
-**[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
+Rollen: **[Review]** (erste Lesung, Bericht; Claude Code), **[Zweitlesung]** (unabhängiger Claude-Agent ohne Zugriff auf
+die erste Lesung; Entscheid Fabian 08.12.2026, weil der Anbieter von Copilot Security-Review-Inhalte ablehnt),
+**[Backend]**, **[Infra]**, **[QA]**, **[Fabian]** (Prüfung im Betrieb, Annahme von Restrisiken, Abnahme).
 
 ## Welle 42 — Grundlagen
 - [x] 42.1 Entscheide E1 bis E7 festhalten [Fabian]
@@ -256,7 +257,8 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.8_
 
-- [ ] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`mittel`) [Backend] [Infra]
+- [ ] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`hoch`) [Backend] [Infra]
+  - Stufe im Abgleich der Lesungen (43.14) von `mittel` auf `hoch` angehoben; senken kann nur Fabian.
   - Betroffen: Spec 01, Req 1.7, 10.3. Prüfbereich B8, ASVS V13, V16.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.8_

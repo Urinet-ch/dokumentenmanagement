@@ -4,6 +4,7 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { axeBefunde } from './gemeinsam.mjs';
 import {
   apiTokenAnlegen,
   apiTokenVerwenden,
@@ -141,8 +142,7 @@ Then('sehe ich das nie genutzte API-Token vor dem genutzten', async function () 
   assert.ok((await ungenutzt.innerText()).includes('Aktiv'));
 });
 
-Then('ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich', async function () {
-  const { default: axe } = await import('axe-core');
+Then('ist das Token-Aktionsmenü mit Tastatur und ohne Sichtbefund zugänglich', async function () {
   const { join } = await import('node:path');
   const zeile = this.seite.locator('[data-test=token]').filter({ hasText: this.apiTokens.nie.name });
   const knopf = zeile.getByRole('button', { name: `Aktionen für «${this.apiTokens.nie.name}»` });
@@ -158,10 +158,7 @@ Then('ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich', 
     probe.remove();
     return getComputedStyle(element.querySelector('.mat-mdc-menu-item-text')).color === farbe;
   }), 'Widerruf ist nicht in Gefahrfarbe');
-  await this.seite.evaluate(axe.source);
-  const befunde = await this.seite.evaluate(async () => (await window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-  })).violations.map(({ id }) => id));
+  const befunde = await axeBefunde(this.seite);
   assert.deepEqual(befunde, []);
   if (process.env.API_TOKEN_BILDER) {
     const breite = this.seite.viewportSize().width;
