@@ -130,7 +130,7 @@ public class SteuerNachlaufIsolationsSchritte {
                 .body(Map.of("dokumente", ids)).post("/api/v1/steuer-nachlaeufe");
     }
 
-    @After("@steuer-nachlauf-isolation")
+    @After("@infra-steuer-nachlauf-isolation-testaufraeumen")
     public void aufraeumen() {
         assertAll("Steuernachlauf zurücksetzen",
                 () -> assertAll("Aufträge entfernen", auftraege.stream().<Executable>map(auftrag -> () -> {

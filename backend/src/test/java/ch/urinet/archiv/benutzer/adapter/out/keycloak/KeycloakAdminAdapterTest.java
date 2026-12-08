@@ -989,6 +989,10 @@ class KeycloakAdminAdapterTest {
         benutzerStub("benutzer-1", "urinet");
         server.stubFor(put(urlPathEqualTo(USERS + "/benutzer-1")).willReturn(aResponse().withStatus(202)));
         server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(202)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents"))
+                .willReturn(okJson("[{\"clientId\":\"archiv-pwa\"}]")));
+        server.stubFor(delete(urlPathEqualTo(USERS + "/benutzer-1/consents/archiv-pwa"))
+                .willReturn(aResponse().withStatus(202)));
         server.stubFor(delete(urlPathEqualTo(USERS + "/benutzer-1/federated-identity/google"))
                 .willReturn(aResponse().withStatus(202)));
         server.stubFor(delete(urlPathEqualTo("/admin/realms/urinet-archiv/attack-detection/brute-force/users/benutzer-1"))
@@ -1015,6 +1019,35 @@ class KeycloakAdminAdapterTest {
             assertThatThrownBy(aktion::run).isInstanceOfSatisfying(FachFehler.class,
                     fehler -> assertThat(fehler.code()).isEqualTo(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR));
         }
+    }
+
+    @Test
+    void sitzungenBeendenWiderruftPwaEinwilligung() {
+        tokenAntwort();
+        benutzerStub("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents"))
+                .willReturn(okJson("[{\"clientId\":\"archiv-pwa\"}]")));
+        server.stubFor(delete(urlPathEqualTo(USERS + "/benutzer-1/consents/archiv-pwa"))
+                .willReturn(aResponse().withStatus(204)));
+
+        adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).sitzungenBeenden("urinet", "benutzer-1");
+
+        server.verify(1, postRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/logout")));
+        server.verify(1, deleteRequestedFor(urlPathEqualTo(USERS + "/benutzer-1/consents/archiv-pwa")));
+    }
+
+    @Test
+    void sitzungenBeendenLaesstAndereEinwilligungenUnberuehrt() {
+        tokenAntwort();
+        benutzerStub("benutzer-1", "urinet");
+        server.stubFor(post(urlPathEqualTo(USERS + "/benutzer-1/logout")).willReturn(aResponse().withStatus(204)));
+        server.stubFor(get(urlPathEqualTo(USERS + "/benutzer-1/consents"))
+                .willReturn(okJson("[{\"clientId\":\"anderer-client\"}]")));
+
+        adapter(Duration.ofSeconds(2), Duration.ofSeconds(1)).sitzungenBeenden("urinet", "benutzer-1");
+
+        server.verify(0, deleteRequestedFor(urlPathMatching(".*")));
     }
 
     @Test

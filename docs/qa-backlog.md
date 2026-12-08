@@ -6,9 +6,9 @@ werden aufgeführt.
 
 | PR | Datei | Vorschlag | Status |
 | --- | --- | --- | --- |
-| Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-01 (`tief`, B1, ASVS V8): Abgleich von Schemaname und Mandant-Code im Mandantenregister. | In Arbeit: Anwendungsseite behoben in #1028, nachgeprüft; Datenbank-Seite offen (Entscheid Fabian). |
+| Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-01 (`tief`, B1, ASVS V8): Abgleich von Schemaname und Mandant-Code im Mandantenregister. | Erledigt: behoben in #1028 und #1050, nachgeprüft 08.12.2026. |
 | Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-02 (`Hinweis`, B1, ASVS V8): Zweite Trennschicht in Datenbank und Ablage; vor Gate Phase 3 entscheiden. | Offen (Security Review 2026-12). |
-| Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-03 (`Hinweis`, B1, ASVS V8): Architekturtest für die Herkunft des Mandanten in Eingangsadaptern. | In Arbeit (PR #1028); Nachprüfung 08.12.2026: Ergänzung nötig. |
+| Spec 13, 43.1 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-03 (`Hinweis`, B1, ASVS V8): Architekturtest für die Herkunft des Mandanten in Eingangsadaptern. | Erledigt: behoben in #1028 und #1050, nachgeprüft 08.12.2026. |
 | #654 | `docs/verfahrensbeschreibung.md`; `.kiro/specs/01-archiv-kern/tasks.md` | Die Fassung vom Treuhänder gegenlesen lassen, freigeben und als PDF/A ablegen. | Von Fabian am 03.12.2026 freigegeben; Gegenlesen durch den Treuhänder und Ablage als PDF/A stehen weiterhin aus (Aufgabe 5.7). |
 | #661 | `frontend/package.json`; `frontend/cucumber.mjs` | Falls ein Szenario mit `@flaky` markiert wird, den separaten Lauf automatisiert ausführen und seinen Status sichtbar machen. | Bedingt offen: `e2e:flaky` ist ein manueller Befehl; auf `origin/main` ist aktuell kein Szenario mit `@flaky` markiert. |
 | Spec 13, 43.5 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-04 (`tief`, B5, ASVS V2): Erkennung der Trennblätter härten. | Offen (Security Review 2026-12). |
@@ -26,7 +26,7 @@ werden aufgeführt.
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-02 (`tief`, B4, ASVS V16): Quelladresse in Protokollen ohne einheitliche Auflösung. | Offen (Security Review 2026-12). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-03 (`tief`, B4, ASVS V13): Vertrauensnetz der Quelladresse; Punkt für die Prüfliste Betrieb (44.3). | Offen (Security Review 2026-12). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-04 (`tief`, B4, ASVS V16): Nachvollziehbarkeit von Schlüsselereignissen. | Offen (Security Review 2026-12). |
-| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-05 (`Hinweis`, B4, ASVS V6): Absender-Einschränkung der Webseiten-Schlüssel. | Offen (Security Review 2026-12). |
+| Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-05 (`tief`, B4, ASVS V6): Absender-Einschränkung der Webseiten-Schlüssel; Stufe im Abgleich 43.14 angehoben (= SR-B1-Z1). | Offen (Security Review 2026-12). |
 | Spec 13, 43.4 | `docs/sicherheit/review-2026-12.md`, Abschnitt B4 | SR-B4-06 (`Hinweis`, B4, ASVS V16): Spur der Prüfsummen-Abfrage des Import-Tokens. | Offen (Security Review 2026-12). |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-04 (`Hinweis`, B3, ASVS V8): Einheitliche Sicht des Treuhänders auf unbestätigte Dokumente; Entscheid Fabian zur Auslegung. | Offen (Security Review 2026-12). |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-05 (`tief`, B3, ASVS V8, V16): Rechteprüfung der Webseitenfreigabe einer Wissensseite. | Offen (Security Review 2026-12). |
@@ -40,6 +40,18 @@ werden aufgeführt.
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-06 (`Hinweis`, B6, ASVS V16): Quelle der Uploads mit Import-Token. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-07 (`Hinweis`, B6, ASVS V13): Netzanschluss des Dienstes `sftp`; ändert Spec 01, 16.28, Entscheid Fabian. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z2 (`tief`, B1, ASVS V8): Tabellenqualifizierung im Belegexport. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z3 (`tief`, B1, ASVS V8): Herkunft des Identitätsattributs Mandant. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z4 (`Hinweis`, B1, ASVS V15): Automatische Regel für rohes JDBC ausserhalb der REST-Schicht. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z5 (`Hinweis`, B1, ASVS V8): Konfiguration des Second-Level-Cache. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z6 (`Hinweis`, B1, ASVS V8): Tests zur Mandantentrennung ergänzen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z4 (`tief`, B8, ASVS V13): Rechte der Laufzeitrolle auf archivierte Dokumentzeilen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`, B8, ASVS V16, V13): Liste der Nur-Einfügen-Tabellen und ihr Test. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z8 (`tief`, B8, ASVS V16): Schutz der Ergebnisse von Prüflauf und Abbau-Angaben. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z11 (`Hinweis`, B8, ASVS V16): Manifest-Prüfung ausserhalb des Servers. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z14 (`Hinweis`, B8, ASVS V16): Testabdeckung des Löschschutzes. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-03 (`tief`, B9, ASVS V2, V16): Zuordnung von Aufnahmen ohne Anmeldung. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-04 (`tief`, B9, ASVS V3): Referrer-Richtlinie nicht ausdrücklich gesetzt. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-05 (`Hinweis`, B9, ASVS V3): Ausnahme der Skript-Richtlinie für den Scanner-Worker; datierte Annahme durch Fabian empfohlen. | Offen (Security Review 2026-12). |

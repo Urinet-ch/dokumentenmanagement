@@ -14,7 +14,8 @@ Funktionalität: Mein Konto
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Dann ist das Benutzerelement als aktuelle Seite markiert
   Und zeigt «Mein Konto» die Abschnitte «Angaben zur Person, Anmeldung und Sicherheit, Darstellung, Hilfe und Einführung, Dieses Gerät, Abmelden»
-  Und ist «Mein Konto» ohne Überlauf und axe-Befund
+  Und ist «Mein Konto» ohne Überlauf und Sichtbefund
+  Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
   Und hat «Mein Konto» keine Daten an das Archiv gesendet
 
   Beispiele:

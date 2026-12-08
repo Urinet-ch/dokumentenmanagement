@@ -1,5 +1,5 @@
 # language: de
-@spec-06 @benutzer-verwaltung
+@spec-06 @benutzer-verwaltung @infra-benutzer-verwaltung-testdaten
 Funktionalität: Benutzer des eigenen Mandanten verwalten
 
   @req-3.1 @req-4.8 @req-4.13 @req-7.5

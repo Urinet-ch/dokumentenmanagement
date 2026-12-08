@@ -309,6 +309,24 @@ Summe REMOVE_CREDENTIAL: 1
 ```
 Die Zeilen sind sinngemäss wiedergegeben (Zeit, Typ, Benutzerkennung, Client); das genaue Format gibt das Skript vor.
 
+## SR-B2-01: Realm auf Stufe A nachrüsten
+
+Der Realm-Import wirkt nur bei der Erstanlage. Auf einer bestehenden Stufe A die folgenden Einstellungen anhand von
+[`realm-export.json`](../../keycloak/realm-export.json) angleichen:
+
+1. In den Realm-Einstellungen Refresh-Token-Widerruf und Rotation aktivieren sowie die dort festgelegten maximalen und
+   Leerlauf-Laufzeiten der Offline-Sitzungen setzen.
+2. Aus der zusammengesetzten Standardrolle `default-roles-urinet-archiv` die Rolle `offline_access` entfernen.
+3. Beim Client `archiv-pwa` die Standard-Scopes mit dem Export abgleichen und alle optionalen Scopes entfernen.
+4. Dem Dienstkonto `archiv-verwaltung` die Rolle `manage-consent` von `realm-management` zuweisen; sie wird nur für den
+   serverseitigen Widerruf der PWA-Einwilligung verwendet.
+5. Bestehende Einwilligungen und Offline-Sitzungen des Clients `archiv-pwa` widerrufen. Den Abschluss erst bestätigen,
+   wenn keine solche Sitzung mehr besteht.
+
+Danach die wirksamen Realm-Einstellungen, Scope-Zuordnungen und den Widerruf einer vorhandenen Einwilligung prüfen.
+Keine anderen Clients oder Benutzersitzungen ändern. Der Nachweis `RealmExportKeycloakTest` prüft den Export gegen einen
+frisch importierten Keycloak; er ersetzt die Prüfung der bestehenden Stufe A nicht.
+
 ## Kontoverwaltung einschränken (Aufgabe 26.2)
 Spec 06, Req 11.5: In der Kontoverwaltung ändert ein Benutzer weder Benutzername, Name, E-Mail noch Mandant und verknüpft kein
 Google-Konto (eine bestehende Verknüpfung darf er lösen, entschieden von Fabian am 28.11.2026). Der Realm-Export regelt das seit 26.2 selbst (Vor- und Nachname nur für `admin` änderbar; die Pflichtaktion

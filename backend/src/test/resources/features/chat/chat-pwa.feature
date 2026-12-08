@@ -5,7 +5,7 @@
 # Szenarien belegen nur die Oberfläche; Rechte, Sichtbarkeit, Protokoll (Req 4.3) und Rate-Limit belegt das Backend.
 # Den Menüpunkt schaltet Aufgabe 7.4b ein, darum öffnen die Szenarien die Seite über die Adresse. Alle Daten sind
 # synthetisch.
-@spec-02 @browser @attrappe
+@spec-02 @browser @attrappe @infra-export-mail-testaufraeumen
 Funktionalität: Chat in der PWA
 
   Grundlage:
@@ -107,6 +107,17 @@ Funktionalität: Chat in der PWA
     Und ist die Quelle «Protokoll» nicht klickbar
     Wenn ich auf die Quelle «Rechnung Vereinsfest Seedorf» tippe
     Dann bin ich auf der Seite des Dokuments «Rechnung Vereinsfest Seedorf»
+
+  @req-6.1
+  Szenario: Die Antwort zeigt Verweise als Text
+    Angenommen Keycloak kennt mich als «inhaber» im Mandanten «urinet»
+    Wenn ich die Seite «/chat» öffne
+    Und ich mich anmelde
+    Und ich die Frage «![Bild](https://example.invalid/bild) [Link](https://example.invalid/ziel)» sende
+    Dann sehe ich die Antwort:
+      """
+      Antwort auf «![Bild](https://example.invalid/bild) [Link](https://example.invalid/ziel)».
+      """
 
   @req-5.5
   Szenario: Mehr als 100 Fragen in der Stunde

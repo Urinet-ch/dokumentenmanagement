@@ -1,5 +1,5 @@
 # language: de
-@spec-12 @browser @attrappe
+@spec-12 @browser @attrappe @infra-startseite-testaufraeumen
 Funktionalität: Persönliche Startseite im Browser
   Die Startseite kann individuell angepasst werden, ohne die Navigation oder Berechtigungen zu verändern.
 
@@ -122,9 +122,11 @@ Funktionalität: Persönliche Startseite im Browser
     Angenommen die persönliche Startseiten-API ist bereit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Dann sind Favoriten und Gruppen als Überschriften und Listen ausgezeichnet
-    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich die Startseite anpasse
-    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund
+    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-4.5
   Szenario: Ein Konflikt lädt den Stand des anderen Geräts

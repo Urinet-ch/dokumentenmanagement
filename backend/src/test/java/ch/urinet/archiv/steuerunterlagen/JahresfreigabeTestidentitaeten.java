@@ -21,7 +21,7 @@ public class JahresfreigabeTestidentitaeten {
     @Inject
     IdentitaetsDienst identitaet;
 
-    @Before("@jahresfreigabe-testidentitaeten")
+    @Before("@infra-jahresfreigabe-testidentitaeten")
     public void testbenutzerBereitstellen() {
         if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
             throw new IllegalStateException("Test-Identitätsdienst ist nicht verfügbar");
@@ -29,7 +29,7 @@ public class JahresfreigabeTestidentitaeten {
         benutzerSetzen(stub, "urinet", "treuhaender-urinet", Rolle.TREUHAENDER);
     }
 
-    @Before("@jahresfreigabe-zielpruefung")
+    @Before("@infra-jahresfreigabe-zielpruefung")
     public void weitereTestbenutzerBereitstellen() {
         if (!(identitaet instanceof IdentitaetsDienstStub stub)) {
             throw new IllegalStateException("Test-Identitätsdienst ist nicht verfügbar");

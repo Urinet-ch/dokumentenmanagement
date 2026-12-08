@@ -85,7 +85,7 @@ public class ScanEingangSchritte {
     private final Map<String, String> hashes = new LinkedHashMap<>();
     private boolean sshRsa;
 
-    @Before("@req-1.5")
+    @Before("@infra-scan-eingang-ssh-rsa")
     public void sshRsaKonfigurieren() {
         sshRsa = true;
     }

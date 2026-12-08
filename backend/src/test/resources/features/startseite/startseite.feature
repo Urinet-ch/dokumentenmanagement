@@ -1,5 +1,5 @@
 # language: de
-@spec-12
+@spec-12 @infra-startseite-testaufraeumen
 Funktionalität: Persönliche Startseite
   Die Schnellansicht wird je Benutzer im Schema seines Mandanten angepasst. Die Rechte der Kacheln bleiben massgeblich.
   Der geräteübergreifende Nachweis ergänzt diese REST-Szenarien in startseite-ui.feature.
@@ -103,7 +103,7 @@ Funktionalität: Persönliche Startseite
     Wenn das Token «startseite» DELETE «/api/v1/ich/startseite» mit einem leeren JSON-Objekt aufruft
     Dann antwortet das Archiv auf die Token-Anfrage mit Status 403 und Fehlercode «NICHT_ERLAUBT»
 
-  @req-5.2 @req-10.3 @wissen-freischaltung
+  @req-5.2 @req-10.3 @wissen-freischaltung @infra-wissen-freischaltung-testaufraeumen
   Szenario: Ausgeschaltetes Wissen bleibt aus dem Startseitenkatalog und kann nicht favorisiert werden
     Angenommen Wissen ist für «vhf-gsk» abgeschaltet
     Wenn «inhaber-vhf-gsk» die Startseite abfragt
@@ -120,7 +120,7 @@ Funktionalität: Persönliche Startseite
     Wenn «inhaber-urinet» die Startseite abfragt
     Dann ist die Startseitenantwort HTTP 200 mit ETag «0»
 
-  @req-8.2 @benutzer-verwaltung
+  @req-8.2 @benutzer-verwaltung @infra-benutzer-verwaltung-testdaten
   Szenario: Deaktivieren und Reaktivieren behalten die persönliche Anpassung
     Angenommen die frische Anmeldung ist für den Test bestätigt
     Und ein synthetischer aktiver Mitarbeiter besteht
@@ -128,7 +128,7 @@ Funktionalität: Persönliche Startseite
     Wenn der Inhaber den Mitarbeiter deaktiviert und wieder reaktiviert und die Anpassung prüft
     Dann bleibt die Startseitenanpassung erhalten
 
-  @req-8.2 @benutzer-verwaltung
+  @req-8.2 @benutzer-verwaltung @infra-benutzer-verwaltung-testdaten
   Szenario: Die Benutzerlöschung entfernt die persönliche Anpassung samt Elementen
     Angenommen die frische Anmeldung ist für den Test bestätigt
     Und ein synthetischer aktiver Mitarbeiter besteht

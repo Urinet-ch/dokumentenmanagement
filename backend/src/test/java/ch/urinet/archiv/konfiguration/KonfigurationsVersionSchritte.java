@@ -497,7 +497,7 @@ public class KonfigurationsVersionSchritte {
         }, StepUp.class);
     }
 
-    @Before("@20-1-abbild or @20-2-rest")
+    @Before("@infra-konfigurationsgrenzen-testsetup")
     public void grenzenFuerEinstellungsszenarienIsolieren(Scenario szenario) throws SQLException {
         urspruenglicheGrenzen = ClientProxy.unwrap(grenzen);
         kleineEinstellungsgrenze = szenario.getSourceTagNames().contains("@grenze-einstellungen-zwei");

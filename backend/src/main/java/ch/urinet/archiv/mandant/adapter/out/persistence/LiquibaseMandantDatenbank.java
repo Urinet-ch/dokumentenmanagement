@@ -44,6 +44,8 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
             "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag",
             "steuer_nachlauf_korrektur");
+    /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
+    static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
     private final EigentuemerVerbindung eigentuemer;
     private final String appRolle;
@@ -295,6 +297,12 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         }
     }
 
+    /**
+     * Rechte der App-Rolle im Schema {@code public}, bei jedem Start erneut (auch nach einem Restore ohne ACLs). Im
+     * Mandantenregister liest sie und ändert nur die Einstellungen, die sie selbst pflegt (Changeset 047); Eintragen,
+     * Aktivieren und Abbau schreibt {@link PanacheMandantRegister} über die Eigentümer-Verbindung. Das REVOKE nimmt auch
+     * ein früher vergebenes Tabellenrecht zurück; alles in einer Transaktion, damit kein Zwischenstand sichtbar wird.
+     */
     @Override
     public void gemeinsamesSchemaBerechtigen() {
         try (Connection verbindung = eigentuemer.oeffnen(); Statement befehl = verbindung.createStatement()) {
@@ -302,19 +310,36 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
             if (!rolleVorhanden(verbindung)) {
                 return;
             }
-            befehl.execute("grant usage on schema public to " + appRolle);
-            befehl.execute("grant select, insert, update, delete on public.mandant, public.auftrag, public.api_client, "
-                    + "public.verwaltung_vorgang to "
-                    + appRolle);
-            befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
-            befehl.execute("grant select, insert on public.benutzername_sperre to " + appRolle);
-            befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
-            befehl.execute("grant select, insert on public.sicherung_export to " + appRolle);
-            befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
-            befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
+            verbindung.setAutoCommit(false);
+            try {
+                gemeinsameRechte(befehl);
+                verbindung.commit();
+            } catch (SQLException | RuntimeException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Rechte im Schema public nicht vergeben", e);
         }
+    }
+
+    private void gemeinsameRechte(Statement befehl) throws SQLException {
+        befehl.execute("grant usage on schema public to " + appRolle);
+        befehl.execute("revoke all on public.mandant from " + appRolle);
+        befehl.execute("grant select on public.mandant to " + appRolle);
+        befehl.execute("grant update (" + String.join(", ", REGISTER_SPALTEN_APP) + ") on public.mandant to "
+                + appRolle);
+        befehl.execute("grant select, insert, update, delete on public.auftrag, public.api_client, "
+                + "public.verwaltung_vorgang to "
+                + appRolle);
+        befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
+        befehl.execute("grant select, insert on public.benutzername_sperre to " + appRolle);
+        befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
+        befehl.execute("grant select, insert on public.sicherung_export to " + appRolle);
+        befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
+        befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
     }
 
     private void migrieren(Connection verbindung, String schema) {
