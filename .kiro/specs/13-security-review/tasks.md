@@ -77,7 +77,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.1, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.2 B2 Anmeldung und Sitzung [Review]
+- [x] 43.2 B2 Anmeldung und Sitzung [Review]
+  - Erledigt 07.12.2026 (erste Lesung): Abschnitt B2 im Bericht; Befunde SR-B2-01 bis SR-B2-08 (1 `hoch`, 1 `mittel`,
+    3 `tief`, 3 `Hinweis`), Aufgaben 46.60 und 46.61.
   - _Anforderungen: 3.2, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -253,3 +255,15 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - Betroffen: Spec 01, Req 15.5. Prüfbereich B8, ASVS V14, V16.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.8_
+
+- [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
+  - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
+  - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.2_
+
+- [ ] 46.61 SR-B2-02 Zugangsdaten beim Zurücksetzen und Reaktivieren (`mittel`) [Backend]
+  - Betroffen: Spec 06, Req 3.10, 3.13; Spec 01, Req 2.1. Prüfbereich B2, ASVS V6.
+  - Ändert voraussichtlich das Verhalten der Verwaltung nach Spec 06 → im PR unter «Offen für Fabian» (7.7).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.2_
