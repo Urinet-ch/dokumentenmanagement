@@ -142,10 +142,16 @@ damit kein PR an einer neuen Regel scheitert, bevor der Bestand bewertet ist.
 ## Inventar der Endpunkte
 Ein JUnit-Test liest die Ressourcen (Pfad, Methode, Rechte-Markierung, Scope) und schreibt bzw. vergleicht
 `docs/sicherheit/endpunkt-inventar.md`. Spalten: Pfad, Methode, Ressource, Rechteprüfung (Zeile A-Nummer, Markierung
-oder Scope), Vertraulichkeit (`geprüft in <Klasse>` oder `keine Dokumentinhalte`), Test. Die Spalten «Vertraulichkeit»
-und «Test» stammen aus einer gepflegten Zuordnung im Testcode; fehlt ein Eintrag, bricht der Test ab (2.2). Der Test
-erweitert `EndpunktWaechterTest` bzw. nutzt dessen Ermittlung der Endpunkte. Weil der Test eine Datei unter `docs/`
-liest, kommt er in die Liste von `NurSpecTest`.
+oder Scope), Vertraulichkeit je Operation (`geprüft in <Laufzeittest>`, `keine Dokumentinhalte` oder
+`Lücke: kein Laufzeittest`), Test (Laufzeittest der konkreten Operation oder `Lücke`). Ein Laufzeittest steht nur bei
+der Methode und dem Pfad, die er tatsächlich aufruft; statische Filter- und Wächtertests zählen nicht. Wo eine
+Operation Dokumentinhalte, Metadaten, Gespräche, Auswertungen oder Exporte betrifft, aber kein solcher Test zugeordnet
+ist, weisen beide Spalten die Lücke aus. Ein fehlender Zuordnungsschlüssel oder eine im Inventar fehlende/abweichende
+Endpunktzeile bricht den Test ab (2.2); eine ausdrücklich als `Lücke` bezeichnete Zuordnung bleibt sichtbar und wird
+in 43.3 geprüft. Endpunkte ohne HTTP-Verb oder Umsetzung sowie öffentliche Pfade ausserhalb `/public/v<n>` führen
+ebenfalls zum Abbruch, statt stillschweigend ausgelassen zu werden. Die Ermittlung nutzt dieselben
+Methoden-Erkennungshilfen wie `EndpunktWaechterTest`, dessen Prüfung die Ressourcen unabhängig validiert. Weil der Test
+eine Datei unter `docs/` liest, kommt er in die Liste von `NurSpecTest`.
 
 ## Befunde
 ### Stufen

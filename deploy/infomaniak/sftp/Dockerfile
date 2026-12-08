@@ -13,6 +13,7 @@ RUN set -eu; \
         [ "$versuch" -lt 3 ] || exit 1; \
         sleep 15; \
     done \
+    && dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package}\t${Version}\n' | awk '$1 == "ii" {print $2 "\t" $3}' >&2 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

@@ -134,6 +134,9 @@ class ChatSteuerDurchgangTest {
         CompletableFuture<Void> fertig = new CompletableFuture<>();
         try {
             fragen.starten(annahme, ausgabe -> {
+                if (ausgabe instanceof ChatAusgabe.Werkzeug) {
+                    assertThat(aufrufe).contains("steuerwerkzeugVormerken");
+                }
                 ausgaben.add(ausgabe);
                 if (ausgabe.letzte()) fertig.complete(null);
             }, new ChatAbbruch());

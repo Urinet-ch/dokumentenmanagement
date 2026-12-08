@@ -1,7 +1,8 @@
 package ch.urinet.archiv.mandant.adapter.out.persistence;
 
-import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.application.MandantAbbauRegister;
+import ch.urinet.archiv.mandant.application.MandantFehler;
+import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -45,9 +46,7 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
     @Transactional
     public List<Mandant> aktive() {
         return MandantEintrag.<MandantEintrag>list("aktiv = true order by code").stream()
-                .map(e -> new Mandant(new MandantCode(e.code), e.name, e.schemaName, e.bucket,
-                        new Geschaeftsjahresende(e.geschaeftsjahrEnde), e.aktiv,
-                        new MandantVerwaltungsrollen(List.of(e.verwaltungRollen))))
+                .map(PanacheMandantRegister::ausEintrag)
                 .toList();
     }
 
@@ -58,9 +57,7 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
         if (eintrag == null || !inProvisionierung(eintrag)) {
             return Optional.empty();
         }
-        return Optional.of(new Mandant(code, eintrag.name, eintrag.schemaName, eintrag.bucket,
-                new Geschaeftsjahresende(eintrag.geschaeftsjahrEnde), false,
-                new MandantVerwaltungsrollen(List.of(eintrag.verwaltungRollen))));
+        return Optional.of(ausEintrag(eintrag));
     }
 
     @Override
@@ -78,6 +75,18 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
                 && !eintrag.abbauAbgeschlossen;
     }
 
+    static Mandant ausEintrag(MandantEintrag eintrag) {
+        MandantCode code = new MandantCode(eintrag.code);
+        if (!code.schema().equals(eintrag.schemaName)) {
+            throw new MandantFehler(MandantFehler.Grund.SCHEMA_ABWEICHUNG,
+                    "Schema im Register stimmt nicht mit dem Mandant-Code überein; Start abgebrochen (Mandant "
+                            + code.wert() + ")");
+        }
+        return new Mandant(code, eintrag.name, eintrag.schemaName, eintrag.bucket,
+                new Geschaeftsjahresende(eintrag.geschaeftsjahrEnde), eintrag.aktiv,
+                new MandantVerwaltungsrollen(List.of(eintrag.verwaltungRollen)));
+    }
+
     @Override
     @Transactional
     public Optional<Instant> erstellt(MandantCode code) {
@@ -92,9 +101,7 @@ public class PanacheMandantRegister implements MandantRegister, MandantAbbauRegi
         if (eintrag == null) {
             return Optional.empty();
         }
-        Mandant mandant = new Mandant(code, eintrag.name, eintrag.schemaName, eintrag.bucket,
-                new Geschaeftsjahresende(eintrag.geschaeftsjahrEnde), eintrag.aktiv,
-                new MandantVerwaltungsrollen(List.of(eintrag.verwaltungRollen)));
+        Mandant mandant = ausEintrag(eintrag);
         return Optional.of(new MandantAbbauRegister.Status(mandant,
                 Optional.ofNullable(eintrag.deaktiviertAm).map(OffsetDateTime::toInstant),
                 Optional.ofNullable(eintrag.vollexportBestaetigt), eintrag.abbauAbgeschlossen));
