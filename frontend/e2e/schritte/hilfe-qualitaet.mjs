@@ -2,7 +2,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { verzeichnisOeffnen } from '../hilfen/hilfe-verzeichnis.mjs';
 import { createHash } from 'node:crypto';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { AUSSTELLER, basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 
 Given(/^das Farbschema ist «(hell|dunkel)»$/, async function (schema) {
@@ -22,21 +22,18 @@ Given(/^das Farbschema ist «(hell|dunkel)»$/, async function (schema) {
 });
 
 async function pruefen(seite, ort) {
-  const ergebnis = await seite.evaluate(async () => ({
-    ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
+  const ueberlauf = await seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
       .some((e) => e.scrollWidth > e.clientWidth),
-    befunde: (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
-      id, targets: nodes.map((node) => ({ target: node.target, html: node.html, detail: node.failureSummary })),
-    })),
-  }));
-  assert.equal(ergebnis.ueberlauf, false, `${ort}: waagrechter Bildlauf`);
-  assert.deepEqual(ergebnis.befunde, [], `${ort}: ${JSON.stringify(ergebnis.befunde)}`);
+  );
+  const befunde = await axeBefunde(seite, null);
+  assert.equal(ueberlauf, false, `${ort}: waagrechter Bildlauf`);
+  assert.deepEqual(befunde, [], `${ort}: ${JSON.stringify(befunde)}`);
 }
 
 async function aufzeichnungStarten(welt) {
   const seite = welt.seite;
   await seite.waitForLoadState('networkidle');
-  await seite.evaluate(axe.source);
   welt.hilfeAnfragen = [];
   seite.on('request', (anfrage) => {
     const url = new URL(anfrage.url());
@@ -133,7 +130,7 @@ When('ich die Hilfe wiederholt sofort mit Escape schliesse', async function () {
   }
 });
 
-Then('meldet axe keinen Befund und die Hilfe sendet keine zusätzlichen API- oder fremden Anfragen', function () {
+Then('sendet die Hilfe keine zusätzlichen API- oder fremden Anfragen', function () {
   assert.deepEqual(this.hilfeAnfragen, []);
   assert.deepEqual(this.fremdeAnfragenBeimLaden, []);
 });

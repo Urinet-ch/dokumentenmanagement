@@ -11,7 +11,8 @@ Funktionalität: Steuerübersicht in der PWA
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Steuerübersicht» wähle
     Dann zeigt die Steuerübersicht beide Werte, Summen und Quellen
-    Und ist die Steuerübersicht ohne Überlauf und axe-Befund
+    Und ist die Steuerübersicht ohne Überlauf und Sichtbefund
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |

@@ -16,7 +16,8 @@ Funktionalität: Chat-Antworten in der PWA bewerten
     Und steht der Datenschutzhinweis genau einmal auf der Seite, über der ersten Bewertung
     Wenn ich die erste Antwort mit zwei Sternen per Tastatur bewerte
     Und ich den Grund «Antwort falsch» und einen Freitext angebe und die Bewertung speichere
-    Dann hat die Bewertung keinen axe-Befund und keinen horizontalen Überlauf
+    Dann hat die Bewertung keinen Sichtbefund und keinen horizontalen Überlauf
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich auf «Neues Gespräch» klicke
     Und ich das Gespräch «Wissen zur Probe» öffne
     Dann ist die Bewertung mit zwei Sternen und ihrem Freitext wieder da

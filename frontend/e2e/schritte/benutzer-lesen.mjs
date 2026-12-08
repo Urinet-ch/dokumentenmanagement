@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 
 const PERSON = {
   id: 'probe', etag: 'a'.repeat(64), benutzername: 'a.beispiel', vorname: 'Alex', nachname: 'Beispiel',
@@ -185,7 +185,7 @@ When('ich das Profil, den Rollendialog und den Löschdialog prüfe', async funct
   await this.seite.getByRole('button', { name: 'Abbrechen' }).click();
 });
 
-Then('sind Profil, Rollendialog und Löschdialog ohne Überlauf und axe-Befund bedienbar', async function () {
+Then('sind Profil, Rollendialog und Löschdialog ohne Überlauf und Sichtbefund bedienbar', async function () {
   assert.deepEqual(this.benutzerAktionen, []);
 });
 
@@ -304,19 +304,12 @@ Then('wird die Sperrung erst nach der Bestätigung einmal gesendet', async funct
 
 async function pruefen(welt, name) {
   await welt.seite.waitForTimeout(250);
-  await welt.seite.evaluate(axe.source);
-  const ergebnis = await welt.seite.evaluate(async () => ({
-    ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
+  const ueberlauf = await welt.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
-    befunde: (await window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    })).violations.map(({ id, nodes }) => ({
-      id,
-      targets: nodes.map((node) => ({ target: node.target, failureSummary: node.failureSummary })),
-    })),
-  }));
-  assert.equal(ergebnis.ueberlauf, false, `${name}: horizontaler Überlauf`);
-  assert.deepEqual(ergebnis.befunde, [], `${name}: ${JSON.stringify(ergebnis.befunde)}`);
+  );
+  assert.equal(ueberlauf, false, `${name}: horizontaler Überlauf`);
+  assert.deepEqual(await axeBefunde(welt.seite), [], `${name}: Sichtbefund`);
   if (process.env.BENUTZER_BILDER) {
     const ablauf = welt.seite.locator('[data-test=einladung-ablauf]');
     const ablaufSichtbar = await ablauf.count() > 0;
@@ -334,7 +327,7 @@ async function pruefen(welt, name) {
   }
 }
 
-Then('zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und axe-Befund', async function () {
+Then('zeigt die Benutzerverwaltung Liste, Anträge und Rollen ohne Überlauf und Sichtbefund', async function () {
   await this.seite.getByRole('link', { name: 'Alex Beispiel' }).waitFor();
   await this.seite.getByText('Rolle Inhaber vergeben').waitFor();
   await this.seite.getByText('25.11.2026 21:00').waitFor();
@@ -353,7 +346,7 @@ When('ich den synthetischen Benutzer öffne', async function () {
   await this.seite.getByRole('link', { name: 'Alex Beispiel' }).click();
 });
 
-Then('zeigt die {word} die offene Einladung mit unbekanntem Ablauf ohne Überlauf und axe-Befund', async function (seite) {
+Then('zeigt die {word} die offene Einladung mit unbekanntem Ablauf ohne Überlauf und Sichtbefund', async function (seite) {
   const liste = seite === 'Liste';
   assert.ok(liste || seite === 'Detailseite');
   const bereich = this.seite.locator(liste ? 'app-benutzer-liste' : 'app-benutzer-detail');
@@ -366,7 +359,7 @@ Then('zeigt die {word} die offene Einladung mit unbekanntem Ablauf ohne Überlau
   await pruefen(this, liste ? 'einladung-liste' : 'einladung-detail');
 });
 
-Then('zeigt die {word} die offene Einladung mit Ablauf «{word}» ohne Überlauf und axe-Befund', async function (seite, status) {
+Then('zeigt die {word} die offene Einladung mit Ablauf «{word}» ohne Überlauf und Sichtbefund', async function (seite, status) {
   const liste = seite === 'Liste';
   assert.ok(liste || seite === 'Detailseite');
   const bereich = this.seite.locator(liste ? 'app-benutzer-liste' : 'app-benutzer-detail');
@@ -379,7 +372,7 @@ Then('zeigt die {word} die offene Einladung mit Ablauf «{word}» ohne Überlauf
   await pruefen(this, `${liste ? 'einladung-liste' : 'einladung-detail'}-${status}`);
 });
 
-Then('zeigt das Benutzerdetail Status, Rechte und Token-Hinweis ohne Überlauf und axe-Befund', async function () {
+Then('zeigt das Benutzerdetail Status, Rechte und Token-Hinweis ohne Überlauf und Sichtbefund', async function () {
   await this.seite.getByRole('heading', { name: 'Alex Beispiel' }).waitFor();
   await this.seite.getByText('Nur eigene Dokumente').waitFor();
   await this.seite.getByText('22.11.2026 21:00', { exact: false }).waitFor();
@@ -388,7 +381,7 @@ Then('zeigt das Benutzerdetail Status, Rechte und Token-Hinweis ohne Überlauf u
   await pruefen(this, 'detail');
 });
 
-Then('zeigt die Rechte-Übersicht Gruppentabellen mit Spalten, Ergebnissen und Fussnoten ohne Überlauf und axe-Befund', async function () {
+Then('zeigt die Rechte-Übersicht Gruppentabellen mit Spalten, Ergebnissen und Fussnoten ohne Überlauf und Sichtbefund', async function () {
   const tabellen = this.seite.locator('app-benutzer-rechte table');
   await tabellen.first().waitFor();
   const struktur = await tabellen.evaluateAll((elemente) => elemente.map((tabelle) => ({
@@ -426,7 +419,7 @@ Then('fehlt der Menüpunkt Benutzer und es wurde kein Benutzer abgefragt', async
 
 const GERAETEDATEN = /webauthn|credential|schlüsselkennung|userlabel|authenticator-id/i;
 
-Then('zeigt die Benutzerliste «Passkey eingerichtet: Ja, 2 Passkeys» ohne Überlauf und axe-Befund', async function () {
+Then('zeigt die Benutzerliste «Passkey eingerichtet: Ja, 2 Passkeys» ohne Überlauf und Sichtbefund', async function () {
   const eintrag = this.seite.locator('[data-test=benutzer-liste] li').first();
   await eintrag.getByText('Ja, 2 Passkeys', { exact: true }).waitFor();
   assert.match((await eintrag.textContent()).replace(/\s+/g, ' '), /Passkey eingerichtet:\s*Ja, 2 Passkeys/);
@@ -453,7 +446,7 @@ Then('wurde die Benutzerliste mit dem Filter «ja» abgefragt', async function (
   await this.seite.locator('[data-test=benutzer-liste] li').first().waitFor();
 });
 
-Then('zeigt das Benutzerdetail «Passkey eingerichtet» «Ja, 2 Passkeys» ohne Gerätedaten, Überlauf und axe-Befund', async function () {
+Then('zeigt das Benutzerdetail «Passkey eingerichtet» «Ja, 2 Passkeys» ohne Gerätedaten, Überlauf und Sichtbefund', async function () {
   await this.seite.getByRole('heading', { name: 'Alex Beispiel' }).waitFor();
   const wert = this.seite.locator('[data-test=passkey]');
   assert.equal((await wert.textContent()).trim(), 'Ja, 2 Passkeys');
@@ -467,7 +460,7 @@ When('ich öffne den Dialog zum Zugang zurücksetzen', async function () {
   await this.seite.getByRole('dialog').waitFor();
 });
 
-Then('zeigt der Dialog die Option Passkeys löschen mit der Zahl 2, nicht gewählt, ohne Überlauf und axe-Befund', async function () {
+Then('zeigt der Dialog die Option Passkeys löschen mit der Zahl 2, nicht gewählt, ohne Überlauf und Sichtbefund', async function () {
   const dialog = this.seite.getByRole('dialog');
   const option = dialog.getByLabel('Auch die 2 Passkeys löschen');
   await option.waitFor();
@@ -510,7 +503,7 @@ Then('wird der Zugang nach Step-up genau einmal mit der Option Passkeys zurückg
   await pruefen(this, 'stepup-zugang');
 });
 
-Then('zeigt das Benutzerdetail die Fehlermeldung des Identitätsdienstes ohne Überlauf und axe-Befund', async function () {
+Then('zeigt das Benutzerdetail die Fehlermeldung des Identitätsdienstes ohne Überlauf und Sichtbefund', async function () {
   await this.seite.getByRole('alert').getByText('Der Identitätsdienst ist nicht erreichbar.', { exact: false }).waitFor();
   assert.deepEqual(this.benutzerAktionen.map((eintrag) => eintrag.status), [503]);
   assert.equal(await this.seite.getByRole('button', { name: 'Zugang zurücksetzen', exact: true }).isEnabled(), true);

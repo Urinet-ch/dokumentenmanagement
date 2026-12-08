@@ -6,8 +6,28 @@ import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 
 const basisUrl = process.env.ARCHIV_URL ?? 'http://localhost:8080';
 const browser = new Map();
+const WCAG_21_A_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
 
 setDefaultTimeout(30_000);
+
+export async function axeBefunde(seite, tags = WCAG_21_A_AA) {
+  const regelTags = tags ?? WCAG_21_A_AA;
+  if (!(await seite.evaluate(() => typeof window.axe !== 'undefined'))) {
+    await seite.evaluate(axe.source);
+  }
+  const befunde = await seite.evaluate(async (runTags) => {
+    const ergebnis = await window.axe.run(
+      document,
+      { runOnly: { type: 'tag', values: runTags } },
+    );
+    return ergebnis.violations.map(({ id, impact, nodes }) => ({
+      id,
+      impact,
+      nodes: nodes.map(({ target, html, failureSummary }) => ({ target, html, failureSummary })),
+    }));
+  }, regelTags);
+  return befunde;
+}
 
 Before(async function ({ pickle }) {
   // Der Standard (chromium-headless-shell) hat keinen PDF-Viewer und lädt ein <object type=application/pdf> nie; Szenarien
@@ -59,20 +79,13 @@ Then(/^liefert der Deep Link «(.+)» die Startseite$/, async function (pfad) {
 });
 
 Then('hat die aktuelle Seite keine kritischen oder schweren axe-Befunde', async function () {
-  if (!(await this.seite.evaluate(() => typeof window.axe !== 'undefined'))) {
-    await this.seite.evaluate(axe.source);
-  }
-  const befunde = await this.seite.evaluate(async () =>
-    window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    }),
-  );
-  const schwere = befunde.violations
+  const befunde = await axeBefunde(this.seite);
+  const schwere = befunde
     .filter(({ impact }) => impact === 'critical' || impact === 'serious')
-    .map(({ id, impact }) => ({ id, impact }));
-  const rest = befunde.violations
+    .map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target) }));
+  const rest = befunde
     .filter(({ impact }) => impact !== 'critical' && impact !== 'serious')
-    .map(({ id, impact }) => ({ id, impact }));
+    .map(({ id, impact, nodes }) => ({ id, impact, nodes: nodes.map(({ target }) => target) }));
   if (rest.length) {
     console.info(`[KA11Y] ${new URL(this.seite.url()).pathname}: ${JSON.stringify(rest)}`);
   }
