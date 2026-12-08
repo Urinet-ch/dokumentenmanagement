@@ -1023,7 +1023,7 @@ public class ChatSchritte {
                 antworten.add(n);
             }
         });
-        assertThat(antworten).isNotEmpty();
+        assertThat(antworten).hasSize(2);
         for (JsonNode n : antworten) {
             assertThat(n.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
             assertThat(n.path("quellen")).hasSize(1);
@@ -1032,6 +1032,8 @@ public class ChatSchritte {
             assertThat(quelle.path("titel").asText("")).isEmpty();
             assertThat(quelle.path("link").asText("")).isEmpty();
         }
+        assertThat(antworten.stream().map(n -> n.path("quellen").get(0))
+                .filter(q -> "kennzahl".equals(q.path("werkzeug").asText()))).hasSize(1);
     }
 
     // ---- Mandanten und Threads

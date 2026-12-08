@@ -196,7 +196,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     public List<ChatWerkzeugDokument> werkzeugDokumente(UUID gespraech) {
         String s = schema();
-        return abfragen("select aufruf.wert ->> 'name', dokument.id::uuid from " + s
+        return abfragen("select nachricht.id, aufruf.wert ->> 'name', dokument.id::uuid from " + s
                         + ".chat_nachricht nachricht "
                         + "cross join lateral jsonb_array_elements(nachricht.werkzeuge) with ordinality "
                         + "as aufruf(wert, nr_aufruf) "
@@ -204,7 +204,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
                         + "with ordinality as dokument(id, nr_dokument) "
                         + "where nachricht.gespraech_id = ? and nachricht.rolle = 'ASSISTENT' "
                         + "order by nachricht.id, aufruf.nr_aufruf, dokument.nr_dokument",
-                z -> new ChatWerkzeugDokument(z.getString(1), z.getObject(2, UUID.class)), gespraech);
+                z -> new ChatWerkzeugDokument(z.getLong(1), z.getString(2), z.getObject(3, UUID.class)), gespraech);
     }
 
     @Override

@@ -270,9 +270,10 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
         antwort(ZWEITER, fremderMandant,
                 new WerkzeugAufruf("dokumente_suchen", Map.of(), List.of(nurAndere), Optional.empty()));
 
-        assertThat(im(URINET, () -> speicher.werkzeugDokumente(a))).containsExactly(
-                new ChatWerkzeugDokument("dokumente_suchen", eins), new ChatWerkzeugDokument("dokumente_suchen", zwei),
-                new ChatWerkzeugDokument("dokument_zeigen", zwei), new ChatWerkzeugDokument("dokumente_suchen", drei));
+        assertThat(im(URINET, () -> speicher.werkzeugDokumente(a)))
+                .extracting(w -> w.werkzeug() + ":" + w.dokumentId())
+                .containsExactly("dokumente_suchen:" + eins, "dokumente_suchen:" + zwei,
+                        "dokument_zeigen:" + zwei, "dokumente_suchen:" + drei);
         assertThat(im(URINET, () -> speicher.werkzeugDokumente(gleicherBenutzer))).extracting(
                 ChatWerkzeugDokument::dokumentId).containsExactly(nurAndere);
         assertThat(im(URINET, () -> speicher.werkzeugDokumente(neu))).as("neues Gespräch beginnt leer").isEmpty();
@@ -307,9 +308,10 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
         });
         antwort(URINET, g, new WerkzeugAufruf("dokumente_suchen", Map.of(), List.of(zwei, eins), Optional.empty()));
 
-        assertThat(im(URINET, () -> speicher.werkzeugDokumente(g))).containsExactly(
-                new ChatWerkzeugDokument("dokumente_suchen", eins), new ChatWerkzeugDokument("dokumente_suchen", zwei),
-                new ChatWerkzeugDokument("dokumente_suchen", eins));
+        assertThat(im(URINET, () -> speicher.werkzeugDokumente(g)))
+                .extracting(w -> w.werkzeug() + ":" + w.dokumentId())
+                .containsExactly("dokumente_suchen:" + eins, "dokumente_suchen:" + zwei,
+                        "dokumente_suchen:" + eins);
     }
 
     /** Spec 04, Req 22.7: ab der ersten Wissensantwort keine Antwort mehr ans Modell, die Fragen schon. */

@@ -206,6 +206,12 @@ Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
       | ende     |                 |           |        |           | 10/2         |
     Wenn «mitarbeiter-urinet» die Frage «Frage eins» stellt
     Und das Chat-Dokument «D1» auf INTERN umgestuft wird
+    Und der Testagent liefert diese Folge:
+      | art      | name     | dokumente | belege | parameter     | wert          |
+      | werkzeug | kennzahl |           |        |               |               |
+      | ergebnis | kennzahl | D1        | 1      | messgroesse=X |               |
+      | text     |          |           |        |               | Antwort zwei  |
+      | ende     |          |           |        |               | 10/2          |
     Und «mitarbeiter-urinet» im eigenen Gespräch die Frage «Frage zwei» stellt
     Dann erhielt der Testagent zur letzten Frage diesen Verlauf:
       | rolle     | inhalt                                                                    |
