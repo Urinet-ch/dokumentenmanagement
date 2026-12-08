@@ -33,10 +33,14 @@ class Werkzeugstarter {
 
     private static final Logger LOG = Logger.getLogger(Werkzeugstarter.class);
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
-    private static final int MAX_AUSGABE = 16 * 1024;
+    private static final int MAX_AUSGABE = 1024 * 1024;
 
     /** Exit-Code und Ende der Ausgabe (nur zur Einordnung, nie loggen). */
-    record Lauf(int exitCode, String ausgabe) {
+    record Lauf(int exitCode, String ausgabe, boolean ausgabeAbgeschnitten) {
+
+        Lauf(int exitCode, String ausgabe) {
+            this(exitCode, ausgabe, false);
+        }
 
         boolean erfolgreich() {
             return exitCode == 0;
@@ -90,7 +94,7 @@ class Werkzeugstarter {
             beenden(prozess, container);
             throw zeitueberschreitung(befehl);
         }
-        return new Lauf(prozess.exitValue(), ende(ausgabe));
+        return new Lauf(prozess.exitValue(), ende(ausgabe), ausgabeAbgeschnitten(ausgabe));
     }
 
     /** Vollständige Befehlszeile; im Container-Modus mit {@code docker run} ohne Netz und ohne Rechte. */
@@ -104,6 +108,10 @@ class Werkzeugstarter {
                     "-e", "HOME=/tmp", "-e", "TMPDIR=" + verzeichnis, "-e", "LANG=C.UTF-8", "-e", "OMP_THREAD_LIMIT=1",
                     "-v", verzeichnis + ":" + verzeichnis, "-w", verzeichnis, image));
         });
+        if (einstellungen.containerImage().isPresent() || System.getProperty("os.name").startsWith("Linux")) {
+            String grenze = Long.toString(einstellungen.maxSpeicherBytes());
+            zeile.addAll(List.of("/usr/bin/prlimit", "--as=" + grenze, "--data=" + grenze, "--"));
+        }
         zeile.add(befehl.programm());
         zeile.addAll(befehl.argumente());
         return zeile;
@@ -177,6 +185,14 @@ class Werkzeugstarter {
             return new String(ein.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             return "";
+        }
+    }
+
+    private static boolean ausgabeAbgeschnitten(Path ausgabe) {
+        try {
+            return Files.size(ausgabe) > MAX_AUSGABE;
+        } catch (IOException e) {
+            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE, "Werkzeugausgabe nicht lesbar", e);
         }
     }
 

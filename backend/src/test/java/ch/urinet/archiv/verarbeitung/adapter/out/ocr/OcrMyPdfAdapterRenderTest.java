@@ -39,14 +39,12 @@ class OcrMyPdfAdapterRenderTest {
 
     @Test
     void layoutTextWieImGoldenLauf() throws Exception {
-        Fake starter = new Fake("");
+        Fake starter = new Fake("Pages: 1\n");
         String text = adapter(starter).layoutText(pdf(), Duration.ofSeconds(30));
 
         assertThat(text).isEqualTo("Text mit  Layout");
-        assertThat(starter.befehle).singleElement().satisfies(b -> {
-            assertThat(b.programm()).isEqualTo("pdftotext");
-            assertThat(b.argumente()).containsSubsequence("-layout", "-enc", "UTF-8");
-        });
+        assertThat(starter.befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdftotext");
+        assertThat(starter.befehle.getLast().argumente()).containsSubsequence("-layout", "-enc", "UTF-8");
     }
 
     @Test

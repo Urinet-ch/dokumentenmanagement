@@ -65,6 +65,21 @@ class EinstellungsInventarTest {
     }
 
     @Test
+    void verarbeitungsgrenzenSindImInventarUndAlsStartwerteKonfiguriert() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-speicher-bytes")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-pixel")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-seiten")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.ocr.max-speicher-bytes")).isEqualTo("536870912");
+        assertThat(properties.getProperty("archiv.ocr.max-pixel")).isEqualTo("25000000");
+        assertThat(properties.getProperty("archiv.ocr.max-seiten")).isEqualTo("500");
+    }
+
+    @Test
     void testprofilWirdUebersprungenAberAndereProfileWerdenGeprueft() {
         assertThat(EinstellungsInventar.schluessel("%test.archiv.neu")).isNull();
         assertThat(EinstellungsInventar.schluessel("%dev.archiv.neu")).isEqualTo("archiv.neu");

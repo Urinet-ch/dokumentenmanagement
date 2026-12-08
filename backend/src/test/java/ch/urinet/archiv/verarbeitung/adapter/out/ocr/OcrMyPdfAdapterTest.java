@@ -7,11 +7,18 @@ import ch.urinet.archiv.verarbeitung.domain.OcrQuelle;
 import ch.urinet.archiv.verarbeitung.domain.PdfaFehlt;
 import ch.urinet.archiv.verarbeitung.domain.Quelltyp;
 import ch.urinet.archiv.wissen.domain.WissenVertraulichkeitsvermerk;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -73,10 +80,10 @@ class OcrMyPdfAdapterTest {
         assertThat(p.ergebnis.ocrAusgefuehrt()).isTrue();
         assertThat(p.ergebnis.volltext()).contains("Rechnung").contains("4711");
         assertThat(p.ergebnis.vorschaubilder()).hasSize(1);
-        assertThat(befehle).extracting(Befehl::programm).containsExactly("img2pdf", "ocrmypdf", "pdftotext",
-                "pdftoppm");
-        assertThat(befehle.get(1).argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
-                .doesNotContain("--skip-text");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("img2pdf", "pdfinfo", "pdfimages",
+                "ocrmypdf", "pdftotext", "pdftoppm");
+        assertThat(ocrmypdf().argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
+                .containsSubsequence("--max-image-mpixels", "25").doesNotContain("--skip-text");
     }
 
     @Test
@@ -85,7 +92,8 @@ class OcrMyPdfAdapterTest {
 
         assertThat(p.pdfa).isTrue();
         assertThat(p.ergebnis.volltext()).contains("Quittung");
-        assertThat(befehle).extracting(Befehl::programm).startsWith("heif-convert", "img2pdf", "ocrmypdf");
+        assertThat(befehle).extracting(Befehl::programm)
+                .startsWith("heif-info", "heif-convert", "img2pdf", "pdfinfo", "pdfimages", "ocrmypdf");
     }
 
     @Test
@@ -102,6 +110,81 @@ class OcrMyPdfAdapterTest {
         assertThat(seiten[1]).contains("Beta");
         assertThat(seiten[2]).contains("Gamma");
         assertThat(p.vorschauNamen).containsExactly("vorschau-1.png", "vorschau-2.png", "vorschau-3.png");
+    }
+
+    @Test
+    void bildKnappUnterDerPixelgrenzeWirdUnveraendertVerarbeitet() throws Exception {
+        adapter = adapterMitGrenzen(10_000, 500);
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(99, 100))));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(ocrmypdf().argumente()).containsSubsequence("--max-image-mpixels", "0.01");
+        assertThat(p.vorschauNamen).containsExactly("vorschau-1.png");
+    }
+
+    @Test
+    void bildKnappUeberDerPixelgrenzeWirdKontrolliertAbgelehnt() throws Exception {
+        adapter = adapterMitGrenzen(10_000, 500);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.PNG, synthetischesBild(101, 100))), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .hasMessageContaining("Pixelgrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("img2pdf", "pdfinfo", "pdfimages");
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    void pdfKnappUeberDerSeitengrenzeWirdVorOcrAbgelehnt() throws Exception {
+        adapter = adapterMitGrenzen(25_000_000, 2);
+        byte[] pdf = OcrTestdateien.bildPdf(List.of(seite(0), seite(0), seite(0)));
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .hasMessageContaining("Seitengrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo");
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    void bildseitenKnappUeberDerSeitengrenzeWerdenVorWerkzeugaufrufAbgelehnt() throws Exception {
+        adapter = adapterMitGrenzen(25_000_000, 2);
+        byte[] bild = synthetischesBild(20, 20);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.PNG, bild), quelle(Quelltyp.PNG, bild), quelle(Quelltyp.PNG, bild)),
+                ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .hasMessageContaining("Seitengrenze");
+        assertThat(befehle).isEmpty();
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    void pdfKnappUnterDerSeitengrenzeWirdVerarbeitet() throws Exception {
+        adapter = adapterMitGrenzen(25_000_000, 3);
+        byte[] pdf = OcrTestdateien.bildPdf(List.of(seite(0), seite(0)));
+
+        Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)));
+
+        assertThat(p.pdfa).isTrue();
+        assertThat(p.vorschauNamen).containsExactly("vorschau-1.png", "vorschau-2.png");
+        assertThat(befehle).extracting(Befehl::programm).contains("ocrmypdf");
+    }
+
+    @Test
+    void pdfSeiteKnappUeberDerPixelgrenzeWirdVorOcrAbgelehnt() throws Exception {
+        adapter = adapterMitGrenzen(10_000, 500);
+        byte[] pdf = pdfMitFormat(24, 24);
+
+        assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PDF, pdf)), ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
+                .hasMessageContaining("Pixelgrenze");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pdfinfo", "pdfinfo");
+        assertThat(laufverzeichnisse()).isEmpty();
     }
 
     @Test
@@ -223,6 +306,36 @@ class OcrMyPdfAdapterTest {
 
     private Befehl ocrmypdf() {
         return befehle.stream().filter(b -> b.programm().equals("ocrmypdf")).reduce((a, b) -> b).orElseThrow();
+    }
+
+    private OcrMyPdfAdapter adapterMitGrenzen(long maxPixel, int maxSeiten) {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, 512L * 1024 * 1024, maxPixel, maxSeiten,
+                BASIS, Optional.of(image), "docker", "/usr/bin:/bin");
+        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
+                befehle.add(befehl);
+                return super.ausfuehren(befehl, laufverzeichnis, frist);
+            }
+        };
+        return new OcrMyPdfAdapter(einstellungen, starter, Clock.systemUTC());
+    }
+
+    private static byte[] synthetischesBild(int breite, int hoehe) {
+        BufferedImage bild = new BufferedImage(breite, hoehe, BufferedImage.TYPE_INT_RGB);
+        Graphics2D grafik = bild.createGraphics();
+        grafik.setColor(Color.WHITE);
+        grafik.fillRect(0, 0, breite, hoehe);
+        grafik.dispose();
+        return OcrTestdateien.png(bild);
+    }
+
+    private static byte[] pdfMitFormat(float breite, float hoehe) throws IOException {
+        try (PDDocument dokument = new PDDocument(); ByteArrayOutputStream ausgabe = new ByteArrayOutputStream()) {
+            dokument.addPage(new PDPage(new PDRectangle(breite, hoehe)));
+            dokument.save(ausgabe);
+            return ausgabe.toByteArray();
+        }
     }
 
     /** Prüft während der Verwertung (die Dateien bestehen nur dann) und danach, dass das Laufverzeichnis weg ist. */
