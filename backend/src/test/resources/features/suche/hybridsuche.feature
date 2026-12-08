@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Hybridsuche (Spec 02, Aufgabe 6.4)
   «GET /api/v1/dokumente?modus=hybrid» sucht mit dem Suchbegriff im Volltext (die besten 50) und über die Abschnitte
   (die 50 nächsten nach Kosinus, je Dokument der beste), führt beide Listen mit RRF zusammen und lässt die besten 30

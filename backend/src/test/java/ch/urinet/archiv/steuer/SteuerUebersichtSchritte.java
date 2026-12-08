@@ -98,7 +98,7 @@ public class SteuerUebersichtSchritte {
     @Inject JdbcSteuerUebersicht uebersicht;
     @Inject SteuerkategorienAbfrageKonfiguration kategorien;
 
-    @Before("@steuer-uebersicht")
+    @Before("@infra-steuer-uebersicht-testsetup")
     public void vorbereiten() throws SQLException {
         erwarteterPartner = "Partner A";
         worker = Executors.newSingleThreadExecutor();
@@ -126,7 +126,7 @@ public class SteuerUebersichtSchritte {
         QuarkusMock.installMockForType(freigeschaltet(), SteuerkategorienAbfrageKonfiguration.class);
     }
 
-    @After("@steuer-uebersicht")
+    @After("@infra-steuer-uebersicht-testaufraeumen")
     public void beenden() throws SQLException {
         try {
             if (jahresfreigabeAktiv) {

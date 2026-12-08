@@ -465,7 +465,7 @@ public class KiVorschlagSchritte {
         }
     }
 
-    @After("@steuer-nachlauf-durchlauf")
+    @After("@infra-steuer-nachlauf-durchlauf-testaufraeumen")
     public void nachlaufAufraeumen() throws Exception {
         try (var verbindung = datenbank.get().getConnection()) {
             if (nachlaufBudgetZeile != null) {

@@ -9,7 +9,7 @@
 # ohne je einen Request an Port 8089 oder ins Internet zu senden. Einen echten Ausfall des Rerankers belegt hier nicht
 # diese Datei, sondern suche/hybridsuche.feature (WireMock, @req-2.3). Der Hybrid-Pfad mit Reranker-Reihenfolge ohne
 # Rückfall ist in der PWA nur gegen die Attrappe belegt (suche/hybridsuche-attrappe-pwa.feature).
-@spec-02 @browser
+@spec-02 @browser @infra-export-mail-testaufraeumen
 Funktionalität: Hybridsuche als Standard im Browser gegen das echte Archiv
 
   Hintergrund:

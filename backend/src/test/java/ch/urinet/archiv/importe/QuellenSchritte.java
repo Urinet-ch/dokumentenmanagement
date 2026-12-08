@@ -98,7 +98,7 @@ public class QuellenSchritte {
         stand.put(mandant, zahl("select coalesce(max(id), 0) from " + schema(mandant) + ".zugriff_protokoll"));
     }
 
-    @After("@quellenregister")
+    @After("@infra-quellenregister-testaufraeumen")
     public void aufraeumen() throws SQLException {
         if (lauf != null) {
             ausfuehren("delete from public.auftrag where typ = 'QUELLLAUF_GMAIL' "

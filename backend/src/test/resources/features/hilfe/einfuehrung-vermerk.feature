@@ -35,7 +35,7 @@ Funktionalität: Einführungsvermerk im Browser
     Dann ist der Vermerk von «Anna» im Mandanten «urinet» unverändert
     Und liegen unter «archiv.einfuehrung» 3 Vermerke
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Ein beschädigter Eintrag gilt als kein Vermerk und wird beim nächsten Schreiben ersetzt
     Angenommen unter «archiv.einfuehrung» steht «{kein JSON»
     Dann hat «Anna» im Mandanten «urinet» keinen Vermerk
@@ -43,7 +43,7 @@ Funktionalität: Einführungsvermerk im Browser
     Dann hat «Anna» im Mandanten «urinet» einen Vermerk
     Und liegen unter «archiv.einfuehrung» 1 Vermerk
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: Gesperrter Speicher gilt als kein Vermerk und führt zu keinem Fehler
     Angenommen der Browser sperrt den localStorage
     Dann hat «Anna» im Mandanten «urinet» keinen Vermerk

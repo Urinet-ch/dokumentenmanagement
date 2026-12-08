@@ -234,7 +234,7 @@ public class WissenQuelldokumentSchritte {
         }
     }
 
-    @After("@quellen-aenderung")
+    @After("@infra-wissen-quellen-aenderung-testaufraeumen")
     public void aufraeumen() throws Exception {
         if (seite != null) {
             try (Connection verbindung = datenbank.get().getConnection()) {

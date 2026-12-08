@@ -2,7 +2,7 @@
 # Spec 06, Req 11.5 gegen das Keycloak des Test-Realms (Einschränkungen wie im Export, RealmExportTest); denselben Nachweis
 # gegen den Realm-Export führt RealmExportKeycloakTest. Eine bestehende Google-Verknüpfung darf der Benutzer selbst lösen
 # (Spec 01, 2.27, entschieden von Fabian am 28.11.2026); Keycloak protokolliert das.
-@spec-06 @browser @passkey
+@spec-06 @browser @passkey @infra-passkey-testaufraeumen
 Funktionalität: Grenzen der Kontoverwaltung
 
   # Die Pfade sind die aus kontoverwaltungEinstiege() (frontend/src/app/gemeinsam/anmeldung/kontoverwaltung.ts)

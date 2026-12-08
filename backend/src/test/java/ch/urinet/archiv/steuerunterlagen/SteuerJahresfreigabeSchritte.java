@@ -138,7 +138,7 @@ public class SteuerJahresfreigabeSchritte {
         }
     }
 
-    @After("@spec-01 or @spec-11")
+    @After
     public void testfreigabeWiderrufen() {
         if (treuhaenderGesperrt) {
             treuhaenderAktivieren();

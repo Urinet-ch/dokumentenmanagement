@@ -105,7 +105,7 @@ public class MailSchritte {
     private MimeMessage letzteNachricht;
     private LogMitschnitt log;
 
-    @After("@spec-02")
+    @After("@infra-export-mail-testaufraeumen")
     public void aufraeumen() throws SQLException {
         S3Stoerung.aus();
         if (log != null) {

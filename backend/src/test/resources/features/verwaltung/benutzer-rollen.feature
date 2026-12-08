@@ -18,7 +18,7 @@ Funktionalität: Benutzerrollen und Berechtigungen
     Angenommen die Rolle «mitarbeiter» fragt Aktion «A22» an
     Dann wird die Anfrage mit HTTP-Status 403 verweigert
 
-  @req-4.2 @verwaltung-rechte-http
+  @req-4.2 @verwaltung-rechte-http @infra-verwaltung-rechte-http-test
   Szenariogrundriss: Jede Rolle ohne Verwaltungsrecht wird bei jeder Aktion protokolliert verweigert
     Angenommen «<rolle>» ist im Test-Realm angemeldet
     Wenn die Person die Verwaltungsaktion «<aktion>» über HTTP aufruft

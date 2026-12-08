@@ -121,7 +121,7 @@ Funktionalität: Scan-Eingang per SFTP
     Und «scan-urinet» die Datei «/stapel/eigen.pdf» hochlädt
     Dann kann «scan-urinet» keine Dateien lesen, löschen, umbenennen oder ergänzen
 
-  @req-1.5
+  @req-1.5 @infra-scan-eingang-ssh-rsa
   Szenario: RSA-Signatur aus der Spike-Liste verwenden
     Wenn sich «scan-urinet» mit seinem Schlüssel anmeldet
     Dann ist die Anmeldung angenommen

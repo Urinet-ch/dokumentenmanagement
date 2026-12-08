@@ -342,7 +342,7 @@ public class WissenExportSchritte {
         return new Yaml(new SafeConstructor(new LoaderOptions())).load(markdown.substring(4, ende));
     }
 
-    @After("@wissen-export")
+    @After("@infra-wissen-export-testaufraeumen")
     public void aufraeumen() throws Exception {
         try {
             exportLoeschen();

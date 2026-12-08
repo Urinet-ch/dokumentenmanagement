@@ -1,5 +1,5 @@
 # language: de
-@spec-04 @wissen-freischaltung
+@spec-04 @wissen-freischaltung @infra-wissen-freischaltung-testaufraeumen
 Funktionalität: Wissen je Mandant freischalten (Requirement 22, Aufgaben 25.1 bis 25.3)
   Der Betreiber schaltet Wissen je Mandant mit «archiv mandant wissen <code> ein|aus» (22.2; JUnit
   «WissenFreischaltungKommandoTest», Migration 22.1 in «WissenFreischaltungMigrationTest»). Die Szenarien schalten

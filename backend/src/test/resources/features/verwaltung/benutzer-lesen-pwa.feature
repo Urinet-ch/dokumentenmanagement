@@ -3,7 +3,7 @@
 @spec-06 @browser @attrappe
 Funktionalität: Benutzer und Rechte in der PWA lesen
 
-  @req-8.1 @req-8.2 @req-8.3 @req-8.7
+  @req-8.1 @req-8.2 @req-8.3 @req-8.7 @infra-mandant-bericht-planung-testaufraeumen
   Szenariogrundriss: Der Inhaber liest Benutzer, Anträge und Rechte barrierefrei
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und das Browserfenster ist <breite> Pixel breit
@@ -42,7 +42,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280   | hell   |
       | 1280   | dunkel |
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenariogrundriss: Ohne A21 sind Liste und Detail nicht sichtbar
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und Keycloak kennt mich als «<rolle>» im Mandanten «urinet»

@@ -715,7 +715,7 @@ public class WissenImportSchritte {
         }
     }
 
-    @After("@wissen-import")
+    @After("@infra-wissen-import-testaufraeumen")
     public void aufraeumen() throws SQLException {
         if (entwuerfe.isEmpty() && dokumente.isEmpty()) {
             return;

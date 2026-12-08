@@ -19,7 +19,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
       | name     | vertraulichkeit | bestaetigt | erfasser                 | person | status     | dateien |
       | V_NORMAL | NORMAL          | ja         | geschaeftsstelle-vhf-gsk |        | ARCHIVIERT | pdfa    |
 
-  @req-14.6 @req-10.2
+  @req-14.6 @req-10.2 @infra-ablage-testaufraeumen
   Szenario: Öffnen liefert eine kurz gültige Adresse auf die gespeicherte Version der PDF/A-Fassung und wird protokolliert
     Angenommen unter dem Schlüssel des PDF/A von «D_NORMAL» liegt inzwischen eine neuere Version
     Wenn «mitarbeiter-urinet» die Datei von «D_NORMAL» öffnet
@@ -27,7 +27,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Und die Adresse liefert «PDF/A D_NORMAL»
     Und das Zugriffsprotokoll von «urinet» enthält HERUNTERLADEN von «mitarbeiter-urinet» für «D_NORMAL»
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Original und Arbeitsfassung lassen sich auch im Firmenmandanten herunterladen
     Wenn «inhaber-urinet» die Datei von «D_NORMAL» mit «variante=original&nr=1» öffnet
     Dann leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird
@@ -36,7 +36,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Dann leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird
     Und die Adresse liefert «Arbeitsfassung D_NORMAL»
 
-  @req-14.6 @req-10.2
+  @req-14.6 @req-10.2 @infra-ablage-testaufraeumen
   Szenario: Vorschau und Download sind getrennte Ausstellungen mit eigener Anzeige und je einem Protokolleintrag
     Wenn «mitarbeiter-urinet» die Datei von «D_NORMAL» mit «ansicht=vorschau» öffnet
     Dann leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird
@@ -48,7 +48,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Und die Adresse liefert «PDF/A D_NORMAL»
     Und das Zugriffsprotokoll von «urinet» enthält 2 HERUNTERLADEN von «mitarbeiter-urinet» für «D_NORMAL»
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenario: Treuhänder im Firmenmandanten erhalten die Download-Adresse als JSON
     Wenn «treuhaender-urinet» die Download-Adresse von «D_NORMAL» als JSON anfragt
     Dann liefert das Archiv die höchstens 5 Minuten gültige Adresse als JSON, die nicht zwischengespeichert wird
@@ -58,7 +58,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
     Dann antwortet das Archiv mit 404 «NICHT_GEFUNDEN» ohne Adresse
     Und das Zugriffsprotokoll von «urinet» enthält kein HERUNTERLADEN von «mitarbeiter-urinet» für «D_INTERN»
 
-  @req-14.6
+  @req-14.6 @infra-ablage-testaufraeumen
   Szenariogrundriss: Nur ein annehmbares, ausdrücklich genanntes JSON schaltet von der Umleitung auf JSON um
     Wenn «inhaber-urinet» die Datei von «D_NORMAL» mit Accept «<accept>» öffnet
     Dann <antwort>
@@ -71,7 +71,7 @@ Funktionalität: Datei eines Dokuments herunterladen (Aufgabe 4.5)
       | application/json;q=0, */*                                             | leitet das Archiv auf eine höchstens 5 Minuten gültige Adresse um, die nicht zwischengespeichert wird   |
       | application/json;q=0.5                                                | liefert das Archiv die höchstens 5 Minuten gültige Adresse als JSON, die nicht zwischengespeichert wird |
 
-  @req-14.6 @req-14.5 @req-1.4 @req-9.1
+  @req-14.6 @req-14.5 @req-1.4 @req-9.1 @infra-ablage-testaufraeumen
   Szenario: Unsichtbare, fremde, verworfene und fehlende Dateien ergeben 404, falsche Angaben 400
     Dann antwortet der Download so:
       | benutzer                 | dokument    | anfrage                   | status | fehlercode        | grund                          |

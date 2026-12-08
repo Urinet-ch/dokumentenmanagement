@@ -460,7 +460,7 @@ public class MandantEinstellungenSchritte {
         assertThat(jetzt.asString()).isEqualTo(andererMandant.asString());
     }
 
-    @After("@20-2-rest")
+    @After("@infra-einstellungen-rest-testaufraeumen")
     public void aufraeumen() {
         if (wissenVorher != null) {
             String aktuell = export("inhaber-urinet").header("ETag");

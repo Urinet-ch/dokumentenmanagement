@@ -144,7 +144,7 @@ public class BestehendenInhaberSchritte {
         }
     }
 
-    @After("@inhaber-uebernahme")
+    @After("@infra-inhaber-uebernahme-testdaten")
     public void wiederherstellen() {
         if (original != null) {
             QuarkusMock.installMockForType(original, IdentitaetsDienst.class);

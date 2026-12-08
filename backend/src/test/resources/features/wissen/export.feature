@@ -1,6 +1,7 @@
 # language: de
 @spec-04
 @wissen-export
+@infra-wissen-export-testaufraeumen
 Funktionalität: Export der Wissensbasis
 
   @req-17.1

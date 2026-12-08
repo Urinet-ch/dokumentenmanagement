@@ -280,7 +280,7 @@ public class WissenWiderspruchSchritte {
         return Testanmeldung.token("inhaber-urinet");
     }
 
-    @After("@wissen-widerspruch")
+    @After("@infra-wissen-widerspruch-testaufraeumen")
     public void aufraeumen() throws Exception {
         try (Connection c = datenbank.get().getConnection()) {
             c.setAutoCommit(false);

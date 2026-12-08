@@ -88,7 +88,7 @@ public class WissenFreischaltungSchritte {
     private Integer versionVorWissen;
     private String benutzerVorWissen;
 
-    @After("@wissen-freischaltung")
+    @After("@infra-wissen-freischaltung-testaufraeumen")
     public void standardWiederherstellen() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement loeschen = verbindung.prepareStatement("delete from public.api_client where id = ?")) {

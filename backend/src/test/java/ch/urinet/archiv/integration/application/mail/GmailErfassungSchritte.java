@@ -148,7 +148,7 @@ public class GmailErfassungSchritte {
         assertThat(register.herkunft).isEmpty();
     }
 
-    @After("@gmail-verarbeitung")
+    @After("@infra-gmail-verarbeitung-testaufraeumen")
     public void aufraeumen() throws IOException {
         if (verzeichnis != null && Files.exists(verzeichnis)) {
             try (var dateien = Files.walk(verzeichnis)) {

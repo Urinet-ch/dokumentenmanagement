@@ -82,7 +82,7 @@ public class WissensquelleBestandSchritte {
                 + ".konfiguration_version) and a->>'code' = 'WISSENSQUELLE'")).isEqualTo("0");
     }
 
-    @After("@wissensquelle-bestand")
+    @After("@infra-wissensquelle-bestand-testaufraeumen")
     public void aufraeumen() throws SQLException {
         if (!dokumente.isEmpty()) {
             Testdokumente.loeschen(datenbank.get(), MANDANT.wert(), dokumente);

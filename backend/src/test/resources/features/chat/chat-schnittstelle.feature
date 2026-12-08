@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Chat-Schnittstelle (Aufgabe 7.3)
   «POST /api/v1/chat» nimmt eine Frage an und streamt die Antwort als Server-Sent Events («werkzeug», «text»,
   «quellen», «fertig» oder «fehler»). Gespräche und Nachrichten liegen im Schema des Mandanten, jeder sieht nur seine

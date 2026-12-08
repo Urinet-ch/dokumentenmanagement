@@ -106,7 +106,7 @@ public class SteuerMappeSchritte {
     private SteuerMappeProtokoll originalesProtokoll;
     private SteuerkategorienAbfrageKonfiguration originaleKategorien;
 
-    @Before("@spec-11")
+    @Before("@infra-steuermappe-testsetup")
     public void vorbereiten() throws SQLException {
         dokumente.clear();
         dokumentjahre.clear();
@@ -223,7 +223,7 @@ public class SteuerMappeSchritte {
         }
     }
 
-    @Before("@spec-11 and (@req-6.1 or @req-6.5)")
+    @Before("@infra-steuermappe-freigabe-test")
     public void steuerfunktionAktivieren() {
         originaleKategorien = ClientProxy.unwrap(kategorien);
         QuarkusMock.installMockForType(new SteuerkategorienAbfrageKonfiguration(null) {
@@ -240,7 +240,7 @@ public class SteuerMappeSchritte {
         }, SteuerkategorienAbfrageKonfiguration.class);
     }
 
-    @After("@spec-11 and (@req-6.1 or @req-6.5)")
+    @After("@infra-steuermappe-freigabe-test")
     public void aufraeumen() throws SQLException {
         if (jahresfreigabeAktiv) {
             given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))

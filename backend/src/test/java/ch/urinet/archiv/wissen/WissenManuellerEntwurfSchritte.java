@@ -340,7 +340,7 @@ public class WissenManuellerEntwurfSchritte {
         }
     }
 
-    @After("@wissen-manuell")
+    @After("@infra-wissen-manuell-testaufraeumen")
     public void aufraeumen() throws Exception {
         if (entwurf == null) {
             return;

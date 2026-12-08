@@ -1,6 +1,6 @@
 # language: de
 @spec-06
-@20-2-rest
+@20-2-rest @infra-konfigurationsgrenzen-testsetup @infra-einstellungen-rest-testaufraeumen
 Funktionalität: Einstellungen über die REST-Schnittstelle verwalten
   Hintergrund:
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt

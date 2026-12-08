@@ -1,9 +1,9 @@
 # language: de
-@spec-09 @mac-eingang
+@spec-09 @mac-eingang @infra-mac-eingang-testsetup @infra-mac-eingang-testaufraeumen
 Funktionalität: Dateien über den Mac-Eingangsordner importieren
   Der LaunchAgent und alle Dateien in diesen Szenarien sind synthetisch und temporär.
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Einrichtung schreibt den LaunchAgent für den Anmeldebeginn
     Wenn der Mac-Eingang eingerichtet wird
     Dann startet der LaunchAgent beim Anmelden und bleibt aktiv

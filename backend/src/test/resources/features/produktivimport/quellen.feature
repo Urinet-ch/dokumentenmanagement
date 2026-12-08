@@ -1,5 +1,5 @@
 # language: de
-@spec-09 @quellenregister
+@spec-09 @quellenregister @infra-quellenregister-testaufraeumen
 Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
   Register und Läufe je Mandant (Spec 09, Requirement 10, Aufgabe 27.6), Rechte A27 und A28 (Requirement 15).
   Alle Dateien sind synthetisch; Werkzeuge nutzen ein Token vom Scope «import».
@@ -190,19 +190,19 @@ Funktionalität: Quellenregister, Quellläufe und Prüfsummen-Abfrage
     Wenn das Archiv das Gmail-Label nur lesend abruft
     Dann bleibt die Gmail-Nachricht ungelesen und unverändert im Label
 
-  @req-7.3 @req-7.4 @gmail-verarbeitung
+  @req-7.3 @req-7.4 @gmail-verarbeitung @infra-gmail-verarbeitung-testaufraeumen
   Szenario: Gmail-Anhänge werden einzeln mit Hinweis erfasst und Kleinstbilder übersprungen
     Angenommen eine Gmail-Nachricht mit unterstützten und nicht unterstützten Anhängen vorliegt
     Wenn das Archiv die Gmail-Nachricht erfasst
     Dann werden nur unterstützte Dateien einzeln erfasst und kleine Bilder übersprungen
 
-  @req-7.5 @gmail-verarbeitung
+  @req-7.5 @gmail-verarbeitung @infra-gmail-verarbeitung-testaufraeumen
   Szenario: Nachrichten ohne Anhang werden nur auf Wunsch Korrespondenz
     Angenommen eine Gmail-Nachricht ohne Anhänge vorliegt
     Wenn das Archiv die Gmail-Nachricht ohne Anhang mit beiden Optionen erfasst
     Dann wird die Nachricht ohne Anhang nur mit aktivierter Option als Korrespondenz erfasst
 
-  @req-7.6 @gmail-verarbeitung
+  @req-7.6 @gmail-verarbeitung @infra-gmail-verarbeitung-testaufraeumen
   Szenario: Bereits bekannte Message-IDs werden bei Wiederholung und Herkunftsmix übersprungen
     Angenommen eine Message-ID ist bereits im E-Mail-Eingang erfasst
     Wenn das Archiv dieselbe Gmail-Nachricht erneut erfasst

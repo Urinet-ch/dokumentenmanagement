@@ -1,5 +1,5 @@
 # language: de
-@spec-06 @browser @passkey
+@spec-06 @browser @passkey @infra-passkey-testaufraeumen
 Funktionalität: Passkey im Keycloak-Realm
   Der virtuelle Authenticator prüft den Realm; der Backend-Step-up folgt nach 19.10,
   der Admin-Reset nach 24.2 und der Nachweis auf echten Geräten nach 24.3.

@@ -96,7 +96,7 @@ public class ExportSchritte {
     private Integer freigegebenesJahr;
     private String downloadAdresse;
 
-    @After("@spec-02")
+    @After("@infra-export-mail-testaufraeumen")
     public void aufraeumen() throws SQLException {
         if (freigegebenesJahr != null) {
             jahresfreigabeWiderrufen(freigegebenesJahr);
@@ -149,12 +149,12 @@ public class ExportSchritte {
         downloadAdresse = null;
     }
 
-    @After("@spec-04 and @req-1.6")
+    @After("@infra-export-wissensquelle-testaufraeumen")
     public void wissensquelleAufraeumen() throws SQLException {
         aufraeumen();
     }
 
-    @After("@jahresfreigabe-widerruf-export")
+    @After("@infra-jahresfreigabe-widerruf-export-testaufraeumen")
     public void widerrufExportAufraeumen() throws SQLException {
         konfigurationenWiederherstellen();
         vorherigeKonfigurationen.clear();

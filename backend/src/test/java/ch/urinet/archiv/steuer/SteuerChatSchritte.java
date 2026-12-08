@@ -114,7 +114,7 @@ public class SteuerChatSchritte {
         dokumentBAngelegt = true;
     }
 
-    @After("@steuer-chat-fixture")
+    @After("@infra-steuer-chat-fixture")
     public void testdatenEntfernen() throws SQLException {
         try {
             if (dokumentAAngelegt) Testdokumente.loeschen(datenbank.get(), A.wert(), dokumenteA);

@@ -6,7 +6,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
   «manifest/» ab. Jedes Szenario nutzt einen eigenen Mandanten; die Tests reihen den Auftrag selbst ein (kein Planer in test);
   nur das Szenario zum Takt löst den Planer einmal über den Scheduler aus.
 
-  @req-15.1 @req-15.2 @req-15.3 @req-15.11 @req-15.12
+  @req-15.1 @req-15.2 @req-15.3 @req-15.11 @req-15.12 @infra-manifest-testaufraeumen
   Szenario: Drei Tage ergeben eine signierte und doppelt gestempelte Hash-Kette, die das Prüfwerkzeug als gültig meldet
     Angenommen der Mandant «mf-kette» ist am «10.01.2026» angelegt
     Und im Mandanten «mf-kette» wurde das Dokument «D1» am «11.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»
@@ -45,7 +45,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Wenn der Manifest-Lauf für «mf-name» bis «10.01.2026» läuft
     Dann das Manifest «10.01.2026» von «mf-name» nennt den Dateinamen «Scan_Rechnung-2026.pdf» nicht, seine Einträge tragen nur Dokument, Variante, Nummer, SHA-256 und Versions-ID
 
-  @req-16.7
+  @req-16.7 @infra-manifest-testaufraeumen
   Szenario: An die Zeitstempeldienste geht nur der Hash von Manifest und Signatur
     Angenommen der Mandant «mf-anfrage» ist am «10.01.2026» angelegt
     Und im Mandanten «mf-anfrage» wurde das Dokument «D1» am «10.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»
@@ -53,7 +53,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Dann enthält die Anfrage an «zweit» für das Manifest «10.01.2026» von «mf-anfrage» nur den Hash, Nonce und «certReq»
     Und enthält die Anfrage an «haupt» für das Manifest «10.01.2026» von «mf-anfrage» nur den Hash, Nonce und «certReq»
 
-  @req-15.4 @req-6.11
+  @req-15.4 @req-6.11 @infra-manifest-testaufraeumen
   Szenario: Manifest, Signatur, Zeitstempel und Prüfdaten liegen gesperrt unter «manifest/»
     Angenommen der Mandant «mf-sperre» ist am «10.01.2026» angelegt
     Und im Mandanten «mf-sperre» wurde das Dokument «D1» am «10.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»
@@ -61,7 +61,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Dann liegen für das Manifest «10.01.2026» von «mf-sperre» 8 Dateien unter «manifest/», jede im Modus «GOVERNANCE» gesperrt
     Und die Datenbank von «mf-sperre» referenziert das Manifest «10.01.2026» mit Pfad, Versions-ID und Sperre
 
-  @req-15.6
+  @req-15.6 @infra-manifest-testaufraeumen
   Szenario: Verpasste Läufe werden in Datumsreihenfolge nachgeholt, ein zweiter Lauf erzeugt nichts Neues
     Angenommen der Mandant «mf-nachholen» ist am «01.02.2026» angelegt
     Wenn der Manifest-Lauf für «mf-nachholen» bis «10.02.2026» läuft
@@ -71,7 +71,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Dann hat «mf-nachholen» genau je ein Manifest für die Tage vom «01.02.2026» bis «10.02.2026»
     Und unter «manifest/» von «mf-nachholen» ist keine Datei dazugekommen
 
-  @req-15.7
+  @req-15.7 @infra-manifest-testaufraeumen
   Szenario: Am Tag der Umstellung auf Sommerzeit entsteht genau ein Manifest über 23 Stunden
     Angenommen der Mandant «mf-sommer» ist am «28.03.2026» angelegt
     Und im Mandanten «mf-sommer» wurde das Dokument «D1» am «29.03.2026» um «03:30» archiviert, aufzubewahren bis «31.12.2036»
@@ -80,7 +80,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Und das Fenster des Manifests «29.03.2026» von «mf-sommer» umfasst 23 Stunden
     Und das Manifest «29.03.2026» von «mf-sommer» enthält das Dokument «D1» mit den Varianten «original,arbeitsfassung» samt SHA-256 und Versions-ID
 
-  @req-15.7
+  @req-15.7 @infra-manifest-testaufraeumen
   Szenario: Am Tag der Umstellung auf Winterzeit entsteht genau ein Manifest über 25 Stunden
     Angenommen der Mandant «mf-winter» ist am «24.10.2026» angelegt
     Und im Mandanten «mf-winter» wurde das Dokument «D1» am «25.10.2026» um «02:30» archiviert, aufzubewahren bis «31.12.2036»
@@ -89,7 +89,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Und das Fenster des Manifests «25.10.2026» von «mf-winter» umfasst 25 Stunden
     Und das Manifest «25.10.2026» von «mf-winter» enthält das Dokument «D1» mit den Varianten «original,arbeitsfassung» samt SHA-256 und Versions-ID
 
-  @req-15.11
+  @req-15.11 @infra-manifest-testaufraeumen
   Szenario: Fällt der zweite Dienst aus, gilt das Manifest nach dem letzten Versuch mit dem Zeitstempel des Hauptdiensts
     Angenommen der Mandant «mf-zweit» ist am «10.01.2026» angelegt
     Und im Mandanten «mf-zweit» wurde das Dokument «D1» am «10.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»
@@ -102,7 +102,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Und das Prüfwerkzeug meldet für «mf-zweit» vom «10.01.2026» bis «10.01.2026» «Ergebnis: gültig» mit Exit-Code 0
     Und die Ausgabe des Prüfwerkzeugs nennt «MELDUNG 2026-01-10: Zeitstempel von zweit fehlt»
 
-  @req-15.8 @req-15.11 @req-16.5 @req-16.7
+  @req-15.8 @req-15.11 @req-16.5 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Ohne jeden Zeitstempel fehlt das Manifest, und der Inhaber wird alarmiert
     Angenommen der Mandant «mf-alarm» ist am «10.01.2026» angelegt
     Und im Mandanten «mf-alarm» wurde das Dokument «D1» am «10.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»
@@ -116,7 +116,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Dann hat der Inhaber genau eine Mail zum fehlenden Manifest «10.01.2026» von «mf-alarm» erhalten, die nur Mandant, Datum und Status nennt
     Und das Prüfwerkzeug meldet für «mf-alarm» vom «10.01.2026» bis «10.01.2026» «Ergebnis: Fehler gefunden» mit Exit-Code 1
 
-  @req-15.1
+  @req-15.1 @infra-manifest-testaufraeumen
   Szenario: Zwei Mandanten am selben Tag erhalten getrennte Manifeste ohne fremde Dokumente
     Angenommen der Mandant «mf-trenn-a» ist am «10.01.2026» angelegt
     Und der Mandant «mf-trenn-b» ist am «10.01.2026» angelegt
@@ -131,7 +131,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Und das Manifest «10.01.2026» von «mf-trenn-a» enthält den Hash von 0 Zeile(n) aus «zugriff_protokoll» und 0 Zeile(n) aus «dokument_version»
     Und das Manifest «10.01.2026» von «mf-trenn-b» enthält den Hash von 1 Zeile(n) aus «zugriff_protokoll» und 0 Zeile(n) aus «dokument_version»
 
-  @req-15.1
+  @req-15.1 @infra-manifest-testaufraeumen
   Szenario: Der Takt des Planers reiht im Scheduler den Manifest-Auftrag bis gestern ein wie im Betrieb
     Angenommen der Mandant «mf-takt» ist eben angelegt
     Wenn der Takt des Manifest-Planers für «mf-takt» im Scheduler auslöst
@@ -139,7 +139,7 @@ Funktionalität: Tages-Manifest (Aufgabe 5.2)
     Wenn die übrigen Aufträge abgearbeitet sind
     Dann «mf-takt» hat kein Manifest
 
-  @req-15.11 @req-15.12
+  @req-15.11 @req-15.12 @infra-manifest-testaufraeumen
   Szenario: Fehlen nach dem letzten Versuch nur die Prüfdaten des zweiten Diensts, gilt das Manifest mit dem Hauptdienst
     Angenommen der Mandant «mf-pruefdaten» ist am «10.01.2026» angelegt
     Und im Mandanten «mf-pruefdaten» wurde das Dokument «D1» am «10.01.2026» um «09:15» archiviert, aufzubewahren bis «31.12.2036»

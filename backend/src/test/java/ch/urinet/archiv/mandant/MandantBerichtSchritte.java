@@ -193,7 +193,7 @@ public class MandantBerichtSchritte {
         assertThat(berichtsauftraege("vhf-gsk")).isZero();
     }
 
-    @After("@req-8.1")
+    @After("@infra-mandant-bericht-planung-testaufraeumen")
     public void planungAufraeumen() throws Exception {
         if (planMonat == null) {
             return;
@@ -227,7 +227,7 @@ public class MandantBerichtSchritte {
         }
     }
 
-    @After("@req-8.1")
+    @After("@infra-mandant-bericht-planung-testaufraeumen")
     public void aufraeumen() throws Exception {
         if (monat == null) {
             return;

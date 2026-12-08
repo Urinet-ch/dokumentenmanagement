@@ -1,8 +1,8 @@
 # language: de
-@spec-01 @jahresfreigabe-testidentitaeten
+@spec-01 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
 Funktionalität: Steuerzugriff des Treuhänders nach Jahresfreigabe
 
-  @req-2.30 @jahresfreigabe-zielpruefung
+  @req-2.30 @jahresfreigabe-zielpruefung @infra-jahresfreigabe-zielpruefung
   Szenario: Nur der Inhaber erteilt und widerruft die Jahresfreigabe im eigenen Mandanten
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und eine synthetische Jahresfreigabe für das Jahr 2025

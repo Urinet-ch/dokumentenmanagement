@@ -2,7 +2,7 @@
 @spec-01
 Funktionalität: Keine vertraulichen Angaben bei Speicherausfall
 
-  @req-3.2 @req-16.7 @qa-fehlerantwort-ausfall
+  @req-3.2 @req-16.7 @qa-fehlerantwort-ausfall @infra-manifest-testaufraeumen
   Szenario: Speicherausfall beim Upload gibt eine strukturierte Fehlerantwort ohne Dateinamen im Log
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
     Und «inhaber-urinet» hat die Datei «basis.pdf» (pdf) hochgeladen

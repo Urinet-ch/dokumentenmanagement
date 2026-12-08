@@ -1,5 +1,5 @@
 # language: de
-@spec-11
+@spec-11 @infra-steuermappe-testsetup
 Funktionalität: Manuelle Steuermarkierungen
   Der durchgängige Nachweis zu 2.6 steht in ki-erfassung.feature.
 
@@ -47,19 +47,19 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn das Dokument bestätigt ist und ich den Steuervorschlag bestätige
     Dann zählt die Markierung erst nach erfolgreicher Archivierung
 
-  @teilnachweis-2.6 @steuer-nachlauf-isolation
+  @teilnachweis-2.6 @steuer-nachlauf-isolation @infra-steuer-nachlauf-isolation-testaufraeumen
   Szenario: Ein Nachlauf darf kein Dokument eines anderen Mandanten auswählen
     Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
     Wenn beide Inhaber das fremde Dokument für einen Steuer-Nachlauf auswählen
     Dann wird jede fremde Auswahl als nicht gefunden abgewiesen
 
-  @teilnachweis-2.6 @steuer-nachlauf-isolation
+  @teilnachweis-2.6 @steuer-nachlauf-isolation @infra-steuer-nachlauf-isolation-testaufraeumen
   Szenario: Der Nachlaufstatus bleibt auf den eigenen Mandanten beschränkt
     Angenommen beide Mandanten besitzen je ein archiviertes Testdokument
     Wenn beide Inhaber je einen eigenen Steuer-Nachlauf haben
     Dann sehen beide Inhaber nur ihren eigenen Nachlaufstatus
 
-  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5 @jahresfreigabe-testidentitaeten
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-4.3 @req-4.4 @req-8.1 @req-8.4 @req-8.5 @jahresfreigabe-testidentitaeten @infra-mandant-bericht-planung-testaufraeumen @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen @infra-jahresfreigabe-testidentitaeten
   @req-1.4 @req-2.4 @req-9.1 @req-9.2 @req-9.3 @req-5.1 @req-5.5
   Szenario: Bestätigte Einzelwerte zählen im Geschäftsjahr mit aktuellen Belegangaben
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
@@ -73,7 +73,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und ein anderer Mandant sieht und ändert weder die Übersicht noch die Markierungen
     Und eine Mehrfachänderung protokolliert jede Markierung einzeln
 
-  @steuer-uebersicht @req-8.3 @req-8.5
+  @steuer-uebersicht @req-8.3 @req-8.5 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen
   Szenario: Der Treuhänder sieht nur mit eigener Jahresfreigabe und bis zum Widerruf
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
@@ -85,7 +85,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Wenn der Inhaber diese Jahresfreigabe widerruft
     Dann erhält der Treuhänder ohne gültige Jahresfreigabe weder Übersicht noch Export
 
-  @steuer-uebersicht @req-4.1 @req-4.2 @req-5.1 @req-8.4 @req-9.3
+  @steuer-uebersicht @req-4.1 @req-4.2 @req-5.1 @req-8.4 @req-9.3 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen
   Szenario: Mehrere Markierungen derselben Datei bleiben nach Kategorie und Steuerjahr getrennt
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
@@ -95,7 +95,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Und CSV und XLSX enthalten dieselben bestätigten Zeilen samt Dokumentreferenz
     Und das Folgejahr enthält nur die bestätigte andere Kategorie, auch im Export
 
-  @steuer-uebersicht @req-8.5
+  @steuer-uebersicht @req-8.5 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen
   Szenario: Inhaber darf die verfügbaren Steueraktionen ausführen
     Angenommen ein archivierter Firmenbeleg liegt vor der Kalenderjahresgrenze seines Geschäftsjahres
     Und zwei bestätigte Teilbeträge sowie unbestätigte und abgelehnte Werte sind markiert
@@ -103,7 +103,7 @@ Funktionalität: Manuelle Steuermarkierungen
     Dann darf der Inhaber Markierungen anlegen, lesen, bestätigen, ändern und ablehnen
     Und ohne vollständiges Steuerrecht werden keine Summen geliefert
 
-  @steuer-uebersicht @steuer-unbestaetigt @req-8.2 @req-8.4 @req-8.6 @req-5.1
+  @steuer-uebersicht @steuer-unbestaetigt @req-8.2 @req-8.4 @req-8.6 @req-5.1 @infra-steuer-uebersicht-testsetup @infra-steuer-uebersicht-testaufraeumen
   Szenario: Ein unbestätigtes Dokument bleibt PERSONAL und zählt nicht im Export
     Angenommen ein unbestätigtes Dokument mit einem Steuervorschlag liegt vor
     Wenn der Inhaber und ein Mitarbeiter das Dokument lesen und den Tabellenexport abrufen

@@ -238,7 +238,7 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         }
     }
 
-    @After("@req-2.32")
+    @After("@infra-jahresfreigabe-endpunkt-testaufraeumen")
     public void aufraeumen() throws SQLException {
         if (freigegeben) {
             Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))

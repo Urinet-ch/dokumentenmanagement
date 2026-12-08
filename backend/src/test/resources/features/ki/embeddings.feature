@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Abschnitte und Embeddings archivierter Dokumente
   Spec 02, Aufgabe 6.3: Jedes archivierte Dokument wird in Abschnitte von höchstens 3'000 Zeichen mit 400 Zeichen
   Überlappung zerlegt; jeder Abschnitt trägt die Kopfzeile «Titel – Art – Partner» und erhält das Embedding von

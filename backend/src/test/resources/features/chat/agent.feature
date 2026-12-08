@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Chat-Agent und Systemprompt (Aufgabe 7.2)
   Der Chat läuft über den echten Agenten (ToolProvider, Gesprächsspeicher, Systemprompt) hinter «POST /api/v1/chat».
   Das Sprachmodell ist WireMock und antwortet mit gestreamten OpenAI-Antworten (Text-Chunks, «tool_calls» über mehrere

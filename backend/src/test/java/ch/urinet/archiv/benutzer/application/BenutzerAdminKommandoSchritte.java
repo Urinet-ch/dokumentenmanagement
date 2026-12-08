@@ -51,7 +51,7 @@ public class BenutzerAdminKommandoSchritte {
     private String inhaberTerminalAusgabe;
     private String inhaberTerminalFehler;
 
-    @Before("@admin-kommando")
+    @Before("@infra-admin-kommando-testsetup")
     public void vorbereiten() {
         identitaet = new TrackingIdentitaetsDienst(() -> beendeteSitzungen++);
         verzeichnis = new VerzeichnisAttrappe();
