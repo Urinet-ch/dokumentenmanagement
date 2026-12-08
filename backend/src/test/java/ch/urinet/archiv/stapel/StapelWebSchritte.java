@@ -3,8 +3,10 @@ package ch.urinet.archiv.stapel;
 import ch.urinet.archiv.ablage.TestAblage;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -14,16 +16,18 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
+import java.net.InetAddress;
+import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Timestamp;
-import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -40,6 +44,9 @@ public class StapelWebSchritte {
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    KonfigurationCache konfigurationCache;
+
     private final UUID urinetStapel = UUID.randomUUID();
     private final UUID vhfStapel = UUID.randomUUID();
     private final Map<String, Long> protokollStand = new HashMap<>();
@@ -47,6 +54,10 @@ public class StapelWebSchritte {
     private boolean testmandantenBereit;
     private UUID stapelDokument;
     private String originalSchluessel;
+    private Instant protokollZeitpunkt;
+    private int steuerjahr;
+    private boolean jahresfreigabeAktiv;
+    private int konfigurationsversion;
 
     @Angenommen("Web-Stapel für beide Testmandanten liegen vor")
     public void stapelVorbereiten() throws SQLException {
@@ -85,6 +96,37 @@ public class StapelWebSchritte {
                         """)) {
             aendern.setObject(1, urinetStapel);
             aendern.setObject(2, stapelDokument);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("die Vorschauseite verweist auf ein archiviertes Dokument")
+    public void vorschauseiteDokumentAnlegen() throws SQLException {
+        stapelDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben("urinet", "QUITTUNG",
+                "NORMAL", true, "probe", null, "ARCHIVIERT"));
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.dokument set stapel_id = ?, stapel_von = 1, stapel_bis = 1 where id = ?
+                        """)) {
+            aendern.setObject(1, urinetStapel);
+            aendern.setObject(2, stapelDokument);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.stapel_seite
+                        set typ = 'INHALT', knapp_leer = false, dokument_id = ?, seite_im_dokument = 1
+                        where stapel_id = ? and nr = 1
+                        """)) {
+            aendern.setObject(1, stapelDokument);
+            aendern.setObject(2, urinetStapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.stapel set inhalt = 1, leer = 0, dokumente = 1 where id = ?
+                        """)) {
+            aendern.setObject(1, urinetStapel);
             assertThat(aendern.executeUpdate()).isEqualTo(1);
         }
     }
@@ -132,8 +174,13 @@ public class StapelWebSchritte {
 
     @Wenn("«{word}» die Vorschau des eigenen Stapels abruft")
     public void eigeneVorschauAbrufen(String benutzer) {
-        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when()
-                .get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
+        vorschauAnfordern(benutzer);
+    }
+
+    @Wenn("«{word}» die Vorschau des eigenen Stapels zweimal abruft")
+    public void eigeneVorschauZweimalAbrufen(String benutzer) {
+        vorschauAnfordern(benutzer);
+        vorschauAnfordern(benutzer);
     }
 
     @Dann("antwortet die Vorschau mit HTTP {int} und Inhaltstyp «{word}»")
@@ -185,12 +232,144 @@ public class StapelWebSchritte {
 
     @Angenommen("der Stand der Stapel-Zugriffsprotokolle von «{word}» ist gemerkt")
     public void zugriffsprotokollStandMerken(String mandant) throws SQLException {
+        protokollZeitpunkt = Instant.now();
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("select coalesce(max(id), 0) from " + schema(mandant)
                         + ".zugriff_protokoll"); var zeile = abfrage.executeQuery()) {
             assertThat(zeile.next()).isTrue();
             protokollStand.put(mandant, zeile.getLong(1));
         }
+    }
+
+    @Dann("sind {int} Seitenvorschau-Einträge für «{word}» vorhanden")
+    public void seitenvorschauenProtokolliert(int anzahl, String benutzer) throws SQLException {
+        String schema = schema("urinet");
+        long stand = java.util.Objects.requireNonNull(protokollStand.get("urinet"), "Protokollstand nicht gemerkt");
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("""
+                        select benutzer, rolle, aktion, dokument_id, zeit, ip = ?::inet as ip_gleich,
+                               details->>'stapelId' as stapel_id
+                        from %s.zugriff_protokoll
+                        where id > ? and benutzer = ? and aktion = 'ANZEIGEN'
+                          and details->>'stapelId' = ?
+                        order by id
+                        """.formatted(schema))) {
+            abfrage.setString(1, testIp());
+            abfrage.setLong(2, stand);
+            abfrage.setString(3, Testanmeldung.sub(benutzer));
+            abfrage.setString(4, urinetStapel.toString());
+            try (var zeilen = abfrage.executeQuery()) {
+                for (int i = 0; i < anzahl; i++) {
+                    assertThat(zeilen.next()).isTrue();
+                    assertThat(zeilen.getString("benutzer")).isEqualTo(Testanmeldung.sub(benutzer));
+                    assertThat(zeilen.getString("rolle"))
+                            .isEqualTo(benutzer.startsWith("treuhaender-") ? "TREUHAENDER" : "INHABER");
+                    assertThat(zeilen.getString("aktion")).isEqualTo("ANZEIGEN");
+                    assertThat(zeilen.getObject("dokument_id", UUID.class)).isEqualTo(stapelDokument);
+                    Instant zeit = zeilen.getTimestamp("zeit").toInstant();
+                    assertThat(zeit).isAfter(protokollZeitpunkt.minusSeconds(1))
+                            .isBefore(Instant.now().plusSeconds(1));
+                    assertThat(zeilen.getBoolean("ip_gleich")).isTrue();
+                    assertThat(zeilen.getString("stapel_id")).isEqualTo(urinetStapel.toString());
+                }
+                assertThat(zeilen.next()).isFalse();
+            }
+        }
+        antwort.then().statusCode(200).contentType("image/png");
+        assertThat(antwort.header("Cache-Control")).contains("no-store");
+    }
+
+    @Angenommen("die Vorschauseite ist für ein synthetisches Steuerjahr markiert")
+    public void vorschauseiteSteuerjahrMarkieren() throws SQLException {
+        steuerjahr = ThreadLocalRandom.current().nextInt(2000, 9999);
+        UUID markierung = UUID.randomUUID();
+        String schema = schema("urinet");
+        String inhaber = Testanmeldung.sub("inhaber-urinet");
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement markierungEintrag = verbindung.prepareStatement("""
+                     insert into %s.steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)
+                     values (?, ?, ?, now())
+                     """.formatted(schema));
+             PreparedStatement versionEintrag = verbindung.prepareStatement("""
+                     insert into %s.steuer_markierung_version
+                         (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                          status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                          begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                     values (?, 1, ?, 'TEST', 'Synthetische Kategorie', 'PRIVAT', 'BESTAETIGT', null, 0,
+                             'CHF', 'DOKUMENT', false, null, 'test', ?, now())
+                     """.formatted(schema))) {
+            markierungEintrag.setObject(1, markierung);
+            markierungEintrag.setObject(2, stapelDokument);
+            markierungEintrag.setString(3, inhaber);
+            markierungEintrag.executeUpdate();
+            versionEintrag.setObject(1, markierung);
+            versionEintrag.setInt(2, steuerjahr);
+            versionEintrag.setString(3, inhaber);
+            versionEintrag.executeUpdate();
+        }
+    }
+
+    @Angenommen("urinet ist für die Stapelprüfung als Privatmandant konfiguriert")
+    public void privatmandantKonfigurieren() throws SQLException {
+        String sql = """
+                with aktuell as (
+                    select quelle, inhalt from %s.konfiguration_version order by version desc limit 1
+                ), geaendert as (
+                    select quelle, jsonb_set(inhalt, '{steuer,mandantenart}', '"PRIVAT"'::jsonb, true) as inhalt
+                    from aktuell
+                )
+                insert into %s.konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+                select (select max(version) + 1 from %s.konfiguration_version), 'synthetischer-test',
+                       'Stapelvorschau', quelle, inhalt,
+                       encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                from geaendert
+                returning version
+                """.formatted(URINET.schema(), URINET.schema(), URINET.schema());
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql);
+             var zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            konfigurationsversion = zeile.getInt(1);
+        }
+        konfigurationCache.invalidieren(URINET);
+    }
+
+    @Angenommen("eine synthetische Jahresfreigabe für den Treuhänder der Vorschau ist aktiv")
+    public void jahresfreigabeAktivieren() {
+        String treuhaender = Testanmeldung.sub("treuhaender-urinet");
+        var freigabe = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType("application/json")
+                .body("{\"jahr\":" + steuerjahr + ",\"treuhaenderId\":\"" + treuhaender + "\"}")
+                .post("/api/v1/steuer/jahresfreigaben");
+        assertThat(freigabe.statusCode()).as(freigabe.asString()).isEqualTo(204);
+        jahresfreigabeAktiv = true;
+    }
+
+    @Dann("die Vorschau antwortet mit HTTP 404 ohne Protokolleintrag")
+    public void vorschauNichtSichtbarOhneEintrag() throws SQLException {
+        antwort.then().statusCode(404);
+        String schema = schema("urinet");
+        long stand = java.util.Objects.requireNonNull(protokollStand.get("urinet"), "Protokollstand nicht gemerkt");
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
+                verbindung.prepareStatement("""
+                        select count(*) from %s.zugriff_protokoll
+                        where id > ? and benutzer = ? and aktion = 'ANZEIGEN'
+                          and details->>'stapelId' = ?
+                        """.formatted(schema))) {
+            abfrage.setLong(1, stand);
+            abfrage.setString(2, Testanmeldung.sub("treuhaender-urinet"));
+            abfrage.setString(3, urinetStapel.toString());
+            try (var zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getLong(1)).isZero();
+            }
+        }
+    }
+
+    @Dann("antwortet die Vorschau mit HTTP 500 ohne Bild")
+    public void vorschauProtokollFehler() {
+        antwort.then().statusCode(500);
+        assertThat(antwort.contentType()).isNotEqualTo("image/png");
     }
 
     @Dann("ist eine Verweigerung «{word}» für «{word}» im Zugriffsprotokoll vermerkt")
@@ -267,6 +446,15 @@ public class StapelWebSchritte {
         }
         assertAll("Stapel-Webdaten entfernen",
                 () -> {
+                    if (jahresfreigabeAktiv) {
+                        var widerruf = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                                .post("/api/v1/steuer/jahresfreigaben/" + steuerjahr + "/"
+                                        + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen");
+                        assertThat(widerruf.statusCode()).as(widerruf.asString()).isEqualTo(204);
+                        jahresfreigabeAktiv = false;
+                    }
+                },
+                () -> {
                     try (Connection verbindung = datenbank.get().getConnection();
                          PreparedStatement loeschen = verbindung.prepareStatement("""
                                  delete from public.auftrag
@@ -282,6 +470,29 @@ public class StapelWebSchritte {
                     if (stapelDokument != null) {
                         Testdokumente.loeschen(datenbank.get(), "urinet", java.util.List.of(stapelDokument));
                         stapelDokument = null;
+                    }
+                },
+                () -> {
+                    if (konfigurationsversion > 0) {
+                        try (Connection verbindung = datenbank.get().getConnection()) {
+                            verbindung.setAutoCommit(false);
+                            try (var befehl = verbindung.createStatement()) {
+                                befehl.execute("set local session_replication_role = replica");
+                                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                                        "delete from m_urinet.konfiguration_version where version = ?")) {
+                                    loeschen.setInt(1, konfigurationsversion);
+                                    loeschen.executeUpdate();
+                                }
+                                verbindung.commit();
+                            } catch (SQLException e) {
+                                verbindung.rollback();
+                                throw e;
+                            } finally {
+                                verbindung.setAutoCommit(true);
+                            }
+                        }
+                        konfigurationCache.invalidieren(URINET);
+                        konfigurationsversion = 0;
                     }
                 },
                 () -> stapelLoeschen(URINET, urinetStapel),
@@ -341,6 +552,16 @@ public class StapelWebSchritte {
 
     private static String schema(String mandant) {
         return new MandantCode(mandant).schema();
+    }
+
+    private void vorschauAnfordern(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .header("X-Real-Ip", InetAddress.getLoopbackAddress().getHostAddress())
+                .when().get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
+    }
+
+    private static String testIp() {
+        return IpAdresse.aus(InetAddress.getLoopbackAddress().getHostAddress()).orElseThrow().text();
     }
 
     private void stapelLoeschen(MandantCode mandant, UUID id) throws SQLException {
