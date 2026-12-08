@@ -14,6 +14,7 @@ Then('sind die Sterne und der Datenschutzhinweis sichtbar', async function () {
 // Spec 02, 15.9 (präzisiert 29.11.2026, Entscheid Fabian): einmal je Seite, über der ersten Bewertung
 Then('steht der Datenschutzhinweis genau einmal auf der Seite, über der ersten Bewertung', async function () {
   const alle = this.seite.locator('[data-test=bewertung]');
+  await alle.nth(1).waitFor();
   assert.ok((await alle.count()) >= 2, 'das Szenario braucht mindestens zwei bewertbare Antworten');
   const hinweise = this.seite.getByText(/12 Monate gespeichert und vom Inhaber ausgewertet/);
   assert.equal(await hinweise.count(), 1);

@@ -21,6 +21,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.apache.http.entity.mime.HttpMultipartMode;
 import org.eclipse.microprofile.config.ConfigProvider;
 
@@ -63,6 +64,7 @@ import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 2.4 (Req 2.7, 3.1–3.8, 4.7, 6.1) gegen {@code POST /api/v1/dokumente} mit synthetischen Dateien
@@ -125,27 +127,31 @@ public class UploadSchritte {
     private List<Response> geoeffnet = List.of();
 
     @After
-    public void aufraeumen() throws SQLException {
-        S3Stoerung.aus();
-        if (mitschnitt != null) {
-            mitschnitt.close();
-            mitschnitt = null;
-        }
-        for (Map.Entry<String, Set<UUID>> eintrag : angelegt.entrySet()) {
-            List<UUID> ids = List.copyOf(eintrag.getValue());
-            ausfuehren("delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
-                    + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
-                    String.join(",", ids.stream().map(UUID::toString).toList()));
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), ids);
-            Set<String> ordner = new HashSet<>(ids.stream().map(id -> "/" + id + "/").toList());
-            TestAblage.loeschen(eintrag.getKey(), "eingang/", schluessel -> ordner.stream().anyMatch(schluessel::contains));
-            TestAblage.loeschen(eintrag.getKey(), "vorschau/", schluessel -> ordner.stream()
-                    .anyMatch(o -> schluessel.startsWith("vorschau" + o)));
-        }
-        angelegt.clear();
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
+    public void aufraeumen() {
+        assertAll("Uploads zurücksetzen",
+                S3Stoerung::aus,
+                () -> {
+                    if (mitschnitt != null) {
+                        mitschnitt.close();
+                        mitschnitt = null;
+                    }
+                },
+                () -> assertAll("Dokumente entfernen", angelegt.entrySet().stream().<Executable>map(eintrag -> () -> {
+                    List<UUID> ids = List.copyOf(eintrag.getValue());
+                    Set<String> ordner = new HashSet<>(ids.stream().map(id -> "/" + id + "/").toList());
+                    assertAll("Mandant zurücksetzen",
+                            () -> ausfuehren("delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
+                                            + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
+                                    String.join(",", ids.stream().map(UUID::toString).toList())),
+                            () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), ids),
+                            () -> TestAblage.loeschen(eintrag.getKey(), "eingang/",
+                                    schluessel -> ordner.stream().anyMatch(schluessel::contains)),
+                            () -> TestAblage.loeschen(eintrag.getKey(), "vorschau/",
+                                    schluessel -> ordner.stream().anyMatch(o -> schluessel.startsWith("vorschau" + o))));
+                })),
+                angelegt::clear,
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))));
     }
 
     @Angenommen("das Log des Uploads wird mitgeschnitten")

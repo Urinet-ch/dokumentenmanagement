@@ -24,6 +24,7 @@ import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectLockRetentionMode;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
@@ -55,6 +56,7 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 3.4 (Req 2.13, 2.15, 2.16, 2.22, 5.9, 6.3, 6.4, 6.6–6.8, 6.13, 8.2, 8.3, 8.5, 8.8–8.10, 9.8)
@@ -104,32 +106,36 @@ public class BestaetigenSchritte {
     private long laufenderEmbeddingAuftrag;
 
     @After
-    public void aufraeumen() throws Exception {
-        for (Ort ort : dokumente.values()) {
-            auftraege.ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + ort.id() + "'");
-            if (!"ARCHIVIERT".equals(spalte(ort, "status"))) {
-                ablage.loeschenEingang(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id());
-            }
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            for (UUID id : eintrag.getValue()) {
-                ausfuehren("delete from " + schema(eintrag.getKey())
-                        + ".dokument_seite_vermerk where dokument_id = ?", id);
-            }
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        for (Ort ort : dokumente.values()) {
-            if (vorschauen.containsKey(ort.id())) {
-                ablage.abgeleiteteBereinigen(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id(),
-                        List.of());
-            }
-        }
-        for (Ort kontakt : kontakte.values()) {
-            auftraege.ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = '" + kontakt.id()
-                    + "'");
-        }
+        assertAll("Bestätigung zurücksetzen",
+                () -> assertAll("Aufträge und Eingänge entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
+                        assertAll("Dokument zurücksetzen",
+                                () -> auftraege.ausfuehren(
+                                        "delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + ort.id() + "'"),
+                                () -> {
+                                    if (!"ARCHIVIERT".equals(spalte(ort, "status"))) {
+                                        ablage.loeschenEingang(new MandantCode(ort.mandant()),
+                                                VerarbeitungTestHilfe.JAHR, ort.id());
+                                    }
+                                }))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> assertAll("Seitenvermerke entfernen",
+                                        eintrag.getValue().stream().<Executable>map(id -> () ->
+                                                ausfuehren("delete from " + schema(eintrag.getKey())
+                                                        + ".dokument_seite_vermerk where dokument_id = ?", id))),
+                                () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue())))),
+                () -> assertAll("Vorschauen entfernen", dokumente.values().stream().<Executable>map(ort -> () -> {
+                    if (vorschauen.containsKey(ort.id())) {
+                        ablage.abgeleiteteBereinigen(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR,
+                                ort.id(), List.of());
+                    }
+                })),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () ->
+                        auftraege.ausfuehren("delete from " + schema(kontakt.mandant())
+                                + ".kontakt where id = '" + kontakt.id() + "'"))));
         dokumente.clear();
         kontakte.clear();
         echtePruefsumme.clear();
