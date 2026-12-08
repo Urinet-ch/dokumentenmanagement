@@ -4,7 +4,7 @@
 # antwortet wie ExportResource (OFFEN, nach einer Abfrage FERTIG, Adresse nur bei GET /exporte/{id}) und hält fest,
 # was die PWA sendet. Das Verhalten des Servers belegen die Java-Szenarien in jahresexport.feature. Alle Daten sind
 # synthetisch.
-@spec-02 @browser @attrappe
+@spec-02 @browser @attrappe @infra-export-mail-testaufraeumen
 Funktionalität: Jahresexport in der PWA
 
   @req-7.1 @req-7.2

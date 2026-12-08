@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Hybridsuche im Chat-Werkzeug dokumente_suchen (Aufgabe 7.1d)
   Das Werkzeug «dokumente_suchen» sucht mit einer Frage und ohne «neueste» über die Hybridsuche der Aufgabe 6.4: ohne
   Dateinamen, mit «k» gleich der gewünschten Anzahl, Art, Partner und Zeitraum als Filter und mit der Sichtregel des

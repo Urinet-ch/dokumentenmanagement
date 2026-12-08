@@ -13,7 +13,7 @@ Funktionalität: Eingangskorb in der PWA
       | Rechnung Bürobedarf | LIEFERANTENRECHNUNG | 2026-11-02 | 1234.5 | Papeterie Muster AG | betrag   |
       | Quittung Parkhaus | QUITTUNG            | 2026-11-03 |        |                    |          |
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Der Eingangskorb zeigt Vorschaubild, Vorschläge und unsichere Felder
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann zeigt der Eingangskorb 2 Einträge
@@ -45,7 +45,7 @@ Funktionalität: Eingangskorb in der PWA
     Und ich beim Eintrag «Rechnung Bürobedarf» auf «Angaben ändern» tippe
     Dann scrollt die Seite nicht horizontal
 
-  @req-8.1
+  @req-8.1 @infra-mandant-bericht-planung-testaufraeumen
   Szenario: Den Partner wählt der Inhaber über die Suche
     Angenommen das Archiv kennt den Kontakt «Papeterie Muster AG» in «Altdorf»
     Wenn ich als «inhaber» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
