@@ -16,6 +16,7 @@ import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -45,6 +46,7 @@ import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum Drive-Import (Spec 01, Requirement 12; Aufgabe 4.8 und Spec 03, Requirement 4.1; Aufgabe 10.5).
@@ -75,23 +77,27 @@ public class DriveImportSchritte {
     private int exitCode = -1;
 
     @After
-    public void aufraeumen() throws SQLException, IOException {
-        if (mandant != null && !importiert.isEmpty()) {
-            List<UUID> ids = List.copyOf(importiert);
-            ausfuehren("delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
-                    + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
-                    String.join(",", ids.stream().map(UUID::toString).toList()));
-            Testdokumente.loeschen(datenbank.get(), mandant, ids);
-            Set<String> ordner = new LinkedHashSet<>(ids.stream().map(id -> "/" + id + "/").toList());
-            TestAblage.loeschen(mandant, "eingang/", s -> ordner.stream().anyMatch(s::contains));
-            TestAblage.loeschen(mandant, "vorschau/", s -> ordner.stream().anyMatch(o -> s.startsWith("vorschau" + o)));
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
-        if (verzeichnis != null) {
-            loeschen(verzeichnis);
-        }
+    public void aufraeumen() {
+        assertAll("Drive-Import zurücksetzen",
+                () -> {
+                    if (mandant != null && !importiert.isEmpty()) {
+                        List<UUID> ids = List.copyOf(importiert);
+                        Set<String> ordner = new LinkedHashSet<>(ids.stream().map(id -> "/" + id + "/").toList());
+                        assertAll("Importe entfernen",
+                                () -> ausfuehren("delete from public.auftrag where typ in ('VERARBEITEN', 'KI_VORSCHLAG') "
+                                                + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
+                                        String.join(",", ids.stream().map(UUID::toString).toList())),
+                                () -> Testdokumente.loeschen(datenbank.get(), mandant, ids),
+                                () -> TestAblage.loeschen(mandant, "eingang/", s -> ordner.stream().anyMatch(s::contains)),
+                                () -> TestAblage.loeschen(mandant, "vorschau/",
+                                        s -> ordner.stream().anyMatch(o -> s.startsWith("vorschau" + o))));
+                    }
+                },
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> {
+                    if (verzeichnis != null) loeschen(verzeichnis);
+                });
     }
 
     @Angenommen("ein Ordner «{word}» mit diesen synthetischen Dateien:")

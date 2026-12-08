@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit;
 
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.MandantBucketAttrappe;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,6 +37,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -59,7 +61,16 @@ class RealmExportKeycloakTest {
         @Override
         public Map<String, String> getConfigOverrides() {
             return Map.of("quarkus.keycloak.devservices.enabled", "false",
+                    "quarkus.compose.devservices.enabled", "false",
+                    "archiv.ablage.stub", "true",
+                    "quarkus.s3.aws.credentials.type", "anonymous",
+                    "quarkus.s3.endpoint-override", "http://127.0.0.1:1",
                     "archiv.verwaltung.step-up-gueltigkeit", "PT1M");
+        }
+
+        @Override
+        public Set<Class<?>> getEnabledAlternatives() {
+            return Set.of(MandantBucketAttrappe.class);
         }
 
         @Override

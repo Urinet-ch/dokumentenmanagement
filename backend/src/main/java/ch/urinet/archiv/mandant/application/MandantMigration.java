@@ -27,8 +27,9 @@ public class MandantMigration {
 
     /** API: alle aktiven Schemas migrieren, danach jedes validieren. */
     public int aktiveMigrieren() {
-        datenbank.gemeinsamesSchemaBerechtigen();
         List<Mandant> aktive = register.aktive();
+        registerSchemasPruefen(aktive);
+        datenbank.gemeinsamesSchemaBerechtigen();
         for (Mandant mandant : aktive) {
             schemaVorhanden(mandant);
             datenbank.schemaMigrieren(mandant.schema());
@@ -49,6 +50,7 @@ public class MandantMigration {
     }
 
     private void pruefen(List<Mandant> aktive) {
+        registerSchemasPruefen(aktive);
         for (Mandant mandant : aktive) {
             try {
                 schemaPruefung.pruefen(mandant.schema());
@@ -58,6 +60,18 @@ public class MandantMigration {
             }
         }
         LOG.infof("%d Mandanten-Schemas geprüft", aktive.size());
+    }
+
+    private void registerSchemasPruefen(List<Mandant> aktive) {
+        for (Mandant mandant : aktive) {
+            if (!mandant.code().schema().equals(mandant.schema())) {
+                LOG.errorf("Schema im Register stimmt nicht mit dem Mandant-Code überein für Mandant %s, Start abgebrochen",
+                        mandant.code().wert());
+                throw new MandantFehler(MandantFehler.Grund.SCHEMA_ABWEICHUNG,
+                        "Schema im Register stimmt nicht mit dem Mandant-Code überein; Start abgebrochen (Mandant "
+                                + mandant.code().wert() + ")");
+            }
+        }
     }
 
     private void schemaVorhanden(Mandant mandant) {

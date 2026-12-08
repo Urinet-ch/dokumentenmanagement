@@ -1,5 +1,6 @@
 package ch.urinet.archiv.protokoll.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestDaten;
@@ -7,9 +8,13 @@ import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
 import ch.urinet.archiv.protokoll.domain.Jcs;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
+import ch.urinet.archiv.protokoll.domain.ProtokollBlattAbgleich;
 import ch.urinet.archiv.protokoll.domain.ProtokollHash;
 import ch.urinet.archiv.protokoll.domain.Sha256;
 import ch.urinet.archiv.protokoll.domain.Vorher;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister;
+import ch.urinet.archiv.verarbeitung.application.ProtokollBlattVergleich;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,7 +50,7 @@ import java.util.regex.Pattern;
  * Baum.
  */
 @ApplicationScoped
-public class JdbcManifestDaten implements ManifestDaten {
+public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich {
 
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final String ZEITGRENZE = "select set_config('statement_timeout', '60s', true)";
@@ -234,6 +239,10 @@ public class JdbcManifestDaten implements ManifestDaten {
 
     @Override
     public List<Blatt> blaetter(String tabelle, Instant von, Instant bis) {
+        return blaetter(tabelle, von, bis, false);
+    }
+
+    private List<Blatt> blaetter(String tabelle, Instant von, Instant bis, boolean ohneJit) {
         String spalten = SPALTEN.get(tabelle);
         if (spalten == null) {
             throw new IllegalArgumentException("Unbekannte Protokolltabelle");
@@ -241,6 +250,9 @@ public class JdbcManifestDaten implements ManifestDaten {
         String sql = "select " + spalten + " from " + schema() + "." + tabelle + " where " + fenster("zeit")
                 + " order by id";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            if (ohneJit) {
+                KurzeAbfrage.ohneJit(v);
+            }
             fensterSetzen(p, 1, von, bis);
             List<Blatt> liste = new ArrayList<>();
             try (ResultSet r = p.executeQuery()) {
@@ -257,6 +269,115 @@ public class JdbcManifestDaten implements ManifestDaten {
             return liste;
         } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Protokollzeilen nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public Optional<ManifestVergleich.Fenster> naechstes(Optional<LocalDate> nach) {
+        String sql = "select datum, von, bis, sha256 from " + schema()
+                + ".manifest where (cast(? as date) is null or datum > ?) order by datum limit 1";
+        try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            KurzeAbfrage.ohneJit(v);
+            p.setObject(1, nach.orElse(null), Types.DATE);
+            p.setObject(2, nach.orElse(null), Types.DATE);
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) {
+                    return Optional.empty();
+                }
+                return Optional.of(new ManifestVergleich.Fenster(r.getObject(1, LocalDate.class),
+                        Optional.ofNullable(r.getObject(2, OffsetDateTime.class)).map(OffsetDateTime::toInstant),
+                        r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4)));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Protokollfenster nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public List<ProtokollBlattVergleich.Abweichung> pruefen(ManifestVergleich.Fenster fenster,
+            Map<String, ManifestVergleich.ProtokollWurzel> erwarteteWurzeln) {
+        String s = schema();
+        Map<String, ProtokollHash> wurzeln = new LinkedHashMap<>();
+        erwarteteWurzeln.forEach((tabelle, wurzel) ->
+                wurzeln.put(tabelle, new ProtokollHash(wurzel.anzahl(), wurzel.sha256())));
+        Map<String, Map<Long, String>> festgehalten = new LinkedHashMap<>();
+        Map<String, Map<Long, String>> neuBerechnet = new LinkedHashMap<>();
+        for (String tabelle : SPALTEN.keySet()) {
+            festgehalten.put(tabelle, blattHashwerte(festgehalteneBlaetter(s, fenster.datum(), tabelle)));
+            neuBerechnet.put(tabelle,
+                    blattHashwerte(blaetter(tabelle, fenster.von().orElse(null), fenster.bis(), true)));
+        }
+        List<ProtokollBlattVergleich.Abweichung> ergebnis = new ArrayList<>();
+        // Req 9.9 ist noch nicht umgesetzt: Bis die Löschfunktion explizite Vermerke liefert, wird keine Löschung erlaubt.
+        for (ProtokollBlattAbgleich.Abweichung abweichung : ProtokollBlattAbgleich.pruefen(
+                wurzeln, festgehalten, neuBerechnet, java.util.Set.of())) {
+            String schluessel = "protokoll/" + abweichung.tabelle()
+                    + (abweichung.zeileId() == null ? "" : "/" + abweichung.zeileId());
+            PrueflaufRegister.Art art = abweichung.art() == ProtokollBlattAbgleich.Art.BLATT_FEHLT
+                    ? PrueflaufRegister.Art.MANIFEST_EINTRAG_FEHLT : PrueflaufRegister.Art.MANIFEST_PRUEFSUMME;
+            ergebnis.add(new ProtokollBlattVergleich.Abweichung(art, schluessel));
+        }
+        Map<String, ProtokollHash> festgehalteneWurzeln = wurzeln(s, fenster.datum());
+        if (!festgehalteneWurzeln.equals(wurzeln)) {
+            ergebnis.add(new ProtokollBlattVergleich.Abweichung(PrueflaufRegister.Art.MANIFEST_PRUEFSUMME,
+                    "protokoll/manifest"));
+        }
+        return List.copyOf(ergebnis);
+    }
+
+    private static Map<Long, String> blattHashwerte(List<Blatt> blaetter) {
+        Map<Long, String> hashwerte = new LinkedHashMap<>();
+        for (Blatt blatt : blaetter) {
+            if (hashwerte.put(blatt.zeileId(), blatt.sha256()) != null) {
+                throw new IllegalStateException("Doppeltes Protokollblatt");
+            }
+        }
+        return Map.copyOf(hashwerte);
+    }
+
+    private Map<String, ProtokollHash> wurzeln(String s, LocalDate datum) {
+        String sql = "select protokolle::text from " + s + ".manifest where datum = ?";
+        try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            KurzeAbfrage.ohneJit(v);
+            p.setObject(1, datum);
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) {
+                    throw new IllegalStateException("Festgehaltenes Protokollmanifest fehlt");
+                }
+                Map<String, Map<String, Object>> gespeicherte = JSON.readValue(r.getString(1),
+                        new TypeReference<Map<String, Map<String, Object>>>() { });
+                Map<String, ProtokollHash> wurzeln = new LinkedHashMap<>();
+                gespeicherte.forEach((tabelle, wert) -> {
+                    Object anzahl = wert.get("anzahl");
+                    Object sha256 = wert.get("sha256");
+                    if (!(anzahl instanceof Number n) || !(sha256 instanceof String hash)) {
+                        throw new IllegalStateException("Protokollwurzel ungültig");
+                    }
+                    wurzeln.put(tabelle, new ProtokollHash(n.longValue(), hash));
+                });
+                return Map.copyOf(wurzeln);
+            }
+        } catch (SQLException | JsonProcessingException e) {
+            throw new IllegalStateException("Protokollwurzeln nicht gelesen", e);
+        }
+    }
+
+    private List<Blatt> festgehalteneBlaetter(String s, LocalDate datum, String tabelle) {
+        String sql = "select zeile_id, sha256 from " + s
+                + ".protokoll_blatt where manifest_datum = ? and tabelle = ? order by zeile_id";
+        try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            KurzeAbfrage.ohneJit(v);
+            p.setObject(1, datum);
+            p.setString(2, tabelle);
+            List<Blatt> blaetter = new ArrayList<>();
+            try (ResultSet r = p.executeQuery()) {
+                while (r.next()) {
+                    blaetter.add(new Blatt(r.getLong(1), r.getString(2)));
+                }
+            }
+            return List.copyOf(blaetter);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Festgehaltene Protokollblätter nicht gelesen", e);
         }
     }
 

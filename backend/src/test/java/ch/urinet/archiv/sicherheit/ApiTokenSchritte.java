@@ -21,6 +21,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -46,6 +47,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 2.5 und 2.20 über die Verwaltung {@code /api/v1/api-tokens}, den Upload {@code POST /api/v1/dokumente}
@@ -435,25 +437,27 @@ public class ApiTokenSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (mitschnitt != null) {
-            mitschnitt.close();
-        }
-        for (Map.Entry<String, List<UUID>> eintrag : hochgeladen.entrySet()) {
-            ausfuehren("delete from public.auftrag where typ = 'VERARBEITEN' "
-                    + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
-                    String.join(",", eintrag.getValue().stream().map(UUID::toString).toList()));
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-            Set<String> ordner = new HashSet<>(eintrag.getValue().stream().map(id -> "/" + id + "/").toList());
-            TestAblage.loeschen(eintrag.getKey(), "eingang/", s -> ordner.stream().anyMatch(s::contains));
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
-        for (String code : mandanten) {
-            ausfuehren("delete from public.api_client where mandant = ?", code);
-            ausfuehren("delete from public.mandant where code = ?", code);
-        }
+    public void aufraeumen() {
+        assertAll("API-Tokens zurücksetzen",
+                () -> {
+                    if (mitschnitt != null) mitschnitt.close();
+                },
+                () -> assertAll("Uploads entfernen", hochgeladen.entrySet().stream().<Executable>map(eintrag -> () -> {
+                    Set<String> ordner = new HashSet<>(eintrag.getValue().stream().map(id -> "/" + id + "/").toList());
+                    assertAll("Mandant zurücksetzen",
+                            () -> ausfuehren("delete from public.auftrag where typ = 'VERARBEITEN' "
+                                            + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
+                                    String.join(",", eintrag.getValue().stream().map(UUID::toString).toList())),
+                            () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()),
+                            () -> TestAblage.loeschen(eintrag.getKey(), "eingang/",
+                                    s -> ordner.stream().anyMatch(s::contains)));
+                })),
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> assertAll("Testmandanten entfernen", mandanten.stream().<Executable>map(code -> () ->
+                        assertAll("Mandant entfernen",
+                                () -> ausfuehren("delete from public.api_client where mandant = ?", code),
+                                () -> ausfuehren("delete from public.mandant where code = ?", code)))));
     }
 
     private void merken(String name, String token) {

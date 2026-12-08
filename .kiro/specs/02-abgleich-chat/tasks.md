@@ -143,13 +143,13 @@ Alle Aufgaben dieser Welle bleiben stehen, damit die Nummern stabil sind und der
     Kriterienabdeckung.
 
 ## Welle 37 — Folgeänderungen aus Spec 11 (OD-5, OD-11)
-- [ ] 37.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
+- [x] 37.1 Jahresfreigabe und Schutz der Steuerinteraktionen [Backend] [QA]
   - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-5 bzw. OD-11)
   - Jahresfreigabe des Treuhänders im Privatmandanten beim Jahresexport und bei Status/Download prüfen; Steuerwerkzeug-Durchgänge nicht im Gesprächsverlauf persistieren und nicht in Bewertungsexport oder Wissensbasis-Vorschlag übernehmen; Datenschutzhinweis zu Bewertungen entsprechend präzisieren
-  - Backend-Schutz vor Persistenz, Bewertungsexport und Wissensbasis-Vorschlag ist umgesetzt. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine Bewertung der nicht persistierten Steuerantwort speichert nur Bewertung und Metadaten; im Export erscheinen nur Zähler und Kennzeichen. Die Jahresfreigabe ist mit 33.3 integriert und mit positiven, fehlenden und widerrufenen Freigaben getestet; der Datenschutzhinweis nennt nun ausdrücklich den Ausschluss aus Gesprächsverlauf und Bewertungsexport. Aufgabe bleibt offen, bis der Entscheid zu Req 7.7 (Kalenderjahr oder Geschäftsjahr) gefällt ist.
-  - Entscheid Fabian 07.12.2026 (Spec 11, OD-13): Auswahl nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; Req 7.7 entsprechend geändert. Rest: Export des Treuhänders im Privatmandanten danach auswählen und mit Szenario belegen (Beleg mit Datum im Vorjahr und Steuerjahr N erscheint im Export N, nicht im Export des Vorjahres).
+  - Backend-Schutz vor Persistenz, Bewertungsexport und Wissensbasis-Vorschlag ist umgesetzt. Entscheid Fabian 06.12.2026 (Auftrag I371): Eine Bewertung der nicht persistierten Steuerantwort speichert nur Bewertung und Metadaten; im Export erscheinen nur Zähler und Kennzeichen. Die Jahresfreigabe ist mit 33.3 integriert und mit positiven, fehlenden und widerrufenen Freigaben getestet; der Datenschutzhinweis nennt nun ausdrücklich den Ausschluss aus Gesprächsverlauf und Bewertungsexport.
+  - Entscheid Fabian 07.12.2026 (Spec 11, OD-13): Auswahl nach dem Steuerjahr der bestätigten Markierung, Zeitraum 01.01.–31.12.; Req 7.7 entsprechend geändert. Export des Treuhänders im Privatmandanten ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt (Beleg mit Datum im Vorjahr und Steuerjahr N erscheint im Export N, nicht im Export des Vorjahres).
   - _Anforderungen: 5.4, 6.1, 7.1, 7.7, 15.3, 15.6, 15.9_
-  - OD-13 ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt. Aufgabe bleibt offen: Für 6.1 und 15.9 gibt es bisher nur Attrappen-Szenarien; `ReqAbdeckungTest` verlangt Nachweise ohne `@attrappe`.
+  - OD-13 ist mit `jahresexport.feature` und `JdbcExportBelegeTest` belegt. `chat-freischaltung-pwa.feature` belegt 6.1 und 15.9 gegen das echte Archiv mit simuliertem Sprachmodell; Gesprächsliste und Analysevorschläge prüfen ergänzend `chat-schnittstelle.feature` und `wissen/chat-echt.feature`.
   - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
 
 ## Optionen

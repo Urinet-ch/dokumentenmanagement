@@ -93,11 +93,12 @@ damit kein Endpunkt ungeprüft bleibt.
 1. Das Repository SOLL ein Inventar aller REST-Endpunkte unter `/api/v1` und `/public/v<n>` enthalten mit Pfad, Methode,
    Rechteprüfung (Zeile der Rechtematrix, Markierung wie `@AlleArchivRollen` oder API-Token-Scope), Behandlung der
    Vertraulichkeit und mindestens einem Test, der die Rechteprüfung belegt; das Inventar wird aus dem Code erzeugt,
-   nicht von Hand geschrieben. Nachweis: JUnit.
+   nicht von Hand geschrieben. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 2. FALLS ein Endpunkt keine Rechteprüfung trägt, im Inventar fehlt oder das abgelegte Inventar nicht dem Code
-   entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit.
+   entspricht, DANN SOLL der Build abbrechen. Nachweis: JUnit `NurSpecTest.endpunktInventarStimmtMitRessourcenUeberein`.
 3. Das Review SOLL das Inventar Zeile für Zeile gegen die Rechtematrix (Spec 01, Requirement 2.6, mit den Ergänzungen
-   der übrigen Specs) prüfen; jede Abweichung ist ein Befund. Nachweis: Dokument.
+   der übrigen Specs) prüfen; jede Abweichung ist ein Befund.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B3 Berechtigung).
 
 ### Requirement 3: Review der Prüfbereiche
 **User Story:** Als Fabian möchte ich jeden Teil des Archivs von der Eingabe bis zur Wirkung geprüft haben, damit ich
@@ -111,20 +112,23 @@ Die Leitfragen je Bereich stehen in `design.md`, «Prüfbereiche»; sie sind Min
    Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B1 Mandantentrennung).
 2. Das Review SOLL B2 Anmeldung und Sitzung prüfen (Priorität 1): Keycloak-Realm (PKCE, TOTP, Passkeys,
    Google-Anmeldung, Redirect-URIs, Token-Laufzeiten, Schutz gegen Durchprobieren), Token-Haltung der PWA, Rechte des
-   Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole. Nachweis: Dokument.
+   Dienstkontos `archiv-verwaltung`, Erreichbarkeit der Admin-Konsole.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B2 Anmeldung und Sitzung).
 3. Das Review SOLL B3 Berechtigung prüfen (Priorität 1): serverseitige Durchsetzung der Rechtematrix an jedem Endpunkt
    des Inventars, Vertraulichkeit überall, wo Inhalte austreten (Suche, Vorschau, Chat, Wissensbasis, Export,
    Steuerunterlagen, Startseite, Protokoll), Ununterscheidbarkeit fremder und unbekannter IDs, optimistisches Locking.
-   Nachweis: Dokument.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B3 Berechtigung).
 4. Das Review SOLL B4 API-Tokens und Webseiten-Schlüssel prüfen (Priorität 1): Erzeugung, Prüfung, Scopes, Widerruf,
-   Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients. Nachweis: Dokument.
+   Drosselung, Vertrauen in `X-Real-Ip`, Ablage bei den Clients.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B4 API-Tokens und Webseiten-Schlüssel).
 5. Das Review SOLL B5 Datei-Eingang und Verarbeitung prüfen (Priorität 1): Grössen- und Typgrenzen, Aufruf der
    Werkzeuge per `ProcessBuilder`, präparierte PDFs, Bilder und Office-Dateien, XML-Verarbeitung, Archive
-   (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser. Nachweis:
-   Dokument.
+   (Wissenspaket, Konfigurationsdatei), CSV-Import und CSV-Export, Auslieferung von Dateien an den Browser.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B5 Datei-Eingang und Verarbeitung).
 6. Das Review SOLL B6 Eingangskanäle prüfen (Priorität 1): Dienst `sftp`, E-Mail-Eingang, Gmail-Import, Mac-Eingang,
    Drive-Import und QR-Trennblätter, je mit der Frage, wer einem Mandanten Dokumente unterschieben kann und ob die
-   Herkunft protokolliert wird. Nachweis: Dokument.
+   Herkunft protokolliert wird.
+   Nachweis: Dokument (`docs/sicherheit/review-2026-12.md`, Abschnitt B6 Eingangskanäle).
 7. Das Review SOLL B7 KI prüfen: Steuerung von Vorschlägen, Chat-Antworten und Wissensseiten durch Dokumenttext (Prompt
    Injection), Rechte- und Vertraulichkeitsprüfung in den Chat-Werkzeugen unabhängig vom Modell, kein freies
    Text-zu-SQL, Aufrufe nur an Infomaniak, sichere Darstellung der Modellausgabe (Priorität 1); öffentlicher Chat mit
