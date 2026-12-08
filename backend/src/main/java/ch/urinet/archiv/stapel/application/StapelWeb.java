@@ -87,9 +87,10 @@ public class StapelWeb {
         return Optional.of(protokollFiltern(protokoll, sichtbar));
     }
 
-    public Optional<byte[]> vorschau(UUID id, int nummer, Benutzer benutzer) throws IOException, InterruptedException {
+    public Optional<Seitenvorschau> vorschau(UUID id, int nummer, Benutzer benutzer)
+            throws IOException, InterruptedException {
+        var protokoll = speicher.lesen(id);
         if (jahresfreigabeDokumente(benutzer)) {
-            var protokoll = speicher.lesen(id);
             if (protokoll.isEmpty() || !stapelVollstaendigSichtbar(protokoll.get(), benutzer)
                     || protokoll.get().seiten().stream().noneMatch(seite -> seite.nummer() == nummer)) {
                 return Optional.empty();
@@ -104,10 +105,18 @@ public class StapelWeb {
         try {
             Path original = temporär.resolve("original.pdf");
             originalPort.nachArbeitsdateiKopieren(mandant.pruefen(), stapel.get(), original);
-            return Optional.of(seitenbild.png(original, nummer));
+            UUID dokumentId = protokoll.flatMap(wert -> wert.seiten().stream()
+                    .filter(seite -> seite.nummer() == nummer)
+                    .map(StapelWebSpeicher.Seite::dokumentId)
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst()).orElse(null);
+            return Optional.of(new Seitenvorschau(seitenbild.png(original, nummer), dokumentId));
         } finally {
             dateienLoeschen(temporär);
         }
+    }
+
+    public record Seitenvorschau(byte[] bild, UUID dokumentId) {
     }
 
     public void aktion(UUID id, StapelWebSpeicher.AuftragAktion aktion) {
