@@ -108,6 +108,7 @@ public class StapelWeb {
             UUID dokumentId = protokoll.flatMap(wert -> wert.seiten().stream()
                     .filter(seite -> seite.nummer() == nummer)
                     .map(StapelWebSpeicher.Seite::dokumentId)
+                    .filter(java.util.Objects::nonNull)
                     .findFirst()).orElse(null);
             return Optional.of(new Seitenvorschau(seitenbild.png(original, nummer), dokumentId));
         } finally {

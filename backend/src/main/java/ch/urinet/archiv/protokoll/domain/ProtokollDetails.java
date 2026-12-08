@@ -12,7 +12,8 @@ import java.util.regex.Pattern;
  * neue Regel einer Dokumentart, bei {@code SPERRE_KONFLIKT} die bisherige und die neu berechnete Frist, bei den
  * Aktionen {@code KONTAKT_*} die Kontakt-IDs und Zahlen ({@link Kontakte}), bei {@code KONFIGURATION_AENDERN} Version
  * und Quelle ({@link Konfiguration}), bei der Seitenvorschau die Stapel-ID ({@code stapelId}) und der Kanal eines
- * Auslösers ohne eigenen Endpunkt ({@code kanal}, z. B. {@value #KANAL_CHAT} für das Chat-Werkzeug {@code dokument_zeigen},
+ * Auslösers ohne eigenen Endpunkt ({@code kanal}, z. B. {@value #KANAL_CHAT} für das Chat-Werkzeug
+ * {@code dokument_zeigen},
  * und bei Wissensentscheiden Seiten-ID und Versionsnummern ({@link WissensEntscheid}),
  * Spec 02, Aufgabe 7.1a), bei Änderungen an einem API-Token dessen ID ({@code tokenId}, Req 2.20), nie Dokument-,
  * Kontakt- oder Konfigurationsinhalte ausser den geänderten Konfigurationselementen mit alt und neu, bei UID und
