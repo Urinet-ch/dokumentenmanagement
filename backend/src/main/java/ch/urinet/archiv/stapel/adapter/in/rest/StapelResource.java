@@ -14,9 +14,9 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.stapel.application.StapelWeb;
 import ch.urinet.archiv.stapel.application.StapelWebSpeicher;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
-import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -52,11 +52,14 @@ public class StapelResource {
     private final StapelWeb stapel;
     private final SecurityIdentity identitaet;
     private final ZugriffProtokoll protokoll;
+    private final HttpServerRequest anfrage;
 
-    public StapelResource(StapelWeb stapel, SecurityIdentity identitaet, ZugriffProtokoll protokoll) {
+    public StapelResource(StapelWeb stapel, SecurityIdentity identitaet, ZugriffProtokoll protokoll,
+                          HttpServerRequest anfrage) {
         this.stapel = stapel;
         this.identitaet = identitaet;
         this.protokoll = protokoll;
+        this.anfrage = anfrage;
     }
 
     @Schema(name = "StapelZusammenfassung")
@@ -148,8 +151,7 @@ public class StapelResource {
             content = @Content(mediaType = VORSCHAU, schema = @Schema(type = SchemaType.STRING, format = "binary")))
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: Recht A25 fehlt")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN: Stapel oder Seite nicht vorhanden")
-    public Response vorschau(@PathParam("id") UUID id, @PathParam("nummer") int nummer,
-                             @HeaderParam("X-Real-Ip") String ip) throws IOException {
+    public Response vorschau(@PathParam("id") UUID id, @PathParam("nummer") int nummer) throws IOException {
         Benutzer benutzer = benutzer();
         StapelWeb.Seitenvorschau vorschau;
         try {
@@ -160,7 +162,8 @@ public class StapelResource {
             throw new IllegalStateException("Seitenvorschau wurde unterbrochen", e);
         }
         protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer.id()), Optional.of(benutzer.rolle().name()),
-                ProtokollAktion.ANZEIGEN, Optional.ofNullable(vorschau.dokumentId()), IpAdresse.aus(ip),
+                ProtokollAktion.ANZEIGEN, Optional.ofNullable(vorschau.dokumentId()),
+                IpAdresse.aus(anfrage.getHeader("X-Real-Ip")),
                 ProtokollDetails.stapel(id)));
         return Response.ok(vorschau.bild(), VORSCHAU).header("Cache-Control", "no-store").build();
     }

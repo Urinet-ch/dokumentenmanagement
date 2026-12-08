@@ -12406,12 +12406,6 @@
             "type" : "integer",
             "format" : "int32"
           }
-        }, {
-          "name" : "X-Real-Ip",
-          "in" : "header",
-          "schema" : {
-            "type" : "string"
-          }
         } ],
         "responses" : {
           "200" : {

@@ -290,15 +290,14 @@ export class StapelService extends BaseService {
      * @endpoint get /api/v1/stapel/{id}/seiten/{nummer}/vorschau
      * @param id 
      * @param nummer 
-     * @param xRealIp 
      * @param observe set whether or not to return the data Observable as the body, response or events. defaults to returning the body.
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, xRealIp?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
-    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, xRealIp?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
-    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, xRealIp?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
-    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, xRealIp?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<Blob>;
+    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Blob>>;
+    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Blob>>;
+    public apiV1StapelIdSeitenNummerVorschauGet(id: string, nummer: number, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'image/png', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling apiV1StapelIdSeitenNummerVorschauGet.');
         }
@@ -307,9 +306,6 @@ export class StapelService extends BaseService {
         }
 
         let localVarHeaders = this.defaultHeaders;
-        if (xRealIp !== undefined && xRealIp !== null) {
-            localVarHeaders = localVarHeaders.set('X-Real-Ip', String(xRealIp));
-        }
 
         // authentication (SecurityScheme) required
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
