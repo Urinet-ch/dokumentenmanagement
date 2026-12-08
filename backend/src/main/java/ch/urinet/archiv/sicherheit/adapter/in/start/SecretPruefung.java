@@ -70,12 +70,15 @@ public class SecretPruefung implements ConfigSourceInterceptor {
     static void pruefen(Function<String, ConfigValue> lesen) {
         Set<String> pflicht = new LinkedHashSet<>(werte(lesen, PFLICHT));
         Set<String> rollen = new LinkedHashSet<>(werte(lesen, "archiv.rolle"));
-        if (rollen.contains("api") || rollen.contains("kommando")) {
-            pflicht.add("archiv_api_token_hash_key");
-        }
         ConfigValue migrieren = lesen.apply(MIGRIEREN);
         if (migrieren != null && Boolean.parseBoolean(migrieren.getValue())) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
+        }
+        boolean tokenRolle = rollen.contains("api") || rollen.contains("kommando");
+        if (tokenRolle && !pflicht.isEmpty()) {
+            pflicht.add("archiv_api_token_hash_key");
+        } else if (!tokenRolle) {
+            pflicht.remove("archiv_api_token_hash_key");
         }
         // Pflicht erst, wenn die Admin-Adresse gesetzt ist (Spec 06, 19.3); ohne sie meldet der Adapter «nicht erreichbar».
         if (!pflicht.isEmpty() && !werte(lesen, ADMIN_URL).isEmpty()
