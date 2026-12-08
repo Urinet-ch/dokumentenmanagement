@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
@@ -25,6 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Zeitgrenze und Abbruch der Werkzeug-Prozesse (Req 5.6; Pflichten der Handler, design.md «Verarbeitung») und feste
  * Argumentlisten ohne Shell. Die Shell-Aufrufe ({@code sh -c}) gibt es nur hier, um Nachfahren zu erzeugen.
  */
+@Tag("spec-01")
+@Tag("req-5.6")
 class WerkzeugstarterTest {
 
     private static final Path BASIS = Path.of("target/ocr-arbeit/starter").toAbsolutePath();
