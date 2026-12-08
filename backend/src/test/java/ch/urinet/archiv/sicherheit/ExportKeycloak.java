@@ -81,7 +81,9 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
                         .withStartupTimeout(Duration.ofMinutes(3)));
         keycloak.start();
         basisUrl = "http://" + keycloak.getHost() + ":" + keycloak.getMappedPort(8080);
-        return Map.of("quarkus.oidc.auth-server-url", basisUrl + "/realms/urinet-archiv");
+        return Map.of("quarkus.oidc.auth-server-url", basisUrl + "/realms/urinet-archiv",
+                "archiv.verwaltung.keycloak.basis-url", basisUrl,
+                "archiv.verwaltung.keycloak.client-secret", VERWALTUNG_TESTWERT);
     }
 
     @Override
@@ -213,6 +215,12 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
     private Path exportMitOidcTestIdp(Path quelle) throws IOException {
         ObjectMapper mapper = new ObjectMapper();
         ObjectNode realm = (ObjectNode) mapper.readTree(quelle.toFile());
+        for (JsonNode client : realm.withArray("clients")) {
+            if (client instanceof ObjectNode objekt
+                    && "archiv-verwaltung".equals(objekt.path("clientId").asText())) {
+                objekt.put("secret", VERWALTUNG_TESTWERT);
+            }
+        }
         realm.set("smtpServer", mapper.valueToTree(Map.of("host", "mailpit", "port", "1025",
                 "from", "archiv@example.invalid", "fromDisplayName", "UriNet Archiv",
                 "auth", "false", "ssl", "false", "starttls", "false")));

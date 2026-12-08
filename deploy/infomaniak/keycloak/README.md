@@ -318,8 +318,8 @@ Der Realm-Import wirkt nur bei der Erstanlage. Auf einer bestehenden Stufe A die
    Leerlauf-Laufzeiten der Offline-Sitzungen setzen.
 2. Aus der zusammengesetzten Standardrolle `default-roles-urinet-archiv` die Rolle `offline_access` entfernen.
 3. Beim Client `archiv-pwa` die Standard-Scopes mit dem Export abgleichen und alle optionalen Scopes entfernen.
-4. Dem Dienstkonto `archiv-verwaltung` die Rolle `manage-consent` von `realm-management` zuweisen; sie wird nur für den
-   serverseitigen Widerruf der PWA-Einwilligung verwendet.
+4. Keine zusätzliche Rolle zuweisen: Das bestehende `manage-users`-Recht von `realm-management` deckt auch den
+   benutzerspezifischen Widerruf von Einwilligungen über die Admin-API ab.
 5. Bestehende Einwilligungen und Offline-Sitzungen des Clients `archiv-pwa` widerrufen. Den Abschluss erst bestätigen,
    wenn keine solche Sitzung mehr besteht.
 

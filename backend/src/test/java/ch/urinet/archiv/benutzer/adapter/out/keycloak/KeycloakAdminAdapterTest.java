@@ -492,6 +492,9 @@ class KeycloakAdminAdapterTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("GET", "/admin/realms/urinet-archiv/clients"))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> adapter.pruefePositivliste("DELETE",
+                USERS + "/benutzer-1/consents/anderer-client"))
+                .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("POST", "/admin/realms/master/users"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/credentials"))
@@ -502,6 +505,7 @@ class KeycloakAdminAdapterTest {
                 "/admin/realms/urinet-archiv/roles/inhaber")).isInstanceOf(IllegalArgumentException.class);
         adapter.pruefePositivliste("GET", USERS + "/benutzer-1/credentials");
         adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/credentials/credential-1");
+        adapter.pruefePositivliste("DELETE", USERS + "/benutzer-1/consents/archiv-pwa");
         adapter.pruefePositivliste("GET", USERS + "/benutzer-1/role-mappings/realm/available");
     }
 
