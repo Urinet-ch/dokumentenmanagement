@@ -6,7 +6,6 @@ import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
-import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -16,7 +15,6 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
-import java.net.InetAddress;
 import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -37,6 +35,7 @@ public class StapelWebSchritte {
 
     private static final MandantCode URINET = new MandantCode("urinet");
     private static final MandantCode VHF_GSK = new MandantCode("vhf-gsk");
+    private static final String VORSCHAU_TEST_IP = "192.0.2.42";
 
     @Inject
     MandantProvisionierung provisionierung;
@@ -131,6 +130,19 @@ public class StapelWebSchritte {
         }
     }
 
+    @Angenommen("die Vorschauseite hat keinen Dokumentverweis")
+    public void vorschauseiteOhneDokumentverweis() throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update m_urinet.stapel_seite
+                        set dokument_id = null, seite_im_dokument = null
+                        where stapel_id = ? and nr = 1
+                        """)) {
+            aendern.setObject(1, urinetStapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
     @Wenn("«{word}» die Stapel des Mandanten abruft")
     public void stapelAbrufen(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/stapel");
@@ -175,6 +187,12 @@ public class StapelWebSchritte {
     @Wenn("«{word}» die Vorschau des eigenen Stapels abruft")
     public void eigeneVorschauAbrufen(String benutzer) {
         vorschauAnfordern(benutzer);
+    }
+
+    @Wenn("«{word}» die Vorschau des eigenen Stapels ohne Proxy-Header abruft")
+    public void eigeneVorschauOhneProxyHeaderAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .when().get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
     }
 
     @Wenn("«{word}» die Vorschau des eigenen Stapels zweimal abruft")
@@ -243,21 +261,41 @@ public class StapelWebSchritte {
 
     @Dann("sind {int} Seitenvorschau-Einträge für «{word}» vorhanden")
     public void seitenvorschauenProtokolliert(int anzahl, String benutzer) throws SQLException {
+        seitenvorschauEintraegePruefen(anzahl, benutzer, stapelDokument, VORSCHAU_TEST_IP);
+        antwort.then().statusCode(200).contentType("image/png");
+        assertThat(antwort.header("Cache-Control")).contains("no-store");
+    }
+
+    @Dann("ist die Quell-IP der Seitenvorschau nicht vorhanden")
+    public void vorschauOhneQuellIpProtokolliert() throws SQLException {
+        seitenvorschauEintraegePruefen(1, "inhaber-urinet", stapelDokument, null);
+    }
+
+    @Dann("ist eine Seitenvorschau ohne Dokumentverweis protokolliert")
+    public void vorschauOhneDokumentverweisProtokolliert() throws SQLException {
+        seitenvorschauEintraegePruefen(1, "inhaber-urinet", null, VORSCHAU_TEST_IP);
+    }
+
+    private void seitenvorschauEintraegePruefen(int anzahl, String benutzer, UUID dokumentId, String ip)
+            throws SQLException {
         String schema = schema("urinet");
         long stand = java.util.Objects.requireNonNull(protokollStand.get("urinet"), "Protokollstand nicht gemerkt");
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("""
-                        select benutzer, rolle, aktion, dokument_id, zeit, ip = ?::inet as ip_gleich,
+                        select benutzer, rolle, aktion, dokument_id, zeit,
+                               ip = ?::inet as ip_gleich, ip is null as ip_fehlt,
                                details->>'stapelId' as stapel_id
                         from %s.zugriff_protokoll
                         where id > ? and benutzer = ? and aktion = 'ANZEIGEN'
                           and details->>'stapelId' = ?
+                          and dokument_id is not distinct from ?::uuid
                         order by id
                         """.formatted(schema))) {
-            abfrage.setString(1, testIp());
+            abfrage.setString(1, ip);
             abfrage.setLong(2, stand);
             abfrage.setString(3, Testanmeldung.sub(benutzer));
             abfrage.setString(4, urinetStapel.toString());
+            abfrage.setObject(5, dokumentId);
             try (var zeilen = abfrage.executeQuery()) {
                 for (int i = 0; i < anzahl; i++) {
                     assertThat(zeilen.next()).isTrue();
@@ -265,18 +303,20 @@ public class StapelWebSchritte {
                     assertThat(zeilen.getString("rolle"))
                             .isEqualTo(benutzer.startsWith("treuhaender-") ? "TREUHAENDER" : "INHABER");
                     assertThat(zeilen.getString("aktion")).isEqualTo("ANZEIGEN");
-                    assertThat(zeilen.getObject("dokument_id", UUID.class)).isEqualTo(stapelDokument);
+                    assertThat(zeilen.getObject("dokument_id", UUID.class)).isEqualTo(dokumentId);
                     Instant zeit = zeilen.getTimestamp("zeit").toInstant();
                     assertThat(zeit).isAfter(protokollZeitpunkt.minusSeconds(1))
                             .isBefore(Instant.now().plusSeconds(1));
-                    assertThat(zeilen.getBoolean("ip_gleich")).isTrue();
+                    if (ip == null) {
+                        assertThat(zeilen.getBoolean("ip_fehlt")).isTrue();
+                    } else {
+                        assertThat(zeilen.getBoolean("ip_gleich")).isTrue();
+                    }
                     assertThat(zeilen.getString("stapel_id")).isEqualTo(urinetStapel.toString());
                 }
                 assertThat(zeilen.next()).isFalse();
             }
         }
-        antwort.then().statusCode(200).contentType("image/png");
-        assertThat(antwort.header("Cache-Control")).contains("no-store");
     }
 
     @Angenommen("die Vorschauseite ist für ein synthetisches Steuerjahr markiert")
@@ -556,12 +596,8 @@ public class StapelWebSchritte {
 
     private void vorschauAnfordern(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
-                .header("X-Real-Ip", InetAddress.getLoopbackAddress().getHostAddress())
+                .header("X-Real-Ip", VORSCHAU_TEST_IP)
                 .when().get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
-    }
-
-    private static String testIp() {
-        return IpAdresse.aus(InetAddress.getLoopbackAddress().getHostAddress()).orElseThrow().text();
     }
 
     private void stapelLoeschen(MandantCode mandant, UUID id) throws SQLException {
