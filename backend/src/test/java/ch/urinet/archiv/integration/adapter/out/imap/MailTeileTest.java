@@ -116,6 +116,40 @@ class MailTeileTest {
     }
 
     @Test
+    void absenderbestaetigungLehntMehrereDmarcErgebnisseAb() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; dmarc=fail header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungPrueftAuchDenRestDesKopfs() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; note (synthetic) remainder");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; note=\"synthetic");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungErkenntGleichheitszeichenImWert() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; smtp=pass smtp.mailfrom=SRS0=TOKEN=sender@example.invalid; "
+                        + "dmarc=pass header.from=example.invalid");
+
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isTrue();
+    }
+
+    @Test
     void mimeTiefeAnDerGrenzeUndDarueber() throws Exception {
         MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(3)));
         assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 3, Duration.ofSeconds(5)).text())

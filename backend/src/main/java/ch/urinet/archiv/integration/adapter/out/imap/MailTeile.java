@@ -163,20 +163,24 @@ final class MailTeile {
                     || !authservId(teile.get().getFirst(), authservId)) {
                 return false;
             }
+            boolean dmarcGefunden = false;
+            boolean dmarcBestaetigt = false;
             for (int i = 1; i < teile.get().size(); i++) {
                 Optional<AuthErgebnis> ergebnis = authErgebnis(teile.get().get(i));
                 if (ergebnis.isEmpty()) {
                     return false;
                 }
-                if (!ergebnis.get().methode().equalsIgnoreCase("dmarc")
-                        || !ergebnis.get().resultat().equalsIgnoreCase("pass")) {
-                    continue;
-                }
-                Optional<String> headerFrom = ergebnis.get().headerFrom();
-                if (headerFrom.isPresent() && domainGleich(headerFrom.get(), domain)) {
-                    return true;
+                if (ergebnis.get().methode().equalsIgnoreCase("dmarc")) {
+                    if (dmarcGefunden) {
+                        return false;
+                    }
+                    dmarcGefunden = true;
+                    Optional<String> headerFrom = ergebnis.get().headerFrom();
+                    dmarcBestaetigt = ergebnis.get().resultat().equalsIgnoreCase("pass")
+                            && headerFrom.isPresent() && domainGleich(headerFrom.get(), domain);
                 }
             }
+            return dmarcGefunden && dmarcBestaetigt;
         } catch (MessagingException e) {
             LOG.debugf("Absenderbestätigung nicht lesbar (%s)", e.getClass().getName());
         }
@@ -337,7 +341,7 @@ final class MailTeile {
         int i = start;
         while (i < tokens.size() && (i == start || !tokens.get(i).whitespaceVorher())) {
             AuthToken token = tokens.get(i);
-            if (token.zitat() || token.wert().equals("=")) {
+            if (token.zitat()) {
                 return Optional.empty();
             }
             wert.append(token.wert());
