@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki;
 
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.ki.application.KiVerbrauchPort;
 import ch.urinet.archiv.ki.application.SteuerVorschlagAblage;
 import ch.urinet.archiv.ki.application.SteuerNachlaufPort;
 import ch.urinet.archiv.ki.domain.SteuerVorschlag;
@@ -13,6 +14,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantVerweigert;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
@@ -46,6 +48,8 @@ import static org.hamcrest.Matchers.not;
 @Tag("start-4")
 @TestProfile(SteuerNachlaufIsolationTest.BudgetProfil.class)
 class SteuerNachlaufIsolationTest {
+
+    private static final String BUDGET_TEST_MODELL = "problemformat-kfehler";
 
     @Inject
     AgroalDataSource datenbank;
@@ -108,6 +112,12 @@ class SteuerNachlaufIsolationTest {
         try {
             String tokenA = Testanmeldung.token("inhaber-urinet");
             String tokenB = Testanmeldung.token("inhaber-vhf-gsk");
+            UUID doppelteId = UUID.randomUUID();
+            problem(nachlauf(tokenA, List.of(doppelteId, doppelteId)), 400, "ANFRAGE_UNGUELTIG",
+                    doppelteId.toString());
+            problem(given().auth().oauth2(tokenA).post("/api/v1/steuer-nachlaeufe/0/fortsetzen"),
+                    404, "NICHT_GEFUNDEN", "/0");
+
             UUID vorschlagA = dokument(urinet, "urinet", "EINGANGSKORB", Testanmeldung.sub("inhaber-urinet"));
             UUID vorschlagB = dokument(vhf, "vhf-gsk", "EINGANGSKORB", Testanmeldung.sub("inhaber-vhf-gsk"));
             vorschlagEintragen("m_urinet", vorschlagA, "KATEGORIE_A");
@@ -143,6 +153,8 @@ class SteuerNachlaufIsolationTest {
                 long auftrag = nachlauf(fall.token(), List.of(fall.eigen()))
                         .then().statusCode(202).extract().jsonPath().getLong("auftraege[0]");
                 auftraege.add(auftrag);
+                problem(nachlauf(fall.token(), List.of(fall.eigen())), 409, "STATUS_KONFLIKT",
+                        fall.eigen().toString());
                 try (Connection verbindung = datenbank.getConnection();
                      PreparedStatement abfrage = verbindung.prepareStatement(
                              "select nutzlast->>'dokument1', nutzlast->>'dokument2' from public.auftrag where id = ?")) {
@@ -230,15 +242,19 @@ class SteuerNachlaufIsolationTest {
                 long weitererAuftrag = nachlauf(fall.token(), List.of(fall.eigen()))
                         .then().statusCode(202).extract().jsonPath().getLong("auftraege[0]");
                 auftraege.add(weitererAuftrag);
-                given().auth().oauth2(fall.token()).post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen")
-                        .then().statusCode(409);
+                problem(given().auth().oauth2(fall.token())
+                                .post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen"),
+                        409, "STATUS_KONFLIKT", Long.toString(auftrag));
                 budgetErschoepftMarkieren(weitererAuftrag);
                 var ersteFortsetzung = CompletableFuture.supplyAsync(() -> given().auth().oauth2(fall.token())
                         .post("/api/v1/steuer-nachlaeufe/" + auftrag + "/fortsetzen"));
                 var zweiteFortsetzung = CompletableFuture.supplyAsync(() -> given().auth().oauth2(fall.token())
                         .post("/api/v1/steuer-nachlaeufe/" + weitererAuftrag + "/fortsetzen"));
-                assertThat(List.of(ersteFortsetzung.join().statusCode(), zweiteFortsetzung.join().statusCode()))
+                var fortsetzungen = List.of(ersteFortsetzung.join(), zweiteFortsetzung.join());
+                assertThat(fortsetzungen.stream().map(io.restassured.response.Response::statusCode))
                         .containsExactlyInAnyOrder(202, 409);
+                problem(fortsetzungen.stream().filter(a -> a.statusCode() == 409).findFirst().orElseThrow(),
+                        409, "STATUS_KONFLIKT", Long.toString(auftrag));
                 budgetErschoepftMarkieren(auftrag);
                 budgetErschoepftMarkieren(weitererAuftrag);
                 given().auth().oauth2(fall.token()).get("/api/v1/steuer-nachlaeufe/" + auftrag)
@@ -272,6 +288,8 @@ class SteuerNachlaufIsolationTest {
             given().auth().oauth2(Testanmeldung.token("mitarbeiter-urinet"))
                     .get("/api/v1/steuer-nachlaeufe/dokumente/" + archivA + "/vorschlaege")
                     .then().statusCode(403);
+            budgetErschoepfen();
+            problem(nachlauf(tokenA, List.of(archivA)), 429, "BUDGET", archivA.toString());
             konfigurationCache.invalidieren(new MandantCode("urinet"));
             nachlauf(tokenA, List.of(archivA)).then().statusCode(403);
             given().auth().oauth2(tokenA)
@@ -280,6 +298,12 @@ class SteuerNachlaufIsolationTest {
         } finally {
             konfigurationCache.invalidieren(new MandantCode("urinet"));
             konfigurationCache.invalidieren(new MandantCode("vhf-gsk"));
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from m_urinet.ki_verbrauch where modell = ?")) {
+                loeschen.setString(1, BUDGET_TEST_MODELL);
+                loeschen.executeUpdate();
+            }
             for (long id : auftraege) {
                 try (Connection verbindung = datenbank.getConnection();
                      PreparedStatement loeschen = verbindung.prepareStatement("delete from public.auftrag where id = ?")) {
@@ -335,6 +359,25 @@ class SteuerNachlaufIsolationTest {
     private static io.restassured.response.Response nachlauf(String token, List<UUID> ids) {
         return given().auth().oauth2(token).contentType("application/json")
                 .body(Map.of("dokumente", ids)).post("/api/v1/steuer-nachlaeufe");
+    }
+
+    private void budgetErschoepfen() throws Exception {
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(
+                     "insert into m_urinet.ki_verbrauch (zweck, modell, tokens_ein, tokens_aus, zeit) "
+                             + "values (?, ?, 100000, 0, now())")) {
+            einfuegen.setString(1, KiVerbrauchPort.STEUER_NACHLAUF);
+            einfuegen.setString(2, BUDGET_TEST_MODELL);
+            einfuegen.executeUpdate();
+        }
+    }
+
+    private static void problem(io.restassured.response.Response antwort, int status, String code,
+                                String nichtEnthalten) {
+        assertThat(ProblemDetails.pruefen(antwort, status)).isEqualTo(code);
+        assertThat(antwort.asString()).doesNotContain("SteuerNachlaufResource", "java.lang.");
+        assertThat(antwort.jsonPath().getString("title")).doesNotContain(nichtEnthalten);
+        assertThat(antwort.jsonPath().getString("detail")).doesNotContain(nichtEnthalten);
     }
 
     private record Fall(String token, UUID eigen, UUID fremd, String kategorie) { }
