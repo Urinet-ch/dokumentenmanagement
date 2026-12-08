@@ -121,7 +121,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.8, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.9 B9 Frontend und PWA [Review]
+- [x] 43.9 B9 Frontend und PWA [Review]
+  - Erledigt 08.12.2026 (erste Lesung): Abschnitt B9 im Bericht; Befunde SR-B9-01 bis SR-B9-07 (2 `mittel`, 2 `tief`,
+    3 `Hinweis`), Aufgaben 46.140 und 46.141.
   - _Anforderungen: 3.9, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
@@ -310,3 +312,15 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
     alternativ Annahme als Restrisiko durch Fabian (7.6).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.3_
+
+- [ ] 46.140 SR-B9-01 Zwischenspeicherung von API-Antworten im Browser (`mittel`) [Backend]
+  - Betroffen: Spec 01, Req 2.1, 14.6; Spec 06, Req 7.7 (Muster). Prüfbereich B9, ASVS V14.
+  - _Anforderungen: 7.3, 7.4, 7.5_
+  - _Abhängig von: 43.9_
+
+- [ ] 46.141 SR-B9-02 Aufnahmen der Offline-Warteschlange nach dem Abmelden (`mittel`) [Frontend]
+  - Betroffen: Spec 01, Req 4.4, 4.10, 4.11. Prüfbereich B9, ASVS V14.
+  - Ändert voraussichtlich Spec 01, Req 4.10 oder 4.11 → im PR unter «Offen für Fabian» (7.7); alternativ Annahme als
+    Restrisiko durch Fabian (7.6).
+  - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
+  - _Abhängig von: 43.9_
