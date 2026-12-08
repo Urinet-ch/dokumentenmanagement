@@ -20,7 +20,10 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -70,6 +73,18 @@ class SteuerExportResourceTest {
         try {
             String pfad = "/api/v1/steuerjahre/" + jahr + "/export/";
             String inhaber = Testanmeldung.token("inhaber-urinet");
+            long protokollStand;
+            Instant start;
+            try (Connection c = datenbank.getConnection();
+                 PreparedStatement s = c.prepareStatement(
+                         "select coalesce(max(id), 0), clock_timestamp() from m_urinet.zugriff_protokoll");
+                 var r = s.executeQuery()) {
+                if (!r.next()) {
+                    throw new IllegalStateException("Startstand des Zugriffsprotokolls fehlt");
+                }
+                protokollStand = r.getLong(1);
+                start = r.getObject(2, OffsetDateTime.class).toInstant();
+            }
             for (String rolle : List.of("mitarbeiter-urinet", "treuhaender-urinet", "geschaeftsstelle-vhf-gsk")) {
                 String token = Testanmeldung.token(rolle);
                 given().auth().oauth2(token).get(pfad + "csv").then().statusCode(403);
@@ -86,10 +101,13 @@ class SteuerExportResourceTest {
             try (Connection c = datenbank.getConnection();
                  PreparedStatement s = c.prepareStatement("""
                          select details->>'grund', dokument_id, ip::text from m_urinet.zugriff_protokoll
-                         where aktion = 'EXPORTIEREN' and benutzer = ? and details->>'grund' like ?
+                         where id > ? and aktion = 'EXPORTIEREN' and benutzer = ? and details->>'grund' like ?
+                           and zeit >= ?
                          """)) {
-                s.setString(1, Testanmeldung.sub("inhaber-urinet"));
-                s.setString(2, "steuerjahr=" + jahr + ";ergebnis=%");
+                s.setLong(1, protokollStand);
+                s.setString(2, Testanmeldung.sub("inhaber-urinet"));
+                s.setString(3, "steuerjahr=" + jahr + ";ergebnis=%");
+                s.setObject(4, OffsetDateTime.ofInstant(start, ZoneOffset.UTC));
                 try (var r = s.executeQuery()) {
                     int gestartet = 0;
                     int abgeschlossen = 0;
@@ -130,11 +148,15 @@ class SteuerExportResourceTest {
             try (Connection c = datenbank.getConnection();
                  PreparedStatement s = c.prepareStatement("""
                          select dokument_id, details->>'grund', ip::text from m_urinet.zugriff_protokoll
-                         where aktion = 'EXPORTIEREN' and details->>'grund' like ?
+                         where id > ? and aktion = 'EXPORTIEREN' and benutzer = ?
+                           and details->>'grund' like ? and zeit >= ?
                          order by dokument_id, details->>'grund'
                          """)) {
                 for (int gesuchtesJahr : List.of(fehlerjahr, fehlerjahr + 1)) {
-                    s.setString(1, "steuerjahr=" + gesuchtesJahr + ";ergebnis=%");
+                    s.setLong(1, protokollStand);
+                    s.setString(2, Testanmeldung.sub("inhaber-urinet"));
+                    s.setString(3, "steuerjahr=" + gesuchtesJahr + ";ergebnis=%");
+                    s.setObject(4, OffsetDateTime.ofInstant(start, ZoneOffset.UTC));
                     try (var r = s.executeQuery()) {
                         int anzahl = 0;
                         while (r.next()) {
