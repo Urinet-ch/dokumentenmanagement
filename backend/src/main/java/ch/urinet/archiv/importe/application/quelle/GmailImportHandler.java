@@ -98,16 +98,30 @@ public class GmailImportHandler implements AuftragHandler {
                         @Override
                         public void zuGross(String messageId) {
                             if (verbindung.art() == LaufArt.TROCKEN) {
-                                String id = MailErfassen.gmailMessageId(messageId);
-                                if (messageIds.contains(id) || nachrichten.bekannt(auftrag.mandant(), id)) {
-                                    uebersprungen[0]++;
-                                } else {
-                                    trockenFehler.merge(Fehlercode.DATEI_ZU_GROSS, 1, Integer::sum);
-                                    messageIds.add(id);
-                                }
+                                trockenAblehnen(messageId, Fehlercode.DATEI_ZU_GROSS);
                             } else {
                                 uebersprungen[0] += nachrichten.zuGross(auftrag.mandant(), verbindung.code(), laufId,
                                         messageId);
+                            }
+                        }
+
+                        @Override
+                        public void zerlegungAbgelehnt(String messageId) {
+                            if (verbindung.art() == LaufArt.TROCKEN) {
+                                trockenAblehnen(messageId, Fehlercode.DATEI_UNGUELTIG);
+                            } else {
+                                uebersprungen[0] += nachrichten.zerlegungAbgelehnt(auftrag.mandant(),
+                                        verbindung.code(), laufId, messageId);
+                            }
+                        }
+
+                        private void trockenAblehnen(String messageId, Fehlercode grund) {
+                            String id = MailErfassen.gmailMessageId(messageId);
+                            if (messageIds.contains(id) || nachrichten.bekannt(auftrag.mandant(), id)) {
+                                uebersprungen[0]++;
+                            } else {
+                                trockenFehler.merge(grund, 1, Integer::sum);
+                                messageIds.add(id);
                             }
                         }
                     }, cursor -> {

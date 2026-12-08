@@ -100,8 +100,21 @@ public class MailEingang {
         gemeldet.remove(mandant);
         try {
             PostfachPort.Abruf abruf = postfach.abrufen(einstellung.get().postfach(), passwort, maxJeAbruf,
-                    nachricht -> kontext.mit(mandant, () -> erfassen.erfassen(mandant, nachricht,
-                            einstellung.get().zulassung())));
+                    new PostfachPort.Verarbeiter() {
+                        @Override
+                        public PostfachPort.Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                            return kontext.mit(mandant, () -> erfassen.erfassen(mandant, nachricht,
+                                    einstellung.get().zulassung()));
+                        }
+
+                        @Override
+                        public void zerlegungAbgelehnt(String messageId) {
+                            kontext.mit(mandant, () -> {
+                                erfassen.zerlegungAbgelehnt(mandant, messageId);
+                                return null;
+                            });
+                        }
+                    });
             konfiguration.erfolgreich(mandant);
             if (abruf.verarbeitet() + abruf.gescheitert() > 0) {
                 LOG.infof("Mail-Eingang: mandant=%s verarbeitet=%d gescheitert=%d", mandant.wert(),

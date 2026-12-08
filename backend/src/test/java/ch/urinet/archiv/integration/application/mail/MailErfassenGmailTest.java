@@ -36,6 +36,16 @@ class MailErfassenGmailTest {
     Path verzeichnis;
 
     @Test
+    void abgelehnteZerlegungWirdEinmalInQuarantaeneEingetragen() {
+        TestRegister register = new TestRegister();
+        MailErfassen erfassen = new MailErfassen(register, null, null, null);
+        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
+        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
+        assertThat(register.eintraege).containsExactlyEntriesOf(Map.of(MESSAGE_ID, MailStatus.QUARANTAENE));
+        assertThat(register.herkunft).containsExactly(MailHerkunft.POSTFACH);
+    }
+
+    @Test
     void abgelehnterAnhangHatEigenePositionUndGrundNebenAngenommenemAnhang() throws IOException {
         TestDokumente dokumente = new TestDokumente();
         dokumente.letztenAblehnen = true;

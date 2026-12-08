@@ -60,8 +60,23 @@ class EinstellungsInventarTest {
         try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
             properties.load(leser);
         }
+
         assertThat(properties.getProperty(schluessel)).isEqualTo("540s");
         assertThat(properties).doesNotContainKey("archiv.stapel.trennung-transaktion-zeitgrenze");
+    }
+
+    @Test
+    void mailZerlegungHatGrenzenImInventar() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.mime-max-tiefe")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.zerlegung-zeitgrenze")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.html-zeitgrenze")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.mail.mime-max-tiefe")).isEqualTo("32");
+        assertThat(properties.getProperty("archiv.mail.zerlegung-zeitgrenze")).isEqualTo("5s");
+        assertThat(properties.getProperty("archiv.mail.html-zeitgrenze")).isEqualTo("500ms");
     }
 
     @Test

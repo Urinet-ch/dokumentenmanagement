@@ -14,6 +14,8 @@ import jakarta.mail.Folder;
 import jakarta.mail.Message;
 import jakarta.mail.Store;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeBodyPart;
+import jakarta.mail.internet.MimeMultipart;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -44,6 +46,118 @@ class ImapPostfachTest {
 
     @TempDir
     Path verzeichnis;
+
+    @Test
+    void zerlegungsgrenzeFuehrtInQuarantaeneUndNaechsteNachrichtWirdVerarbeitet() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String erste = zustellenVerschachtelt(test, "INBOX");
+        String zweite = zustellen(test, "Synthetische Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        List<String> gelesen = new ArrayList<>();
+
+        List<String> abgelehnt = new ArrayList<>();
+        PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                gelesen.add(nachricht.messageId());
+                return Ziel.ARCHIVIERT;
+            }
+
+            @Override
+            public void zerlegungAbgelehnt(String id) {
+                abgelehnt.add(id);
+            }
+        };
+        assertThat(postfachMitGrenze().abrufen(zugang, test.passwort(), 10, verarbeiter))
+                .isEqualTo(new Abruf(2, 0));
+        assertThat(test.ordner("Quarantaene")).containsExactly(erste);
+        assertThat(test.ordner("Archiviert")).containsExactly(zweite);
+        assertThat(gelesen).containsExactly(zweite);
+        assertThat(abgelehnt).containsExactly(erste);
+    }
+
+    @Test
+    void gmailVerbuchtZerlegungsgrenzeUndLiestDieNaechsteNachricht() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String label = "Gmail";
+        test.ordnerAnlegen(label);
+        String erste = zustellenVerschachtelt(test, label);
+        String zweite = zustellen(test, label, "Synthetische Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        List<String> abgelehnt = new ArrayList<>();
+        List<String> gelesen = new ArrayList<>();
+        AtomicReference<GmailFortschritt> fortschritt = new AtomicReference<>();
+        PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                gelesen.add(nachricht.messageId());
+                return Ziel.ARCHIVIERT;
+            }
+
+            @Override
+            public void zerlegungAbgelehnt(String id) {
+                abgelehnt.add(id);
+            }
+        };
+        assertThat(postfachMitGrenze().abrufenNurLesend(zugang, test.passwort(), label, LocalDate.of(2020, 1, 1),
+                Optional.empty(), 10, verarbeiter, fortschritt::set)).isEqualTo(new Abruf(2, 0));
+        assertThat(abgelehnt).containsExactly(erste);
+        assertThat(gelesen).containsExactly(zweite);
+        assertThat(fortschritt.get().uid()).isPositive();
+        assertThat(test.ordner(label)).containsExactly(erste, zweite);
+    }
+
+    @Test
+    void fehlendeVerbuchungLaesstNachrichtImPosteingangUndVerarbeitetDieNaechste() throws Exception {
+        TestPostfach test = TestPostfach.neu();
+        String erste = zustellenVerschachtelt(test, "INBOX");
+        String zweite = zustellen(test, "Synthetische Nachricht");
+        Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
+        PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
+            @Override
+            public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
+                return Ziel.ARCHIVIERT;
+            }
+
+            @Override
+            public void zerlegungAbgelehnt(String id) {
+                throw new IllegalStateException("synthetischer Speicherfehler");
+            }
+        };
+        assertThat(postfachMitGrenze().abrufen(zugang, test.passwort(), 10, verarbeiter))
+                .isEqualTo(new Abruf(1, 1));
+        assertThat(test.ordner("INBOX")).containsExactly(erste);
+        assertThat(test.ordner("Archiviert")).containsExactly(zweite);
+        assertThat(test.ordner("Quarantaene")).isEmpty();
+    }
+
+    private String zustellenVerschachtelt(TestPostfach test, String ordner) throws Exception {
+        MimeBodyPart text = new MimeBodyPart();
+        text.setText("Synthetischer Text");
+        MimeMultipart innen = new MimeMultipart("mixed");
+        innen.addBodyPart(text);
+        MimeBodyPart teil = new MimeBodyPart();
+        teil.setContent(innen);
+        MimeMultipart aussen = new MimeMultipart("mixed");
+        aussen.addBodyPart(teil);
+        MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()));
+        nachricht.setContent(aussen);
+        nachricht.saveChanges();
+        String id = "<" + UUID.randomUUID() + ">";
+        nachricht.setHeader("Message-ID", id);
+        test.zustellen(nachricht);
+        if (!"INBOX".equals(ordner)) {
+            test.kopieren("INBOX", ordner, id);
+        }
+        return id;
+    }
+
+    private ImapPostfach postfachMitGrenze() {
+        return new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
+                Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
+                60_000_000L, Duration.ofHours(1), 100 * 1024, Clock.systemUTC(), 1, Duration.ofSeconds(5),
+                Duration.ofMillis(500));
+    }
 
     @Test
     void vorgezogenesStartdatumLiestNachZurueckgesetztemCursorAuchAeltereNachrichten() throws Exception {

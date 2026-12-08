@@ -301,7 +301,18 @@ public class MailErfassen {
     }
 
     @Transactional
-    public boolean gmailZuGrossEintragen(MandantCode mandant, String messageId) {
+    public void zerlegungAbgelehnt(MandantCode mandant, String messageId) {
+        String id = MailKopf.messageId(messageId)
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
+        if (register.status(mandant, id).isEmpty()
+                && !register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.QUARANTAENE,
+                MailHerkunft.POSTFACH)) {
+            throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
+        }
+    }
+
+    @Transactional
+    public boolean gmailAblehnungEintragen(MandantCode mandant, String messageId) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
         if (register.status(mandant, id).isPresent()) {
