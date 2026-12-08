@@ -1408,22 +1408,17 @@ public class BenutzerVerwaltungSchritte {
     public void wiedervergabeAbgewiesen() {
         assertThat(antworten.getLast().statusCode()).isEqualTo(409);
         assertThat(antworten.getLast().jsonPath().<String>get("fehlercode")).isEqualTo("BENUTZER_EXISTIERT");
-        assertThat(problemInhalt(antworten.getLast()))
+        assertThat(antworten.getLast().asString())
                 .doesNotContain(name, name + "@example.invalid", abgebauterMandant);
         Response bestand = anfrage().contentType("application/json").body(Map.of(
                 "benutzername", spaetererBestandsname, "email", spaetererBestandsname + "@example.invalid",
                 "vorname", "Test", "nachname", "Person", "rolle", "mitarbeiter")).post(PFAD);
         assertThat(bestand.statusCode()).isEqualTo(409);
         assertThat(bestand.jsonPath().<String>get("fehlercode")).isEqualTo("BENUTZER_EXISTIERT");
-        assertThat(problemInhalt(bestand))
+        assertThat(bestand.asString())
                 .doesNotContain(spaetererBestandsname, spaetererBestandsname + "@example.invalid");
     }
 
-    private static String problemInhalt(Response antwort) {
-        var problem = antwort.jsonPath();
-        return String.join("\n", problem.getString("type"), problem.getString("title"),
-                problem.getString("detail"), problem.getString("fehlercode"));
-    }
 
     @Angenommen("der Mandant hat {int} deaktivierte synthetische Benutzer")
     public void deaktivierteBenutzer(int anzahl) {
