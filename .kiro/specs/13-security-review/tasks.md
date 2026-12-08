@@ -145,7 +145,9 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 3.14, 3.16_
   - _Abhängig von: 42.2, 42.4_
 
-- [ ] 43.14 Zweitlesung B1, B3, B5 und B8 [Zweitlesung]
+- [x] 43.14 Zweitlesung B1, B3, B5 und B8 [Zweitlesung]
+  - Erledigt 08.12.2026: Zweitlesung B1/B8 (#1051) und B3/B5 (#1066) durch unabhängige Claude-Agenten; Abgleich der
+    Lesungen je Bereich im Bericht (Abschnitte B1, B3, B5, B8).
   - Auftrag ohne die Befunde der ersten Lesung; Ergebnis als eigener Unterabschnitt je Bereich im Bericht, danach
     Abgleich beider Lesungen durch [Review].
   - _Anforderungen: 3.17_
