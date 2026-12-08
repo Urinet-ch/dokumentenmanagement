@@ -16,6 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class CucumberHookTagsTest {
 
     private static final Pattern JAVA_HOOK = Pattern.compile("@(?:Before|After|BeforeStep|AfterStep)\\s*\\(");
+    private static final Pattern JAVA_SETUP_HOOK = Pattern.compile("@Before\\s*\\(");
     private static final Pattern JAVA_STRING = Pattern.compile("\"((?:\\\\.|[^\"\\\\])*)\"");
     private static final Pattern JAVASCRIPT_HOOK =
             Pattern.compile("\\b(?:Before|After|BeforeStep|AfterStep)\\s*\\(");
@@ -23,6 +24,8 @@ class CucumberHookTagsTest {
     private static final Pattern JAVASCRIPT_STRING_ARGUMENT = Pattern.compile("^\\s*(['\"])(.*?)\\1\\s*$",
             Pattern.DOTALL);
     private static final Pattern REQUIREMENT_TAG = Pattern.compile("@(?:req|spec)-");
+    // Bei Setup-Hooks gilt auch ein in «not @tag» genannter Tag als Fachtag.
+    private static final Pattern SETUP_HOOK_FACHTAG = Pattern.compile("@(?!infra-)[\\w-]+");
 
     @Test
     void hookTagAusdrueckeVerwendenKeineAnforderungsTags() throws IOException {
@@ -31,6 +34,27 @@ class CucumberHookTagsTest {
         ausdruecke.addAll(hooksUnter(GemeinsamSchritte.REPO.resolve("frontend/e2e"), false));
 
         assertThat(ausdruecke).noneMatch(ausdruck -> REQUIREMENT_TAG.matcher(ausdruck).find());
+    }
+
+    @Test
+    void setupHooksVerwendenNurInfrastrukturTags() throws IOException {
+        List<String> ausdruecke = hooksUnter(GemeinsamSchritte.REPO.resolve("backend/src/test/java"), true, true);
+
+        assertThat(ausdruecke).noneMatch(CucumberHookTagsTest::enthaeltFachtag);
+    }
+
+    @Test
+    void setupHookMitFachtagWirdAlsAbweichungErkannt() {
+        String setupHook = "@" + "Before" + "(" + "\"@mac-eingang\"" + ") void vorbereiten() {}";
+        assertThat(javaSetupHookAusdruecke(setupHook))
+                .anyMatch(CucumberHookTagsTest::enthaeltFachtag);
+    }
+
+    @Test
+    void setupHookMitNegiertemFachtagWirdAlsAbweichungErkannt() {
+        String setupHook = "@" + "Before" + "(" + "\"not @mac-eingang\"" + ") void vorbereiten() {}";
+        assertThat(javaSetupHookAusdruecke(setupHook))
+                .anyMatch(CucumberHookTagsTest::enthaeltFachtag);
     }
 
     @Test
@@ -51,6 +75,10 @@ class CucumberHookTagsTest {
     }
 
     private static List<String> hooksUnter(Path wurzel, boolean java) throws IOException {
+        return hooksUnter(wurzel, java, false);
+    }
+
+    private static List<String> hooksUnter(Path wurzel, boolean java, boolean nurSetupHooks) throws IOException {
         if (!Files.exists(wurzel)) {
             return List.of();
         }
@@ -61,7 +89,8 @@ class CucumberHookTagsTest {
                     .flatMap(datei -> {
                         try {
                             String inhalt = Files.readString(datei);
-                            return (java ? javaHookAusdruecke(inhalt) : javascriptHookAusdruecke(inhalt)).stream();
+                            return (java ? (nurSetupHooks ? javaSetupHookAusdruecke(inhalt)
+                                    : javaHookAusdruecke(inhalt)) : javascriptHookAusdruecke(inhalt)).stream();
                         } catch (IOException fehler) {
                             throw new IllegalStateException("Cucumber-Hooks konnten nicht gelesen werden: " + datei,
                                     fehler);
@@ -72,8 +101,16 @@ class CucumberHookTagsTest {
     }
 
     private static List<String> javaHookAusdruecke(String quelle) {
+        return javaHookAusdruecke(quelle, JAVA_HOOK);
+    }
+
+    private static List<String> javaSetupHookAusdruecke(String quelle) {
+        return javaHookAusdruecke(quelle, JAVA_SETUP_HOOK);
+    }
+
+    private static List<String> javaHookAusdruecke(String quelle, Pattern hookMuster) {
         List<String> ausdruecke = new ArrayList<>();
-        Matcher hook = JAVA_HOOK.matcher(quelle);
+        Matcher hook = hookMuster.matcher(quelle);
         while (hook.find()) {
             int ende = klammerEnde(quelle, hook.end() - 1);
             Matcher zeichenfolge = JAVA_STRING.matcher(quelle.substring(hook.end(), ende));
@@ -83,6 +120,10 @@ class CucumberHookTagsTest {
             hook.region(ende + 1, quelle.length());
         }
         return ausdruecke;
+    }
+
+    private static boolean enthaeltFachtag(String ausdruck) {
+        return SETUP_HOOK_FACHTAG.matcher(ausdruck).find();
     }
 
     private static int klammerEnde(String quelle, int start) {

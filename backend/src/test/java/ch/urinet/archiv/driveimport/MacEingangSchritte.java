@@ -48,7 +48,7 @@ public class MacEingangSchritte {
     private final StringWriter ausgabe = new StringWriter();
     private final StringWriter fehler = new StringWriter();
 
-    @Before("@mac-eingang")
+    @Before("@infra-mac-eingang-testsetup")
     public void vorbereiten() throws IOException {
         temporaer = Files.createTempDirectory("mac-eingang-szenario-");
         wurzel = temporaer.resolve("UriNet-Archiv-Eingang");

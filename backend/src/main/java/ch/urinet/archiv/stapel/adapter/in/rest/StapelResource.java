@@ -2,12 +2,19 @@ package ch.urinet.archiv.stapel.adapter.in.rest;
 
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.protokoll.application.Protokolliert;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ProtokollDetails;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.ErfordertAktion;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.stapel.application.StapelWeb;
 import ch.urinet.archiv.stapel.application.StapelWebSpeicher;
+import io.vertx.core.http.HttpServerRequest;
 import jakarta.annotation.security.RolesAllowed;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -17,6 +24,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.transaction.Transactional;
 import io.quarkus.security.identity.SecurityIdentity;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
@@ -43,10 +51,15 @@ public class StapelResource {
 
     private final StapelWeb stapel;
     private final SecurityIdentity identitaet;
+    private final ZugriffProtokoll protokoll;
+    private final HttpServerRequest anfrage;
 
-    public StapelResource(StapelWeb stapel, SecurityIdentity identitaet) {
+    public StapelResource(StapelWeb stapel, SecurityIdentity identitaet, ZugriffProtokoll protokoll,
+                          HttpServerRequest anfrage) {
         this.stapel = stapel;
         this.identitaet = identitaet;
+        this.protokoll = protokoll;
+        this.anfrage = anfrage;
     }
 
     @Schema(name = "StapelZusammenfassung")
@@ -131,21 +144,28 @@ public class StapelResource {
     @Produces(VORSCHAU)
     @ErfordertAktion(Aktion.A25)
     @RolesAllowed({"inhaber", "treuhaender", "geschaeftsstelle"})
+    @Transactional
+    @Protokolliert(aktion = ProtokollAktion.ANZEIGEN, manuell = true)
     @Operation(summary = "Eine Originalseite als PNG mit 72 dpi anzeigen", description = "Erfordert Recht A25.")
     @APIResponse(responseCode = "200", description = "PNG-Seitenvorschau",
             content = @Content(mediaType = VORSCHAU, schema = @Schema(type = SchemaType.STRING, format = "binary")))
     @APIResponse(responseCode = "403", description = "NICHT_ERLAUBT: Recht A25 fehlt")
     @APIResponse(responseCode = "404", description = "NICHT_GEFUNDEN: Stapel oder Seite nicht vorhanden")
     public Response vorschau(@PathParam("id") UUID id, @PathParam("nummer") int nummer) throws IOException {
-        byte[] bild;
+        Benutzer benutzer = benutzer();
+        StapelWeb.Seitenvorschau vorschau;
         try {
-            bild = stapel.vorschau(id, nummer, benutzer())
+            vorschau = stapel.vorschau(id, nummer, benutzer)
                     .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Seitenvorschau wurde unterbrochen", e);
         }
-        return Response.ok(bild, VORSCHAU).header("Cache-Control", "no-store").build();
+        protokoll.schreiben(new ZugriffEintrag(Optional.of(benutzer.id()), Optional.of(benutzer.rolle().name()),
+                ProtokollAktion.ANZEIGEN, Optional.ofNullable(vorschau.dokumentId()),
+                IpAdresse.aus(anfrage.getHeader("X-Real-Ip")),
+                ProtokollDetails.stapel(id)));
+        return Response.ok(vorschau.bild(), VORSCHAU).header("Cache-Control", "no-store").build();
     }
 
     @POST
