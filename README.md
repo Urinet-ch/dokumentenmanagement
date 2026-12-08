@@ -53,7 +53,7 @@ docker build -f backend/src/main/docker/Dockerfile.jvm -t urinet-archiv backend
 .github/scripts/pruefe-liquibase.sh origin/main
 ```
 
-Beim Bau der API-, Datenbank-, Keycloak- und SFTP-Images erscheinen die installierten Debian-Pakete mit ihren
+Beim Bau der API-, Datenbank-, Keycloak- und SFTP-Images erscheinen die installierten Pakete (Datenbank: Debian, übrige: Ubuntu) mit ihren
 Versionen im jeweiligen Build-Log. Die operative Prüfung dieser Paketlisten bei Updates ist unter
 [Deploy und Rollback](docs/betrieb/deploy-rollback.md) beschrieben.
 

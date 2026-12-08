@@ -5,7 +5,7 @@ kein Zugriff auf den Zielhost. Deploys laufen über die Pipeline.
 
 ## Image-Build bei Updates prüfen
 
-Der Build gibt für die API-, Datenbank-, Keycloak- und SFTP-Images die installierten Debian-Paketnamen und
+Der Build gibt für die API-, Datenbank-, Keycloak- und SFTP-Images die installierten Paketnamen (Datenbank: Debian, übrige: Ubuntu) und
 Versionen im Build-Log aus. Bei einem Image-Build mit Betriebssystem-Updates die Paketliste im jeweiligen
 Build-Schritt prüfen und sicherstellen, dass die erwarteten aktualisierten Versionen enthalten sind. Die Ausgabe
 ist ein Log-Nachweis des gebauten Image-Inhalts, kein separater Inventar-Export. Images werden weiterhin über die
