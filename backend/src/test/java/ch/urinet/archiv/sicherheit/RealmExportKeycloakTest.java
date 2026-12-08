@@ -311,6 +311,23 @@ class RealmExportKeycloakTest {
 
     @Test
     @Order(2)
+    @Tag("spec-06")
+    @Tag("req-5.2")
+    void verwaltungDienstkontoKannKeineFremdenClientZugaengeLesen() {
+        String client = clientId("archiv-verwaltung");
+        String testSecret = adminGet(REALM + "/clients/{id}/client-secret", client).path("value");
+        String token = given().formParam("grant_type", "client_credentials")
+                .formParam("client_id", "archiv-verwaltung")
+                .formParam("client_secret", testSecret)
+                .post(realmUrl() + "/protocol/openid-connect/token")
+                .then().statusCode(200).extract().path("access_token");
+        given().auth().oauth2(token)
+                .get(ExportKeycloak.basisUrl + REALM + "/clients/{id}/client-secret", clientId("archiv-api"))
+                .then().statusCode(403);
+    }
+
+    @Test
+    @Order(2)
     void einladungOhnePasswortErreichtMailpit() {
         assertThat(adminGet(REALM).jsonPath().getString("emailTheme")).isEqualTo("urinet-archiv");
         assertThat(adminGet(REALM).jsonPath().getString("loginTheme")).isEqualTo("urinet-archiv");
@@ -403,8 +420,7 @@ class RealmExportKeycloakTest {
         assertThat(cookieAllein.statusCode()).isEqualTo(401);
         assertThat(cookieAllein.jsonPath().getString("fehlercode")).isEqualTo("STEP_UP_NOETIG");
 
-        // Keycloak lässt denselben TOTP-Code nicht zweimal zu.
-        Thread.sleep((31 - (System.currentTimeMillis() / 1000) % 30) * 1000);
+        // Nach 61 Sekunden ist auch das 30-Sekunden-TOTP-Fenster der ersten Anmeldung abgelaufen.
         PwaBrowser.Anmeldung erneut = browser.anmelden(true, true);
         assertThat(erneut.claims().path("auth_time").isIntegralNumber()).isTrue();
         assertThat(erneut.claims().path("auth_time").asLong()).isGreaterThan(ersteZeit);

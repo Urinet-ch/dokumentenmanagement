@@ -97,6 +97,7 @@ class GmailImportHandlerTest {
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
+
             return new PostfachPort.Abruf(1, 0);
         });
         GmailImportHandler handler = new GmailImportHandler(quellen, trockenNachrichten(),
@@ -107,6 +108,25 @@ class GmailImportHandlerTest {
         assertThat(quellen.zaehler).contains(new Zaehler(1, 0, 0, 0, 0, 1));
         assertThat(quellen.meldungen).contains("Gmail: 1 abgelehnt, Grund DATEI_ZU_GROSS. "
                 + "Bitte die Nachricht im Gmail-Label prüfen.");
+        assertThat(quellen.fortschritt).isEmpty();
+        assertThat(quellen.abgebrochen).isFalse();
+    }
+
+    @Test
+    void trockenlaufZaehltAbgelehnteZerlegungOhneFortschritt() {
+        TestQuellen quellen = new TestQuellen(LaufArt.TROCKEN);
+        PostfachPort postfach = new PostfachStub((zugang, passwort, label, seit, max, verarbeiter) -> {
+            try {
+                verarbeiter.zerlegungAbgelehnt("<synthetisch>");
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return new PostfachPort.Abruf(1, 0);
+        });
+        new GmailImportHandler(quellen, trockenNachrichten(), postfach).ausfuehren(auftrag(true));
+
+        assertThat(quellen.zaehler).contains(new Zaehler(1, 0, 0, 0, 0, 1));
+        assertThat(quellen.meldungen).anyMatch(m -> m.contains("DATEI_UNGUELTIG"));
         assertThat(quellen.fortschritt).isEmpty();
         assertThat(quellen.abgebrochen).isFalse();
     }

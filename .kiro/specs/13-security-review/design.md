@@ -199,8 +199,10 @@ mit dem Klartext der Befunde.
 ## Rollen
 - **Claude Code** führt das Review, schreibt Bedrohungsmodell und Bericht, liest die Bereiche in erster Lesung und
   entscheidet technische Auslegungen.
-- **Copilot** richtet Inventar und Werkzeuge ein, schreibt Angriffs-Tests und macht die Zweitlesung von B1, B3, B5 und
-  B8. Den Auftrag zur Zweitlesung erhält er ohne die Befunde der ersten Lesung.
+- **Copilot** richtet Inventar und Werkzeuge ein und schreibt Angriffs-Tests.
+- **Ein unabhängiger Claude-Agent ohne Zugriff auf die erste Lesung** macht die Zweitlesung von B1, B3, B5 und B8. Er
+  erhält den Auftrag ohne die Befunde der ersten Lesung und liest weder deren Abschnitte im Bericht noch die private
+  Befundliste. Grund (Entscheid Fabian 08.12.2026): Der Anbieter von Copilot lehnt Inhalte von Security-Reviews ab.
 - **Fabian** führt die Prüfliste Betrieb und die ZAP-Baseline gegen Staging aus, nimmt Restrisiken an, wählt den
   externen Anbieter und gibt den Bericht frei.
 - Wo erkennbar ist, welcher Agent einen Teil geschrieben hat, liest ihn zuerst der andere.
