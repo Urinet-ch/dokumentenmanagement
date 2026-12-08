@@ -26,6 +26,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -45,6 +46,7 @@ import java.util.function.Supplier;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Kontakten (Req 2.18, 2.6 Zeile A6, 2.5, 1.2) und zum Partner-Abgleich (Req 7.4). Der Abgleich läuft wie
@@ -283,22 +285,25 @@ public class KontaktSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (mitschnitt != null) {
-            mitschnitt.close();
-        }
-        if (tokenId != null) {
-            try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement loeschen =
-                    verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-                loeschen.setString(1, tokenId);
-                loeschen.execute();
-            }
-        }
-        if (aktiv) {
-            for (String mandant : MANDANTEN) {
-                leeren(mandant);
-            }
-        }
+    public void aufraeumen() {
+        assertAll("Kontakte zurücksetzen",
+                () -> {
+                    if (mitschnitt != null) mitschnitt.close();
+                },
+                () -> {
+                    if (tokenId != null) {
+                        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement loeschen =
+                                verbindung.prepareStatement("delete from public.api_client where id = ?")) {
+                            loeschen.setString(1, tokenId);
+                            loeschen.execute();
+                        }
+                    }
+                },
+                () -> {
+                    if (aktiv) {
+                        assertAll("Mandanten leeren", MANDANTEN.stream().<Executable>map(mandant -> () -> leeren(mandant)));
+                    }
+                });
     }
 
     private void senden(String benutzer, Map<String, String> koerper, String name) {
