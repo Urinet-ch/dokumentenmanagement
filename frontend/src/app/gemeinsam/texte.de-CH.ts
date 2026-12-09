@@ -2791,10 +2791,6 @@ export const TEXTE = {
     bestaetigen: 'Bestätigen',
     grund: 'Grund',
     grundWaehlen: 'Bitte wählen',
-    passkeysOption: (anzahl: number) =>
-      `Auch ${anzahl === 1 ? 'den Passkey' : `die ${anzahl} Passkeys`} löschen`,
-    passkeysHinweis:
-      'Die Person meldet sich danach mit Passwort und Zwei-Faktor-Anmeldung an und richtet bei Bedarf einen neuen Passkey ein. Gerätedaten sehen Sie nicht.',
     aktionen: {
       sperren: {
         titel: 'Benutzer sperren',
@@ -2813,12 +2809,12 @@ export const TEXTE = {
       reaktivieren: {
         titel: 'Benutzer reaktivieren',
         wirkung:
-          'Die Person erhält eine neue Einladung und richtet ihr Passwort und die Zwei-Faktor-Anmeldung neu ein.',
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine neue Einladung und richtet den Zugang neu ein.',
       },
       zugangZuruecksetzen: {
         titel: 'Zugang zurücksetzen',
         wirkung:
-          'Die Sitzungen enden und die Person erhält eine E-Mail, um Passwort und Zwei-Faktor-Anmeldung neu einzurichten.',
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine E-Mail und richtet den Zugang neu ein.',
       },
       einladung: {
         titel: 'Einladung erneut senden',
