@@ -4,9 +4,11 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -24,12 +26,21 @@ public interface ManifestVergleich {
      */
     Optional<Fenster> zustaendig(MandantCode mandant, Instant archiviert);
 
+    /** Eine Seite der festgehaltenen Manifeste nach Datum, aufsteigend. */
+    List<Fenster> fenster(MandantCode mandant, Optional<LocalDate> nach, int anzahl);
+
     /**
      * Liest die Einträge des Manifests aus der Ablage (älteste Version von {@code manifest/<datum>.json}). Ein Manifest,
      * dessen Einträge sich nicht verlässlich lesen lassen, ist {@link Unbrauchbar}. Ist der Object Storage vorübergehend
      * gestört, kommt {@code AblageGestoert} wie beim Prüfen einer Datei.
      */
     Manifest lesen(MandantCode mandant, Fenster fenster);
+
+    /** Dokument, Variante und Nummer, die im aktuellen Bestand zum Fenster stehen. */
+    Set<Eintrag> bestand(MandantCode mandant, Fenster fenster);
+
+    /** Erstes fälliges Datum nach dem letzten Fortschritt, falls das neueste Manifest aussteht. */
+    Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt);
 
     /** Datum, Fenster {@code [von, bis)} und SHA-256 eines festgehaltenen Manifests (Tabelle {@code manifest}). */
     record Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256) {
