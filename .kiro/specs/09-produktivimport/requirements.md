@@ -269,7 +269,8 @@ ohnehin alle Dokumente sehen darf, damit der Scan-Eingang keine Hintertür zu fr
    für alle dem Stapel zugeordneten Dokumente haben (Spec 01, 2.32); eine Teilansicht des Stapels ist dort nicht
    zulässig. A26 folgt A3 und A4: Ein Stapel enthält Seiten aller Vertraulichkeitsstufen, darum darf ihn nur
    bearbeiten, wer alle Stufen sieht. Sind die Nummern A25 bis A29 beim Merge schon vergeben, verschiebt Aufgabe
-   27.1 sie fortlaufend.
+   27.1 sie fortlaufend. (Geändert 09.12.2026, entschieden von Fabian: A25 folgt der Dokumentensicht nach Spec 01,
+   2.21; A26 bleibt auf Benutzer mit Gesamtsicht beschränkt. Bisher setzten A25 und A26 beide Gesamtsicht voraus.)
 2. FALLS ein Benutzer ohne das Recht einer Aktion A25 bis A29 sie ausführt, DANN SOLL das Archiv mit HTTP 403 `NICHT_ERLAUBT` antworten und `VERWEIGERT` protokollieren (Spec 01, 10.7).
 
 ### Requirement 16: Probelauf, Stichtag und Produktivimport (Abnahme)
