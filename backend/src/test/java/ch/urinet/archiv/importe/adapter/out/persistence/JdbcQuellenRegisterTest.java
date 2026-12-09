@@ -3,6 +3,7 @@ package ch.urinet.archiv.importe.adapter.out.persistence;
 import ch.urinet.archiv.importe.application.quelle.QuellenRegister;
 import ch.urinet.archiv.importe.application.quelle.QuellenVerwaltung;
 import ch.urinet.archiv.importe.application.quelle.GmailNachrichtVerarbeiten;
+import ch.urinet.archiv.importe.application.quelle.GmailImportHandler;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.importe.domain.quelle.LaufArt;
@@ -15,10 +16,15 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschri
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.MailEingangRegister;
 import ch.urinet.archiv.integration.application.mail.MailErfassen;
+import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import ch.urinet.archiv.verarbeitung.application.Auftrag;
+import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
+import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -31,14 +37,17 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -58,6 +67,127 @@ class JdbcQuellenRegisterTest {
     @Inject MailErfassen mailErfassen;
     @Inject MailEingangRegister mailRegister;
     @Inject GmailNachrichtVerarbeiten gmail;
+    @Inject Verschluesselung verschluesselung;
+
+    @Test
+    void gmailGeheimnisIstAnServerangabenGebundenUndAenderungenVerwerfenEs() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String nichtZuordenbar = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String konfiguration = gmailKonfiguration("mail.example.invalid", 12345, "test@example.invalid",
+                "2020-01-01");
+        String geaenderteKonfiguration = gmailKonfiguration("postfach.example.invalid", 23456,
+                "synthetisch-neu@example.invalid", "2020-01-01");
+        AtomicInteger abrufe = new AtomicInteger();
+        PostfachPort postfach = new PostfachPort() {
+            @Override
+            public Abruf abrufen(Postfach ziel, String passwort, int max, Verarbeiter verarbeiter) {
+                return new Abruf(0, 0);
+            }
+
+            @Override
+            public Abruf abrufenNurLesend(Postfach ziel, String passwort, String label, LocalDate seit, int max,
+                                          Verarbeiter verarbeiter) {
+                assertThat(ziel).isEqualTo(new Postfach("mail.example.invalid", 12345, "test@example.invalid"));
+                assertThat(passwort).isEqualTo("synthetisches-app-passwort");
+                abrufe.incrementAndGet();
+                return new Abruf(0, 0);
+            }
+        };
+        GmailImportHandler handler = new GmailImportHandler(verwaltung, gmail, postfach);
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            try {
+                UUID quelleId = UUID.randomUUID();
+                QuellLauf laufVorhandenesGeheimnis = in(thread, "urinet", () -> {
+                    register.anlegen(quelleId, code, "Synthetische Quelle", QuellenTyp.GMAIL_LABEL,
+                            konfiguration, Optional.empty());
+                    register.geheimnisSetzen(code, verschluesselung.verschluesseln(
+                            "synthetisches-app-passwort".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "quelle:m_urinet:" + code));
+                    return verwaltung.laufStarten(code, "ECHT", Optional.empty());
+                });
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(laufVorhandenesGeheimnis.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(laufVorhandenesGeheimnis.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.FERTIG);
+                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().geheimnisGesetzt())
+                        .isTrue();
+                assertThat(abrufe).hasValue(1);
+
+                QuellLauf unveraenderterLauf = in(thread, "urinet",
+                        () -> verwaltung.laufStarten(code, "ECHT", Optional.empty()));
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(unveraenderterLauf.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(unveraenderterLauf.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.FERTIG);
+                assertThat(abrufe).hasValue(2);
+
+                in(thread, "urinet", () -> {
+                    Quelle quelle = register.finde(code, false).orElseThrow();
+                    verwaltung.aendern(code, quelle.version(), null, null, geaenderteKonfiguration);
+                    return null;
+                });
+                assertThat(in(thread, "urinet", () -> register.finde(code, false)).orElseThrow().geheimnisGesetzt())
+                        .isFalse();
+                QuellLauf geaenderterLauf = in(thread, "urinet",
+                        () -> verwaltung.laufStarten(code, "ECHT", Optional.empty()));
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(geaenderterLauf.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(geaenderterLauf.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+                assertThat(abrufe).hasValue(2);
+
+                QuellLauf laufNichtZuordenbar = in(thread, "urinet", () -> {
+                    register.anlegen(UUID.randomUUID(), nichtZuordenbar, "Synthetische Quelle",
+                            QuellenTyp.GMAIL_LABEL, konfiguration, Optional.empty());
+                    register.geheimnisSetzen(nichtZuordenbar, verschluesselung.verschluesseln(
+                            "nicht-zuordenbares-synthetisches-geheimnis"
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                            "quelle:m_vhf_gsk:" + nichtZuordenbar));
+                    return verwaltung.laufStarten(nichtZuordenbar, "ECHT", Optional.empty());
+                });
+                thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                    handler.ausfuehren(gmailAuftrag(laufNichtZuordenbar.id()));
+                    return null;
+                })).get(30, TimeUnit.SECONDS);
+                assertThat(in(thread, "urinet", () -> register.lauf(laufNichtZuordenbar.id(), false))
+                        .orElseThrow().status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+                assertThat(in(thread, "urinet", () -> register.geheimnisLaden(nichtZuordenbar))).isEmpty();
+                assertThat(abrufe).hasValue(2);
+            } finally {
+                try (Connection verbindung = datenbank.getConnection()) {
+                    for (String quelle : List.of(code, nichtZuordenbar)) {
+                        for (String sql : List.of(
+                                "delete from m_urinet.gmail_label_fortschritt where quelle_id "
+                                        + "in (select id from m_urinet.quelle where code = ?)",
+                                "update m_urinet.quelle set letzter_lauf = null where code = ?",
+                                "delete from m_urinet.quelle_lauf where quelle_id "
+                                        + "in (select id from m_urinet.quelle where code = ?)",
+                                "delete from m_urinet.quelle where code = ?")) {
+                            try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                                befehl.setString(1, quelle);
+                                befehl.executeUpdate();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private static Auftrag gmailAuftrag(UUID laufId) {
+        return new Auftrag(1, new MandantCode("urinet"), new AuftragTyp("QUELLLAUF_GMAIL"),
+                new Nutzlast(Map.of("laufId", laufId, "trocken", false)), 0);
+    }
 
     @Test
     void uebergrosseNachrichtBleibtMitGrundUndZaehlerUeberZweiLaeufeErhalten() throws Exception {
@@ -400,7 +530,15 @@ class JdbcQuellenRegisterTest {
     }
 
     private static String gmailKonfiguration(String seit) {
-        return "{\"host\":\"imap.gmail.com\",\"port\":993,\"benutzer\":\"test@example.invalid\","
+        return gmailKonfiguration("imap.gmail.com", seit);
+    }
+
+    private static String gmailKonfiguration(String host, String seit) {
+        return gmailKonfiguration(host, 993, "test@example.invalid", seit);
+    }
+
+    private static String gmailKonfiguration(String host, int port, String benutzer, String seit) {
+        return "{\"host\":\"" + host + "\",\"port\":" + port + ",\"benutzer\":\"" + benutzer + "\","
                 + "\"label\":\"Testlabel\",\"seit\":\"" + seit + "\",\"ohneAnhang\":false,\"maxJeLauf\":10}";
     }
 
