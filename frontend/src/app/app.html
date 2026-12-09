@@ -182,6 +182,34 @@
         </button>
       }
     </header>
+    @if (abmeldung.frage(); as frage) {
+      <section class="karte" aria-labelledby="abmelde-frage-titel" data-test="abmelde-frage">
+        <h2 id="abmelde-frage-titel">{{ texte.konto.abmelden.titel }}</h2>
+        <p>{{ texte.konto.abmelden.frage(frage.anzahl) }}</p>
+        @if (abmeldung.fehler()) {
+          <p class="hinweis gefahr" role="alert" data-test="abmelde-fehler">
+            {{ texte.konto.abmelden.fehler }}
+          </p>
+        }
+        <div class="aktionen">
+          <button mat-flat-button type="button" data-test="abmelden-behalten" [disabled]="abmeldung.laeuft()" (click)="abmeldung.behalten()">
+            {{ texte.konto.abmelden.behalten }}
+          </button>
+          <button mat-button type="button" class="knopf-gefahr" data-test="abmelden-loeschen" [disabled]="abmeldung.laeuft()" (click)="abmeldung.loeschen()">
+            {{ texte.konto.abmelden.loeschen }}
+          </button>
+          <button mat-button type="button" data-test="abmelden-abbrechen" [disabled]="abmeldung.laeuft()" (click)="abmeldung.abbrechen()">
+            {{ texte.konto.abmelden.abbrechen }}
+          </button>
+        </div>
+      </section>
+    } @else if (abmeldung.fehler()) {
+      <div class="hinweis gefahr" role="alert" data-test="abmelde-fehler">
+        <app-symbol name="warnung" />
+        <p>{{ texte.konto.abmelden.fehler }}</p>
+        <button mat-button type="button" (click)="abmelden()">{{ texte.konto.abmelden.erneut }}</button>
+      </div>
+    }
     <main #inhalt id="inhalt" tabindex="-1">
       <router-outlet />
     </main>

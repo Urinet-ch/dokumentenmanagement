@@ -328,6 +328,12 @@ class VerwaltungCacheHttpTest {
             }
 
             @Override
+            public synchronized void googleLoesen(String mandant, String id) {
+                aufrufe.add("google");
+                super.googleLoesen(mandant, id);
+            }
+
+            @Override
             public synchronized void einladen(String mandant, String id, Set<ErforderlicheAktion> aktionen,
                                                Duration gueltigkeit) {
                 aufrufe.add("einladung");
@@ -346,7 +352,7 @@ class VerwaltungCacheHttpTest {
         assertThat(aufrufe).isEmpty();
         given().auth().oauth2(token).contentType("application/json")
                 .post(pfad + ziel + "/zugang-zuruecksetzen").then().statusCode(204);
-        assertThat(aufrufe).containsExactly("aktionen", "otp", "sitzungen", "einladung");
+        assertThat(aufrufe).containsExactly("sitzungen", "google", "otp", "aktionen", "einladung");
     }
 
     @Test
@@ -361,7 +367,7 @@ class VerwaltungCacheHttpTest {
         dienst.passkeysSetzen("urinet", ziel, 101);
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
 
-        given().auth().oauth2(token).contentType("application/json").body("{\"passkeys\":true}")
+        given().auth().oauth2(token).contentType("application/json").body("{}")
                 .post("/api/v1/benutzer/" + ziel + "/zugang-zuruecksetzen").then().statusCode(204);
         assertThat(dienst.benutzerLesen("urinet", ziel).passkeys()).isZero();
         try (Connection verbindung = datenbank.getConnection();
@@ -682,10 +688,27 @@ class VerwaltungCacheHttpTest {
             }
 
             @Override
+            public synchronized void googleLoesen(String mandant, String benutzerId) {
+                aufrufe.add("google");
+            }
+
+            @Override
             public synchronized void einladen(String mandant, String benutzerId,
                                               Set<ErforderlicheAktion> aktionen, Duration gueltigkeit) {
                 aufrufe.add("einladung");
                 throw new FachFehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+            }
+
+            @Override
+            public synchronized Zugangserneuerung zugangErneuern(String mandant, String benutzerId,
+                                                                  Set<ErforderlicheAktion> aktionen,
+                                                                  Duration gueltigkeit) {
+                sitzungenBeenden(mandant, benutzerId);
+                googleLoesen(mandant, benutzerId);
+                otpEntfernen(mandant, benutzerId);
+                aktionenHinzufuegen(mandant, benutzerId, aktionen);
+                einladen(mandant, benutzerId, aktionen, gueltigkeit);
+                throw new AssertionError("Die fehlgeschlagene Einladung muss den Ablauf abbrechen");
             }
         };
         QuarkusMock.installMockForType(dienst, IdentitaetsDienst.class);
@@ -694,7 +717,7 @@ class VerwaltungCacheHttpTest {
                 given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType("application/json")
                         .post("/api/v1/benutzer/" + id + "/zugang-zuruecksetzen").then()
                         .statusCode(502).body("fehlercode", is("IDENTITAETSDIENST_FEHLER")));
-        assertThat(aufrufe).containsExactly("aktionen", "otp", "sitzungen", "einladung");
+        assertThat(aufrufe).containsExactly("sitzungen", "google", "otp", "aktionen", "einladung");
     }
 
     private void unklareWirkungWiderruftToken(String token, String mandant, Runnable aktion)

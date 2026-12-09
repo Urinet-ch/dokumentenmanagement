@@ -23,6 +23,8 @@ services:
       QUARKUS_OIDC_AUTH_SERVER_URL: http://last-kc:8080/realms/urinet-archiv
       ARCHIV_KEYCLOAK_ADMIN_URL: http://last-kc:8080
       ARCHIV_ROLLE: api,worker
+      # Isolierter Mess-Stack: die API darf dessen Datenbank selbst auf den Stand des Images migrieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_WORKER_PARALLEL: "1"
       ARCHIV_STUFE: A
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: ${LAST_BUCKET_PRAEFIX:-urinet-archiv-a-}

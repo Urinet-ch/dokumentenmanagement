@@ -20,12 +20,14 @@ import ch.urinet.archiv.verarbeitung.application.Verwaist;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -253,6 +255,32 @@ class AuftragArbeiterTest {
         String text = hilfe.zeile(id).fehler();
         assertThat(text).matches("fehlgeschlagen " + FEHLER_ID)
                 .doesNotContain("ursache=", "Beleg", "nicht lesbar");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Wiederholungsverhalten")
+    void ocrGrenzenBeendenAutomatischeWiederholung() throws Exception {
+        AuftragArbeiter worker = arbeiter(schlange, 1);
+        for (OcrFehlgeschlagen.Art art : List.of(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
+                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE)) {
+            TestHandler.OCR_GRENZE_ART.set(art);
+            long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+            starten(worker, 1);
+            warten();
+
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(AuftragFehler.lesen(hilfe.zeile(id).fehler()).orElseThrow().art())
+                    .isEqualTo(art == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
+                            ? "ocr_zeitgrenze" : "ocr_ressourcengrenze");
+            assertThat(worker.abholen()).isEmpty();
+        }
+
+        long gegenprobe = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        starten(worker, 1);
+        warten();
+        assertThat(hilfe.zeile(gegenprobe).status()).isEqualTo("OFFEN");
+        assertThat(hilfe.zeile(gegenprobe).versuche()).isEqualTo(1);
     }
 
     @Test

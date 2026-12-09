@@ -30,9 +30,11 @@ public class MandantMigration {
         List<Mandant> aktive = register.aktive();
         registerSchemasPruefen(aktive);
         datenbank.gemeinsamesSchemaBerechtigen();
+        datenbank.migrationenPruefen("public");
         for (Mandant mandant : aktive) {
             schemaVorhanden(mandant);
             datenbank.schemaMigrieren(mandant.schema());
+            datenbank.migrationenPruefen(mandant.schema());
         }
         LOG.infof("%d aktive Mandanten migriert", aktive.size());
         pruefen(aktive);
@@ -45,6 +47,7 @@ public class MandantMigration {
      */
     public int aktivePruefen() {
         List<Mandant> aktive = register.aktive();
+        datenbank.migrationenPruefen("public");
         pruefen(aktive);
         return aktive.size();
     }
@@ -53,6 +56,7 @@ public class MandantMigration {
         registerSchemasPruefen(aktive);
         for (Mandant mandant : aktive) {
             try {
+                datenbank.migrationenPruefen(mandant.schema());
                 schemaPruefung.pruefen(mandant.schema());
             } catch (MandantFehler e) {
                 LOG.errorf("Schema weicht ab für Mandant %s, Start abgebrochen", mandant.code().wert());

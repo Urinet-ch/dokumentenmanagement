@@ -25,6 +25,9 @@ public interface ManifestDaten {
     /** Das festgehaltene Manifest des Datums mit seinen Zeitstempeln aus {@code manifest_zeitstempel}, sonst leer. */
     Optional<ManifestStand> stand(LocalDate datum);
 
+    /** Eine Seite der festgehaltenen Manifestfenster nach Datum, aufsteigend. */
+    List<Zustaendig> prueflaufFenster(Optional<LocalDate> nach, int anzahl);
+
     /** Eine Seite der Manifeste nach Datum, für den begrenzten Soll-/Ist-Abgleich der Restore-Probe. */
     List<Sperrpruefstand> sperrpruefstaende(Optional<LocalDate> nach, int anzahl);
 
