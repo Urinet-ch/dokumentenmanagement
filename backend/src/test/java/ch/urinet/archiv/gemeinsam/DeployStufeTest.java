@@ -122,7 +122,7 @@ class DeployStufeTest {
     }
 
     @Test
-    void migrationsSecretIstNurBeiAktiverMigrationPflicht() throws IOException {
+    void migrationsSecretIstNurBeiDerSeparatenMigrationPflicht() throws IOException {
         Map<String, Object> compose = compose(COMPOSE);
         @SuppressWarnings("unchecked")
         List<Object> secrets = (List<Object>) composeDienste(compose).get("api").get("secrets");
@@ -133,6 +133,8 @@ class DeployStufeTest {
         assertThatCode(() -> secretsPruefen(compose, "api", umgebung)).doesNotThrowAnyException();
         umgebung.put("ARCHIV_ROLLE", "api");
         umgebung.put("QUARKUS_LIQUIBASE_MIGRATE_AT_START", "true");
+        assertThatCode(() -> secretsPruefen(compose, "api", umgebung)).doesNotThrowAnyException();
+        umgebung.put("ARCHIV_ROLLE", "migration");
         assertThatThrownBy(() -> secretsPruefen(compose, "api", umgebung))
                 .hasMessageContaining("archiv_db_owner");
     }
