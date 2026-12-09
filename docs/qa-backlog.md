@@ -35,7 +35,7 @@ werden aufgeführt.
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-08 (`tief`, B3, ASVS V8): Zuordnung der Laufzeittests im Inventar der Endpunkte (mit 44.2). | Offen (Security Review 2026-12). |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-09 (`Hinweis`, B3, ASVS V8): A8-Prüfung beim Bestätigen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.3 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-10 (`Hinweis`, B3, ASVS V8): Eigene Prüfung der Aktion A36 (Steuerkategorien). | Offen (Security Review 2026-12). |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-Z2 (`tief`, B3, ASVS V8): Reihenfolge der Rechteprüfung bei der Neuprüfung von Importentwürfen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-Z2 (`tief`, B3, ASVS V8): Reihenfolge der Rechteprüfung bei der Neuprüfung von Importentwürfen. | in Arbeit; Behebung: #1117. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z3 (`tief`, B5, ASVS V5, V15): Plattenplatz bei gleichzeitigen Uploads. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z7 (`Hinweis`, B5, ASVS V1): Gemeinsame Regel für Formelschutz in Exporten. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-03 (`tief`, B6, ASVS V2): Message-ID als gemeinsamer Schlüssel der Mail-Kanäle. | Offen (Security Review 2026-12). |
@@ -43,7 +43,7 @@ werden aufgeführt.
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-06 (`Hinweis`, B6, ASVS V16): Quelle der Uploads mit Import-Token. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-07 (`Hinweis`, B6, ASVS V13): Netzanschluss des Dienstes `sftp`; ändert Spec 01, 16.28, Entscheid Fabian. | Offen (Security Review 2026-12). |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z2 (`tief`, B1, ASVS V8): Tabellenqualifizierung im Belegexport. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z2 (`tief`, B1, ASVS V8): Tabellenqualifizierung im Belegexport. | In Arbeit: Behebung in PR #1122. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z3 (`tief`, B1, ASVS V8): Herkunft des Identitätsattributs Mandant. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z4 (`Hinweis`, B1, ASVS V15): Automatische Regel für rohes JDBC ausserhalb der REST-Schicht. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z5 (`Hinweis`, B1, ASVS V8): Konfiguration des Second-Level-Cache. | Offen (Security Review 2026-12). |
@@ -57,7 +57,7 @@ werden aufgeführt.
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z14 (`Hinweis`, B8, ASVS V16): Testabdeckung des Löschschutzes. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-03 (`tief`, B9, ASVS V2, V16): Zuordnung von Aufnahmen ohne Anmeldung. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-04 (`tief`, B9, ASVS V3): Referrer-Richtlinie nicht ausdrücklich gesetzt. | Erledigt: Referrer-Policy gesetzt und in Header-Tests geprüft (#1108). |
-| Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-05 (`Hinweis`, B9, ASVS V3): Ausnahme der Skript-Richtlinie für den Scanner-Worker; datierte Annahme durch Fabian empfohlen. | Offen (Security Review 2026-12). |
+| Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-05 (`Hinweis`, B9, ASVS V3): Ausnahme der Skript-Richtlinie nur für den Scanner-Worker. | Angenommen: Fabian, 08.12.2026; nötig für die Bilderkennung im Browser, Bedingung: bleibt auf den Worker beschränkt; Prüftermin 08.12.2027. |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-06 (`Hinweis`, B9, ASVS V3): Richtlinie für eingebettete Inhalte weiter als nötig. | Offen (Security Review 2026-12). |
 | Spec 13, 43.9 | `docs/sicherheit/review-2026-12.md`, Abschnitt B9 | SR-B9-07 (`Hinweis`, B9, ASVS V14): Vorgehen bei verlorenem Gerät ohne Angaben zu Daten auf dem Gerät. | Offen (Security Review 2026-12). |
 | CI-Lauf 47779298586 | `backend/src/test/java/ch/urinet/archiv/suche/SucheLeistungTest.java` | Drei p95-Messungen lagen im ersten Versuch knapp über 1'000 ms (1'045–1'074 ms); der zweite Versuch desselben Heads war grün. | Erledigt: Zeitmessung beginnt im Worker direkt vor dem Anwendungsfall statt vor Übergabe und Scheduling; Grenzwert und Messumfang unverändert. 20 lokale Läufe grün. |

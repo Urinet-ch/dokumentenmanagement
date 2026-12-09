@@ -95,8 +95,8 @@ public record Sichtregel(String benutzer, Unbestaetigt unbestaetigt, boolean nor
     }
 
     /**
-     * Sicht für die verifizierte Webseiten-Erfassung: nur Quellen aus diesem Mandanten oder Dokumente mit Referenz
-     * dieser Webseite. Die Vertraulichkeitsstufe und der Bestätigungsstatus schränken diese Sicht nicht ein.
+     * Sicht für die verifizierte Webseiten-Erfassung: nur Dokumente mit Referenz der authentifizierten Webseite
+     * (keine Uploads anderer Webseiten des Mandanten). Die Vertraulichkeitsstufe und der Bestätigungsstatus schränken diese Sicht nicht ein.
      */
     public static Sichtregel fuerWebseitenErfassung(String webseite) {
         return new Sichtregel(WEBSEITE, Unbestaetigt.ALLE, true, true, Personal.ALLE, false,

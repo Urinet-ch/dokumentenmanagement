@@ -3,6 +3,7 @@ package ch.urinet.archiv.mandant.adapter.out.persistence;
 import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantVollexportRepository;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -13,6 +14,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -77,7 +81,11 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
                      "select count(*), greatest("
                              + "(select max(geaendert) from " + schema() + ".dokument), "
                              + "(select max(empfangen) from " + schema() + ".dokument_datei), "
-                             + "(select max(zeit) from " + schema() + ".dokument_version)) from "
+                             + "(select max(zeit) from " + schema() + ".dokument_version), "
+                             + "(select max(zeit) from " + schema() + ".zugriff_protokoll), "
+                             + "(select max(zeit) from " + schema() + ".benutzer_verzeichnis), "
+                             + "(select max(m.erstellt) from " + schema() + ".manifest m where exists (select 1 from "
+                             + schema() + ".protokoll_blatt p where p.manifest_datum = m.datum))) from "
                              + schema() + ".dokument")) {
             abfrage.setQueryTimeout(ZEITGRENZE_S);
             try (ResultSet zeile = abfrage.executeQuery()) {
@@ -88,6 +96,30 @@ public class JdbcMandantVollexportRepository implements MandantVollexportReposit
             }
         } catch (SQLException e) {
             throw new IllegalStateException("Dokumentbestand für Vollexport nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public boolean protokollzeilenManifestiertBis(Instant bis) {
+        String s = schema();
+        List<String> tabellen = List.copyOf(ProtokollZeilenSerialisierung.tabellen());
+        String luecken = tabellen.stream().map(tabelle -> "select 1 from " + s + "." + tabelle
+                + " z where z.zeit <= ? and not exists (select 1 from " + s + ".protokoll_blatt p join " + s
+                + ".manifest m on m.datum = p.manifest_datum where p.tabelle = '" + tabelle
+                + "' and p.zeile_id = z.id)").collect(java.util.stream.Collectors.joining(" union all "));
+        String sql = "select not exists (" + luecken + ")";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            for (int i = 1; i <= tabellen.size(); i++) {
+                abfrage.setObject(i, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            }
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                zeile.next();
+                return zeile.getBoolean(1);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Manifestzuordnung der Protokollzeilen nicht geprüft", e);
         }
     }
 

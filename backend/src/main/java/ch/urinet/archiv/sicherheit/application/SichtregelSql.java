@@ -42,39 +42,49 @@ public final class SichtregelSql {
 
     private static final Pattern ALIAS = Pattern.compile("^[a-z][a-z0-9_]{0,15}$");
     private static final Pattern SPALTE = Pattern.compile("^([a-z][a-z0-9_]{0,15}\\.)?[a-zA-Z][a-zA-Z0-9_]{0,30}$");
+    private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
 
     private SichtregelSql() {
     }
 
     /** SQL-Prädikat auf {@code dokument} unter dem Alias {@code alias}. */
     public static Ausdruck dokument(Sichtregel regel, String alias) {
+        return dokument(regel, alias, null);
+    }
+
+    /** SQL-Prädikat auf {@code dokument} unter dem Alias {@code alias}, optional mit Mandantenschema. */
+    public static Ausdruck dokument(Sichtregel regel, String alias, String schema) {
+        if (schema != null && !SCHEMA.matcher(schema).matches()) {
+            throw new IllegalArgumentException("Ungültiges Mandantenschema");
+        }
         Ausdruck sicht = praedikat(regel, Spalten.sql(alias));
         if (!regel.jahresfreigabeDokumente()) {
             return sicht;
         }
+        String schemaPrefix = schema == null ? "" : schema + ".";
         String jahresfreigabe = """
                 (
                     coalesce((select inhalt #>> '{steuer,mandantenart}'
-                              from konfiguration_version order by version desc limit 1), 'FIRMA') <> 'PRIVAT'
+                              from %2$skonfiguration_version order by version desc limit 1), 'FIRMA') <> 'PRIVAT'
                     or coalesce((
                         select bool_and(exists (
                             select 1
-                            from steuer_jahresfreigabe f
+                            from %2$ssteuer_jahresfreigabe f
                             where f.jahr = stand.steuerjahr
                               and f.treuhaender_id = :jahresfreigabeBenutzer
                               and f.widerrufen_am is null
                               and not exists (
                                   select 1
-                                  from steuer_jahresfreigabe neuer
+                                  from %2$ssteuer_jahresfreigabe neuer
                                   where neuer.jahr = f.jahr
                                     and neuer.treuhaender_id = f.treuhaender_id
                                     and neuer.id > f.id
                               )
                         ))
-                        from steuer_markierung m
+                        from %2$ssteuer_markierung m
                         join lateral (
                             select v.steuerjahr, v.status
-                            from steuer_markierung_version v
+                            from %2$ssteuer_markierung_version v
                             where v.markierung_id = m.id
                             order by v.version desc
                             limit 1
@@ -83,7 +93,7 @@ public final class SichtregelSql {
                           and stand.status = 'BESTAETIGT'
                     ), false)
                 )
-                """.formatted(alias);
+                """.formatted(alias, schemaPrefix);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());
         parameter.put("jahresfreigabeBenutzer", regel.benutzer());
         return new Ausdruck("(" + sicht.bedingung() + " and " + jahresfreigabe + ")", parameter);
