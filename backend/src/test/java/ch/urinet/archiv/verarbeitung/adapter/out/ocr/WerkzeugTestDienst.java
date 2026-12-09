@@ -23,7 +23,7 @@ final class WerkzeugTestDienst implements AutoCloseable {
     private WerkzeugTestDienst(Path arbeitsverzeichnis) throws Exception {
         Files.createDirectories(arbeitsverzeichnis);
         String image = WerkzeugImage.sicherstellen();
-        List<String> start = new ArrayList<>(List.of("run", "--rm", "-d", "--name", name,
+        List<String> start = new ArrayList<>(List.of("run", "-d", "--name", name,
                 "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=640m", "--cpus=0.6",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--tmpfs=/tmp:size=16m,mode=1777", "--user", hostId("-u") + ":" + hostId("-g"),
@@ -36,7 +36,19 @@ final class WerkzeugTestDienst implements AutoCloseable {
             adresse = URI.create("http://127.0.0.1:" + port);
             bereit();
         } catch (Exception e) {
-            ausfuehren("rm", "-f", name);
+            try {
+                String protokoll = ausfuehren("logs", name);
+                if (!protokoll.isBlank()) {
+                    e.addSuppressed(new IllegalStateException("Werkzeug-Dienst-Log: " + protokoll));
+                }
+            } catch (Exception logFehler) {
+                e.addSuppressed(logFehler);
+            }
+            try {
+                ausfuehren("rm", "-f", name);
+            } catch (Exception aufraeumFehler) {
+                e.addSuppressed(aufraeumFehler);
+            }
             throw e;
         }
     }
