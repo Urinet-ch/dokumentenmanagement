@@ -69,6 +69,23 @@ public class SteuerSichtpruefung {
         }
     }
 
+    /** Jede gespeicherte Quelle muss im Moment der Anfrage nach der aktuellen Dokumentregel sichtbar sein. */
+    @Transactional
+    public void dokumenteSichtbar(Benutzer benutzer, Collection<UUID> dokumentIds) {
+        if (benutzer == null || dokumentIds == null || dokumentIds.stream().anyMatch(Objects::isNull)) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        Set<UUID> erwartet = Set.copyOf(dokumentIds);
+        if (erwartet.isEmpty()) {
+            return;
+        }
+        Set<UUID> sichtbar = dokumente.finden(erwartet, Sichtregel.fuer(benutzer)).stream()
+                .map(Dokument::id).collect(Collectors.toSet());
+        if (!sichtbar.containsAll(erwartet)) {
+            throw new FachFehler(Fehlercode.NICHT_ERLAUBT);
+        }
+    }
+
     /** Eine einzelne Quelle ist nur sichtbar, wenn Steuerrecht, Dokumentrecht und Kategorienschutz alle gelten. */
     @Transactional
     public boolean sichtbar(Benutzer benutzer, SteuerAktion aktion, int jahr,
