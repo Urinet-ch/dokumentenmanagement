@@ -10117,12 +10117,12 @@ paths:
           content:
             application/json:
               schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -10575,12 +10575,12 @@ paths:
           content:
             application/json:
               schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber
@@ -10609,12 +10609,12 @@ paths:
           description: "PDF-Datei, nicht zwischenspeichern"
           content:
             application/pdf: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
+          description: Mappe nicht gefunden oder abgelaufen
         "401":
           description: Not Authorized
-        "403":
-          description: Not Allowed
       security:
       - SecurityScheme:
         - inhaber

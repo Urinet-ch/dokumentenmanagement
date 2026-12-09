@@ -77,9 +77,10 @@ Funktionalität: Asynchrone PDF-Mappe
   Szenario: Die aktuelle Dokumentsicht gilt auch für eine fertige PDF-Mappe
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
     Und der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben
-    Und ein Dokument der fertigen Mappe wird nach der Erstellung neu eingestuft
+    Und die Bestätigung eines Dokuments der fertigen Mappe wird zurückgesetzt
     Wenn der Treuhänder die fertige Mappe herunterzuladen versucht
     Dann wird die Mappe für den Treuhänder ohne PDF verweigert
+    Und beide Statusabfragen verweigern dem Treuhänder die Mappe ohne Kennzahlen
     Wenn der Inhaber die fertige Mappe herunterlädt
     Dann erhält der Inhaber die Mappe mit der Quelle
 
