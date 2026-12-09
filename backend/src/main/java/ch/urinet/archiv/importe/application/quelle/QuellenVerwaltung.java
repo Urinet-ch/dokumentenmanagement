@@ -21,10 +21,12 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import org.jboss.logging.Logger;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +41,8 @@ import java.util.regex.Pattern;
  */
 @ApplicationScoped
 public class QuellenVerwaltung {
+
+    private static final Logger LOG = Logger.getLogger(QuellenVerwaltung.class);
 
     /** Interne Worker-Ansicht; das Passwort wird nie an REST oder Logs ausgegeben. */
     public record GmailVerbindung(String code, GmailLabelKonfiguration konfiguration, String appPasswort,
@@ -103,24 +107,33 @@ public class QuellenVerwaltung {
         QuellenStatus neuerStatus = status == null ? null : aufzaehlung(QuellenStatus.class, status);
         Quelle bestehend = register.finde(code, true).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
         boolean fortschrittZuruecksetzen = false;
+        boolean geheimnisZuruecksetzen = false;
         if (konfiguration != null && bestehend.typ() == QuellenTyp.GMAIL_LABEL) {
             gmailKonfigurationPruefen(konfiguration);
             if (register.laufenderLauf(bestehend.id()).isPresent()) {
                 throw new FachFehler(Fehlercode.QUELLE_LAEUFT);
             }
-            if (register.gmailFortschritt(code).isPresent()) {
-                try {
-                    GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
-                    GmailLabelKonfiguration nachher = gmailKonfigurationLeser.lesen(konfiguration);
+            GmailLabelKonfiguration nachher;
+            try {
+                nachher = gmailKonfigurationLeser.lesen(konfiguration);
+            } catch (IllegalArgumentException e) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            try {
+                GmailLabelKonfiguration vorher = gmailKonfigurationLeser.lesen(bestehend.konfiguration());
+                geheimnisZuruecksetzen = !nachher.postfach().equals(vorher.postfach());
+                if (register.gmailFortschritt(code).isPresent()) {
                     fortschrittZuruecksetzen = nachher.seit().isBefore(vorher.seit())
                             || !nachher.postfach().equals(vorher.postfach())
                             || !nachher.label().equals(vorher.label());
-                } catch (IllegalArgumentException e) {
-                    throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
                 }
+            } catch (IllegalArgumentException e) {
+                geheimnisZuruecksetzen = true;
+                fortschrittZuruecksetzen = register.gmailFortschritt(code).isPresent();
             }
         }
-        Quelle aktualisiert = register.aendern(code, version, neuerStatus, bemerkung, konfiguration)
+        Quelle aktualisiert = register.aendern(code, version, neuerStatus, bemerkung, konfiguration,
+                        geheimnisZuruecksetzen)
                 .orElseThrow(() -> new FachFehler(Fehlercode.VERSION_KONFLIKT));
         if (fortschrittZuruecksetzen) {
             register.gmailFortschrittLoeschen(code);
@@ -134,12 +147,20 @@ public class QuellenVerwaltung {
         if (geheimnis == null || geheimnis.isEmpty() || geheimnis.length() > GEHEIMNIS_MAX) {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
-        quelle(code);
+        Quelle quelle = quelle(code);
         if (!verschluesselung.verfuegbar()) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+        String bezug = bezug(code);
+        if (quelle.typ() == QuellenTyp.GMAIL_LABEL) {
+            try {
+                bezug = gmailBezug(quelle, gmailKonfigurationLeser.lesen(quelle.konfiguration()));
+            } catch (IllegalArgumentException e) {
+                throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
+            }
+        }
         register.geheimnisSetzen(code, verschluesselung.verschluesseln(geheimnis.getBytes(StandardCharsets.UTF_8),
-                bezug(code)));
+                bezug));
     }
 
     /**
@@ -172,7 +193,7 @@ public class QuellenVerwaltung {
      * Lädt Gmail-Konfiguration und Geheimnis ausschliesslich für einen laufenden echten Gmail-Quelllauf.
      * Der entschlüsselte Wert bleibt innerhalb des Workers.
      */
-    @Transactional
+    @Transactional(dontRollbackOn = FachFehler.class)
     public GmailVerbindung gmailVerbindung(UUID laufId) {
         QuellLauf lauf = register.lauf(laufId, true)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
@@ -188,6 +209,8 @@ public class QuellenVerwaltung {
         try {
             konfiguration = gmailKonfigurationLeser.lesen(quelle.konfiguration());
         } catch (IllegalArgumentException e) {
+            register.geheimnisLoeschen(quelle.code());
+            LOG.warnf("Gmail-Import: Zugang ohne gültige Serverangaben verworfen, quelle=%s", quelle.id());
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         byte[] chiffrat = register.geheimnisLaden(quelle.code())
@@ -195,12 +218,45 @@ public class QuellenVerwaltung {
         if (!verschluesselung.verfuegbar()) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
+        String gmailBezug = gmailBezug(quelle, konfiguration);
+        String passwort = gmailGeheimnisLesen(quelle, chiffrat, gmailBezug);
+        return new GmailVerbindung(quelle.code(), konfiguration, passwort, lauf.art());
+    }
+
+    private String gmailGeheimnisLesen(Quelle quelle, byte[] chiffrat, String gmailBezug) {
+        byte[] klartext;
+        boolean altbestand = false;
         try {
-            String passwort = new String(verschluesselung.entschluesseln(chiffrat, bezug(quelle.code())),
-                    StandardCharsets.UTF_8);
-            return new GmailVerbindung(quelle.code(), konfiguration, passwort, lauf.art());
-        } catch (IllegalArgumentException | IllegalStateException e) {
+            klartext = verschluesselung.entschluesseln(chiffrat, gmailBezug);
+        } catch (IllegalArgumentException e) {
+            try {
+                klartext = verschluesselung.entschluesseln(chiffrat, bezug(quelle.code()));
+                altbestand = true;
+            } catch (IllegalArgumentException nichtZuordenbar) {
+                register.geheimnisLoeschen(quelle.code());
+                LOG.warnf("Gmail-Import: gespeicherter Zugang nicht zuordenbar und verworfen, quelle=%s",
+                        quelle.id());
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            } catch (IllegalStateException nichtVerfuegbar) {
+                throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+            }
+        } catch (IllegalStateException e) {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+        }
+        try {
+            if (altbestand) {
+                byte[] neuChiffrat;
+                try {
+                    neuChiffrat = verschluesselung.verschluesseln(klartext, gmailBezug);
+                } catch (IllegalStateException e) {
+                    throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
+                }
+                register.geheimnisSetzen(quelle.code(), neuChiffrat);
+                LOG.infof("Gmail-Import: gespeicherter Zugang gebunden, quelle=%s", quelle.id());
+            }
+            return new String(klartext, StandardCharsets.UTF_8);
+        } finally {
+            Arrays.fill(klartext, (byte) 0);
         }
     }
 
@@ -306,6 +362,16 @@ public class QuellenVerwaltung {
 
     private String bezug(String code) {
         return "quelle:" + aufloesung.schema() + ":" + code;
+    }
+
+    private String gmailBezug(Quelle quelle, GmailLabelKonfiguration konfiguration) {
+        var postfach = konfiguration.postfach();
+        return "gmail-quelle-v1:" + aufloesung.schema() + ":" + quelle.code() + ":"
+                + feldBezug(postfach.host()) + ":" + postfach.port() + ":" + feldBezug(postfach.benutzer());
+    }
+
+    private static String feldBezug(String wert) {
+        return wert.length() + ":" + wert;
     }
 
     private void gmailKonfigurationPruefen(String json) {
