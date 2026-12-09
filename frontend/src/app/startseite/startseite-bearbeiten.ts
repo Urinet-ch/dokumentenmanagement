@@ -120,12 +120,13 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
               class="steuerung"
               [disabled]="speichert() || !online()"
               [attr.aria-label]="texte.favoritSetzen(kachel.punkt.text)"
+              [attr.title]="texte.favoritSetzen(kachel.punkt.text)"
               [attr.aria-pressed]="kachel.zustand === 'FAVORIT'"
               [attr.data-aktion]="'favorit'"
               [attr.data-element]="kachel.punkt.element"
               (click)="favorit.emit(kachel.punkt.element)"
             >
-              <app-symbol name="stern" />{{ texte.favorit }}
+              <app-symbol [name]="kachel.zustand === 'FAVORIT' ? 'sternGefuellt' : 'stern'" />
             </button>
             @if (kachel.zustand === 'FAVORIT') {
               <button
@@ -133,24 +134,26 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung sortierung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.nachOben(kachel.punkt.text)"
+                [attr.title]="texte.nachOben(kachel.punkt.text)"
                 [attr.aria-disabled]="erster ? 'true' : null"
                 [attr.data-verschieben]="kachel.punkt.element"
                 data-richtung="hoch"
                 (click)="verschieben.emit({ id: kachel.punkt.element, richtung: -1 })"
               >
-                {{ texte.nachOben(kachel.punkt.text) }}
+                <app-symbol name="pfeilHoch" />
               </button>
               <button
                 type="button"
                 class="steuerung sortierung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.nachUnten(kachel.punkt.text)"
+                [attr.title]="texte.nachUnten(kachel.punkt.text)"
                 [attr.aria-disabled]="letzter ? 'true' : null"
                 [attr.data-verschieben]="kachel.punkt.element"
                 data-richtung="runter"
                 (click)="verschieben.emit({ id: kachel.punkt.element, richtung: 1 })"
               >
-                {{ texte.nachUnten(kachel.punkt.text) }}
+                <app-symbol name="pfeilRunter" />
               </button>
             }
             @if (kachel.zustand === 'AUSGEBLENDET') {
@@ -160,11 +163,12 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.einblenden(kachel.punkt.text)"
+                [attr.title]="texte.einblenden(kachel.punkt.text)"
                 [attr.data-aktion]="'einblenden'"
                 [attr.data-element]="kachel.punkt.element"
                 (click)="einblenden.emit(kachel.punkt.element)"
               >
-                {{ texte.einblenden(kachel.punkt.text) }}
+                <app-symbol name="auge" />
               </button>
             } @else {
               <button
@@ -173,11 +177,12 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.ausblenden(kachel.punkt.text)"
+                [attr.title]="texte.ausblenden(kachel.punkt.text)"
                 [attr.data-aktion]="'ausblenden'"
                 [attr.data-element]="kachel.punkt.element"
                 (click)="ausblenden.emit(kachel.punkt.element)"
               >
-                {{ texte.ausblenden(kachel.punkt.text) }}
+                <app-symbol name="augeAus" />
               </button>
             }
           </div>
@@ -287,30 +292,39 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
     }
     .kachel-aktionen {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 0.25rem;
       flex-basis: 100%;
     }
     .steuerung {
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 44px;
       min-width: 44px;
+      height: 44px;
       min-height: 44px;
-      padding-inline: 0.4rem;
+      padding: 0;
+      border: 1px solid var(--linie);
+      border-radius: var(--radius-klein);
+      background: var(--karte-2);
+      color: var(--text);
+      --symbol-groesse: 20px;
     }
     .steuerung[aria-disabled='true'] {
-      opacity: 0.5;
+      color: var(--text-gedaempft);
     }
-    .sortierung {
-      border: 0;
-      border-radius: var(--radius-klein);
-      background: transparent;
-      color: var(--text);
-      font: inherit;
-      cursor: pointer;
+    .steuerung[aria-pressed='true'] {
+      border-color: var(--akzent-text);
+      background: var(--akzent-weich);
+      color: var(--akzent-text);
     }
-    .sortierung:hover:not(:disabled) {
-      background: var(--karte-2);
+    .steuerung:hover:not(:disabled):not([aria-disabled='true']) {
+      border-color: var(--linie-stark);
+      background: var(--akzent-weich);
     }
-    .sortierung:focus-visible {
+    .steuerung:focus-visible {
       outline: 3px solid var(--urinet-gelb);
       outline-offset: 2px;
     }
