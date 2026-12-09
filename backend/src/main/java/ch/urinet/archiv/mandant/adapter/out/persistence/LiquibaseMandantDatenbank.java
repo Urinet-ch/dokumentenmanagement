@@ -24,6 +24,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -52,16 +53,19 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     private final EigentuemerVerbindung eigentuemer;
     private final Instance<AgroalDataSource> laufzeitDatenquelle;
     private final String appRolle;
+    private final String liquibaseKontexte;
 
     public LiquibaseMandantDatenbank(EigentuemerVerbindung eigentuemer,
                                      Instance<AgroalDataSource> laufzeitDatenquelle,
-                                     @ConfigProperty(name = "archiv.db.app-rolle") String appRolle) {
+                                     @ConfigProperty(name = "archiv.db.app-rolle") String appRolle,
+                                     @ConfigProperty(name = "quarkus.liquibase.contexts") Optional<String> liquibaseKontexte) {
         if (!ROLLE.matcher(appRolle).matches()) {
             throw new IllegalArgumentException("Ungültige App-Rolle: " + appRolle);
         }
         this.eigentuemer = eigentuemer;
         this.laufzeitDatenquelle = laufzeitDatenquelle;
         this.appRolle = appRolle;
+        this.liquibaseKontexte = liquibaseKontexte.orElse("");
     }
 
     @Override
@@ -338,7 +342,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
             pruefen(schema);
         }
         try (Connection verbindung = laufzeitDatenquelle.get().getConnection()) {
-            LiquibaseChangelogPruefung.pruefen(verbindung, schema, changelog);
+            LiquibaseChangelogPruefung.pruefen(verbindung, schema, changelog, liquibaseKontexte);
         } catch (SQLException e) {
             throw new IllegalStateException("Liquibase-Stand im Schema " + schema
                     + " kann mit der Laufzeitrolle nicht geprüft werden; SELECT-Rechte auf databasechangelog prüfen", e);
@@ -377,6 +381,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                     new CommandScope(UpdateCommandStep.COMMAND_NAME)
                             .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, datenbank)
                             .addArgumentValue(UpdateCommandStep.CHANGELOG_FILE_ARG, CHANGELOG)
+                            .addArgumentValue(UpdateCommandStep.CONTEXTS_ARG, liquibaseKontexte)
                             .execute());
         } catch (Exception e) {
             throw new IllegalStateException("Liquibase db/mandant für " + schema + " fehlgeschlagen", e);

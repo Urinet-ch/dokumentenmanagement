@@ -103,8 +103,14 @@ nicht in Compose-Umgebungsvariablen.
 
 Für den Deploy-Ablauf: Datenbank gesund abwarten, Migrationsdienst mit dem neuen Artefakt erfolgreich beenden lassen,
 danach API und Worker starten und deren Readiness prüfen. Bei fehlgeschlagener Migration den Deploy abbrechen; API und
-Worker dürfen nicht gestartet werden. Vorhandenen Stack beibehalten und keine manuelle Rückmigration ausführen.
-Nach erfolgreicher Migration normale Anwendungsfunktion und vollständigen Changeset-Stand prüfen.
+Worker dürfen nicht gestartet werden. Der bisherige API-Container muss vor dem Migrationslauf angehalten sein; sonst
+laufen alter API-Prozess und Migration gleichzeitig. Im laufenden API-Container darf
+`/run/secrets/archiv_db_owner` nicht vorhanden sein. Nach erfolgreicher Migration normalen Anwendungsablauf und
+vollständigen Changeset-Stand des Images prüfen. Vorhandenen Stack beibehalten und keine manuelle Rückmigration ausführen.
+
+Die isolierten Compose-Stacks für Messung, Restore-Test und Restore-Probe setzen ausdrücklich
+`ARCHIV_DB_MIGRATION_SEPARAT=false`: Dort darf die API die jeweilige Test- oder wiederhergestellte Datenbank vor der
+Readiness selbst migrieren. Diese Ausnahme gilt nicht für den Produktions-Stack.
 
 Benötigte GitHub-Secrets: `ARCHIV_DB_OWNER`, `ARCHIV_DB_APP`, `S3_APP_ZUGANG_ID`,
 `S3_APP_ZUGANG_GEHEIMNIS`, `INFOMANIAK_AI_TOKEN` und `ARCHIV_MANIFEST_KEY`; die Compose-Dateien heissen

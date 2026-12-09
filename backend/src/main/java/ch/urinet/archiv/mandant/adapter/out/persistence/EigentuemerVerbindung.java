@@ -12,8 +12,9 @@ import java.util.Optional;
 
 /**
  * Verbindung mit der DB-Rolle für Schemaänderungen ({@code archiv_owner}, design.md «Secrets und Konfiguration»):
- * dieselbe wie für Liquibase ({@code quarkus.liquibase.username}). Nur ausserhalb der getrennten Produktionsmigration
- * darf ohne Eigentümerzugang die Datasource verwendet werden (z. B. Dev Services).
+ * dieselbe wie für Liquibase ({@code quarkus.liquibase.username}). Eine unkonfigurierte App-Datasource ist nur zulässig,
+ * wenn kein Teil des Eigentümerzugangs gesetzt und die getrennte Migration deaktiviert ist (z. B. Dev Services).
+ * Teilkonfigurationen brechen ab, damit ein Produktionszugang nicht still auf die Laufzeitrolle zurückfällt.
  */
 @ApplicationScoped
 public class EigentuemerVerbindung {
@@ -38,15 +39,15 @@ public class EigentuemerVerbindung {
     }
 
     Connection oeffnen() throws SQLException {
-        if (getrennteMigration) {
+        if (url.isPresent() || benutzer.isPresent() || passwort.isPresent()) {
             if (url.isEmpty() || benutzer.isEmpty() || passwort.isEmpty()
                     || url.get().isBlank() || benutzer.get().isBlank() || passwort.get().isBlank()) {
-                throw new SQLException("Getrennte Migration verlangt einen konfigurierten Eigentümer-Zugang");
+                throw new SQLException("Eigentümer-Zugang ist unvollständig konfiguriert");
             }
-            return DriverManager.getConnection(url.get(), benutzer.get(), passwort.get());
-        }
-        if (url.isPresent() && benutzer.isPresent()) {
             return DriverManager.getConnection(url.get(), benutzer.get(), passwort.orElse(""));
+        }
+        if (getrennteMigration) {
+            throw new SQLException("Getrennte Migration verlangt einen konfigurierten Eigentümer-Zugang");
         }
         return datenquelle.get().getConnection();
     }

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Speicherbudget des Zielhosts vor dem Deploy prüfen (Req 16.18, tech.md «Plattform und Betrieb»).
 
-Liest `docker compose config --format json` auf stdin. Jeder Dienst braucht mem_limit und cpus; die Produktions-API
-und der Migrationsdienst werden nur dann wechselweise budgetiert, wenn die API den erfolgreichen Migrationsabschluss
-als Abhängigkeit hat. Sonst gilt die Summe aller Dienste. Aufruf:
+Liest `docker compose config --format json` auf stdin. Jeder Dienst braucht mem_limit und cpus; bei gültiger
+Abhängigkeit ist der Spitzenwert die Summe der übrigen Dienste plus `max(api, migration)`. Der Betriebsweg muss zuvor
+die alte API anhalten. Ohne erfolgreiche Migrationsabhängigkeit gilt die Summe aller Dienste. Aufruf:
   docker compose -f deploy/infomaniak/compose.yml config --format json | pruefe-speicherbudget.py <MiB> <cpus>
 """
 import json
@@ -72,6 +72,7 @@ def main() -> int:
 
     spitzen_mib, spitzen_cpus = summe_mib, summe_cpus
     if "api" in ressourcen and "migration" in ressourcen:
+        print(f"Deklarierte Summe (nicht gleichzeitig): {summe_mib:.0f} MiB, {summe_cpus} CPU")
         migration_abhaengigkeit = (
             dienste.get("api", {}).get("depends_on", {}).get("migration", {})
         )

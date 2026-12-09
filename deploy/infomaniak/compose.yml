@@ -3,7 +3,8 @@
 # .github/workflows/infomaniak-deploy.yml; das Bundle bringt archiv:<sha>, archiv:db-<version> und archiv:kc-<version>
 # mit, deploy-app.sh setzt daraus archiv:current, archiv:db-current und archiv:kc-current.
 # Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
-# nutzt das API-Limit; API/Worker starten erst nach seinem erfolgreichen Ende, sodass beide nicht gleichzeitig laufen.
+# nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
+# API/Worker auf den erfolgreichen Abschluss.
 # Speicherbudget Stufe A (tech.md, Req 16.18): mit SFTP höchstens 2144 MiB und 1.6 CPU (E11, entschieden am 28.11.2026).
 # Aktuelle Limits: api 1024m / 0.6 CPU, db 256m / 0.3 CPU, kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU.
 # Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.

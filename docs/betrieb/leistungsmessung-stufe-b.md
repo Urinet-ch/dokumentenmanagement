@@ -55,14 +55,20 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
    prüfen. Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
    kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
    weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
-2. Archiv-Stack im Wartungsfenster über den freigegebenen Betriebsweg anhalten.
-   Mess-Bundle und Secrets gemäss «Isoliertes Messprojekt» bereitstellen,
-   Freigabe des Messprojekt-Ziels nachweisen und darüber DB, Keycloak und
-   Speicher starten. Danach den kurzlebigen Migrationsdienst mit demselben
+2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
+   Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
+   Migration dürfen nicht gleichzeitig laufen. Mess-Bundle und Secrets gemäss
+   «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
+   nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
+   kurzlebigen Migrationsdienst mit demselben
    Artefakt ausführen und dessen erfolgreichen Abschluss abwarten; er benötigt
    `archiv_db_owner` und `archiv_db_app`. Erst danach API und Worker starten;
    beide erhalten nur `archiv_db_app` und müssen ihre vollständige
-   Changeset-Prüfung vor Readiness bestehen. Das Kommando
+   Changeset-Prüfung vor Readiness bestehen. `archiv mandant anlegen` und
+   `archiv mandant abbauen` ebenfalls im kurzlebigen Prozess mit
+   Eigentümerzugang ausführen. Im laufenden API-Container prüfen,
+   dass `/run/secrets/archiv_db_owner` nicht existiert; den gespeicherten
+   Changeset-Stand mit dem Laufzeit-Changelog des Images abgleichen. Das Kommando
    `archiv mandant anlegen last` läuft ebenfalls als kurzlebiger Prozess mit
    Eigentümerzugang, nie als zweite JVM im API-Container.
    Nur den leeren Messmandanten und den zugehörigen separaten

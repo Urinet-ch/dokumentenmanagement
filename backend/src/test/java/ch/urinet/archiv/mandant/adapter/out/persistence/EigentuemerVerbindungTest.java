@@ -22,6 +22,16 @@ class EigentuemerVerbindungTest {
                 .hasMessageContaining("Getrennte Migration verlangt einen konfigurierten Eigentümer-Zugang");
     }
 
+    @Test
+    void teilweiseKonfigurierterEigentuemerZugangFaelltNieAufAppDatenquelleZurueck() {
+        EigentuemerVerbindung verbindung = new EigentuemerVerbindung(datenquelle(),
+                Optional.of("synthetic-url"), Optional.of("owner"), Optional.empty(), false);
+
+        assertThatThrownBy(verbindung::oeffnen)
+                .isInstanceOf(SQLException.class)
+                .hasMessageContaining("Eigentümer-Zugang ist unvollständig konfiguriert");
+    }
+
     @SuppressWarnings("unchecked")
     private static Instance<AgroalDataSource> datenquelle() {
         return (Instance<AgroalDataSource>) Proxy.newProxyInstance(

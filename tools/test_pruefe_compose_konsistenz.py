@@ -476,6 +476,29 @@ class ComposePruefungTest(unittest.TestCase):
                 compose = json.loads(antwort.stdout)
                 self.assertEqual([], pruefung.pruefe_keycloak_java_opts(compose))
 
+    def test_isolierte_stacks_aktivieren_migration_vor_der_readiness(self):
+        erwartete_dienste = {
+            "deploy/last/compose.yml": ("api",),
+            "deploy/backup/test/restore-compose.yml": ("api", "api_restore"),
+            "deploy/probe/compose.yml": ("api",),
+        }
+        for datei, namen in erwartete_dienste.items():
+            with self.subTest(datei=datei):
+                antwort = subprocess.run(
+                    ["docker", "compose", "-f", str(pruefung.REPO / datei), "config",
+                     "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+                    check=True, capture_output=True, text=True,
+                )
+                dienste = json.loads(antwort.stdout)["services"]
+                for name in namen:
+                    umgebung = dienste[name].get("environment", {})
+                    self.assertEqual("false", umgebung.get("ARCHIV_DB_MIGRATION_SEPARAT"), name)
+                    geheimnisse = {
+                        eintrag.get("source") if isinstance(eintrag, dict) else eintrag
+                        for eintrag in dienste[name].get("secrets", [])
+                    }
+                    self.assertIn("archiv_db_owner", geheimnisse, name)
+
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))
         with patch.object(pruefung.subprocess, "run", return_value=antwort) as aufruf, \

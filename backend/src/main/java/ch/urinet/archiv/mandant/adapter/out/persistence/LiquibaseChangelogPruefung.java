@@ -1,8 +1,12 @@
 package ch.urinet.archiv.mandant.adapter.out.persistence;
 
+import liquibase.Contexts;
+import liquibase.Liquibase;
 import liquibase.changelog.ChangeSet;
 import liquibase.changelog.DatabaseChangeLog;
-import liquibase.Liquibase;
+import liquibase.changelog.filter.ChangeSetFilter;
+import liquibase.changelog.filter.ContextChangeSetFilter;
+import liquibase.changelog.filter.DbmsChangeSetFilter;
 import liquibase.database.Database;
 import liquibase.database.DatabaseFactory;
 import liquibase.database.jvm.JdbcConnection;
@@ -28,7 +32,7 @@ final class LiquibaseChangelogPruefung {
     private LiquibaseChangelogPruefung() {
     }
 
-    static void pruefen(Connection verbindung, String schema, String changelog) throws SQLException {
+    static void pruefen(Connection verbindung, String schema, String changelog, String kontexte) throws SQLException {
         if (!schema.equals("public") && !MANDANTEN_SCHEMA.matcher(schema).matches()) {
             throw new IllegalArgumentException("Ungültiges Schema für Liquibase-Prüfung");
         }
@@ -51,9 +55,14 @@ final class LiquibaseChangelogPruefung {
             DatabaseChangeLog artefakt = new Liquibase(changelog,
                     new ClassLoaderResourceAccessor(LiquibaseChangelogPruefung.class.getClassLoader()), datenbank)
                     .getDatabaseChangeLog();
+            Contexts laufzeitKontexte = new Contexts(kontexte);
+            ChangeSetFilter dbmsFilter = new DbmsChangeSetFilter(datenbank);
+            ChangeSetFilter kontextFilter = new ContextChangeSetFilter(laufzeitKontexte);
             Map<Eintrag, ChangeSet> erwartet = new HashMap<>();
-            artefakt.getChangeSets().forEach(aenderung -> erwartet.put(
-                    new Eintrag(aenderung.getId(), aenderung.getAuthor(), aenderung.getFilePath()), aenderung));
+            artefakt.getChangeSets().stream()
+                    .filter(aenderung -> istAusfuehrbar(aenderung, dbmsFilter, kontextFilter))
+                    .forEach(aenderung -> erwartet.put(
+                            new Eintrag(aenderung.getId(), aenderung.getAuthor(), aenderung.getFilePath()), aenderung));
 
             Set<Eintrag> ausgefuehrt = new HashSet<>();
             try (PreparedStatement abfrage = verbindung.prepareStatement(
@@ -86,6 +95,10 @@ final class LiquibaseChangelogPruefung {
             throw new IllegalStateException("Liquibase-Stand in Schema " + schema
                     + " kann nicht mit dem Laufzeit-Changelog verglichen werden", e);
         }
+    }
+
+    static boolean istAusfuehrbar(ChangeSet aenderung, ChangeSetFilter dbmsFilter, ChangeSetFilter kontextFilter) {
+        return dbmsFilter.accepts(aenderung).isAccepted() && kontextFilter.accepts(aenderung).isAccepted();
     }
 
     private record Eintrag(String id, String autor, String datei) {
