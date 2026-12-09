@@ -93,6 +93,36 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     }
 
     @Override
+    public List<Zustaendig> prueflaufFenster(Optional<LocalDate> nach, int anzahl) {
+        if (anzahl < 1) {
+            throw new IllegalArgumentException("Die Seitengrösse muss positiv sein");
+        }
+        String sql = "select datum, von, bis, sha256, vorher_sha256 from " + schema() + ".manifest"
+                + (nach.isPresent() ? " where datum > ?" : "") + " order by datum limit ?";
+        try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
+            int parameter = 1;
+            if (nach.isPresent()) {
+                p.setObject(parameter++, nach.get());
+            }
+            p.setInt(parameter, anzahl);
+            try (ResultSet r = p.executeQuery()) {
+                List<Zustaendig> ergebnis = new ArrayList<>();
+                while (r.next()) {
+                    OffsetDateTime von = r.getObject(2, OffsetDateTime.class);
+                    ergebnis.add(new Zustaendig(r.getObject(1, LocalDate.class),
+                            Optional.ofNullable(von).map(OffsetDateTime::toInstant),
+                            r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4),
+                            Optional.ofNullable(r.getString(5))));
+                }
+                return ergebnis;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Manifestfenster für den Prüflauf nicht gelesen (SQLState "
+                    + e.getSQLState() + ")", new SQLException((String) null, e.getSQLState()));
+        }
+    }
+
+    @Override
     public List<Sperrpruefstand> sperrpruefstaende(Optional<LocalDate> nach, int anzahl) {
         if (anzahl < 1) {
             throw new IllegalArgumentException("Die Seitengrösse muss positiv sein");

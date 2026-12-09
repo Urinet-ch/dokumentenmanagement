@@ -5,18 +5,25 @@ import ch.urinet.archiv.ablage.domain.ManifestDatei;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.MehrdeutigeVersion;
 import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
 import ch.urinet.archiv.protokoll.domain.Sha256;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich.Eintrag;
 import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
 import jakarta.enterprise.context.ApplicationScoped;
-
+import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Manifest-Vergleich des Prüflaufs (Req 15.5; Aufgabe 5.3, design.md «Umsetzung (Manifest-Vergleich, Req 15.5)»):
@@ -38,18 +45,37 @@ public class ManifestAbgleich implements ManifestVergleich {
     private final JsonLeser json;
     private final ManifestSpeichern speichern;
     private final MandantKontext kontext;
+    private final ManifestFortschritt fortschritt;
+    private final MandantRegister register;
+    private final Duration manifestFrist;
 
-    public ManifestAbgleich(AblagePort ablage, JsonLeser json, ManifestSpeichern speichern, MandantKontext kontext) {
+    @Inject
+    public ManifestAbgleich(AblagePort ablage, JsonLeser json, ManifestSpeichern speichern, MandantKontext kontext,
+                            ManifestFortschritt fortschritt, MandantRegister register,
+                            @ConfigProperty(name = "archiv.ueberwachung.manifest-frist") Duration manifestFrist) {
         this.ablage = ablage;
         this.json = json;
         this.speichern = speichern;
         this.kontext = kontext;
+        this.fortschritt = fortschritt;
+        this.register = register;
+        this.manifestFrist = manifestFrist;
+    }
+
+    ManifestAbgleich(AblagePort ablage, JsonLeser json, ManifestSpeichern speichern, MandantKontext kontext) {
+        this(ablage, json, speichern, kontext, null, null, null);
     }
 
     @Override
     public Optional<Fenster> zustaendig(MandantCode mandant, Instant archiviert) {
         return kontext.mit(mandant, () -> speichern.zustaendig(archiviert))
                 .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256()));
+    }
+
+    @Override
+    public List<Fenster> fenster(MandantCode mandant, Optional<LocalDate> nach, int anzahl) {
+        return kontext.mit(mandant, () -> speichern.prueflaufFenster(nach, anzahl)).stream()
+                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256())).toList();
     }
 
     @Override
@@ -64,6 +90,22 @@ public class ManifestAbgleich implements ManifestVergleich {
             return new Unbrauchbar(fenster.datum(), "JSON unter manifest/ fehlt");
         }
         return auswerten(json, mandant, fenster, datei.get().inhalt());
+    }
+
+    @Override
+    public Set<Eintrag> bestand(MandantCode mandant, Fenster fenster) {
+        return kontext.mit(mandant, () -> speichern.eintraege(fenster.von().orElse(null), fenster.bis())).stream()
+                .map(e -> new Eintrag(e.dokument(), e.variante(), e.nr()))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+    }
+
+    @Override
+    public Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt) {
+        Optional<ManifestFortschritt.Stand> stand = fortschritt.stand(mandant);
+        Optional<Instant> anlage = stand.isPresent() ? Optional.empty() : register.erstellt(mandant);
+        LocalDate faellig = ManifestErzeugen.naechstes(stand.map(ManifestFortschritt.Stand::letztesDatum), () -> anlage);
+        return ManifestBefunde.befund(faellig, stand.map(ManifestFortschritt.Stand::zuletztErstellt), anlage,
+                Optional.empty(), manifestFrist, jetzt).map(b -> faellig);
     }
 
     /** Prüft die gelesenen Bytes gegen die Tabelle und liefert die Einträge (ohne Ablage, für Tests). */
