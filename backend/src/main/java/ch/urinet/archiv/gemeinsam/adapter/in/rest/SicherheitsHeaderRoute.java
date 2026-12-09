@@ -93,6 +93,7 @@ public class SicherheitsHeaderRoute {
         String richtlinie = contentSecurityPolicy(pfad);
         kontext.addHeadersEndHandler(ignoriert -> {
             kontext.response().putHeader("Content-Security-Policy", richtlinie);
+            kontext.response().putHeader("Referrer-Policy", "strict-origin-when-cross-origin");
             kontext.response().putHeader("X-Frame-Options", "DENY");
             kontext.response().putHeader("Permissions-Policy",
                     "camera=(self), microphone=(), geolocation=(), payment=(), usb=()");

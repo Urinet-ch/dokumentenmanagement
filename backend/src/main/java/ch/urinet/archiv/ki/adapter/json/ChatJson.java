@@ -141,6 +141,9 @@ public final class ChatJson {
             wert.put("name", aufruf.name());
             wert.put("parameter", aufruf.parameter());
             wert.put("dokumentIds", aufruf.dokumentIds().stream().map(UUID::toString).toList());
+            if (aufruf.sichtVollstaendig()) {
+                wert.put("sichtVollstaendig", true);
+            }
             if (aufruf.suchweg() != null) {
                 wert.put("suchweg", aufruf.suchweg());
             }

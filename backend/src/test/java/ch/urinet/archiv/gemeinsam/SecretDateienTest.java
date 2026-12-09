@@ -62,7 +62,7 @@ public class SecretDateienTest {
                 .isEqualTo("attrappe-geheimnis");
         assertThat(config.getValue("quarkus.datasource.password", String.class))
                 .isEqualTo("synthetic-app-database-password-not-a-secret");
-        assertThat(config.getValue("quarkus.liquibase.password", String.class)).isEqualTo("attrappe-owner");
+        assertThat(config.getOptionalValue("quarkus.liquibase.password", String.class)).isEmpty();
         assertThat(config.getValue("infomaniak_ai_token", String.class).strip()).isEqualTo("attrappe-ki-token");
         assertThat(config.getValue("archiv.manifest.schluessel", String.class))
                 .isEqualTo("attrappe-manifest-schluessel");

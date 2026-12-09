@@ -33,6 +33,9 @@ public interface MandantVollexportRepository {
 
     Bestand bestand();
 
+    /** Prüft, dass alle Protokollzeilen bis zum Exportzeitpunkt einem festgehaltenen Manifest zugeordnet sind. */
+    boolean protokollzeilenManifestiertBis(Instant bis);
+
     boolean anlegen(UUID id);
 
     Optional<Vollexport> laden(UUID id);

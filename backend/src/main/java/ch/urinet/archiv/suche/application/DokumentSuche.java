@@ -29,6 +29,10 @@ public class DokumentSuche {
 
     /** Suche der Webseiten-Erfassung: Dateinamen werden weder gesucht noch zurückgegeben (Req 3.13, Spec 03 Req 10). */
     public Suchergebnis suchen(Benutzer benutzer, Suchanfrage anfrage, boolean mitDateiname) {
-        return port.suchen(anfrage, Sichtregel.fuer(benutzer), mitDateiname);
+        return suchen(Sichtregel.fuer(benutzer), anfrage, mitDateiname);
+    }
+
+    public Suchergebnis suchen(Sichtregel sichtregel, Suchanfrage anfrage, boolean mitDateiname) {
+        return port.suchen(anfrage, sichtregel, mitDateiname);
     }
 }

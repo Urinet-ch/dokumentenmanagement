@@ -65,6 +65,7 @@ public class HmacGeheimnisHasher implements GeheimnisHasher {
             return false;
         }
         if (!gespeichert.startsWith(FORMAT)) {
+            // Bis zur Umschreibung sind Altwerte durch Argon2 langsamer als HMAC-Werte und die HMAC-Attrappe.
             return althashPruefen(geheimnis, gespeichert);
         }
         try {

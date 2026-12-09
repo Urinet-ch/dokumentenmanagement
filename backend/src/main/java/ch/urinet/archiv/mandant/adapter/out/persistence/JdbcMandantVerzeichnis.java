@@ -38,6 +38,12 @@ public class JdbcMandantVerzeichnis implements MandantVerzeichnis {
                 + "and deaktiviert_am is null and vollexport_bestaetigt is null and not abbau_abgeschlossen");
     }
 
+    @Override
+    public Optional<String> schemaImAbbau(MandantCode code) {
+        return schema(code, "select schema_name from public.mandant where code = ? and not aktiv "
+                + "and deaktiviert_am is not null and vollexport_bestaetigt is not null and not abbau_abgeschlossen");
+    }
+
     private Optional<String> schema(MandantCode code, String sql) {
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {

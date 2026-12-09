@@ -39,6 +39,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
@@ -97,6 +98,31 @@ public class WissenImportSchritte {
     public void importieren() throws Exception {
         importSha = sha;
         antwort = post(paket("lokal", "NORMAL", seite(pfad, sha, "Seite 1", null, "Aussage.")));
+    }
+
+    public long importMitZweihundertSynthetischenSeiten() throws Exception {
+        Random zufall = new Random(19_018);
+        char[] alphabet = "abcdefghijklmnopqrstuvwxyz ".toCharArray();
+        StringBuilder text = new StringBuilder(40_000);
+        for (int i = 0; i < 40_000; i++) {
+            text.append(alphabet[zufall.nextInt(alphabet.length)]);
+        }
+
+        Seite[] seiten = new Seite[200];
+        for (int i = 0; i < seiten.length; i++) {
+            seiten[i] = seite(pfad + "-leistung-" + i, sha, "Aussage.", null,
+                    "Aussage.[^q-1]\n" + text);
+        }
+        byte[] zip = paket("lokal", "NORMAL", seiten);
+        importSha = Pruefsumme.von(zip);
+        long start = System.nanoTime();
+        antwort = post(zip);
+        long dauer = System.nanoTime() - start;
+
+        antwort.then().statusCode(201);
+        assertThat(antwort.jsonPath().getString("status")).isEqualTo("OFFEN");
+        assertThat(antwort.jsonPath().getInt("anzahl.neu")).isEqualTo(seiten.length);
+        return TimeUnit.NANOSECONDS.toMillis(dauer);
     }
 
     @Dann("liegt ausschliesslich ein offener Importentwurf mit SHA-Protokoll vor")
@@ -197,6 +223,24 @@ public class WissenImportSchritte {
         assertThat(detail.getInt("aenderungen[0].etag")).isEqualTo(1);
         entscheiden(entwurf, 1, 0, "annehmen", "{}").then().statusCode(412);
         entscheiden(entwurf, 1, 1, "annehmen", "{}").then().statusCode(204);
+    }
+
+    @Dann("erhalten fehlendes Recht und unbekannte Entwurfs-IDs dieselbe Antwort")
+    public void neuPruefenRechte() {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        Response vorhanden = given().auth().oauth2(token).post(API + "/" + entwurf + "/neu-pruefen");
+        Response unbekannt = given().auth().oauth2(token)
+                .post(API + "/" + UUID.randomUUID() + "/neu-pruefen");
+
+        assertThat(vorhanden.statusCode()).isEqualTo(403);
+        assertThat(unbekannt.statusCode()).isEqualTo(403);
+        assertThat(unbekannt.jsonPath().getString("type")).isEqualTo(vorhanden.jsonPath().getString("type"));
+        assertThat(unbekannt.jsonPath().getString("title")).isEqualTo(vorhanden.jsonPath().getString("title"));
+        assertThat(unbekannt.jsonPath().getString("detail")).isEqualTo(vorhanden.jsonPath().getString("detail"));
+        assertThat(unbekannt.jsonPath().getString("fehlercode")).isEqualTo(vorhanden.jsonPath().getString("fehlercode"));
+
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .post(API + "/" + entwurf + "/neu-pruefen").then().statusCode(204);
     }
 
     @Dann("werden gleiche Pakete auch gleichzeitig nur einmal angelegt und die Importquote bleibt getrennt")

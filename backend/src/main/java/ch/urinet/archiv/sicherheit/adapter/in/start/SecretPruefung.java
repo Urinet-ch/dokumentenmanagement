@@ -21,7 +21,7 @@ import java.util.function.Function;
  * API-Token-Prüfung), prüft der Interceptor vorher alle Pflicht-Dateien. Jeder Schlüssel aus
  * {@code archiv.secrets.pflicht} muss aus einer Datei unter
  * {@code smallrye.config.source.file.locations} kommen und darf nicht leer sein; {@code archiv.secrets.pflicht-migration}
- * nur, wenn beim Start migriert wird (API, Admin-Kommando), der Worker nicht. Zusätzlich muss der Zugang selbst aus der
+ * nur für die Migration und bei Bedarf für ein Admin-Kommando. Zusätzlich muss der Zugang selbst aus der
  * Datei stammen: Ein Wert aus Umgebungsvariable oder Systemproperty statt {@code ${<datei>}} zählt nicht. Sonst bricht
  * der Start ab, bevor Liquibase, Agroal oder der S3-Client etwas tun; die Meldung nennt nur Dateinamen, keine Werte.
  */
@@ -31,6 +31,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
     static final String PFLICHT = "archiv.secrets.pflicht";
     static final String PFLICHT_MIGRATION = "archiv.secrets.pflicht-migration";
     static final String MIGRIEREN = "quarkus.liquibase.migrate-at-start";
+    static final String GETRENNTE_MIGRATION = "archiv.db.migration-separat";
     static final String ADMIN_URL = "archiv.verwaltung.keycloak.basis-url";
     /** Zugang → Secret-Datei, aus der er in {@code prod} kommen muss. */
     static final Map<String, String> ZIELE = Map.of(
@@ -56,7 +57,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
     @Override
     public ConfigValue getValue(ConfigSourceInterceptorContext context, String name) {
         if (ZIELE.containsKey(name) && aktiv.getAsBoolean()) {
-            pruefen(context::proceed);
+            pruefen(context::proceed, name);
         }
         return context.proceed(name);
     }
@@ -67,11 +68,18 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         return modus == ExecutionMode.RUNTIME_INIT || modus == ExecutionMode.RUNNING;
     }
 
-    static void pruefen(Function<String, ConfigValue> lesen) {
+    private static void pruefen(Function<String, ConfigValue> lesen, String angefragt) {
         Set<String> pflicht = new LinkedHashSet<>(werte(lesen, PFLICHT));
-        Set<String> rollen = new LinkedHashSet<>(werte(lesen, "archiv.rolle"));
         ConfigValue migrieren = lesen.apply(MIGRIEREN);
-        if (migrieren != null && Boolean.parseBoolean(migrieren.getValue())) {
+        ConfigValue getrennteMigration = lesen.apply(GETRENNTE_MIGRATION);
+        boolean separat = getrennteMigration != null && Boolean.parseBoolean(getrennteMigration.getValue());
+        List<String> rollen = werte(lesen, "archiv.rolle");
+        boolean startetMigration = migrieren != null && Boolean.parseBoolean(migrieren.getValue())
+                && (!separat || rollen.size() == 1 && rollen.contains("migration"));
+        boolean brauchtEigentuemer = startetMigration
+                || separat && "quarkus.liquibase.password".equals(angefragt)
+                && rollen.size() == 1 && rollen.contains("kommando");
+        if (brauchtEigentuemer) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
         boolean tokenRolle = rollen.contains("api") || rollen.contains("kommando");

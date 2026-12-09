@@ -2,7 +2,9 @@
 # Stufe A: API, PWA und Worker in einem Container (archiv.rolle=api,worker). Deploy nur über
 # .github/workflows/infomaniak-deploy.yml; das Bundle bringt archiv:<sha>, archiv:db-<version> und archiv:kc-<version>
 # mit, deploy-app.sh setzt daraus archiv:current, archiv:db-current und archiv:kc-current.
-# Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen.
+# Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
+# nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
+# API/Worker auf den erfolgreichen Abschluss.
 # Speicherbudget Stufe A (tech.md, Req 16.18): mit SFTP höchstens 2144 MiB und 1.6 CPU (E11, entschieden am 28.11.2026).
 # Aktuelle Limits: api 1024m / 0.6 CPU, db 256m / 0.3 CPU, kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU.
 # Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
@@ -11,6 +13,48 @@
 name: archiv
 
 services:
+  migration:
+    image: archiv:current
+    restart: "no"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 1024m
+    cpus: 0.6
+    init: true
+    command:
+      - java
+      - -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+      - -Xmx384m
+      - -XX:MaxMetaspaceSize=192m
+      - -XX:ReservedCodeCacheSize=32m
+      - -Xss512k
+      - -XX:+UseSerialGC
+      - -XX:+ExitOnOutOfMemoryError
+      - -jar
+      - /deployments/quarkus-run.jar
+      - datenbank
+      - migrieren
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
+      ARCHIV_ROLLE: migration
+      ARCHIV_TSA_DIENSTE: sgpki,freetsa
+    secrets:
+      - archiv_db_app
+      - archiv_db_owner
+      - s3_app_zugang_id
+      - s3_app_zugang_geheimnis
+      - infomaniak_ai_token
+      - archiv_manifest_key
+    networks:
+      intern: {}
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     image: archiv:current
     restart: unless-stopped
@@ -78,7 +122,6 @@ services:
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
-      - archiv_db_owner
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - infomaniak_ai_token
@@ -98,6 +141,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migration:
+        condition: service_completed_successfully
       # Startreihenfolge beim Deploy. Beim Neustart der VPS startet Docker die Container ohne depends_on; war Keycloak
       # beim Start der API nicht erreichbar, bleibt ihre Readiness DOWN, und sie beendet sich nach 5 Minuten mit
       # Exit-Code 75 (OIDC-Wächter); restart: unless-stopped startet sie neu (entschieden von Fabian am 11.11.2026).

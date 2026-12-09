@@ -10,6 +10,7 @@ import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitu
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort.Verarbeitungsstand;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
@@ -106,7 +107,12 @@ public class VerarbeitenHandler implements AuftragHandler {
         MandantCode mandant = auftrag.mandant();
         int jahr = stand.eingang().atZone(ZUERICH).getYear();
         List<Quelle> quellen = quellen(stand, jahr);
-        if (!speichern.beginnen(auftrag, id)) {
+        VerarbeitungSpeichern.Start start = speichern.starten(auftrag, id);
+        if (start == VerarbeitungSpeichern.Start.KONTINGENT) {
+            LOG.infof("Verarbeitung für Dokument %s wegen erreichtem Kontingent ausgelassen", id);
+            return;
+        }
+        if (start == VerarbeitungSpeichern.Start.NICHT_GESTARTET) {
             LOG.infof("Verarbeitung übersprungen: Dokument %s inzwischen verarbeitet oder nicht mehr offen", id);
             return;
         }
@@ -136,9 +142,8 @@ public class VerarbeitenHandler implements AuftragHandler {
     }
 
     /**
-     * Setzt das Dokument nach dem dritten Fehlversuch auf {@code FEHLER} (Req 5.4), nur aus {@code NEU} oder
-     * {@code VERARBEITUNG}; ein erneuter Aufruf ändert nichts. Der Fehlertext nennt nur die Fehler-ID (Req 16.7);
-     * Originale bleiben unverändert.
+     * Setzt das Dokument auf {@code FEHLER}, nur aus {@code NEU} oder {@code VERARBEITUNG}; Originale bleiben
+     * unverändert.
      */
     @Override
     public void nachLetztemFehlversuch(Auftrag auftrag, UUID fehlerId) {
@@ -152,9 +157,31 @@ public class VerarbeitenHandler implements AuftragHandler {
         }
     }
 
+    @Override
+    public void nachLetztemFehlversuch(Auftrag auftrag, AuftragFehler fehler) {
+        if (!List.of("zeitgrenze", "ocr_zeitgrenze", "ocr_ressourcengrenze").contains(fehler.art())) {
+            nachLetztemFehlversuch(auftrag, fehler.fehlerId());
+            return;
+        }
+        Optional<UUID> id = auftrag.nutzlast().uuid(DOKUMENT_ID);
+        if (id.isEmpty()) {
+            return;
+        }
+        if (speichern.grenzfehlerSetzen(auftrag.id(), id.get(), grenzfehlertext(fehler.fehlerId()))) {
+            LOG.infof("Dokument %s nach einer Verarbeitungsgrenze auf FEHLER (fehler-id=%s)", id.get(),
+                    fehler.fehlerId());
+        }
+    }
+
     static String fehlertext(UUID fehlerId) {
         return "Die Verarbeitung ist nach " + Wiederholung.MAX_VERSUCHE + " Versuchen gescheitert. Das Original ist "
                 + "unverändert. Verarbeitung wiederholen oder das Dokument verwerfen (Fehler-ID " + fehlerId + ").";
+    }
+
+    private static String grenzfehlertext(UUID fehlerId) {
+        return "Die Verarbeitung wurde wegen einer Zeit- oder Ressourcengrenze beendet. Das Original ist unverändert. "
+                + "Einstellungen prüfen und Verarbeitung erneut starten oder das Dokument verwerfen (Fehler-ID "
+                + fehlerId + ").";
     }
 
     private static UUID dokumentId(Auftrag auftrag) {

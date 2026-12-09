@@ -93,6 +93,8 @@ class NurSpecTest {
                     "`wissen/adapter/out/okf/OkfExportDatenTest`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensbasis/exporte/{id}"),
                     "`wissen/adapter/out/okf/OkfExportDatenTest`"),
+            Map.entry(new Endpunkt("POST", "/api/v1/wissensentwuerfe/{id}/neu-pruefen"),
+                    "`WissenImportSchritte (@req-19.29)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten"),
                     "`WissenLesenSchritte (@req-3.1)`"),
             Map.entry(new Endpunkt("GET", "/api/v1/wissensseiten/{id}"),

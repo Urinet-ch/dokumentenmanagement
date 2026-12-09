@@ -63,7 +63,12 @@ kopierbaren Vorlagen und deren Stufe-A-Nachweis stehen in
 deployen. **[offen:** Reihenfolge zwischen Postfach und Deploy (Übergang ohne Mailversand) ist nicht belegt.**]**
 
 **API-Token-Pepper (`ARCHIV_API_TOKEN_PEPPER`)**: Der Wert wird als GitHub-Secret verwaltet und als Datei
-`archiv_api_token_pepper` ausschliesslich dem Dienst `api` bereitgestellt. Ein Wechsel macht alle mit dem bisherigen
+`archiv_api_token_pepper` ausschliesslich dem Dienst `api` bereitgestellt. Er muss als UTF-8 mindestens 32 und höchstens
+4096 Byte umfassen; ausserhalb dieser Grenzen bricht der Start ab. Den Wert mit einem kryptografisch sicheren
+Zufallsgenerator erzeugen und beispielsweise als Base64 kodieren; keinen Wert in Protokollen oder im Repository ablegen.
+Vor dem ersten Ausrollen gilt die Reihenfolge: Deploy-PR #1127 mergen, GitHub-Secret `ARCHIV_API_TOKEN_PEPPER` setzen
+(bereits gesetzt), danach diesen PR ausrollen.
+Ein Wechsel macht alle mit dem bisherigen
 Pepper erzeugten HMAC-Prüfwerte ungültig; bestehende API-Tokens und Webseiten-Schlüssel müssen neu ausgestellt und bei
 den Clients umgestellt werden. Vor dem Wechsel sind betroffene Clients einzuplanen; eine Überlappung der Pepper-Werte
 gibt es nicht. Der Deploy-Workflow muss das GitHub-Secret als Datei bereitstellen (PR #1127).
