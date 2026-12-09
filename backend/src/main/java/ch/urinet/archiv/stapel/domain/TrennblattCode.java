@@ -29,6 +29,8 @@ public record TrennblattCode(Typ typ, String art, String titel) {
 
     /** Höchstens so viele Zeichen (Unicode-Codepunkte nach NFC) hat der Titel eines Deckblatts (Req 6.1). */
     public static final int TITEL_MAX = 60;
+    // Genügt für 60 Codepunkte mit je vier UTF-8-Bytes in %-Kodierung und den festen QR-Kopf.
+    private static final int MAX_INHALT = 768;
 
     static final String TRENN = "URINET-TRENN";
     static final String ORDNER = "URINET-ORDNER";
@@ -83,7 +85,7 @@ public record TrennblattCode(Typ typ, String art, String titel) {
      * Inhalt muss Zeichen für Zeichen dem entsprechen, was {@link #inhalt()} für den gelesenen Code erzeugt.
      */
     public static Optional<TrennblattCode> lesen(String inhalt) {
-        if (inhalt == null) {
+        if (inhalt == null || inhalt.length() > MAX_INHALT) {
             return Optional.empty();
         }
         String[] teile = inhalt.split(";", -1);
