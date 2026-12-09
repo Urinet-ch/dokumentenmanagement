@@ -97,7 +97,8 @@ class ManifestAbgleichTest {
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, fenster(ungueltig), ungueltig))
                 .isInstanceOf(Unbrauchbar.class).extracting(m -> ((Unbrauchbar) m).grund()).asString()
                 .contains("ungültig");
-        Fenster andereSha = new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), "c".repeat(64));
+        Fenster andereSha = new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), "c".repeat(64),
+                Optional.of("d".repeat(64)));
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, andereSha, json))
                 .isEqualTo(new Unbrauchbar(DATUM, "SHA-256 passt nicht zur Tabelle manifest"));
     }
@@ -106,17 +107,32 @@ class ManifestAbgleichTest {
     void anderesDatumFensterOderAndererMandantIstUnbrauchbar() {
         byte[] json = manifest(List.of());
         String sha = Sha256.hexVon(json);
-        Unbrauchbar erwartet = new Unbrauchbar(DATUM, "Mandant, Datum oder Fenster passt nicht zur Tabelle manifest");
+        Unbrauchbar erwartet = new Unbrauchbar(DATUM,
+                "Mandant, Datum, Fenster oder Hash-Verweis passt nicht zur Tabelle manifest");
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT,
-                new Fenster(DATUM, Optional.empty(), FENSTER.bis(), sha), json)).isEqualTo(erwartet);
+                new Fenster(DATUM, Optional.empty(), FENSTER.bis(), sha, Optional.of("d".repeat(64))), json))
+                .isEqualTo(erwartet);
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT,
-                new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis().plusSeconds(1), sha), json))
+                new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis().plusSeconds(1), sha,
+                        Optional.of("d".repeat(64))), json))
                 .isEqualTo(erwartet);
         assertThat(ManifestAbgleich.auswerten(LESER, new MandantCode("andere"), fenster(json), json))
                 .isEqualTo(erwartet);
         assertThat(ManifestAbgleich.auswerten(LESER, MANDANT,
-                new Fenster(DATUM.plusDays(1), Optional.of(FENSTER.von()), FENSTER.bis(), sha), json))
+                new Fenster(DATUM.plusDays(1), Optional.of(FENSTER.von()), FENSTER.bis(), sha,
+                        Optional.of("d".repeat(64))), json))
                 .isEqualTo(new Unbrauchbar(DATUM.plusDays(1), erwartet.grund()));
+    }
+
+    @Test
+    void andererHashverweisIstUnbrauchbar() {
+        byte[] json = manifest(List.of());
+        Fenster anderesVorher = new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(),
+                Sha256.hexVon(json), Optional.of("e".repeat(64)));
+
+        assertThat(ManifestAbgleich.auswerten(LESER, MANDANT, anderesVorher, json))
+                .isEqualTo(new Unbrauchbar(DATUM,
+                        "Mandant, Datum, Fenster oder Hash-Verweis passt nicht zur Tabelle manifest"));
     }
 
     @Test
@@ -143,7 +159,8 @@ class ManifestAbgleichTest {
     }
 
     private static Fenster fenster(byte[] json) {
-        return new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), Sha256.hexVon(json));
+        return new Fenster(DATUM, Optional.of(FENSTER.von()), FENSTER.bis(), Sha256.hexVon(json),
+                Optional.of("d".repeat(64)));
     }
 
     private static ManifestDatei datei(byte[] json) {

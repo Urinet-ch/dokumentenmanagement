@@ -89,9 +89,19 @@ public class PrueflaufSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<ManifestVergleich.Fenster> protokollfenster(LocalDate datum) {
+        return protokoll.fenster(datum);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
     public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(ManifestVergleich.Fenster fenster,
             Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
         return protokoll.pruefen(fenster, protokollWurzeln);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollkette(ManifestVergleich.Fenster fenster) {
+        return protokoll.pruefeKette(fenster);
     }
 
     /**
