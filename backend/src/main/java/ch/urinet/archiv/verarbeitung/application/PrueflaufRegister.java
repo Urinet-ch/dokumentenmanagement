@@ -50,7 +50,11 @@ public interface PrueflaufRegister {
          */
         MANIFEST_EINTRAG_FEHLT,
         /** Die neu berechnete SHA-256 der Datei weicht vom Eintrag im zuständigen Tages-Manifest ab (Req 15.5). */
-        MANIFEST_PRUEFSUMME
+        MANIFEST_PRUEFSUMME,
+        /** Ein Manifest-Eintrag hat keine passende Datei im aktuellen Bestand (Req 15.5). */
+        MANIFEST_EINTRAG_OHNE_BESTAND,
+        /** Ein fälliges Tages-Manifest fehlt oder ist unbrauchbar (Req 15.5, 15.8). */
+        MANIFEST_FEHLT
     }
 
     record Lauf(UUID id, Stufe stufe, int teil, Fortsetzung stand, Zaehler zaehler) {

@@ -5828,14 +5828,6 @@
             "type" : "string"
           }
         }
-      },
-      "ZugangOptionen" : {
-        "type" : "object",
-        "properties" : {
-          "passkeys" : {
-            "type" : "boolean"
-          }
-        }
       }
     },
     "securitySchemes" : {
@@ -6918,7 +6910,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/ZugangOptionen"
+                "type" : "object"
               }
             }
           },
@@ -14105,7 +14097,7 @@
           }
         },
         "security" : [ {
-          "SecurityScheme" : [ "inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle" ]
+          "SecurityScheme" : [ "inhaber", "geschaeftsstelle" ]
         } ]
       }
     },

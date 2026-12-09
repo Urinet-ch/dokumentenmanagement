@@ -242,7 +242,7 @@ Then('liegt nichts Persönliches im Browser-Speicher', async function () {
   }
   const fortsetzung = this.speicherSchreibungen.filter(({ schluessel }) => schluessel === 'archiv.benutzer.fortsetzung');
   assert.equal(fortsetzung.length, 1);
-  const erlaubt = ['id', 'benutzer', 'mandant', 'aktion', 'ziel', 'etag', 'grund', 'rolle', 'passkeys', 'erstellt'];
+  const erlaubt = ['id', 'benutzer', 'mandant', 'aktion', 'ziel', 'etag', 'grund', 'rolle', 'erstellt'];
   assert.ok(Object.keys(JSON.parse(fortsetzung[0].wert)).every((schluessel) => erlaubt.includes(schluessel)));
   const uebrig = await this.seite.evaluate(() => [localStorage, sessionStorage]
     .map((speicher) => speicher.getItem('archiv.benutzer.fortsetzung')));
@@ -460,45 +460,32 @@ When('ich öffne den Dialog zum Zugang zurücksetzen', async function () {
   await this.seite.getByRole('dialog').waitFor();
 });
 
-Then('zeigt der Dialog die Option Passkeys löschen mit der Zahl 2, nicht gewählt, ohne Überlauf und Sichtbefund', async function () {
+Then('erklärt der Dialog das Entfernen aller bisherigen Anmeldemittel ohne Überlauf und Sichtbefund', async function () {
   const dialog = this.seite.getByRole('dialog');
-  const option = dialog.getByLabel('Auch die 2 Passkeys löschen');
-  await option.waitFor();
-  assert.equal(await option.isChecked(), false);
-  await dialog.getByText('Gerätedaten sehen Sie nicht', { exact: false }).waitFor();
+  await dialog.getByText('Passwörter, Zwei-Faktor-Geräte, Passkeys', { exact: false }).waitFor();
+  await dialog.getByText('angemeldete Sitzungen', { exact: false }).waitFor();
+  assert.equal(await dialog.locator('input[name=passkeys]').count(), 0);
   assert.doesNotMatch(await dialog.textContent(), GERAETEDATEN);
   assert.deepEqual(this.benutzerAktionen, []);
   await pruefen(this, 'zugang-dialog');
 });
 
-When('ich die Option Passkeys wähle und bestätige', async function () {
-  const dialog = this.seite.getByRole('dialog');
-  await dialog.getByLabel('Auch die 2 Passkeys löschen').check();
-  await dialog.getByRole('button', { name: 'Bestätigen', exact: true }).click();
-});
-
-When('ich ohne die Option Passkeys bestätige', async function () {
+When('ich bestätige das vollständige Zurücksetzen', async function () {
   await this.seite.getByRole('dialog').getByRole('button', { name: 'Bestätigen', exact: true }).click();
 });
 
-Then('wird der Zugang genau einmal mit der Option Passkeys zurückgesetzt', async function () {
-  await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
-  assert.deepEqual(this.benutzerAktionen.map(({ aktion, body, status }) => ({ aktion, body, status })),
-    [{ aktion: 'zugang', body: { passkeys: true }, status: 204 }]);
-});
-
-Then('wird der Zugang genau einmal ohne die Option Passkeys zurückgesetzt', async function () {
+Then('wird der Zugang genau einmal vollständig zurückgesetzt', async function () {
   await this.seite.getByRole('dialog').waitFor({ state: 'detached' });
   assert.deepEqual(this.benutzerAktionen.map(({ aktion, body, status }) => ({ aktion, body, status })),
     [{ aktion: 'zugang', body: {}, status: 204 }]);
 });
 
-Then('wird der Zugang nach Step-up genau einmal mit der Option Passkeys zurückgesetzt', async function () {
+Then('wird der Zugang nach Step-up genau einmal vollständig zurückgesetzt', async function () {
   await this.seite.getByText('Die Benutzerangaben wurden aktualisiert.', { exact: false }).waitFor();
   const eigene = this.benutzerAktionen.filter((eintrag) => eintrag.aktion === 'zugang');
   assert.deepEqual(eigene.map((eintrag) => eintrag.status), [401, 204]);
-  assert.deepEqual(eigene[0].body, { passkeys: true });
-  assert.deepEqual(eigene[1].body, { passkeys: true });
+  assert.deepEqual(eigene[0].body, {});
+  assert.deepEqual(eigene[1].body, {});
   assert.equal(this.keycloak.pkce.length, 2);
   await pruefen(this, 'stepup-zugang');
 });

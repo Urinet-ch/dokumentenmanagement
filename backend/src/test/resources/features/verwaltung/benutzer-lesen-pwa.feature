@@ -287,7 +287,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280 | dunkel |
 
   @req-10.5
-  Szenariogrundriss: Beim Zugang zurücksetzen wählt der Inhaber die Option Passkeys löschen
+  Szenariogrundriss: Beim Zugang zurücksetzen werden alle Anmeldemittel entfernt
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und der synthetische Benutzer hat 2 Passkeys
     Und das Browserfenster ist <breite> Pixel breit
@@ -296,10 +296,10 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich im Menü «Benutzer» wähle
     Und ich den synthetischen Benutzer öffne
     Und ich öffne den Dialog zum Zugang zurücksetzen
-    Dann zeigt der Dialog die Option Passkeys löschen mit der Zahl 2, nicht gewählt, ohne Überlauf und Sichtbefund
+    Dann erklärt der Dialog das Entfernen aller bisherigen Anmeldemittel ohne Überlauf und Sichtbefund
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
-    Wenn ich die Option Passkeys wähle und bestätige
-    Dann wird der Zugang genau einmal mit der Option Passkeys zurückgesetzt
+    Wenn ich bestätige das vollständige Zurücksetzen
+    Dann wird der Zugang genau einmal vollständig zurückgesetzt
 
     Beispiele:
       | breite | schema |
@@ -309,20 +309,7 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
       | 1280 | dunkel |
 
   @req-10.5
-  Szenario: Ohne gewählte Option wird der Zugang wie bisher ohne Passkeys zurückgesetzt
-    Angenommen die Benutzerverwaltung liefert synthetische Daten
-    Und der synthetische Benutzer hat 2 Passkeys
-    Und das Browserfenster ist 375 Pixel breit
-    Und das Farbschema ist «hell»
-    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
-    Wenn ich im Menü «Benutzer» wähle
-    Und ich den synthetischen Benutzer öffne
-    Und ich öffne den Dialog zum Zugang zurücksetzen
-    Und ich ohne die Option Passkeys bestätige
-    Dann wird der Zugang genau einmal ohne die Option Passkeys zurückgesetzt
-
-  @req-10.5
-  Szenariogrundriss: Das Zurücksetzen mit Passkeys wird nach frischer Anmeldung genau einmal ausgeführt
+  Szenariogrundriss: Das vollständige Zurücksetzen wird nach frischer Anmeldung genau einmal ausgeführt
     Angenommen die Benutzerverwaltung liefert synthetische Daten
     Und der synthetische Benutzer hat 2 Passkeys
     Und die Benutzerverwaltung verlangt vor «zugang» ein Step-up
@@ -332,8 +319,8 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich die Seite «/verwaltung/benutzer/probe» öffne
     Und ich mich anmelde
     Und ich öffne den Dialog zum Zugang zurücksetzen
-    Und ich die Option Passkeys wähle und bestätige
-    Dann wird der Zugang nach Step-up genau einmal mit der Option Passkeys zurückgesetzt
+    Und ich bestätige das vollständige Zurücksetzen
+    Dann wird der Zugang nach Step-up genau einmal vollständig zurückgesetzt
     Und liegt nichts Persönliches im Browser-Speicher
 
     Beispiele:
@@ -352,6 +339,6 @@ Funktionalität: Benutzer und Rechte in der PWA lesen
     Wenn ich im Menü «Benutzer» wähle
     Und ich den synthetischen Benutzer öffne
     Und ich öffne den Dialog zum Zugang zurücksetzen
-    Und ich die Option Passkeys wähle und bestätige
+    Und ich bestätige das vollständige Zurücksetzen
     Dann zeigt das Benutzerdetail die Fehlermeldung des Identitätsdienstes ohne Überlauf und Sichtbefund
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde

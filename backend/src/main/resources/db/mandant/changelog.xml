@@ -86,6 +86,7 @@
     <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
     <include file="changesets/165-vollstaendigkeit-identitaetsschluessel.xml" relativeToChangelogFile="true"/>
     <include file="changesets/166-scan-protokoll.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/167-prueflauf-manifest-bestand.xml" relativeToChangelogFile="true"/>
     <include file="changesets/173-scan-empfang-index.xml" relativeToChangelogFile="true"/>
     <include file="changesets/174-stapel-aufloesung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/175-dokument-seite-vermerk.xml" relativeToChangelogFile="true"/>

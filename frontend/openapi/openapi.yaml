@@ -5116,11 +5116,6 @@ components:
           type: string
         jahresSumme:
           type: string
-    ZugangOptionen:
-      type: object
-      properties:
-        passkeys:
-          type: boolean
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
@@ -5881,7 +5876,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ZugangOptionen"
+              type: object
         required: true
       responses:
         "204":
@@ -11354,8 +11349,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
   /api/v1/wissensseiten:
     get:

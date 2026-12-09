@@ -29,7 +29,6 @@ import ch.urinet.archiv.integration.domain.webseite.WebseiteSortierung;
 import ch.urinet.archiv.ki.application.chat.VollstaendigkeitAbfrage;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
-import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
 import ch.urinet.archiv.kontakt.application.KontaktSeite;
 import ch.urinet.archiv.kontakt.application.KontaktSuche;
@@ -613,7 +612,7 @@ class FehlerInjektionTest {
             }
             ChatVerlauf original = ClientProxy.unwrap(chatVerlauf);
             AtomicInteger getroffen = new AtomicInteger();
-            QuarkusMock.installMockForType(new ChatVerlauf(null, null) {
+            QuarkusMock.installMockForType(new ChatVerlauf(null, null, null) {
                 @Override
                 public List<GespraechKopf> gespraeche(Benutzer benutzer) {
                     getroffen.incrementAndGet();
@@ -621,7 +620,7 @@ class FehlerInjektionTest {
                 }
 
                 @Override
-                public Gespraech gespraech(Benutzer benutzer, UUID id) {
+                public ChatVerlauf.SichtbarerVerlauf gespraech(Benutzer benutzer, UUID id) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
