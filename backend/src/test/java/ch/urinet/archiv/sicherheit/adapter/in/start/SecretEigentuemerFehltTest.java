@@ -85,7 +85,7 @@ class SecretEigentuemerFehltTest {
     }
 
     @Test
-    @Launch(value = {"mandant", "anlegen", "probe-owner"}, exitCode = 3)
+    @Launch(value = {"datenbank", "migrieren"}, exitCode = 3)
     void abbruchVorLiquibase(LaunchResult ergebnis) throws SQLException {
         assertThat(ergebnis.getErrorOutput()).contains("Start fehlgeschlagen", "archiv_db_owner")
                 .doesNotContain("attrappe");
