@@ -103,8 +103,8 @@ public class WissenImportResource {
 
     @POST
     @Path("/{id}/neu-pruefen")
-    @AlleArchivRollen
-    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @ErfordertAktion(Aktion.A17)
+    @RolesAllowed({"inhaber", "geschaeftsstelle"})
     @Operation(summary = "Quellen und Befunde eines Importentwurfs ohne KI neu prüfen")
     @APIResponse(responseCode = "204", description = "Prüfung erneuert; Änderungs-ETags erhöht")
     @APIResponse(responseCode = "403", description = "Prüfung nicht erlaubt")

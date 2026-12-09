@@ -53,7 +53,13 @@ public class StapelWebSchritte {
     private Response antwort;
     private boolean testmandantenBereit;
     private UUID stapelDokument;
+    private UUID vhfStapelDokument;
     private String originalSchluessel;
+    private String vhfOriginalSchluessel;
+    private String vorschauMandant;
+    private String vorschauBenutzer;
+    private UUID vorschauStapel;
+    private UUID vorschauDokument;
     private Instant protokollZeitpunkt;
     private int steuerjahr;
     private boolean jahresfreigabeAktiv;
@@ -68,22 +74,12 @@ public class StapelWebSchritte {
 
     @Angenommen("das Original des urinet Stapels ist für die Vorschau hinterlegt")
     public void vorschauOriginalHinterlegen() throws Exception {
-        byte[] pdf = StapelRundlaufPdf.erzeugen();
-        String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf));
-        originalSchluessel = "eingang/stapel/" + urinetStapel + ".pdf";
-        String version = TestAblage.ablegen("urinet", originalSchluessel, pdf);
-        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
-                verbindung.prepareStatement("""
-                        update m_urinet.stapel set sha256 = ?, groesse = ?, s3_schluessel = ?, s3_version = ?
-                        where id = ?
-                        """)) {
-            aendern.setString(1, sha256);
-            aendern.setLong(2, pdf.length);
-            aendern.setString(3, originalSchluessel);
-            aendern.setString(4, version);
-            aendern.setObject(5, urinetStapel);
-            assertThat(aendern.executeUpdate()).isEqualTo(1);
-        }
+        originalHinterlegen("urinet", urinetStapel);
+    }
+
+    @Angenommen("das Original des vhf-gsk Stapels ist für die Vorschau hinterlegt")
+    public void vhfVorschauOriginalHinterlegen() throws Exception {
+        originalHinterlegen("vhf-gsk", vhfStapel);
     }
 
     @Angenommen("ein archiviertes Dokument verweist auf den urinet Stapel")
@@ -102,33 +98,17 @@ public class StapelWebSchritte {
 
     @Angenommen("die Vorschauseite verweist auf ein archiviertes Dokument")
     public void vorschauseiteDokumentAnlegen() throws SQLException {
-        stapelDokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben("urinet", "QUITTUNG",
-                "NORMAL", true, "probe", null, "ARCHIVIERT"));
-        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
-                verbindung.prepareStatement("""
-                        update m_urinet.dokument set stapel_id = ?, stapel_von = 1, stapel_bis = 1 where id = ?
-                        """)) {
-            aendern.setObject(1, urinetStapel);
-            aendern.setObject(2, stapelDokument);
-            assertThat(aendern.executeUpdate()).isEqualTo(1);
-        }
-        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
-                verbindung.prepareStatement("""
-                        update m_urinet.stapel_seite
-                        set typ = 'INHALT', knapp_leer = false, dokument_id = ?, seite_im_dokument = 1
-                        where stapel_id = ? and nr = 1
-                        """)) {
-            aendern.setObject(1, stapelDokument);
-            aendern.setObject(2, urinetStapel);
-            assertThat(aendern.executeUpdate()).isEqualTo(1);
-        }
-        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
-                verbindung.prepareStatement("""
-                        update m_urinet.stapel set inhalt = 1, leer = 0, dokumente = 1 where id = ?
-                        """)) {
-            aendern.setObject(1, urinetStapel);
-            assertThat(aendern.executeUpdate()).isEqualTo(1);
-        }
+        vorschauseiteDokumentAnlegen("urinet", true);
+    }
+
+    @Angenommen("die Vorschauseite von «{word}» verweist auf ein bestätigtes Dokument")
+    public void vorschauseiteBestaetigtesDokumentAnlegen(String mandant) throws SQLException {
+        vorschauseiteDokumentAnlegen(mandant, true);
+    }
+
+    @Angenommen("die Vorschauseite von «{word}» verweist auf ein unbestätigtes Dokument")
+    public void vorschauseiteUnbestaetigtesDokumentAnlegen(String mandant) throws SQLException {
+        vorschauseiteDokumentAnlegen(mandant, false);
     }
 
     @Wenn("«{word}» die Stapel des Mandanten abruft")
@@ -243,8 +223,9 @@ public class StapelWebSchritte {
 
     @Dann("sind {int} Seitenvorschau-Einträge für «{word}» vorhanden")
     public void seitenvorschauenProtokolliert(int anzahl, String benutzer) throws SQLException {
-        String schema = schema("urinet");
-        long stand = java.util.Objects.requireNonNull(protokollStand.get("urinet"), "Protokollstand nicht gemerkt");
+        String schema = schema(vorschauMandant);
+        long stand = java.util.Objects.requireNonNull(protokollStand.get(vorschauMandant),
+                "Protokollstand nicht gemerkt");
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("""
                         select benutzer, rolle, aktion, dokument_id, zeit, ip = ?::inet as ip_gleich,
@@ -257,20 +238,20 @@ public class StapelWebSchritte {
             abfrage.setString(1, testIp());
             abfrage.setLong(2, stand);
             abfrage.setString(3, Testanmeldung.sub(benutzer));
-            abfrage.setString(4, urinetStapel.toString());
+            abfrage.setString(4, vorschauStapel.toString());
             try (var zeilen = abfrage.executeQuery()) {
                 for (int i = 0; i < anzahl; i++) {
                     assertThat(zeilen.next()).isTrue();
                     assertThat(zeilen.getString("benutzer")).isEqualTo(Testanmeldung.sub(benutzer));
                     assertThat(zeilen.getString("rolle"))
-                            .isEqualTo(benutzer.startsWith("treuhaender-") ? "TREUHAENDER" : "INHABER");
+                            .isEqualTo(rolle(benutzer));
                     assertThat(zeilen.getString("aktion")).isEqualTo("ANZEIGEN");
-                    assertThat(zeilen.getObject("dokument_id", UUID.class)).isEqualTo(stapelDokument);
+                    assertThat(zeilen.getObject("dokument_id", UUID.class)).isEqualTo(vorschauDokument);
                     Instant zeit = zeilen.getTimestamp("zeit").toInstant();
                     assertThat(zeit).isAfter(protokollZeitpunkt.minusSeconds(1))
                             .isBefore(Instant.now().plusSeconds(1));
                     assertThat(zeilen.getBoolean("ip_gleich")).isTrue();
-                    assertThat(zeilen.getString("stapel_id")).isEqualTo(urinetStapel.toString());
+                    assertThat(zeilen.getString("stapel_id")).isEqualTo(vorschauStapel.toString());
                 }
                 assertThat(zeilen.next()).isFalse();
             }
@@ -348,8 +329,9 @@ public class StapelWebSchritte {
     @Dann("die Vorschau antwortet mit HTTP 404 ohne Protokolleintrag")
     public void vorschauNichtSichtbarOhneEintrag() throws SQLException {
         antwort.then().statusCode(404);
-        String schema = schema("urinet");
-        long stand = java.util.Objects.requireNonNull(protokollStand.get("urinet"), "Protokollstand nicht gemerkt");
+        String schema = schema(vorschauMandant);
+        long stand = java.util.Objects.requireNonNull(protokollStand.get(vorschauMandant),
+                "Protokollstand nicht gemerkt");
         try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement abfrage =
                 verbindung.prepareStatement("""
                         select count(*) from %s.zugriff_protokoll
@@ -357,8 +339,8 @@ public class StapelWebSchritte {
                           and details->>'stapelId' = ?
                         """.formatted(schema))) {
             abfrage.setLong(1, stand);
-            abfrage.setString(2, Testanmeldung.sub("treuhaender-urinet"));
-            abfrage.setString(3, urinetStapel.toString());
+            abfrage.setString(2, Testanmeldung.sub(vorschauBenutzer));
+            abfrage.setString(3, vorschauStapel.toString());
             try (var zeile = abfrage.executeQuery()) {
                 assertThat(zeile.next()).isTrue();
                 assertThat(zeile.getLong(1)).isZero();
@@ -473,6 +455,12 @@ public class StapelWebSchritte {
                     }
                 },
                 () -> {
+                    if (vhfStapelDokument != null) {
+                        Testdokumente.loeschen(datenbank.get(), "vhf-gsk", java.util.List.of(vhfStapelDokument));
+                        vhfStapelDokument = null;
+                    }
+                },
+                () -> {
                     if (konfigurationsversion > 0) {
                         try (Connection verbindung = datenbank.get().getConnection()) {
                             verbindung.setAutoCommit(false);
@@ -501,6 +489,10 @@ public class StapelWebSchritte {
                     if (originalSchluessel != null) {
                         TestAblage.loeschen("urinet", originalSchluessel, originalSchluessel::equals);
                         originalSchluessel = null;
+                    }
+                    if (vhfOriginalSchluessel != null) {
+                        TestAblage.loeschen("vhf-gsk", vhfOriginalSchluessel, vhfOriginalSchluessel::equals);
+                        vhfOriginalSchluessel = null;
                     }
                 });
     }
@@ -555,9 +547,87 @@ public class StapelWebSchritte {
     }
 
     private void vorschauAnfordern(String benutzer) {
+        vorschauMandant = benutzer.endsWith("vhf-gsk") ? "vhf-gsk" : "urinet";
+        vorschauBenutzer = benutzer;
+        vorschauStapel = vorschauMandant.equals("vhf-gsk") ? vhfStapel : urinetStapel;
+        vorschauDokument = vorschauMandant.equals("vhf-gsk") ? vhfStapelDokument : stapelDokument;
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
                 .header("X-Real-Ip", InetAddress.getLoopbackAddress().getHostAddress())
-                .when().get("/api/v1/stapel/" + urinetStapel + "/seiten/1/vorschau");
+                .when().get("/api/v1/stapel/" + vorschauStapel + "/seiten/1/vorschau");
+    }
+
+    private void vorschauseiteDokumentAnlegen(String mandant, boolean bestaetigt) throws SQLException {
+        UUID stapel = mandant.equals("vhf-gsk") ? vhfStapel : urinetStapel;
+        String art = mandant.equals("vhf-gsk") ? "BULLETIN" : "QUITTUNG";
+        String inhaber = Testanmeldung.sub("inhaber-" + mandant);
+        UUID dokument = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(mandant, art,
+                "NORMAL", bestaetigt, inhaber, null, bestaetigt ? "ARCHIVIERT" : "EINGANGSKORB"));
+        if (mandant.equals("vhf-gsk")) {
+            vhfStapelDokument = dokument;
+        } else {
+            stapelDokument = dokument;
+        }
+        String schema = schema(mandant);
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update %s.dokument set stapel_id = ?, stapel_von = 1, stapel_bis = 1 where id = ?
+                        """.formatted(schema))) {
+            aendern.setObject(1, stapel);
+            aendern.setObject(2, dokument);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update %s.stapel_seite
+                        set typ = 'INHALT', knapp_leer = false, dokument_id = ?, seite_im_dokument = 1
+                        where stapel_id = ? and nr = 1
+                        """.formatted(schema))) {
+            aendern.setObject(1, dokument);
+            aendern.setObject(2, stapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update %s.stapel set inhalt = 1, leer = 0, dokumente = 1 where id = ?
+                        """.formatted(schema))) {
+            aendern.setObject(1, stapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    private void originalHinterlegen(String mandant, UUID stapel) throws Exception {
+        byte[] pdf = StapelRundlaufPdf.erzeugen();
+        String sha256 = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(pdf));
+        String schluessel = "eingang/stapel/" + stapel + ".pdf";
+        String version = TestAblage.ablegen(mandant, schluessel, pdf);
+        String schema = schema(mandant);
+        try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("""
+                        update %s.stapel set sha256 = ?, groesse = ?, s3_schluessel = ?, s3_version = ?
+                        where id = ?
+                        """.formatted(schema))) {
+            aendern.setString(1, sha256);
+            aendern.setLong(2, pdf.length);
+            aendern.setString(3, schluessel);
+            aendern.setString(4, version);
+            aendern.setObject(5, stapel);
+            assertThat(aendern.executeUpdate()).isEqualTo(1);
+        }
+        if (mandant.equals("vhf-gsk")) {
+            vhfOriginalSchluessel = schluessel;
+        } else {
+            originalSchluessel = schluessel;
+        }
+    }
+
+    private static String rolle(String benutzer) {
+        if (benutzer.startsWith("treuhaender-")) {
+            return "TREUHAENDER";
+        }
+        if (benutzer.startsWith("geschaeftsstelle-")) {
+            return "GESCHAEFTSSTELLE";
+        }
+        return "INHABER";
     }
 
     private static String testIp() {

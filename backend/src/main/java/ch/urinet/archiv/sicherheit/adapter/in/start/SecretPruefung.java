@@ -30,6 +30,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
     static final String PFLICHT = "archiv.secrets.pflicht";
     static final String PFLICHT_MIGRATION = "archiv.secrets.pflicht-migration";
     static final String MIGRIEREN = "quarkus.liquibase.migrate-at-start";
+    static final String GETRENNTE_MIGRATION = "archiv.db.migration-separat";
     static final String ADMIN_URL = "archiv.verwaltung.keycloak.basis-url";
     /** Zugang → Secret-Datei, aus der er in {@code prod} kommen muss. */
     static final Map<String, String> ZIELE = Map.of(
@@ -54,7 +55,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
     @Override
     public ConfigValue getValue(ConfigSourceInterceptorContext context, String name) {
         if (ZIELE.containsKey(name) && aktiv.getAsBoolean()) {
-            pruefen(context::proceed);
+            pruefen(context::proceed, name);
         }
         return context.proceed(name);
     }
@@ -65,10 +66,18 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         return modus == ExecutionMode.RUNTIME_INIT || modus == ExecutionMode.RUNNING;
     }
 
-    static void pruefen(Function<String, ConfigValue> lesen) {
+    private static void pruefen(Function<String, ConfigValue> lesen, String angefragt) {
         Set<String> pflicht = new LinkedHashSet<>(werte(lesen, PFLICHT));
         ConfigValue migrieren = lesen.apply(MIGRIEREN);
-        if (migrieren != null && Boolean.parseBoolean(migrieren.getValue())) {
+        ConfigValue getrennteMigration = lesen.apply(GETRENNTE_MIGRATION);
+        boolean separat = getrennteMigration != null && Boolean.parseBoolean(getrennteMigration.getValue());
+        List<String> rollen = werte(lesen, "archiv.rolle");
+        boolean startetMigration = migrieren != null && Boolean.parseBoolean(migrieren.getValue())
+                && (!separat || rollen.size() == 1 && rollen.contains("migration"));
+        boolean brauchtEigentuemer = startetMigration
+                || separat && "quarkus.liquibase.password".equals(angefragt)
+                && rollen.size() == 1 && rollen.contains("kommando");
+        if (brauchtEigentuemer) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
         // Pflicht erst, wenn die Admin-Adresse gesetzt ist (Spec 06, 19.3); ohne sie meldet der Adapter «nicht erreichbar».

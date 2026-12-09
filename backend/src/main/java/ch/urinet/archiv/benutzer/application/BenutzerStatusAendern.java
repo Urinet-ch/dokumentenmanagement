@@ -132,11 +132,9 @@ public class BenutzerStatusAendern {
                             aktionen.addAll(gefunden.get().aktionen());
                             aktionen.addAll(Set.of(IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
                                     IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP));
-                            identitaet.aktionenHinzufuegen(mandant.wert(), id, aktionen);
-                            identitaet.otpEntfernen(mandant.wert(), id);
-                            identitaet.aktivieren(mandant.wert(), id, true);
-                            versendetAm.set(Instant.now());
-                            identitaet.einladen(mandant.wert(), id, aktionen, gueltigkeit);
+                            tokenWiderruf.setzen(id, Instant.now());
+                            versendetAm.set(identitaet.zugangErneuern(mandant.wert(), id, aktionen, gueltigkeit)
+                                    .einladungSeit());
                         }
                     }
                     return ziel;

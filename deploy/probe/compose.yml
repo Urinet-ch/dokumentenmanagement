@@ -24,6 +24,8 @@ services:
       # Laut design.md kein S3-Zugriff; die API hängt nur am internen Netz.
       QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: api
+      # Isolierte Restore-Probe: die API darf ein älteres wiederhergestelltes Schema aktualisieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D

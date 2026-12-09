@@ -296,9 +296,9 @@ passwordless, auffindbarer Schlüssel, Benutzerverifikation «required», Attest
 Vorschlag im Feld Benutzername) und fällt auf `browser-totp-pflicht` (Passwort plus TOTP) zurück. Der unten dokumentierte
 Spike prüft die verfügbaren Token-Claims; der Nachweis für die Anmeldeart beim Step-up bleibt offen. Die Einrichtung geschieht in
 der Kontoverwaltung von Keycloak (Theme 20.8: deutsche Texte); das Archiv bekommt dafür keine eigene Oberfläche, nur Anzeige
-(«Passkey eingerichtet», Anzahl) und die Admin-Aktion «Passkeys zurücksetzen» als Teil von «Zugang zurücksetzen» (REST,
+(«Passkey eingerichtet», Anzahl) und die Admin-Aktion entfernt Passkeys als Teil von «Zugang zurücksetzen» (REST,
 Step-up, Protokoll ohne Gerätedaten). Der Adapter liest die Zahl über die Admin-API (Credentials des Benutzers, Typ
-`webauthn-passwordless`) und löscht sie auf Anforderung; er gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
+`webauthn-passwordless`) und gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
 Domain der App und eine Betriebsangabe (Platzhalter im Export). Tests: virtueller Authenticator gegen ein Wegwerf-Keycloak
 (Einrichten, Anmelden, Step-up, Entfernen, Zurücksetzen); echte Geräte bei der Inbetriebnahme (Fabian).
 Der End-zu-End-Nachweis des Step-up im Archiv-Backend folgt nach Aufgabe 19.10; Aufgabe 24.1 prüft die Token-Ebene.
@@ -1312,3 +1312,8 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Zugänglicher Name (11.1):** «Mein Konto (<Benutzername>): » vor dem sichtbaren Text.
 - **Fehler beim Entfernen (11.9):** Farbschema, Entwürfe, Erscheinungsbild und Vermerk melden Speicherfehler; die Seite
   zeigt dann einen Fehlerhinweis statt der Erfolgsmeldung.
+
+## Umsetzung (Aufgabe 46.61, 09.12.2026)
+- **Zugang erneuern:** Zurücksetzen und Reaktivieren verwenden denselben Keycloak-Ablauf: Konto zuerst deaktivieren, PWA-Sitzungen und -Einwilligung widerrufen, die Google-Verknüpfung lösen, alle Credential-Typen löschen und die Einrichtungsaktionen setzen. Keycloak stellt den Einmal-Link nur für aktive Konten aus; darum wird das Konto erst nach dem Entfernen der alten Anmeldewege aktiviert und direkt danach die Einladung ausgelöst. Schlägt ein Schritt fehl, wird die Sperre erneut gesetzt und der Fehler weitergegeben. Der Anwendungs-Token-Widerruf wird vor der Keycloak-Wirkung gesetzt.
+- **Oberfläche und Vertrag:** Der Dialog nennt die vollständige Entfernung; es gibt keine Passkey-Option. Der Endpunkt akzeptiert nur einen leeren JSON-Körper. Protokolliert wird weiterhin ausschliesslich die Zahl entfernter Passkeys.
+- **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.

@@ -76,7 +76,7 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
         { provide: ONLINE, useValue: online },
         // Nur die Anzeige; die Seite ruft an der Warteschlange nichts auf (nie löschen, Spec 01, Req 4.11)
         { provide: WarteschlangeService, useValue: { eintraege } },
-        { provide: Abmeldung, useValue: { abmelden } },
+        { provide: Abmeldung, useValue: { anfragen: abmelden } },
       ],
     });
   });
