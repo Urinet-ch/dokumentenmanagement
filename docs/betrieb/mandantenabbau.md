@@ -36,6 +36,6 @@ Für eine Zeile aus `zugriff_protokoll.jsonl`:
 4. In `protokoll_blatt.jsonl` das Blatt mit `tabelle` gleich `zugriff_protokoll` und `zeile_id` gleich der `id` der
    Protokollzeile suchen. Dessen `sha256` muss dem berechneten Wert entsprechen.
 
-Nur Zeilen in `zugriff_protokoll.jsonl` haben ein Blatt in `protokoll_blatt.jsonl`. Die separate
-`benutzer_verzeichnis.jsonl` ist eine unveränderbare Benutzerhistorie und wird nicht über `protokoll_blatt`
-gehasht.
+Das Verfahren oben gilt für Zeilen in `zugriff_protokoll.jsonl`. Die separate `benutzer_verzeichnis.jsonl` ist eine
+unveränderbare Benutzerhistorie und wird nicht über `protokoll_blatt` gehasht. `protokoll_blatt.jsonl` kann zusätzlich
+Blätter für `dokument_version` enthalten.
