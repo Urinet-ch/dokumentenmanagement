@@ -82,8 +82,14 @@ class TrennblattCodeTest {
         assertThat(TrennblattCode.lesen("URINET-TRENN;v=1")).contains(TrennblattCode.trenn(null));
         assertThat(TrennblattCode.lesen("URINET-TRENN;v=1;art=QUITTUNG")).contains(TrennblattCode.trenn("QUITTUNG"));
         assertThat(TrennblattCode.lesen("URINET-ORDNER;v=1;titel=" + "a".repeat(61))).isEmpty();
-        assertThat(TrennblattCode.lesen("x".repeat(769))).isEmpty();
         assertThat(TrennblattCode.lesen(null)).isEmpty();
+    }
+
+    @Test
+    void laengengrenzeLehntEinenSonstGueltigenCodeAb() {
+        String gueltigerCode = "URINET-TRENN;v=1;art=QUITTUNG";
+        assertThat(TrennblattCode.lesen(gueltigerCode, gueltigerCode.length())).contains(TrennblattCode.trenn("QUITTUNG"));
+        assertThat(TrennblattCode.lesen(gueltigerCode, gueltigerCode.length() - 1)).isEmpty();
     }
 
     @Test

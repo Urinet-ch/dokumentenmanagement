@@ -85,7 +85,14 @@ public record TrennblattCode(Typ typ, String art, String titel) {
      * Inhalt muss Zeichen für Zeichen dem entsprechen, was {@link #inhalt()} für den gelesenen Code erzeugt.
      */
     public static Optional<TrennblattCode> lesen(String inhalt) {
-        if (inhalt == null || inhalt.length() > MAX_INHALT) {
+        return lesen(inhalt, MAX_INHALT);
+    }
+
+    static Optional<TrennblattCode> lesen(String inhalt, int maximaleLaenge) {
+        if (maximaleLaenge < 0) {
+            throw new IllegalArgumentException("Maximale Länge darf nicht negativ sein");
+        }
+        if (inhalt == null || inhalt.length() > maximaleLaenge) {
             return Optional.empty();
         }
         String[] teile = inhalt.split(";", -1);
