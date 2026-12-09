@@ -19,6 +19,7 @@ import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.OcrEingabe;
 import ch.urinet.archiv.verarbeitung.domain.OcrErgebnis;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -28,6 +29,7 @@ import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -35,6 +37,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -52,6 +55,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -106,6 +110,109 @@ class VerarbeitungResilienzTest {
         auftraege.aendern(auftrag, "nicht_vor = now()");
         starten(worker(ablage, ocr)).get(5, TimeUnit.MINUTES);
         assertFertig(id, auftrag, original);
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Wiederholungsverhalten")
+    void ressourcengrenzeBeendetVerarbeitungOhneAutomatischeWiederholung() throws Exception {
+        UUID id = dokument();
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        OcrPort begrenzt = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) {
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
+                        "Synthetische Verarbeitungsgrenze");
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+        };
+
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(1);
+        assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
+        assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
+                .contains("Zeit- oder Ressourcengrenze")
+                .doesNotContain("nach 3 Versuchen");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Kontingent je Quelle und Absender")
+    void nachDreiGrenzfehlernWirdWeitereDateiOhneUmwandlungInEingangskorbGelegt() throws Exception {
+        AtomicInteger umwandlungen = new AtomicInteger();
+        OcrPort begrenzt = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) {
+                umwandlungen.incrementAndGet();
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
+                        "Synthetische Verarbeitungsgrenze");
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        for (int versuch = 0; versuch < 3; versuch++) {
+            UUID id = dokument();
+            long auftrag = hilfe.einreihen(MANDANT, id);
+            starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+            assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
+        }
+
+        UUID ausgelassen = dokument();
+        long auftrag = hilfe.einreihen(MANDANT, ausgelassen);
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
+        assertThat(umwandlungen).hasValue(3);
+        assertThat(hilfe.dokument(MANDANT, ausgelassen))
+                .containsEntry("status", "EINGANGSKORB")
+                .containsEntry("pdfa_fehlt", true)
+                .containsEntry("fehler", "Die Umwandlung wurde nicht gestartet. Das Original ist unverändert. "
+                        + "Bitte später erneut versuchen.")
+                .containsEntry("s3_pdfa", null);
+        assertThat(original(ausgelassen)).hasSize(1);
+        assertThat(hilfe.versionen(MANDANT, VerarbeitungTestHilfe.pdfaSchluessel(ausgelassen))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Verarbeitungsprüfung")
+    void beschaedigtesPdfEndetNachWiederholungenMitFehlerOhneDateiinhalt() throws Exception {
+        String inhalt = "Synthetischer PDF-Inhalt der ungueltig ist";
+        UUID id = hilfe.anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+                "application/pdf", inhalt.getBytes(StandardCharsets.UTF_8))));
+        long auftrag = hilfe.einreihen(MANDANT, id);
+
+        for (int versuch = 1; versuch <= 3; versuch++) {
+            starten(worker(ablage, ocr)).get(30, TimeUnit.SECONDS);
+            if (versuch < 3) {
+                assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+                auftraege.aendern(auftrag, "nicht_vor = now()");
+            }
+        }
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(3);
+        Map<String, Object> dokument = hilfe.dokument(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "FEHLER").containsEntry("pdfa_fehlt", false)
+                .containsEntry("s3_pdfa", null);
+        assertThat((String) dokument.get("fehler")).contains("nach 3 Versuchen").doesNotContain(inhalt);
     }
 
     @Test

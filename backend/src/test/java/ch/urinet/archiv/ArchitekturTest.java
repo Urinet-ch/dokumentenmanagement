@@ -2,6 +2,8 @@ package ch.urinet.archiv;
 
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.application.SichtregelSql;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaAnnotation;
@@ -22,7 +24,13 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import jakarta.persistence.Table;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -55,6 +63,15 @@ class ArchitekturTest {
     private static final Pattern PAKET = Pattern.compile("^ch\\.urinet\\.archiv\\.([a-z]+)\\.(domain|application|adapter)(\\..*)?$");
     private static final Pattern INTERNES_PAKET = Pattern.compile("(^|\\.)internal(\\.|$)");
     private static final Pattern JACKSON_IMPL = Pattern.compile("^com\\.fasterxml\\.jackson\\..*\\bimpl(\\.|$)");
+    private static final List<String> EXPORT_MANDANTENTABELLEN = List.of(
+            "dokument", "dokument_beziehung", "dokument_datei", "dokument_finanz", "export", "manifest",
+            "manifest_zeitstempel", "steuer_jahresfreigabe", "steuer_markierung", "steuer_markierung_version",
+            "konfiguration_version");
+    private static final Pattern UNQUALIFIZIERTE_MANDANTENTABELLE = Pattern.compile(
+            "(?i)\\b(?:from|join|update|into)\\s+(?:only\\s+)?("
+                    + String.join("|", EXPORT_MANDANTENTABELLEN) + ")\\b");
+    private static final List<String> EXPORT_SQL_QUELLDATEIEN = List.of("JdbcExportBelege.java",
+            "JdbcExportRepository.java");
     private static final Map<String, Set<String>> ERLAUBT_EIGENER_BEREICH = Map.of(
             "domain", Set.of("domain"),
             "application", Set.of("application", "domain"),
@@ -63,6 +80,36 @@ class ArchitekturTest {
             "domain", Set.of(),
             "application", Set.of("application", "domain"),
             "adapter", Set.of("application", "domain"));
+
+    @Test
+    void belegexportQualifiziertMandantentabellenImQuelltext() throws IOException {
+        Path export = Path.of("src/main/java/ch/urinet/archiv/export/adapter/out/persistence");
+        for (String datei : EXPORT_SQL_QUELLDATEIEN) {
+            String quelltext = Files.readString(export.resolve(datei));
+            assertThat(unqualifizierteMandantentabellen(quelltext)).as(datei).isEmpty();
+        }
+    }
+
+    @Test
+    void jahresfreigabeFilterQualifiziertMandantentabellen() {
+        Sichtregel regel = new Sichtregel("test", Sichtregel.Unbestaetigt.KEINE, true, true,
+                Sichtregel.Personal.ALLE, false, null, true);
+
+        String sql = SichtregelSql.dokument(regel, "d", "m_test").bedingung();
+
+        assertThat(sql).contains("from m_test.konfiguration_version", "from m_test.steuer_jahresfreigabe",
+                "from m_test.steuer_markierung m", "from m_test.steuer_markierung_version v");
+        assertThat(unqualifizierteMandantentabellen(sql)).isEmpty();
+    }
+
+    static List<String> unqualifizierteMandantentabellen(String sql) {
+        var matcher = UNQUALIFIZIERTE_MANDANTENTABELLE.matcher(sql);
+        List<String> tabellen = new ArrayList<>();
+        while (matcher.find()) {
+            tabellen.add(matcher.group(1).toLowerCase(Locale.ROOT));
+        }
+        return List.copyOf(tabellen);
+    }
 
     @ArchTest
     static final ArchRule keineInternenBibliotheksApis = noClasses()

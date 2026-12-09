@@ -62,6 +62,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -299,11 +300,13 @@ public class ChatResource {
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
-        Gespraech gespraech = verlauf.gespraech(benutzer(), gespraechId);
+        ChatVerlauf.SichtbarerVerlauf sichtbarerVerlauf = verlauf.gespraech(benutzer(), gespraechId);
+        Gespraech gespraech = sichtbarerVerlauf.gespraech();
         GespraechKopf kopf = gespraech.kopf();
         boolean wissen = verlauf.wissenVerfuegbar();
         return new VerlaufDto(kopf.id(), kopf.titel(), kopf.geaendert(), kopf.modus().name(),
-                gespraech.nachrichten().stream().map(n -> dto(n, wissen)).toList());
+                gespraech.nachrichten().stream()
+                        .map(n -> dto(n, wissen, sichtbarerVerlauf.sichtbareDokumente())).toList());
     }
 
     @PUT
@@ -533,28 +536,39 @@ public class ChatResource {
     }
 
     /** Ohne Freischaltung (Spec 04, Req 22.7): Wissensquellen ohne Titel und Link, keine Analyse. */
-    private static NachrichtDto dto(ChatNachricht n, boolean wissen) {
+    private static NachrichtDto dto(ChatNachricht n, boolean wissen, Set<UUID> sichtbareDokumente) {
         return new NachrichtDto(Long.toString(n.id()), n.rolle().name(), n.inhalt(),
-                n.quellen().stream().map(q -> wissen ? dto(q) : ohneWissen(q)).toList(),
+                n.quellen().stream().map(q -> wissen
+                        ? dto(q, sichtbareDokumente, ChatVerlauf.ANTWORT_AUSGEBLENDET.equals(n.inhalt()))
+                        : ohneWissen(q, sichtbareDokumente)).toList(),
                 n.status().map(Enum::name).orElse(null), n.zeit(), wissen && n.analyseMoeglich());
     }
 
-    private static QuelleDto ohneWissen(Quelle quelle) {
+    private static QuelleDto ohneWissen(Quelle quelle, Set<UUID> sichtbareDokumente) {
         if (quelle instanceof Quelle.Wissen w) {
             return new QuelleDto(null, null, null, null, null, null, new WissensquelleDto(null, null, w.stand()),
-                    w.dokumente().stream().map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
+                    w.dokumente().stream().filter(d -> sichtbareDokumente.contains(d.id()))
+                            .map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
         }
-        return dto(quelle);
+        return dto(quelle, sichtbareDokumente, false);
     }
 
-    private static QuelleDto dto(Quelle quelle) {
+    private static QuelleDto dto(Quelle quelle, Set<UUID> sichtbareDokumente, boolean antwortAusgeblendet) {
         return switch (quelle) {
-            case Quelle.Dokument d -> new QuelleDto(d.id(), d.titel(), d.link(), null, null, null, null, null);
+            case Quelle.Dokument d -> sichtbareDokumente.contains(d.id())
+                    ? new QuelleDto(d.id(), d.titel(), d.link(), null, null, null, null, null)
+                    : new QuelleDto(null, null, null, null, null, null, null, null);
             case Quelle.Stand s -> new QuelleDto(null, null, null, s.werkzeug(), s.datenstand().zeitpunkt(),
                     s.datenstand().belege(), null, null);
-            case Quelle.Wissen w -> new QuelleDto(null, null, null, null, null, null,
-                    new WissensquelleDto(w.titel(), w.link(), w.stand()),
-                    w.dokumente().stream().map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
+            case Quelle.Wissen w -> {
+                boolean alleSichtbar = !antwortAusgeblendet
+                        && w.dokumente().stream().allMatch(d -> sichtbareDokumente.contains(d.id()));
+                yield new QuelleDto(null, null, null, null, null, null,
+                        new WissensquelleDto(alleSichtbar ? w.titel() : null,
+                                alleSichtbar ? w.link() : null, w.stand()),
+                        w.dokumente().stream().filter(d -> sichtbareDokumente.contains(d.id()))
+                                .map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
+            }
         };
     }
 

@@ -19,6 +19,7 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,11 +56,30 @@ public class SteuerSichtfilterJahresfreigabe implements SteuerSichtfilter {
         try {
             sichtPruefen(aktion, steuerjahr);
         } catch (FachFehler fehler) {
-            if (!(fehler instanceof Verweigerung) && fehler.code() == Fehlercode.NICHT_ERLAUBT) {
-                berechtigung.ohneZugang(Optional.ofNullable(identitaet.getPrincipal().getName()),
-                        Rolle.ausRealmRollen(identitaet.getRoles()), Optional.of(Aktion.valueOf(aktion.name())));
-            }
+            verweigerungProtokollieren(fehler, aktion);
             throw fehler;
+        }
+    }
+
+    @Override
+    @Transactional
+    public void dokumentePruefen(int steuerjahr, Collection<UUID> dokumentIds) {
+        try {
+            Rolle rolle = Rolle.ausRealmRollen(identitaet.getRoles())
+                    .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_ERLAUBT));
+            Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(), rolle);
+            sichtpruefung.berechtigungPruefen(benutzer, SteuerAktion.A34, steuerjahr);
+            sichtpruefung.dokumenteSichtbar(benutzer, dokumentIds);
+        } catch (FachFehler fehler) {
+            verweigerungProtokollieren(fehler, SteuerAktion.A34);
+            throw fehler;
+        }
+    }
+
+    private void verweigerungProtokollieren(FachFehler fehler, SteuerAktion aktion) {
+        if (!(fehler instanceof Verweigerung) && fehler.code() == Fehlercode.NICHT_ERLAUBT) {
+            berechtigung.ohneZugang(Optional.ofNullable(identitaet.getPrincipal().getName()),
+                    Rolle.ausRealmRollen(identitaet.getRoles()), Optional.of(Aktion.valueOf(aktion.name())));
         }
     }
 

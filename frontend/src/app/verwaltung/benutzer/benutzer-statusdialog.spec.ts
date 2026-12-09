@@ -6,12 +6,12 @@ import { BenutzerStatusAktion, BenutzerStatusdialog } from './benutzer-statusdia
 describe('Bestätigung von Benutzeraktionen', () => {
   const schliessen = vi.fn();
 
-  function starten(aktion: BenutzerStatusAktion, passkeys?: number) {
+  function starten(aktion: BenutzerStatusAktion) {
     schliessen.mockReset();
     TestBed.configureTestingModule({
       imports: [BenutzerStatusdialog],
       providers: [
-        { provide: MAT_DIALOG_DATA, useValue: { aktion, benutzername: 'alex', passkeys } },
+        { provide: MAT_DIALOG_DATA, useValue: { aktion, benutzername: 'alex' } },
         { provide: MatDialogRef, useValue: { close: schliessen } },
       ],
     });
@@ -46,28 +46,15 @@ describe('Bestätigung von Benutzeraktionen', () => {
     expect(schliessen).toHaveBeenCalledWith({});
   });
 
-  it('bietet beim Zugang zurücksetzen die Option «Passkeys löschen» nur mit Passkeys an, standardmässig aus (Req 10.5)', () => {
-    const ohne = starten('zugangZuruecksetzen', 0).nativeElement as HTMLElement;
-    expect(ohne.querySelector('input[name=passkeys]')).toBeNull();
-    TestBed.resetTestingModule();
-    const fixture = starten('zugangZuruecksetzen', 2);
-    const element = fixture.nativeElement as HTMLElement;
-    const option = element.querySelector<HTMLInputElement>('input[name=passkeys]')!;
-    expect(option.checked).toBe(false);
-    expect(element.textContent).toContain('Auch die 2 Passkeys löschen');
-    expect(element.textContent).toContain(TEXTE.benutzerStatusdialog.passkeysHinweis);
-    const bestaetigen = () => [...element.querySelectorAll('button')]
-      .find((button) => button.textContent?.trim() === TEXTE.benutzerStatusdialog.bestaetigen)!.click();
-    bestaetigen();
-    expect(schliessen).toHaveBeenLastCalledWith({});
-    option.click();
-    fixture.detectChanges();
-    bestaetigen();
-    expect(schliessen).toHaveBeenLastCalledWith({ passkeys: true });
+  it('erklärt, dass beim Zugang zurücksetzen alle bisherigen Anmeldemittel entfernt werden', () => {
+    const element = starten('zugangZuruecksetzen').nativeElement as HTMLElement;
+    expect(element.querySelector('input[name=passkeys]')).toBeNull();
+    expect(element.textContent).toContain('Passwörter, Zwei-Faktor-Geräte, Passkeys');
+    expect(element.textContent).toContain('angemeldete Sitzungen');
   });
 
   it('zeigt die Option bei anderen Aktionen nie', () => {
-    const element = starten('sperren', 2).nativeElement as HTMLElement;
+    const element = starten('sperren').nativeElement as HTMLElement;
     expect(element.querySelector('input[name=passkeys]')).toBeNull();
   });
 

@@ -128,9 +128,11 @@ public class MandantVollexportAbbauSchritte {
     public void zipInhalt() throws Exception {
         try (ZipFile z = new ZipFile(zip.toFile())) {
             assertThat(java.util.Collections.list(z.entries()).stream().map(java.util.zip.ZipEntry::getName))
-                    .contains("dateien/" + DOKUMENT + "/ORIGINAL-1.bin", "dateien/" + DOKUMENT + "/ARBEITSFASSUNG-1.bin",
-                            "dateien/" + DOKUMENT + "/pdfa.pdf", "metadaten.json", "metadaten.csv",
-                            "manifeste/2026-01-02/0.bin", "wissensbasis.zip", "pruefsummen.sha256");
+                    .contains("dateien/" + DOKUMENT + "/ORIGINAL-1.bin",
+                            "dateien/" + DOKUMENT + "/ARBEITSFASSUNG-1.bin", "dateien/" + DOKUMENT + "/pdfa.pdf",
+                            "metadaten.json", "metadaten.csv", "manifeste/2026-01-02/0.bin",
+                            "zugriff_protokoll.jsonl", "benutzer_verzeichnis.jsonl", "protokoll_blatt.jsonl",
+                            "wissensbasis.zip", "pruefsummen.sha256");
             pruefsummen = new String(z.getInputStream(z.getEntry("pruefsummen.sha256")).readAllBytes(),
                     StandardCharsets.UTF_8);
         }
@@ -179,10 +181,43 @@ public class MandantVollexportAbbauSchritte {
         fehler = catchThrowable(() -> aufbau.abbau().ausfuehren(new MandantCode("vhf-gsk"), EXPORT, true, false, MandantAbbauTest.ANLASS));
     }
 
+    @Wenn("Protokollzeilen bis zum Exportzeitpunkt noch keinem Manifest zugeordnet sind")
+    public void protokollzeilenOhneManifest() {
+        aufbau = new MandantAbbauTest.Testaufbau(START);
+        aufbau.protokollzeilenManifestiert = false;
+        fehler = catchThrowable(() -> aufbau.abbau().ausfuehren(new MandantCode("vhf-gsk"), EXPORT, true, false,
+                MandantAbbauTest.ANLASS));
+    }
+
+    @Wenn("ein unvollständiger Vollexport vorliegt")
+    public void unvollstaendigerExport() {
+        aufbau = new MandantAbbauTest.Testaufbau(START);
+        aufbau.exportStatus = MandantVollexportRepository.Status.OFFEN;
+        fehler = catchThrowable(() -> aufbau.abbau().ausfuehren(new MandantCode("vhf-gsk"), EXPORT, true, false,
+                MandantAbbauTest.ANLASS));
+    }
+
+    @Dann("bricht der Abbau vor jeder Löschung ab")
+    public void abbauVorLoeschungBrichtAb() {
+        assertThat(fehler).isInstanceOf(MandantFehler.class).hasMessageContaining("nicht abgeschlossen");
+        assertThat(aufbau.register.status.mandant().aktiv()).isTrue();
+        assertThat(aufbau.ablageAufrufe.get()).isZero();
+        assertThat(aufbau.datenbank.schemaEntfernt).isFalse();
+        assertThat(aufbau.bucketEntferntAufrufe.get()).isZero();
+    }
+
     @Dann("bricht der Abbau ab und der Mandant bleibt aktiv")
     public void abbauBrichtAb() {
         assertThat(fehler).isInstanceOf(MandantFehler.class).hasMessageContaining("veraltet");
         assertThat(aufbau.register.status.mandant().aktiv()).isTrue();
+    }
+
+    @Dann("bleibt der Mandant aktiv und ein neuer Vollexport nach dem nächsten Manifest ist erforderlich")
+    public void abbauWartetAufManifest() {
+        assertThat(fehler).isInstanceOf(MandantFehler.class).hasMessageContaining("nach dem nächsten Manifest");
+        assertThat(aufbau.register.status.mandant().aktiv()).isTrue();
+        assertThat(aufbau.ablageAufrufe.get()).isZero();
+        assertThat(aufbau.datenbank.schemaEntfernt).isFalse();
     }
 
     @Wenn("der Abbau 29 Tage nach der Deaktivierung ausgeführt wird")
@@ -237,6 +272,26 @@ public class MandantVollexportAbbauSchritte {
             @Override
             public List<Manifestdatei> manifeste() {
                 return List.of(manifest);
+            }
+
+            @Override
+            public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                return nach.isEmpty()
+                        ? List.of(new ProtokollZeile(1, "{\"id\":1,\"aktion\":\"ANZEIGEN\"}")) : List.of();
+            }
+
+            @Override
+            public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                return nach.isEmpty()
+                        ? List.of(new ProtokollZeile(1, "{\"id\":1,\"benutzer\":\"synthetic-user\"}")) : List.of();
+            }
+
+            @Override
+            public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                return nach.isEmpty()
+                        ? List.of(new ProtokollBlattZeile(new ProtokollBlattMarke("zugriff_protokoll", 1),
+                                "{\"tabelle\":\"zugriff_protokoll\",\"zeile_id\":1}"))
+                        : List.of();
             }
         };
         AblagePort ablage = (AblagePort) Proxy.newProxyInstance(AblagePort.class.getClassLoader(),

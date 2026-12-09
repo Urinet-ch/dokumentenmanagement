@@ -57,6 +57,13 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern HEIF_BILD = Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static final Pattern PDF_BILD =
             Pattern.compile("(?m)^\\s*\\d+\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b");
+    private static final Pattern SPEICHER_FEHLER = Pattern.compile(
+            "(?i)(cannot allocate memory|can not allocate memory|failed to allocate|memory allocation failed|"
+                    + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror|"
+                    + "(?:malloc|calloc|realloc)\\s+(?:fail(?:ed|ure)?|error))");
+    private static final Pattern VERSCHLUESSELT = Pattern.compile("(?im)^Encrypted:[ \\t]*yes[ \\t]*$");
+    private static final Pattern PDFINFO_PASSWORT_FEHLER =
+            Pattern.compile("(?im)^Command Line Error:[ \\t]*(?:Incorrect password|Password required)[ \\t]*$");
     static final String BILDKOPF = """
             import sys
             from PIL import Image
@@ -262,12 +269,12 @@ public class OcrMyPdfAdapter implements OcrPort {
             }
             List<Path> quellen = kopieren(eingabe.quellen());
             Path eingang = eingabe.istPdf() ? quellen.getFirst() : bilderZuPdf(eingabe.quellen(), quellen);
-            boolean seitenGeprueft = pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI);
-            if (seitenGeprueft) {
-                pruefeBilder(eingang);
-            } else if (!eingabe.istPdf()) {
-                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, "PDF-Seiten konnten nicht geprüft werden");
+            Optional<PdfaFehlt.Grund> pruefungsgrund =
+                    pruefeSeiten(eingang, eingabe.istPdf() ? RENDER_DPI : VORSCHAU_DPI);
+            if (pruefungsgrund.isPresent()) {
+                return ohnePdfa(pruefungsgrund.orElseThrow());
             }
+            pruefeBilder(eingang);
             boolean textebene = eingabe.istPdf() && hatTextebene(eingang);
             Path pdfa = datei("pdfa.pdf");
             Werkzeugstarter.Lauf ocr = ocrmypdf(eingang, pdfa, textebene, false);
@@ -281,10 +288,6 @@ public class OcrMyPdfAdapter implements OcrPort {
                 Files.deleteIfExists(pdfa);
                 textebene = true;
                 ocr = ocrmypdf(eingang, pdfa, true, signaturUngueltig);
-            }
-            if (!seitenGeprueft && ocr.erfolgreich()) {
-                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
-                        "PDF-Seiten konnten nicht geprüft werden");
             }
             Optional<PdfaFehlt> fehlt = pdfaFehlt(ocr);
             Path fassung = fehlt.isEmpty() ? pdfa : eingang;
@@ -376,20 +379,27 @@ public class OcrMyPdfAdapter implements OcrPort {
             }
         }
 
-        private boolean pruefeSeiten(Path pdf, int mindestDpi) throws InterruptedException {
+        private Optional<PdfaFehlt.Grund> pruefeSeiten(Path pdf, int mindestDpi) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfinfo", pdf.toString()), verzeichnis, frist);
             if (!lauf.erfolgreich()) {
-                return false;
+                if (VERSCHLUESSELT.matcher(lauf.ausgabe()).find()
+                        || PDFINFO_PASSWORT_FEHLER.matcher(lauf.ausgabe()).find()) {
+                    return Optional.of(PdfaFehlt.Grund.VERSCHLUESSELT);
+                }
+                throw werkzeugFehler("pdfinfo", lauf);
+            }
+            if (lauf.ausgabeAbgeschnitten()) {
+                return Optional.of(PdfaFehlt.Grund.PRUEFUNG);
             }
             int anzahl = Seiteninfo.lesen(lauf.ausgabe()).seiten();
-            if (anzahl < 1 || lauf.ausgabeAbgeschnitten()) {
+            if (anzahl < 1) {
                 throw werkzeugFehler("pdfinfo", lauf);
             }
             if (anzahl > einstellungen.maxSeiten()) {
                 throw ressourcenGrenze("Eingabe überschreitet die Seitengrenze");
             }
             if (mindestDpi == 0) {
-                return true;
+                return Optional.empty();
             }
             Seiteninfo info = seiteninfo(pdf, 1, anzahl);
             for (int nummer = 1; nummer <= anzahl; nummer++) {
@@ -400,7 +410,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                     throw ressourcenGrenze("PDF-Seite überschreitet die Pixelgrenze");
                 }
             }
-            return true;
+            return Optional.empty();
         }
 
         private void pruefeBilder(Path pdf) throws InterruptedException {
@@ -483,7 +493,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                     }
                     yield Optional.empty();
                 }
-                case OCRMYPDF_VERSCHLUESSELT -> Optional.of(new PdfaFehlt(PdfaFehlt.Grund.VERSCHLUESSELT));
+                case OCRMYPDF_VERSCHLUESSELT -> Optional.of(new PdfaFehlt(PdfaFehlt.Grund.KONVERTIERUNG));
                 case OCRMYPDF_PDFA_GESCHEITERT -> {
                     Files.deleteIfExists(datei("pdfa.pdf"));
                     yield Optional.of(new PdfaFehlt(PdfaFehlt.Grund.KONVERTIERUNG));
@@ -508,7 +518,8 @@ public class OcrMyPdfAdapter implements OcrPort {
 
         /** PNG je Seite mit 72 dpi; ohne PDF/A nur soweit lesbar (Req 5.9). */
         private List<Path> vorschau(Path pdf, boolean pflicht) throws IOException, InterruptedException {
-            if (!pruefeSeiten(pdf, VORSCHAU_DPI)) {
+            Optional<PdfaFehlt.Grund> pruefungsgrund = pruefeSeiten(pdf, VORSCHAU_DPI);
+            if (pruefungsgrund.isPresent()) {
                 if (pflicht) {
                     throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
                             "PDF-Seiten konnten nicht geprüft werden");
@@ -530,8 +541,9 @@ public class OcrMyPdfAdapter implements OcrPort {
         String layoutText(Path pdf) throws IOException, InterruptedException {
             Path kopie = datei("modell.pdf");
             Files.copy(pdf, kopie);
-            if (!pruefeSeiten(kopie, 0)) {
-                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, "PDF-Seiten konnten nicht geprüft werden");
+            if (pruefeSeiten(kopie, 0).isPresent()) {
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+                        "PDF-Seiten konnten nicht geprüft werden");
             }
             Path text = datei("layout.txt");
             erfolgreich(Befehl.von("pdftotext", "-q", "-layout", "-enc", "UTF-8", kopie.toString(), text.toString()));
@@ -612,12 +624,20 @@ public class OcrMyPdfAdapter implements OcrPort {
     }
 
     private static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
+        if (lauf.exitCode() == 137 || SPEICHER_FEHLER.matcher(lauf.ausgabe()).find()) {
+            return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
+                    programm + " wurde wegen einer Ressourcengrenze beendet");
+        }
         return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, programm + " endete mit Exit-Code "
                 + lauf.exitCode());
     }
 
     private static OcrFehlgeschlagen ressourcenGrenze(String meldung) {
-        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, meldung);
+        return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE, meldung);
+    }
+
+    private static OcrErgebnis ohnePdfa(PdfaFehlt.Grund grund) {
+        return new OcrErgebnis(Optional.empty(), Optional.of(new PdfaFehlt(grund)), "", List.of(), false, false);
     }
 
     private static void pruefeUnterbrechung() throws InterruptedException {
