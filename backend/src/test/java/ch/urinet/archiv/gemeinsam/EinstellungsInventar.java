@@ -34,7 +34,6 @@ public final class EinstellungsInventar {
             "archiv.einfuehrung", "Schlüssel im Browser-localStorage, keine Backend-Einstellung.",
             "archiv.example.invalid", "Platzhalter-Hostname in Beispielen der Webseiten-Schnittstelle.",
             "archiv.ki.token-datei", "Einstellung der separaten Mini-App im Infomaniak-Spike, nicht des Backends.",
-            "archiv.mail.authserv-id", "Geplante Einstellung, bis PR #1057 mit der Implementierung gemergt ist.",
             "archiv.php", "Dateiname des WordPress-Plugins.",
             "archiv.tsa.url", "Historischer, durch archiv.tsa.dienste ersetzter Konfigurationsschlüssel.");
 
