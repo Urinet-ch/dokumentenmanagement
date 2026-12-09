@@ -12,6 +12,9 @@ import { WarteschlangeUpload } from './warteschlange-upload';
 /** Nach einem Fehlversuch im Online-Zustand: neuer Versuch nach Fehlversuche × diese Zeit. */
 export const WIEDERHOLEN_NACH_MS = 30_000;
 
+/** Höchstalter für fehlerhafte, fremde und nicht zugeordnete Einträge auf diesem Gerät. */
+export const WARTESCHLANGE_MAX_ALTER_TAGE = 7;
+
 const MELDUNGEN: Meldungen = {
   unbekannt: TEXTE.handy.fehlerUnbekannt,
   wiederholtFehlgeschlagen: TEXTE.handy.fehlerWiederholt,
@@ -31,8 +34,7 @@ const MELDUNGEN: Meldungen = {
  *
  * Benutzerwechsel (Req 4.10): Meldet sich ein anderer Inhaber an und liegen wartende Einträge anderer Inhaber vor, hält
  * `fremdeFrage` die Frage bereit («Löschen» oder «Behalten»). Gemerkt wird nur im Arbeitsspeicher, wem schon gefragt
- * wurde; Abmelden und abgelaufene Sitzung fragen und löschen nichts. Fehlerhafte Einträge löscht nur ihr Inhaber
- * ausdrücklich (Req 4.11), nie die Warteschlange selbst.
+ * wurde. Fehlerhafte, fremde und nicht zugeordnete Einträge werden nach Ablauf des Höchstalters entfernt (Req 4.11).
  */
 @Injectable({ providedIn: 'root' })
 export class WarteschlangeService {
@@ -42,7 +44,11 @@ export class WarteschlangeService {
   private readonly online = inject(ONLINE);
 
   private readonly alleEintraege = signal<Eintrag[]>([]);
+  private readonly bereinigungFehlerIntern = signal(false);
+  readonly bereinigungFehler = this.bereinigungFehlerIntern.asReadonly();
   private laeuft: Promise<void> | null = null;
+  private loeschung: Promise<void> | null = null;
+  private bereinigungLauf: Promise<void> = Promise.resolve();
   private nochmal = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Frühester nächster Versuch je Eintrag nach einem Fehlversuch (nur im Arbeitsspeicher). */
@@ -64,6 +70,11 @@ export class WarteschlangeService {
   readonly eintraege = computed(() => {
     const inhaber = this.inhaber();
     return this.alleEintraege().filter((e) => !e.benutzer || (!!inhaber && gehoert(e, inhaber)));
+  });
+  /** Einträge des aktuell oder zuletzt angemeldeten Benutzers, nicht die ohne Anmeldung erfassten. */
+  private readonly eigeneEintraege = computed(() => {
+    const inhaber = this.angemeldet() ?? this.zuletzt();
+    return inhaber ? this.alleEintraege().filter((e) => gehoert(e, inhaber)) : [];
   });
   /** Zähler «wartet auf Upload» (Req 4.4). */
   readonly wartend = computed(() => this.eintraege().filter((e) => e.zustand === 'wartet').length);
@@ -89,8 +100,7 @@ export class WarteschlangeService {
   readonly geladen: Promise<void>;
 
   constructor() {
-    // Ohne IndexedDB (z. B. privater Modus) bleibt die Schlange leer; das Erfassen meldet den Fehler
-    this.geladen = this.neuLaden().catch(() => undefined);
+    this.geladen = this.initialisieren().catch(() => this.bereinigungFehlerIntern.set(true));
     // Wieder online: Die Fehlversuche lagen womöglich an der Verbindung, darum ohne Wartezeit erneut
     let warOnline = true;
     effect(() => {
@@ -110,6 +120,10 @@ export class WarteschlangeService {
           if (this.gefragtFuer() !== null && this.gefragtFuer() !== schluessel(angemeldet)) {
             this.gefragtFuer.set(null);
           }
+          this.bereinigungLauf = this.bereinigungLauf
+            .then(() => this.geladen)
+            .then(() => this.bereinigen())
+            .catch(() => this.bereinigungFehlerIntern.set(true));
         });
       }
     });
@@ -200,11 +214,58 @@ export class WarteschlangeService {
     return true;
   }
 
+  /** Kennungen der eigenen Warteschlangeneinträge für die Rückfrage beim Abmelden. */
+  eigeneIds(): string[] {
+    return this.eigeneEintraege().map((eintrag) => eintrag.id);
+  }
+
+  /** Entfernt genau die angegebenen eigenen Einträge samt Originalen und Arbeitsfassungen. */
+  async eigeneLoeschen(ids: readonly string[]): Promise<void> {
+    const vorher = this.loeschung;
+    let freigeben!: () => void;
+    const sperre = new Promise<void>((resolve) => (freigeben = resolve));
+    this.loeschung = sperre;
+    try {
+      await vorher;
+      await this.laeuft;
+      const eigeneIds = new Set(this.eigeneIds());
+      for (const id of ids) {
+        if (eigeneIds.has(id)) {
+          await this.speicher.loeschen(id);
+        }
+      }
+    } finally {
+      try {
+        await this.neuLaden();
+      } finally {
+        if (this.loeschung === sperre) this.loeschung = null;
+        freigeben();
+      }
+    }
+  }
+
+  /** Wartet, bis die anfängliche Bereinigung für die aktuelle Anmeldung abgeschlossen ist. */
+  async bereinigungAbwarten(): Promise<void> {
+    await this.geladen;
+    await this.bereinigungLauf;
+    if (this.bereinigungFehler()) {
+      try {
+        await this.bereinigen();
+      } catch (fehler) {
+        this.bereinigungFehlerIntern.set(true);
+        throw fehler;
+      }
+    }
+  }
+
   /**
    * Lädt alle wartenden Einträge des angemeldeten Benutzers nacheinander hoch; nie zwei Läufe gleichzeitig. Ein Aufruf
    * während eines Laufs hängt einen weiteren an; das Versprechen erfüllt sich erst nach allen.
    */
   verarbeiten(): Promise<void> {
+    if (this.loeschung) {
+      return this.loeschung.then(() => this.verarbeiten());
+    }
     if (this.laeuft) {
       this.nochmal = true;
       return this.laeuft;
@@ -220,6 +281,10 @@ export class WarteschlangeService {
 
   private async lauf(): Promise<void> {
     await this.geladen;
+    await this.bereinigungLauf;
+    if (this.bereinigungFehler()) {
+      return;
+    }
     const angemeldet = this.angemeldet();
     if (angemeldet) {
       this.zuletzt.set(angemeldet);
@@ -309,6 +374,27 @@ export class WarteschlangeService {
 
   private async neuLaden(): Promise<void> {
     this.alleEintraege.set(await this.speicher.alle());
+  }
+
+  private async initialisieren(): Promise<void> {
+    await this.neuLaden();
+    await this.bereinigen();
+  }
+
+  private async bereinigen(): Promise<void> {
+    const grenze = Date.now() - WARTESCHLANGE_MAX_ALTER_TAGE * 24 * 60 * 60 * 1000;
+    const inhaber = this.angemeldet();
+    for (const eintrag of this.alleEintraege()) {
+      const zeitpunkt = Date.parse(eintrag.aufgenommen);
+      const unlesbar = !Number.isFinite(zeitpunkt);
+      const abgelaufen = unlesbar || zeitpunkt < grenze;
+      const fremd = !!inhaber && !!eintrag.benutzer && !gehoert(eintrag, inhaber);
+      if (abgelaufen && (unlesbar || eintrag.zustand === 'fehlerhaft' || fremd || !eintrag.benutzer)) {
+        await this.speicher.loeschen(eintrag.id);
+      }
+    }
+    await this.neuLaden();
+    this.bereinigungFehlerIntern.set(false);
   }
 }
 

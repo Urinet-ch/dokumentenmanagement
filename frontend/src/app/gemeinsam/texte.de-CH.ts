@@ -750,6 +750,17 @@ export const TEXTE = {
     abmelden: {
       hinweis:
         'Melden Sie sich auf einem Gerät, das auch andere benutzen, nach der Arbeit immer ab.',
+      titel: 'Aufnahmen vor dem Abmelden',
+      frage: (anzahl: number) =>
+        `Auf diesem Gerät ${anzahl === 1 ? 'liegt 1 eigene Erfassung' : `liegen ${anzahl} eigene Erfassungen`} ` +
+        'noch nicht hochgeladen. «Behalten und abmelden» lässt Originale und Arbeitsfassungen auf diesem Gerät. ' +
+        '«Löschen und abmelden» entfernt sie endgültig vom Gerät.',
+      behalten: 'Behalten und abmelden',
+      loeschen: 'Löschen und abmelden',
+      abbrechen: 'Abbrechen',
+      fehler:
+        'Die Warteschlange konnte nicht geprüft oder gelöscht werden. Sie bleiben angemeldet. Bitte versuchen Sie es erneut.',
+      erneut: 'Erneut versuchen',
     },
   },
   httpFehler: {
@@ -900,6 +911,8 @@ export const TEXTE = {
       'Jedes Dokument wird einmal erfasst, in PDF/A umgewandelt, per Texterkennung gelesen und landet mit KI-Vorschlag im Eingangskorb.',
     warteschlange: 'Warteschlange',
     warteschlangeHinweis: 'wird auch offline gehalten',
+    bereinigungFehler:
+      'Alte Aufnahmen konnten nicht automatisch entfernt werden. Bitte laden Sie die App neu, bevor Sie weiterarbeiten.',
     aufnahmeBildNichtPruefbar:
       'Die Bildabmessungen konnten nicht geprüft werden. Bitte wählen Sie ein JPEG, PNG, WebP oder HEIC.',
   },

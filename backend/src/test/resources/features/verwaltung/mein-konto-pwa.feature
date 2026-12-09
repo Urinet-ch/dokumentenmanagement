@@ -127,7 +127,7 @@ Funktionalität: Mein Konto
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Dann zeigt «Mein Konto» «1 Aufnahme (von Ihnen oder ohne Anmeldung aufgenommen) wartet auf diesem Gerät auf den Upload oder wurde nicht hochgeladen.»
   Und führt auf «Mein Konto» der Link zur Warteschlange zur Seite «/erfassen»
-  Wenn ich mich unter «Mein Konto» abmelde
+  Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
   Dann hat Keycloak die Abmeldung erhalten
   Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
   Wenn ich mich anmelde
