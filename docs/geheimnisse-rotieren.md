@@ -32,6 +32,7 @@ Richtung, **noch keine ausführbare Betriebsanleitung**.
 | Archiv-SMTP und Keycloak-SMTP | Passwort beim Postfach ändern, GitHub-Secret aktualisieren und deployen | Unterschiedliche Verbraucher und Reihenfolge der Umstellung prüfen |
 | Google-Client-Secret | Secret beim Anbieter erneuern, GitHub-Secret aktualisieren und deployen | Umstellung und Anmeldung nachweisen |
 | Keycloak-Dienstkonto | Neues Client-Secret in Keycloak erzeugen, `KEYCLOAK_VERWALTUNG_SECRET` aktualisieren und deployen | Überlappung und Ablaufzeit auf der Zielumgebung prüfen; Zugriff über das Dienstkonto nach dem Deploy und Widerruf des alten Secrets nachweisen |
+| API-Token-Pepper (`ARCHIV_API_TOKEN_PEPPER`, Secret-Datei `archiv_api_token_pepper`) | Neues Secret setzen und deployen; sämtliche API-Tokens und Webseiten-Schlüssel neu ausstellen und an die berechtigten Clients übergeben | Der Wechsel macht gespeicherte HMAC-Prüfwerte mit dem bisherigen Pepper unprüfbar. Vor dem Deploy neue Schlüssel vorbereiten und die Client-Umstellung koordinieren; ein Ablauf mit Überlappung ist nicht implementiert |
 | API-Tokens | Token widerrufen und neu ausstellen; den neuen Wert dem berechtigten Client sicher übergeben | Betroffene Clients und den Übergang vor dem Widerruf prüfen |
 | Webseiten-Schlüssel | Neuen Schlüssel ausstellen und die Webseite umstellen; bei Offenlegung den alten widerrufen | Siehe [Schnittstellenhandbuch](schnittstelle/handbuch.md#2-schlüssel-rotation-und-absendernetze); Umstellung mit Überlappung prüfen |
 | Manifest-Schlüssel | Nur mit einem Schlüsselwechselplan wechseln | Alte öffentliche Schlüssel zur Prüfung alter Manifeste aufbewahren; [Manifest-Schlüssel](manifest-schluessel.md#wechsel) beachten |
@@ -60,6 +61,12 @@ kopierbaren Vorlagen und deren Stufe-A-Nachweis stehen in
 
 **Keycloak-SMTP (`KEYCLOAK_SMTP_PASSWORT`)** und **Archiv-SMTP**: Passwort beim Postfach ändern, GitHub-Secret aktualisieren,
 deployen. **[offen:** Reihenfolge zwischen Postfach und Deploy (Übergang ohne Mailversand) ist nicht belegt.**]**
+
+**API-Token-Pepper (`ARCHIV_API_TOKEN_PEPPER`)**: Der Wert wird als GitHub-Secret verwaltet und als Datei
+`archiv_api_token_pepper` ausschliesslich dem Dienst `api` bereitgestellt. Ein Wechsel macht alle mit dem bisherigen
+Pepper erzeugten HMAC-Prüfwerte ungültig; bestehende API-Tokens und Webseiten-Schlüssel müssen neu ausgestellt und bei
+den Clients umgestellt werden. Vor dem Wechsel sind betroffene Clients einzuplanen; eine Überlappung der Pepper-Werte
+gibt es nicht. Der Deploy-Workflow muss das GitHub-Secret als Datei bereitstellen (PR #1127).
 
 **Alle weiteren Zeilen** der Tabelle: nur der oben genannte Wechselweg; Details und Nachweise stehen nicht fest.
 

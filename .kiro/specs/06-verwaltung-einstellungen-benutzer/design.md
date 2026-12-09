@@ -127,7 +127,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | Postfach (`archiv_smtp_passwort`), SMTP von Keycloak (`keycloak_smtp_passwort`, neu) | Spec 01, diese Spec | Passwort im Postfach ändern, GitHub-Secret, Deploy |
 | Google (`google_client_secret`) | Spec 01, O.8 | wie oben |
 | **Dienstkonto (`keycloak_verwaltung_secret`, neu)** | diese Spec | Keycloak erzeugt ein neues Client-Secret (`kcadm.sh` im Wegwerf-Container), GitHub-Secret `KEYCLOAK_VERWALTUNG_SECRET`, Deploy; danach altes ungültig; Ablauf in `docs/` (Aufgabe 21.5); Keycloak kann zwei Secrets mit Überlappung führen (Secret-Rotation, in 19.1 prüfen) |
-| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando) |
+| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank; HMAC-Pepper als GitHub-Secret `ARCHIV_API_TOKEN_PEPPER`, Secret-Datei `archiv_api_token_pepper` (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando); Pepper-Wechsel macht gespeicherte HMAC-Prüfwerte unprüfbar, alle Schlüssel neu ausstellen |
 Die Oberfläche zeigt für kein Geheimnis einen Status; das Fehlen meldet nur die Startprüfung.
 
 ## Components and Interfaces
