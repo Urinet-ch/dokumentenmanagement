@@ -23,8 +23,9 @@ final class WerkzeugTestDienst implements AutoCloseable {
     private WerkzeugTestDienst(Path arbeitsverzeichnis) throws Exception {
         Files.createDirectories(arbeitsverzeichnis);
         String image = WerkzeugImage.sicherstellen();
+        // More CI headroom than Compose; per-process CPU and memory limits remain enforced by the service.
         List<String> start = new ArrayList<>(List.of("run", "-d", "--name", name,
-                "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=640m", "--cpus=0.6",
+                "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=640m", "--cpus=1.5",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--tmpfs=/tmp:size=16m,mode=1777", "--user", hostId("-u") + ":" + hostId("-g"),
                 "--mount", "type=bind,source=" + arbeitsverzeichnis.toAbsolutePath().normalize() + ",target=/work",
