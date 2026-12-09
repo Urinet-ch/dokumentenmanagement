@@ -33,6 +33,7 @@ class EinstellungsInventarTest {
                         "archiv.einfuehrung",
                         "archiv.example.invalid",
                         "archiv.ki.token-datei",
+                        "archiv.mail.authserv-id",
                         "archiv.php",
                         "archiv.tsa.url");
     }
