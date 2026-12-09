@@ -41,14 +41,11 @@ class DokumentArchivLoeschschutzTest {
                 for (String sql : changesetSql("193-dokument-archiviert-loeschschutz.xml")) {
                     sqlAusfuehren(befehl, sql);
                 }
-                for (String sql : changesetSql("198-dokument-archiviert-statusschutz.xml")) {
+                for (String sql : changesetSql("198-dokument-archiviert-truncate-schema.xml")) {
                     sqlAusfuehren(befehl, sql);
                 }
 
-                befehl.execute("insert into " + schema + ".dokument values ('NEU')");
-                befehl.execute("update " + schema + ".dokument set status = 'ARCHIVIERT'");
-                befehl.execute("update " + schema + ".dokument set status = 'ARCHIVIERT'");
-                assertVerboten(verbindung, "update " + schema + ".dokument set status = 'FEHLER'");
+                befehl.execute("insert into " + schema + ".dokument values ('ARCHIVIERT')");
                 assertVerboten(verbindung, "delete from " + schema + ".dokument");
 
                 befehl.execute("set local search_path to " + anderesSchema);

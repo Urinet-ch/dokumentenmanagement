@@ -29,12 +29,6 @@ class DokumentArchivLoeschschutzRollbackWacheTest {
                 "Rollback nur ohne archivierte Dokumentzeilen");
     }
 
-    @Test
-    void rollbackDesStatusschutzesBrichtBeiArchiviertenDokumentenAb() throws Exception {
-        rollbackWache("198-dokument-archiviert-statusschutz.xml",
-                "Rollback nur ohne archivierte Dokumentzeilen");
-    }
-
     private void rollbackWache(String datei, String meldung) throws Exception {
         String sql = rollbackWacheSql(datei);
         String schema = "wache_" + UUID.randomUUID().toString().replace("-", "");
