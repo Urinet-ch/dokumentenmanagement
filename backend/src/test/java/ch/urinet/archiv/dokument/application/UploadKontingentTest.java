@@ -75,6 +75,22 @@ class UploadKontingentTest {
     }
 
     @Test
+    void bytesOhneAnfragekontingentSindGetrenntBegrenzt() {
+        UploadKontingent kontingent = new UploadKontingent(
+                new UploadKontingent.Einstellung(1, 10, Duration.ofHours(1)), uhr);
+        kontingent.pruefenBytes(URINET, "webseite", 3);
+        kontingent.pruefenBytes(URINET, "webseite", 3);
+        kontingent.pruefen(URINET, "webseite", 4);
+
+        assertThatThrownBy(() -> kontingent.pruefenBytes(URINET, "webseite", 1))
+                .isInstanceOfSatisfying(ZuVieleAnfragen.class,
+                        e -> assertThat(e.grund()).isEqualTo(ZuVieleAnfragen.Grund.UPLOADS));
+        assertThatThrownBy(() -> kontingent.pruefen(URINET, "webseite", 1))
+                .isInstanceOfSatisfying(ZuVieleAnfragen.class,
+                        e -> assertThat(e.grund()).isEqualTo(ZuVieleAnfragen.Grund.UPLOADS));
+    }
+
+    @Test
     void freigegebenesFensterkontingentKannNachAblaufWiederVerwendetWerden() {
         UploadKontingent kontingent = new UploadKontingent(
                 new UploadKontingent.Einstellung(1, 10, Duration.ofHours(1)), uhr);

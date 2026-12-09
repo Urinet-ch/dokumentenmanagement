@@ -12,8 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Begrenzt die angenommenen Upload-Anfragen je verifizierter Identität und Mandant. Die Zähler gelten für diese
- * API-Instanz und beginnen nach einem Neustart neu.
+ * Begrenzt Upload-Anfragen und -Bytes je verifizierter Identität und Mandant. Die Zähler gelten für diese API-Instanz
+ * und beginnen nach einem Neustart neu.
  */
 public class UploadKontingent {
 
@@ -31,7 +31,7 @@ public class UploadKontingent {
     private record Schluessel(String mandant, String benutzer) {
     }
 
-    private record Aufnahme(Instant zeitpunkt, long bytes) {
+    private record Aufnahme(Instant zeitpunkt, long bytes, boolean anfrage) {
     }
 
     private final Einstellung einstellung;
@@ -49,6 +49,15 @@ public class UploadKontingent {
      * und ist damit eine konservative Obergrenze für die darin abgelegten Dateien.
      */
     public synchronized void pruefen(String mandant, String benutzer, long bytes) {
+        pruefen(mandant, benutzer, bytes, true);
+    }
+
+    /** Begrenzt nur die Bytes, wenn ein Endpunkt bereits eine eigene Anfragegrenze anwendet. */
+    public synchronized void pruefenBytes(String mandant, String benutzer, long bytes) {
+        pruefen(mandant, benutzer, bytes, false);
+    }
+
+    private void pruefen(String mandant, String benutzer, long bytes, boolean anfrage) {
         if (mandant == null || mandant.isBlank() || benutzer == null || benutzer.isBlank() || bytes < 0) {
             throw new IllegalArgumentException("Identität und Upload-Grösse müssen gültig sein");
         }
@@ -66,11 +75,12 @@ public class UploadKontingent {
         }
 
         long verbraucht = buchungen.stream().mapToLong(Aufnahme::bytes).sum();
-        if (!passt(buchungen.size(), verbraucht, bytes)) {
+        long anfragen = buchungen.stream().filter(Aufnahme::anfrage).count();
+        if (!passt(anfragen, verbraucht, bytes, anfrage)) {
             throw new ZuVieleAnfragen(ZuVieleAnfragen.Grund.UPLOADS,
-                    wartezeit(buchungen, verbraucht, bytes, jetzt));
+                    wartezeit(buchungen, anfragen, verbraucht, bytes, anfrage, jetzt));
         }
-        buchungen.addLast(new Aufnahme(jetzt, bytes));
+        buchungen.addLast(new Aufnahme(jetzt, bytes, anfrage));
         if (vorhanden == null) {
             aufnahmen.put(schluessel, buchungen);
         }
@@ -87,21 +97,24 @@ public class UploadKontingent {
         return einstellung.bytesJeFenster();
     }
 
-    private boolean passt(int anfragen, long verbraucht, long neu) {
-        return anfragen < einstellung.anfragenJeFenster()
+    private boolean passt(long anfragen, long verbraucht, long neu, boolean neueAnfrage) {
+        return (!neueAnfrage || anfragen < einstellung.anfragenJeFenster())
                 && neu <= einstellung.bytesJeFenster() - verbraucht;
     }
 
-    private long wartezeit(ArrayDeque<Aufnahme> buchungen, long verbraucht, long neu, Instant jetzt) {
+    private long wartezeit(ArrayDeque<Aufnahme> buchungen, long anfragen, long verbraucht, long neu,
+                           boolean neueAnfrage, Instant jetzt) {
         if (neu > einstellung.bytesJeFenster()) {
             return sekundenBis(jetzt.plus(einstellung.zeitfenster()), jetzt);
         }
-        int verbleibendeAnfragen = buchungen.size();
+        long verbleibendeAnfragen = anfragen;
         long verbleibendeBytes = verbraucht;
         for (Aufnahme aufnahme : buchungen) {
-            verbleibendeAnfragen--;
+            if (aufnahme.anfrage()) {
+                verbleibendeAnfragen--;
+            }
             verbleibendeBytes -= aufnahme.bytes();
-            if (passt(verbleibendeAnfragen, verbleibendeBytes, neu)) {
+            if (passt(verbleibendeAnfragen, verbleibendeBytes, neu, neueAnfrage)) {
                 return sekundenBis(aufnahme.zeitpunkt().plus(einstellung.zeitfenster()), jetzt);
             }
         }

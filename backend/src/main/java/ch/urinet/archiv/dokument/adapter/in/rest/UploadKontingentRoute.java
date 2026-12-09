@@ -29,7 +29,8 @@ import java.util.Optional;
 @ApplicationScoped
 public class UploadKontingentRoute {
 
-    static final String PFAD = "^/api/v1/dokumente/?$";
+    static final String PFAD = "^(?:/api/v1/(?:dokumente(?:/generator)?|importe/crm|wissensentwuerfe/import)"
+            + "|/public/v1/erfassung/dokumente)/?$";
 
     private final UploadKontingent kontingent;
     private final long maxAnfrageBytes;
@@ -71,9 +72,13 @@ public class UploadKontingentRoute {
             return;
         }
         try {
-            kontingent.pruefen(mandant.get(), benutzer, bodyGroesse(
-                    kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH),
-                    maxReservierung(kontingent.bytesJeFenster(), maxAnfrageBytes)));
+            long bytes = bodyGroesse(kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH),
+                    maxReservierung(kontingent.bytesJeFenster(), maxAnfrageBytes));
+            if (kontext.request().path().equals("/public/v1/erfassung/dokumente")) {
+                kontingent.pruefenBytes(mandant.get(), benutzer, bytes);
+            } else {
+                kontingent.pruefen(mandant.get(), benutzer, bytes);
+            }
         } catch (ZuVieleAnfragen fehler) {
             kontext.request().pause();
             kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
