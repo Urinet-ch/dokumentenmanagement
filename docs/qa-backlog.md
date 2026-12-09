@@ -50,7 +50,7 @@ werden aufgeführt.
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z6 (`Hinweis`, B1, ASVS V8): Tests zur Mandantentrennung ergänzen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z4 (`tief`, B8, ASVS V13): Rechte der Laufzeitrolle auf archivierte Dokumentzeilen. | Offen (Security Review 2026-12). |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`, B8, ASVS V16, V13): Liste der Nur-Einfügen-Tabellen und ihr Test. | Offen (Security Review 2026-12). |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`, B8, ASVS V16, V13): Liste der Nur-Einfügen-Tabellen und ihr Test. | in Arbeit; Behebung: #1123. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z8 (`tief`, B8, ASVS V16): Schutz der Ergebnisse von Prüflauf und Abbau-Angaben. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z11 (`Hinweis`, B8, ASVS V16): Manifest-Prüfung ausserhalb des Servers. | Offen (Security Review 2026-12). |

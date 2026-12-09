@@ -43,10 +43,12 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      * Tabellen, in die die App-Rolle nur einfügt und aus denen sie nur liest (Req 10.3, 10.10). Zusätzlich verhindert je
      * ein Trigger UPDATE, DELETE und TRUNCATE, auch für den Eigentümer.
      */
+    // Triggergeschützte Steuer-Tabellen mit Sperren bleiben ausserhalb dieser ACL-Liste, damit UPDATE verfügbar ist.
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
-            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag",
-            "steuer_nachlauf_korrektur");
+            "wissensseite_version_dokument", "wissens_log", "steuer_nachlauf_vorschlag",
+            "steuer_nachlauf_korrektur", "dokument_beziehung");
+    static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export");
     /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
     static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
@@ -361,9 +363,10 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                 + "public.verwaltung_vorgang to "
                 + appRolle);
         befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
-        befehl.execute("grant select, insert on public.benutzername_sperre to " + appRolle);
+        for (String tabelle : NUR_EINFUEGEN_PUBLIC) {
+            befehl.execute("grant select, insert on public." + tabelle + " to " + appRolle);
+        }
         befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
-        befehl.execute("grant select, insert on public.sicherung_export to " + appRolle);
         befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
         befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
     }
