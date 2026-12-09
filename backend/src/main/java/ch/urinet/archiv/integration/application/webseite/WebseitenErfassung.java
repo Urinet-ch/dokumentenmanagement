@@ -88,8 +88,12 @@ public class WebseitenErfassung {
             return new Erfassungsergebnis(null, referenz, true, false);
         }
         UUID id = dublette.vorhandenId().orElseThrow();
+        Optional<Dokument> sichtbar = lesen.sichtbar(sichtregel, id);
+        if (sichtbar.isEmpty()) {
+            return new Erfassungsergebnis(null, referenz, true, false);
+        }
         port.referenzSetzen(webseite, referenz, id, empfangen.sha256());
-        return new Erfassungsergebnis(lesen.lesen(sichtregel, id), referenz, true, false);
+        return new Erfassungsergebnis(sichtbar.orElseThrow(), referenz, true, false);
     }
 
     public Dokument status(Sichtregel sichtregel, String webseite, String referenz) {

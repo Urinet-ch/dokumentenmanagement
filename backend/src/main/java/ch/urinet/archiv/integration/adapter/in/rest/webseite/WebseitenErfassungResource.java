@@ -440,14 +440,15 @@ public class WebseitenErfassungResource {
                             @HeaderParam("If-Match") @Parameter(required = true) String ifMatch,
                             @HeaderParam("X-Archiv-Bearbeiter") @Parameter(required = true) String bearbeiter,
                             String inhalt) {
+        sichtbarkeitPruefen(id);
         fassungsBearbeiter.setzen(webseite() + "/" + bearbeiter);
         var parser = new ErfassungsMetadaten(json);
-        Dokument d = pflege.aendern(benutzer(), id, Versionskopf.version(ifMatch), false, () -> {
+        Dokument d = pflege.aendern(sichtregel(), benutzer(), id, Versionskopf.version(ifMatch), false, () -> {
             ObjectNode eingabe = parser.lesen(inhalt, false);
             if (eingabe.has("vertraulichkeit")) {
                 berechtigung.dokumentAktion(benutzer(), Aktion.A8, id);
             }
-            veroeffentlichtErhalten(eingabe, id);
+            veroeffentlichtErhalten(eingabe, sichtregel(), id);
             return parser.aenderung(eingabe);
         });
         return dokumentAntwort(d, false);
@@ -481,8 +482,9 @@ public class WebseitenErfassungResource {
                                 @HeaderParam("If-Match") @Parameter(required = true) String ifMatch,
                                 @HeaderParam("X-Archiv-Bearbeiter") @Parameter(required = true) String bearbeiter,
                                 String inhalt) {
+        sichtbarkeitPruefen(id);
         var parser = new ErfassungsMetadaten(json);
-        Dokument d = pflege.bestaetigen(benutzer(), id, Versionskopf.version(ifMatch), () -> {
+        Dokument d = pflege.bestaetigen(sichtregel(), benutzer(), id, Versionskopf.version(ifMatch), () -> {
             ObjectNode eingabe = parser.lesen(inhalt, true);
             if (eingabe.has("vertraulichkeit") || eingabe.has("personBenutzer")) {
                 berechtigung.dokumentAktion(benutzer(), Aktion.A8, id);
@@ -497,7 +499,7 @@ public class WebseitenErfassungResource {
                 ObjectNode patch = json.createObjectNode();
                 patch.set("zusatz", eingabe.get("zusatz"));
                 patch.put("art", bestaetigung.art());
-                veroeffentlichtErhalten(patch, id);
+                veroeffentlichtErhalten(patch, sichtregel(), id);
                 zusatz = parser.aenderung(patch);
             }
             return new WebseitenPflege.Bestaetigungsangaben(bestaetigung, zusatz);
@@ -578,7 +580,8 @@ public class WebseitenErfassungResource {
     public Response wiederholen(@PathParam("id") UUID id,
                                 @HeaderParam("If-Match") @Parameter(required = true) String ifMatch,
                                 @HeaderParam("X-Archiv-Bearbeiter") @Parameter(required = true) String bearbeiter) {
-        int neu = wiederholen.wiederholen(benutzer(), id, Versionskopf.version(ifMatch));
+        sichtbarkeitPruefen(id);
+        int neu = wiederholen.wiederholen(benutzer(), sichtregel(), id, Versionskopf.version(ifMatch));
         return Response.accepted().tag(new EntityTag(Integer.toString(neu))).build();
     }
 
@@ -626,9 +629,10 @@ public class WebseitenErfassungResource {
     }
 
     private Response veroeffentlichung(UUID id, String ifMatch, String bearbeiter, boolean wert) {
+        sichtbarkeitPruefen(id);
         fassungsBearbeiter.setzen(webseite() + "/" + bearbeiter);
-        Dokument d = pflege.aendern(benutzer(), id, Versionskopf.version(ifMatch), true, () -> {
-            Dokument aktuell = lesen.lesen(benutzer(), id);
+        Dokument d = pflege.aendern(sichtregel(), benutzer(), id, Versionskopf.version(ifMatch), true, () -> {
+            Dokument aktuell = lesen.lesen(sichtregel(), id);
             JsonNode bisher = json(aktuell.zusatz());
             ObjectNode zusatz = bisher instanceof ObjectNode objekt ? objekt.deepCopy() : json.createObjectNode();
             zusatz.put("veroeffentlicht", wert);
@@ -640,11 +644,11 @@ public class WebseitenErfassungResource {
         return dokumentAntwort(d, false);
     }
 
-    private void veroeffentlichtErhalten(ObjectNode eingabe, UUID id) {
+    private void veroeffentlichtErhalten(ObjectNode eingabe, Sichtregel regel, UUID id) {
         if (!eingabe.has("zusatz")) {
             return;
         }
-        Dokument bisher = lesen.lesen(benutzer(), id);
+        Dokument bisher = lesen.lesen(regel, id);
         String art = eingabe.hasNonNull("art") ? eingabe.path("art").asText() : bisher.art();
         JsonNode alt = json(bisher.zusatz());
         JsonNode flag = alt == null ? null : alt.get("veroeffentlicht");
@@ -765,6 +769,10 @@ public class WebseitenErfassungResource {
 
     private Sichtregel sichtregel() {
         return Sichtregel.fuerWebseitenErfassung(webseite());
+    }
+
+    private void sichtbarkeitPruefen(UUID id) {
+        lesen.lesen(sichtregel(), id);
     }
 
     private static void formularPruefen(MultipartFormDataInput formular, FileUpload datei, String referenz,

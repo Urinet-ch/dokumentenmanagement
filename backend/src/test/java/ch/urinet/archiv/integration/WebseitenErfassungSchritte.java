@@ -58,6 +58,9 @@ public class WebseitenErfassungSchritte {
     private record Zugang(String token, String tokenId, String mandant, String webseite) {
     }
 
+    private record Schreibaktion(String aktion, String status, String body, int erfolg) {
+    }
+
     @Inject
     WebseitenSchluesselVerwaltung verwaltung;
 
@@ -338,6 +341,15 @@ public class WebseitenErfassungSchritte {
         sichtprobe.put("referenz", referenz);
     }
 
+    @Angenommen("die Referenzprobe gehört zur Erfassungssicht von «{word}»")
+    public void referenzprobeSichtbar(String name) throws SQLException {
+        Zugang zugang = schluessel.get(name);
+        String hash = HexFormat.of().formatHex(sha256(datei("referenzprobe.pdf")));
+        ausfuehren("insert into " + new MandantCode(zugang.mandant()).schema()
+                        + ".webseite_referenz (webseite, referenz, dokument_id, sha256) values (?, ?, ?, ?)",
+                zugang.webseite(), "vorhanden", sichtprobe.get("referenz"), hash);
+    }
+
     private UUID sichtprobeDokument(String mandant, String name, String vertraulichkeit, boolean bestaetigt,
                                     String status) throws SQLException {
         UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(mandant, null,
@@ -445,6 +457,29 @@ public class WebseitenErfassungSchritte {
         assertThat(letzteId).isNotNull();
         assertThat(letzte.jsonPath().getString("status")).isNotBlank();
         assertThat(letzte.header("ETag")).isNotBlank();
+    }
+
+    @Dann("die Dubletten-Antwort enthält nur eine neutrale Kennzeichnung und bindet keine Referenz")
+    public void unsichtbareDubletteNeutral() throws SQLException {
+        UUID fremdeId = sichtprobe.get("referenz");
+        assertThat(letzte.statusCode()).as(letzte.asString()).isEqualTo(200);
+        assertThat(letzte.jsonPath().getMap("")).containsOnlyKeys("referenz", "dublette");
+        assertThat(letzte.jsonPath().getString("referenz")).isEqualTo(letzteReferenz);
+        assertThat(letzte.jsonPath().getBoolean("dublette")).isTrue();
+        assertThat(letzte.asString()).doesNotContain(fremdeId.toString(), "erfassungssichtprobe-referenz");
+        assertThat(letzte.header("ETag")).isNull();
+        assertThat(letzte.header("Location")).isNull();
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement p = c.prepareStatement("select count(*) from "
+                     + new MandantCode(schluessel.get(letzterSchluessel).mandant()).schema()
+                     + ".webseite_referenz where webseite = ? and referenz = ?")) {
+            p.setString(1, schluessel.get(letzterSchluessel).webseite());
+            p.setString(2, letzteReferenz);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getLong(1)).isZero();
+            }
+        }
     }
 
     @Dann("antwortet der wiederholte Upload HTTP 200 mit derselben Dokument-ID")
@@ -809,7 +844,7 @@ public class WebseitenErfassungSchritte {
         pflegeAnfrage(name, aktion, "aktuell", "{}", null);
     }
 
-    private void pflegeAnfrage(String name, String aktion, String etag, String body, String bearbeiter)
+    private Response pflegeAnfrage(String name, String aktion, String etag, String body, String bearbeiter)
             throws SQLException {
         RequestSpecification request = mit(name);
         if (bearbeiter != null) {
@@ -829,6 +864,7 @@ public class WebseitenErfassungSchritte {
         letzte = aktion.equals("PATCH") ? request.when().patch(pfad)
                 : request.when().post(pfad + "/" + aktion);
         letzterSchluessel = name;
+        return letzte;
     }
 
     @Wenn("die Web-App das Pflegedokument des Schlüssels «{word}» ändert")
@@ -1125,6 +1161,84 @@ public class WebseitenErfassungSchritte {
             Response eigene = inventarAnfrage(name, endpunkt, eigeneId, etag);
             assertThat(eigene.statusCode()).as(endpunkt + ": " + eigene.asString()).isEqualTo(erfolg);
         }
+    }
+
+    @Dann("sind alle Erfassungs-Schreibaktionen für «{word}» auf nicht zugehörige Dokumente verborgen")
+    public void schreibaktionenErfassungssicht(String name) throws SQLException {
+        UUID eigeneId = idsJeReferenz.get(schluesselKey(name, "pflege"));
+        UUID fremdeId = sichtprobe.get("normal");
+        Zugang zugang = schluessel.get(name);
+        String schema = new MandantCode(zugang.mandant()).schema();
+        List<Schreibaktion> aktionen = List.of(
+                new Schreibaktion("PATCH", "ARCHIVIERT",
+                        "{\"titel\":\"Neue Pflegefassung\",\"zusatz\":{\"zugriff\":\"mitglieder\",\"jahr\":2026},"
+                                + "\"grund\":\"Sichtprobe\"}", 200),
+                new Schreibaktion("bestaetigen", "EINGANGSKORB",
+                        "{\"art\":\"WEBTEST_ERFASSUNG\",\"titel\":\"Pflegeprobe\","
+                                + "\"zusatz\":{\"zugriff\":\"mitglieder\",\"jahr\":2026}}", 202),
+                new Schreibaktion("veroeffentlichen", "ARCHIVIERT", null, 200),
+                new Schreibaktion("zurueckziehen", "ARCHIVIERT", null, 200),
+                new Schreibaktion("wiederholen", "FEHLER", null, 202));
+
+        for (Schreibaktion aktion : aktionen) {
+            pflegeStatusSetzen(schema, eigeneId, aktion.status());
+            pflegeStatusSetzen(schema, fremdeId, aktion.status());
+            DokumentStand vorher = dokumentStand(schema, fremdeId);
+            String fremdSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = fremdeId;
+            String etag = aktuellesEtag(fremdSchluessel);
+            Response fremd = pflegeAnfrage(fremdSchluessel, aktion.aktion(), etag, aktion.body(), BEARBEITER);
+            UUID unbekannteId = UUID.randomUUID();
+            String unbekanntSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = unbekannteId;
+            Response unbekannt = pflegeAnfrage(unbekanntSchluessel, aktion.aktion(), etag, aktion.body(), BEARBEITER);
+            assertNichtGefundenWie(fremd, unbekannt, aktion.aktion());
+            assertThat(fremd.header("ETag")).isNull();
+            assertThat(fremd.header("Location")).isNull();
+            assertThat(fremd.asString()).doesNotContain(fremdeId.toString(), "erfassungssichtprobe-normal");
+            assertThat(dokumentStand(schema, fremdeId)).isEqualTo(vorher);
+
+            String ohneIfMatchSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = fremdeId;
+            Response ohneIfMatch = pflegeAnfrage(ohneIfMatchSchluessel, aktion.aktion(), "fehlt", aktion.body(),
+                    BEARBEITER);
+            assertThat(ProblemDetails.pruefen(ohneIfMatch, 404)).as(aktion.aktion()).isEqualTo("NICHT_GEFUNDEN");
+
+            String eigenerSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = eigeneId;
+            Response eigene = pflegeAnfrage(eigenerSchluessel, aktion.aktion(), "aktuell", aktion.body(), BEARBEITER);
+            assertThat(eigene.statusCode()).as(aktion.aktion() + ": " + eigene.asString())
+                    .isEqualTo(aktion.erfolg());
+        }
+    }
+
+    private String gleicherWebseitenSchluessel(Zugang zugang) {
+        String name = "Sichtprobe-" + UUID.randomUUID();
+        schluessel.put(name, anlegen(zugang.mandant(), zugang.webseite(), "erfassung", false));
+        return name;
+    }
+
+    private void pflegeStatusSetzen(String schema, UUID id, String status) throws SQLException {
+        ausfuehren("update " + schema + ".dokument set art = 'WEBTEST_ERFASSUNG', titel = 'Pflegeprobe', "
+                        + "status = ?, bestaetigt = " + (status.equals("ARCHIVIERT") ? "now()" : "null")
+                        + ", geschaeftsjahr = 2026, zusatz = "
+                        + "'{\"zugriff\":\"mitglieder\",\"veroeffentlicht\":false,\"jahr\":2026}'::jsonb where id = ?",
+                status, id);
+    }
+
+    private DokumentStand dokumentStand(String schema, UUID id) throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "select status, version, titel from " + schema + ".dokument where id = ?")) {
+            p.setObject(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                return new DokumentStand(r.getString("status"), r.getInt("version"), r.getString("titel"));
+            }
+        }
+    }
+
+    private record DokumentStand(String status, int version, String titel) {
     }
 
     @Dann("liefern Liste, Eingangskorb und Arten für «{word}» keine Daten von «{word}»")
