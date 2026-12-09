@@ -302,12 +302,16 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.4_
 
 - [ ] 46.100 SR-B6-01 Absenderprüfung des E-Mail-Eingangs (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1057 bestanden. Offen bis zum Abhaken: Herkunftsnachweis (PR #1112) und die
+    Punkte für die Prüfliste Betrieb (44.3) vor dem Ausrollen.
   - Betroffen: Spec 02, Req 1.2, 1.4. Prüfbereich B6, ASVS V2, V16.
   - Ändert voraussichtlich Spec 02, Req 1.4 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.6_
 
 - [ ] 46.101 SR-B6-02 Schutz des gespeicherten Zugangs der Gmail-Quelle (`hoch`) [Backend]
+  - Nachprüfung 09.12.2026 (7.5): PR #1052 bestanden. Ein Teilpunkt der Empfehlung ist offen (Klartext in der
+    privaten Befundliste, E8); Entscheid Fabian: umsetzen oder als Restrisiko annehmen.
   - Betroffen: Spec 09, Req 7.1. Prüfbereich B6, ASVS V13.
   - _Anforderungen: 7.3, 7.4, 7.5_
   - _Abhängig von: 43.6_
