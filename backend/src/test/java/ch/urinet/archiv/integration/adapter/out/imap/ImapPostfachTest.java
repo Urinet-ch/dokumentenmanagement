@@ -6,6 +6,7 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Abruf;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import jakarta.mail.Session;
@@ -64,7 +65,7 @@ class ImapPostfachTest {
             }
 
             @Override
-            public void zerlegungAbgelehnt(String id) {
+            public void zerlegungAbgelehnt(String id, Absenderpruefung absenderpruefung) {
                 abgelehnt.add(id);
             }
         };
@@ -95,7 +96,7 @@ class ImapPostfachTest {
             }
 
             @Override
-            public void zerlegungAbgelehnt(String id) {
+            public void zerlegungAbgelehnt(String id, Absenderpruefung absenderpruefung) {
                 abgelehnt.add(id);
             }
         };
@@ -120,7 +121,7 @@ class ImapPostfachTest {
             }
 
             @Override
-            public void zerlegungAbgelehnt(String id) {
+            public void zerlegungAbgelehnt(String id, Absenderpruefung absenderpruefung) {
                 throw new IllegalStateException("synthetischer Speicherfehler");
             }
         };

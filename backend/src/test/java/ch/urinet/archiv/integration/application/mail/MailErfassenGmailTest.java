@@ -6,6 +6,7 @@ import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -252,7 +253,8 @@ class MailErfassenGmailTest {
 
         @Override
         public boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
-                                 Optional<String> betreff, MailStatus status, MailHerkunft quelle) {
+                                 Optional<String> betreff, MailStatus status, MailHerkunft quelle,
+                                 Absenderpruefung absenderpruefung) {
             herkunft.add(quelle);
             return eintraege.putIfAbsent(messageId, status) == null;
         }

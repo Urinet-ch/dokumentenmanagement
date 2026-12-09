@@ -10,9 +10,10 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Anhang;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
+import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailHinweis;
 import ch.urinet.archiv.integration.domain.mail.MailKopf;
-import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -92,7 +93,8 @@ public class MailErfassen {
             LOG.infof("Mail aus der Quarantäne neu geprüft: mandant=%s nachricht=%s", mandant.wert(), kurz);
         } else {
             MailStatus status = zugelassen ? MailStatus.ERFASST : MailStatus.QUARANTAENE;
-            if (!register.eintragen(mandant, id, absender, betreff, status, MailHerkunft.POSTFACH)) {
+            if (!register.eintragen(mandant, id, absender, betreff, status, MailHerkunft.POSTFACH,
+                    nachricht.absenderpruefung())) {
                 // gleichzeitig von einem anderen Lauf eingetragen; der Status steht erst nach dessen Commit fest
                 throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
             }
@@ -302,11 +304,16 @@ public class MailErfassen {
 
     @Transactional
     public void zerlegungAbgelehnt(MandantCode mandant, String messageId) {
+        zerlegungAbgelehnt(mandant, messageId, Absenderpruefung.NICHT_ERMITTELT);
+    }
+
+    @Transactional
+    public void zerlegungAbgelehnt(MandantCode mandant, String messageId, Absenderpruefung absenderpruefung) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
         if (register.status(mandant, id).isEmpty()
                 && !register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.QUARANTAENE,
-                MailHerkunft.POSTFACH)) {
+                MailHerkunft.POSTFACH, absenderpruefung)) {
             throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
         }
     }

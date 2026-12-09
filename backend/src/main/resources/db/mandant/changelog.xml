@@ -101,4 +101,5 @@
     <include file="changesets/178-steuer-jahresfreigabe.xml" relativeToChangelogFile="true"/>
     <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/192-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

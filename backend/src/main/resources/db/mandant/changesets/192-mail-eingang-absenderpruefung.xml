@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+
+    <changeSet id="192-mail-eingang-absenderpruefung" author="copilot">
+        <sql>
+            alter table mail_eingang
+                add column absender_bestaetigt boolean not null default false,
+                add column absender_pruefung_grund text not null default 'NICHT_ERMITTELT'
+                    constraint mail_eingang_absender_pruefung_grund_ck check (absender_pruefung_grund in (
+                        'BESTAETIGT', 'NICHT_ERMITTELT', 'AUTHSERV_ID_NICHT_KONFIGURIERT',
+                        'AUTHSERV_ID_UNGUELTIG', 'AUTHSERV_ID_ABWEICHEND', 'ABSENDER_NICHT_EINDEUTIG',
+                        'ERGEBNIS_FEHLT', 'ERGEBNIS_UNGUELTIG', 'DMARC_FEHLT', 'DMARC_MEHRDEUTIG',
+                        'DMARC_NICHT_PASS', 'HEADER_FROM_FEHLT', 'HEADER_FROM_ABWEICHEND'
+                    )),
+                add column authserv_id text
+                    constraint mail_eingang_authserv_id_ck check (
+                        authserv_id is null or authserv_id ~ '^[A-Za-z0-9._-]{1,255}$'
+                    ),
+                add column dmarc_ergebnis text not null default 'NICHT_ERMITTELT'
+                    constraint mail_eingang_dmarc_ergebnis_ck check (dmarc_ergebnis in (
+                        'NICHT_ERMITTELT', 'FEHLT', 'UNGUELTIG', 'MEHRDEUTIG', 'PASS', 'FAIL', 'ANDERES'
+                    )),
+                add constraint mail_eingang_absender_pruefung_konsistenz_ck check (
+                    absender_bestaetigt = (absender_pruefung_grund = 'BESTAETIGT')
+                )
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (
+                        select 1 from mail_eingang
+                        where absender_bestaetigt
+                           or absender_pruefung_grund <> 'NICHT_ERMITTELT'
+                           or authserv_id is not null
+                           or dmarc_ergebnis <> 'NICHT_ERMITTELT'
+                    ) then
+                        raise exception 'Rollback 192-mail-eingang-absenderpruefung würde Herkunftsnachweise verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <dropColumn tableName="mail_eingang" columnName="dmarc_ergebnis"/>
+            <dropColumn tableName="mail_eingang" columnName="authserv_id"/>
+            <dropColumn tableName="mail_eingang" columnName="absender_pruefung_grund"/>
+            <dropColumn tableName="mail_eingang" columnName="absender_bestaetigt"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
