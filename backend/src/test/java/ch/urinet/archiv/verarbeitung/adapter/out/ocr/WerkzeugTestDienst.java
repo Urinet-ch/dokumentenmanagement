@@ -36,20 +36,25 @@ final class WerkzeugTestDienst implements AutoCloseable {
             adresse = URI.create("http://127.0.0.1:" + port);
             bereit();
         } catch (Exception e) {
+            String zustand = "nicht verfügbar";
             try {
-                String protokoll = ausfuehren("logs", name);
-                if (!protokoll.isBlank()) {
-                    e.addSuppressed(new IllegalStateException("Werkzeug-Dienst-Log: " + protokoll));
-                }
+                zustand = ausfuehren("inspect", "--format={{json .State}} {{json .NetworkSettings.Ports}}", name);
+            } catch (Exception inspectFehler) {
+                zustand = inspectFehler.getMessage();
+            }
+            String protokoll = "";
+            try {
+                protokoll = ausfuehren("logs", name);
             } catch (Exception logFehler) {
-                e.addSuppressed(logFehler);
+                protokoll = logFehler.getMessage();
             }
             try {
                 ausfuehren("rm", "-f", name);
             } catch (Exception aufraeumFehler) {
                 e.addSuppressed(aufraeumFehler);
             }
-            throw e;
+            throw new IllegalStateException(e.getMessage() + " (Container: " + zustand
+                    + "; Dienst-Log: " + protokoll + ")", e);
         }
     }
 
