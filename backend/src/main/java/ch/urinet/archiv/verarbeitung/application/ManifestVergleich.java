@@ -14,7 +14,8 @@ import java.util.UUID;
 /**
  * Driven Port: Inhalt der Tages-Manifeste für den Vergleich im monatlichen Prüflauf (Req 15.5; Aufgabe 5.3, design.md
  * «Prüflauf», «Umsetzung (Manifest-Vergleich, Req 15.5)»). Die Umsetzung bringt das Manifest (Modul {@code protokoll}).
- * Nur lesend; Signatur, Kette und Zeitstempel prüft das Prüfwerkzeug {@code archiv manifest pruefen} (Req 15.12).
+ * Nur lesend; Signatur, Erneuerungskette und Zeitstempel prüft das Prüfwerkzeug {@code archiv manifest pruefen}
+ * (Req 15.12). Der Prüflauf gleicht zusätzlich die Fenster und Hash-Verweise der Manifeste ab.
  */
 public interface ManifestVergleich {
 
@@ -42,14 +43,16 @@ public interface ManifestVergleich {
     /** Erstes fälliges Datum nach dem letzten Fortschritt, falls das neueste Manifest aussteht. */
     Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt);
 
-    /** Datum, Fenster {@code [von, bis)} und SHA-256 eines festgehaltenen Manifests (Tabelle {@code manifest}). */
-    record Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256) {
+    /** Datum, Fenster und Hash-Verweis eines festgehaltenen Manifests (Tabelle {@code manifest}). */
+    record Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                   Optional<String> vorherSha256) {
 
         public Fenster {
             Objects.requireNonNull(datum, "datum");
             Objects.requireNonNull(von, "von");
             Objects.requireNonNull(bis, "bis");
             Objects.requireNonNull(sha256, "sha256");
+            Objects.requireNonNull(vorherSha256, "vorherSha256");
         }
 
         public boolean enthaelt(Instant zeitpunkt) {
