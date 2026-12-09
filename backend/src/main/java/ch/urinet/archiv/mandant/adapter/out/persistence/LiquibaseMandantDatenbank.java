@@ -42,9 +42,11 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      */
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
-            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_markierung",
+            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe",
             "steuer_markierung_version", "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur",
             "dokument_beziehung");
+    // steuer_markierung ist triggergeschützt, benötigt UPDATE aber für SELECT FOR UPDATE.
+    static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export");
     /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
     static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
@@ -336,9 +338,10 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                 + "public.verwaltung_vorgang to "
                 + appRolle);
         befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
-        befehl.execute("grant select, insert on public.benutzername_sperre to " + appRolle);
+        for (String tabelle : NUR_EINFUEGEN_PUBLIC) {
+            befehl.execute("grant select, insert on public." + tabelle + " to " + appRolle);
+        }
         befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
-        befehl.execute("grant select, insert on public.sicherung_export to " + appRolle);
         befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
         befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
     }
