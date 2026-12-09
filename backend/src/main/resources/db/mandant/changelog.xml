@@ -108,4 +108,5 @@
     <include file="changesets/195-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/196-mail-eingang-herkunftsschutz.xml" relativeToChangelogFile="true"/>
     <include file="changesets/197-mandant-vollexport-exportzeit.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/198-dokument-archiviert-statusschutz.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
