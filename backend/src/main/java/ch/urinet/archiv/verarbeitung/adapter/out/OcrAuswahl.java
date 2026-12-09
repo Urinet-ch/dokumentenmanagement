@@ -45,8 +45,11 @@ public class OcrAuswahl {
             @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis") Path arbeitsverzeichnis,
             @ConfigProperty(name = "archiv.ocr.container-image") Optional<String> containerImage,
             @ConfigProperty(name = "archiv.ocr.docker", defaultValue = "docker") String docker,
-            @ConfigProperty(name = "archiv.ocr.pfad") String pfad) {
+            @ConfigProperty(name = "archiv.ocr.pfad") String pfad,
+            @ConfigProperty(name = "archiv.ocr.container-volume") Optional<String> containerVolume,
+            @ConfigProperty(name = "archiv.ocr.container-volume-subpfad") Optional<String> containerVolumeSubpfad,
+            @ConfigProperty(name = "archiv.ocr.docker-host") Optional<String> dockerHost) {
         return new OcrEinstellungen(zeitgrenze, jobs, maxSpeicherBytes, maxPixel, maxSeiten, arbeitsverzeichnis,
-                containerImage, docker, pfad);
+                containerImage, docker, pfad, containerVolume, containerVolumeSubpfad, dockerHost);
     }
 }

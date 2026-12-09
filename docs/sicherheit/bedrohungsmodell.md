@@ -116,7 +116,7 @@ flowchart LR
   client -- "G4 API-Token" --> traefik
   scanner -- "G5 SFTP über TCP-Eingang" --> traefik --> sftp --> eingang --> api
   absender --> postfach -- "G6 IMAP" --> api
-  api -- "G7 Dateien" --> werkzeuge
+  api -- "G7 Dateien, isolierter Werkzeugaufruf" --> werkzeuge
   api -- "G8 Dokumenttext" --> ki
   api -- "G9 Mandantenkontext" --> db
   api -- "G10" --> s3
@@ -251,8 +251,10 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **I** Werkzeug liest lokale Dateien (XXE, eingebettete Verweise) (MF-17).
 - **D** Dekompressions- und ZIP-Bomben, riesige Bilder, Endlosschleifen in Parsern (MF-17, MF-19).
 - **E** Codeausführung im Worker mit Zugriff auf Secret-Dateien und Datenbank (MF-17).
-- Vorhanden: `Werkzeugstarter`, Grenzen für Wissenspakete (`archiv.wissen.import.*`), CSV höchstens 5 MiB, Uploads und
-  OCR im Volume `archiv_arbeit`, `/tmp` als kleines tmpfs.
+- Vorhanden: `Werkzeugstarter` führt Dateiwerkzeuge in einem netzlosen Container mit schreibgeschütztem Root-Dateisystem
+  und nur dem Lauf-Unterverzeichnis als beschreibbarem Mount aus; die Worker-Startprüfung verlangt einen erfolgreichen
+  Container- und Arbeitsverzeichnis-Test. Grenzen für Wissenspakete (`archiv.wissen.import.*`), CSV höchstens 5 MiB,
+  Uploads und OCR im Volume `archiv_arbeit`, `/tmp` als kleines tmpfs.
 
 ### G8 Dokumenttext → Sprachmodell → Wirkung
 - **S** Dokumenttext gibt sich als Systemanweisung aus (MF-25).

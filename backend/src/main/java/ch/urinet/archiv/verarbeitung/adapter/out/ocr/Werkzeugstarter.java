@@ -23,8 +23,8 @@ import java.util.function.Supplier;
  * Jeder Aufruf hat eine Frist (Rest des Zeitbudgets): Läuft sie ab oder wird der Thread unterbrochen, beendet der
  * Starter den Prozess und seine Nachfahren mit {@code destroyForcibly} und wartet auf das Ende des Prozesses (Pflicht der
  * Handler aus PR #41). Die Nachfahren hängen danach am Init und werden dort abgeholt, im Image von {@code tini}
- * ({@code Dockerfile.jvm}); die JVM holt nur ihre eigenen Kinder ab. Im Container-Modus (nur Tests und Profil {@code lokal}) entfernt er zusätzlich
- * den Container mit {@code docker rm -f}.
+ * ({@code Dockerfile.jvm}); die JVM holt nur ihre eigenen Kinder ab. Mit gesetztem {@code containerImage} läuft jeder
+ * Aufruf in einem isolierten Container und wird bei einem Abbruch zusätzlich mit {@code docker rm -f} entfernt.
  * <p>
  * Die Ausgabe der Werkzeuge landet in einer Datei im Laufverzeichnis, nie im Log (Req 16.7); gelesen wird nur das Ende
  * zur Einordnung des Fehlers.
@@ -50,15 +50,22 @@ class Werkzeugstarter {
     private final OcrEinstellungen einstellungen;
     private final Clock uhr;
     private final Supplier<String> containerNamen;
+    private final Map<String, String> zusatzUmgebung;
 
     Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr) {
-        this(einstellungen, uhr, () -> "archiv-ocr-" + UUID.randomUUID());
+        this(einstellungen, uhr, () -> "archiv-ocr-" + UUID.randomUUID(), Map.of());
     }
 
     Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr, Supplier<String> containerNamen) {
+        this(einstellungen, uhr, containerNamen, Map.of());
+    }
+
+    Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr, Supplier<String> containerNamen,
+                    Map<String, String> zusatzUmgebung) {
         this.einstellungen = einstellungen;
         this.uhr = uhr;
         this.containerNamen = containerNamen;
+        this.zusatzUmgebung = Map.copyOf(zusatzUmgebung);
     }
 
     Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -77,7 +84,10 @@ class Werkzeugstarter {
                     .redirectOutput(ausgabe.toFile());
             if (einstellungen.containerImage().isEmpty()) {
                 umgebung(pb.environment(), laufverzeichnis);
+            } else {
+                einstellungen.dockerHost().ifPresent(host -> pb.environment().put("DOCKER_HOST", host));
             }
+            pb.environment().putAll(zusatzUmgebung);
             prozess = pb.start();
             prozess.getOutputStream().close();
         } catch (IOException e) {
@@ -97,7 +107,7 @@ class Werkzeugstarter {
         return new Lauf(prozess.exitValue(), ende(ausgabe), ausgabeAbgeschnitten(ausgabe));
     }
 
-    /** Vollständige Befehlszeile; im Container-Modus mit {@code docker run} ohne Netz und ohne Rechte. */
+    /** Vollständige Befehlszeile; der Container erhält nur den Laufordner, kein Netz und keine Zusatzrechte. */
     List<String> befehlszeile(Befehl befehl, Path laufverzeichnis, String container) {
         List<String> zeile = new ArrayList<>();
         einstellungen.containerImage().ifPresent(image -> {
@@ -105,8 +115,21 @@ class Werkzeugstarter {
             zeile.addAll(List.of(einstellungen.docker(), "run", "--rm", "--pull", "never", "--name", container,
                     "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
                     "--tmpfs", "/tmp", "--user", besitzer(laufverzeichnis),
-                    "-e", "HOME=/tmp", "-e", "TMPDIR=" + verzeichnis, "-e", "LANG=C.UTF-8", "-e", "OMP_THREAD_LIMIT=1",
-                    "-v", verzeichnis + ":" + verzeichnis, "-w", verzeichnis, image));
+                    "-e", "HOME=/tmp", "-e", "TMPDIR=" + verzeichnis, "-e", "LANG=C.UTF-8", "-e",
+                    "OMP_THREAD_LIMIT=1"));
+            if (einstellungen.containerVolume().isPresent()) {
+                String unterpfad = einstellungen.containerVolumeSubpfad()
+                        .orElseThrow(() -> new IllegalStateException("archiv.ocr.container-volume-subpfad fehlt"));
+                String laufname = laufverzeichnis.getFileName().toString();
+                if (!laufname.matches("[A-Za-z0-9._-]+")) {
+                    throw new IllegalArgumentException("Laufverzeichnisname für Container ungültig");
+                }
+                zeile.addAll(List.of("--mount", "type=volume,source=" + einstellungen.containerVolume().get()
+                        + ",target=" + verzeichnis + ",volume-subpath=" + unterpfad + "/" + laufname));
+            } else {
+                zeile.addAll(List.of("-v", verzeichnis + ":" + verzeichnis));
+            }
+            zeile.addAll(List.of("-w", verzeichnis, image));
         });
         if (einstellungen.containerImage().isPresent() || System.getProperty("os.name").startsWith("Linux")) {
             String grenze = Long.toString(einstellungen.maxSpeicherBytes());
@@ -117,14 +140,14 @@ class Werkzeugstarter {
         return zeile;
     }
 
-    /** Direkter Aufruf: nur die nötigen Variablen, keine geerbten (Secrets liegen ohnehin nie in Variablen, Regel 7). */
+    /** Direkter Aufruf: nur die für Werkzeuge benötigten Variablen. */
     private void umgebung(Map<String, String> umgebung, Path laufverzeichnis) {
         umgebung.clear();
         umgebung.put("PATH", einstellungen.pfad());
-        umgebung.put("HOME", laufverzeichnis.toString());
-        umgebung.put("TMPDIR", laufverzeichnis.toString());
         umgebung.put("LANG", "C.UTF-8");
         umgebung.put("OMP_THREAD_LIMIT", "1");
+        umgebung.put("HOME", laufverzeichnis.toString());
+        umgebung.put("TMPDIR", laufverzeichnis.toString());
     }
 
     private static String besitzer(Path verzeichnis) {
@@ -163,8 +186,10 @@ class Werkzeugstarter {
 
     private boolean containerEntfernen(String container) {
         try {
-            Process rm = new ProcessBuilder(einstellungen.docker(), "rm", "-f", container)
-                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
+            ProcessBuilder pb = new ProcessBuilder(einstellungen.docker(), "rm", "-f", container)
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+            einstellungen.dockerHost().ifPresent(host -> pb.environment().put("DOCKER_HOST", host));
+            Process rm = pb.start();
             if (!rm.waitFor(BEENDEN_FRIST.toSeconds() * 3, TimeUnit.SECONDS)) {
                 rm.destroyForcibly();
                 LOG.warnf("Container %s nicht entfernt", container);

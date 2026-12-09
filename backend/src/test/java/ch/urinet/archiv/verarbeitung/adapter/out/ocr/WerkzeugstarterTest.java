@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -138,6 +139,15 @@ class WerkzeugstarterTest {
     }
 
     @Test
+    void startpruefungFuehrtEinenIsoliertenContaineraufrufAus() throws Exception {
+        String image = WerkzeugImage.sicherstellen();
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of(image), "docker",
+                "/usr/bin:/bin");
+
+        WerkzeugContainerPruefung.pruefen(einstellungen);
+    }
+
+    @Test
     void speicherKnappUnterDerGrenzeLaeuft() throws Exception {
         Werkzeugstarter starter = imContainer(128L * 1024 * 1024);
 
@@ -172,10 +182,24 @@ class WerkzeugstarterTest {
                 "--data=536870912", "--", "pdftotext", "a");
     }
 
+    @Test
+    void produktionsvolumeBindetNurDasLaufunterverzeichnisEin() {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of("werkzeuge:test"),
+                "docker", "/usr/bin:/bin", Optional.of("archiv_arbeit"), Optional.of("ocr"), Optional.empty());
+
+        List<String> zeile = new Werkzeugstarter(einstellungen, Clock.systemUTC())
+                .befehlszeile(Befehl.von("pdftotext", "a"), lauf, "archiv-ocr-x");
+
+        assertThat(zeile).contains("--network", "none", "--cap-drop", "ALL",
+        "--mount", "type=volume,source=archiv_arbeit,target=" + lauf + ",volume-subpath=ocr/"
+                        + lauf.getFileName());
+        assertThat(zeile).doesNotContain("-v", lauf + ":" + lauf);
+    }
+
     private Werkzeugstarter direkt() {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "docker",
                 "/usr/bin:/bin");
-        return new Werkzeugstarter(einstellungen, Clock.systemUTC());
+        return new Werkzeugstarter(einstellungen, Clock.systemUTC(), () -> "archiv-ocr-test", Map.of());
     }
 
     private Werkzeugstarter imContainer(long maxSpeicherBytes) throws Exception {

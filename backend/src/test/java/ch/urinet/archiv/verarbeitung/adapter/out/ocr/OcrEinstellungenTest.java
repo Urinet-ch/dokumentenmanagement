@@ -60,4 +60,17 @@ class OcrEinstellungenTest {
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, Path.of(pfad), Optional.empty(),
                 "docker", "/usr/bin")).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void volumenUnterpfadIstRelativUndSicher() {
+        assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, Path.of("/tmp/archiv-ocr"),
+                Optional.of("werkzeuge:test"), "docker", "/usr/bin", Optional.of("archiv_arbeit"),
+                Optional.of("../andere-dateien"), Optional.empty()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("container-volume-subpfad");
+
+        assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, Path.of("/tmp/archiv-ocr"),
+                Optional.of("werkzeuge:test"), "docker", "/usr/bin", Optional.of("archiv_arbeit"),
+                Optional.empty(), Optional.empty()))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("müssen gemeinsam gesetzt sein");
+    }
 }
