@@ -9,7 +9,7 @@ Funktionalität: Vollexport und Abbau
     Dann ist die Formelzelle in der CSV entschärft
 
   @req-8.2
-  Szenario: Das ZIP enthält Original, Arbeitsfassung, PDF/A, Metadaten und Manifest mit stimmenden Prüfsummen
+  Szenario: Das ZIP enthält Dokumente, Protokolle und Manifest mit stimmenden Prüfsummen
     Wenn ein Vollexport mit einem Dokument und einem Manifest geschrieben wird
     Dann enthält das ZIP Original, Arbeitsfassung, PDF/A, Metadaten und Manifest
     Und die Prüfsummenliste stimmt mit dem Inhalt des ZIP überein
@@ -23,6 +23,11 @@ Funktionalität: Vollexport und Abbau
   Szenario: Eine zu grosse aktuelle Konfiguration verhindert den gesamten Vollexport
     Wenn die Grössenprüfung der aktuellen Konfiguration den Vollexport ablehnt
     Dann wird kein Teil-ZIP abgeschlossen und der Grenzfehler festgehalten
+
+  @req-8.3
+  Szenario: Ein unvollständiger Vollexport verhindert den Abbau
+    Wenn ein unvollständiger Vollexport vorliegt
+    Dann bricht der Abbau vor jeder Löschung ab
 
   @req-8.3
   Szenario: Ein veralteter Vollexport verhindert die Deaktivierung

@@ -151,6 +151,67 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
         return dateien;
     }
 
+    @Override
+    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+        return protokollZeilen("zugriff_protokoll", nach, anzahl);
+    }
+
+    @Override
+    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+        return protokollZeilen("benutzer_verzeichnis", nach, anzahl);
+    }
+
+    private List<ProtokollZeile> protokollZeilen(String tabelle, Optional<Long> nach, int anzahl) {
+        if (anzahl < 1 || anzahl > 1000) {
+            throw new IllegalArgumentException("Seitengrösse muss zwischen 1 und 1000 liegen");
+        }
+        String s = schema();
+        String sql = "select id, to_jsonb(p)::text from " + s + "." + tabelle + " p where id > ? "
+                + "order by id limit ?";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            abfrage.setLong(1, nach.orElse(0L));
+            abfrage.setInt(2, anzahl);
+            List<ProtokollZeile> zeilen = new ArrayList<>();
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                while (zeile.next()) {
+                    zeilen.add(new ProtokollZeile(zeile.getLong(1), zeile.getString(2)));
+                }
+            }
+            return zeilen;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Mandantenprotokoll für Vollexport nicht gelesen", e);
+        }
+    }
+
+    @Override
+    public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+        if (anzahl < 1 || anzahl > 1000) {
+            throw new IllegalArgumentException("Seitengrösse muss zwischen 1 und 1000 liegen");
+        }
+        String s = schema();
+        String sql = "select tabelle, zeile_id, to_jsonb(p)::text from " + s
+                + ".protokoll_blatt p where (tabelle, zeile_id) > (?, ?) order by tabelle, zeile_id limit ?";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            abfrage.setString(1, nach.map(ProtokollBlattMarke::tabelle).orElse(""));
+            abfrage.setLong(2, nach.map(ProtokollBlattMarke::zeileId).orElse(0L));
+            abfrage.setInt(3, anzahl);
+            List<ProtokollBlattZeile> zeilen = new ArrayList<>();
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                while (zeile.next()) {
+                    ProtokollBlattMarke marke = new ProtokollBlattMarke(zeile.getString(1), zeile.getLong(2));
+                    zeilen.add(new ProtokollBlattZeile(marke, zeile.getString(3)));
+                }
+            }
+            return zeilen;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Manifestblätter für Vollexport nicht gelesen", e);
+        }
+    }
+
     private String schema() {
         String schema = aufloesung.schema();
         if (!SCHEMA.matcher(schema).matches()) {

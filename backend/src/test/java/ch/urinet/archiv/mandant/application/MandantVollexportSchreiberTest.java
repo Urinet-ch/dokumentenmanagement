@@ -63,6 +63,9 @@ class MandantVollexportSchreiberTest {
             assertThat(text(zip, "metadaten.json")).contains(id.toString());
             assertThat(text(zip, "metadaten.csv")).contains(id.toString(), "ARCHIVIERT");
             assertThat(text(zip, "manifeste.csv")).contains("manifest/m");
+            assertThat(text(zip, "zugriff_protokoll.jsonl")).contains("\"aktion\":\"ANZEIGEN\"");
+            assertThat(text(zip, "benutzer_verzeichnis.jsonl")).contains("\"benutzer\":\"synthetic-user\"");
+            assertThat(text(zip, "protokoll_blatt.jsonl")).contains("\"tabelle\":\"zugriff_protokoll\"");
             assertThat(text(zip, "wissensbasis.zip")).isEqualTo("Wissenspaket");
             assertThat(text(zip, "konfiguration.json")).isEqualTo("{\"version\":2}");
             assertThat(text(zip, "konfiguration/versionen.json"))
@@ -191,6 +194,27 @@ class MandantVollexportSchreiberTest {
             @Override
             public List<Manifestdatei> manifeste() {
                 return manifeste;
+            }
+
+            @Override
+            public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                return nach.isEmpty() ? List.of(new ProtokollZeile(1, "{\"id\":1,\"aktion\":\"ANZEIGEN\"}"))
+                        : List.of();
+            }
+
+            @Override
+            public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                return nach.isEmpty()
+                        ? List.of(new ProtokollZeile(1, "{\"id\":1,\"benutzer\":\"synthetic-user\"}"))
+                        : List.of();
+            }
+
+            @Override
+            public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                return nach.isEmpty()
+                        ? List.of(new ProtokollBlattZeile(new ProtokollBlattMarke("zugriff_protokoll", 1),
+                                "{\"tabelle\":\"zugriff_protokoll\",\"zeile_id\":1}"))
+                        : List.of();
             }
         };
     }

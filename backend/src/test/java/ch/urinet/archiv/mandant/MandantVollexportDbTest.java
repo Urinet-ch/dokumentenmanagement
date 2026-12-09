@@ -34,6 +34,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,6 +46,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.DriverManager;
+import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -156,6 +159,113 @@ class MandantVollexportDbTest {
     }
 
     @Test
+    void protokollDatenWerdenMandantengetrenntGelesenUndVerhindernVeraltetenExport() throws Exception {
+        String kennung = "synthetic-" + UUID.randomUUID();
+        LocalDate manifestDatum = LocalDate.now().plusDays(10_000 + Math.floorMod(kennung.hashCode(), 100_000));
+        Instant protokollZeit = Instant.parse("2098-01-01T00:00:00Z");
+        try {
+            long zugriffId;
+            long verzeichnisId;
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details)
+                        values (?, ?, 'ANZEIGEN', ?::jsonb) returning id
+                        """)) {
+                    einfuegen.setTimestamp(1, Timestamp.from(protokollZeit));
+                    einfuegen.setString(2, kennung);
+                    einfuegen.setString(3, "{\"kennung\":\"" + kennung + "\"}");
+                    try (ResultSet zeile = einfuegen.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        zugriffId = zeile.getLong(1);
+                    }
+                }
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.benutzer_verzeichnis
+                            (zeit, benutzer, name, rolle, gueltig_von, anlass, erfasst_von)
+                        values (?, ?, 'Synthetic User', 'INHABER', ?, 'AKTION', 'test') returning id
+                        """)) {
+                    einfuegen.setTimestamp(1, Timestamp.from(protokollZeit));
+                    einfuegen.setString(2, kennung);
+                    einfuegen.setTimestamp(3, Timestamp.from(protokollZeit));
+                    try (ResultSet zeile = einfuegen.executeQuery()) {
+                        assertThat(zeile.next()).isTrue();
+                        verzeichnisId = zeile.getLong(1);
+                    }
+                }
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.manifest
+                            (datum, bis, sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256,
+                             sig_s3_version)
+                        values (?, ?, ?, 1, '{}'::jsonb, 'manifest/synthetic', 'v1', ?, 'v1')
+                        """)) {
+                    einfuegen.setObject(1, manifestDatum);
+                    einfuegen.setTimestamp(2, Timestamp.from(protokollZeit));
+                    einfuegen.setString(3, "a".repeat(64));
+                    einfuegen.setString(4, "b".repeat(64));
+                    einfuegen.executeUpdate();
+                }
+                try (PreparedStatement einfuegen = verbindung.prepareStatement("""
+                        insert into m_urinet.protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256)
+                        values ('zugriff_protokoll', ?, ?, ?)
+                        """)) {
+                    einfuegen.setLong(1, zugriffId);
+                    einfuegen.setObject(2, manifestDatum);
+                    einfuegen.setString(3, "c".repeat(64));
+                    einfuegen.executeUpdate();
+                }
+                verbindung.commit();
+            }
+
+            List<MandantVollexportDaten.ProtokollZeile> protokoll = THREADS.submit(
+                    () -> kontext.mit(A, () -> daten.zugriffProtokoll(Optional.of(zugriffId - 1), 500))).get();
+            List<MandantVollexportDaten.ProtokollZeile> verzeichnis = THREADS.submit(
+                    () -> kontext.mit(A, () -> daten.benutzerVerzeichnis(Optional.of(verzeichnisId - 1), 500))).get();
+            List<MandantVollexportDaten.ProtokollBlattZeile> blaetter = THREADS.submit(
+                    () -> kontext.mit(A, () -> daten.protokollBlaetter(Optional.of(
+                            new MandantVollexportDaten.ProtokollBlattMarke("zugriff_protokoll", zugriffId - 1)),
+                            500))).get();
+            assertThat(protokoll).anySatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
+            assertThat(verzeichnis).anySatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
+            assertThat(blaetter).anySatisfy(zeile -> assertThat(zeile.json())
+                    .contains("zugriff_protokoll", Long.toString(zugriffId)));
+            assertThat(THREADS.submit(() -> kontext.mit(B,
+                    () -> daten.zugriffProtokoll(Optional.empty(), 500))).get())
+                    .noneSatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit);
+        } finally {
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
+                try (var befehl = verbindung.createStatement()) {
+                    befehl.execute("set local session_replication_role = replica");
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.protokoll_blatt where manifest_datum = ?")) {
+                    loeschen.setObject(1, manifestDatum);
+                    loeschen.executeUpdate();
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.manifest where datum = ?")) {
+                    loeschen.setObject(1, manifestDatum);
+                    loeschen.executeUpdate();
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.benutzer_verzeichnis where benutzer = ?")) {
+                    loeschen.setString(1, kennung);
+                    loeschen.executeUpdate();
+                }
+                try (PreparedStatement loeschen = verbindung.prepareStatement(
+                        "delete from m_urinet.zugriff_protokoll where benutzer = ?")) {
+                    loeschen.setString(1, kennung);
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            }
+        }
+    }
+
+    @Test
     void konfigurationsversionenWerdenVollstaendigUndMandantengetrenntGestreamt(@TempDir Path temp) throws Exception {
         exportVersionenAngelegt = true;
         try (Connection verbindung = datenbank.getConnection();
@@ -244,6 +354,21 @@ class MandantVollexportDbTest {
                 public List<Manifestdatei> manifeste() {
                     return List.of();
                 }
+
+                @Override
+                public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                    return List.of();
+                }
+
+                @Override
+                public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                    return List.of();
+                }
+
+                @Override
+                public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+                    return List.of();
+                }
             };
             try (OutputStream datei = Files.newOutputStream(pfad)) {
                 new MandantVollexportSchreiber(leer, (AblagePort)
@@ -327,6 +452,21 @@ class MandantVollexportDbTest {
 
                     @Override
                     public List<Manifestdatei> manifeste() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
                         return List.of();
                     }
                 };
@@ -576,6 +716,21 @@ class MandantVollexportDbTest {
 
                     @Override
                     public List<Manifestdatei> manifeste() {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
                         return List.of();
                     }
                 };
