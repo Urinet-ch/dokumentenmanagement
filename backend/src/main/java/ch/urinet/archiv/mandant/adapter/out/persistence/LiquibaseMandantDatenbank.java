@@ -42,8 +42,9 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      */
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
-            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag",
-            "steuer_nachlauf_korrektur");
+            "wissensseite_version_dokument", "wissens_log", "steuer_jahresfreigabe", "steuer_markierung",
+            "steuer_markierung_version", "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur",
+            "dokument_beziehung");
     /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
     static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
