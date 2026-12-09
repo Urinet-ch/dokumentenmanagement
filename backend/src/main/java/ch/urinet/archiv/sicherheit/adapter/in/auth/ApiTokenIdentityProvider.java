@@ -1,6 +1,7 @@
 package ch.urinet.archiv.sicherheit.adapter.in.auth;
 
 import ch.urinet.archiv.sicherheit.application.ApiTokenPruefung;
+import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokoll;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
 import ch.urinet.archiv.sicherheit.application.WebseitenAbsenderPruefung;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
@@ -13,6 +14,7 @@ import io.quarkus.security.runtime.QuarkusPrincipal;
 import io.quarkus.security.runtime.QuarkusSecurityIdentity;
 import io.smallrye.mutiny.Uni;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import org.jboss.logging.Logger;
 
 /**
@@ -26,10 +28,18 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
     private static final Logger LOG = Logger.getLogger(ApiTokenIdentityProvider.class);
     private final ApiTokenPruefung pruefung;
     private final WebseitenAbsenderPruefung absenderPruefung;
+    private final SchluesselEreignisProtokoll ereignisse;
 
-    public ApiTokenIdentityProvider(ApiTokenPruefung pruefung, WebseitenAbsenderPruefung absenderPruefung) {
+    @Inject
+    public ApiTokenIdentityProvider(ApiTokenPruefung pruefung, WebseitenAbsenderPruefung absenderPruefung,
+                                    SchluesselEreignisProtokoll ereignisse) {
         this.pruefung = pruefung;
         this.absenderPruefung = absenderPruefung;
+        this.ereignisse = ereignisse;
+    }
+
+    public ApiTokenIdentityProvider(ApiTokenPruefung pruefung, WebseitenAbsenderPruefung absenderPruefung) {
+        this(pruefung, absenderPruefung, new SchluesselEreignisProtokoll(e -> { }));
     }
 
     @Override
@@ -45,6 +55,7 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
             if (client.absenderPruefen() && !absenderPruefung.erlaubt(client.webseite().orElseThrow(),
                     anfrage.absenderIp())) {
                 LOG.warnf("Webseiten-Schlüssel wegen Absender abgelehnt: id=%s", client.id());
+                ereignisse.pruefungFehlgeschlagen(client);
                 throw new AuthenticationFailedException("API-Token abgelehnt");
             }
             return identitaet(client);

@@ -328,6 +328,24 @@ public class WebseitenSchritte {
         assertThat(antwort.header("WWW-Authenticate")).isEqualTo("Bearer");
     }
 
+    @Dann("das Zugriffsprotokoll enthält die fehlgeschlagene Prüfung des Webseiten-Schlüssels ohne Geheimnis")
+    public void fehlgeschlageneSchluesselpruefungProtokolliert() throws SQLException {
+        ApiToken token = ApiToken.lesen(absenderToken).orElseThrow();
+        String sql = "select details from " + new MandantCode("urinet").schema()
+                + ".zugriff_protokoll where aktion = 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN' "
+                + "and details ->> 'tokenId' = ?";
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, token.id());
+            try (var zeilen = abfrage.executeQuery()) {
+                assertThat(zeilen.next()).isTrue();
+                assertThat(zeilen.getString("details")).contains(token.id())
+                        .doesNotContain(token.geheimnis(), token.text());
+                assertThat(zeilen.next()).isFalse();
+            }
+        }
+    }
+
     @Wenn("die Webseite den Schlüssel erstmals an der Probe verwendet")
     public void schluesselErstmalsVerwenden() {
         antwort = probe(webseitenToken);

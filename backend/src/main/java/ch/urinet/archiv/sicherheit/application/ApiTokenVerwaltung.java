@@ -5,6 +5,7 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.mandant.application.MandantVerzeichnis;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
@@ -40,23 +41,39 @@ public class ApiTokenVerwaltung {
     private final MandantVerzeichnis verzeichnis;
     private final HashSperre sperre;
     private final BenutzerVerzeichnisPflege benutzerVerzeichnis;
+    private final SchluesselEreignisProtokoll ereignisse;
     private final Clock uhr;
     private final SecureRandom zufall = new SecureRandom();
 
     @Inject
     public ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
+                              HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis,
+                              SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC(), ereignisse);
+    }
+
+    public ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
                               HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis) {
-        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC());
+        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC(),
+                new SchluesselEreignisProtokoll(e -> { }));
     }
 
     ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
                        HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr) {
+        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, uhr,
+                new SchluesselEreignisProtokoll(e -> { }));
+    }
+
+    ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
+                       HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr,
+                       SchluesselEreignisProtokoll ereignisse) {
         this.register = register;
         this.hasher = hasher;
         this.verzeichnis = verzeichnis;
         this.sperre = sperre;
         this.benutzerVerzeichnis = benutzerVerzeichnis;
         this.uhr = uhr;
+        this.ereignisse = ereignisse;
     }
 
     /** Das neue Token mit seinem Eintrag; {@code token} ist die einzige Stelle, an der das Geheimnis vorkommt. */
@@ -68,12 +85,20 @@ public class ApiTokenVerwaltung {
      * fehlt → {@code PFLICHTFELD_FEHLT}; Name zu lang oder mit Steuerzeichen, Scope unbekannt → {@code ANFRAGE_UNGUELTIG};
      * kein Platz für den Hash innerhalb der Wartezeit → {@code UEBERLASTET}.
      */
+    @Transactional
     public Erstellt erstellen(String mandant, String name, String scope) {
         return erstellen(mandant, name, scope, Optional.empty());
     }
 
     /** Das Ablaufdatum ist einschliesslich des gewählten Tages in Europe/Zurich gültig. */
+    @Transactional
     public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis) {
+        return erstellen(mandant, name, scope, gueltigBis, Optional.empty());
+    }
+
+    @Transactional
+    public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
+                              Optional<String> erfasstVon) {
         MandantCode code = aktiverMandant(mandant);
         String bereinigt = name == null ? "" : name.strip();
         if (bereinigt.isEmpty() || scope == null || scope.isBlank()) {
@@ -93,6 +118,7 @@ public class ApiTokenVerwaltung {
                 Optional.empty(), Optional.empty(), Optional.empty(), ablauf, false);
         String hash = sperre.ausfuehren(() -> hasher.hashen(token.geheimnis()));
         register.anlegen(client, hash);
+        ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_ANLEGEN, erfasstVon);
         LOG.infof("API-Token angelegt: id=%s mandant=%s scope=%s gueltigBis=%s", client.id(), client.mandant(),
                 gueltig.code(), ablauf.map(Instant::toString).orElse("ohne"));
         return new Erstellt(client, token);
@@ -116,21 +142,34 @@ public class ApiTokenVerwaltung {
                 .orElseThrow(() -> new IllegalStateException("API-Token nach dem Widerruf nicht lesbar"));
         benutzerVerzeichnis.tokenWiderrufen(mandant, ApiToken.principal(id), client.name(), client.erstellt(),
                 erfasstVon);
+        ereignisse.erfassen(client, ProtokollAktion.SCHLUESSEL_WIDERRUF, erfasstVon);
         LOG.infof("API-Token widerrufen: id=%s mandant=%s", id, mandant.wert());
     }
 
     @Transactional
     public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum) {
+        gueltigBisSetzen(mandant, id, datum, Optional.empty());
+    }
+
+    @Transactional
+    public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum, Optional<String> erfasstVon) {
         Instant ablauf = ablauf(Optional.ofNullable(datum))
                 .orElseThrow(() -> new FachFehler(Fehlercode.PFLICHTFELD_FEHLT));
         gueltigkeitAendern(mandant, id, Optional.of(ablauf));
+        ereignisse.erfassen(mandant, id, ProtokollAktion.SCHLUESSEL_AENDERN, erfasstVon);
         LOG.infof("Ablauf des API-Tokens geändert: id=%s mandant=%s gueltigBis=%s", id, mandant.wert(),
                 ablauf.toString());
     }
 
     @Transactional
     public void gueltigBisEntfernen(MandantCode mandant, String id) {
+        gueltigBisEntfernen(mandant, id, Optional.empty());
+    }
+
+    @Transactional
+    public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> erfasstVon) {
         gueltigkeitAendern(mandant, id, Optional.empty());
+        ereignisse.erfassen(mandant, id, ProtokollAktion.SCHLUESSEL_AENDERN, erfasstVon);
         LOG.infof("Ablauf des API-Tokens entfernt: id=%s mandant=%s", id, mandant.wert());
     }
 

@@ -3,6 +3,8 @@ package ch.urinet.archiv.sicherheit.application;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnis;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
+import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.protokoll.domain.VerzeichnisEintrag;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -15,8 +17,10 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,10 +33,13 @@ class WebseitenSchluesselVerwaltungTest {
 
     private final Register register = new Register();
     private final HashSperre sperre = new HashSperre(1, Duration.ZERO);
+    private final List<ZugriffEintrag> protokolliert = new ArrayList<>();
+    private final SchluesselEreignisProtokoll ereignisProtokoll =
+            new SchluesselEreignisProtokoll(protokolliert::add);
     private final WebseitenSchluesselVerwaltung verwaltung = new WebseitenSchluesselVerwaltung(register,
             new ApiTokenVerwaltung(register, new Hasher(), code -> Optional.of("m_" + code.wert()), sperre,
-                    new BenutzerVerzeichnisPflege(new LeeresVerzeichnis())),
-            new Hasher(), code -> Optional.of("m_" + code.wert()), sperre);
+                    new BenutzerVerzeichnisPflege(new LeeresVerzeichnis()), Clock.systemUTC(), ereignisProtokoll),
+            new Hasher(), code -> Optional.of("m_" + code.wert()), sperre, ereignisProtokoll);
 
     @Test
     void erstelltWebseitenschluesselMitFestemScopeUndSpeichertNurDenHash() {
@@ -77,6 +84,12 @@ class WebseitenSchluesselVerwaltungTest {
         assertThat(neu.client().hoechsteStufe()).isEqualTo(alt.client().hoechsteStufe());
         assertThat(neu.client().absenderPruefen()).isTrue();
         assertThat(neu.client().gueltigBis()).isEmpty();
+        assertThat(protokolliert).extracting(e -> e.aktion())
+                .containsExactly(ProtokollAktion.SCHLUESSEL_ANLEGEN, ProtokollAktion.SCHLUESSEL_ANLEGEN,
+                        ProtokollAktion.SCHLUESSEL_ROTATION);
+        assertThat(protokolliert).extracting(e -> e.details().tokenId())
+                .containsExactly(alt.client().id(), neu.client().id(), alt.client().id());
+        assertThat(protokolliert.toString()).doesNotContain(alt.token().geheimnis(), neu.token().geheimnis());
     }
 
     @Test
@@ -113,6 +126,8 @@ class WebseitenSchluesselVerwaltungTest {
         assertThat(verwaltung.widerrufen(id).aktiv()).isTrue();
         assertThat(verwaltung.widerrufen(id).aktiv()).isFalse();
         assertThat(register.eintraege.get(id).client().aktiv()).isFalse();
+        assertThat(protokolliert).extracting(e -> e.aktion())
+                .containsExactly(ProtokollAktion.SCHLUESSEL_ANLEGEN, ProtokollAktion.SCHLUESSEL_WIDERRUF);
     }
 
     @Test

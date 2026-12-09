@@ -60,6 +60,7 @@ Funktionalität: Webseiten-Schlüssel (Aufgabe 11.7)
     Dann antwortet die Webseiten-Schnittstelle mit Status 200
     Wenn die Webseite mit Absender «203.0.113.42» die Probe aufruft
     Dann ist die Antwort 401 «NICHT_ANGEMELDET» mit «WWW-Authenticate: Bearer»
+    Und das Zugriffsprotokoll enthält die fehlgeschlagene Prüfung des Webseiten-Schlüssels ohne Geheimnis
 
   @req-12.6
   Szenario: Ein Webseiten-Schlüssel mit Absenderprüfung wird ohne Konfiguration abgelehnt

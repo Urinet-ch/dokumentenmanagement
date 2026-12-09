@@ -103,4 +103,5 @@
     <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
     <include file="changesets/192-verarbeitung-grenzkontingent.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/193-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
