@@ -134,7 +134,7 @@ Funktionalität: Einsicht ins Zugriffsprotokoll und Benutzerverzeichnis (Aufgabe
       | benutzer           | name               | rolle       | aktion   | dokument | ip |
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   |    |
       | treuhaender-urinet | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   |    |
-      | treuhaender-urinet | Früherer Name      | MITARBEITER | ANZEIGEN | NORMAL   |    |
+      | treuhaender-urinet | Früherer Name      | MITARBEITER | ANZEIGEN | NORMAL   | -  |
 
   @req-10.10
   Szenario: Der Inhaber erfasst einen Austritt; die Zuordnung endet mit einer neuen Zeile, nicht durch Ändern

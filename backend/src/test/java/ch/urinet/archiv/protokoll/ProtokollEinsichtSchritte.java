@@ -209,7 +209,15 @@ public class ProtokollEinsichtSchritte {
             assertThat(ist.get("aktion")).as("aktion %d", i).isEqualTo(soll.get("aktion"));
             assertThat(ist.get("dokumentId")).as("dokument %d", i).isEqualTo(soll.get("dokument") == null ? null
                     : Testdokumente.NAMEN.get(soll.get("dokument")).toString());
-            assertThat(ist.get("ip")).as("ip %d", i).isEqualTo(soll.get("ip"));
+            String ip = soll.get("ip");
+            if ("-".equals(ip)) {
+                assertThat(ist.get("ip")).as("ip %d", i).isNull();
+            } else if (ip == null || ip.isBlank()) {
+                // Leere Zellen bleiben portabel; «-» markiert einen manuell angelegten Eintrag ohne Quelladresse.
+                assertThat(IpAdresse.aus((String) ist.get("ip"))).as("gültige Quelladresse %d", i).isPresent();
+            } else {
+                assertThat(ist.get("ip")).as("ip %d", i).isEqualTo(ip);
+            }
         }
     }
 
