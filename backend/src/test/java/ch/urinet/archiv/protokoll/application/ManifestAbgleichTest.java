@@ -7,6 +7,7 @@ import ch.urinet.archiv.ablage.domain.ManifestDatei;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.MehrdeutigeVersion;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestFortschritt.Stand;
 import ch.urinet.archiv.protokoll.adapter.out.json.JacksonJsonLeser;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -150,6 +153,18 @@ class ManifestAbgleichTest {
         assertThatThrownBy(() -> abgleich(() -> {
             throw gestoert;
         }).lesen(MANDANT, fenster(json))).isSameAs(gestoert);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void erkenntDasFaelligeFensterNachDemLetztenManifest() {
+        ManifestFortschritt fortschritt = mandant -> Optional.of(new Stand(DATUM.minusDays(1),
+                Instant.parse("2026-11-29T23:00:00Z")));
+        ManifestAbgleich abgleich = new ManifestAbgleich(null, null, null, null, fortschritt, null,
+                Duration.ofHours(1));
+
+        assertThat(abgleich.fehlendesNeuestes(MANDANT, Instant.parse("2026-12-03T03:00:00Z")))
+                .contains(DATUM);
     }
 
     private static byte[] manifest(List<ManifestEintrag> eintraege) {

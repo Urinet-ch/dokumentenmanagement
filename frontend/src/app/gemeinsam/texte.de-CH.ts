@@ -750,6 +750,17 @@ export const TEXTE = {
     abmelden: {
       hinweis:
         'Melden Sie sich auf einem Gerät, das auch andere benutzen, nach der Arbeit immer ab.',
+      titel: 'Aufnahmen vor dem Abmelden',
+      frage: (anzahl: number) =>
+        `Auf diesem Gerät ${anzahl === 1 ? 'liegt 1 eigene Erfassung' : `liegen ${anzahl} eigene Erfassungen`} ` +
+        'noch nicht hochgeladen. «Behalten und abmelden» lässt Originale und Arbeitsfassungen auf diesem Gerät. ' +
+        '«Löschen und abmelden» entfernt sie endgültig vom Gerät.',
+      behalten: 'Behalten und abmelden',
+      loeschen: 'Löschen und abmelden',
+      abbrechen: 'Abbrechen',
+      fehler:
+        'Die Warteschlange konnte nicht geprüft oder gelöscht werden. Sie bleiben angemeldet. Bitte versuchen Sie es erneut.',
+      erneut: 'Erneut versuchen',
     },
   },
   httpFehler: {
@@ -900,6 +911,8 @@ export const TEXTE = {
       'Jedes Dokument wird einmal erfasst, in PDF/A umgewandelt, per Texterkennung gelesen und landet mit KI-Vorschlag im Eingangskorb.',
     warteschlange: 'Warteschlange',
     warteschlangeHinweis: 'wird auch offline gehalten',
+    bereinigungFehler:
+      'Alte Aufnahmen konnten nicht automatisch entfernt werden. Bitte laden Sie die App neu, bevor Sie weiterarbeiten.',
     aufnahmeBildNichtPruefbar:
       'Die Bildabmessungen konnten nicht geprüft werden. Bitte wählen Sie ein JPEG, PNG, WebP oder HEIC.',
   },
@@ -2791,10 +2804,6 @@ export const TEXTE = {
     bestaetigen: 'Bestätigen',
     grund: 'Grund',
     grundWaehlen: 'Bitte wählen',
-    passkeysOption: (anzahl: number) =>
-      `Auch ${anzahl === 1 ? 'den Passkey' : `die ${anzahl} Passkeys`} löschen`,
-    passkeysHinweis:
-      'Die Person meldet sich danach mit Passwort und Zwei-Faktor-Anmeldung an und richtet bei Bedarf einen neuen Passkey ein. Gerätedaten sehen Sie nicht.',
     aktionen: {
       sperren: {
         titel: 'Benutzer sperren',
@@ -2813,12 +2822,12 @@ export const TEXTE = {
       reaktivieren: {
         titel: 'Benutzer reaktivieren',
         wirkung:
-          'Die Person erhält eine neue Einladung und richtet ihr Passwort und die Zwei-Faktor-Anmeldung neu ein.',
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine neue Einladung und richtet den Zugang neu ein.',
       },
       zugangZuruecksetzen: {
         titel: 'Zugang zurücksetzen',
         wirkung:
-          'Die Sitzungen enden und die Person erhält eine E-Mail, um Passwort und Zwei-Faktor-Anmeldung neu einzurichten.',
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine E-Mail und richtet den Zugang neu ein.',
       },
       einladung: {
         titel: 'Einladung erneut senden',

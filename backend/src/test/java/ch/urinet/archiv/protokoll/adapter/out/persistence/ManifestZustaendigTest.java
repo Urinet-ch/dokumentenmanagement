@@ -134,6 +134,22 @@ class ManifestZustaendigTest {
     }
 
     @Test
+    void prueflaufLiestFestgehalteneFensterSeitDerFortsetzungsmarke() {
+        LocalDate datum = LocalDate.parse("2001-01-01");
+        List<Zustaendig> ergebnis = zurueckgerollt(() -> {
+            manifest(datum, null, T1);
+            return daten.prueflaufFenster(Optional.of(datum.minusDays(1)), 1);
+        });
+
+        assertThat(ergebnis).singleElement().satisfies(fenster -> {
+            assertThat(fenster.datum()).isEqualTo(datum);
+            assertThat(fenster.von()).isEmpty();
+            assertThat(fenster.bis()).isEqualTo(T1);
+            assertThat(fenster.sha256()).hasSize(64);
+        });
+    }
+
+    @Test
     void sperrpruefstandLiestDiePersistierteHistorischeSperre() {
         LocalDate datum = LocalDate.parse("2001-01-01");
         Instant sperreBis = Instant.parse("2011-01-01T12:00:00Z");
