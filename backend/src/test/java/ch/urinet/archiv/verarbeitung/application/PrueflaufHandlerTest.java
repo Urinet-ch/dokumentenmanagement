@@ -613,6 +613,48 @@ class PrueflaufHandlerTest {
 
     @Test
     @org.junit.jupiter.api.Tag("req-15.5")
+    void abweichendePruefsummeDesBestandseintragsWirdGemeldet() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        pruefsummen.put(SCHLUESSEL, "b".repeat(64));
+        manifestInhalt.put(MANIFEST_DATUM, new Eintraege(MANIFEST_DATUM,
+                Map.of(new Eintrag(DOKUMENT, "original", 1), "b".repeat(64))));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(
+                new Abweichung(Art.PRUEFSUMME, Optional.of(DOKUMENT), SCHLUESSEL, Optional.of("v1")),
+                new Abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME, Optional.of(DOKUMENT),
+                        "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void gleichePruefsummeDesBestandseintragsBleibtOhneBefund() throws Exception {
+        Speicher speicher = new Speicher(Stufe.A);
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void unvollstaendigeFensterketteWirdGemeldet() throws Exception {
+        manifestFenster = List.of(new Fenster(MANIFEST_DATUM, MANIFEST_FENSTER.von(), MANIFEST_FENSTER.bis(),
+                MANIFEST_FENSTER.sha256(), MANIFEST_FENSTER.vorherSha256(), false));
+        archivVersionen = List.of(new Objektversion(SCHLUESSEL, "v1", false));
+        Speicher speicher = new Speicher(Stufe.A);
+
+        lauf(handler(speicher), speicher);
+
+        assertThat(speicher.abweichungen).containsExactly(new Abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG,
+                Optional.empty(), "manifest/" + MANIFEST_DATUM, Optional.empty()));
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
     void fehlendesNeuestesManifestWirdGemeldet() throws Exception {
         manifestFenster = List.of();
         manifestVersionen = List.of();
@@ -882,12 +924,12 @@ class PrueflaufHandlerTest {
             }
 
             @Override
-            public Set<Eintrag> bestand(MandantCode mandant, Fenster fenster) {
+            public Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster) {
                 return speicher.dokumente.stream()
                         .filter(dokument -> dokument.archiviert().filter(fenster::enthaelt).isPresent())
                         .flatMap(dokument -> dokument.dateien().stream().filter(Datei::imManifest)
                                 .map(datei -> new Eintrag(dokument.id(), datei.variante(), datei.nr())))
-                        .collect(java.util.stream.Collectors.toSet());
+                        .collect(java.util.stream.Collectors.toUnmodifiableMap(e -> e, e -> SHA));
             }
 
             @Override
