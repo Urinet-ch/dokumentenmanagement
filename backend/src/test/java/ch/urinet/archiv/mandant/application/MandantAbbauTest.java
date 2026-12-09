@@ -534,5 +534,10 @@ class MandantAbbauTest {
         public void gemeinsamesSchemaBerechtigen() {
             throw new UnsupportedOperationException();
         }
+
+        @Override
+        public void migrationenPruefen(String schema) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

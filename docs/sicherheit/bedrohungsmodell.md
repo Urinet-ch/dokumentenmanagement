@@ -152,6 +152,7 @@ flowchart LR
 | D17 | VPS → Actions → Zweitkopie: asymmetrisch verschlüsselte Sicherung; Rückweg für die Restore-Probe als Chiffrat | Chiffrat | G13 |
 | D18 | Agenten, Entwickler, Dependabot, Fork-PRs → Repo → CI → `main` | Code, Workflows, Texte | G14 |
 | D19 | Archiv und CI → Logs, CI-Ausgaben, Issues (`ci-fehler.yml`), Alarm-Mails | IDs, Ereignisse | G15 |
+| D20 | Kurzlebiger Migrationsdienst → PostgreSQL | Datenbankänderungen mit Eigentümerrolle; Prüfung mit Laufzeitrolle | G16 |
 
 ## 5 Vertrauensgrenzen
 Die Grenzen G1 bis G10 und G13, G14 entsprechen den Zeilen der Tabelle in design.md; G11, G12 und G15 sind aus
@@ -168,13 +169,14 @@ Zugänge haben.
 | G6 Postfach → Worker (ergänzt) | Mails und Anhänge beliebiger Absender | B5, B6 |
 | G7 Datei → Werkzeuge im Worker | fremde Bytes | B5 |
 | G8 Dokumenttext → Sprachmodell → Werkzeuge, Vorschläge, Wissensseiten, Darstellung | fremder Text | B7, B9 |
-| G9 API/Worker → PostgreSQL | Mandantenkontext, Rechte der Datenbankrolle | B1, B8 |
+| G9 API/Worker → PostgreSQL | Mandantenkontext, eingeschränkte Laufzeitrolle | B1, B8 |
 | G10 API/Worker → Object Storage, Zeitstempel, Infomaniak AI, Keycloak-Admin-API, SMTP | Schlüssel, Inhalte, Hashes | B2, B7, B8, B14 |
 | G11 Browser und Gerät (ergänzt) | Token im Arbeitsspeicher, `sessionStorage`, IndexedDB, Service-Worker-Cache | B9 |
 | G12 Archiv ↔ Nachbarn auf der VPS (ergänzt) | Netze `web-archiv` und `intern`, Docker-Host, Volumes | B6, B11 |
 | G13 GitHub Actions → VPS | Bundle, Secrets, Chiffrat | B12, B13 |
 | G14 Agenten, Entwickler, Dependabot, öffentliche Beiträge → Repo | Code, Merges, Texte | B12 |
 | G15 Archiv und CI → Logs, Issues, Alarme (ergänzt) | Text, der das Archiv verlässt | B14 |
+| G16 Kurzlebiger Migrationsdienst → PostgreSQL | Eigentümerzugang nur während des Migrationslaufs | B8, B11 |
 
 ## 6 STRIDE je Vertrauensgrenze
 S Spoofing, T Tampering, R Repudiation, I Information Disclosure, D Denial of Service, E Elevation of Privilege.
@@ -336,6 +338,15 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Logflut.
 - **E** –
 - Vorhanden: tech.md «Konventionen Backend» (nur IDs loggen), Regel 6 (CI-Logs nur IDs), `docs/alarme.md`.
+
+### G16 Kurzlebiger Migrationsdienst → PostgreSQL
+- **S** Ein falsches oder nicht freigegebenes Artefakt führt einen Migrationslauf aus.
+- **T** Ein unvollständiger Migrationslauf verändert den Datenbankstand.
+- **R** Ein Lauf ohne nachvollziehbaren Exit-Code bleibt unbemerkt.
+- **I** Eigentümerzugang ist ausserhalb des kurzlebigen Dienstes verfügbar.
+- **D** Fehlgeschlagene Migration verhindert den Start von API und Worker.
+- **E** Laufzeitdienste erhalten Eigentümerrechte.
+- Vorhanden: derselbe freigegebene Image-Stand, `service_completed_successfully`, nicht persistierter Dienst und Secret-Dateien; API und Worker erhalten nur den Laufzeitzugang.
 
 ## 7 Missbrauchsfälle
 «Test» kennzeichnet Fälle, die nach Requirement 5.2 als automatischer Angriffs-Test nachzustellen sind (mindestens

@@ -41,8 +41,24 @@ class MandantMigrationTest {
 
         assertThat(migration.aktiveMigrieren()).isEqualTo(2);
         assertThat(datenbank.migrierteSchemas).containsExactly("m_urinet", "m_vhf_gsk");
+        assertThat(datenbank.gepruefteChangelogs)
+                .containsExactly("public", "m_urinet", "m_vhf_gsk", "m_urinet", "m_vhf_gsk");
         assertThat(gepruefteSchemas).containsExactly("m_urinet", "m_vhf_gsk");
         assertThat(datenbank.gemeinsameBerechtigungen).isEqualTo(1);
+    }
+
+    @Test
+    void fehlenderLiquibaseStandBrichtVorBereitschaftUndSchemaPruefungAb() {
+        TestDatenbank datenbank = new TestDatenbank();
+        datenbank.changelogFehlt = true;
+        List<String> gepruefteSchemas = new ArrayList<>();
+        MandantMigration migration = migration(datenbank, List.of(mandant("urinet", "m_urinet")), gepruefteSchemas);
+
+        assertThatThrownBy(migration::aktivePruefen)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Changeset fehlt");
+        assertThat(datenbank.gepruefteChangelogs).containsExactly("public");
+        assertThat(gepruefteSchemas).isEmpty();
     }
 
     @Test
@@ -93,7 +109,9 @@ class MandantMigrationTest {
 
     private static final class TestDatenbank implements MandantDatenbank {
         private final List<String> migrierteSchemas = new ArrayList<>();
+        private final List<String> gepruefteChangelogs = new ArrayList<>();
         private int gemeinsameBerechtigungen;
+        private boolean changelogFehlt;
 
         @Override
         public void schemaAnlegen(String schema) {
@@ -128,6 +146,14 @@ class MandantMigrationTest {
         @Override
         public void gemeinsamesSchemaBerechtigen() {
             gemeinsameBerechtigungen++;
+        }
+
+        @Override
+        public void migrationenPruefen(String schema) {
+            gepruefteChangelogs.add(schema);
+            if (changelogFehlt) {
+                throw new IllegalStateException("Changeset fehlt");
+            }
         }
     }
 }

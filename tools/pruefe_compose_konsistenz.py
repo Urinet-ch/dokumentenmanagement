@@ -21,6 +21,7 @@ DOCKERFILES = (
 )
 EIGENE_IMAGES = {
     "api": "archiv:current",
+    "migration": "archiv:current",
     "db": "archiv:db-current",
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
@@ -158,9 +159,15 @@ def pruefe_compose(compose):
         ort = f"services.{name}"
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
-        if (health.get("disable") or not test or test in (["NONE"], "NONE")
-                or not dauer(health.get("interval")) or not dauer(health.get("timeout"))
-                or not positiv(health.get("retries"))):
+        healthcheck_fehlt = (
+            health.get("disable")
+            or not test
+            or test in (["NONE"], "NONE")
+            or not dauer(health.get("interval"))
+            or not dauer(health.get("timeout"))
+            or not positiv(health.get("retries"))
+        )
+        if name != "migration" and healthcheck_fehlt:
             melde("HEALTHCHECK", ort, "Aktiver Healthcheck mit positiven Grenzen fehlt.")
         if not limit(dienst.get("mem_limit")) or not positiv(dienst.get("cpus")):
             melde("RESSOURCEN", ort, "Positives Speicher- und CPU-Limit erforderlich.")
