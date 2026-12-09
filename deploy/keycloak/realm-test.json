@@ -1322,37 +1322,6 @@
       ]
     },
     {
-      "username": "treuhaender-vhf-gsk",
-      "enabled": true,
-      "email": "treuhaender-vhf-gsk@example.invalid",
-      "emailVerified": true,
-      "firstName": "Treuhaender",
-      "lastName": "vhf-gsk",
-      "attributes": {
-        "mandant": [
-          "vhf-gsk"
-        ]
-      },
-      "realmRoles": [
-        "treuhaender",
-        "default-roles-urinet-archiv"
-      ],
-      "requiredActions": [],
-      "credentials": [
-        {
-          "type": "password",
-          "value": "Test-Passwort-1",
-          "temporary": false
-        },
-        {
-          "type": "otp",
-          "userLabel": "Test",
-          "secretData": "{\"value\": \"urinet-archiv-test-otp-nur-lokal\"}",
-          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
-        }
-      ]
-    },
-    {
       "username": "inhaber-steuer-privat",
       "enabled": true,
       "email": "inhaber-steuer-privat@example.invalid",

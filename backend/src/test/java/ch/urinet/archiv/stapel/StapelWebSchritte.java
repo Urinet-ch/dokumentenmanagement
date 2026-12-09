@@ -101,6 +101,11 @@ public class StapelWebSchritte {
         vorschauseiteDokumentAnlegen("urinet", true);
     }
 
+    @Angenommen("die Vorschauseite von «{word}» verweist auf ein bestätigtes Dokument")
+    public void vorschauseiteBestaetigtesDokumentAnlegen(String mandant) throws SQLException {
+        vorschauseiteDokumentAnlegen(mandant, true);
+    }
+
     @Angenommen("die Vorschauseite von «{word}» verweist auf ein unbestätigtes Dokument")
     public void vorschauseiteUnbestaetigtesDokumentAnlegen(String mandant) throws SQLException {
         vorschauseiteDokumentAnlegen(mandant, false);
