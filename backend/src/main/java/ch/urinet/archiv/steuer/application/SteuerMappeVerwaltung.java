@@ -77,6 +77,8 @@ public class SteuerMappeVerwaltung {
                 != mappe.anzahlDokumente()) {
             throw new IllegalStateException("Quellen der Steuer-Mappe sind unvollständig");
         }
+        sichtfilter.dokumentePruefen(steuerjahr,
+                quellen.stream().map(SteuerMappeRepository.Quelle::dokumentId).distinct().toList());
         return new Download(mappe.schluessel().orElseThrow(), mappe.versionId().orElseThrow(), mappe.sha256().orElseThrow(),
                 mappe.groesse().orElseThrow(), quellen);
     }

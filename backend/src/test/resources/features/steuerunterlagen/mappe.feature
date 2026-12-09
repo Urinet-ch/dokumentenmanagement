@@ -72,6 +72,17 @@ Funktionalität: Asynchrone PDF-Mappe
     Wenn der Treuhänder die Mappe mit A34 für das isolierte Steuerjahr nutzt
     Dann ist die Mappe nur für das freigegebene Jahr erreichbar
 
+  @req-6.5 @req-8.2 @req-8.3 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  @infra-steuermappe-freigabe-test
+  Szenario: Die aktuelle Dokumentsicht gilt auch für eine fertige PDF-Mappe
+    Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert
+    Und der Inhaber hat dem Treuhänder das isolierte Steuerjahr freigegeben
+    Und ein Dokument der fertigen Mappe wird nach der Erstellung neu eingestuft
+    Wenn der Treuhänder die fertige Mappe herunterzuladen versucht
+    Dann wird die Mappe für den Treuhänder ohne PDF verweigert
+    Wenn der Inhaber die fertige Mappe herunterlädt
+    Dann erhält der Inhaber die Mappe mit der Quelle
+
   @req-6.5 @req-8.3 @infra-steuermappe-freigabe-test
   Szenario: Treuhänder ohne Jahresfreigabe kann die Mappe nicht nutzen
     Angenommen eine fertige PDF-Mappe für das isolierte Testjahr existiert

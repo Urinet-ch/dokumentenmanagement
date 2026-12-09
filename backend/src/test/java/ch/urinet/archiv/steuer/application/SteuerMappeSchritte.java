@@ -357,6 +357,28 @@ public class SteuerMappeSchritte {
         mappeAnfordernUndVerarbeiten(steuerjahr);
     }
 
+    @Und("ein Dokument der fertigen Mappe wird nach der Erstellung neu eingestuft")
+    public void mappeQuelleNeuEinstufen() throws SQLException {
+        UUID dokumentId = dokumente.get("synthetische-map-pe");
+        UUID markierungId = markierungen.getFirst();
+        assertThat(ausfuehren("update m_urinet.dokument set bestaetigt = null, version = version + 1 where id = ?",
+                dokumentId)).isEqualTo(1);
+        int angehaengt = ausfuehren("""
+                insert into m_urinet.steuer_markierung_version
+                    (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                     status, status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                     begruendung, konfigurationsversion, geaendert_von, zeit_utc)
+                select markierung_id, version + 1, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich,
+                       'VORGESCHLAGEN', status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag,
+                       begruendung, konfigurationsversion, 'inhaber-urinet', clock_timestamp()
+                from m_urinet.steuer_markierung_version
+                where markierung_id = ?
+                order by version desc
+                limit 1
+                """, markierungId);
+        assertThat(angehaengt).isEqualTo(1);
+    }
+
     @Angenommen("ein anderer Testauftrag wartet in der Auftragsschlange")
     public void andererAuftragWartet() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
@@ -592,6 +614,35 @@ public class SteuerMappeSchritte {
     public void downloadVersuchen() {
         antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .when().get(downloadPfad(mappeId, steuerjahr));
+    }
+
+    @Wenn("der Treuhänder die fertige Mappe herunterzuladen versucht")
+    public void treuhaenderDownloadVersuchen() {
+        antwort = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadPfad(mappeId, steuerjahr));
+    }
+
+    @Dann("wird die Mappe für den Treuhänder ohne PDF verweigert")
+    public void treuhaenderDownloadVerweigert() {
+        assertThat(antwort.statusCode()).isEqualTo(403);
+        assertThat(antwort.getContentType()).doesNotContain("application/pdf");
+        assertThat(antwort.asString()).doesNotContain("Synthetischer Partner", "Synthetische Kategorie", "1.00");
+    }
+
+    @Wenn("der Inhaber die fertige Mappe herunterlädt")
+    public void inhaberDownloadNachUmstufung() {
+        antwort = given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get(downloadPfad(mappeId, steuerjahr));
+    }
+
+    @Dann("erhält der Inhaber die Mappe mit der Quelle")
+    public void inhaberErhaeltUmgestufteQuelle() throws Exception {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.getContentType()).contains("application/pdf");
+        try (var pdf = Loader.loadPDF(antwort.asByteArray())) {
+            assertThat(new PDFTextStripper().getText(pdf))
+                    .contains("Synthetische Kategorie (A)");
+        }
     }
 
     @Dann("wird der Download ohne PDF mit {int} abgewiesen")
