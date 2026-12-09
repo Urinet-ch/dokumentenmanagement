@@ -106,6 +106,7 @@ class ArchitekturTest {
                 .as(ORM_NATIVE_QUERY_AUSNAHME).contains("quarkus.hibernate-orm.multitenant=SCHEMA");
 
         List<String> verstosse = new ArrayList<>();
+        Set<String> verwendeteAusnahmen = new HashSet<>();
         try (Stream<Path> dateien = Files.walk(PRODUKTIONSQUELLEN)) {
             for (Path datei : dateien.filter(pfad -> pfad.toString().endsWith(".java")).sorted().toList()) {
                 String quelltext = Files.readString(datei);
@@ -124,11 +125,14 @@ class ArchitekturTest {
                 } else if (!quelltext.contains(ausnahme.quellnachweis())) {
                     verstosse.add(relativ + ": " + unqualifiziert + " (Nachweis der Ausnahme fehlt: "
                             + ausnahme.begruendung() + ")");
+                } else {
+                    verwendeteAusnahmen.add(relativ);
                 }
             }
         }
         assertThat(verstosse).as("Rohes JDBC muss Mandantentabellen qualifizieren oder den geprüften Hilfsweg nutzen")
                 .isEmpty();
+        assertThat(verwendeteAusnahmen).containsExactlyInAnyOrderElementsOf(ERLAUBTE_SQL_AUSNAHMEN.keySet());
     }
 
     @Test
