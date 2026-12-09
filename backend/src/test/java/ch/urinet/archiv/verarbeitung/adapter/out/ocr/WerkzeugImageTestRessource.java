@@ -16,7 +16,8 @@ public final class WerkzeugImageTestRessource implements QuarkusTestResourceLife
             Path arbeit = Path.of("target/arbeit/ocr").toAbsolutePath().normalize();
             dienst = WerkzeugTestDienst.starten(arbeit);
             return Map.of("archiv.ocr.arbeitsverzeichnis", arbeit.toString(),
-                    "archiv.ocr.werkzeug-dienst", dienst.adresse().toString());
+                    "archiv.ocr.werkzeug-dienst", dienst.adresse().toString(),
+                    "archiv.worker.parallel", "1");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Werkzeug-Dienst-Testcontainer nicht bereit", e);
