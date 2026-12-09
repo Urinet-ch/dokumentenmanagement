@@ -49,7 +49,7 @@ Funktionalität: Zugriffsstufen der Webseiten-Schnittstelle (Aufgabe 11.1)
     Wenn der Schlüssel «<schluessel>» «/public/v1/probe/dokumente» mit dem Header «X-Archiv-Zugriff» und dem Wert «<stufe>» aufruft
     Dann liefert das Archiv Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und steht in der Antwort weder «stufentest» noch «vorstand-»
-    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT NICHT_ERLAUBT ohne Dokument, IP und Header-Werte
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT NICHT_ERLAUBT mit Quelladresse, ohne Dokument und Header-Werte
 
     Beispiele:
       | schluessel  | stufe      |
