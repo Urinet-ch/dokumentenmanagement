@@ -21,14 +21,19 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +48,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MandantEigentuemerTest {
 
     private static final List<String> DML = List.of("SELECT", "INSERT", "UPDATE", "DELETE");
+    // Bewusst getrennte Soll-Liste: Steuer-Tabellen mit Sperren behalten UPDATE trotz Append-only-Triggern.
+    private static final List<String> NUR_EINFUEGEN_MANDANT = List.of("zugriff_protokoll", "dokument_version",
+            "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
+            "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
+            "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung");
 
     public static class ProdRollen implements QuarkusTestProfile {
         @Override
@@ -590,23 +600,34 @@ class MandantEigentuemerTest {
     /**
      * Alle Tabellen mit «nur Einfügen» (Req 10.3, 15.1; Review PR #87, S-g): {@code archiv_app} hat weder UPDATE,
      * DELETE noch TRUNCATE, und für den Eigentümer gilt ein Zeilen-Trigger auf UPDATE und DELETE sowie ein Trigger auf
-     * TRUNCATE. Die Liste muss {@code LiquibaseMandantDatenbank.NUR_EINFUEGEN} entsprechen.
+     * TRUNCATE. Die triggergeschützte Steuermarkierung behält UPDATE für die Zeilensperre.
      */
     @Test
     void alleNurEinfuegenTabellenSindGeschuetzt() throws Exception {
-        List<String> tabellen = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
-                "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version",
-                "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-                "steuer_jahresfreigabe", "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur");
-        var feld = Class.forName("ch.urinet.archiv.mandant.adapter.out.persistence.LiquibaseMandantDatenbank")
-                .getDeclaredField("NUR_EINFUEGEN");
-        feld.setAccessible(true);
-        assertThat(feld.get(null)).isEqualTo(tabellen);
-
         String schema = "m_probe_einfuegen";
         datenbank.schemaAnlegen(schema);
+        List<String> tabellen = dokumentierteNurEinfuegenTabellen(schema);
+        assertThat(produktionsliste("NUR_EINFUEGEN")).isEqualTo(NUR_EINFUEGEN_MANDANT);
+        try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test")) {
+            assertThat(nurEinfuegenTabellen(eigentuemer, schema)).as("Datenbankbestand")
+                    .isEqualTo(tabellen);
+        }
         try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
-            for (String tabelle : tabellen) {
+            assertThat(wahr(befehl, "has_table_privilege('" + schema + ".steuer_markierung', 'UPDATE')")).isTrue();
+            String dokumentId = UUID.randomUUID().toString();
+            String markierungId = UUID.randomUUID().toString();
+            befehl.execute("insert into " + schema + ".dokument (id, quelle, erstellt_von, status) values ('"
+                    + dokumentId + "', 'UPLOAD', 'probe', 'NEU')");
+            befehl.execute("insert into " + schema + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am)"
+                    + " values ('" + markierungId + "', '" + dokumentId + "', 'probe', clock_timestamp())");
+            assertThat(wert(befehl, "select id from " + schema + ".steuer_markierung where id = '"
+                    + markierungId + "' for update")).isEqualTo(markierungId);
+            for (String sql : List.of("update " + schema + ".steuer_markierung set erstellt_von = 'probe'",
+                    "delete from " + schema + ".steuer_markierung")) {
+                assertThatThrownBy(() -> befehl.execute(sql)).isInstanceOf(SQLException.class)
+                        .hasMessageContaining("append-only");
+            }
+            for (String tabelle : NUR_EINFUEGEN_MANDANT) {
                 for (String recht : List.of("UPDATE", "DELETE", "TRUNCATE")) {
                     assertThat(wahr(befehl, "has_table_privilege('" + schema + "." + tabelle + "', '" + recht + "')"))
                             .as(tabelle + " " + recht).isFalse();
@@ -628,7 +649,7 @@ class MandantEigentuemerTest {
         }
         try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
              Statement befehl = eigentuemer.createStatement()) {
-            for (String tabelle : tabellen) {
+            for (String tabelle : geschuetzteMandantTabellen()) {
                 String klasse = "'" + schema + "." + tabelle + "'::regclass";
                 // tgtype: 1 = je Zeile, 2 = BEFORE, 8 = DELETE, 16 = UPDATE, 32 = TRUNCATE
                 assertThat(wahr(befehl, "exists (select 1 from pg_trigger where tgrelid = " + klasse
@@ -637,8 +658,155 @@ class MandantEigentuemerTest {
                         + " and not tgisinternal and tgtype & 34 = 34)")).as(tabelle + " TRUNCATE").isTrue();
                 if (!tabelle.equals("konfiguration_version")) {
                     assertThatThrownBy(() -> befehl.execute("truncate " + schema + "." + tabelle + " cascade"))
-                            .as(tabelle).isInstanceOf(SQLException.class).hasMessageContaining("nur Einfügen erlaubt");
+                            .as(tabelle).isInstanceOf(SQLException.class)
+                            .hasMessageContaining(tabelle.startsWith("steuer_markierung")
+                                    ? "append-only" : "nur Einfügen erlaubt");
                 }
+            }
+        }
+    }
+
+    @Test
+    void jahresfreigabeSichtpruefungKannMitAppRolleTabellenSperren() throws Exception {
+        String schema = "m_probe_jahresfreigabe";
+        datenbank.schemaAnlegen(schema);
+        try (Connection app = verbinden("archiv_app", "app-nur-test")) {
+            app.setAutoCommit(false);
+            try (Statement befehl = app.createStatement()) {
+                assertThat(wert(befehl, "select current_user")).isEqualTo("archiv_app");
+                assertThat(wahr(befehl, "has_table_privilege('" + schema
+                        + ".steuer_jahresfreigabe', 'UPDATE')")).isTrue();
+                assertThat(wahr(befehl, "has_table_privilege('" + schema
+                        + ".steuer_markierung_version', 'UPDATE')")).isTrue();
+                befehl.execute("""
+                        lock table %1$s.steuer_jahresfreigabe, %1$s.steuer_markierung,
+                            %1$s.steuer_markierung_version in share row exclusive mode
+                        """.formatted(schema));
+            }
+        }
+    }
+
+    @Test
+    void neueNurEinfuegenTabelleOhneTriggerWirdInDerGegenprobeErkannt() throws Exception {
+        String schema = "m_probe_gegenprobe_" + UUID.randomUUID().toString().replace("-", "");
+        datenbank.schemaAnlegen(schema);
+        String tabelle = schema + ".neue_tabelle";
+        try {
+            try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+                 Statement befehl = eigentuemer.createStatement()) {
+                befehl.execute("create table " + tabelle + " (id integer primary key)");
+                befehl.execute("revoke update, delete on " + tabelle + " from archiv_app");
+                assertThat(wahr(befehl, "exists (select 1 from pg_trigger where tgrelid = '" + tabelle
+                        + "'::regclass and not tgisinternal and tgtype & 27 = 27)")).isFalse();
+
+                List<String> ermittelt = nurEinfuegenTabellen(eigentuemer, schema);
+                assertThat(ermittelt).contains(tabelle);
+                assertThatThrownBy(() -> assertThat(ermittelt).isEqualTo(dokumentierteNurEinfuegenTabellen(schema)))
+                        .as("Die undokumentierte Tabelle muss den Listenvergleich scheitern lassen")
+                        .isInstanceOf(AssertionError.class);
+            }
+        } finally {
+            try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+                 Statement befehl = eigentuemer.createStatement()) {
+                befehl.execute("drop schema if exists " + schema + " cascade");
+            }
+        }
+    }
+
+    private static List<String> dokumentierteNurEinfuegenTabellen(String schema) {
+        List<String> tabellen = new ArrayList<>();
+        geschuetzteMandantTabellen().forEach(tabelle -> tabellen.add(schema + "." + tabelle));
+        try {
+            produktionsliste("NUR_EINFUEGEN_PUBLIC").forEach(tabelle -> tabellen.add("public." + tabelle));
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
+        return tabellen.stream().sorted().toList();
+    }
+
+    private static List<String> geschuetzteMandantTabellen() {
+        List<String> tabellen = new ArrayList<>(NUR_EINFUEGEN_MANDANT);
+        tabellen.addAll(List.of("steuer_markierung", "steuer_markierung_version", "steuer_jahresfreigabe"));
+        return tabellen;
+    }
+
+    private static List<String> produktionsliste(String name) throws ReflectiveOperationException {
+        var feld = Class.forName("ch.urinet.archiv.mandant.adapter.out.persistence.LiquibaseMandantDatenbank")
+                .getDeclaredField(name);
+        feld.setAccessible(true);
+        Object wert = feld.get(null);
+        assertThat(wert).isInstanceOf(List.class);
+        return ((List<?>) wert).stream().map(String.class::cast).toList();
+    }
+
+    @Test
+    void nurEinfuegenTabellenWerdenNichtGesperrtOderGeaendert() throws Exception {
+        try (var dateien = Files.walk(Path.of("src/main/java"))) {
+            List<Path> javaDateien = dateien.filter(pfad -> pfad.toString().endsWith(".java")).toList();
+            assertThat(javaDateien).isNotEmpty();
+            for (Path datei : javaDateien) {
+                String quelle = Files.readString(datei);
+                for (String tabelle : NUR_EINFUEGEN_MANDANT) {
+                    assertThat(unzulaessigerZugriff(quelle, tabelle)).as(datei + ": " + tabelle).isFalse();
+                }
+            }
+        }
+        for (String tabelle : NUR_EINFUEGEN_MANDANT) {
+            assertThat(unzulaessigerZugriff("select * from " + tabelle + " d for update of d", tabelle)).isTrue();
+            assertThat(unzulaessigerZugriff("lock table voranstehend, " + tabelle
+                    + " in share row exclusive mode", tabelle)).isTrue();
+            assertThat(unzulaessigerZugriff("update " + tabelle + " set id = id", tabelle)).isTrue();
+            assertThat(unzulaessigerZugriff("delete from " + tabelle, tabelle)).isTrue();
+        }
+    }
+
+    private static boolean unzulaessigerZugriff(String quelle, String tabelle) {
+        if (tabelle.equals("steuer_nachlauf_vorschlag")) {
+            // Diese Abfrage sperrt ausschliesslich dokument d, nicht den Vorschlag v.
+            quelle = quelle.replace("""
+                    from steuer_nachlauf_vorschlag v
+                                    join dokument d on d.id = v.dokument_id
+                                    where v.auftrag_id = :auftrag and v.dokument_id = :dokument
+                                      and d.status = 'ARCHIVIERT' and jsonb_array_length(v.vorschlaege) > :position
+                                    for update of d""", "from steuer_nachlauf_vorschlag v");
+        }
+        String name = "(?:[a-z_][a-z0-9_]*\\.)?" + Pattern.quote(tabelle);
+        Pattern schreiben = Pattern.compile("(?i)\\b(?:update|delete\\s+from)\\s+" + name + "\\b");
+        Pattern sperren = Pattern.compile("(?is)\\b(?:from|join)\\s+" + name
+                + "\\b[^;]*?\\bfor\\s+update\\b");
+        Pattern tabellenSperre = Pattern.compile("(?is)\\block\\s+table\\b[^;]*?\\b" + name + "\\b");
+        return schreiben.matcher(quelle).find() || sperren.matcher(quelle).find()
+                || tabellenSperre.matcher(quelle).find();
+    }
+
+    private static List<String> nurEinfuegenTabellen(Connection verbindung, String schema) throws SQLException {
+        String sql = """
+                select n.nspname || '.' || c.relname
+                from pg_class c
+                join pg_namespace n on n.oid = c.relnamespace
+                where c.relkind in ('r', 'p')
+                  and n.nspname in ('public', ?)
+                  and (
+                    exists (
+                        select 1 from pg_trigger t
+                        where t.tgrelid = c.oid and not t.tgisinternal and t.tgtype & 27 = 27
+                    )
+                    or (
+                        has_table_privilege('archiv_app', c.oid, 'INSERT')
+                        and not has_table_privilege('archiv_app', c.oid, 'UPDATE')
+                        and not has_table_privilege('archiv_app', c.oid, 'DELETE')
+                    )
+                  )
+                order by 1
+                """;
+        try (PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setString(1, schema);
+            try (ResultSet ergebnis = abfrage.executeQuery()) {
+                List<String> tabellen = new ArrayList<>();
+                while (ergebnis.next()) {
+                    tabellen.add(ergebnis.getString(1));
+                }
+                return tabellen;
             }
         }
     }

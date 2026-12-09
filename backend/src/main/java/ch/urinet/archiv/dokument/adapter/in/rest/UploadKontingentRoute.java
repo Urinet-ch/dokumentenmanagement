@@ -1,0 +1,123 @@
+package ch.urinet.archiv.dokument.adapter.in.rest;
+
+import ch.urinet.archiv.dokument.application.UploadKontingent;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
+import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
+import io.quarkus.runtime.configuration.MemorySize;
+import io.quarkus.security.identity.SecurityIdentity;
+import io.quarkus.vertx.http.runtime.RouteConstants;
+import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
+import io.vertx.core.http.HttpHeaders;
+import io.vertx.ext.web.Router;
+import io.vertx.ext.web.RoutingContext;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
+import jakarta.json.JsonString;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.eclipse.microprofile.jwt.JsonWebToken;
+
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * Reserviert Kontingent am frühen Vert.x-Routenpunkt, bevor Quarkus multipart-Dateien auf Platte ablegt. Die Kennung
+ * kommt ausschliesslich aus der geprüften Identität, der Mandant aus dem verifizierten Token.
+ */
+@ApplicationScoped
+public class UploadKontingentRoute {
+
+    static final String PFAD = "^(?:/api/v1/(?:dokumente(?:/generator)?|importe/crm|wissensentwuerfe/import)"
+            + "|/public/v1/erfassung/dokumente)/?$";
+
+    private final UploadKontingent kontingent;
+    private final long maxAnfrageBytes;
+
+    @Inject
+    public UploadKontingentRoute(UploadKontingent kontingent,
+                                 @ConfigProperty(name = "archiv.upload.max-anfrage") MemorySize maxAnfrage) {
+        this.kontingent = kontingent;
+        this.maxAnfrageBytes = maxAnfrage.asLongValue();
+    }
+
+    void einrichten(@Observes Router router) {
+        router.postWithRegex(PFAD).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 1).handler(this::pruefen);
+    }
+
+    void pruefen(RoutingContext kontext) {
+        String inhaltstyp = kontext.request().getHeader(HttpHeaders.CONTENT_TYPE);
+        if (inhaltstyp == null || !inhaltstyp.strip().toLowerCase(Locale.ROOT).startsWith("multipart/form-data")) {
+            kontext.next();
+            return;
+        }
+        if (!(kontext.user() instanceof QuarkusHttpUser angemeldeteAnfrage)) {
+            kontext.next();
+            return;
+        }
+        SecurityIdentity angemeldet = angemeldeteAnfrage.getSecurityIdentity();
+        if (angemeldet.isAnonymous()) {
+            kontext.next();
+            return;
+        }
+        String benutzer = angemeldet.getPrincipal() == null ? null : angemeldet.getPrincipal().getName();
+        if (benutzer == null || benutzer.isBlank()) {
+            kontext.fail(new FachFehler(Fehlercode.NICHT_ANGEMELDET));
+            return;
+        }
+        Optional<String> mandant = mandant(angemeldet);
+        if (mandant.isEmpty()) {
+            kontext.fail(new FachFehler(Fehlercode.MANDANT_FEHLT));
+            return;
+        }
+        try {
+            long bytes = bodyGroesse(kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH),
+                    maxReservierung(kontingent.bytesJeFenster(), maxAnfrageBytes));
+            if (kontext.request().path().equals("/public/v1/erfassung/dokumente")) {
+                kontingent.pruefenBytes(mandant.get(), benutzer, bytes);
+            } else {
+                kontingent.pruefen(mandant.get(), benutzer, bytes);
+            }
+        } catch (ZuVieleAnfragen fehler) {
+            kontext.request().pause();
+            kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
+                    .endHandler(ende -> kontext.request().connection().close());
+            kontext.fail(fehler);
+            return;
+        }
+        kontext.next();
+    }
+
+    private static Optional<String> mandant(SecurityIdentity identitaet) {
+        Object attribut = identitaet.getAttribute(TokenIdentitaet.MANDANT);
+        Object claim = identitaet.getPrincipal() instanceof JsonWebToken jwt
+                ? jwt.getClaim(TokenIdentitaet.MANDANT) : null;
+        Object wert = attribut != null ? attribut : claim;
+        String code = switch (wert) {
+            case String text -> text;
+            case JsonString text -> text.getString();
+            case null, default -> null;
+        };
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.of(code);
+    }
+
+    static long bodyGroesse(String contentLength, long ersatz) {
+        if (contentLength == null) {
+            return ersatz;
+        }
+        try {
+            long laenge = Long.parseLong(contentLength.trim());
+            return laenge < 0 ? ersatz : laenge;
+        } catch (NumberFormatException e) {
+            return ersatz;
+        }
+    }
+
+    static long maxReservierung(long bytesJeFenster, long maxAnfrageBytes) {
+        return Math.min(bytesJeFenster, maxAnfrageBytes);
+    }
+}

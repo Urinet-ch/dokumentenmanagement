@@ -60,8 +60,8 @@ Berichts durch Fabian. Dazu gehören Angriffs-Tests (44.2), Bericht (44.5) und N
 | SR-B2-01 | in Arbeit | 46.60 |
 | SR-B3-01 | nachgeprüft | PR #1053 |
 | SR-B5-01 | offen (Umbau läuft) | 46.20 |
-| SR-B6-01 | behoben | 46.100 |
-| SR-B6-02 | behoben | 46.101 |
+| SR-B6-01 | nachgeprüft | 46.100 |
+| SR-B6-02 | nachgeprüft | 46.101 |
 | SR-B8-01 | in Arbeit (PR #1110 gemergt, Nachprüfung und Rollout offen) | 46.41 |
 | SR-B8-04 | in Arbeit (PR #1121 gemergt, Rest in PR #1130) | 46.40 |
 
