@@ -52,6 +52,12 @@ Funktionalität: Wissenspakete synchron und ohne KI als Entwurf importieren
     Wenn das Wissenspaket die Quellenabweichung "unbekannt" enthält
     Dann löst eine spätere Quellenaufnahme die Neuprüfung aus und entwertet alte ETags
 
+  @req-19.29
+  Szenario: Neuprüfung verbirgt Importentwürfe vor Rollen ohne A17
+    Wenn der Inhaber ein gültiges lokales Wissenspaket importiert
+    Dann liegt ausschliesslich ein offener Importentwurf mit SHA-Protokoll vor
+    Dann erhalten fehlendes Recht und unbekannte Entwurfs-IDs dieselbe Antwort
+
   @req-19.17
   Szenario: Wissenspaket wiederholen und die offene Importquote einhalten
     Dann werden gleiche Pakete auch gleichzeitig nur einmal angelegt und die Importquote bleibt getrennt
