@@ -57,6 +57,10 @@ monatliche Prüflauf vergleicht Dateien, Datenbank und Manifest und meldet Abwei
 der Dokumente schützt vor Versehen, nicht vor Eingriffen mit entsprechend berechtigtem Schlüssel; Manifeste
 sind produktiv im Modus COMPLIANCE gesperrt. Prüfsummen und Prüflauf können Abweichungen sichtbar machen.
 
+Beim Mandantenabbau wird zuerst ein Manifest erstellt, danach der Vollexport und erst anschliessend die
+Deaktivierung ausgelöst. Sind bis zum Exportzeitpunkt Protokollzeilen noch keinem Manifest zugeordnet, wird
+die Deaktivierung abgelehnt; nach dem nächsten Manifest ist ein neuer Vollexport erforderlich.
+
 ## Ausnahmen und Notfall
 
 Nach drei fehlgeschlagenen Verarbeitungsversuchen bleibt das Original erhalten und der Fehler wird im

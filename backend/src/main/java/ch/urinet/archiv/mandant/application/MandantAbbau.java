@@ -207,6 +207,12 @@ public class MandantAbbau {
         if (!zipDa) {
             throw fehler("Vollexport-ZIP fehlt in der Ablage (abgelaufen?), neuen Vollexport erstellen");
         }
+        boolean protokolleManifestiert = kontext.mit(code,
+                () -> exporte.protokollzeilenManifestiertBis(export.erstellt()));
+        if (!protokolleManifestiert) {
+            throw fehler("Protokollstand noch nicht vollständig manifestiert; nach dem nächsten Manifest einen neuen "
+                    + "Vollexport erstellen");
+        }
     }
 
     private static MandantFehler fehler(String meldung) {
