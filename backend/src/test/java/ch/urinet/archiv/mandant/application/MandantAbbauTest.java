@@ -161,6 +161,18 @@ class MandantAbbauTest {
     }
 
     @Test
+    void nichtManifestierteProtokollzeilenBlockierenDeaktivierung() {
+        Testaufbau t = new Testaufbau(START);
+        t.protokollzeilenManifestiert = false;
+
+        assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, true, false, ANLASS))
+                .isInstanceOf(MandantFehler.class).hasMessageContaining("nach dem nächsten Manifest");
+        assertThat(t.register.status.mandant().aktiv()).isTrue();
+        assertThat(t.ablageAufrufe.get()).isZero();
+        assertThat(t.datenbank.schemaEntfernt).isFalse();
+    }
+
+    @Test
     void fehlendesZipBlockiertDeaktivierungAuchImTrockenlauf() {
         Testaufbau t = new Testaufbau(START);
         t.zipVorhanden = false;
@@ -329,6 +341,7 @@ class MandantAbbauTest {
         boolean namenssicherungFehlt;
         int anzahl = 3;
         int bestandAnzahl = 3;
+        boolean protokollzeilenManifestiert = true;
         Optional<Instant> letzteAenderung = Optional.of(START.minusSeconds(60));
         boolean zipVorhanden = true;
         final Clock uhr;
@@ -362,6 +375,11 @@ class MandantAbbauTest {
                 @Override
                 public Bestand bestand() {
                     return new Bestand(bestandAnzahl, letzteAenderung);
+                }
+
+                @Override
+                public boolean protokollzeilenManifestiertBis(Instant bis) {
+                    return protokollzeilenManifestiert;
                 }
 
                 @Override

@@ -131,10 +131,22 @@ jobs:
         run: |
           (cd frontend && npm ci)
           # Tests liefen in der CI für diesen Stand (Schritt oben)
-          mvn -B -ntp -f backend/pom.xml package -DskipTests
+          # Maven Central weist Downloads sporadisch mit HTTP 429 ab: bis zu 3 Versuche mit Pause
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f backend/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
 
       - name: Scan-Eingang SFTP bauen
-        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests
+        run: |
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
 
       - name: Images bauen
         id: images

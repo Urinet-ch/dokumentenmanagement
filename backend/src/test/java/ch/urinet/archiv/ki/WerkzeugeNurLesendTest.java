@@ -39,6 +39,7 @@ class WerkzeugeNurLesendTest {
     /** Lesende Ports anderer Fachbereiche und die Methoden, die die Werkzeuge aufrufen dürfen. */
     static final Map<String, Set<String>> LESENDE_PORTS = Map.ofEntries(
             Map.entry("ch.urinet.archiv.dokument.application.DokumentRepository", Set.of("finden")),
+            Map.entry("ch.urinet.archiv.sicherheit.application.Sichtbarkeit", Set.of("sichtbar", "sichtbareDokumentIds")),
             Map.entry("ch.urinet.archiv.suche.application.SuchePort", Set.of("suchen")),
             // Hybridsuche der Wortsuche vorgeschaltet (7.1d); liest nur
             Map.entry("ch.urinet.archiv.suche.application.HybridSuche", Set.of("suchen")),

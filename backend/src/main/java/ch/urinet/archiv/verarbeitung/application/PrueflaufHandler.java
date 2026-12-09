@@ -3,6 +3,7 @@ package ch.urinet.archiv.verarbeitung.application;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.AblageGestoert;
 import ch.urinet.archiv.ablage.domain.Dateipruefung;
+import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.Sperrfrist;
 import ch.urinet.archiv.ablage.domain.Sperrpflege;
@@ -38,6 +39,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -57,7 +59,8 @@ import java.util.UUID;
  *     aktive Sperren unbefristeter Dokumente mit weniger als 12 Monaten Rest verlängern.</li>
  *     <li>{@code ARCHIV_VERSIONEN}: alle Versionen unter {@code archiv/} auflisten; Löschmarken und Versionen ohne Eintrag
  *     in der Datenbank sind Abweichungen.</li>
- *     <li>{@code MANIFEST_VERSIONEN}: Manifeste lesen und ihre Sperren wie oben pflegen; Löschmarken melden.</li>
+ *     <li>{@code MANIFEST_VERSIONEN}: Manifeste lesen und ihre Sperren wie oben pflegen; JSON-Fenster aus der Ablage
+ *     gegen die Tabelle und ihre Protokollblätter prüfen; Löschmarken melden.</li>
  * </ol>
  * Massgeblich ist die Stufe der laufenden Konfiguration ({@code archiv.stufe}), nicht die beim Anlegen im Lauf
  * gespeicherte: Ein Lauf aus der Sicherung der Produktion (B) verlängert in der Restore-Probe (P) nichts.
@@ -92,6 +95,7 @@ public class PrueflaufHandler implements AuftragHandler {
     public static final String TEIL = "teil";
     static final String ARCHIV = "archiv/";
     static final String MANIFEST = "manifest/";
+    private static final String MANIFEST_BESTAND_FORTSETZUNG = "prueflauf-manifest-bestand:";
     private static final String PROTOKOLL_FORTSETZUNG = "prueflauf-protokoll:";
     static final int ABWEICHUNGEN_IN_MAIL = 50;
 
@@ -384,8 +388,12 @@ public class PrueflaufHandler implements AuftragHandler {
     }
 
     private Ergebnis manifeste(MandantCode mandant, Lauf lauf, Sammler s) throws InterruptedException {
-        if (lauf.stand().marke().filter(m -> m.schluessel().equals(PROTOKOLL_FORTSETZUNG)).isPresent()) {
+        Optional<Versionsseite.Marke> marke = lauf.stand().marke();
+        if (marke.filter(m -> m.schluessel().equals(PROTOKOLL_FORTSETZUNG)).isPresent()) {
             return protokollfenster(mandant, lauf, s);
+        }
+        if (marke.filter(m -> m.schluessel().equals(MANIFEST_BESTAND_FORTSETZUNG)).isPresent()) {
+            return manifestBestand(mandant, lauf, s);
         }
         Versionsseite seite = ablage.versionen(mandant, MANIFEST, lauf.stand().marke(), versionenJeTeil);
         Instant jetzt = uhr.instant();
@@ -406,12 +414,63 @@ public class PrueflaufHandler implements AuftragHandler {
             } catch (RuntimeException e) {
                 prueffehler(e, Optional.empty(), v.schluessel(), Optional.of(v.versionId()), s);
             }
+            Optional<LocalDate> manifestDatum = manifestDatum(v.schluessel());
+            if (manifestDatum.isPresent()) {
+                pruefeProtokollmanifest(mandant, v, manifestDatum.get(), s);
+            }
         }
         Fortsetzung weiter = seite.weiter().isEmpty()
                 ? new Fortsetzung(Phase.MANIFEST_VERSIONEN, Optional.empty(),
-                Optional.of(new Versionsseite.Marke(PROTOKOLL_FORTSETZUNG, Optional.empty())))
+                Optional.of(new Versionsseite.Marke(MANIFEST_BESTAND_FORTSETZUNG, Optional.empty())))
                 : new Fortsetzung(Phase.MANIFEST_VERSIONEN, Optional.empty(), seite.weiter());
         return s.ergebnis(weiter);
+    }
+
+    private Ergebnis manifestBestand(MandantCode mandant, Lauf lauf, Sammler s) throws InterruptedException {
+        Optional<LocalDate> nach = lauf.stand().marke().flatMap(Versionsseite.Marke::versionId).map(LocalDate::parse);
+        List<Fenster> fenster = manifest.fenster(mandant, nach, versionenJeTeil);
+        for (Fenster aktuell : fenster) {
+            unterbrochen();
+            String schluessel = MANIFEST + aktuell.datum();
+            if (s.gestoert) {
+                s.abweichung(Art.PRUEFFEHLER, Optional.empty(), schluessel, Optional.empty());
+                continue;
+            }
+            try {
+                Manifest gelesen = manifest.lesen(mandant, aktuell);
+                if (gelesen instanceof Unbrauchbar) {
+                    s.abweichung(Art.MANIFEST_FEHLT, Optional.empty(), schluessel, Optional.empty());
+                } else {
+                    Eintraege eintraege = (Eintraege) gelesen;
+                    Set<Eintrag> bestand = manifest.bestand(mandant, aktuell);
+                    for (Eintrag eintrag : eintraege.sha256().keySet()) {
+                        if (!bestand.contains(eintrag)) {
+                            s.abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND, Optional.of(eintrag.dokument()),
+                                    schluessel, Optional.empty());
+                        }
+                    }
+                }
+                s.geprueft();
+            } catch (RuntimeException e) {
+                prueffehler(e, Optional.empty(), schluessel, Optional.empty(), s);
+            }
+        }
+        if (fenster.size() >= versionenJeTeil) {
+            return s.ergebnis(new Fortsetzung(Phase.MANIFEST_VERSIONEN, Optional.empty(),
+                    Optional.of(new Versionsseite.Marke(MANIFEST_BESTAND_FORTSETZUNG,
+                            Optional.of(fenster.getLast().datum().toString())))));
+        }
+        if (stufe != Stufe.P) {
+            try {
+                manifest.fehlendesNeuestes(mandant, uhr.instant()).ifPresent(datum ->
+                        s.abweichung(Art.MANIFEST_FEHLT, Optional.empty(), MANIFEST + datum, Optional.empty()));
+                s.geprueft();
+            } catch (RuntimeException e) {
+                prueffehler(e, Optional.empty(), MANIFEST, Optional.empty(), s);
+            }
+        }
+        return s.ergebnis(new Fortsetzung(Phase.MANIFEST_VERSIONEN, Optional.empty(),
+                Optional.of(new Versionsseite.Marke(PROTOKOLL_FORTSETZUNG, Optional.empty()))));
     }
 
     private Ergebnis protokollfenster(MandantCode mandant, Lauf lauf, Sammler s) throws InterruptedException {
@@ -431,12 +490,10 @@ public class PrueflaufHandler implements AuftragHandler {
                 if (gelesen instanceof Unbrauchbar) {
                     s.abweichung(Art.MANIFEST_EINTRAG_FEHLT, Optional.empty(), schluessel, Optional.empty());
                 } else {
-                    Eintraege eintraege = (Eintraege) gelesen;
-                    for (ProtokollBlattVergleich.Abweichung abweichung : speichern.pruefeProtokollfenster(
-                            aktuell, eintraege.protokollWurzeln())) {
-                        s.abweichung(abweichung.art(), Optional.empty(), abweichung.schluessel(), Optional.empty());
-                    }
                     s.geprueft();
+                }
+                for (ProtokollBlattVergleich.Abweichung abweichung : speichern.pruefeProtokollkette(aktuell)) {
+                    s.abweichung(abweichung.art(), Optional.empty(), abweichung.schluessel(), Optional.empty());
                 }
             } catch (RuntimeException e) {
                 prueffehler(e, Optional.empty(), schluessel, Optional.empty(), s);
@@ -446,6 +503,47 @@ public class PrueflaufHandler implements AuftragHandler {
         return s.ergebnis(new Fortsetzung(Phase.MANIFEST_VERSIONEN, Optional.empty(),
                 Optional.of(new Versionsseite.Marke(PROTOKOLL_FORTSETZUNG,
                         Optional.of(aktuell.datum().toString())))));
+    }
+
+    private void pruefeProtokollmanifest(MandantCode mandant, Objektversion objekt, LocalDate datum, Sammler s)
+            throws InterruptedException {
+        String schluessel = "protokoll/" + datum;
+        if (s.gestoert) {
+            s.abweichung(Art.PRUEFFEHLER, Optional.empty(), schluessel, Optional.empty());
+            return;
+        }
+        try {
+            Optional<Fenster> fenster = speichern.protokollfenster(datum);
+            if (fenster.isEmpty()) {
+                s.abweichung(Art.MANIFEST_EINTRAG_FEHLT, Optional.empty(), schluessel, Optional.empty());
+                return;
+            }
+            Manifest gelesen = manifest.lesen(mandant, fenster.get());
+            if (gelesen instanceof Unbrauchbar) {
+                s.abweichung(Art.MANIFEST_EINTRAG_FEHLT, Optional.empty(), schluessel, Optional.empty());
+                return;
+            }
+            Eintraege eintraege = (Eintraege) gelesen;
+            for (ProtokollBlattVergleich.Abweichung abweichung : speichern.pruefeProtokollfenster(
+                    fenster.get(), eintraege.protokollWurzeln())) {
+                s.abweichung(abweichung.art(), Optional.empty(), abweichung.schluessel(), Optional.empty());
+            }
+        } catch (RuntimeException e) {
+            prueffehler(e, Optional.empty(), schluessel, Optional.empty(), s);
+        }
+    }
+
+    private static Optional<LocalDate> manifestDatum(String schluessel) {
+        if (!schluessel.startsWith(MANIFEST) || !schluessel.endsWith(".json")) {
+            return Optional.empty();
+        }
+        String datum = schluessel.substring(MANIFEST.length(), schluessel.length() - ".json".length());
+        try {
+            LocalDate parsed = LocalDate.parse(datum);
+            return ManifestTeil.JSON.pfad(parsed).equals(schluessel) ? Optional.of(parsed) : Optional.empty();
+        } catch (DateTimeParseException e) {
+            return Optional.empty();
+        }
     }
 
     private void pruefeManifest(MandantCode mandant, Objektversion v, Instant jetzt, Sammler s) {

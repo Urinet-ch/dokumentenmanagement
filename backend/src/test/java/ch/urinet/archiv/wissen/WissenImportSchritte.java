@@ -225,6 +225,24 @@ public class WissenImportSchritte {
         entscheiden(entwurf, 1, 1, "annehmen", "{}").then().statusCode(204);
     }
 
+    @Dann("erhalten fehlendes Recht und unbekannte Entwurfs-IDs dieselbe Antwort")
+    public void neuPruefenRechte() {
+        String token = Testanmeldung.token("treuhaender-urinet");
+        Response vorhanden = given().auth().oauth2(token).post(API + "/" + entwurf + "/neu-pruefen");
+        Response unbekannt = given().auth().oauth2(token)
+                .post(API + "/" + UUID.randomUUID() + "/neu-pruefen");
+
+        assertThat(vorhanden.statusCode()).isEqualTo(403);
+        assertThat(unbekannt.statusCode()).isEqualTo(403);
+        assertThat(unbekannt.jsonPath().getString("type")).isEqualTo(vorhanden.jsonPath().getString("type"));
+        assertThat(unbekannt.jsonPath().getString("title")).isEqualTo(vorhanden.jsonPath().getString("title"));
+        assertThat(unbekannt.jsonPath().getString("detail")).isEqualTo(vorhanden.jsonPath().getString("detail"));
+        assertThat(unbekannt.jsonPath().getString("fehlercode")).isEqualTo(vorhanden.jsonPath().getString("fehlercode"));
+
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .post(API + "/" + entwurf + "/neu-pruefen").then().statusCode(204);
+    }
+
     @Dann("werden gleiche Pakete auch gleichzeitig nur einmal angelegt und die Importquote bleibt getrennt")
     public void wiederholungUndQuote() throws Exception {
         byte[] zip = paket("lokal", "NORMAL", seite(pfad, sha, "Seite 1", null, "Aussage."));

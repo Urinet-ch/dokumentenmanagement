@@ -36,6 +36,7 @@ public class MandantVollexportSchreiber {
     private static final String MANIFESTE_CSV = "manifeste.csv";
     private static final String WISSENSBASIS = "wissensbasis.zip";
     private static final String PRUEFSUMMEN = "pruefsummen.sha256";
+    private static final int PROTOKOLL_SEITE = 500;
 
     private final MandantVollexportDaten daten;
     private final AblagePort ablage;
@@ -78,6 +79,9 @@ public class MandantVollexportSchreiber {
             schreibeMetadatenCsv(zip, pruefsummen);
             int dokumente = schreibeDateien(mandant, zip, pruefsummen);
             schreibeManifeste(mandant, zip, pruefsummen);
+            schreibeZugriffProtokoll(zip, pruefsummen);
+            schreibeBenutzerVerzeichnis(zip, pruefsummen);
+            schreibeProtokollBlaetter(zip, pruefsummen);
             zip.putNextEntry(new ZipEntry(WISSENSBASIS));
             MessageDigest wissenDigest = sha256();
             wissen.schreiben(mandant, new DigestOutputStream(zip, wissenDigest));
@@ -243,6 +247,66 @@ public class MandantVollexportSchreiber {
             }
             pruefsumme(pruefsummen, HEX.parseHex(kopie.sha256()), pfad);
         }
+    }
+
+    private void schreibeZugriffProtokoll(ZipOutputStream zip, BufferedWriter pruefsummen)
+            throws IOException, InterruptedException {
+        schreibeProtokollZeilen(zip, pruefsummen, "zugriff_protokoll.jsonl", daten::zugriffProtokoll);
+    }
+
+    private void schreibeBenutzerVerzeichnis(ZipOutputStream zip, BufferedWriter pruefsummen)
+            throws IOException, InterruptedException {
+        schreibeProtokollZeilen(zip, pruefsummen, "benutzer_verzeichnis.jsonl", daten::benutzerVerzeichnis);
+    }
+
+    private void schreibeProtokollBlaetter(ZipOutputStream zip, BufferedWriter pruefsummen)
+            throws IOException, InterruptedException {
+        String pfad = "protokoll_blatt.jsonl";
+        zip.putNextEntry(new ZipEntry(pfad));
+        MessageDigest digest = sha256();
+        OutputStream ausgabe = new DigestOutputStream(zip, digest);
+        Optional<MandantVollexportDaten.ProtokollBlattMarke> nach = Optional.empty();
+        while (true) {
+            unterbrochen();
+            List<MandantVollexportDaten.ProtokollBlattZeile> seite =
+                    daten.protokollBlaetter(nach, PROTOKOLL_SEITE);
+            for (MandantVollexportDaten.ProtokollBlattZeile zeile : seite) {
+                schreiben(ausgabe, zeile.json() + "\n");
+            }
+            if (seite.size() < PROTOKOLL_SEITE) {
+                break;
+            }
+            nach = Optional.of(seite.getLast().marke());
+        }
+        zip.closeEntry();
+        pruefsumme(pruefsummen, digest.digest(), pfad);
+    }
+
+    private void schreibeProtokollZeilen(ZipOutputStream zip, BufferedWriter pruefsummen, String pfad,
+                                         ProtokollSeite quelle)
+            throws IOException, InterruptedException {
+        zip.putNextEntry(new ZipEntry(pfad));
+        MessageDigest digest = sha256();
+        OutputStream ausgabe = new DigestOutputStream(zip, digest);
+        Optional<Long> nach = Optional.empty();
+        while (true) {
+            unterbrochen();
+            List<MandantVollexportDaten.ProtokollZeile> seite = quelle.lesen(nach, PROTOKOLL_SEITE);
+            for (MandantVollexportDaten.ProtokollZeile zeile : seite) {
+                schreiben(ausgabe, zeile.json() + "\n");
+            }
+            if (seite.size() < PROTOKOLL_SEITE) {
+                break;
+            }
+            nach = Optional.of(seite.getLast().id());
+        }
+        zip.closeEntry();
+        pruefsumme(pruefsummen, digest.digest(), pfad);
+    }
+
+    @FunctionalInterface
+    private interface ProtokollSeite {
+        List<MandantVollexportDaten.ProtokollZeile> lesen(Optional<Long> nach, int anzahl);
     }
 
     private void kopieren(MandantCode mandant, ZipOutputStream zip, BufferedWriter pruefsummen,
