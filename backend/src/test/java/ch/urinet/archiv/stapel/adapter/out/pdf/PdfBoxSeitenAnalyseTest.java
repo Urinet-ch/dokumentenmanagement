@@ -1,5 +1,6 @@
 package ch.urinet.archiv.stapel.adapter.out.pdf;
 
+import ch.urinet.archiv.stapel.application.ScanPdfPort;
 import ch.urinet.archiv.stapel.domain.AnalysierteSeite;
 import ch.urinet.archiv.stapel.domain.TrennblattCode;
 import ch.urinet.archiv.stapel.domain.TrennblattSatz;
@@ -87,6 +88,26 @@ class PdfBoxSeitenAnalyseTest {
         }
         assertThatThrownBy(() -> analyseStandard().analysieren(viele, SCHWELLE))
                 .isInstanceOf(IOException.class);
+    }
+
+    @Test
+    void nutztKonfigurierteGroessenUndSeitengrenzen() throws Exception {
+        Path datei = temp.resolve("grenzen.pdf");
+        try (PDDocument dokument = new PDDocument()) {
+            dokument.addPage(new PDPage(PDRectangle.A4));
+            dokument.addPage(new PDPage(PDRectangle.A4));
+            dokument.save(datei.toFile());
+        }
+
+        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse(Files.size(datei) - 1, 300,
+                Duration.ofSeconds(30), Duration.ofMinutes(10)).analysieren(datei, SCHWELLE))
+                .isInstanceOf(IOException.class).hasMessageContaining("Grössengrenze");
+        assertThatThrownBy(() -> new PdfBoxSeitenAnalyse(Files.size(datei) + 1, 1,
+                Duration.ofSeconds(30), Duration.ofMinutes(10)).analysieren(datei, SCHWELLE))
+                .isInstanceOf(IOException.class);
+        assertThatThrownBy(() -> new ScanPdfPruefung(1).seiten(datei, Files.size(datei),
+                Files.size(datei) + 1, temp))
+                .isInstanceOf(ScanPdfPort.UngueltigesPdf.class);
     }
 
     @Test
