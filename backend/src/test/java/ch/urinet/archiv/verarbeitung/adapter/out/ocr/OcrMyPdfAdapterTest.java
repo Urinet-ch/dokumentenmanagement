@@ -45,6 +45,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -60,8 +61,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class OcrMyPdfAdapterTest {
 
     private static final Path BASIS = Path.of("target/ocr-arbeit/adapter").toAbsolutePath();
-    private static final long HEIC_PIXEL = 700_000;
+    private static final Path HEIC_PIXEL_PROBE = Path.of("target/ocr-arbeit/heic-pixel-probe").toAbsolutePath();
+    private static final Pattern HEIF_BILD =
+            Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static String image;
+    private static long heicPixel;
 
     private final List<Befehl> befehle = Collections.synchronizedList(new ArrayList<>());
     private OcrMyPdfAdapter adapter;
@@ -69,6 +73,7 @@ class OcrMyPdfAdapterTest {
     @BeforeAll
     static void imageBauen() throws Exception {
         image = WerkzeugImage.sicherstellen();
+        heicPixel = heicPixelAusTestdatei();
     }
 
     @BeforeEach
@@ -154,7 +159,7 @@ class OcrMyPdfAdapterTest {
     @Test
     @DisplayName("SR-B5-02: HEIC knapp unter der Pixelgrenze")
     void heicKnappUnterDerPixelgrenzeWirdVerarbeitet() throws Exception {
-        adapter = adapterMitGrenzen(HEIC_PIXEL + 1, 500);
+        adapter = adapterMitGrenzen(heicPixel + 1, 500);
 
         Pruefung p = verarbeiten(OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())));
 
@@ -165,7 +170,7 @@ class OcrMyPdfAdapterTest {
     @Test
     @DisplayName("SR-B5-02: HEIC knapp über der Pixelgrenze")
     void heicKnappUeberDerPixelgrenzeWirdVorDerUmwandlungAbgelehnt() throws Exception {
-        adapter = adapterMitGrenzen(HEIC_PIXEL - 1, 500);
+        adapter = adapterMitGrenzen(heicPixel - 1, 500);
 
         assertThatThrownBy(() -> adapter.verarbeiten(
                 OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic())), ergebnis -> ergebnis))
@@ -473,6 +478,38 @@ class OcrMyPdfAdapterTest {
 
     private Befehl ocrmypdf() {
         return befehle.stream().filter(b -> b.programm().equals("ocrmypdf")).reduce((a, b) -> b).orElseThrow();
+    }
+
+    private static long heicPixelAusTestdatei() throws Exception {
+        Files.createDirectories(HEIC_PIXEL_PROBE);
+        Path laufverzeichnis = Files.createTempDirectory(HEIC_PIXEL_PROBE, "lauf-");
+        Path heic = laufverzeichnis.resolve("foto.heic");
+        try {
+            Files.write(heic, OcrTestdateien.heic());
+            var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, laufverzeichnis,
+                    Optional.of(image), "docker", "/usr/bin:/bin");
+            var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+            var lauf = starter.ausfuehren(Befehl.von("heif-info", heic.toString()), laufverzeichnis,
+                    Instant.now().plus(Duration.ofMinutes(5)));
+            assertThat(lauf.exitCode()).as("heif-info für die synthetische Testdatei").isZero();
+
+            Matcher bild = HEIF_BILD.matcher(lauf.ausgabe());
+            long pixel = 0;
+            while (bild.find()) {
+                pixel = Math.max(pixel, Math.multiplyExact(
+                        Long.parseLong(bild.group(1)), Long.parseLong(bild.group(2))));
+            }
+            assertThat(pixel).as("Pixelzahl der HEIC-Testdatei").isPositive();
+            return pixel;
+        } finally {
+            try (var dateien = Files.list(laufverzeichnis)) {
+                for (Path datei : dateien.toList()) {
+                    Files.deleteIfExists(datei);
+                }
+            }
+            Files.deleteIfExists(laufverzeichnis);
+            Files.deleteIfExists(HEIC_PIXEL_PROBE);
+        }
     }
 
     private OcrMyPdfAdapter adapterMitGrenzen(long maxPixel, int maxSeiten) {
