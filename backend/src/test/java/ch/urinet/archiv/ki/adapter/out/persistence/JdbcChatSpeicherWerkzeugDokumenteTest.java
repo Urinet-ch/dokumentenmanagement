@@ -1,6 +1,7 @@
 package ch.urinet.archiv.ki.adapter.out.persistence;
 
 import ch.urinet.archiv.ki.application.chat.ChatSpeicher;
+import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.ki.application.chat.ChatWerkzeugDokument;
@@ -12,6 +13,8 @@ import ch.urinet.archiv.ki.domain.chat.WerkzeugAufruf;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -58,6 +61,9 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
     ChatSpeicher speicher;
 
     @Inject
+    ChatVerlauf verlauf;
+
+    @Inject
     MandantKontext kontext;
 
     @Inject
@@ -90,7 +96,6 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
         }
         Testdokumente.loeschen(datenbank.get(), "urinet", dokumente);
     }
-
     private static void loeschen(Connection verbindung, MandantCode mandant, List<UUID> gespraeche)
             throws SQLException {
         for (UUID id : gespraeche) {
@@ -110,6 +115,7 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
             if (!vorhanden(code)) {
                 provisionierung.anlegen(code.wert(), null, null);
             }
+
         }
         UUID gespraech = gespraech(URINET, "benutzer-a", urinetGespraeche);
         ChatAntwort antwort = new ChatAntwort("Antwort", List.of(), List.of(), Optional.empty(), ChatStatus.OK);
@@ -120,6 +126,55 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
                 .singleElement().satisfies(n -> assertThat(n.id()).isEqualTo(id));
         assertThat(im(URINET, () -> speicher.gespraech(gespraech, "benutzer-b"))).isEmpty();
         assertThat(im(ZWEITER, () -> speicher.gespraech(gespraech, "benutzer-a"))).isEmpty();
+    }
+
+    @Test
+    void finanzwerkzeugeBewahrenVollstaendigkeitUndAlteErgebnisseBleibenUngeprueft() throws SQLException {
+        for (MandantCode code : List.of(URINET, ZWEITER)) {
+            if (!vorhanden(code)) {
+                provisionierung.anlegen(code.wert(), null, null);
+            }
+        }
+        UUID gespraech = gespraech(URINET, "benutzer-a", urinetGespraeche);
+        UUID dokument = UUID.randomUUID();
+        var komplett = new WerkzeugAufruf("kennzahl", Map.of(), List.of(dokument), Optional.empty(),
+                Optional.empty(), null, Map.of(), true);
+        var alt = new WerkzeugAufruf("offene_posten", Map.of(), List.of(), Optional.empty());
+        var gekuerzt = new WerkzeugAufruf("kennzahl", Map.of(), List.of(dokument), Optional.empty());
+        var keineLueckenIds = new WerkzeugAufruf("vollstaendigkeit", Map.of(), List.of(), Optional.empty());
+        long id = im(URINET, () -> speicher.antwortSpeichern(gespraech,
+                new ChatAntwort("Antwort", List.of(komplett, alt, gekuerzt, keineLueckenIds), List.of(),
+                        Optional.empty(), ChatStatus.OK), Instant.now()));
+        assertThat(im(URINET, () -> speicher.werkzeugDokumente(gespraech))).containsExactly(
+                new ChatWerkzeugDokument(id, "kennzahl", dokument, false),
+                new ChatWerkzeugDokument(id, "offene_posten", null, true),
+                new ChatWerkzeugDokument(id, "kennzahl", dokument, true),
+                new ChatWerkzeugDokument(id, "vollstaendigkeit", null, true));
+        assertThat(im(ZWEITER, () -> speicher.werkzeugDokumente(gespraech))).isEmpty();
+    }
+
+    @Test
+    void altesFinanzergebnisOhneSichtnachweisWirdAuchImModellkontextAusgeblendet() throws SQLException {
+        if (!vorhanden(URINET)) {
+            provisionierung.anlegen(URINET.wert(), null, null);
+        }
+        UUID gespraech = gespraech(URINET, "benutzer-a", urinetGespraeche);
+        Instant zeit = Instant.now();
+        im(URINET, () -> {
+            speicher.frageSpeichern(gespraech, "Frage", zeit);
+            return null;
+        });
+        var alt = new WerkzeugAufruf("kennzahl", Map.of(), List.of(), Optional.empty());
+        var stand = new Quelle.Stand("kennzahl", new ChatEreignis.Datenstand(zeit, 1));
+        im(URINET, () -> speicher.antwortSpeichern(gespraech,
+                new ChatAntwort("Antwort", List.of(alt), List.of(stand), Optional.empty(), ChatStatus.OK), zeit));
+        Benutzer benutzer = new Benutzer("benutzer-a", Rolle.INHABER);
+        var nachrichten = im(URINET, () -> verlauf.gespraech(benutzer, gespraech)).gespraech().nachrichten();
+        assertThat(nachrichten.getLast().inhalt()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        assertThat(nachrichten.getLast().quellen()).isEmpty();
+        var modell = im(URINET, () -> verlauf.fuerModell(benutzer, gespraech, 10, true));
+        assertThat(modell.verlauf()).extracting(e -> e.inhalt())
+                .containsExactly("Frage", ChatVerlauf.ANTWORT_AUSGEBLENDET);
     }
 
     @Test
@@ -310,7 +365,7 @@ class JdbcChatSpeicherWerkzeugDokumenteTest {
 
         assertThat(im(URINET, () -> speicher.werkzeugDokumente(g)))
                 .extracting(w -> w.werkzeug() + ":" + w.dokumentId())
-                .containsExactly("dokumente_suchen:" + eins, "dokumente_suchen:" + zwei,
+                .containsExactly("kennzahl:null", "dokumente_suchen:" + eins, "dokumente_suchen:" + zwei,
                         "dokumente_suchen:" + eins);
     }
 

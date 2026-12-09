@@ -21,6 +21,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 /**
  * Gesprächsliste und Verlauf (design.md «Vertrag Welle 7», Verlauf): jeder sieht nur seine eigenen Gespräche, auch der
@@ -76,12 +78,13 @@ public class ChatVerlauf {
         }
         List<ChatWerkzeugDokument> werkzeugDokumente = speicher.werkzeugDokumente(id);
         List<UUID> alleIds = new ArrayList<>(dokumentIds(gespraech.nachrichten()));
-        werkzeugDokumente.stream().map(ChatWerkzeugDokument::dokumentId).forEach(alleIds::add);
+        werkzeugDokumente.stream().map(ChatWerkzeugDokument::dokumentId).filter(Objects::nonNull).forEach(alleIds::add);
         Set<UUID> sichtbareDokumente = dokumentSichtbarkeit.sichtbareDokumentIds(
                 benutzer, alleIds);
         Map<Long, Set<UUID>> werkzeugIds = werkzeugIdsNachricht(werkzeugDokumente);
+        Set<Long> unvollstaendigeNachrichten = unvollstaendigeNachrichten(werkzeugDokumente);
         List<ChatNachricht> nachrichten = gespraech.nachrichten().stream()
-                .map(n -> antwortAusblenden(n, sichtbareDokumente, werkzeugIds)).toList();
+                .map(n -> antwortAusblenden(n, sichtbareDokumente, werkzeugIds, unvollstaendigeNachrichten)).toList();
         return new SichtbarerVerlauf(new Gespraech(gespraech.kopf(), nachrichten), sichtbareDokumente);
     }
 
@@ -91,16 +94,17 @@ public class ChatVerlauf {
         List<ChatWerkzeugDokument> werkzeugDokumente = speicher.werkzeugDokumente(gespraech).stream()
                 .filter(w -> wissen || !WerkzeugAuswahl.wissenswerkzeug(w.werkzeug())).toList();
         List<UUID> alleIds = new ArrayList<>(dokumentIds(nachrichten));
-        werkzeugDokumente.stream().map(ChatWerkzeugDokument::dokumentId).forEach(alleIds::add);
+        werkzeugDokumente.stream().map(ChatWerkzeugDokument::dokumentId).filter(Objects::nonNull).forEach(alleIds::add);
         Set<UUID> sichtbareDokumente = dokumentSichtbarkeit.sichtbareDokumentIds(benutzer, alleIds);
         Map<Long, Set<UUID>> werkzeugIds = werkzeugIdsNachricht(werkzeugDokumente);
+        Set<Long> unvollstaendigeNachrichten = unvollstaendigeNachrichten(werkzeugDokumente);
 
         List<VerlaufEintrag> verlauf = VerlaufEintrag.normalisieren(nachrichten.stream()
                 .map(n -> new VerlaufEintrag(n.rolle(),
-                        antwortAusblenden(n, sichtbareDokumente, werkzeugIds).inhalt()))
+                        antwortAusblenden(n, sichtbareDokumente, werkzeugIds, unvollstaendigeNachrichten).inhalt()))
                 .toList());
         List<ChatWerkzeugDokument> sichtbareWerkzeugDokumente = werkzeugDokumente.stream()
-                .filter(w -> sichtbareDokumente.contains(w.dokumentId())).toList();
+                .filter(w -> w.dokumentId() != null && sichtbareDokumente.contains(w.dokumentId())).toList();
         List<UUID> geseheneDokumente = sichtbareWerkzeugDokumente.stream()
                 .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
         List<UUID> nummerierteTreffer = sichtbareWerkzeugDokumente.stream()
@@ -110,23 +114,31 @@ public class ChatVerlauf {
     }
 
     private static ChatNachricht antwortAusblenden(ChatNachricht nachricht, Set<UUID> sichtbareDokumente,
-                                                   Map<Long, Set<UUID>> werkzeugIds) {
+                                                   Map<Long, Set<UUID>> werkzeugIds,
+                                                   Set<Long> unvollstaendigeNachrichten) {
         boolean quelleUnsichtbar = nachricht.quellen().stream().flatMap(q -> dokumentIds(q).stream())
                 .anyMatch(id -> !sichtbareDokumente.contains(id));
         boolean werkzeugquelleUnsichtbar = werkzeugIds.getOrDefault(nachricht.id(), Set.of()).stream()
                 .anyMatch(id -> !sichtbareDokumente.contains(id));
-        if (nachricht.rolle() != ChatRolle.ASSISTENT || (!quelleUnsichtbar && !werkzeugquelleUnsichtbar)) {
+        boolean unvollstaendig = unvollstaendigeNachrichten.contains(nachricht.id());
+        if (nachricht.rolle() != ChatRolle.ASSISTENT
+                || (!quelleUnsichtbar && !werkzeugquelleUnsichtbar && !unvollstaendig)) {
             return nachricht;
         }
-        return new ChatNachricht(nachricht.id(), nachricht.rolle(), ANTWORT_AUSGEBLENDET, nachricht.quellen(),
+        return new ChatNachricht(nachricht.id(), nachricht.rolle(), ANTWORT_AUSGEBLENDET,
+                nachricht.quellen().stream().filter(q -> !(q instanceof Quelle.Stand)).toList(),
                 nachricht.status(), nachricht.zeit(), false);
     }
 
     private static Map<Long, Set<UUID>> werkzeugIdsNachricht(List<ChatWerkzeugDokument> dokumente) {
-        return dokumente.stream().collect(java.util.stream.Collectors.groupingBy(
+        return dokumente.stream().filter(d -> d.dokumentId() != null).collect(Collectors.groupingBy(
                 ChatWerkzeugDokument::nachrichtId,
-                java.util.stream.Collectors.mapping(ChatWerkzeugDokument::dokumentId,
-                        java.util.stream.Collectors.toUnmodifiableSet())));
+                Collectors.mapping(ChatWerkzeugDokument::dokumentId, Collectors.toUnmodifiableSet())));
+    }
+
+    private static Set<Long> unvollstaendigeNachrichten(List<ChatWerkzeugDokument> dokumente) {
+        return dokumente.stream().filter(ChatWerkzeugDokument::sichtUnvollstaendig)
+                .map(ChatWerkzeugDokument::nachrichtId).collect(Collectors.toUnmodifiableSet());
     }
 
     private static Set<UUID> dokumentIds(Collection<ChatNachricht> nachrichten) {
@@ -139,7 +151,7 @@ public class ChatVerlauf {
         return switch (quelle) {
             case Quelle.Dokument d -> Set.of(d.id());
             case Quelle.Wissen w -> w.dokumente().stream().map(Quelle.Dokument::id)
-                    .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                    .collect(Collectors.toUnmodifiableSet());
             case Quelle.Stand ignored -> Set.of();
         };
     }

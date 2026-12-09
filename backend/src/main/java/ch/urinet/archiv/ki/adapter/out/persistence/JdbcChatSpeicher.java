@@ -196,15 +196,20 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     public List<ChatWerkzeugDokument> werkzeugDokumente(UUID gespraech) {
         String s = schema();
-        return abfragen("select nachricht.id, aufruf.wert ->> 'name', dokument.id::uuid from " + s
+        return abfragen("select nachricht.id, aufruf.wert ->> 'name', dokument.id::uuid, "
+                        + "(aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit') "
+                        + "and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb) from " + s
                         + ".chat_nachricht nachricht "
                         + "cross join lateral jsonb_array_elements(nachricht.werkzeuge) with ordinality "
                         + "as aufruf(wert, nr_aufruf) "
-                        + "cross join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') "
-                        + "with ordinality as dokument(id, nr_dokument) "
+                        + "left join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') "
+                        + "with ordinality as dokument(id, nr_dokument) on true "
                         + "where nachricht.gespraech_id = ? and nachricht.rolle = 'ASSISTENT' "
+                        + "and (dokument.id is not null or (aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit') "
+                        + "and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb)) "
                         + "order by nachricht.id, aufruf.nr_aufruf, dokument.nr_dokument",
-                z -> new ChatWerkzeugDokument(z.getLong(1), z.getString(2), z.getObject(3, UUID.class)), gespraech);
+                z -> new ChatWerkzeugDokument(z.getLong(1), z.getString(2), z.getObject(3, UUID.class),
+                        z.getBoolean(4)), gespraech);
     }
 
     @Override

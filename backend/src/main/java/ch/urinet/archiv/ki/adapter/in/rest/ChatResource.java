@@ -539,7 +539,8 @@ public class ChatResource {
     private static NachrichtDto dto(ChatNachricht n, boolean wissen, Set<UUID> sichtbareDokumente) {
         return new NachrichtDto(Long.toString(n.id()), n.rolle().name(), n.inhalt(),
                 n.quellen().stream().map(q -> wissen
-                        ? dto(q, sichtbareDokumente) : ohneWissen(q, sichtbareDokumente)).toList(),
+                        ? dto(q, sichtbareDokumente, ChatVerlauf.ANTWORT_AUSGEBLENDET.equals(n.inhalt()))
+                        : ohneWissen(q, sichtbareDokumente)).toList(),
                 n.status().map(Enum::name).orElse(null), n.zeit(), wissen && n.analyseMoeglich());
     }
 
@@ -549,10 +550,10 @@ public class ChatResource {
                     w.dokumente().stream().filter(d -> sichtbareDokumente.contains(d.id()))
                             .map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
         }
-        return dto(quelle, sichtbareDokumente);
+        return dto(quelle, sichtbareDokumente, false);
     }
 
-    private static QuelleDto dto(Quelle quelle, Set<UUID> sichtbareDokumente) {
+    private static QuelleDto dto(Quelle quelle, Set<UUID> sichtbareDokumente, boolean antwortAusgeblendet) {
         return switch (quelle) {
             case Quelle.Dokument d -> sichtbareDokumente.contains(d.id())
                     ? new QuelleDto(d.id(), d.titel(), d.link(), null, null, null, null, null)
@@ -560,7 +561,8 @@ public class ChatResource {
             case Quelle.Stand s -> new QuelleDto(null, null, null, s.werkzeug(), s.datenstand().zeitpunkt(),
                     s.datenstand().belege(), null, null);
             case Quelle.Wissen w -> {
-                boolean alleSichtbar = w.dokumente().stream().allMatch(d -> sichtbareDokumente.contains(d.id()));
+                boolean alleSichtbar = !antwortAusgeblendet
+                        && w.dokumente().stream().allMatch(d -> sichtbareDokumente.contains(d.id()));
                 yield new QuelleDto(null, null, null, null, null, null,
                         new WissensquelleDto(alleSichtbar ? w.titel() : null,
                                 alleSichtbar ? w.link() : null, w.stand()),
