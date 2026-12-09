@@ -36,6 +36,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.fields;
@@ -63,15 +64,28 @@ class ArchitekturTest {
     private static final Pattern PAKET = Pattern.compile("^ch\\.urinet\\.archiv\\.([a-z]+)\\.(domain|application|adapter)(\\..*)?$");
     private static final Pattern INTERNES_PAKET = Pattern.compile("(^|\\.)internal(\\.|$)");
     private static final Pattern JACKSON_IMPL = Pattern.compile("^com\\.fasterxml\\.jackson\\..*\\bimpl(\\.|$)");
-    private static final List<String> EXPORT_MANDANTENTABELLEN = List.of(
-            "dokument", "dokument_beziehung", "dokument_datei", "dokument_finanz", "export", "manifest",
-            "manifest_zeitstempel", "steuer_jahresfreigabe", "steuer_markierung", "steuer_markierung_version",
-            "konfiguration_version");
-    private static final Pattern UNQUALIFIZIERTE_MANDANTENTABELLE = Pattern.compile(
-            "(?i)\\b(?:from|join|update|into)\\s+(?:only\\s+)?("
-                    + String.join("|", EXPORT_MANDANTENTABELLEN) + ")\\b");
-    private static final List<String> EXPORT_SQL_QUELLDATEIEN = List.of("JdbcExportBelege.java",
-            "JdbcExportRepository.java");
+    private static final Path PRODUKTIONSQUELLEN = Path.of("src/main/java");
+    private static final Path MANDANTEN_CHANGESETS = Path.of("src/main/resources/db/mandant/changesets");
+    private static final Pattern LIQUIBASE_CREATE_TABLE = Pattern.compile(
+            "(?is)\\bcreate\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?(?:[\\w\"]+\\.)?([\\w\"]+)"
+                    + "|<createTable\\b[^>]*?\\btableName\\s*=\\s*['\"]([^'\"]+)['\"]");
+    private static final Pattern ROHES_JDBC = Pattern.compile(
+            "\\.(?:prepareStatement|createStatement)\\s*\\(");
+    private static final Pattern ORM_NATIVE_QUERY = Pattern.compile(
+            "(?s)\\.createNativeQuery\\s*\\(\\s*(\"\"\".*?\"\"\"|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')");
+    private static final Map<String, SqlAusnahme> ERLAUBTE_SQL_AUSNAHMEN = Map.of(
+            "src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/EinstellungenBestandMigration.java",
+            new SqlAusnahme("Liquibase führt die Migration im Mandantenschema aus; die Klasse vergleicht "
+                    + "current_schema() mit dem validierten Datenbankschema.", "database.getDefaultSchemaName()"),
+            "src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/SteuerkategorienBestandMigration.java",
+            new SqlAusnahme("Liquibase führt die Migration im Mandantenschema aus; die Klasse vergleicht "
+                    + "current_schema() mit dem validierten Datenbankschema.", "database.getDefaultSchemaName()"),
+            "src/main/java/ch/urinet/archiv/mandant/adapter/out/persistence/LiquibaseMandantDatenbank.java",
+            new SqlAusnahme("Liquibase setzt für das geprüfte Mandantenschema vor der Migration den search_path.",
+                    "set search_path to "),
+            "src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java",
+            new SqlAusnahme("MandantAufloesung liefert das Schema; die JDBC-Verbindung setzt es vor den Abfragen.",
+                    "c.setSchema(schema)"));
     private static final Map<String, Set<String>> ERLAUBT_EIGENER_BEREICH = Map.of(
             "domain", Set.of("domain"),
             "application", Set.of("application", "domain"),
@@ -82,16 +96,50 @@ class ArchitekturTest {
             "adapter", Set.of("application", "domain"));
 
     @Test
-    void belegexportQualifiziertMandantentabellenImQuelltext() throws IOException {
-        Path export = Path.of("src/main/java/ch/urinet/archiv/export/adapter/out/persistence");
-        for (String datei : EXPORT_SQL_QUELLDATEIEN) {
-            String quelltext = Files.readString(export.resolve(datei));
-            assertThat(unqualifizierteMandantentabellen(quelltext)).as(datei).isEmpty();
+    void rohesJdbcQualifiziertMandantentabellenAusLiquibase() throws IOException {
+        Set<String> mandantentabellen = mandantentabellenAusLiquibase();
+        assertThat(mandantentabellen).contains("dokument");
+        assertThat(Files.readString(Path.of("src/main/resources/application.properties")))
+                .contains("quarkus.hibernate-orm.multitenant=SCHEMA");
+
+        List<String> verstosse = new ArrayList<>();
+        try (Stream<Path> dateien = Files.walk(PRODUKTIONSQUELLEN)) {
+            for (Path datei : dateien.filter(pfad -> pfad.toString().endsWith(".java")).toList()) {
+                String quelltext = Files.readString(datei);
+                if (!ROHES_JDBC.matcher(quelltext).find()) {
+                    continue;
+                }
+                String relativ = datei.toString().replace('\\', '/');
+                String jdbcQuelltext = ORM_NATIVE_QUERY.matcher(quelltext).replaceAll("");
+                List<String> unqualifiziert = unqualifizierteMandantentabellen(jdbcQuelltext, mandantentabellen);
+                if (unqualifiziert.isEmpty()) {
+                    continue;
+                }
+                SqlAusnahme ausnahme = ERLAUBTE_SQL_AUSNAHMEN.get(relativ);
+                if (ausnahme == null) {
+                    verstosse.add(relativ + ": " + unqualifiziert);
+                } else if (!quelltext.contains(ausnahme.quellnachweis())) {
+                    verstosse.add(relativ + ": " + unqualifiziert + " (Nachweis der Ausnahme fehlt: "
+                            + ausnahme.begruendung() + ")");
+                }
+            }
         }
+        assertThat(verstosse).as("Rohes JDBC muss Mandantentabellen qualifizieren oder den geprüften Hilfsweg nutzen")
+                .isEmpty();
     }
 
     @Test
-    void jahresfreigabeFilterQualifiziertMandantentabellen() {
+    void neueUnqualifizierteAbfrageWirdErkannt() throws IOException {
+        Set<String> mandantentabellen = mandantentabellenAusLiquibase();
+        assertThat(unqualifizierteMandantentabellen(
+                "verbindung.prepareStatement(\"select id from dokument\")", mandantentabellen))
+                .containsExactly("dokument");
+        assertThat(unqualifizierteMandantentabellen(
+                "verbindung.prepareStatement(\"select id from m_test.dokument\")", mandantentabellen)).isEmpty();
+    }
+
+    @Test
+    void jahresfreigabeFilterQualifiziertMandantentabellen() throws IOException {
         Sichtregel regel = new Sichtregel("test", Sichtregel.Unbestaetigt.KEINE, true, true,
                 Sichtregel.Personal.ALLE, false, null, true);
 
@@ -99,16 +147,38 @@ class ArchitekturTest {
 
         assertThat(sql).contains("from m_test.konfiguration_version", "from m_test.steuer_jahresfreigabe",
                 "from m_test.steuer_markierung m", "from m_test.steuer_markierung_version v");
-        assertThat(unqualifizierteMandantentabellen(sql)).isEmpty();
+        assertThat(unqualifizierteMandantentabellen(sql, mandantentabellenAusLiquibase())).isEmpty();
     }
 
-    static List<String> unqualifizierteMandantentabellen(String sql) {
-        var matcher = UNQUALIFIZIERTE_MANDANTENTABELLE.matcher(sql);
+    static Set<String> mandantentabellenAusLiquibase() throws IOException {
+        Set<String> tabellen = new HashSet<>();
+        try (Stream<Path> dateien = Files.walk(MANDANTEN_CHANGESETS)) {
+            for (Path datei : dateien.filter(pfad -> pfad.toString().endsWith(".xml")).toList()) {
+                Matcher matcher = LIQUIBASE_CREATE_TABLE.matcher(Files.readString(datei));
+                while (matcher.find()) {
+                    String tabelle = Optional.ofNullable(matcher.group(1)).orElse(matcher.group(2));
+                    tabellen.add(tabelle.replace("\"", "").toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        return Set.copyOf(tabellen);
+    }
+
+    static List<String> unqualifizierteMandantentabellen(String sql, Set<String> mandantentabellen) {
+        String tabellenMuster = mandantentabellen.stream().sorted((links, rechts) ->
+                Integer.compare(rechts.length(), links.length())).map(Pattern::quote)
+                .collect(java.util.stream.Collectors.joining("|"));
+        Pattern muster = Pattern.compile("(?i)\\b(?:from|join|update|into|table|using|copy)\\s+(?:only\\s+)?\"?("
+                + tabellenMuster + ")\"?(?![\\w])");
+        var matcher = muster.matcher(sql);
         List<String> tabellen = new ArrayList<>();
         while (matcher.find()) {
             tabellen.add(matcher.group(1).toLowerCase(Locale.ROOT));
         }
         return List.copyOf(tabellen);
+    }
+
+    private record SqlAusnahme(String begruendung, String quellnachweis) {
     }
 
     @ArchTest
