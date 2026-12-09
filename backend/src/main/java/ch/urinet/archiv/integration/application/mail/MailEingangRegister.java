@@ -1,7 +1,8 @@
 package ch.urinet.archiv.integration.application.mail;
 
-import ch.urinet.archiv.integration.domain.mail.MailStatus;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
+import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.util.List;
@@ -18,11 +19,18 @@ public interface MailEingangRegister {
 
     /** @return {@code false}, wenn die Message-ID schon eingetragen ist (dann bleibt alles unverändert) */
     boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender, Optional<String> betreff,
-                      MailStatus status, MailHerkunft herkunft);
+                      MailStatus status, MailHerkunft herkunft, Absenderpruefung absenderpruefung);
+
+    default boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
+                              Optional<String> betreff, MailStatus status, MailHerkunft herkunft) {
+        return eintragen(mandant, messageId, absender, betreff, status, herkunft,
+                Absenderpruefung.NICHT_ERMITTELT);
+    }
 
     default boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
                               Optional<String> betreff, MailStatus status) {
-        return eintragen(mandant, messageId, absender, betreff, status, MailHerkunft.POSTFACH);
+        return eintragen(mandant, messageId, absender, betreff, status, MailHerkunft.POSTFACH,
+                Absenderpruefung.NICHT_ERMITTELT);
     }
 
     /**

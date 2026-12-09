@@ -105,4 +105,6 @@
     <include file="changesets/192-verarbeitung-grenzkontingent.xml" relativeToChangelogFile="true"/>
     <include file="changesets/193-dokument-archiviert-loeschschutz.xml" relativeToChangelogFile="true"/>
     <include file="changesets/194-prueflauf-manifestfenster-befunde.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/195-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/196-mail-eingang-herkunftsschutz.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>
