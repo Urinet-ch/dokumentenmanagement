@@ -45,6 +45,10 @@ class MigrationNachRolleTest {
         SmallRyeConfig kommando = produktivConfig("kommando");
         assertThat(kommando.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class)).isFalse();
         assertThat(kommando.getValue("quarkus.liquibase.username", String.class)).isEqualTo("archiv_owner");
+
+        SmallRyeConfig gemischteRolle = produktivConfig("api,migration");
+        assertThat(gemischteRolle.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class)).isFalse();
+        assertThat(gemischteRolle.getOptionalValue("quarkus.liquibase.username", String.class)).isEmpty();
     }
 
     @Test

@@ -79,7 +79,10 @@ public class MigrationBeimStart {
         if (rolle.contains("kommando") || !datenquelleAktiv) {
             return Schritt.NICHTS;
         }
-        if (migrieren && (rolle.contains("migration") || !getrennteMigration && rolle.contains("api"))) {
+        boolean darfMigrieren = getrennteMigration
+                ? rolle.equals(Set.of("migration"))
+                : rolle.contains("migration") || rolle.contains("api");
+        if (migrieren && darfMigrieren) {
             return Schritt.MIGRIEREN;
         }
         return VALIDIEREN.equals(strategie) ? Schritt.PRUEFEN : Schritt.NICHTS;

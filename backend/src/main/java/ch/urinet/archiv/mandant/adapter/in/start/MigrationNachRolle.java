@@ -28,8 +28,8 @@ public class MigrationNachRolle implements ConfigSourceInterceptor {
         boolean getrennteMigration = getrennt != null && Boolean.parseBoolean(getrennt.getValue());
         if (EIGENTUEMER_ZUGANG.contains(name) && getrennteMigration) {
             ConfigValue rolle = context.proceed("archiv.rolle");
-            boolean kurzlebigerProzess = rolle != null
-                    && Rollen.lesen(rolle.getValue()).stream().anyMatch(KURZLEBIGE_ROLLEN::contains);
+            Set<String> rollen = rolle == null ? Set.of() : Rollen.lesen(rolle.getValue());
+            boolean kurzlebigerProzess = rollen.size() == 1 && rollen.stream().anyMatch(KURZLEBIGE_ROLLEN::contains);
             return kurzlebigerProzess ? context.proceed(name) : null;
         }
 
@@ -38,8 +38,10 @@ public class MigrationNachRolle implements ConfigSourceInterceptor {
             return wert;
         }
         ConfigValue rolle = context.proceed("archiv.rolle");
-        Set<String> erlaubteRollen = getrennteMigration ? Set.of("migration") : MIGRIERENDE_ROLLEN;
-        boolean migriert = rolle != null && Rollen.lesen(rolle.getValue()).stream().anyMatch(erlaubteRollen::contains);
+        Set<String> rollen = rolle == null ? Set.of() : Rollen.lesen(rolle.getValue());
+        boolean migriert = getrennteMigration
+                ? rollen.equals(Set.of("migration"))
+                : rollen.stream().anyMatch(MIGRIERENDE_ROLLEN::contains);
         return migriert ? wert : wert.withValue("false");
     }
 }

@@ -47,6 +47,7 @@ class MigrationEntscheidTest {
     void produktiveLaufzeitPrueftUndMigrationLaeuftGetrennt() {
         assertThat(entscheiden("api,worker", true, true, "validate", true)).isEqualTo(Schritt.PRUEFEN);
         assertThat(entscheiden("migration", true, true, "validate", true)).isEqualTo(Schritt.MIGRIEREN);
+        assertThat(entscheiden("api,migration", true, true, "validate", true)).isEqualTo(Schritt.PRUEFEN);
         assertThat(entscheiden("kommando", true, true, "validate", true)).isEqualTo(Schritt.NICHTS);
         assertThat(meldet("migration", true)).isFalse();
     }
