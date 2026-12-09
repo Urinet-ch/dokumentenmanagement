@@ -12,9 +12,10 @@ import java.util.Optional;
 
 /**
  * Verbindung mit der DB-Rolle für Schemaänderungen ({@code archiv_owner}, design.md «Secrets und Konfiguration»):
- * dieselbe wie für Liquibase ({@code quarkus.liquibase.username}). Eine unkonfigurierte App-Datasource ist nur zulässig,
- * wenn kein Teil des Eigentümerzugangs gesetzt und die getrennte Migration deaktiviert ist (z. B. Dev Services).
- * Teilkonfigurationen brechen ab, damit ein Produktionszugang nicht still auf die Laufzeitrolle zurückfällt.
+ * dieselbe wie für Liquibase ({@code quarkus.liquibase.username}). Eine App-Datasource (z. B. Dev Services) ist nur
+ * zulässig, wenn keine Eigentümer-Zugangsdaten gesetzt und die getrennte Migration deaktiviert sind; eine automatisch
+ * bereitgestellte JDBC-URL allein ist kein Eigentümerzugang. Teilkonfigurationen brechen ab, damit ein Produktionszugang
+ * nicht still auf die Laufzeitrolle zurückfällt.
  */
 @ApplicationScoped
 public class EigentuemerVerbindung {
@@ -39,7 +40,7 @@ public class EigentuemerVerbindung {
     }
 
     Connection oeffnen() throws SQLException {
-        if (url.isPresent() || benutzer.isPresent() || passwort.isPresent()) {
+        if (benutzer.isPresent() || passwort.isPresent()) {
             if (url.isEmpty() || benutzer.isEmpty() || passwort.isEmpty()
                     || url.get().isBlank() || benutzer.get().isBlank() || passwort.get().isBlank()) {
                 throw new SQLException("Eigentümer-Zugang ist unvollständig konfiguriert");
