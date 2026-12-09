@@ -1,8 +1,10 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.start;
 
 import io.quarkus.runtime.StartupEvent;
+import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
@@ -32,6 +34,14 @@ public class ArbeitsverzeichnisAufraeumen {
 
     private static final Logger LOG = Logger.getLogger(ArbeitsverzeichnisAufraeumen.class);
 
+    @Inject
+    @ConfigProperty(name = "quarkus.http.body.uploads-directory")
+    Path uploadVerzeichnis;
+
+    @Inject
+    @ConfigProperty(name = "archiv.arbeit.rest-alter")
+    Duration restAlter;
+
     /** Ergebnis eines Laufs: gelöschte Einträge und solche, die nicht löschbar waren. */
     record Ergebnis(int geloescht, int fehler) {
     }
@@ -50,6 +60,17 @@ public class ArbeitsverzeichnisAufraeumen {
         if (ergebnis.geloescht() + mappen.geloescht() > 0 || ergebnis.fehler() + mappen.fehler() > 0) {
             LOG.infof("Arbeitsverzeichnis aufgeräumt: %d Reste gelöscht, %d nicht löschbar",
                     ergebnis.geloescht() + mappen.geloescht(), ergebnis.fehler() + mappen.fehler());
+        }
+    }
+
+    /** Entfernt regelmässig liegen gebliebene Multipart-Dateien abgebrochener Uploads. */
+    @Scheduled(every = "15m", identity = "abgebrochene-uploads-aufraeumen")
+    void uploadResteAufraeumen() {
+        Instant grenze = Clock.systemUTC().instant().minus(restAlter);
+        Ergebnis ergebnis = uploadResteAufraeumen(uploadVerzeichnis, grenze);
+        if (ergebnis.geloescht() > 0 || ergebnis.fehler() > 0) {
+            LOG.infof("Upload-Reste aufgeräumt: %d Dateien gelöscht, %d nicht löschbar",
+                    ergebnis.geloescht(), ergebnis.fehler());
         }
     }
 
@@ -144,6 +165,34 @@ public class ArbeitsverzeichnisAufraeumen {
                     loeschen(mappe, zaehler);
                 }
             }
+        } catch (IOException e) {
+            zaehleFehler(e, zaehler);
+        }
+        return new Ergebnis(zaehler[0], zaehler[1]);
+    }
+
+    /** Entfernt nur alte Dateien im Multipart-Staging und lässt Verzeichnisse sowie jüngere Uploads unangetastet. */
+    static Ergebnis uploadResteAufraeumen(Path uploadVerzeichnis, Instant grenze) {
+        if (Files.notExists(uploadVerzeichnis)) {
+            return new Ergebnis(0, 0);
+        }
+        int[] zaehler = new int[2];
+        try {
+            Files.walkFileTree(uploadVerzeichnis, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) {
+                    if (attribute.lastModifiedTime().toInstant().isBefore(grenze)) {
+                        loeschen(datei, zaehler);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path datei, IOException fehler) {
+                    zaehleFehler(fehler, zaehler);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
         } catch (IOException e) {
             zaehleFehler(e, zaehler);
         }

@@ -6659,6 +6659,8 @@ paths:
         "413":
           description: "Anfrage über archiv.upload.max-anfrage oder alle Dateien abgelehnt,\
             \ erste über 50 MB"
+        "429":
+          $ref: "#/components/responses/ZuVieleAnfragen"
         "409":
           description: "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; QUELLE_LAEUFT:\
             \ Quelle im Trockenlauf; nichts wurde angelegt"

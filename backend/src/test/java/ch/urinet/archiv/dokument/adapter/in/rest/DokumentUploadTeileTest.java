@@ -43,6 +43,14 @@ class DokumentUploadTeileTest {
                         f -> assertThat(f.code()).isEqualTo(Fehlercode.ANFRAGE_UNGUELTIG));
     }
 
+    @Test
+    void unbekannteOderUngueltigeContentLaengeWirdKonservativAngerechnet() {
+        assertThat(UploadKontingentRoute.bodyGroesse("12", 100)).isEqualTo(12);
+        assertThat(UploadKontingentRoute.bodyGroesse(null, 100)).isEqualTo(100);
+        assertThat(UploadKontingentRoute.bodyGroesse("ungueltig", 100)).isEqualTo(100);
+        assertThat(UploadKontingentRoute.bodyGroesse("-1", 100)).isEqualTo(100);
+    }
+
     private static MultipartFormDataInput formular(Collection<FormValue> dateien) {
         return () -> dateien.isEmpty() ? Map.of() : Map.of("dateien", dateien);
     }

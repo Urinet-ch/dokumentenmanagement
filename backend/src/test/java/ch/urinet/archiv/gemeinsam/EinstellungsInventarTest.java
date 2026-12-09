@@ -81,6 +81,21 @@ class EinstellungsInventarTest {
     }
 
     @Test
+    void uploadKontingentIstImInventarUndAlsStartwertKonfiguriert() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.zeitfenster")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo("10");
+        assertThat(properties.getProperty("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo("1024M");
+        assertThat(properties.getProperty("archiv.upload.grenzen.zeitfenster")).isEqualTo("1h");
+    }
+
+    @Test
     void mailZerlegungHatGrenzenImInventar() throws IOException {
         Properties properties = new Properties();
         try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
