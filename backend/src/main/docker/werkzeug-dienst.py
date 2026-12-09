@@ -224,6 +224,9 @@ def run(payload):
                        "--nofile=64", "--nproc=32", "--"] + command
             process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
                                        stdout=output, stderr=subprocess.STDOUT,
+                                       env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                                            "LANG": "C.UTF-8", "HOME": "/tmp", "TMPDIR": "/tmp",
+                                            "OMP_THREAD_LIMIT": "1"},
                                        close_fds=True, start_new_session=True)
             deadline = time.monotonic() + timeout
             try:
