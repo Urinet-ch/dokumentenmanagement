@@ -10,16 +10,16 @@ import jakarta.inject.Inject;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.time.Duration;
 import java.util.Map;
 import java.util.regex.Pattern;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 
+/** Gruppe 2 führt den Cucumber-Runner vorher im selben Surefire-Lauf aus. */
 @QuarkusTest
 @TestProfile(LastHistogrammeHttpTest.Messprofil.class)
-@Tag("start-2")
+@Tag("start-3")
 class LastHistogrammeHttpTest {
     private static final Pattern ERWARTETES_HISTOGRAMM = Pattern.compile(
             "(?m)^http_server_requests_seconds_bucket\\{"
@@ -48,15 +48,7 @@ class LastHistogrammeHttpTest {
         given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
                 .queryParam("modus", "volltext").when().get("/api/v1/dokumente")
                 .then().statusCode(200);
-        long frist = System.nanoTime() + Duration.ofSeconds(5).toNanos();
-        String metrik;
-        do {
-            metrik = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
-            if (ERWARTETES_HISTOGRAMM.matcher(metrik).find()) {
-                break;
-            }
-            Thread.sleep(100);
-        } while (System.nanoTime() < frist);
+        String metrik = given().when().get("/q/metrics").then().statusCode(200).extract().asString();
         assertThat(metrik).containsPattern(ERWARTETES_HISTOGRAMM.pattern());
     }
 }
