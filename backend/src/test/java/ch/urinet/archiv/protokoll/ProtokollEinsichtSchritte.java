@@ -3,6 +3,7 @@ package ch.urinet.archiv.protokoll;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import io.agroal.api.AgroalDataSource;

@@ -84,10 +84,13 @@ public class ZugriffProtokollSchritte {
         assertThat(eintrag.get("aktion")).isEqualTo(erwartet.get("aktion"));
         assertThat(eintrag.get("dokument")).isEqualTo(erwartet.get("dokument") == null ? null
                 : Testdokumente.NAMEN.get(erwartet.get("dokument")).toString());
-        if ("QUELLADRESSE".equals(erwartet.get("ip"))) {
+        String ip = erwartet.get("ip");
+        if ("QUELLADRESSE".equals(ip) || ip == null || ip.isBlank()) {
             assertThat(IpAdresse.aus(eintrag.get("ip"))).as("gültige Quelladresse").isPresent();
+        } else if ("-".equals(ip)) {
+            assertThat(eintrag.get("ip")).isNull();
         } else {
-            assertThat(eintrag.get("ip")).isEqualTo(erwartet.get("ip"));
+            assertThat(eintrag.get("ip")).isEqualTo(ip);
         }
         assertThat(eintrag.get("grund")).isEqualTo(erwartet.get("grund"));
         assertThat(eintrag.get("fehlercode")).isEqualTo(erwartet.get("fehlercode"));
