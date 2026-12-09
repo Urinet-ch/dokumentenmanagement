@@ -193,8 +193,8 @@ public class MandantAbbau {
      * Dokumente ohne Kopie weg.
      */
     private void exportAktuellPruefen(MandantCode code, MandantVollexportRepository.Vollexport export) {
-        Instant exportzeit = export.fertig().orElseThrow(
-                () -> fehler("Abschlusszeit des Vollexports fehlt; neuen Vollexport erstellen"));
+        Instant exportzeit = export.exportzeit().orElseThrow(
+                () -> fehler("Startzeit des Vollexports fehlt; neuen Vollexport erstellen"));
         MandantVollexportRepository.Bestand bestand = kontext.mit(code, () -> exporte.bestand());
         if (export.anzahl().isEmpty() || export.anzahl().get() != bestand.dokumente()) {
             throw fehler("Vollexport veraltet: Dokumentanzahl weicht vom Ist-Stand ab, neuen Vollexport erstellen");
