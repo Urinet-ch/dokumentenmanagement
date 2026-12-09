@@ -163,7 +163,7 @@ Funktionalität: Erfassung über einen Webseiten-Schlüssel
     Dann weist kein Eintrag der letzten Liste die Referenz «ref-040» aus
 
   @req-10.8
-  Szenario: Erfassungsschlüssel sehen nur Webseitenquellen und eigene Referenzen
+  Szenario: Erfassungsschlüssel sehen nur Dokumente ihrer Webseite
     Angenommen der Erfassungs-Schlüssel «A» für die Webseite «erfassung-a» im Mandanten «urinet» ist angelegt
     Und der Erfassungs-Schlüssel «B» für die Webseite «erfassung-b» im Mandanten «urinet» ist angelegt
     Und im Mandanten «urinet» liegen fremde Dokumente mit verschiedenen Vertraulichkeiten und eine Datei für die Referenzprobe
@@ -184,7 +184,9 @@ Funktionalität: Erfassung über einen Webseiten-Schlüssel
   @req-10.3 @req-10.8
   Szenario: Upload-Dubletten ausserhalb der Erfassungssicht geben keine Dokumentdaten preis
     Angenommen der Erfassungs-Schlüssel «A» für die Webseite «erfassung-a» im Mandanten «urinet» ist angelegt
+    Und der Erfassungs-Schlüssel «B» für die Webseite «erfassung-b» im Mandanten «urinet» ist angelegt
     Und im Mandanten «urinet» liegen fremde Dokumente mit verschiedenen Vertraulichkeiten und eine Datei für die Referenzprobe
+    Und die Referenzprobe gehört zur Erfassungssicht von «B»
     Wenn der Schlüssel «A» die Datei «referenzprobe.pdf» mit Referenz «ref-dublette-sicht» hochlädt
     Dann die Dubletten-Antwort enthält nur eine neutrale Kennzeichnung und bindet keine Referenz
 

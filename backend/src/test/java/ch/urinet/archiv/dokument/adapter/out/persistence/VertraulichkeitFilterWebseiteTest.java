@@ -66,14 +66,13 @@ class VertraulichkeitFilterWebseiteTest {
     }
 
     @Test
-    void erfassungssichtBegrenztAufWebseitenquelleOderEigeneReferenz() {
+    void erfassungssichtBegrenztAufEigeneReferenzen() {
         Sichtregel regel = Sichtregel.fuerWebseitenErfassung("web-a");
         VertraulichkeitFilter f = VertraulichkeitFilter.sql(regel, "d");
 
-        assertThat(f.bedingung()).contains("d.quelle = 'WEBSEITE'")
-                .contains("exists (select 1 from webseite_referenz wr")
+        assertThat(f.bedingung()).contains("exists (select 1 from webseite_referenz wr")
                 .contains("wr.dokument_id = d.id and wr.webseite = :erfassungsWebseite")
-                .doesNotContain("vertraulichkeit", "bestaetigt");
+                .doesNotContain("d.quelle = 'WEBSEITE'", "vertraulichkeit", "bestaetigt");
         assertThat(f.parameter()).containsOnlyKeys("erfassungsWebseite")
                 .containsEntry("erfassungsWebseite", "web-a");
         assertThat(regel.uneingeschraenkt()).isFalse();

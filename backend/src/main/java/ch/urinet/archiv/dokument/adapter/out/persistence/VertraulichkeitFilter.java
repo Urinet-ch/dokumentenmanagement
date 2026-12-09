@@ -66,11 +66,11 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
         return new VertraulichkeitFilter("(" + bedingung + ")", parameter);
     }
 
-    /** Erfassung: Quelle im aktuellen Mandantenschema oder Referenz der verifizierten Webseite. */
+    /** Erfassung: Dokumente mit Referenz der verifizierten Webseite. */
     private static VertraulichkeitFilter erfassung(VertraulichkeitFilter sicht, Sichtregel.Erfassung erfassung,
                                                     String alias) {
-        return sicht.und("(" + alias + ".quelle = 'WEBSEITE' or exists (select 1 from webseite_referenz wr "
-                + "where wr.dokument_id = " + alias + ".id and wr.webseite = :erfassungsWebseite))",
+        return sicht.und("exists (select 1 from webseite_referenz wr "
+                + "where wr.dokument_id = " + alias + ".id and wr.webseite = :erfassungsWebseite)",
                 Map.of("erfassungsWebseite", erfassung.webseite()));
     }
 
