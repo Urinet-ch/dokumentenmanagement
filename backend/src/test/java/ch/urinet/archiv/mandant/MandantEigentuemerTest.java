@@ -48,11 +48,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class MandantEigentuemerTest {
 
     private static final List<String> DML = List.of("SELECT", "INSERT", "UPDATE", "DELETE");
-    // Unabhängige Soll-Liste: Der Vergleich mit der Produktionsliste erkennt unbeabsichtigte Rechteänderungen.
+    // Bewusst getrennte Soll-Liste: Steuer-Tabellen mit Sperren behalten UPDATE trotz Append-only-Triggern.
     private static final List<String> NUR_EINFUEGEN_MANDANT = List.of("zugriff_protokoll", "dokument_version",
             "benutzer_verzeichnis", "manifest", "manifest_zeitstempel", "protokoll_blatt",
             "konfiguration_version", "wissensseite_version", "wissensseite_version_dokument", "wissens_log",
-            "steuer_jahresfreigabe", "steuer_markierung_version",
             "steuer_nachlauf_vorschlag", "steuer_nachlauf_korrektur", "dokument_beziehung");
 
     public static class ProdRollen implements QuarkusTestProfile {
@@ -668,6 +667,26 @@ class MandantEigentuemerTest {
     }
 
     @Test
+    void jahresfreigabeSichtpruefungKannMitAppRolleTabellenSperren() throws Exception {
+        String schema = "m_probe_jahresfreigabe";
+        datenbank.schemaAnlegen(schema);
+        try (Connection app = verbinden("archiv_app", "app-nur-test")) {
+            app.setAutoCommit(false);
+            try (Statement befehl = app.createStatement()) {
+                assertThat(wert(befehl, "select current_user")).isEqualTo("archiv_app");
+                assertThat(wahr(befehl, "has_table_privilege('" + schema
+                        + ".steuer_jahresfreigabe', 'UPDATE')")).isTrue();
+                assertThat(wahr(befehl, "has_table_privilege('" + schema
+                        + ".steuer_markierung_version', 'UPDATE')")).isTrue();
+                befehl.execute("""
+                        lock table %1$s.steuer_jahresfreigabe, %1$s.steuer_markierung,
+                            %1$s.steuer_markierung_version in share row exclusive mode
+                        """.formatted(schema));
+            }
+        }
+    }
+
+    @Test
     void neueNurEinfuegenTabelleOhneTriggerWirdInDerGegenprobeErkannt() throws Exception {
         String schema = "m_probe_gegenprobe_" + UUID.randomUUID().toString().replace("-", "");
         datenbank.schemaAnlegen(schema);
@@ -707,7 +726,7 @@ class MandantEigentuemerTest {
 
     private static List<String> geschuetzteMandantTabellen() {
         List<String> tabellen = new ArrayList<>(NUR_EINFUEGEN_MANDANT);
-        tabellen.add("steuer_markierung");
+        tabellen.addAll(List.of("steuer_markierung", "steuer_markierung_version", "steuer_jahresfreigabe"));
         return tabellen;
     }
 
@@ -734,6 +753,8 @@ class MandantEigentuemerTest {
         }
         for (String tabelle : NUR_EINFUEGEN_MANDANT) {
             assertThat(unzulaessigerZugriff("select * from " + tabelle + " d for update of d", tabelle)).isTrue();
+            assertThat(unzulaessigerZugriff("lock table voranstehend, " + tabelle
+                    + " in share row exclusive mode", tabelle)).isTrue();
             assertThat(unzulaessigerZugriff("update " + tabelle + " set id = id", tabelle)).isTrue();
             assertThat(unzulaessigerZugriff("delete from " + tabelle, tabelle)).isTrue();
         }
@@ -753,7 +774,9 @@ class MandantEigentuemerTest {
         Pattern schreiben = Pattern.compile("(?i)\\b(?:update|delete\\s+from)\\s+" + name + "\\b");
         Pattern sperren = Pattern.compile("(?is)\\b(?:from|join)\\s+" + name
                 + "\\b[^;]*?\\bfor\\s+update\\b");
-        return schreiben.matcher(quelle).find() || sperren.matcher(quelle).find();
+        Pattern tabellenSperre = Pattern.compile("(?is)\\block\\s+table\\b[^;]*?\\b" + name + "\\b");
+        return schreiben.matcher(quelle).find() || sperren.matcher(quelle).find()
+                || tabellenSperre.matcher(quelle).find();
     }
 
     private static List<String> nurEinfuegenTabellen(Connection verbindung, String schema) throws SQLException {
