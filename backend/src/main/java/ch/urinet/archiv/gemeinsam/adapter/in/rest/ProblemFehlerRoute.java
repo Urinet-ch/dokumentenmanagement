@@ -11,7 +11,6 @@ import io.quarkus.security.UnauthorizedException;
 import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.vertx.http.runtime.RouteConstants;
 import io.vertx.core.http.HttpHeaders;
-import io.vertx.core.http.HttpClosedException;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
 import io.vertx.ext.web.handler.BodyHandler;
@@ -27,11 +26,12 @@ import java.util.Optional;
  * {@code NICHT_ERLAUBT}; Keycloak nicht erreichbar ({@code OIDCException}) gilt als nicht angemeldet. Andere Fehler gehen
  * an den nächsten Handler.
  * <p>
- * Die Grenze der Anfrage ({@code quarkus.http.limits.max-body-size}) prüft Quarkus vor der REST-Ressource. Darum
- * prüft {@link #grenzePruefen} sie für {@code /api/*} vorab am {@code Content-Length}; ein früher BodyHandler fängt
- * zudem übergrosse nicht-multipart Anfragen ohne {@code Content-Length} ab. Für Uploads
- * ({@code multipart/form-data}) gilt {@code archiv.upload.max-anfrage}, für alle anderen Anfragen die kleinere Grenze
- * {@code archiv.http.max-anfrage}. Die Verbindung wird danach wie bei Quarkus geschlossen, weil der Rest der Anfrage
+ * Die Grenze der Anfrage prüft {@link #grenzePruefen} für {@code /api/*} und {@code /public/*} vor dem Quarkus
+ * BodyHandler am {@code Content-Length}; die Auswahl beruht auf Upload-Pfad und Multipart-Typ. Für chunked-Anfragen
+ * begrenzt ein früher BodyHandler den Körper ebenfalls. Chunked Multipart auf Upload-Pfaden wird dateigestützt im
+ * konfigurierten Arbeitsverzeichnis verarbeitet und an der maximalen Upload-Grösse begrenzt.
+ * Alle anderen Anfragen (auch Multipart auf normalen Pfaden) nutzen die kleinere Grenze
+ * {@code archiv.http.max-anfrage}. Bei einer Überschreitung wird die Verbindung geschlossen, weil der Rest der Anfrage
  * nicht gelesen wird.
  * <p>
  * {@code UEBERLASTET} aus der Prüfung eines API-Tokens (Req 2.5) entsteht bei der proaktiven Anmeldung auf jedem Pfad,
@@ -42,6 +42,7 @@ import java.util.Optional;
 public class ProblemFehlerRoute {
 
     static final String API = "/api/*";
+    static final String PUBLIC = "/public/*";
     static final String NOCHMALS_NACH_SEKUNDEN = "1";
 
     static final String MULTIPART = "multipart/form-data";
@@ -58,14 +59,24 @@ public class ProblemFehlerRoute {
     // rund 39 KiB; mehr ist nie eine gültige Anfrage
     static final int TRENNBLAETTER_MAX_BYTES = 64 * 1024;
     private static final String TRENNBLAETTER_POST = "^/api/v1/trennblaetter/?$";
+    private static final String[] UPLOAD_PFADE = {
+            "^/api/v1/dokumente/?$",
+            "^/api/v1/dokumente/generator/?$",
+            "^/api/v1/importe/crm/?$",
+            "^/api/v1/wissensentwuerfe/import/?$",
+            "^/public/v1/erfassung/dokumente/?$"
+    };
 
     private final Optional<MemorySize> grenze;
     private final MemorySize grenzeOhneUpload;
+    private final String uploadVerzeichnis;
 
     public ProblemFehlerRoute(@ConfigProperty(name = "quarkus.http.limits.max-body-size") Optional<MemorySize> grenze,
-                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload) {
+                              @ConfigProperty(name = "archiv.http.max-anfrage") MemorySize grenzeOhneUpload,
+                              @ConfigProperty(name = "quarkus.http.body.uploads-directory") String uploadVerzeichnis) {
         this.grenze = grenze;
         this.grenzeOhneUpload = grenzeOhneUpload;
+        this.uploadVerzeichnis = uploadVerzeichnis;
     }
 
     void einrichten(@Observes Router router) {
@@ -102,22 +113,26 @@ public class ProblemFehlerRoute {
         router.route(API).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
                 .handler(this::chunkedBegrenzen)
                 .failureHandler(this::begrenzteAnfrageZuGross);
-        router.route(API).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 1).handler(this::grenzePruefen);
+        router.route(PUBLIC).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
+                .handler(this::chunkedBegrenzen)
+                .failureHandler(this::begrenzteAnfrageZuGross);
         router.route().order(-2).failureHandler(this::ueberlastet);
         router.route(API).order(-1).failureHandler(this::behandeln);
     }
 
     void begrenzteAnfrageZuGross(RoutingContext kontext) {
-        if (kontext.statusCode() != 413 || kontext.response().headWritten()) {
+        // Vert.x kann den Abbruch eines zu grossen Dateistreams als Folgefehler melden.
+        boolean uploadZuGross = kontext.failure() != null
+                && istMultipart(kontext.request().getHeader(HttpHeaders.CONTENT_TYPE))
+                && istUploadPfad(kontext.request().method().name(), kontext.request().path())
+                && kontext.request().bytesRead() > grenze(kontext);
+        if (uploadZuGross && kontext.response().headWritten()) {
+            return;
+        }
+        if ((kontext.statusCode() != 413 && !uploadZuGross) || kontext.response().headWritten()) {
             kontext.next();
             return;
         }
-        kontext.request().pause();
-        kontext.request().exceptionHandler(fehler -> {
-            if (!(fehler instanceof HttpClosedException && kontext.response().ended())) {
-                kontext.fail(fehler);
-            }
-        });
         kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
                 .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
                 .endHandler(ende -> kontext.request().connection().close());
@@ -157,7 +172,7 @@ public class ProblemFehlerRoute {
 
     void grenzePruefen(RoutingContext kontext) {
         String laenge = kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH);
-        if (laenge != null && zuGross(laenge, grenze(kontext.request().getHeader(HttpHeaders.CONTENT_TYPE)))) {
+        if (laenge != null && zuGross(laenge, grenze(kontext))) {
             kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
                     .endHandler(ende -> kontext.request().connection().close());
             senden(kontext, ProblemAntwort.fuer(Fehlercode.DATEI_ZU_GROSS), false);
@@ -167,13 +182,26 @@ public class ProblemFehlerRoute {
     }
 
     void chunkedBegrenzen(RoutingContext kontext) {
-        String inhaltstyp = kontext.request().getHeader(HttpHeaders.CONTENT_TYPE);
-        if (hatEigeneGrenze(kontext) || istMultipart(inhaltstyp)
-                || kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH) != null || !hatKoerper(kontext)) {
+        if (hatEigeneGrenze(kontext)) {
             kontext.next();
             return;
         }
-        BodyHandler.create(false).setBodyLimit(grenze(inhaltstyp)).handle(kontext);
+        String inhaltstyp = kontext.request().getHeader(HttpHeaders.CONTENT_TYPE);
+        if (kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH) != null) {
+            grenzePruefen(kontext);
+            return;
+        }
+        if (!hatKoerper(kontext)) {
+            kontext.next();
+            return;
+        }
+        if (istMultipart(inhaltstyp) && istUploadPfad(kontext.request().method().name(),
+                kontext.request().path())) {
+            BodyHandler.create(true).setUploadsDirectory(uploadVerzeichnis).setDeleteUploadedFilesOnEnd(true)
+                    .setBodyLimit(grenze(kontext)).handle(kontext);
+        } else {
+            BodyHandler.create(false).setBodyLimit(grenze(kontext)).handle(kontext);
+        }
     }
 
     private static boolean hatEigeneGrenze(RoutingContext kontext) {
@@ -186,22 +214,34 @@ public class ProblemFehlerRoute {
                 || (methode.equals("PATCH") && pfad.matches(EINSTELLUNGEN_PATCH));
     }
 
-    private static boolean istMultipart(String inhaltstyp) {
-        return inhaltstyp != null
-                && inhaltstyp.strip().toLowerCase(java.util.Locale.ROOT).startsWith(MULTIPART);
-    }
-
     private static boolean hatKoerper(RoutingContext kontext) {
         String laenge = kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH);
         return (laenge != null && !laenge.equals("0"))
                 || kontext.request().getHeader(HttpHeaders.TRANSFER_ENCODING) != null;
     }
 
-    /** Grenze je Art der Anfrage; die kleinere Grenze gilt für alles ausser {@code multipart/form-data}. */
-    long grenze(String inhaltstyp) {
+    /** Upload-Pfade dürfen die konfigurierte Upload-Grenze erreichen; alle übrigen nutzen die kleinere Grenze. */
+    long grenze(RoutingContext kontext) {
+        String methode = kontext.request().method().name();
+        String pfad = kontext.request().path();
+        String inhaltstyp = kontext.request().getHeader(HttpHeaders.CONTENT_TYPE);
+        return grenze(methode, pfad, inhaltstyp);
+    }
+
+    long grenze(String methode, String pfad, String inhaltstyp) {
         long gesamt = grenze.map(MemorySize::asLongValue).orElse(Long.MAX_VALUE);
-        boolean upload = istMultipart(inhaltstyp);
+        boolean upload = methode.equals("POST") && istMultipart(inhaltstyp)
+                && istUploadPfad(methode, pfad);
         return upload ? gesamt : Math.min(gesamt, grenzeOhneUpload.asLongValue());
+    }
+
+    private static boolean istUploadPfad(String methode, String pfad) {
+        return methode.equals("POST") && java.util.Arrays.stream(UPLOAD_PFADE).anyMatch(pfad::matches);
+    }
+
+    private static boolean istMultipart(String inhaltstyp) {
+        return inhaltstyp != null
+                && inhaltstyp.strip().toLowerCase(java.util.Locale.ROOT).startsWith(MULTIPART);
     }
 
     private static boolean zuGross(String laenge, long grenze) {
