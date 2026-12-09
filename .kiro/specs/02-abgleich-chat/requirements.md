@@ -31,7 +31,7 @@ damit digitale Belege ohne Download ins Archiv kommen.
 1. Das Archiv SOLL das Postfach pro Mandant alle 10 Minuten per IMAP über TLS abrufen.
 2. WENN eine Nachricht von einem zugelassenen Absender eintrifft, DANN SOLL das Archiv jeden Anhang vom Typ PDF, JPEG, PNG, HEIC oder TIFF als eigenes Dokument (Quelle `EMAIL`) erfassen und Betreff, Absender und Datum als Hinweis an die KI geben. Spec 09, 2.10 ergänzt dieses Kriterium (freigegeben mit dem Merge von #745 am 28.11.2026; gilt nur, wenn nach Entscheid E6 der E-Mail-Eingang als Rückfall für den Scanner gewählt ist): Anhänge eines als Scanner zugelassenen Absenders übernimmt das Archiv als Stapel nach Spec 09, Requirement 2 statt als einzelne Dokumente.
 3. WENN eine Nachricht keinen unterstützten Anhang hat, DANN SOLL das Archiv die Nachricht als Dokument der Art «Korrespondenz» erfassen (Original `.eml`, PDF/A aus dem Text).
-4. FALLS der Absender nicht auf der Zulassungsliste steht, DANN SOLL das Archiv die Nachricht in den IMAP-Ordner `Quarantaene` verschieben und nichts erfassen.
+4. FALLS der Absender nicht auf der Zulassungsliste steht oder die Nachricht nicht durch den konfigurierten Empfangsserver bestätigt ist, DANN SOLL das Archiv die Nachricht in den IMAP-Ordner `Quarantaene` verschieben und nichts erfassen.
 5. WENN eine Nachricht verarbeitet ist, DANN SOLL das Archiv sie in den IMAP-Ordner `Archiviert` verschieben; dieselbe Message-ID SOLL nie zweimal erfasst werden.
 6. WENN ein Dokument per E-Mail erfasst wird, DANN SOLL das Archiv es wie einen Upload verarbeiten (Dublettenprüfung nach Spec 01, 3.4) und in den Eingangskorb legen, nie direkt archivieren; bis zur Bestätigung gilt es nach Spec 01, 2.21 als `PERSONAL`.
 
