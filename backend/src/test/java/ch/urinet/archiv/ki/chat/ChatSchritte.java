@@ -1,11 +1,14 @@
 package ch.urinet.archiv.ki.chat;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.gemeinsam.adapter.in.job.TaktThread;
 import ch.urinet.archiv.ki.adapter.in.job.ChatAufraeumer;
+import ch.urinet.archiv.ki.adapter.out.langchain4j.FinanzWerkzeugTesthilfe;
 import ch.urinet.archiv.ki.application.chat.ChatFragen;
 import ch.urinet.archiv.ki.application.chat.ChatGrenzen;
+import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
 import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.ki.domain.chat.ChatRolle;
 import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
@@ -96,6 +99,7 @@ public class ChatSchritte {
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10)).build();
     private final Map<String, UUID> dokumente = new HashMap<>();
+    private final Map<String, String> testDokumentMandanten = new HashMap<>();
     private final Map<String, UUID> gespraeche = new LinkedHashMap<>();
     private final Map<String, String[]> gespraechOrt = new HashMap<>();
     private final Map<String, UUID> letztesGespraech = new HashMap<>();
@@ -126,6 +130,8 @@ public class ChatSchritte {
     @Before
     public void vorbereiten() {
         agent.zuruecksetzen();
+        dokumente.clear();
+        testDokumentMandanten.clear();
         steuerLaeufe.clear();
         steuerBewertungAntwort = null;
         testVersuchBenutzer = null;
@@ -162,6 +168,13 @@ public class ChatSchritte {
                         assertAll("Gespräche entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
                                 ausfuehren("delete from " + schema(mandant) + ".chat_gespraech")));
                     }
+                },
+                () -> {
+                    for (Map.Entry<String, String> eintrag : testDokumentMandanten.entrySet()) {
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getValue(),
+                                List.of(dokumente.get(eintrag.getKey())));
+                    }
+                    testDokumentMandanten.clear();
                 },
                 () -> agent.zuruecksetzen());
     }
@@ -217,6 +230,63 @@ public class ChatSchritte {
             });
         }
         agent.folge(folge);
+    }
+
+    @Angenommen("im Mandanten «{word}» liegt das für «{word}» sichtbare Chat-Dokument «{word}»")
+    public void sichtbaresChatDokument(String mandant, String benutzer, String name) throws SQLException {
+        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(mandant, "KORRESPONDENZ",
+                "NORMAL", true, Testanmeldung.sub(benutzer), null, "ARCHIVIERT"));
+        dokumente.put(name, id);
+        testDokumentMandanten.put(name, mandant);
+    }
+
+    @Angenommen("das Chat-Dokument «{word}» ist eine synthetische Ausgangsrechnung")
+    public void rechnung(String name) throws SQLException {
+        String schema = schema(testDokumentMandanten.get(name));
+        ausfuehren("update " + schema + ".dokument set art = 'AUSGANGSRECHNUNG', datum = date '2026-11-01' "
+                + "where id = ?", dokumente.get(name));
+        ausfuehren("insert into " + schema + ".dokument_finanz "
+                + "(dokument_id, belegnummer, richtung, betrag, waehrung, faelligkeit, zahlstatus) "
+                + "values (?, '2026-001', 'EINNAHME', 100.00, 'CHF', date '2026-11-14', 'UNBEKANNT')",
+                dokumente.get(name));
+    }
+
+    @Wenn("das Chat-Dokument «{word}» auf INTERN umgestuft wird")
+    public void dokumentIntern(String name) throws SQLException {
+        String mandant = testDokumentMandanten.get(name);
+        ausfuehren("update " + schema(mandant) + ".dokument set vertraulichkeit = 'INTERN' where id = ?",
+                dokumente.get(name));
+    }
+
+    @Angenommen("der Testagent liefert das echte Abbild des Werkzeugs «{word}» für Chat-Dokument «{word}»")
+    public void finanzWerkzeug(String werkzeug, String name) throws Exception {
+        agent.folge(List.of(new ChatEreignis.WerkzeugStart(werkzeug),
+                FinanzWerkzeugTesthilfe.ergebnis(werkzeug, dokumente.get(name)),
+                new ChatEreignis.Text("Antwort zwei"), new ChatEreignis.Ende(10, 2)));
+    }
+
+    @Angenommen("der Testagent liefert eine Wissensseite mit den Chat-Dokumenten «{word}» und «{word}»")
+    public void wissensseite(String erstes, String zweites) {
+        var dokumenteDerSeite = List.of(new ChatEreignis.QuellDokument(dokumente.get(erstes), "Titel " + erstes),
+                new ChatEreignis.QuellDokument(dokumente.get(zweites), "Titel " + zweites));
+        var quelle = new ChatEreignis.QuellWissen("konzepte/test", "Testseite", Instant.parse("2026-11-14T08:00:00Z"),
+                dokumenteDerSeite);
+        agent.folge(List.of(new ChatEreignis.WerkzeugStart("wissen_seite_zeigen"),
+                new ChatEreignis.WerkzeugErgebnis("wissen_seite_zeigen", Map.of(), List.of(), Optional.empty(),
+                        Optional.of(quelle)), new ChatEreignis.Text("Wissensantwort"), new ChatEreignis.Ende(10, 2)));
+    }
+
+    @Dann("zeigt der Verlauf die Wissensquelle nur mit dem sichtbaren Chat-Dokument «{word}»")
+    public void wissensquelleTeilweiseSichtbar(String name) {
+        JsonNode nachricht = abgerufen.path("nachrichten").get(1);
+        assertThat(nachricht.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        JsonNode quelle = nachricht.path("quellen").get(0);
+        assertThat(quelle.path("wissen").hasNonNull("titel")).isFalse();
+        assertThat(quelle.path("wissen").hasNonNull("link")).isFalse();
+        assertThat(quelle.path("dokumente")).hasSize(1);
+        assertThat(quelle.path("dokumente").get(0).path("titel").asText()).isEqualTo("Titel " + name);
+        assertThat(quelle.path("dokumente").get(0).path("link").asText())
+                .isEqualTo("/dokument/" + dokumente.get(name));
     }
 
     // ---- Fragen
@@ -980,6 +1050,52 @@ public class ChatSchritte {
         List<VerlaufEintrag> erwartet = tabelle.asMaps().stream()
                 .map(z -> new VerlaufEintrag(ChatRolle.valueOf(z.get("rolle")), z.get("inhalt"))).toList();
         assertThat(agent.laeufe().getLast().anfrage().verlauf()).containsExactlyElementsOf(erwartet);
+    }
+
+    @Dann("hat der letzte Agentenlauf keine unsichtbaren Dokument-IDs zur Auswahl")
+    public void agentOhneUnsichtbareDokumentIds() {
+        assertThat(agent.laeufe().getLast().anfrage().geseheneDokumente()).isEmpty();
+        assertThat(agent.laeufe().getLast().anfrage().nummerierteTreffer()).isEmpty();
+    }
+
+    @Dann("blendet der Verlauf Antworten und Quellen aus")
+    public void verlaufBlendetAus() {
+        List<JsonNode> antworten = new ArrayList<>();
+        abgerufen.path("nachrichten").forEach(n -> {
+            if ("ASSISTENT".equals(n.path("rolle").asText())) {
+                antworten.add(n);
+            }
+        });
+        assertThat(antworten).hasSize(3);
+        for (JsonNode n : antworten.subList(0, 2)) {
+            assertThat(n.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        }
+        JsonNode quelle = antworten.get(0).path("quellen").get(0);
+        assertThat(quelle.hasNonNull("id")).isFalse();
+        assertThat(quelle.path("titel").asText("")).isEmpty();
+        assertThat(quelle.path("link").asText("")).isEmpty();
+        assertThat(antworten.get(1).path("quellen")).isEmpty();
+        assertThat(antworten.get(2).path("inhalt").asText()).isEqualTo("Antwort drei");
+    }
+
+    @Dann("ist die zweite Antwort im Verlauf noch sichtbar")
+    public void zweiteAntwortSichtbar() {
+        assertThat(abgerufen.path("nachrichten").get(3).path("inhalt").asText()).isEqualTo("Antwort zwei");
+    }
+
+    @Dann("ist die erste Antwort im Verlauf noch sichtbar")
+    public void ersteAntwortSichtbar() {
+        assertThat(abgerufen.path("nachrichten").get(1).path("inhalt").asText()).isEqualTo("Antwort eins");
+    }
+
+    @Dann("ist die erste Antwort im Verlauf samt Dokumentquelle ausgeblendet")
+    public void ersteAntwortAusgeblendet() {
+        JsonNode nachricht = abgerufen.path("nachrichten").get(1);
+        assertThat(nachricht.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        JsonNode quelle = nachricht.path("quellen").get(0);
+        assertThat(quelle.hasNonNull("id")).isFalse();
+        assertThat(quelle.hasNonNull("titel")).isFalse();
+        assertThat(quelle.hasNonNull("link")).isFalse();
     }
 
     // ---- Mandanten und Threads

@@ -713,3 +713,50 @@ Then(/^liegen (\d+) Erfassung(?:en)? im lokalen Speicher$/, { timeout: 60_000 },
     );
   await warten(this, async () => (await zaehlen()) === Number(anzahl), `${anzahl} Erfassungen im Speicher`, 30_000);
 });
+
+async function warteschlangenInhalt(seite) {
+  return seite.evaluate(async () => {
+    const eintraege = await new Promise((resolve, reject) => {
+      const offen = indexedDB.open('urinet-archiv');
+      offen.onerror = () => reject(offen.error);
+      offen.onsuccess = () => {
+        const db = offen.result;
+        const anfrage = db.transaction('warteschlange').objectStore('warteschlange').getAll();
+        anfrage.onerror = () => { db.close(); reject(anfrage.error); };
+        anfrage.onsuccess = () => { db.close(); resolve(anfrage.result); };
+      };
+    });
+    const hash = async (blob) => {
+      if (!(blob instanceof Blob) || blob.size === 0) throw new Error('Aufnahme-Blob fehlt');
+      return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())));
+    };
+    return Promise.all(eintraege.map(async (e) => ({
+      id: e.id, benutzer: e.benutzer, mandant: e.mandant, zustand: e.zustand,
+      seiten: await Promise.all(e.seiten.map(async (s) => ({
+        original: await hash(s.original), arbeitsfassung: await hash(s.arbeitsfassung),
+      }))),
+    })));
+  });
+}
+
+Then(/^enthält der lokale Speicher (\d+) wartende und (\d+) fehlerhafte eigene Aufnahmen sowie (\d+) fremde Aufnahmen$/, async function (wartend, fehlerhaft, fremd) {
+  const inhalt = await warteschlangenInhalt(this.seite);
+  const benutzer = this.keycloak.benutzer;
+  const eigene = inhalt.filter((e) => e.benutzer === benutzer.id && e.mandant === benutzer.mandant);
+  const andere = inhalt.filter((e) => e.benutzer !== benutzer.id || e.mandant !== benutzer.mandant);
+  assert.equal(eigene.filter((e) => e.zustand === 'wartet').length, Number(wartend));
+  assert.equal(eigene.filter((e) => e.zustand === 'fehlerhaft').length, Number(fehlerhaft));
+  assert.equal(andere.length, Number(fremd));
+  assert.ok(inhalt.every((e) => e.seiten.length > 0));
+  this.gemerkteAufnahmen = { eigene, andere };
+});
+
+Then('sind die gemerkten eigenen und fremden Aufnahmen mit ihren Blobs unverändert', async function () {
+  const inhalt = await warteschlangenInhalt(this.seite);
+  assert.deepEqual(inhalt, [...this.gemerkteAufnahmen.eigene, ...this.gemerkteAufnahmen.andere]);
+});
+
+Then('sind die gemerkten eigenen Aufnahmen samt Blobs gelöscht und die fremden unverändert', async function () {
+  const inhalt = await warteschlangenInhalt(this.seite);
+  assert.deepEqual(inhalt, this.gemerkteAufnahmen.andere);
+});

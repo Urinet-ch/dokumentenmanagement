@@ -3,6 +3,11 @@ package ch.urinet.archiv.mandant.adapter.out.persistence;
 import ch.urinet.archiv.export.application.ExportBelege;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantVollexportDaten;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Spalte;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Wertart;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -15,9 +20,14 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -149,6 +159,123 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
                 .map(m -> new Manifestdatei(m.datum(), m.endung(), m.schluessel(), m.versionId(), m.sha256()))
                 .toList();
         return dateien;
+    }
+
+    @Override
+    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
+        return protokollZeilen(ProtokollHash.ZUGRIFF_PROTOKOLL, nach, anzahl);
+    }
+
+    @Override
+    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl, Instant bis) {
+        return protokollZeilen(ProtokollHash.ZUGRIFF_PROTOKOLL, nach, anzahl, bis);
+    }
+
+    @Override
+    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+        return protokollZeilen("benutzer_verzeichnis", nach, anzahl);
+    }
+
+    @Override
+    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl, Instant bis) {
+        return protokollZeilen("benutzer_verzeichnis", nach, anzahl, bis);
+    }
+
+    private List<ProtokollZeile> protokollZeilen(String tabelle, Optional<Long> nach, int anzahl) {
+        return protokollZeilen(tabelle, nach, anzahl, null);
+    }
+
+    private List<ProtokollZeile> protokollZeilen(String tabelle, Optional<Long> nach, int anzahl, Instant bis) {
+        if (anzahl < 1 || anzahl > 1000) {
+            throw new IllegalArgumentException("Seitengrösse muss zwischen 1 und 1000 liegen");
+        }
+        String s = schema();
+        boolean mitBlatt = ProtokollHash.ZUGRIFF_PROTOKOLL.equals(tabelle);
+        List<Spalte> spalten = mitBlatt ? ProtokollZeilenSerialisierung.spalten(tabelle) : List.of();
+        String auswahl = mitBlatt
+                ? ProtokollZeilenSerialisierung.auswahl(tabelle) + ", bearbeiter"
+                : "id, to_jsonb(p)::text as inhalt";
+        String sql = "select " + auswahl + " from " + s + "." + tabelle + " p where id > ?"
+                + (bis == null ? "" : " and zeit <= ?") + " order by id limit ?";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            abfrage.setLong(1, nach.orElse(0L));
+            if (bis == null) {
+                abfrage.setInt(2, anzahl);
+            } else {
+                abfrage.setObject(2, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+                abfrage.setInt(3, anzahl);
+            }
+            List<ProtokollZeile> zeilen = new ArrayList<>();
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                while (zeile.next()) {
+                    long id = zeile.getLong(1);
+                    String json;
+                    if (mitBlatt) {
+                        Map<String, Object> zusatz = new LinkedHashMap<>();
+                        zusatz.put("bearbeiter", zeile.getString(spalten.size() + 1));
+                        json = ProtokollZeilenSerialisierung.jsonMitZusatz(tabelle, werte(spalten, zeile), zusatz);
+                    } else {
+                        json = zeile.getString(2);
+                    }
+                    zeilen.add(new ProtokollZeile(id, json));
+                }
+            }
+            return zeilen;
+        } catch (SQLException | JsonProcessingException e) {
+            throw new IllegalStateException("Mandantenprotokoll für Vollexport nicht gelesen", e);
+        }
+    }
+
+    private static Map<String, Object> werte(List<Spalte> spalten, ResultSet zeile)
+            throws SQLException, JsonProcessingException {
+        Map<String, Object> werte = new LinkedHashMap<>();
+        for (int i = 0; i < spalten.size(); i++) {
+            Spalte spalte = spalten.get(i);
+            int nummer = i + 1;
+            Object wert = switch (spalte.wertart()) {
+                case ZEIT -> zeile.getObject(nummer, OffsetDateTime.class);
+                case GANZZAHL -> {
+                    long zahl = zeile.getLong(nummer);
+                    yield zeile.wasNull() ? null : zahl;
+                }
+                case JSON -> {
+                    String text = zeile.getString(nummer);
+                    yield text == null ? null : JSON.readValue(text, Object.class);
+                }
+                case TEXT -> zeile.getString(nummer);
+            };
+            werte.put(spalte.name(), wert);
+        }
+        return werte;
+    }
+
+    @Override
+    public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
+        if (anzahl < 1 || anzahl > 1000) {
+            throw new IllegalArgumentException("Seitengrösse muss zwischen 1 und 1000 liegen");
+        }
+        String s = schema();
+        String sql = "select tabelle, zeile_id, to_jsonb(p)::text from " + s
+                + ".protokoll_blatt p where (tabelle, zeile_id) > (?, ?) order by tabelle, zeile_id limit ?";
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
+            abfrage.setQueryTimeout(ZEITGRENZE_S);
+            abfrage.setString(1, nach.map(ProtokollBlattMarke::tabelle).orElse(""));
+            abfrage.setLong(2, nach.map(ProtokollBlattMarke::zeileId).orElse(0L));
+            abfrage.setInt(3, anzahl);
+            List<ProtokollBlattZeile> zeilen = new ArrayList<>();
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                while (zeile.next()) {
+                    ProtokollBlattMarke marke = new ProtokollBlattMarke(zeile.getString(1), zeile.getLong(2));
+                    zeilen.add(new ProtokollBlattZeile(marke, zeile.getString(3)));
+                }
+            }
+            return zeilen;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Manifestblätter für Vollexport nicht gelesen", e);
+        }
     }
 
     private String schema() {

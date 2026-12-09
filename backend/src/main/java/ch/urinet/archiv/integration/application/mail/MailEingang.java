@@ -2,6 +2,7 @@ package ch.urinet.archiv.integration.application.mail;
 
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.integration.application.mail.MailKonfigurationPort.Einstellung;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
@@ -108,9 +109,9 @@ public class MailEingang {
                         }
 
                         @Override
-                        public void zerlegungAbgelehnt(String messageId) {
+                        public void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung) {
                             kontext.mit(mandant, () -> {
-                                erfassen.zerlegungAbgelehnt(mandant, messageId);
+                                erfassen.zerlegungAbgelehnt(mandant, messageId, absenderpruefung);
                                 return null;
                             });
                         }

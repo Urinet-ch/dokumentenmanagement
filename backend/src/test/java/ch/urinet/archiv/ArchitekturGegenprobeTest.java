@@ -4,6 +4,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -11,6 +12,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** Gegenproben zu {@link ArchitekturTest}: Die Regeln schlagen auf bewusst falschen Klassen an. */
 class ArchitekturGegenprobeTest {
+
+    @Test
+    void unqualifizierteMandantentabelleImExportSqlWirdErkannt() {
+        List<String> tabellen = ArchitekturTest.unqualifizierteMandantentabellen("""
+                select 1 from steuer_markierung m
+                join m_test.steuer_markierung_version v on v.markierung_id = m.id
+                """);
+
+        assertThat(tabellen).containsExactly("steuer_markierung");
+    }
 
     @Test
     void klasseImWurzelpaketVerstoesst() {

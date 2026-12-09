@@ -93,6 +93,32 @@ Die Kommandos laufen im Wegwerf-Container wie im README unter «Admin-Kommandos 
 Dienst. Jeder Aufruf steht im Protokoll als `betreiber:<name>` (`--wer`). Aufruf und Platzhalter stehen im README unter
 [«Benutzerverwaltung: normaler Weg»](../README.md#benutzerverwaltung-normaler-weg); hier die Bedeutung:
 
+### Datenbankmigration und Eigentümerzugang
+Der Dienst `migration` im Produktions-Compose verwendet dasselbe Artefakt wie API und Worker und führt
+`archiv datenbank migrieren` aus. Er migriert `public` sowie alle aktiven Mandantenschemas. API und Worker hängen von
+seinem erfolgreichen Abschluss ab (`depends_on: service_completed_successfully`); bei Fehler oder Abbruch bleiben beide
+gestoppt. Danach prüfen sie vor ihrer Readiness sämtliche Changesets des Artefakts, führen aber keine Migration aus.
+Der Migrationsdienst und die Laufzeitdienste verwenden je ihre erforderlichen Secret-Dateien; vertrauliche Werte stehen
+nicht in Compose-Umgebungsvariablen.
+
+Für den Deploy-Ablauf: Datenbank gesund abwarten, Migrationsdienst mit dem neuen Artefakt erfolgreich beenden lassen,
+danach API und Worker starten und deren Readiness prüfen. Bei fehlgeschlagener Migration den Deploy abbrechen; API und
+Worker dürfen nicht gestartet werden. Der bisherige API-Container muss vor dem Migrationslauf angehalten sein; sonst
+laufen alter API-Prozess und Migration gleichzeitig. Im laufenden API-Container darf
+`/run/secrets/archiv_db_owner` nicht vorhanden sein. Nach erfolgreicher Migration normalen Anwendungsablauf und
+vollständigen Changeset-Stand des Images prüfen. Vorhandenen Stack beibehalten und keine manuelle Rückmigration ausführen.
+
+Die isolierten Compose-Stacks für Messung, Restore-Test und Restore-Probe setzen ausdrücklich
+`ARCHIV_DB_MIGRATION_SEPARAT=false`: Dort darf die API die jeweilige Test- oder wiederhergestellte Datenbank vor der
+Readiness selbst migrieren. Diese Ausnahme gilt nicht für den Produktions-Stack.
+
+Benötigte GitHub-Secrets: `ARCHIV_DB_OWNER`, `ARCHIV_DB_APP`, `S3_APP_ZUGANG_ID`,
+`S3_APP_ZUGANG_GEHEIMNIS`, `INFOMANIAK_AI_TOKEN` und `ARCHIV_MANIFEST_KEY`; die Compose-Dateien heissen
+`archiv_db_owner`, `archiv_db_app`, `s3_app_zugang_id`, `s3_app_zugang_geheimnis`, `infomaniak_ai_token` und
+`archiv_manifest_key`. Nur der Migrationsdienst erhält `ARCHIV_DB_OWNER` beziehungsweise `archiv_db_owner`; API und
+Worker erhalten als Datenbankzugang nur `archiv_db_app`. Für weitere Betreiberkommandos mit Datenbankzugriff den
+kurzlebigen Migrationsdienst verwenden; nie eine zweite JVM im laufenden API-/Worker-Container starten.
+
 | Kommando | Wirkung |
 | --- | --- |
 | `mandant inhaber-einladen <code> --benutzer <name> --email <adresse> --vorname <v> --nachname <n> --wer <betreiber>` | Legt den ersten Inhaber des Mandanten über das Dienstkonto an; Keycloak versendet den Einmal-Link. Passwort und Link erscheinen nie im Terminal. `mandant anlegen` legt keine Benutzer an. |
