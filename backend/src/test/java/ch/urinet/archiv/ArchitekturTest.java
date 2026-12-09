@@ -71,6 +71,8 @@ class ArchitekturTest {
                     + "|<createTable\\b[^>]*?\\btableName\\s*=\\s*['\"]([^'\"]+)['\"]");
     private static final Pattern ROHES_JDBC = Pattern.compile(
             "\\.(?:prepareStatement|createStatement)\\s*\\(");
+    private static final String ORM_NATIVE_QUERY_AUSNAHME =
+            "EntityManager-native Queries laufen über Hibernate mit Schema-Mandantentrennung.";
     private static final Pattern ORM_NATIVE_QUERY = Pattern.compile(
             "(?s)\\.createNativeQuery\\s*\\(\\s*(\"\"\".*?\"\"\"|\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*')");
     private static final Map<String, SqlAusnahme> ERLAUBTE_SQL_AUSNAHMEN = Map.of(
@@ -100,11 +102,11 @@ class ArchitekturTest {
         Set<String> mandantentabellen = mandantentabellenAusLiquibase();
         assertThat(mandantentabellen).contains("dokument");
         assertThat(Files.readString(Path.of("src/main/resources/application.properties")))
-                .contains("quarkus.hibernate-orm.multitenant=SCHEMA");
+                .as(ORM_NATIVE_QUERY_AUSNAHME).contains("quarkus.hibernate-orm.multitenant=SCHEMA");
 
         List<String> verstosse = new ArrayList<>();
         try (Stream<Path> dateien = Files.walk(PRODUKTIONSQUELLEN)) {
-            for (Path datei : dateien.filter(pfad -> pfad.toString().endsWith(".java")).toList()) {
+            for (Path datei : dateien.filter(pfad -> pfad.toString().endsWith(".java")).sorted().toList()) {
                 String quelltext = Files.readString(datei);
                 if (!ROHES_JDBC.matcher(quelltext).find()) {
                     continue;
