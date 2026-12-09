@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
@@ -55,6 +56,11 @@ final class MailTeile {
     private static final Pattern SKRIPT = Pattern.compile("(?is)<(script|style|head)\\b.*?</\\1\\s*>");
     private static final Pattern UMBRUCH = Pattern.compile("(?i)<br\\s*/?>|</(p|div|tr|li|h[1-6])\\s*>");
     private static final Pattern TAG = Pattern.compile("(?s)<[^>]*>");
+    private static final Pattern AUTH_KEYWORD = Pattern.compile("[A-Za-z0-9_-]+");
+    private static final Pattern AUTH_ADRESSE_MIT_GLEICH = Pattern.compile(
+            "[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*"
+                    + "@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?"
+                    + "(?:\\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*");
 
     private final Path verzeichnis;
     private final long eingebettetAb;
@@ -136,6 +142,302 @@ final class MailTeile {
             LOG.debugf("Absender nicht lesbar (%s)", e.getClass().getName());
         }
         return Optional.empty();
+    }
+
+    /** Bestätigung des eigenen Empfangsservers; fremde und ältere Ergebnisse gelten nicht. */
+    static boolean absenderBestaetigt(MimeMessage nachricht, String authservId) {
+        if (authservId == null || authservId.isBlank()) {
+            return false;
+        }
+        Optional<String> absender = absender(nachricht);
+        if (absender.isEmpty()) {
+            return false;
+        }
+        String domain = domain(absender.get());
+        if (domain.isEmpty()) {
+            return false;
+        }
+        try {
+            String[] ergebnisse = nachricht.getHeader("Authentication-Results");
+            if (ergebnisse == null || ergebnisse.length == 0) {
+                return false;
+            }
+            Optional<List<String>> teile = authResultsTeile(ergebnisse[0]);
+            if (teile.isEmpty() || teile.get().size() < 2
+                    || !authservId(teile.get().getFirst(), authservId)) {
+                return false;
+            }
+            boolean dmarcGefunden = false;
+            boolean dmarcBestaetigt = false;
+            for (int i = 1; i < teile.get().size(); i++) {
+                Optional<AuthErgebnis> ergebnis = authErgebnis(teile.get().get(i));
+                if (ergebnis.isEmpty()) {
+                    return false;
+                }
+                if (ergebnis.get().methode().equalsIgnoreCase("dmarc")) {
+                    if (dmarcGefunden) {
+                        return false;
+                    }
+                    dmarcGefunden = true;
+                    Optional<String> headerFrom = ergebnis.get().headerFrom();
+                    dmarcBestaetigt = ergebnis.get().resultat().equalsIgnoreCase("pass")
+                            && headerFrom.isPresent() && domainGleich(headerFrom.get(), domain);
+                }
+            }
+            return dmarcGefunden && dmarcBestaetigt;
+        } catch (MessagingException e) {
+            LOG.debugf("Absenderbestätigung nicht lesbar (%s)", e.getClass().getName());
+        }
+        return false;
+    }
+
+    private static Optional<List<String>> authResultsTeile(String kopf) {
+        List<String> teile = new ArrayList<>();
+        StringBuilder aktuell = new StringBuilder();
+        int kommentarTiefe = 0;
+        boolean zitat = false;
+        boolean escape = false;
+        for (int i = 0; i < kopf.length(); i++) {
+            char zeichen = kopf.charAt(i);
+            if (kommentarTiefe > 0) {
+                if (escape) {
+                    escape = false;
+                } else if (zeichen == '\\') {
+                    escape = true;
+                } else if (zeichen == '(') {
+                    kommentarTiefe++;
+                } else if (zeichen == ')') {
+                    kommentarTiefe--;
+                }
+                continue;
+            }
+            if (zitat) {
+                aktuell.append(zeichen);
+                if (escape) {
+                    escape = false;
+                } else if (zeichen == '\\') {
+                    escape = true;
+                } else if (zeichen == '"') {
+                    zitat = false;
+                }
+            } else if (zeichen == '"') {
+                zitat = true;
+                aktuell.append(zeichen);
+            } else if (zeichen == '(') {
+                kommentarTiefe = 1;
+                aktuell.append(' ');
+            } else if (zeichen == ')') {
+                return Optional.empty();
+            } else if (zeichen == ';') {
+                teile.add(aktuell.toString());
+                aktuell.setLength(0);
+            } else {
+                aktuell.append(zeichen);
+            }
+        }
+        if (kommentarTiefe != 0 || zitat || escape) {
+            return Optional.empty();
+        }
+        teile.add(aktuell.toString());
+        return Optional.of(teile);
+    }
+
+    private static boolean authservId(String kopf, String erwartet) {
+        Optional<List<AuthToken>> tokens = authTokens(kopf, false);
+        if (tokens.isEmpty() || tokens.get().isEmpty() || tokens.get().size() > 2
+                || !tokens.get().getFirst().wert().equalsIgnoreCase(erwartet.strip())) {
+            return false;
+        }
+        return tokens.get().size() == 1
+                || !tokens.get().get(1).zitat() && tokens.get().get(1).wert().matches("[0-9]+");
+    }
+
+    private static Optional<AuthErgebnis> authErgebnis(String teil) {
+        Optional<List<AuthToken>> optionalTokens = authTokens(teil, true);
+        if (optionalTokens.isEmpty()) {
+            return Optional.empty();
+        }
+        List<AuthToken> tokens = optionalTokens.get();
+        if (tokens.size() < 3 || tokens.get(0).zitat() || !authKeyword(tokens.get(0).wert())) {
+            return Optional.empty();
+        }
+        int methodGleich = 1;
+        if (tokens.get(methodGleich).wert().equals("/")) {
+            if (tokens.size() < 5 || tokens.get(methodGleich + 1).zitat()
+                    || !tokens.get(methodGleich + 1).wert().matches("[0-9]+")) {
+                return Optional.empty();
+            }
+            methodGleich += 2;
+        }
+        if (methodGleich + 1 >= tokens.size() || tokens.get(methodGleich).zitat()
+                || !tokens.get(methodGleich).wert().equals("=") || tokens.get(methodGleich + 1).zitat()
+                || !authKeyword(tokens.get(methodGleich + 1).wert())) {
+            return Optional.empty();
+        }
+        String methode = tokens.get(0).wert();
+        String resultat = tokens.get(methodGleich + 1).wert();
+        String headerFrom = null;
+        boolean eigenschaftGesehen = false;
+        boolean grundGesehen = false;
+        List<String> eigenschaften = new ArrayList<>();
+        for (int i = methodGleich + 2; i < tokens.size();) {
+            if (tokens.get(i).zitat() || !authKeyword(tokens.get(i).wert())) {
+                return Optional.empty();
+            }
+            String name;
+            int gleich;
+            if (tokens.get(i).wert().equalsIgnoreCase("reason")) {
+                if (eigenschaftGesehen || grundGesehen) {
+                    return Optional.empty();
+                }
+                grundGesehen = true;
+                name = "reason";
+                gleich = i + 1;
+            } else {
+                if (i + 3 >= tokens.size() || tokens.get(i + 1).zitat()
+                        || !tokens.get(i + 1).wert().equals(".") || tokens.get(i + 2).zitat()
+                        || !authKeyword(tokens.get(i + 2).wert())) {
+                    return Optional.empty();
+                }
+                name = tokens.get(i).wert() + "." + tokens.get(i + 2).wert();
+                gleich = i + 3;
+                eigenschaftGesehen = true;
+            }
+            if (gleich >= tokens.size() || tokens.get(gleich).zitat()
+                    || !tokens.get(gleich).wert().equals("=")) {
+                return Optional.empty();
+            }
+            String normalisiert = name.toLowerCase(Locale.ROOT);
+            if (eigenschaften.contains(normalisiert)) {
+                return Optional.empty();
+            }
+            eigenschaften.add(normalisiert);
+            Optional<AuthWert> wert = authWert(tokens, gleich + 1);
+            if (wert.isEmpty()) {
+                return Optional.empty();
+            }
+            if (name.equalsIgnoreCase("header.from")) {
+                if (headerFrom != null) {
+                    return Optional.empty();
+                }
+                headerFrom = wert.get().wert();
+            }
+            i = wert.get().naechsterIndex();
+        }
+        return Optional.of(new AuthErgebnis(methode, resultat, Optional.ofNullable(headerFrom)));
+    }
+
+    private static Optional<AuthWert> authWert(List<AuthToken> tokens, int start) {
+        if (start >= tokens.size()) {
+            return Optional.empty();
+        }
+        AuthToken erster = tokens.get(start);
+        if (erster.wert().equals("=") || erster.wert().equals(".")) {
+            return Optional.empty();
+        }
+        if (erster.zitat()) {
+            if (start + 1 < tokens.size() && !tokens.get(start + 1).whitespaceVorher()) {
+                return Optional.empty();
+            }
+            return Optional.of(new AuthWert(erster.wert(), start + 1));
+        }
+        StringBuilder wert = new StringBuilder();
+        int i = start;
+        while (i < tokens.size() && (i == start || !tokens.get(i).whitespaceVorher())) {
+            AuthToken token = tokens.get(i);
+            if (token.zitat()) {
+                return Optional.empty();
+            }
+            wert.append(token.wert());
+            i++;
+        }
+        if (wert.isEmpty() || wert.indexOf("=") >= 0
+                && !AUTH_ADRESSE_MIT_GLEICH.matcher(wert).matches()) {
+            return Optional.empty();
+        }
+        return Optional.of(new AuthWert(wert.toString(), i));
+    }
+
+    private static boolean authKeyword(String wert) {
+        return AUTH_KEYWORD.matcher(wert).matches();
+    }
+
+    private static Optional<List<AuthToken>> authTokens(String teil, boolean punktTrennen) {
+        List<AuthToken> tokens = new ArrayList<>();
+        boolean abstand = false;
+        for (int i = 0; i < teil.length();) {
+            char zeichen = teil.charAt(i);
+            if (Character.isWhitespace(zeichen)) {
+                abstand = true;
+                i++;
+                continue;
+            }
+            if (zeichen == '"') {
+                StringBuilder wert = new StringBuilder();
+                boolean geschlossen = false;
+                for (i++; i < teil.length(); i++) {
+                    zeichen = teil.charAt(i);
+                    if (zeichen == '\\') {
+                        if (++i >= teil.length()) {
+                            return Optional.empty();
+                        }
+                        wert.append(teil.charAt(i));
+                    } else if (zeichen == '"') {
+                        geschlossen = true;
+                        i++;
+                        break;
+                    } else {
+                        if (Character.isISOControl(zeichen) && !Character.isWhitespace(zeichen)) {
+                            return Optional.empty();
+                        }
+                        wert.append(zeichen);
+                    }
+                }
+                if (!geschlossen) {
+                    return Optional.empty();
+                }
+                tokens.add(new AuthToken(wert.toString(), true, abstand));
+                abstand = false;
+            } else if (zeichen == '=' || punktTrennen && zeichen == '.' || zeichen == '/') {
+                tokens.add(new AuthToken(String.valueOf(zeichen), false, abstand));
+                abstand = false;
+                i++;
+            } else {
+                int start = i;
+                while (i < teil.length() && !Character.isWhitespace(teil.charAt(i))
+                        && teil.charAt(i) != '=' && teil.charAt(i) != '"'
+                        && (!punktTrennen || teil.charAt(i) != '.')) {
+                    if (Character.isISOControl(teil.charAt(i))) {
+                        return Optional.empty();
+                    }
+                    i++;
+                }
+                if (start == i) {
+                    return Optional.empty();
+                }
+                tokens.add(new AuthToken(teil.substring(start, i), false, abstand));
+                abstand = false;
+            }
+        }
+        return Optional.of(tokens);
+    }
+
+    private record AuthErgebnis(String methode, String resultat, Optional<String> headerFrom) {
+    }
+
+    private record AuthWert(String wert, int naechsterIndex) {
+    }
+
+    private record AuthToken(String wert, boolean zitat, boolean whitespaceVorher) {
+    }
+
+    private static String domain(String adresse) {
+        int trenner = adresse.lastIndexOf('@');
+        return trenner < 0 ? "" : adresse.substring(trenner + 1).strip().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean domainGleich(String wert, String domain) {
+        return wert.equalsIgnoreCase(domain);
     }
 
     static String betreff(MimeMessage nachricht) {
