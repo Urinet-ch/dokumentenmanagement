@@ -16,7 +16,6 @@ import ch.urinet.archiv.ki.domain.chat.ChatStatus;
 import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
 import ch.urinet.archiv.ki.domain.chat.Quelle;
-import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -172,28 +171,24 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     }
 
     @Override
-    public List<VerlaufEintrag> verlauf(UUID gespraech, int anzahl) {
-        List<VerlaufEintrag> neueste = abfragen("select rolle, inhalt from " + schema() + ".chat_nachricht "
-                        + "where gespraech_id = ? and inhalt <> '' order by id desc limit ?",
-                z -> new VerlaufEintrag(ChatRolle.valueOf(z.getString(1)), z.getString(2)), gespraech, anzahl);
-        List<VerlaufEintrag> verlauf = new ArrayList<>(neueste);
-        Collections.reverse(verlauf);
-        return verlauf;
-    }
-
-    @Override
-    public List<VerlaufEintrag> verlaufOhneWissen(UUID gespraech, int anzahl) {
-        // Req 22.7: ab der ersten Antwort mit einem Wissenswerkzeug keine Antwort mehr, auch keine, die darauf aufbaut;
-        // die Fragen bleiben
+    public List<ChatNachricht> verlaufNachrichten(UUID gespraech, int anzahl, boolean wissen) {
         String s = schema();
-        List<VerlaufEintrag> neueste = abfragen("select n.rolle, n.inhalt from " + s + ".chat_nachricht n "
-                        + "where n.gespraech_id = ? and n.inhalt <> '' and not (n.rolle = 'ASSISTENT' and exists ("
-                        + "select 1 from " + s + ".chat_nachricht w where w.gespraech_id = n.gespraech_id "
-                        + "and w.rolle = 'ASSISTENT' and w.id <= n.id and coalesce(jsonb_path_exists(w.werkzeuge, "
-                        + "'$[*] ? (@.name starts with \"wissen_\")'), false))) "
-                        + "order by n.id desc limit ?",
-                z -> new VerlaufEintrag(ChatRolle.valueOf(z.getString(1)), z.getString(2)), gespraech, anzahl);
-        List<VerlaufEintrag> verlauf = new ArrayList<>(neueste);
+        String wissenFilter = wissen ? "" : """
+                and not (n.rolle = 'ASSISTENT' and exists (
+                    select 1 from %1$s.chat_nachricht w
+                    where w.gespraech_id = n.gespraech_id and w.rolle = 'ASSISTENT' and w.id <= n.id
+                      and coalesce(jsonb_path_exists(w.werkzeuge,
+                          '$[*] ? (@.name starts with "wissen_")'), false)
+                ))
+                """.formatted(s);
+        List<ChatNachricht> neueste = abfragen("select n.id, n.rolle, n.inhalt, n.quellen::text, n.status, n.zeit "
+                        + "from " + s + ".chat_nachricht n where n.gespraech_id = ? and n.inhalt <> '' "
+                        + wissenFilter + "order by n.id desc limit ?",
+                z -> new ChatNachricht(z.getLong(1), ChatRolle.valueOf(z.getString(2)), z.getString(3),
+                        ChatJson.quellenLesen(z.getString(4)), Optional.ofNullable(z.getString(5))
+                        .map(ChatStatus::valueOf), z.getTimestamp(6).toInstant(), false),
+                gespraech, anzahl);
+        List<ChatNachricht> verlauf = new ArrayList<>(neueste);
         Collections.reverse(verlauf);
         return verlauf;
     }
@@ -201,15 +196,20 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     public List<ChatWerkzeugDokument> werkzeugDokumente(UUID gespraech) {
         String s = schema();
-        return abfragen("select aufruf.wert ->> 'name', dokument.id::uuid from " + s
+        return abfragen("select nachricht.id, aufruf.wert ->> 'name', dokument.id::uuid, "
+                        + "(aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit') "
+                        + "and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb) from " + s
                         + ".chat_nachricht nachricht "
                         + "cross join lateral jsonb_array_elements(nachricht.werkzeuge) with ordinality "
                         + "as aufruf(wert, nr_aufruf) "
-                        + "cross join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') "
-                        + "with ordinality as dokument(id, nr_dokument) "
+                        + "left join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') "
+                        + "with ordinality as dokument(id, nr_dokument) on true "
                         + "where nachricht.gespraech_id = ? and nachricht.rolle = 'ASSISTENT' "
+                        + "and (dokument.id is not null or (aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit') "
+                        + "and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb)) "
                         + "order by nachricht.id, aufruf.nr_aufruf, dokument.nr_dokument",
-                z -> new ChatWerkzeugDokument(z.getString(1), z.getObject(2, UUID.class)), gespraech);
+                z -> new ChatWerkzeugDokument(z.getLong(1), z.getString(2), z.getObject(3, UUID.class),
+                        z.getBoolean(4)), gespraech);
     }
 
     @Override

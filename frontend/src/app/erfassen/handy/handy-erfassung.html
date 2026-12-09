@@ -144,6 +144,11 @@
     <p class="zaehler" role="status" data-test="wartet">
       <span class="ic"><app-symbol name="uhr" /></span>{{ texte.wartet(warteschlange.wartend()) }}
     </p>
+    @if (warteschlange.bereinigungFehler()) {
+      <p class="hinweis gefahr" role="alert" data-test="warteschlange-bereinigung-fehler">
+        {{ texte.bereinigungFehler }}
+      </p>
+    }
     <a #schlangeHilfe href="/hilfe#erfassen-offline" (click)="$event.preventDefault(); hilfe.oeffnen('erfassen-offline', schlangeHilfe)">
       {{ hilfeTexte.soFunktioniertEs }}
     </a>

@@ -195,9 +195,13 @@ dass ein Passwort durch meine Hände oder durch das Archiv geht, damit ich Zugä
    beim Sperren sperren, in derselben Transaktion eine Zeile `AUSTRITT` im Benutzerverzeichnis schreiben (Spec 01,
    10.10) und seine Rolle, Dokumente, `erstellt_von`- und `person_benutzer`-Verweise unverändert lassen; Status
    `DEAKTIVIERT`. Deaktivieren ist der Standardweg beim Ausscheiden einer Person.
-10. WENN ein Benutzer mit Recht A22 einen deaktivierten Benutzer reaktiviert, DANN SOLL das Archiv ihn aktivieren
-    (Step-up, 7.2) und die Einladung erneut auslösen (neues Passwort und TOTP, weil die Zugangsdaten nach dem
-    Austritt als verbraucht gelten); Status `EINGELADEN`.
+10. WENN ein Benutzer mit Recht A22 einen deaktivierten Benutzer reaktiviert, DANN SOLL das Archiv den Benutzer vor
+    jeder Änderung sperren, alle Zugangsdaten (Passwort-Credentials, TOTP und Passkeys), die Google-Verknüpfung,
+    Sitzungen und die Einwilligung des PWA-Clients entfernen bzw. widerrufen sowie die erforderlichen Aktionen setzen.
+    Weil Keycloak den Einmal-Link nur für aktive Konten ausstellt, SOLL das Archiv den Benutzer danach aktivieren und
+    unmittelbar eine neue Einladung auslösen (Step-up, 7.2); ohne die entfernten Zugangsdaten ist bis zum Einmal-Link
+    kein alter Anmeldeweg verfügbar. Status danach `EINGELADEN`. FALLS ein Teilschritt fehlschlägt, SOLL das Archiv den
+    Benutzer erneut sperren, den Fehler melden und keine Einladung als erfolgreich speichern.
 11. WENN ein Benutzer mit Recht A22 einen Benutzer löscht, DANN SOLL das Archiv dies nur zulassen, wenn der Benutzer
     mindestens `archiv.verwaltung.loeschfrist` (Standard 30 Tage, mindestens 7 Tage) im Status `DEAKTIVIERT` ist, eine
     Begründung vorliegt, Step-up gilt (7.2), der Benutzer nicht der Akteur und nicht der letzte Inhaber ist (4.7);
@@ -210,10 +214,14 @@ dass ein Passwort durch meine Hände oder durch das Archiv geht, damit ich Zugä
     pseudonymisieren; den Löschweg nach Ablauf der Frist regelt die Löschfunktion (Spec 01, 9.9). Nachweis: JUnit
     (`KeinLoeschpfadTest` erfasst die neuen Pakete).
 13. WENN ein Benutzer mit Recht A22 den Zugang zurücksetzt (Passwort vergessen, Gerät verloren; Step-up), DANN SOLL das
-    Archiv die erforderlichen Aktionen `UPDATE_PASSWORD` und `CONFIGURE_TOTP` setzen, ein vorhandenes TOTP-Gerät
-    entfernen, alle Sitzungen beenden und Keycloak den Einmal-Link an die hinterlegte Adresse senden lassen; das Archiv
-    zeigt nie ein neues Passwort. Weil der Realm kein «Passwort vergessen» anbietet (Spec 01, design.md «Sicherheit»),
-    ist dies der einzige Weg.
+    Archiv den Benutzer vor jeder Änderung sperren, alle vorhandenen Zugangsdaten (Passwort-Credentials, TOTP und
+    Passkeys), die Google-Verknüpfung, Sitzungen und die Einwilligung des PWA-Clients entfernen bzw. widerrufen, die
+    erforderlichen Aktionen `UPDATE_PASSWORD` und `CONFIGURE_TOTP` setzen und Keycloak den Einmal-Link an die
+    hinterlegte Adresse senden lassen. Weil Keycloak den Einmal-Link nur für aktive Konten ausstellt, SOLL das Archiv
+    den Benutzer erst nach dem Entfernen der alten Zugangswege und dem Setzen der Aktionen aktivieren. FALLS ein
+    Teilschritt fehlschlägt, SOLL das Archiv den Benutzer erneut sperren, den Fehler melden und keine Einladung als
+    erfolgreich speichern. Das Archiv zeigt nie ein neues Passwort. Weil der Realm kein «Passwort vergessen» anbietet
+    (Spec 01, design.md «Sicherheit»), ist dies der einzige Weg.
 14. WENN ein Benutzer mit Recht A22 die E-Mail-Adresse eines Benutzers ändert (Step-up), DANN SOLL das Archiv die neue
     Adresse prüfen, die erforderliche Aktion `VERIFY_EMAIL` setzen (Bestätigung an die neue Adresse) und eine Mitteilung
     an die bisherige Adresse senden (aus dem Postfach des Archivs, ohne Namen Dritter); Benutzername und `mandant`
@@ -291,8 +299,9 @@ Rechte hat als nötig und ich keine Rechtetabelle pflegen muss.
    `mandant` eines bestehenden Benutzers nie ändern. Nachweis: Szenarien und `EndpunktWaechterTest` (kein Parameter
    `mandant` an Verwaltungsendpunkten).
 9. WENN ein Benutzer gesperrt, deaktiviert, gelöscht, sein Zugang zurückgesetzt oder seine Google-Verknüpfung gelöst
-   wird (3.8, 3.9, 3.11, 3.13, 3.15), DANN SOLL das Archiv dessen Sitzungen in Keycloak beenden und den Token-Widerruf
-   setzen; WENN seine Rolle sich ändert (4.5), DANN genügt der Token-Widerruf (die Sitzung bleibt, das erneuerte Token
+   wird (3.8, 3.9, 3.11, 3.13, 3.15), DANN SOLL das Archiv dessen Sitzungen und die Einwilligung des PWA-Clients in
+   Keycloak beenden und den Token-Widerruf setzen; WENN seine Rolle sich ändert (4.5), DANN genügt der Token-Widerruf
+   (die Sitzung bleibt, das erneuerte Token
    trägt die neue Rolle). Ein vor dem Widerruf ausgestelltes Access-Token SOLL das Archiv danach spätestens nach 5
    Sekunden mit HTTP 401 `NICHT_ANGEMELDET` ablehnen. Ohne Widerruf (z. B. Änderung von E-Mail oder Namen) wirken
    Änderungen spätestens bei der nächsten Token-Erneuerung; die Lebensdauer des Access-Tokens ist im Realm ausdrücklich
@@ -555,9 +564,10 @@ Besitz des Geräts und Prüfung der Person); Passwort plus TOTP bleibt für alle
    schaltet TOTP nicht ab (Rückfall bei Geräteverlust). Der Zugang ohne zweiten Faktor bleibt ausgeschlossen (Spec 01, 2.1).
 4. WENN eine Aktion der Liste «Step-up» eintrifft, DANN SOLL eine erneute Anmeldung mit Passkey (`max_age=0`, `prompt=login`) den
    Step-up erfüllen wie Passwort und TOTP (7.2). Nachweis gegen echtes Keycloak.
-5. WENN ein Admin «Zugang zurücksetzen» für einen Benutzer ausführt, DANN SOLL das Archiv wahlweise dessen Passkeys löschen können
-   (gleiche Rollen, gleiche Step-up- und Vier-Augen-Regeln, gleiches Protokoll wie TOTP zurücksetzen, 3.x); der Benutzer richtet beim
-   nächsten Anmelden mit Passwort und TOTP einen neuen Passkey ein.
+5. WENN ein Admin «Zugang zurücksetzen» für einen Benutzer ausführt, DANN SOLL das Archiv dessen Passkeys immer zusammen
+   mit Passwort-Credentials und TOTP entfernen (gleiche Rollen, gleiche Step-up- und Vier-Augen-Regeln, gleiches
+   Protokoll wie TOTP zurücksetzen, 3.13); es gibt keine Option, Passkeys beizubehalten. Nach der neuen Einladung richtet
+   der Benutzer den Zugang neu ein und kann danach bei Bedarf einen neuen Passkey einrichten.
 6. Das Archiv SOLL im Benutzerdetail «Passkey eingerichtet: ja/nein» und die Anzahl zeigen, **nicht** Gerätenamen, Schlüsselkennungen
    oder andere Gerätedaten; die Liste der Benutzer SOLL danach filtern können.
 7. Das Archiv SOLL die Ereignisse Passkey eingerichtet, entfernt und zurückgesetzt im Verwaltungsprotokoll ohne Gerätedaten führen
