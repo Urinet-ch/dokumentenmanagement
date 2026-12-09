@@ -11663,8 +11663,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
     get:
       summary: Webseitenfreigabe und Quellenstufe einer Wissensseite abrufen
