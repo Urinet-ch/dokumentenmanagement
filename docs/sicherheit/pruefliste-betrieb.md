@@ -19,7 +19,7 @@ Adressen, Schlüssel, Mailinhalte und personenbezogene Angaben gehören nicht in
 
 ### DMARC-Kopf vor Aktivierung der Authserv-ID
 
-- [ ] **Prüfschritt:** Vor dem Setzen von `archiv.mail.authserv-id` eine echte eingegangene Mail
+- [ ] **Prüfschritt:** Vor dem Setzen von archiv.mail.authserv-id eine echte eingegangene Mail
   anhand ihrer vollständigen Kopfzeilen und der Konfiguration des eigenen Mailservers prüfen.
   Keine Mailinhalte oder vollständigen Kopfzeilen in diesem Repository festhalten.
 - **Prüfmittel:** Geschützte Ansicht der Original-Mail und Konfigurationsansicht des eigenen
