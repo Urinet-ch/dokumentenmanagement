@@ -436,17 +436,26 @@ public class PrueflaufHandler implements AuftragHandler {
                 s.abweichung(Art.PRUEFFEHLER, Optional.empty(), schluessel, Optional.empty());
                 continue;
             }
+            if (!aktuell.ketteIntakt()) {
+                s.abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG, Optional.empty(), schluessel,
+                        Optional.empty());
+            }
             try {
                 Manifest gelesen = manifest.lesen(mandant, aktuell);
                 if (gelesen instanceof Unbrauchbar) {
                     s.abweichung(Art.MANIFEST_FEHLT, Optional.empty(), schluessel, Optional.empty());
                 } else {
                     Eintraege eintraege = (Eintraege) gelesen;
-                    Set<Eintrag> bestand = manifest.bestand(mandant, aktuell);
-                    for (Eintrag eintrag : eintraege.sha256().keySet()) {
-                        if (!bestand.contains(eintrag)) {
-                            s.abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND, Optional.of(eintrag.dokument()),
+                    Map<Eintrag, String> bestand = manifest.bestand(mandant, aktuell);
+                    for (Map.Entry<Eintrag, String> eintrag : eintraege.sha256().entrySet()) {
+                        String bestandSha256 = bestand.get(eintrag.getKey());
+                        if (bestandSha256 == null) {
+                            s.abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND,
+                                    Optional.of(eintrag.getKey().dokument()),
                                     schluessel, Optional.empty());
+                        } else if (!bestandSha256.equalsIgnoreCase(eintrag.getValue())) {
+                            s.abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME,
+                                    Optional.of(eintrag.getKey().dokument()), schluessel, Optional.empty());
                         }
                     }
                 }
@@ -460,6 +469,7 @@ public class PrueflaufHandler implements AuftragHandler {
                     Optional.of(new Versionsseite.Marke(MANIFEST_BESTAND_FORTSETZUNG,
                             Optional.of(fenster.getLast().datum().toString())))));
         }
+        // Stufe P erzeugt keine Manifeste; ein ausstehendes Tagesmanifest wird nur im normalen Archivbetrieb gemeldet.
         if (stufe != Stufe.P) {
             try {
                 manifest.fehlendesNeuestes(mandant, uhr.instant()).ifPresent(datum ->

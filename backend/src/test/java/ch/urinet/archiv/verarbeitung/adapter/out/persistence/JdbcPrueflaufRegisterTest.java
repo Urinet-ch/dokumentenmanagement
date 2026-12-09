@@ -114,7 +114,11 @@ class JdbcPrueflaufRegisterTest {
         List<Abweichung> abweichungen = List.of(
                 new Abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND, Optional.empty(),
                         "manifest/2001-01-01", Optional.empty()),
-                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/2001-01-02", Optional.empty()));
+                new Abweichung(Art.MANIFEST_BESTAND_PRUEFSUMME, Optional.empty(),
+                        "manifest/2001-01-02", Optional.empty()),
+                new Abweichung(Art.MANIFEST_FENSTER_UNVOLLSTAENDIG, Optional.empty(),
+                        "manifest/2001-01-03", Optional.empty()),
+                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/2001-01-04", Optional.empty()));
 
         assertThat(im(URINET, () -> register.fortschreiben(id, 1,
                 Fortsetzung.beginn(Phase.MANIFEST_VERSIONEN),

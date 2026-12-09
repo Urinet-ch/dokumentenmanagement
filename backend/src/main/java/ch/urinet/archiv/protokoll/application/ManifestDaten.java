@@ -25,7 +25,7 @@ public interface ManifestDaten {
     /** Das festgehaltene Manifest des Datums mit seinen Zeitstempeln aus {@code manifest_zeitstempel}, sonst leer. */
     Optional<ManifestStand> stand(LocalDate datum);
 
-    /** Eine Seite der festgehaltenen Manifestfenster nach Datum, aufsteigend. */
+    /** Eine Seite der festgehaltenen Manifestfenster nach Datum, aufsteigend, mit geprüftem Vorgängerbezug. */
     List<Zustaendig> prueflaufFenster(Optional<LocalDate> nach, int anzahl);
 
     /** Eine Seite der Manifeste nach Datum, für den begrenzten Soll-/Ist-Abgleich der Restore-Probe. */
@@ -87,15 +87,20 @@ public interface ManifestDaten {
         }
     }
 
-    /** Datum, Fenster und Hash-Verweis eines Manifests aus der Tabelle {@code manifest}. */
+    /** Datum, Fenster, Hash-Verweis und Kettenstatus eines Manifests aus der Tabelle {@code manifest}. */
     record Zustaendig(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
-                      Optional<String> vorherSha256) {
+                      Optional<String> vorherSha256, boolean ketteIntakt) {
         public Zustaendig {
             Objects.requireNonNull(datum, "datum");
             Objects.requireNonNull(von, "von");
             Objects.requireNonNull(bis, "bis");
             Objects.requireNonNull(sha256, "sha256");
             Objects.requireNonNull(vorherSha256, "vorherSha256");
+        }
+
+        public Zustaendig(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                          Optional<String> vorherSha256) {
+            this(datum, von, bis, sha256, vorherSha256, true);
         }
     }
 
