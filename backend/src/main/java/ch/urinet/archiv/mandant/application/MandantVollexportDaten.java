@@ -1,5 +1,6 @@
 package ch.urinet.archiv.mandant.application;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -39,8 +40,16 @@ public interface MandantVollexportDaten {
     /** Höchstens {@code anzahl} Zugriffsprotokolleinträge nach ID geordnet, nach {@code nach}. */
     List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl);
 
+    default List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl, Instant bis) {
+        return zugriffProtokoll(nach, anzahl);
+    }
+
     /** Höchstens {@code anzahl} Verzeichniseinträge nach ID geordnet, nach {@code nach}. */
     List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl);
+
+    default List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl, Instant bis) {
+        return benutzerVerzeichnis(nach, anzahl);
+    }
 
     /** Höchstens {@code anzahl} Manifestblätter geordnet nach Tabelle und Zeilen-ID, nach {@code nach}. */
     List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl);

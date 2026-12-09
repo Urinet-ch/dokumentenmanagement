@@ -76,9 +76,9 @@ class JdbcQuellenRegisterTest {
         }
         String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
         String nichtZuordenbar = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
-        String konfiguration = gmailKonfiguration("mail.example.invalid", 12345, "test@example.invalid",
+        String konfiguration = gmailKonfiguration("imap.gmail.com", 993, "test@example.invalid",
                 "2020-01-01");
-        String geaenderteKonfiguration = gmailKonfiguration("postfach.example.invalid", 23456,
+        String geaenderteKonfiguration = gmailKonfiguration("imap.gmail.com", 993,
                 "synthetisch-neu@example.invalid", "2020-01-01");
         AtomicInteger abrufe = new AtomicInteger();
         PostfachPort postfach = new PostfachPort() {
@@ -90,7 +90,7 @@ class JdbcQuellenRegisterTest {
             @Override
             public Abruf abrufenNurLesend(Postfach ziel, String passwort, String label, LocalDate seit, int max,
                                           Verarbeiter verarbeiter) {
-                assertThat(ziel).isEqualTo(new Postfach("mail.example.invalid", 12345, "test@example.invalid"));
+                assertThat(ziel).isEqualTo(new Postfach("imap.gmail.com", 993, "test@example.invalid"));
                 assertThat(passwort).isEqualTo("synthetisches-app-passwort");
                 abrufe.incrementAndGet();
                 return new Abruf(0, 0);
@@ -187,6 +187,80 @@ class JdbcQuellenRegisterTest {
     private static Auftrag gmailAuftrag(UUID laufId) {
         return new Auftrag(1, new MandantCode("urinet"), new AuftragTyp("QUELLLAUF_GMAIL"),
                 new Nutzlast(Map.of("laufId", laufId, "trocken", false)), 0);
+    }
+
+    @Test
+    void gmailQuelleLehntNichtZugelassenenServerBeimAnlegenUndAendernAb() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        String gueltig = gmailKonfiguration("2026-01-01");
+        String ungueltig = gmailKonfiguration("mail.example.invalid", 993, "test@example.invalid", "2026-01-01");
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            assertThatThrownBy(() -> in(thread, "urinet", () ->
+                    verwaltung.anlegen(code, "Synthetische Quelle", "GMAIL_LABEL", ungueltig, null)))
+                    .hasRootCauseInstanceOf(FachFehler.class);
+            assertThat(in(thread, "urinet", () -> register.finde(code, false))).isEmpty();
+
+            Quelle quelle = in(thread, "urinet", () ->
+                    verwaltung.anlegen(code, "Synthetische Quelle", "GMAIL_LABEL", gueltig, null));
+            assertThatThrownBy(() -> in(thread, "urinet", () ->
+                    verwaltung.aendern(code, quelle.version(), null, null, ungueltig)))
+                    .hasRootCauseInstanceOf(FachFehler.class);
+            Quelle unveraendert = in(thread, "urinet", () -> register.finde(code, false)).orElseThrow();
+            assertThat(unveraendert.konfiguration()).contains("imap.gmail.com").doesNotContain("mail.example.invalid");
+            assertThat(unveraendert.version()).isEqualTo(quelle.version());
+        } finally {
+            quelleLoeschen(code);
+        }
+    }
+
+    @Test
+    void vorhandeneQuelleMitNichtZugelassenemServerVerbindetSichNicht() throws Exception {
+        if (!imRegister("urinet")) {
+            provisionierung.anlegen("urinet", null, null);
+        }
+        String code = "gmail-" + UUID.randomUUID().toString().substring(0, 8);
+        AtomicInteger abrufe = new AtomicInteger();
+        PostfachPort postfach = new PostfachPort() {
+            @Override
+            public Abruf abrufen(Postfach ziel, String passwort, int max, Verarbeiter verarbeiter) {
+                return new Abruf(0, 0);
+            }
+
+            @Override
+            public Abruf abrufenNurLesend(Postfach ziel, String passwort, String label, LocalDate seit, int max,
+                                          Verarbeiter verarbeiter) {
+                abrufe.incrementAndGet();
+                return new Abruf(0, 0);
+            }
+        };
+        GmailImportHandler handler = new GmailImportHandler(verwaltung, gmail, postfach);
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            QuellLauf lauf = in(thread, "urinet", () -> {
+                register.anlegen(UUID.randomUUID(), code, "Synthetische Quelle", QuellenTyp.GMAIL_LABEL,
+                        gmailKonfiguration("mail.example.invalid", 993, "test@example.invalid", "2026-01-01"),
+                        Optional.empty());
+                register.geheimnisSetzen(code, verschluesselung.verschluesseln(
+                        "synthetisches-app-passwort".getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        "quelle:m_urinet:" + code));
+                return verwaltung.laufStarten(code, "ECHT", Optional.empty());
+            });
+            thread.submit(() -> kontext.mit(new MandantCode("urinet"), () -> {
+                handler.ausfuehren(gmailAuftrag(lauf.id()));
+                return null;
+            })).get(30, TimeUnit.SECONDS);
+
+            QuellLauf beendet = in(thread, "urinet", () -> register.lauf(lauf.id(), false)).orElseThrow();
+            assertThat(beendet.status()).isEqualTo(QuellLaufStatus.ABGEBROCHEN);
+            assertThat(beendet.meldungen()).anySatisfy(meldung -> assertThat(meldung)
+                    .contains("QUELLE_KONFIGURATION").doesNotContain("mail.example.invalid"));
+            assertThat(abrufe).hasValue(0);
+        } finally {
+            quelleLoeschen(code);
+        }
     }
 
     @Test
@@ -540,6 +614,23 @@ class JdbcQuellenRegisterTest {
     private static String gmailKonfiguration(String host, int port, String benutzer, String seit) {
         return "{\"host\":\"" + host + "\",\"port\":" + port + ",\"benutzer\":\"" + benutzer + "\","
                 + "\"label\":\"Testlabel\",\"seit\":\"" + seit + "\",\"ohneAnhang\":false,\"maxJeLauf\":10}";
+    }
+
+    private void quelleLoeschen(String code) throws Exception {
+        try (Connection verbindung = datenbank.getConnection()) {
+            for (String sql : List.of(
+                    "delete from m_urinet.gmail_label_fortschritt where quelle_id "
+                            + "in (select id from m_urinet.quelle where code = ?)",
+                    "update m_urinet.quelle set letzter_lauf = null where code = ?",
+                    "delete from m_urinet.quelle_lauf where quelle_id "
+                            + "in (select id from m_urinet.quelle where code = ?)",
+                    "delete from m_urinet.quelle where code = ?")) {
+                try (PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+                    befehl.setString(1, code);
+                    befehl.executeUpdate();
+                }
+            }
+        }
     }
 
     @Test

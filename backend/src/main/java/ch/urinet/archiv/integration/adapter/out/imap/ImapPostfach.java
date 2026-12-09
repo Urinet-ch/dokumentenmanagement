@@ -402,14 +402,15 @@ public class ImapPostfach implements PostfachPort {
                             zerlegungZeitgrenze, htmlZeitgrenze, System::nanoTime);
                 } catch (MailTeile.GrenzeUeberschritten e) {
                     LOG.warn("Mail-Eingang: Nachricht wegen Grenze der Zerlegung abgelehnt");
-                    verarbeiter.zerlegungAbgelehnt(messageId(kopie, eml));
+                    verarbeiter.zerlegungAbgelehnt(messageId(kopie, eml),
+                            MailTeile.absenderpruefung(kopie, authservId));
                     return Ziel.QUARANTAENE;
                 }
                 Optional<Date> datum = Optional.ofNullable(kopie.getSentDate())
                         .or(() -> Optional.ofNullable(empfangen(nachricht)));
                 return verarbeiter.verarbeiten(new Nachricht(messageId(kopie, eml), MailTeile.absender(kopie),
                         Optional.ofNullable(MailTeile.betreff(kopie)), datum.map(Date::toInstant), eml,
-                        teile.anhaenge(), teile.text(), MailTeile.absenderBestaetigt(kopie, authservId)));
+                        teile.anhaenge(), teile.text(), MailTeile.absenderpruefung(kopie, authservId)));
             }
         } finally {
             loeschen(verzeichnis);

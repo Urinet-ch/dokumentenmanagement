@@ -3,7 +3,7 @@ package ch.urinet.archiv.protokoll.application;
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantRegister;
-import ch.urinet.archiv.mandant.domain.Mandant;
+import ch.urinet.archiv.mandant.application.MandantVollexportRepository;
 import ch.urinet.archiv.protokoll.domain.ManifestFenster;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.jboss.logging.Logger;
@@ -30,11 +30,14 @@ public class ManifestPlanen {
     private final MandantRegister register;
     private final MandantKontext kontext;
     private final ManifestEinreihen einreihen;
+    private final MandantVollexportRepository exporte;
 
-    public ManifestPlanen(MandantRegister register, MandantKontext kontext, ManifestEinreihen einreihen) {
+    public ManifestPlanen(MandantRegister register, MandantKontext kontext, ManifestEinreihen einreihen,
+                          MandantVollexportRepository exporte) {
         this.register = register;
         this.kontext = kontext;
         this.einreihen = einreihen;
+        this.exporte = exporte;
     }
 
     /** Planung des Zeitplans (03:30). */
@@ -49,11 +52,19 @@ public class ManifestPlanen {
 
     private void planen(Instant jetzt, boolean beimStart) {
         LocalDate gestern = ManifestFenster.tag(jetzt).minusDays(1);
-        for (Mandant mandant : register.aktive()) {
+        for (MandantRegister.ManifestMandant eintrag : register.fuerManifestplanung()) {
+            var mandant = eintrag.mandant();
             try {
-                Optional<Long> id = kontext.mit(mandant.code(),
-                        () -> einreihen.einreihen(mandant.code(), gestern, jetzt, beimStart));
-                id.ifPresent(auftrag -> LOG.infof("Manifest bis %s für Mandant %s eingereiht (Auftrag %d)", gestern,
+                Optional<Long> id = eintrag.deaktiviertAm()
+                        .map(bis -> kontext.mitAbbauManifest(mandant.code(), () -> {
+                            if (exporte.protokollzeilenManifestiertBis(bis)) {
+                                return Optional.<Long>empty();
+                            }
+                            return einreihen.schlussmanifestEinreihen(mandant.code(), bis);
+                        }))
+                        .orElseGet(() -> kontext.mit(mandant.code(),
+                                () -> einreihen.einreihen(mandant.code(), gestern, jetzt, beimStart)));
+                id.ifPresent(auftrag -> LOG.infof("Manifestauftrag für Mandant %s eingereiht (Auftrag %d)",
                         mandant.code().wert(), auftrag));
             } catch (RuntimeException e) {
                 LOG.errorf("Manifest für Mandant %s nicht eingereiht, ursache=%s", mandant.code().wert(),

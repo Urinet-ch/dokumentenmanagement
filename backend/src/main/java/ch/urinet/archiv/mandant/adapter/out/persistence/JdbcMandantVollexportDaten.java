@@ -20,8 +20,10 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
-import java.time.OffsetDateTime;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -165,11 +167,25 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
     }
 
     @Override
+    public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl, Instant bis) {
+        return protokollZeilen(ProtokollHash.ZUGRIFF_PROTOKOLL, nach, anzahl, bis);
+    }
+
+    @Override
     public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
         return protokollZeilen("benutzer_verzeichnis", nach, anzahl);
     }
 
+    @Override
+    public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl, Instant bis) {
+        return protokollZeilen("benutzer_verzeichnis", nach, anzahl, bis);
+    }
+
     private List<ProtokollZeile> protokollZeilen(String tabelle, Optional<Long> nach, int anzahl) {
+        return protokollZeilen(tabelle, nach, anzahl, null);
+    }
+
+    private List<ProtokollZeile> protokollZeilen(String tabelle, Optional<Long> nach, int anzahl, Instant bis) {
         if (anzahl < 1 || anzahl > 1000) {
             throw new IllegalArgumentException("Seitengrösse muss zwischen 1 und 1000 liegen");
         }
@@ -179,12 +195,18 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
         String auswahl = mitBlatt
                 ? ProtokollZeilenSerialisierung.auswahl(tabelle) + ", bearbeiter"
                 : "id, to_jsonb(p)::text as inhalt";
-        String sql = "select " + auswahl + " from " + s + "." + tabelle + " p where id > ? order by id limit ?";
+        String sql = "select " + auswahl + " from " + s + "." + tabelle + " p where id > ?"
+                + (bis == null ? "" : " and zeit <= ?") + " order by id limit ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setQueryTimeout(ZEITGRENZE_S);
             abfrage.setLong(1, nach.orElse(0L));
-            abfrage.setInt(2, anzahl);
+            if (bis == null) {
+                abfrage.setInt(2, anzahl);
+            } else {
+                abfrage.setObject(2, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+                abfrage.setInt(3, anzahl);
+            }
             List<ProtokollZeile> zeilen = new ArrayList<>();
             try (ResultSet zeile = abfrage.executeQuery()) {
                 while (zeile.next()) {

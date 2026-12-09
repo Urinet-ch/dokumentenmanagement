@@ -478,6 +478,28 @@ public class MailSchritte {
         assertThat(dokumentIds(mandant, nachrichten.getLast())).isEmpty();
     }
 
+    @Dann("«mail_eingang» von «{}» speichert den Herkunftsnachweis «{}» mit authserv-id «{}» und DMARC «{}»")
+    public void herkunftsnachweis(String mandant, String grund, String authservId, String dmarc) throws SQLException {
+        Map<String, Object> nachweis = zeile("select absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                + "dmarc_ergebnis from " + schema(mandant) + ".mail_eingang where message_id = ?",
+                gespeichert(nachrichten.getLast()));
+        assertThat(nachweis).containsEntry("absender_bestaetigt", grund.equals("BESTAETIGT"))
+                .containsEntry("absender_pruefung_grund", grund)
+                .containsEntry("authserv_id", authservId)
+                .containsEntry("dmarc_ergebnis", dmarc);
+    }
+
+    @Dann("«mail_eingang» von «{}» speichert den Herkunftsnachweis «{}» ohne authserv-id und DMARC «{}»")
+    public void herkunftsnachweisOhneAuthservId(String mandant, String grund, String dmarc) throws SQLException {
+        Map<String, Object> nachweis = zeile("select absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                + "dmarc_ergebnis from " + schema(mandant) + ".mail_eingang where message_id = ?",
+                gespeichert(nachrichten.getLast()));
+        assertThat(nachweis).containsEntry("absender_bestaetigt", false)
+                .containsEntry("absender_pruefung_grund", grund)
+                .containsEntry("authserv_id", null)
+                .containsEntry("dmarc_ergebnis", dmarc);
+    }
+
     @Dann("«mail_eingang» von «{word}» führt die zweite Mail als «{word}» ohne Dokument")
     public void zweiteOhneDokument(String mandant, String status) throws SQLException {
         eingangOhneDokument(mandant, status);

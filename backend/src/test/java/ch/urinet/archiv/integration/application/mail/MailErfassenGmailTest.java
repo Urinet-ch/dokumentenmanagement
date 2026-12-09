@@ -6,8 +6,11 @@ import ch.urinet.archiv.dokument.application.UploadAnfrage;
 import ch.urinet.archiv.dokument.domain.Dateityp;
 import ch.urinet.archiv.dokument.domain.UploadErgebnis;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.DmarcErgebnis;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.Grund;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,13 +39,16 @@ class MailErfassenGmailTest {
     Path verzeichnis;
 
     @Test
-    void abgelehnteZerlegungWirdEinmalInQuarantaeneEingetragen() {
+    void abgelehnteZerlegungSpeichertDenHerkunftsnachweisEinmalInQuarantaene() {
         TestRegister register = new TestRegister();
         MailErfassen erfassen = new MailErfassen(register, null, null, null);
-        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
-        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
+        Absenderpruefung nachweis = new Absenderpruefung(false, Grund.DMARC_NICHT_PASS,
+                Optional.of("mail-auth"), DmarcErgebnis.FAIL);
+        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID, nachweis);
+        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID, nachweis);
         assertThat(register.eintraege).containsExactlyEntriesOf(Map.of(MESSAGE_ID, MailStatus.QUARANTAENE));
         assertThat(register.herkunft).containsExactly(MailHerkunft.POSTFACH);
+        assertThat(register.pruefungen).containsExactly(nachweis);
     }
 
     @Test
@@ -244,6 +250,7 @@ class MailErfassenGmailTest {
         private final Map<String, MailStatus> eintraege = new HashMap<>();
         private final Map<String, List<UUID>> dokumente = new HashMap<>();
         private final List<MailHerkunft> herkunft = new java.util.ArrayList<>();
+        private final List<Absenderpruefung> pruefungen = new ArrayList<>();
 
         @Override
         public Optional<MailStatus> status(MandantCode mandant, String messageId) {
@@ -252,8 +259,10 @@ class MailErfassenGmailTest {
 
         @Override
         public boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
-                                 Optional<String> betreff, MailStatus status, MailHerkunft quelle) {
+                                 Optional<String> betreff, MailStatus status, MailHerkunft quelle,
+                                 Absenderpruefung absenderpruefung) {
             herkunft.add(quelle);
+            pruefungen.add(absenderpruefung);
             return eintraege.putIfAbsent(messageId, status) == null;
         }
 
