@@ -109,23 +109,11 @@ class ArchitekturTest {
         Set<String> verwendeteAusnahmen = new HashSet<>();
         try (Stream<Path> dateien = Files.walk(PRODUKTIONSQUELLEN)) {
             for (Path datei : dateien.filter(pfad -> pfad.toString().endsWith(".java")).sorted().toList()) {
-                String quelltext = Files.readString(datei);
-                if (!ROHES_JDBC.matcher(quelltext).find()) {
-                    continue;
-                }
                 String relativ = datei.toString().replace('\\', '/');
-                String jdbcQuelltext = ORM_NATIVE_QUERY.matcher(quelltext).replaceAll("");
-                List<String> unqualifiziert = unqualifizierteMandantentabellen(jdbcQuelltext, mandantentabellen);
-                if (unqualifiziert.isEmpty()) {
-                    continue;
-                }
-                SqlAusnahme ausnahme = ERLAUBTE_SQL_AUSNAHMEN.get(relativ);
-                if (ausnahme == null) {
-                    verstosse.add(relativ + ": " + unqualifiziert);
-                } else if (!quelltext.contains(ausnahme.quellnachweis())) {
-                    verstosse.add(relativ + ": " + unqualifiziert + " (Nachweis der Ausnahme fehlt: "
-                            + ausnahme.begruendung() + ")");
-                } else {
+                String quelltext = Files.readString(datei);
+                SqlPruefung pruefung = jdbcPruefung(relativ, quelltext, mandantentabellen);
+                verstosse.addAll(pruefung.verstoesse());
+                if (pruefung.ausnahmeVerwendet()) {
                     verwendeteAusnahmen.add(relativ);
                 }
             }
@@ -138,11 +126,12 @@ class ArchitekturTest {
     @Test
     void neueUnqualifizierteAbfrageWirdErkannt() throws IOException {
         Set<String> mandantentabellen = mandantentabellenAusLiquibase();
-        assertThat(unqualifizierteMandantentabellen(
-                "verbindung.prepareStatement(\"select id from dokument\")", mandantentabellen))
-                .containsExactly("dokument");
-        assertThat(unqualifizierteMandantentabellen(
-                "verbindung.prepareStatement(\"select id from m_test.dokument\")", mandantentabellen)).isEmpty();
+        String unqualifizierteAbfrage = "class Probe { void laden(Connection verbindung) throws SQLException { "
+                + "verbindung.prepareStatement(\"select id from dokument\"); } }";
+        assertThat(jdbcPruefung("Probe.java", unqualifizierteAbfrage, mandantentabellen).verstoesse())
+                .containsExactly("Probe.java: [dokument]");
+        String qualifizierteAbfrage = unqualifizierteAbfrage.replace("from dokument", "from m_test.dokument");
+        assertThat(jdbcPruefung("Probe.java", qualifizierteAbfrage, mandantentabellen).verstoesse()).isEmpty();
     }
 
     @Test
@@ -183,6 +172,29 @@ class ArchitekturTest {
             tabellen.add(matcher.group(1).toLowerCase(Locale.ROOT));
         }
         return List.copyOf(tabellen);
+    }
+
+    private static SqlPruefung jdbcPruefung(String datei, String quelltext, Set<String> mandantentabellen) {
+        if (!ROHES_JDBC.matcher(quelltext).find()) {
+            return new SqlPruefung(List.of(), false);
+        }
+        String jdbcQuelltext = ORM_NATIVE_QUERY.matcher(quelltext).replaceAll("");
+        List<String> unqualifiziert = unqualifizierteMandantentabellen(jdbcQuelltext, mandantentabellen);
+        if (unqualifiziert.isEmpty()) {
+            return new SqlPruefung(List.of(), false);
+        }
+        SqlAusnahme ausnahme = ERLAUBTE_SQL_AUSNAHMEN.get(datei);
+        if (ausnahme == null) {
+            return new SqlPruefung(List.of(datei + ": " + unqualifiziert), false);
+        }
+        if (!quelltext.contains(ausnahme.quellnachweis())) {
+            return new SqlPruefung(List.of(datei + ": " + unqualifiziert + " (Nachweis der Ausnahme fehlt: "
+                    + ausnahme.begruendung() + ")"), false);
+        }
+        return new SqlPruefung(List.of(), true);
+    }
+
+    private record SqlPruefung(List<String> verstoesse, boolean ausnahmeVerwendet) {
     }
 
     private record SqlAusnahme(String begruendung, String quellnachweis) {
