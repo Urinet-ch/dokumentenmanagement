@@ -3,6 +3,11 @@ package ch.urinet.archiv.mandant.adapter.out.persistence;
 import ch.urinet.archiv.export.application.ExportBelege;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.application.MandantVollexportDaten;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Spalte;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Wertart;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -15,9 +20,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
+import java.time.OffsetDateTime;
 import java.time.LocalDate;
+import java.util.LinkedHashMap;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -153,7 +161,7 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
 
     @Override
     public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
-        return protokollZeilen("zugriff_protokoll", nach, anzahl);
+        return protokollZeilen(ProtokollHash.ZUGRIFF_PROTOKOLL, nach, anzahl);
     }
 
     @Override
@@ -166,8 +174,12 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
             throw new IllegalArgumentException("Seitengrösse muss zwischen 1 und 1000 liegen");
         }
         String s = schema();
-        String sql = "select id, to_jsonb(p)::text from " + s + "." + tabelle + " p where id > ? "
-                + "order by id limit ?";
+        boolean mitBlatt = ProtokollHash.ZUGRIFF_PROTOKOLL.equals(tabelle);
+        List<Spalte> spalten = mitBlatt ? ProtokollZeilenSerialisierung.spalten(tabelle) : List.of();
+        String auswahl = mitBlatt
+                ? ProtokollZeilenSerialisierung.auswahl(tabelle) + ", bearbeiter"
+                : "id, to_jsonb(p)::text as inhalt";
+        String sql = "select " + auswahl + " from " + s + "." + tabelle + " p where id > ? order by id limit ?";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setQueryTimeout(ZEITGRENZE_S);
@@ -176,13 +188,45 @@ public class JdbcMandantVollexportDaten implements MandantVollexportDaten {
             List<ProtokollZeile> zeilen = new ArrayList<>();
             try (ResultSet zeile = abfrage.executeQuery()) {
                 while (zeile.next()) {
-                    zeilen.add(new ProtokollZeile(zeile.getLong(1), zeile.getString(2)));
+                    long id = zeile.getLong(1);
+                    String json;
+                    if (mitBlatt) {
+                        Map<String, Object> zusatz = new LinkedHashMap<>();
+                        zusatz.put("bearbeiter", zeile.getString(spalten.size() + 1));
+                        json = ProtokollZeilenSerialisierung.jsonMitZusatz(tabelle, werte(spalten, zeile), zusatz);
+                    } else {
+                        json = zeile.getString(2);
+                    }
+                    zeilen.add(new ProtokollZeile(id, json));
                 }
             }
             return zeilen;
-        } catch (SQLException e) {
+        } catch (SQLException | JsonProcessingException e) {
             throw new IllegalStateException("Mandantenprotokoll für Vollexport nicht gelesen", e);
         }
+    }
+
+    private static Map<String, Object> werte(List<Spalte> spalten, ResultSet zeile)
+            throws SQLException, JsonProcessingException {
+        Map<String, Object> werte = new LinkedHashMap<>();
+        for (int i = 0; i < spalten.size(); i++) {
+            Spalte spalte = spalten.get(i);
+            int nummer = i + 1;
+            Object wert = switch (spalte.wertart()) {
+                case ZEIT -> zeile.getObject(nummer, OffsetDateTime.class);
+                case GANZZAHL -> {
+                    long zahl = zeile.getLong(nummer);
+                    yield zeile.wasNull() ? null : zahl;
+                }
+                case JSON -> {
+                    String text = zeile.getString(nummer);
+                    yield text == null ? null : JSON.readValue(text, Object.class);
+                }
+                case TEXT -> zeile.getString(nummer);
+            };
+            werte.put(spalte.name(), wert);
+        }
+        return werte;
     }
 
     @Override

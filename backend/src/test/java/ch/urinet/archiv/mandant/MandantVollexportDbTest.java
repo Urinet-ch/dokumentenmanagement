@@ -14,12 +14,17 @@ import ch.urinet.archiv.mandant.application.MandantVollexportKonfiguration;
 import ch.urinet.archiv.mandant.application.MandantVollexportRepository;
 import ch.urinet.archiv.mandant.application.MandantVollexportSchreiber;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestDaten;
+import ch.urinet.archiv.protokoll.domain.Jcs;
+import ch.urinet.archiv.protokoll.domain.Sha256;
 import ch.urinet.archiv.mandant.adapter.out.persistence.JdbcMandantVollexportKonfiguration;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.agroal.api.AgroalDataSource;
 import io.agroal.api.security.SimplePassword;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import jakarta.enterprise.inject.Instance;
@@ -51,6 +56,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -92,6 +98,9 @@ class MandantVollexportDbTest {
 
     @Inject
     MandantVollexportRepository repository;
+
+    @Inject
+    ManifestDaten manifestDaten;
 
     @Inject
     MandantVollexportKonfiguration konfiguration;
@@ -169,12 +178,13 @@ class MandantVollexportDbTest {
             try (Connection verbindung = datenbank.getConnection()) {
                 verbindung.setAutoCommit(false);
                 try (PreparedStatement einfuegen = verbindung.prepareStatement("""
-                        insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details)
-                        values (?, ?, 'ANZEIGEN', ?::jsonb) returning id
+                        insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details, bearbeiter)
+                        values (?, ?, 'ANZEIGEN', ?::jsonb, ?) returning id
                         """)) {
                     einfuegen.setTimestamp(1, Timestamp.from(protokollZeit));
                     einfuegen.setString(2, kennung);
                     einfuegen.setString(3, "{\"kennung\":\"" + kennung + "\"}");
+                    einfuegen.setString(4, "synthetic-operator");
                     try (ResultSet zeile = einfuegen.executeQuery()) {
                         assertThat(zeile.next()).isTrue();
                         zugriffId = zeile.getLong(1);
@@ -193,6 +203,17 @@ class MandantVollexportDbTest {
                         verzeichnisId = zeile.getLong(1);
                     }
                 }
+                verbindung.commit();
+            }
+
+            assertThat(THREADS.submit(() -> kontext.mit(A,
+                    () -> repository.protokollzeilenManifestiertBis(protokollZeit))).get()).isFalse();
+            String blattSha256 = THREADS.submit(() -> kontext.mit(A, () -> QuarkusTransaction.requiringNew().call(
+                    () -> manifestDaten.blaetter("zugriff_protokoll", protokollZeit.minusSeconds(1),
+                            protokollZeit.plusSeconds(1)).stream()
+                            .filter(blatt -> blatt.zeileId() == zugriffId).findFirst().orElseThrow().sha256()))).get();
+            try (Connection verbindung = datenbank.getConnection()) {
+                verbindung.setAutoCommit(false);
                 try (PreparedStatement einfuegen = verbindung.prepareStatement("""
                         insert into m_urinet.manifest
                             (datum, bis, sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256,
@@ -211,7 +232,7 @@ class MandantVollexportDbTest {
                         """)) {
                     einfuegen.setLong(1, zugriffId);
                     einfuegen.setObject(2, manifestDatum);
-                    einfuegen.setString(3, "c".repeat(64));
+                    einfuegen.setString(3, blattSha256);
                     einfuegen.executeUpdate();
                 }
                 verbindung.commit();
@@ -229,6 +250,21 @@ class MandantVollexportDbTest {
             assertThat(verzeichnis).anySatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
             assertThat(blaetter).anySatisfy(zeile -> assertThat(zeile.json())
                     .contains("zugriff_protokoll", Long.toString(zugriffId)));
+            JsonNode exportZeile = json.readTree(protokoll.stream()
+                    .filter(zeile -> zeile.id() == zugriffId).findFirst().orElseThrow().json());
+            assertThat(exportZeile.path("zeit").asText()).isEqualTo(protokollZeit.toString());
+            assertThat(exportZeile.path("bearbeiter").asText()).isEqualTo("synthetic-operator");
+            Map<String, Object> hashZeile = json.convertValue(exportZeile, new TypeReference<>() { });
+            assertThat(hashZeile.remove("bearbeiter")).isEqualTo("synthetic-operator");
+            String exportSha256 = Sha256.hexVon(Jcs.utf8(hashZeile));
+            JsonNode exportBlatt = json.readTree(blaetter.stream()
+                    .filter(zeile -> zeile.marke().tabelle().equals("zugriff_protokoll")
+                            && zeile.marke().zeileId() == zugriffId)
+                    .findFirst().orElseThrow().json());
+            assertThat(exportSha256).isEqualTo(exportBlatt.path("sha256").asText());
+            Map<String, Object> veraendert = new java.util.HashMap<>(hashZeile);
+            veraendert.put("aktion", "SYNTHETISCH_GEAENDERT");
+            assertThat(Sha256.hexVon(Jcs.utf8(veraendert))).isNotEqualTo(exportBlatt.path("sha256").asText());
             assertThat(THREADS.submit(() -> kontext.mit(B,
                     () -> daten.zugriffProtokoll(Optional.empty(), 500))).get())
                     .noneSatisfy(zeile -> assertThat(zeile.json()).contains(kennung));

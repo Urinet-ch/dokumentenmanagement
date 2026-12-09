@@ -257,6 +257,11 @@ class MandantVollexportHandlerTest {
         }
 
         @Override
+        public boolean protokollzeilenManifestiertBis(Instant bis) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
         public boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente) {
             throw new UnsupportedOperationException();
         }

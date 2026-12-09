@@ -181,6 +181,14 @@ public class MandantVollexportAbbauSchritte {
         fehler = catchThrowable(() -> aufbau.abbau().ausfuehren(new MandantCode("vhf-gsk"), EXPORT, true, false, MandantAbbauTest.ANLASS));
     }
 
+    @Wenn("Protokollzeilen bis zum Exportzeitpunkt noch keinem Manifest zugeordnet sind")
+    public void protokollzeilenOhneManifest() {
+        aufbau = new MandantAbbauTest.Testaufbau(START);
+        aufbau.protokollzeilenManifestiert = false;
+        fehler = catchThrowable(() -> aufbau.abbau().ausfuehren(new MandantCode("vhf-gsk"), EXPORT, true, false,
+                MandantAbbauTest.ANLASS));
+    }
+
     @Wenn("ein unvollständiger Vollexport vorliegt")
     public void unvollstaendigerExport() {
         aufbau = new MandantAbbauTest.Testaufbau(START);
@@ -202,6 +210,14 @@ public class MandantVollexportAbbauSchritte {
     public void abbauBrichtAb() {
         assertThat(fehler).isInstanceOf(MandantFehler.class).hasMessageContaining("veraltet");
         assertThat(aufbau.register.status.mandant().aktiv()).isTrue();
+    }
+
+    @Dann("bleibt der Mandant aktiv und ein neuer Vollexport nach dem nächsten Manifest ist erforderlich")
+    public void abbauWartetAufManifest() {
+        assertThat(fehler).isInstanceOf(MandantFehler.class).hasMessageContaining("nach dem nächsten Manifest");
+        assertThat(aufbau.register.status.mandant().aktiv()).isTrue();
+        assertThat(aufbau.ablageAufrufe.get()).isZero();
+        assertThat(aufbau.datenbank.schemaEntfernt).isFalse();
     }
 
     @Wenn("der Abbau 29 Tage nach der Deaktivierung ausgeführt wird")

@@ -5,7 +5,9 @@ import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.ManifestDaten;
 import ch.urinet.archiv.protokoll.application.ManifestErzeugen;
-import ch.urinet.archiv.protokoll.domain.Jcs;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Spalte;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung.Wertart;
 import ch.urinet.archiv.protokoll.domain.ManifestEintrag;
 import ch.urinet.archiv.protokoll.domain.ManifestInhalt;
 import ch.urinet.archiv.protokoll.domain.ProtokollBlattAbgleich;
@@ -59,20 +61,6 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     };
     private static final TypeReference<List<Map<String, String>>> PRUEFDATEN = new TypeReference<>() {
     };
-
-    /** Spalten je Tabelle; {@code id} und {@code zeit} sind Pflicht. */
-    private static final Map<String, String> SPALTEN = Map.of(
-            ProtokollHash.ZUGRIFF_PROTOKOLL,
-            "id, zeit, benutzer, rolle, aktion, dokument_id::text as dokument_id, ip::text as ip, details::text as details",
-            ProtokollHash.DOKUMENT_VERSION,
-            "id, zeit, dokument_id::text as dokument_id, version, daten::text as daten, geaendert_von, grund",
-            ProtokollHash.WISSENSSEITE_VERSION,
-            "id, seite_id::text as seite_id, version, daten::text as daten, inhalt, erzeugt_von, freigegeben_von, "
-                    + "zeit, grund, entwurf_id::text as entwurf_id, aenderung_id",
-            ProtokollHash.WISSENS_LOG,
-            "id, zeit, aktion, akteur, seiten::text as seiten, dokument_id::text as dokument_id, "
-                    + "entwurf_id::text as entwurf_id, angaben::text as angaben");
-    private static final java.util.Set<String> JSONB = java.util.Set.of("details", "daten", "angaben");
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -243,11 +231,9 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
     }
 
     private List<Blatt> blaetter(String tabelle, Instant von, Instant bis, boolean ohneJit) {
-        String spalten = SPALTEN.get(tabelle);
-        if (spalten == null) {
-            throw new IllegalArgumentException("Unbekannte Protokolltabelle");
-        }
-        String sql = "select " + spalten + " from " + schema() + "." + tabelle + " where " + fenster("zeit")
+        List<Spalte> spalten = ProtokollZeilenSerialisierung.spalten(tabelle);
+        String sql = "select " + ProtokollZeilenSerialisierung.auswahl(tabelle) + " from " + schema() + "." + tabelle
+                + " where " + fenster("zeit")
                 + " order by id";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             if (ohneJit) {
@@ -256,14 +242,13 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
             fensterSetzen(p, 1, von, bis);
             List<Blatt> liste = new ArrayList<>();
             try (ResultSet r = p.executeQuery()) {
-                int spaltenzahl = r.getMetaData().getColumnCount();
                 while (r.next()) {
-                    Map<String, Object> zeile = new LinkedHashMap<>();
-                    for (int i = 1; i <= spaltenzahl; i++) {
-                        String name = r.getMetaData().getColumnLabel(i);
-                        zeile.put(name, wert(name, r, i));
+                    Map<String, Object> zeile = new java.util.LinkedHashMap<>();
+                    for (int i = 0; i < spalten.size(); i++) {
+                        Spalte spalte = spalten.get(i);
+                        zeile.put(spalte.name(), wert(spalte, r, i + 1));
                     }
-                    liste.add(new Blatt(r.getLong("id"), Sha256.hexVon(Jcs.utf8(zeile))));
+                    liste.add(new Blatt(r.getLong("id"), ProtokollZeilenSerialisierung.sha256(tabelle, zeile)));
                 }
             }
             return liste;
@@ -302,7 +287,7 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                 wurzeln.put(tabelle, new ProtokollHash(wurzel.anzahl(), wurzel.sha256())));
         Map<String, Map<Long, String>> festgehalten = new LinkedHashMap<>();
         Map<String, Map<Long, String>> neuBerechnet = new LinkedHashMap<>();
-        for (String tabelle : SPALTEN.keySet()) {
+        for (String tabelle : ProtokollZeilenSerialisierung.tabellen()) {
             festgehalten.put(tabelle, blattHashwerte(festgehalteneBlaetter(s, fenster.datum(), tabelle)));
             neuBerechnet.put(tabelle,
                     blattHashwerte(blaetter(tabelle, fenster.von().orElse(null), fenster.bis(), true)));
@@ -400,16 +385,16 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
         }
     }
 
-    private static Object wert(String name, ResultSet r, int i) throws SQLException, JsonProcessingException {
-        if (name.equals("zeit")) {
-            return r.getObject(i, OffsetDateTime.class).toInstant().toString();
+    private static Object wert(Spalte spalte, ResultSet r, int i) throws SQLException, JsonProcessingException {
+        if (spalte.wertart() == Wertart.ZEIT) {
+            return r.getObject(i, OffsetDateTime.class);
         }
-        if (name.equals("id") || name.equals("version")) {
+        if (spalte.wertart() == Wertart.GANZZAHL) {
             long zahl = r.getLong(i);
             return r.wasNull() ? null : zahl;
         }
         String text = r.getString(i);
-        if (text != null && JSONB.contains(name)) {
+        if (text != null && spalte.wertart() == Wertart.JSON) {
             return JSON.readValue(text, BAUM);
         }
         return text;

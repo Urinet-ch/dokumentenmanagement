@@ -35,6 +35,11 @@ Funktionalität: Vollexport und Abbau
     Dann bricht der Abbau ab und der Mandant bleibt aktiv
 
   @req-8.3
+  Szenario: Nicht manifestierte Protokollzeilen verhindern die Deaktivierung
+    Wenn Protokollzeilen bis zum Exportzeitpunkt noch keinem Manifest zugeordnet sind
+    Dann bleibt der Mandant aktiv und ein neuer Vollexport nach dem nächsten Manifest ist erforderlich
+
+  @req-8.3
   Szenario: Vor Ablauf der 30 Tage wird nichts gelöscht und gesperrte Objekte werden aufgelistet
     Wenn der Abbau 29 Tage nach der Deaktivierung ausgeführt wird
     Dann meldet der Abbau die Wartefrist und löscht nichts
