@@ -9,8 +9,8 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
-import java.security.SecureRandom;
 import java.security.MessageDigest;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -20,16 +20,16 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Prüft ein API-Token bei jeder Anfrage: Lookup über die ID, dann der Argon2id-Vergleich. Für Webseiten-Schlüssel
- * darf ein pro Prozess zufällig geschlüsselter HMAC den Argon2id-Vergleich für eine begrenzte Zeit ersetzen (Req 12.8).
+ * Prüft ein API-Token bei jeder Anfrage: Lookup über die ID, dann der Geheimnisvergleich. Für Webseiten-Schlüssel darf
+ * ein pro Prozess zufällig geschlüsselter HMAC den Vergleich für eine begrenzte Zeit ersetzen (Req 12.8).
  * <p>
  * Invariante gegen Timing: Auch für eine unbekannte ID läuft genau ein Vergleich, gegen einen festen Attrappen-Hash.
  * Sonst verriete die Antwortzeit, welche IDs es gibt. Der Vergleich läuft immer vor der Prüfung von {@code aktiv}.
  * Die Attrappe entsteht beim Start ({@link #attrappeBerechnen()}), nicht bei der ersten Anfrage, und zwar über die
  * {@link HashSperre}: So entsteht auch die Sperre beim Start, und ungültige Einstellungen brechen ihn ab.
  * <p>
- * Jeder Vergleich kostet rund 19 MiB Heap. Darum läuft er über die {@link HashSperre}, auch der gegen die Attrappe
- * (gleicher Weg, gleiche Laufzeit); so erschöpfen Anfragen ohne Anmeldung den Heap nicht.
+ * Prüfungen historischer Werte laufen über die {@link HashSperre}; aktuelle HMAC-Vergleiche benötigen keinen Platz.
+ * Auch die Attrappe nimmt denselben Vergleichspfad.
  * <p>
  * {@code zuletzt} wird höchstens einmal pro Minute und Token nachgeführt; ein Fehler dabei bricht die Anfrage nicht ab
  * und wird nur mit ID und Ursachen-Kette (Klassennamen, SQLState) geloggt, nie mit Meldungen.
@@ -102,24 +102,37 @@ public class ApiTokenPruefung {
     public Optional<ApiClient> pruefen(ApiToken token, Optional<String> quelle) {
         Optional<ApiClientRegister.Zugang> zugang = register.finden(token.id());
         if (zugang.isEmpty()) {
-            pruefGrenzen.pruefen(quelle);
             String attrappeHash = attrappeBerechnen();
-            sperre.ausfuehren(() -> hasher.pruefen(token.geheimnis(), attrappeHash));
+            boolean passt = pruefenMitSperre(token.geheimnis(), attrappeHash);
+            if (!passt) {
+                pruefGrenzen.pruefen(quelle);
+            }
             return Optional.empty();
         }
         ApiClient client = zugang.get().client();
+        Instant jetzt = uhr.instant();
+        boolean nutzbar = client.aktiv() && client.gueltigBis().filter(bis -> !bis.isAfter(jetzt)).isEmpty();
         boolean passt = cacheTreffer(client, token.geheimnis());
         boolean ausCache = passt;
         if (!passt) {
-            pruefGrenzen.pruefen(quelle);
-            passt = sperre.ausfuehren(() -> hasher.pruefen(token.geheimnis(), zugang.get().hash()));
+            String gespeicherterHash = zugang.get().hash();
+            java.util.function.Supplier<Boolean> vergleichen = () -> {
+                boolean stimmt = hasher.pruefen(token.geheimnis(), gespeicherterHash);
+                if (stimmt && nutzbar && hasher.erneuerungNoetig(gespeicherterHash)) {
+                    register.hashErsetzen(client.id(), gespeicherterHash, hasher.hashen(token.geheimnis()));
+                }
+                return stimmt;
+            };
+            passt = hasher.benoetigtSperre(gespeicherterHash)
+                    ? sperre.ausfuehren(vergleichen) : vergleichen.get();
+            if (!passt) {
+                pruefGrenzen.pruefen(quelle);
+            }
         }
-        Instant jetzt = uhr.instant();
-        if (!passt || !client.aktiv() || client.gueltigBis().filter(bis -> !bis.isAfter(jetzt)).isPresent()) {
+        if (!passt || !nutzbar) {
             return Optional.empty();
         }
-        // Nur nach echtem Argon2id-Vergleich einschreiben: Der Ablauf ist absolut, nicht gleitend (sonst käme ein
-        // Schlüssel mit stetigem Verkehr nie mehr zum Re-Verify).
+        // Nur nach erfolgreicher Prüfung einschreiben; der Ablauf ist absolut und wird nicht verlängert.
         if (!ausCache && client.scope().webseitenSchluessel()) {
             cacheEinschreiben(client.id(), new CacheEintrag(cacheSignierer.signieren(token.geheimnis()),
                     jetzt.plus(cacheDauer)), jetzt);
@@ -176,7 +189,7 @@ public class ApiTokenPruefung {
     }
 
     /**
-     * Berechnet beim Start den Hash eines zufälligen Geheimnisses, das niemand kennt, mit den Parametern des Hashers.
+     * Berechnet beim Start den Hash eines zufälligen Geheimnisses, das niemand kennt.
      * Ohne Start (Unit-Tests) holt {@link #pruefen} das einmal nach.
      */
     public String attrappeBerechnen() {
@@ -195,6 +208,12 @@ public class ApiTokenPruefung {
     }
 
     private record CacheEintrag(byte[] geheimnisHmac, Instant ablauf) {
+    }
+
+    private boolean pruefenMitSperre(String geheimnis, String hash) {
+        return hasher.benoetigtSperre(hash)
+                ? sperre.ausfuehren(() -> hasher.pruefen(geheimnis, hash))
+                : hasher.pruefen(geheimnis, hash);
     }
 
     private static ApiTokenPruefGrenzen testGrenzen(Clock uhr) {

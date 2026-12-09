@@ -4,17 +4,26 @@ import ch.urinet.archiv.sicherheit.application.ApiTokenPruefung;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
+
+import java.util.Arrays;
 
 /**
- * Berechnet den Attrappen-Hash für unbekannte Token-IDs beim Start (Req 2.5), damit die erste Anfrage mit unbekannter
- * ID nicht zusätzlich ein {@code hashen} rechnet. Der Hash läuft über die {@code HashSperre}; so entsteht sie beim
- * Start, und ungültige Einstellungen ({@code archiv.api-token.parallele-pruefungen} &lt; 1, negative
- * {@code archiv.api-token.wartezeit}) brechen den Start ab statt jede Token-Anfrage mit 500.
+ * Berechnet beim Start den Attrappen-Hash für unbekannte Token-IDs (Req 2.5). So sind die Prüfressourcen vor der
+ * ersten Anfrage initialisiert und ungültige Einstellungen brechen den Start ab.
  */
 @ApplicationScoped
 public class ApiTokenAttrappeBeimStart {
 
+    @ConfigProperty(name = "archiv.rolle")
+    String rollen;
+
     void beimStart(@Observes StartupEvent start, ApiTokenPruefung pruefung) {
+        boolean tokenRolle = Arrays.stream(rollen.split(",")).map(String::trim)
+                .anyMatch(rolle -> rolle.equals("api") || rolle.equals("kommando"));
+        if (!tokenRolle) {
+            return;
+        }
         pruefung.attrappeBerechnen();
     }
 }
