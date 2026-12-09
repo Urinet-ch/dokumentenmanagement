@@ -59,7 +59,19 @@ final class WerkzeugTestDienst implements AutoCloseable {
     }
 
     static WerkzeugTestDienst starten(Path arbeitsverzeichnis) throws Exception {
-        return new WerkzeugTestDienst(arbeitsverzeichnis);
+        for (int versuch = 1; ; versuch++) {
+            try {
+                return new WerkzeugTestDienst(arbeitsverzeichnis);
+            } catch (IllegalStateException e) {
+                String meldung = e.getMessage();
+                if (versuch == 5 || meldung == null
+                        || !meldung.contains("failed to bind host port")
+                        || !meldung.contains("address already in use")) {
+                    throw e;
+                }
+                Thread.sleep(100L * versuch);
+            }
+        }
     }
 
     URI adresse() {
