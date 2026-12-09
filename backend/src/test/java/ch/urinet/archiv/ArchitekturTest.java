@@ -70,7 +70,8 @@ class ArchitekturTest {
             "(?is)\\bcreate\\s+table\\s+(?:if\\s+not\\s+exists\\s+)?(?:[\\w\"]+\\.)?([\\w\"]+)"
                     + "|<createTable\\b[^>]*?\\btableName\\s*=\\s*['\"]([^'\"]+)['\"]");
     private static final Pattern ROHES_JDBC = Pattern.compile(
-            "\\.(?:prepareStatement|createStatement)\\s*\\(");
+            "\\.(?:prepareStatement|prepareCall|createStatement)\\s*\\("
+                    + "|java\\.sql\\.(?:Statement|PreparedStatement|CallableStatement)\\b");
     private static final String ORM_NATIVE_QUERY_AUSNAHME =
             "EntityManager-native Queries laufen über Hibernate mit Schema-Mandantentrennung.";
     private static final Pattern ORM_NATIVE_QUERY = Pattern.compile(
