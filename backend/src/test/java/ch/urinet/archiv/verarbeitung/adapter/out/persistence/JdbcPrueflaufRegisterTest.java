@@ -5,6 +5,8 @@ import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Abweichung;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Art;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Fortsetzung;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Lauf;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Phase;
@@ -65,9 +67,13 @@ class JdbcPrueflaufRegisterTest {
     void aufraeumen() throws SQLException {
         worker.shutdown();
         try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abweichungen = verbindung.prepareStatement("delete from " + URINET.schema()
+                     + ".prueflauf_abweichung where lauf_id = ?");
              PreparedStatement loeschen = verbindung.prepareStatement("delete from " + URINET.schema()
                      + ".prueflauf where id = ?")) {
             for (UUID lauf : laeufe) {
+                abweichungen.setObject(1, lauf);
+                abweichungen.executeUpdate();
                 loeschen.setObject(1, lauf);
                 loeschen.executeUpdate();
             }
@@ -95,6 +101,26 @@ class JdbcPrueflaufRegisterTest {
         assertThat(im(URINET, () -> register.laden(id)).map(Lauf::stand).flatMap(Fortsetzung::marke)).contains(mit);
 
         assertThat(im(ZWEITER, () -> register.laden(id))).isEmpty();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("req-15.5")
+    void speichertNeueManifestabweichungen() throws SQLException {
+        if (!vorhanden(URINET)) {
+            provisionierung.anlegen(URINET.wert(), null, null);
+        }
+        UUID id = im(URINET, () -> register.anlegen(Optional.empty(), Stufe.A)).orElseThrow();
+        laeufe.add(id);
+        List<Abweichung> abweichungen = List.of(
+                new Abweichung(Art.MANIFEST_EINTRAG_OHNE_BESTAND, Optional.empty(),
+                        "manifest/2001-01-01", Optional.empty()),
+                new Abweichung(Art.MANIFEST_FEHLT, Optional.empty(), "manifest/2001-01-02", Optional.empty()));
+
+        assertThat(im(URINET, () -> register.fortschreiben(id, 1,
+                Fortsetzung.beginn(Phase.MANIFEST_VERSIONEN),
+                new Zaehler(0, 0, 0, 0, 0, abweichungen.size()), abweichungen))).isTrue();
+        assertThat(im(URINET, () -> register.abweichungen(id, abweichungen.size())))
+                .containsExactlyElementsOf(abweichungen);
     }
 
     private <T> T im(MandantCode code, Supplier<T> arbeit) {
