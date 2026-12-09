@@ -435,6 +435,19 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    @DisplayName("SR-B5-02: lesbares PDF mit Berechtigungsschutz")
+    void pdfMitBesitzerpasswortUndTitelEncryptedBleibtLesbar() throws Exception {
+        OcrErgebnis ergebnis = verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.PDF, OcrTestdateien.pdfMitBesitzerpasswort()))).ergebnis;
+
+        assertThat(ergebnis.pdfaFehlt()).contains(new PdfaFehlt(PdfaFehlt.Grund.KONVERTIERUNG));
+        assertThat(ergebnis.volltext()).contains("Lesbarer Testbeleg");
+        assertThat(ergebnis.vorschaubilder()).hasSize(1);
+        assertThat(befehle).extracting(Befehl::programm).contains("pdftotext", "pdftoppm")
+                .doesNotContain("encrypted");
+    }
+
+    @Test
     @DisplayName("SR-B5-02: Verarbeitungsprüfung")
     void abgeschnitteneSeitenpruefungStartetKeineWeiterenWerkzeuge() throws Exception {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS, Optional.of(image), "docker",
@@ -567,6 +580,32 @@ class OcrMyPdfAdapterTest {
             assertThat(lauf.ausgabe()).isNotBlank();
         });
         assertThat(befehle).extracting(Befehl::programm).contains("ocrmypdf");
+        assertThat(laufverzeichnisse()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Speichergrenze")
+    void mallocFehlermeldungWirdAlsSpeichergrenzeErkannt() throws Exception {
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS, Optional.of(image), "docker",
+                "/usr/bin:/bin");
+        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
+                befehle.add(befehl);
+                if (befehl.programm().equals("ocrmypdf")) {
+                    return new Lauf(1, "Error in pixCreate: malloc fail for data", false);
+                }
+                return super.ausfuehren(befehl, laufverzeichnis, frist);
+            }
+        };
+        adapter = new OcrMyPdfAdapter(einstellungen, starter, Clock.systemUTC());
+
+        assertThatThrownBy(() -> adapter.verarbeiten(
+                OcrEingabe.von(quelle(Quelltyp.PDF, OcrTestdateien.textPdf("Testseite", "neutraler Testtext"))),
+                ergebnis -> ergebnis))
+                .isInstanceOf(OcrFehlgeschlagen.class)
+                .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art())
+                        .isEqualTo(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE));
         assertThat(laufverzeichnisse()).isEmpty();
     }
 

@@ -59,9 +59,11 @@ public class OcrMyPdfAdapter implements OcrPort {
             Pattern.compile("(?m)^\\s*\\d+\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b");
     private static final Pattern SPEICHER_FEHLER = Pattern.compile(
             "(?i)(cannot allocate memory|can not allocate memory|failed to allocate|memory allocation failed|"
-                    + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror)");
-    private static final Pattern VERSCHLUESSELT = Pattern.compile(
-            "(?im)(^Encrypted:\\s*yes\\b|incorrect password|password required|encrypted.*password|password.*encrypted)");
+                    + "out of memory|outofmemoryerror|not enough memory|std::bad_alloc|memoryerror|"
+                    + "(?:malloc|calloc|realloc)\\s+(?:fail(?:ed|ure)?|error))");
+    private static final Pattern VERSCHLUESSELT = Pattern.compile("(?im)^Encrypted:[ \\t]*yes[ \\t]*$");
+    private static final Pattern PDFINFO_PASSWORT_FEHLER =
+            Pattern.compile("(?im)^Command Line Error:[ \\t]*(?:Incorrect password|Password required)[ \\t]*$");
     static final String BILDKOPF = """
             import sys
             from PIL import Image
@@ -380,13 +382,11 @@ public class OcrMyPdfAdapter implements OcrPort {
         private Optional<PdfaFehlt.Grund> pruefeSeiten(Path pdf, int mindestDpi) throws InterruptedException {
             Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pdfinfo", pdf.toString()), verzeichnis, frist);
             if (!lauf.erfolgreich()) {
-                if (VERSCHLUESSELT.matcher(lauf.ausgabe()).find()) {
+                if (VERSCHLUESSELT.matcher(lauf.ausgabe()).find()
+                        || PDFINFO_PASSWORT_FEHLER.matcher(lauf.ausgabe()).find()) {
                     return Optional.of(PdfaFehlt.Grund.VERSCHLUESSELT);
                 }
                 throw werkzeugFehler("pdfinfo", lauf);
-            }
-            if (VERSCHLUESSELT.matcher(lauf.ausgabe()).find()) {
-                return Optional.of(PdfaFehlt.Grund.VERSCHLUESSELT);
             }
             if (lauf.ausgabeAbgeschnitten()) {
                 return Optional.of(PdfaFehlt.Grund.PRUEFUNG);
@@ -493,7 +493,7 @@ public class OcrMyPdfAdapter implements OcrPort {
                     }
                     yield Optional.empty();
                 }
-                case OCRMYPDF_VERSCHLUESSELT -> Optional.of(new PdfaFehlt(PdfaFehlt.Grund.VERSCHLUESSELT));
+                case OCRMYPDF_VERSCHLUESSELT -> Optional.of(new PdfaFehlt(PdfaFehlt.Grund.KONVERTIERUNG));
                 case OCRMYPDF_PDFA_GESCHEITERT -> {
                     Files.deleteIfExists(datei("pdfa.pdf"));
                     yield Optional.of(new PdfaFehlt(PdfaFehlt.Grund.KONVERTIERUNG));

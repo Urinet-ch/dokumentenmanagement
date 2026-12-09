@@ -107,7 +107,12 @@ public class VerarbeitenHandler implements AuftragHandler {
         MandantCode mandant = auftrag.mandant();
         int jahr = stand.eingang().atZone(ZUERICH).getYear();
         List<Quelle> quellen = quellen(stand, jahr);
-        if (!speichern.beginnen(auftrag, id)) {
+        VerarbeitungSpeichern.Start start = speichern.starten(auftrag, id);
+        if (start == VerarbeitungSpeichern.Start.KONTINGENT) {
+            LOG.infof("Verarbeitung für Dokument %s wegen erreichtem Kontingent ausgelassen", id);
+            return;
+        }
+        if (start == VerarbeitungSpeichern.Start.NICHT_GESTARTET) {
             LOG.infof("Verarbeitung übersprungen: Dokument %s inzwischen verarbeitet oder nicht mehr offen", id);
             return;
         }
@@ -162,7 +167,7 @@ public class VerarbeitenHandler implements AuftragHandler {
         if (id.isEmpty()) {
             return;
         }
-        if (speichern.fehlerSetzen(id.get(), grenzfehlertext(fehler.fehlerId()))) {
+        if (speichern.grenzfehlerSetzen(auftrag.id(), id.get(), grenzfehlertext(fehler.fehlerId()))) {
             LOG.infof("Dokument %s nach einer Verarbeitungsgrenze auf FEHLER (fehler-id=%s)", id.get(),
                     fehler.fehlerId());
         }

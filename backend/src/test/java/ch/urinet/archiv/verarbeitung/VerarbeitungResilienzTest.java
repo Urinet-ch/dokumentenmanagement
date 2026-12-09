@@ -55,6 +55,7 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -142,6 +143,52 @@ class VerarbeitungResilienzTest {
         assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
                 .contains("Zeit- oder Ressourcengrenze")
                 .doesNotContain("nach 3 Versuchen");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Kontingent je Quelle und Absender")
+    void nachDreiGrenzfehlernWirdWeitereDateiOhneUmwandlungInEingangskorbGelegt() throws Exception {
+        AtomicInteger umwandlungen = new AtomicInteger();
+        OcrPort begrenzt = new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) {
+                umwandlungen.incrementAndGet();
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
+                        "Synthetische Verarbeitungsgrenze");
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        for (int versuch = 0; versuch < 3; versuch++) {
+            UUID id = dokument();
+            long auftrag = hilfe.einreihen(MANDANT, id);
+            starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+            assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
+        }
+
+        UUID ausgelassen = dokument();
+        long auftrag = hilfe.einreihen(MANDANT, ausgelassen);
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
+        assertThat(umwandlungen).hasValue(3);
+        assertThat(hilfe.dokument(MANDANT, ausgelassen))
+                .containsEntry("status", "EINGANGSKORB")
+                .containsEntry("pdfa_fehlt", true)
+                .containsEntry("fehler", "Die Umwandlung wurde nicht gestartet. Das Original ist unverändert. "
+                        + "Bitte später erneut versuchen.")
+                .containsEntry("s3_pdfa", null);
+        assertThat(original(ausgelassen)).hasSize(1);
+        assertThat(hilfe.versionen(MANDANT, VerarbeitungTestHilfe.pdfaSchluessel(ausgelassen))).isEmpty();
     }
 
     @Test
