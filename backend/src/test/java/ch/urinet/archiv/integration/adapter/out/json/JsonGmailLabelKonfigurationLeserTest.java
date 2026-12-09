@@ -22,6 +22,14 @@ class JsonGmailLabelKonfigurationLeserTest {
     }
 
     @Test
+    void hostAbgleichIstUnabhaengigVonGrossschreibung() {
+        GmailLabelKonfiguration konfiguration = leser.lesen(konfiguration("IMAP.GMAIL.COM", 993));
+
+        assertThat(konfiguration.postfach().host()).isEqualTo("IMAP.GMAIL.COM");
+        assertThat(konfiguration.postfach().port()).isEqualTo(993);
+    }
+
+    @Test
     void lehntFremdenHostAb() {
         assertThatThrownBy(() -> leser.lesen(konfiguration("mail.example.invalid", 993)))
                 .isInstanceOf(IllegalArgumentException.class);
