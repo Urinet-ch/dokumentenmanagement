@@ -4,7 +4,7 @@
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
 
-    <changeSet id="193-mail-eingang-absenderpruefung" author="copilot">
+    <changeSet id="195-mail-eingang-absenderpruefung" author="copilot">
         <sql>
             alter table mail_eingang
                 add column absender_bestaetigt boolean not null default false,
@@ -38,7 +38,7 @@
                            or authserv_id is not null
                            or dmarc_ergebnis <> 'NICHT_ERMITTELT'
                     ) then
-                        raise exception 'Rollback 193-mail-eingang-absenderpruefung würde Herkunftsnachweise verlieren';
+                        raise exception 'Rollback 195-mail-eingang-absenderpruefung würde Herkunftsnachweise verlieren';
                     end if;
                 end
                 $$

@@ -23,7 +23,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Manifest-Vergleich des Prüflaufs (Req 15.5; Aufgabe 5.3, design.md «Umsetzung (Manifest-Vergleich, Req 15.5)»):
@@ -69,13 +68,15 @@ public class ManifestAbgleich implements ManifestVergleich {
     @Override
     public Optional<Fenster> zustaendig(MandantCode mandant, Instant archiviert) {
         return kontext.mit(mandant, () -> speichern.zustaendig(archiviert))
-                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256()));
+                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256(),
+                        z.ketteIntakt()));
     }
 
     @Override
     public List<Fenster> fenster(MandantCode mandant, Optional<LocalDate> nach, int anzahl) {
         return kontext.mit(mandant, () -> speichern.prueflaufFenster(nach, anzahl)).stream()
-                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256())).toList();
+                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256(),
+                        z.ketteIntakt())).toList();
     }
 
     @Override
@@ -92,11 +93,12 @@ public class ManifestAbgleich implements ManifestVergleich {
         return auswerten(json, mandant, fenster, datei.get().inhalt());
     }
 
+    /** Liest den Bestand nur aus der Datenbank und nicht aus dem Manifest in der Ablage. */
     @Override
-    public Set<Eintrag> bestand(MandantCode mandant, Fenster fenster) {
+    public Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster) {
         return kontext.mit(mandant, () -> speichern.eintraege(fenster.von().orElse(null), fenster.bis())).stream()
-                .map(e -> new Eintrag(e.dokument(), e.variante(), e.nr()))
-                .collect(java.util.stream.Collectors.toUnmodifiableSet());
+                .collect(java.util.stream.Collectors.toUnmodifiableMap(
+                        e -> new Eintrag(e.dokument(), e.variante(), e.nr()), ManifestEintrag::sha256));
     }
 
     @Override

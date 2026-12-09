@@ -21,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @QuarkusTest
 class MailEingangAbsenderpruefungSchutzTest {
 
-    private static final String SCHUTZ = "db/mandant/changesets/194-mail-eingang-herkunftsschutz.xml";
-    private static final String ROLLBACK_193 = "db/mandant/changesets/193-mail-eingang-absenderpruefung.xml";
+    private static final String SCHUTZ = "db/mandant/changesets/196-mail-eingang-herkunftsschutz.xml";
+    private static final String ROLLBACK_195 = "db/mandant/changesets/195-mail-eingang-absenderpruefung.xml";
 
     @Inject AgroalDataSource datenbank;
 
@@ -68,12 +68,12 @@ class MailEingangAbsenderpruefungSchutzTest {
     }
 
     @Test
-    void rollback193WacheErlaubtLeereNachweiseUndVerhindertDerenVerlust() throws Exception {
-        rollbackWachePruefen(ROLLBACK_193);
+    void rollback195WacheErlaubtLeereNachweiseUndVerhindertDerenVerlust() throws Exception {
+        rollbackWachePruefen(ROLLBACK_195);
     }
 
     @Test
-    void rollback193WacheVerhindertDasEntfernenDesHerkunftsschutzesBeiNachweisen() throws Exception {
+    void rollback195WacheVerhindertDasEntfernenDesHerkunftsschutzesBeiNachweisen() throws Exception {
         rollbackWachePruefen(SCHUTZ);
     }
 

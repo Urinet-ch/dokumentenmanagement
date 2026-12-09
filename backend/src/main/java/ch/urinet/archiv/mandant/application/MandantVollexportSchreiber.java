@@ -16,6 +16,7 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.DigestOutputStream;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HexFormat;
 import java.util.List;
@@ -57,17 +58,23 @@ public class MandantVollexportSchreiber {
 
     public int schreiben(MandantCode mandant, UUID exportId, Path arbeitsverzeichnis, OutputStream ziel)
             throws IOException, InterruptedException {
+        return schreiben(mandant, exportId, arbeitsverzeichnis, ziel, Instant.now());
+    }
+
+    public int schreiben(MandantCode mandant, UUID exportId, Path arbeitsverzeichnis, OutputStream ziel,
+                         Instant exportzeit)
+            throws IOException, InterruptedException {
         Files.createDirectories(arbeitsverzeichnis);
         Path pruefsummenDatei = Files.createTempFile(arbeitsverzeichnis, "mandant-vollexport-", ".sha256");
         try {
-            return schreibenMitPruefsummen(mandant, exportId, pruefsummenDatei, ziel);
+            return schreibenMitPruefsummen(mandant, exportId, pruefsummenDatei, ziel, exportzeit);
         } finally {
             Files.deleteIfExists(pruefsummenDatei);
         }
     }
 
     private int schreibenMitPruefsummen(MandantCode mandant, UUID exportId, Path pruefsummenDatei,
-                                        OutputStream ziel) throws IOException, InterruptedException {
+                                        OutputStream ziel, Instant exportzeit) throws IOException, InterruptedException {
         MandantVollexportKonfiguration.Version aktuell = konfiguration.aktuell();
         ZipOutputStream zip = new ZipOutputStream(new NichtSchliessend(ziel), StandardCharsets.UTF_8);
         zip.setLevel(Deflater.BEST_SPEED);
@@ -79,8 +86,8 @@ public class MandantVollexportSchreiber {
             schreibeMetadatenCsv(zip, pruefsummen);
             int dokumente = schreibeDateien(mandant, zip, pruefsummen);
             schreibeManifeste(mandant, zip, pruefsummen);
-            schreibeZugriffProtokoll(zip, pruefsummen);
-            schreibeBenutzerVerzeichnis(zip, pruefsummen);
+            schreibeZugriffProtokoll(zip, pruefsummen, exportzeit);
+            schreibeBenutzerVerzeichnis(zip, pruefsummen, exportzeit);
             schreibeProtokollBlaetter(zip, pruefsummen);
             zip.putNextEntry(new ZipEntry(WISSENSBASIS));
             MessageDigest wissenDigest = sha256();
@@ -249,14 +256,16 @@ public class MandantVollexportSchreiber {
         }
     }
 
-    private void schreibeZugriffProtokoll(ZipOutputStream zip, BufferedWriter pruefsummen)
+    private void schreibeZugriffProtokoll(ZipOutputStream zip, BufferedWriter pruefsummen, Instant exportzeit)
             throws IOException, InterruptedException {
-        schreibeProtokollZeilen(zip, pruefsummen, "zugriff_protokoll.jsonl", daten::zugriffProtokoll);
+        schreibeProtokollZeilen(zip, pruefsummen, "zugriff_protokoll.jsonl",
+                (nach, anzahl) -> daten.zugriffProtokoll(nach, anzahl, exportzeit));
     }
 
-    private void schreibeBenutzerVerzeichnis(ZipOutputStream zip, BufferedWriter pruefsummen)
+    private void schreibeBenutzerVerzeichnis(ZipOutputStream zip, BufferedWriter pruefsummen, Instant exportzeit)
             throws IOException, InterruptedException {
-        schreibeProtokollZeilen(zip, pruefsummen, "benutzer_verzeichnis.jsonl", daten::benutzerVerzeichnis);
+        schreibeProtokollZeilen(zip, pruefsummen, "benutzer_verzeichnis.jsonl",
+                (nach, anzahl) -> daten.benutzerVerzeichnis(nach, anzahl, exportzeit));
     }
 
     private void schreibeProtokollBlaetter(ZipOutputStream zip, BufferedWriter pruefsummen)

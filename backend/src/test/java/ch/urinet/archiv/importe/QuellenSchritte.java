@@ -177,7 +177,7 @@ public class QuellenSchritte {
 
     @Wenn("«{word}» die Gmail-Quelle «{word}» mit synthetischer Konfiguration setzt")
     public void gmailKonfiguration(String benutzer, String code) throws SQLException {
-        Map<String, Object> konfiguration = Map.of("host", "mail.example.invalid", "port", 12345,
+        Map<String, Object> konfiguration = Map.of("host", "imap.gmail.com", "port", 993,
                 "benutzer", "synthetisch@example.invalid", "label", "Synthetisches Label", "seit", "2020-01-01",
                 "ohneAnhang", false, "maxJeLauf", 25);
         antwort = aendern(alsBenutzer(benutzer), code, version(benutzer, code),
@@ -186,7 +186,7 @@ public class QuellenSchritte {
 
     @Wenn("«{word}» die Gmail-Quelle «{word}» mit geänderter Serverkonfiguration setzt")
     public void gmailServerkonfigurationAendern(String benutzer, String code) throws SQLException {
-        Map<String, Object> konfiguration = Map.of("host", "postfach.example.invalid", "port", 23456,
+        Map<String, Object> konfiguration = Map.of("host", "imap.gmail.com", "port", 993,
                 "benutzer", "synthetisch-neu@example.invalid", "label", "Synthetisches Label",
                 "seit", "2020-01-01", "ohneAnhang", false, "maxJeLauf", 25);
         antwort = aendern(alsBenutzer(benutzer), code, version(benutzer, code),

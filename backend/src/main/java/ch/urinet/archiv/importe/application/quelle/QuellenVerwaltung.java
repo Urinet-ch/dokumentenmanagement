@@ -210,8 +210,8 @@ public class QuellenVerwaltung {
             konfiguration = gmailKonfigurationLeser.lesen(quelle.konfiguration());
         } catch (IllegalArgumentException e) {
             register.geheimnisLoeschen(quelle.code());
-            LOG.warnf("Gmail-Import: Zugang ohne gültige Serverangaben verworfen, quelle=%s", quelle.id());
-            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            LOG.warnf("Gmail-Import: Quelle mit ungültiger Konfiguration abgelehnt, quelle=%s", quelle.id());
+            throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }
         byte[] chiffrat = register.geheimnisLaden(quelle.code())
                 .orElseThrow(() -> new FachFehler(Fehlercode.STATUS_KONFLIKT));

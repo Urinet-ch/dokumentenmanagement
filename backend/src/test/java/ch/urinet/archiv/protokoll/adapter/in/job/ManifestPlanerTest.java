@@ -16,7 +16,7 @@ class ManifestPlanerTest {
     @Tag("req-16.24")
     void stufePPlantWederBeimStartNochImZeitplan() throws InterruptedException {
         CountDownLatch geplant = new CountDownLatch(1);
-        ManifestPlanen planen = new ManifestPlanen(null, null, null) {
+        ManifestPlanen planen = new ManifestPlanen(null, null, null, null) {
             @Override
             public void planen(Instant jetzt) {
                 geplant.countDown();
