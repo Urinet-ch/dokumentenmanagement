@@ -41,7 +41,7 @@ public final class WerkzeugImage {
         var bauBefehl = new java.util.ArrayList<String>(
                 java.util.List.of(docker, "build", "-q", "--target", "werkzeuge", "-t", name));
         if (dockerfile.equals(DOCKERFILE)) {
-            bauBefehl.addAll(java.util.List.of("-f", dockerfile.toString(), "."));
+            bauBefehl.addAll(java.util.List.of("-f", dockerfile.toString(), dockerfile.getParent().toString()));
         } else {
             bauBefehl.add("-");
         }

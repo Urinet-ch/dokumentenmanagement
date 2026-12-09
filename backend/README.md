@@ -61,10 +61,11 @@ Port meldet aber, dass noch kein Adapter besteht.
 OCRmyPDF, Tesseract (deu, eng, osd), img2pdf, libheif und Poppler müssen dort installiert sein. Die Anwendung
 installiert oder startet keine Container und benötigt keinen Docker-Zugang. Im Produktionsbetrieb übernimmt der
 separate, abgeschottete Dienst `werkzeuge` dieselben fest freigegebenen Umwandlungen.
-Das Dienst-Image bauen, und nach Änderungen an `Dockerfile.jvm` oder `werkzeug-dienst.py` erneut:
+Das Dienst-Image aus dem Repository-Hauptverzeichnis bauen, und nach Änderungen an `Dockerfile.jvm` oder
+`werkzeug-dienst.py` erneut:
 ```bash
-cd backend
-docker build --target werkzeuge -t urinet-archiv-werkzeuge:lokal -f src/main/docker/Dockerfile.jvm .
+docker build --target werkzeuge -t urinet-archiv-werkzeuge:lokal \
+  -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
 ```
 Das Arbeitsverzeichnis liegt unter `$HOME`. Die Integrationstests starten den Dienst im Testcontainer und teilen
 ausschliesslich das temporäre OCR-Arbeitsverzeichnis.

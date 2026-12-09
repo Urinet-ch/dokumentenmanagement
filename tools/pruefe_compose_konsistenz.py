@@ -165,14 +165,26 @@ def pruefe_compose(compose):
         if not limit(dienst.get("mem_limit")) or not positiv(dienst.get("cpus")):
             melde("RESSOURCEN", ort, "Positives Speicher- und CPU-Limit erforderlich.")
         dienstnetze = set(dienst.get("networks") or [])
-        if "intern" not in dienstnetze or not dienstnetze <= set(netze):
+        if name == "werkzeuge":
+            netz_gueltig = (
+                dienstnetze == {"werkzeuge"}
+                and bool((netze.get("werkzeuge") or {}).get("internal"))
+                and not dienst.get("network_mode")
+            )
+        else:
+            netz_gueltig = "intern" in dienstnetze and dienstnetze <= set(netze)
+        if not netz_gueltig:
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
         if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp"}) or "web" in dienstnetze:
             melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak und SFTP müssen mit web-archiv verbunden sein.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
-        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name):
+        werkzeug_image = (
+            name == "werkzeuge"
+            and re.fullmatch(r"\$\{ARCHIV_WERKZEUGE_IMAGE:\?[^}]+}", image)
+        )
+        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name) and not werkzeug_image:
             melde("IMAGE_DIGEST", ort, "Dienstimage ist nicht mit SHA-256-Digest gepinnt.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):

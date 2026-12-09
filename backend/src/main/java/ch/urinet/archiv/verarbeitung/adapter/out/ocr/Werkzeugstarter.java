@@ -49,7 +49,9 @@ class Werkzeugstarter {
                             sys.exit(43)
                         check()
             """;
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final class JsonMapper {
+        private static final ObjectMapper INSTANCE = new ObjectMapper();
+    }
 
     record Lauf(int exitCode, String ausgabe, boolean ausgabeAbgeschnitten) {
         Lauf(int exitCode, String ausgabe) {
@@ -110,7 +112,7 @@ class Werkzeugstarter {
         long sekunden = Math.max(1, Math.min(480, rest.toSeconds()));
         Anfrage anfrage = new Anfrage(laufverzeichnis.getFileName().toString(), befehl.programm(), argumente,
                 Math.toIntExact(sekunden));
-        String inhalt = JSON.writeValueAsString(anfrage);
+        String inhalt = JsonMapper.INSTANCE.writeValueAsString(anfrage);
         HttpRequest request = HttpRequest.newBuilder(basis.resolve("/v1/run"))
                 .timeout(rest.plusSeconds(2))
                 .header("Content-Type", "application/json")
@@ -124,7 +126,7 @@ class Werkzeugstarter {
                             + antwort.body().replaceAll("[\\r\\n]", " ").substring(0,
                                     Math.min(120, antwort.body().length())) + ")");
         }
-        Antwort ergebnis = JSON.readValue(antwort.body(), Antwort.class);
+        Antwort ergebnis = JsonMapper.INSTANCE.readValue(antwort.body(), Antwort.class);
         if (ergebnis.exitCode() == 124) {
             throw zeitueberschreitung(befehl);
         }

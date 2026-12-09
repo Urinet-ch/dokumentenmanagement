@@ -31,7 +31,11 @@ def modell():
             "labels": {"traefik.docker.network": "web-archiv"} if web else {},
             "environment": {},
         }
-    api, db, kc, sftp = dienst(True), dienst(False), dienst(True), dienst(False)
+    api, db, kc, sftp, werkzeuge = (
+        dienst(True), dienst(False), dienst(True), dienst(False), dienst(False),
+    )
+    werkzeuge["image"] = "${ARCHIV_WERKZEUGE_IMAGE:?Freigegebenes Image mit SHA-256-Digest einsetzen}"
+    werkzeuge["networks"] = {"werkzeuge": {}}
     sftp["image"] = "archiv:sftp-current"
     sftp["networks"] = {"intern": {}, "web-archiv": {}}
     sftp["labels"] = {
@@ -53,9 +57,10 @@ def modell():
     ]
     api["labels"].update(labels)
     return {
-        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp},
+        "services": {"api": api, "db": db, "kc": kc, "sftp": sftp, "werkzeuge": werkzeuge},
         "networks": {
             "intern": {"internal": True},
+            "werkzeuge": {"internal": True},
             "web-archiv": {"external": True, "name": "web-archiv"},
         },
         "volumes": {"eingang": {"name": "archiv_eingang"}},
@@ -131,6 +136,7 @@ class ComposePruefungTest(unittest.TestCase):
             ("HEALTHCHECK", lambda d: d["services"]["db"]["healthcheck"].update(timeout="0s")),
             ("RESSOURCEN", lambda d: d["services"]["api"].update(cpus="0")),
             ("DIENST_NETZ", lambda d: d["services"]["db"].update(networks={"fremd": {}})),
+            ("DIENST_NETZ", lambda d: d["services"]["werkzeuge"].update(networks={"intern": {}})),
             ("WEB_ZUGRIFF", lambda d: d["services"]["db"]["networks"].update({"web-archiv": {}})),
             ("NETZ_WEB", lambda d: d["networks"].update(web={"external": True, "name": "web"})),
             ("NETZ_TRAEFIK", lambda d: d["services"]["kc"]["labels"].update(
@@ -221,6 +227,15 @@ class ComposePruefungTest(unittest.TestCase):
 
         self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
         self.assertIn("deploy/infomaniak/sftp/Dockerfile", pruefung.DOCKERFILES)
+
+    def test_werkzeugdienst_nutzt_nur_dediziertes_internes_netz_und_digest_image(self):
+        daten = modell()
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+        daten["services"]["werkzeuge"]["networks"] = {"werkzeuge": {}, "intern": {}}
+        self.assertIn("DIENST_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten = modell()
+        daten["services"]["werkzeuge"]["image"] = "archiv-werkzeuge:current"
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_klartext_und_defaultwerte_werden_ohne_wert_gemeldet(self):
         daten = modell()

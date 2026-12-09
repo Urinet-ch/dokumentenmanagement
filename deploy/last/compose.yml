@@ -68,7 +68,7 @@ services:
 
   werkzeuge:
     <<: *haertung
-    image: ${LAST_WERKZEUGE_IMAGE:-archiv-werkzeuge:current}
+    image: ${LAST_WERKZEUGE_IMAGE:?Werkzeug-Image mit SHA-256-Digest einsetzen}
     user: "10001:10001"
     mem_limit: 640m
     cpus: 0.6
