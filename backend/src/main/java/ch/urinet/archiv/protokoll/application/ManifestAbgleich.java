@@ -25,10 +25,11 @@ import java.util.Optional;
  * <p>
  * Unbrauchbar ist ein Manifest, wenn die JSON fehlt, ihre älteste Version nicht eindeutig ist, sie nicht kanonisch oder
  * ungültig ist, ihre SHA-256 nicht {@code manifest.sha256} entspricht, Mandant, Datum oder Fenster nicht zur Tabelle
- * passen oder ein Eintrag doppelt vorkommt. Signatur, Kette und Zeitstempel prüft der Prüflauf nicht: Das tut
- * {@code archiv manifest pruefen} (Req 15.12); die SHA-256 aus der Tabelle bindet die gelesenen Einträge an das
- * festgehaltene, signierte Manifest. Weitere Versionen unter dem Schlüssel machen es nicht unbrauchbar (gelesen wird
- * die älteste, wie im Prüfwerkzeug); sie meldet das Prüfwerkzeug als Fehler.
+ * passen oder ein Eintrag doppelt vorkommt. Signatur, Erneuerungskette und Zeitstempel prüft das Prüfwerkzeug
+ * {@code archiv manifest pruefen} (Req 15.12); der Prüflauf gleicht Fenster und Hash-Verweise der festgehaltenen
+ * Manifeste auf Lücken ab. Die SHA-256 aus der Tabelle bindet die gelesenen Einträge an das festgehaltene Manifest.
+ * Weitere Versionen unter dem Schlüssel machen es nicht unbrauchbar (gelesen wird die älteste, wie im Prüfwerkzeug);
+ * sie meldet das Prüfwerkzeug als Fehler.
  */
 @ApplicationScoped
 public class ManifestAbgleich implements ManifestVergleich {
@@ -48,7 +49,7 @@ public class ManifestAbgleich implements ManifestVergleich {
     @Override
     public Optional<Fenster> zustaendig(MandantCode mandant, Instant archiviert) {
         return kontext.mit(mandant, () -> speichern.zustaendig(archiviert))
-                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256()));
+                .map(z -> new Fenster(z.datum(), z.von(), z.bis(), z.sha256(), z.vorherSha256()));
     }
 
     @Override
@@ -76,8 +77,10 @@ public class ManifestAbgleich implements ManifestVergleich {
         }
         ManifestInhalt inhalt = lesung.inhalt();
         if (!inhalt.mandant().equals(mandant.wert()) || !inhalt.datum().equals(fenster.datum())
-                || !Objects.equals(inhalt.von(), fenster.von().orElse(null)) || !inhalt.bis().equals(fenster.bis())) {
-            return new Unbrauchbar(fenster.datum(), "Mandant, Datum oder Fenster passt nicht zur Tabelle manifest");
+                || !Objects.equals(inhalt.von(), fenster.von().orElse(null)) || !inhalt.bis().equals(fenster.bis())
+                || !Objects.equals(inhalt.vorherSha256(), fenster.vorherSha256().orElse(null))) {
+            return new Unbrauchbar(fenster.datum(),
+                    "Mandant, Datum, Fenster oder Hash-Verweis passt nicht zur Tabelle manifest");
         }
         Map<Eintrag, String> eintraege = new HashMap<>();
         for (ManifestEintrag e : inhalt.eintraege()) {
