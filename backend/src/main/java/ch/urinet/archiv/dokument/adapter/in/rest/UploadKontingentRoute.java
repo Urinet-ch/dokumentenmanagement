@@ -4,11 +4,11 @@ import ch.urinet.archiv.dokument.application.UploadKontingent;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
-import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.TokenIdentitaet;
+import io.quarkus.runtime.configuration.MemorySize;
 import io.quarkus.security.identity.SecurityIdentity;
-import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
 import io.quarkus.vertx.http.runtime.RouteConstants;
+import io.quarkus.vertx.http.runtime.security.QuarkusHttpUser;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.ext.web.Router;
 import io.vertx.ext.web.RoutingContext;
@@ -16,6 +16,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
 import jakarta.json.JsonString;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import java.util.Locale;
@@ -31,10 +32,13 @@ public class UploadKontingentRoute {
     static final String PFAD = "^/api/v1/dokumente/?$";
 
     private final UploadKontingent kontingent;
+    private final long maxAnfrageBytes;
 
     @Inject
-    public UploadKontingentRoute(UploadKontingent kontingent) {
+    public UploadKontingentRoute(UploadKontingent kontingent,
+                                 @ConfigProperty(name = "archiv.upload.max-anfrage") MemorySize maxAnfrage) {
         this.kontingent = kontingent;
+        this.maxAnfrageBytes = maxAnfrage.asLongValue();
     }
 
     void einrichten(@Observes Router router) {
@@ -61,14 +65,15 @@ public class UploadKontingentRoute {
             kontext.fail(new FachFehler(Fehlercode.NICHT_ANGEMELDET));
             return;
         }
-        Optional<MandantCode> mandant = mandant(angemeldet);
+        Optional<String> mandant = mandant(angemeldet);
         if (mandant.isEmpty()) {
             kontext.fail(new FachFehler(Fehlercode.MANDANT_FEHLT));
             return;
         }
         try {
             kontingent.pruefen(mandant.get(), benutzer, bodyGroesse(
-                    kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH), kontingent.bytesJeFenster()));
+                    kontext.request().getHeader(HttpHeaders.CONTENT_LENGTH),
+                    maxReservierung(kontingent.bytesJeFenster(), maxAnfrageBytes)));
         } catch (ZuVieleAnfragen fehler) {
             kontext.request().pause();
             kontext.response().putHeader(HttpHeaders.CONNECTION, "close")
@@ -79,7 +84,7 @@ public class UploadKontingentRoute {
         kontext.next();
     }
 
-    private static Optional<MandantCode> mandant(SecurityIdentity identitaet) {
+    private static Optional<String> mandant(SecurityIdentity identitaet) {
         Object attribut = identitaet.getAttribute(TokenIdentitaet.MANDANT);
         Object claim = identitaet.getPrincipal() instanceof JsonWebToken jwt
                 ? jwt.getClaim(TokenIdentitaet.MANDANT) : null;
@@ -89,14 +94,10 @@ public class UploadKontingentRoute {
             case JsonString text -> text.getString();
             case null, default -> null;
         };
-        if (code == null) {
+        if (code == null || code.isBlank()) {
             return Optional.empty();
         }
-        try {
-            return Optional.of(new MandantCode(code));
-        } catch (IllegalArgumentException e) {
-            return Optional.empty();
-        }
+        return Optional.of(code);
     }
 
     static long bodyGroesse(String contentLength, long ersatz) {
@@ -109,5 +110,9 @@ public class UploadKontingentRoute {
         } catch (NumberFormatException e) {
             return ersatz;
         }
+    }
+
+    static long maxReservierung(long bytesJeFenster, long maxAnfrageBytes) {
+        return Math.min(bytesJeFenster, maxAnfrageBytes);
     }
 }

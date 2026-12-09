@@ -1,12 +1,6 @@
 package ch.urinet.archiv.dokument.application;
 
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
-import ch.urinet.archiv.mandant.domain.MandantCode;
-import io.quarkus.runtime.configuration.MemorySize;
-import io.quarkus.scheduler.Scheduled;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.inject.Inject;
-import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -21,7 +15,6 @@ import java.util.Objects;
  * Begrenzt die angenommenen Upload-Anfragen je verifizierter Identität und Mandant. Die Zähler gelten für diese
  * API-Instanz und beginnen nach einem Neustart neu.
  */
-@ApplicationScoped
 public class UploadKontingent {
 
     private static final Duration AUFRAEUM_ABSTAND = Duration.ofMinutes(1);
@@ -35,7 +28,7 @@ public class UploadKontingent {
         }
     }
 
-    private record Schluessel(MandantCode mandant, String benutzer) {
+    private record Schluessel(String mandant, String benutzer) {
     }
 
     private record Aufnahme(Instant zeitpunkt, long bytes) {
@@ -46,15 +39,7 @@ public class UploadKontingent {
     private final Map<Schluessel, ArrayDeque<Aufnahme>> aufnahmen = new HashMap<>();
     private Instant letzteBereinigung;
 
-    @Inject
-    public UploadKontingent(
-            @ConfigProperty(name = "archiv.upload.grenzen.anfragen-je-fenster") int anfragenJeFenster,
-            @ConfigProperty(name = "archiv.upload.grenzen.bytes-je-fenster") MemorySize bytesJeFenster,
-            @ConfigProperty(name = "archiv.upload.grenzen.zeitfenster") Duration zeitfenster) {
-        this(new Einstellung(anfragenJeFenster, bytesJeFenster.asLongValue(), zeitfenster), Clock.systemUTC());
-    }
-
-    UploadKontingent(Einstellung einstellung, Clock uhr) {
+    public UploadKontingent(Einstellung einstellung, Clock uhr) {
         this.einstellung = Objects.requireNonNull(einstellung);
         this.uhr = Objects.requireNonNull(uhr);
     }
@@ -63,9 +48,8 @@ public class UploadKontingent {
      * Reserviert eine Upload-Anfrage vor dem Lesen des Multipart-Körpers. Der Bytewert umfasst den gesamten HTTP-Körper
      * und ist damit eine konservative Obergrenze für die darin abgelegten Dateien.
      */
-    public synchronized void pruefen(MandantCode mandant, String benutzer, long bytes) {
-        Objects.requireNonNull(mandant);
-        if (benutzer == null || benutzer.isBlank() || bytes < 0) {
+    public synchronized void pruefen(String mandant, String benutzer, long bytes) {
+        if (mandant == null || mandant.isBlank() || benutzer == null || benutzer.isBlank() || bytes < 0) {
             throw new IllegalArgumentException("Identität und Upload-Grösse müssen gültig sein");
         }
         Instant jetzt = uhr.instant();
@@ -93,8 +77,7 @@ public class UploadKontingent {
     }
 
     /** Entfernt alte Identitäten, auch wenn sie in der Zwischenzeit keine weiteren Uploads senden. */
-    @Scheduled(every = "1m", identity = "upload-kontingent-aufraeumen")
-    synchronized void abgelaufeneEntfernen() {
+    public synchronized void abgelaufeneEntfernen() {
         Instant jetzt = uhr.instant();
         aufnahmen.entrySet().removeIf(e -> e.getValue().stream().allMatch(a -> abgelaufen(a, jetzt)));
         letzteBereinigung = jetzt;

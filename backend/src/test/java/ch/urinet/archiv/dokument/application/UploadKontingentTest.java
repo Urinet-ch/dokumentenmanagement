@@ -2,7 +2,6 @@ package ch.urinet.archiv.dokument.application;
 
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen;
-import ch.urinet.archiv.mandant.domain.MandantCode;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -16,8 +15,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class UploadKontingentTest {
 
-    private static final MandantCode URINET = new MandantCode("urinet");
-    private static final MandantCode VHF = new MandantCode("vhf-gsk");
+    private static final String URINET = "urinet";
+    private static final String VHF = "vhf-gsk";
 
     private static final class Uhr extends Clock {
         private Instant jetzt = Instant.parse("2026-12-09T08:00:00Z");

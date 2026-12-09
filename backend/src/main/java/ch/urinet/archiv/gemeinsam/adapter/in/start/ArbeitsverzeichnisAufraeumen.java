@@ -1,7 +1,6 @@
 package ch.urinet.archiv.gemeinsam.adapter.in.start;
 
 import io.quarkus.runtime.StartupEvent;
-import io.quarkus.scheduler.Scheduled;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import jakarta.inject.Inject;
@@ -35,10 +34,6 @@ public class ArbeitsverzeichnisAufraeumen {
     private static final Logger LOG = Logger.getLogger(ArbeitsverzeichnisAufraeumen.class);
 
     @Inject
-    @ConfigProperty(name = "quarkus.http.body.uploads-directory")
-    Path uploadVerzeichnis;
-
-    @Inject
     @ConfigProperty(name = "archiv.arbeit.rest-alter")
     Duration restAlter;
 
@@ -60,17 +55,6 @@ public class ArbeitsverzeichnisAufraeumen {
         if (ergebnis.geloescht() + mappen.geloescht() > 0 || ergebnis.fehler() + mappen.fehler() > 0) {
             LOG.infof("Arbeitsverzeichnis aufgeräumt: %d Reste gelöscht, %d nicht löschbar",
                     ergebnis.geloescht() + mappen.geloescht(), ergebnis.fehler() + mappen.fehler());
-        }
-    }
-
-    /** Entfernt regelmässig liegen gebliebene Multipart-Dateien abgebrochener Uploads. */
-    @Scheduled(every = "15m", identity = "abgebrochene-uploads-aufraeumen")
-    void uploadResteAufraeumen() {
-        Instant grenze = Clock.systemUTC().instant().minus(restAlter);
-        Ergebnis ergebnis = uploadResteAufraeumen(uploadVerzeichnis, grenze);
-        if (ergebnis.geloescht() > 0 || ergebnis.fehler() > 0) {
-            LOG.infof("Upload-Reste aufgeräumt: %d Dateien gelöscht, %d nicht löschbar",
-                    ergebnis.geloescht(), ergebnis.fehler());
         }
     }
 

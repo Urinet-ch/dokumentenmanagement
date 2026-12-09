@@ -49,6 +49,8 @@ class DokumentUploadTeileTest {
         assertThat(UploadKontingentRoute.bodyGroesse(null, 100)).isEqualTo(100);
         assertThat(UploadKontingentRoute.bodyGroesse("ungueltig", 100)).isEqualTo(100);
         assertThat(UploadKontingentRoute.bodyGroesse("-1", 100)).isEqualTo(100);
+        assertThat(UploadKontingentRoute.maxReservierung(100, 60)).isEqualTo(60);
+        assertThat(UploadKontingentRoute.maxReservierung(20, 60)).isEqualTo(20);
     }
 
     private static MultipartFormDataInput formular(Collection<FormValue> dateien) {
