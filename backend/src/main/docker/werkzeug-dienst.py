@@ -1,0 +1,311 @@
+#!/usr/bin/python3
+import http.server
+import json
+import os
+import pathlib
+import re
+import signal
+import subprocess
+import tempfile
+import threading
+import time
+
+ROOT = pathlib.Path(os.environ.get("WERKZEUG_ROOT", "/work")).resolve()
+PORT = int(os.environ.get("WERKZEUG_PORT", "8090"))
+MAX_REQUEST = 65536
+MAX_FILES = 2048
+MAX_BYTES = 100 * 1024 * 1024
+MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_OUTPUT = 1024 * 1024
+MAX_SECONDS = 480
+PROGRAMS = {
+    "ocrmypdf", "img2pdf", "heif-convert", "heif-info", "pdfinfo",
+    "pdfimages", "pdftotext", "pdftoppm", "pruefe-bild",
+}
+NUMBER = re.compile(r"[0-9]{1,12}\Z")
+NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,100}\Z")
+IMAGE = re.compile(r"quelle-[1-9][0-9]{0,2}\.(?:heic|jpe?g|png|tiff?|bmp|gif|webp)\Z")
+PDF = re.compile(r"(?:quelle-[1-9][0-9]{0,2}\.pdf|bilder\.pdf|pdfa\.pdf|modell\.pdf|seiten\.pdf)\Z")
+HEIC_IMAGE = re.compile(r"heic-[1-9][0-9]{0,2}(?:-[1-9][0-9]{0,2})?\.jpg\Z")
+PIXEL_LIMIT = 25
+PAGE_LIMIT = 500
+LOCK = threading.BoundedSemaphore(1)
+
+def valid_request(payload):
+    if not isinstance(payload, dict) or set(payload) != {"job", "programm", "argumente", "timeout"}:
+        raise ValueError("Ungültige Werkzeuganfrage")
+    job = payload["job"]
+    program = payload["programm"]
+    args = payload["argumente"]
+    timeout = payload["timeout"]
+    if not isinstance(job, str) or not NAME.fullmatch(job) or not job.startswith(("lauf-", "pruefung-")):
+        raise ValueError("Ungültiger Auftrag")
+    if not isinstance(program, str) or program not in PROGRAMS or not isinstance(args, list) or len(args) > 64:
+        raise ValueError("Unbekannter Befehl")
+    if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout < 1:
+        raise ValueError("Ungültige Zeitgrenze")
+    timeout = min(timeout, MAX_SECONDS)
+    if any(not isinstance(arg, str) or len(arg) > 512 or "\x00" in arg for arg in args):
+        raise ValueError("Ungültiges Argument")
+    return job, program, args, timeout
+
+
+def workspace(job):
+    candidate = ROOT / job
+    if candidate.is_symlink():
+        raise ValueError("Ungültiges Arbeitsverzeichnis")
+    directory = candidate.resolve(strict=True)
+    if directory.parent != ROOT or not directory.is_dir():
+        raise ValueError("Ungültiges Arbeitsverzeichnis")
+    count = 0
+    size = 0
+    for entry in directory.rglob("*"):
+        count += 1
+        if count > MAX_FILES or entry.is_symlink():
+            raise ValueError("Arbeitsverzeichnis überschreitet die Grenze")
+        if entry.is_file():
+            file_size = entry.stat().st_size
+            size += file_size
+            if file_size > MAX_FILE_BYTES or size > MAX_BYTES:
+                raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
+    return directory
+
+
+def checked_args(program, args, directory):
+    def named(pattern, value):
+        if not pattern.fullmatch(value):
+            raise ValueError("Nicht freigegebener Dateiname")
+        return value
+
+    def source(pattern, value):
+        name = named(pattern, value)
+        path = directory / name
+        if not path.is_file() or path.is_symlink():
+            raise ValueError("Werkzeugeingabe fehlt")
+        return name
+
+    result = list(args)
+    if program == "heif-info":
+        result = [source(IMAGE, args[0])] if len(args) == 1 and args[0].endswith(".heic") else None
+    elif program == "heif-convert":
+        if len(args) == 5 and args[:3] == ["--quiet", "-q", "92"]:
+            result = ["--quiet", "-q", "92", source(IMAGE, args[3]),
+                      named(HEIC_IMAGE, args[4])]
+        else:
+            result = None
+    elif program == "img2pdf":
+        if (len(args) >= 3 and args[:2] == ["-o", "bilder.pdf"]
+                and len(args) <= MAX_FILES):
+            result = ["-o", "bilder.pdf"] + [
+                source(IMAGE if IMAGE.fullmatch(arg) else HEIC_IMAGE, arg) for arg in args[2:]
+            ]
+        else:
+            result = None
+    elif program == "ocrmypdf":
+        prefix = ["--output-type", "pdfa-2", "--rotate-pages", "--deskew", "--max-image-mpixels"]
+        if len(args) < 12 or args[:5] != prefix:
+            result = None
+        else:
+            try:
+                pixels = float(args[5])
+            except ValueError:
+                pixels = 0
+            fixed = ["-l", "deu+eng", "--jobs", "1"]
+            options = args[6:-2]
+            if (not 0 < pixels <= PIXEL_LIMIT or len(options) not in (4, 5, 6)
+                    or options[:4] != fixed
+                    or any(option not in ("--skip-text", "--invalidate-digital-signatures")
+                           for option in options[4:])
+                    or len(set(options[4:])) != len(options[4:])
+                    or not PDF.fullmatch(args[-2]) or args[-1] != "pdfa.pdf"):
+                result = None
+            else:
+                result = args
+                source(PDF, args[-2])
+    elif program == "pruefe-bild":
+        if (len(args) == 3 and NUMBER.fullmatch(args[1]) and NUMBER.fullmatch(args[2])
+                and 0 < int(args[1]) <= PIXEL_LIMIT * 1_000_000
+                and 1 <= int(args[2]) <= PAGE_LIMIT):
+            result = [source(IMAGE if IMAGE.fullmatch(args[0]) else HEIC_IMAGE, args[0]),
+                      args[1], args[2]]
+        else:
+            result = None
+    elif program == "pdfinfo":
+        if len(args) == 1 and PDF.fullmatch(args[0]):
+            result = [source(PDF, args[0])]
+        elif (len(args) == 6 and args[:1] == ["-box"] and args[1] == "-f"
+              and args[3] == "-l" and NUMBER.fullmatch(args[2]) and NUMBER.fullmatch(args[4])
+              and 1 <= int(args[2]) <= int(args[4]) <= PAGE_LIMIT and PDF.fullmatch(args[5])):
+            result = ["-box", "-f", args[2], "-l", args[4], source(PDF, args[5])]
+        else:
+            result = None
+    elif program == "pdfimages":
+        result = ["-list", source(PDF, args[1])] if len(args) == 2 and args[0] == "-list" \
+            and PDF.fullmatch(args[1]) else None
+    elif program == "pdftotext":
+        if len(args) == 7 and args[:5] == ["-q", "-enc", "UTF-8", "-l", "50"]:
+            result = ["-q", "-enc", "UTF-8", "-l", "50", source(PDF, args[5]),
+                      named(re.compile(r"(?:textebene|volltext|layout)\.txt\Z"), args[6])]
+        elif len(args) == 6 and args[:4] == ["-q", "-layout", "-enc", "UTF-8"]:
+            result = ["-q", "-layout", "-enc", "UTF-8", source(PDF, args[4]),
+                      named(re.compile(r"(?:textebene|volltext|layout)\.txt\Z"), args[5])]
+        else:
+            result = None
+    elif program == "pdftoppm":
+        if (len(args) == 6 and args[:4] == ["-q", "-r", "72", "-png"]
+                and PDF.fullmatch(args[4]) and args[5] == "vorschau"):
+            result = ["-q", "-r", "72", "-png", source(PDF, args[4]), "vorschau"]
+        elif (len(args) == 10 and args[:2] == ["-q", "-r"] and args[3] == "-f"
+              and args[5] == "-l" and args[7] == "-png"):
+            try:
+                dpi, first, last = int(args[2]), int(args[4]), int(args[6])
+            except ValueError:
+                dpi = first = last = 0
+            if (10 <= dpi <= 300 and 1 <= first == last <= PAGE_LIMIT
+                    and PDF.fullmatch(args[8]) and args[9] == "seite"):
+                result = args[:8] + [source(PDF, args[8]), "seite"]
+            else:
+                result = None
+        elif len(args) in (9, 13):
+            try:
+                dpi, first, last = int(args[2]), int(args[4]), int(args[6])
+            except ValueError:
+                dpi = first = last = 0
+            gray = args[7:11] == ["-gray", "-tiff", "-tiffcompression", "lzw"]
+            offset = 11 if gray else 7
+            if (args[:2] == ["-q", "-r"] and args[3] == "-f" and args[5] == "-l"
+                    and 10 <= dpi <= 300 and 1 <= first == last <= PAGE_LIMIT
+                    and len(args) == offset + 2 and PDF.fullmatch(args[offset])
+                    and args[offset + 1] == "seite"):
+                result = args[:offset] + [source(PDF, args[offset]), "seite"]
+            else:
+                result = None
+        else:
+            result = None
+    if result is None:
+        raise ValueError("Nicht freigegebener Werkzeugaufruf")
+    if program == "pruefe-bild":
+        image, pixels, frames = result
+        script = """import sys
+from PIL import Image
+Image.MAX_IMAGE_PIXELS = None
+with Image.open(sys.argv[1]) as image:
+    limit, frames = int(sys.argv[2]), int(sys.argv[3])
+    def check():
+        if image.width < 1 or image.height < 1 or image.width * image.height > limit:
+            sys.exit(42)
+    if image.format == "PNG":
+        if image.n_frames > frames:
+            sys.exit(43)
+        check()
+    else:
+        for index in range(frames + 1):
+            try:
+                image.seek(index)
+            except EOFError:
+                break
+            if index >= frames:
+                sys.exit(43)
+            check()
+"""
+        return ["/usr/bin/python3", "-c", script, image, pixels, frames]
+    return ["/usr/bin/" + program] + result
+
+
+def run(payload):
+    job, program, args, timeout = valid_request(payload)
+    directory = workspace(job)
+    command = checked_args(program, args, directory)
+    marker = directory / ".werkzeug-lauf"
+    marker.write_text(program, encoding="ascii")
+    try:
+        with tempfile.TemporaryFile(dir="/tmp") as output:
+            command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", "--fsize=104857600",
+                       "--nofile=64", "--nproc=32", "--"] + command
+            process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
+                                       stdout=output, stderr=subprocess.STDOUT,
+                                       close_fds=True, start_new_session=True)
+            deadline = time.monotonic() + timeout
+            try:
+                while True:
+                    rest = deadline - time.monotonic()
+                    if rest <= 0:
+                        code = process.poll()
+                        if code is None:
+                            try:
+                                os.killpg(process.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
+                            process.wait()
+                            code = 124
+                        break
+                    try:
+                        code = process.wait(timeout=min(0.1, rest))
+                        break
+                    except subprocess.TimeoutExpired:
+                        workspace(job)
+            except BaseException:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+                raise
+            output_length = output.tell()
+            output.seek(max(0, output_length - MAX_OUTPUT))
+            result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
+        workspace(job)
+        return result
+    finally:
+        marker.unlink(missing_ok=True)
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "Werkzeugdienst"
+
+    def do_GET(self):
+        if self.path != "/health":
+            self.send_error(404)
+            return
+        self.send_response(200)
+        self.end_headers()
+        self.wfile.write(b"ok")
+
+    def do_POST(self):
+        if self.path != "/v1/run":
+            self.send_error(404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "-1"))
+            if length < 2 or length > MAX_REQUEST:
+                raise ValueError("Ungültige Anfragegrösse")
+            payload = json.loads(self.rfile.read(length))
+            if not LOCK.acquire(timeout=MAX_SECONDS):
+                raise TimeoutError("Werkzeugdienst ausgelastet")
+            try:
+                code, output, truncated = run(payload)
+            finally:
+                LOCK.release()
+            body = json.dumps({"exitCode": code, "ausgabe": output,
+                               "ausgabeAbgeschnitten": truncated}).encode("utf-8")
+            self.send_response(200)
+        except TimeoutError as error:
+            body = str(error).encode("utf-8")
+            self.send_response(503)
+        except (ValueError, KeyError) as error:
+            body = str(error).encode("utf-8")
+            self.send_response(400)
+        except (OSError, json.JSONDecodeError):
+            body = b"Werkzeugdatei oder Anfrage nicht verfuegbar"
+            self.send_response(400)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, format, *args):
+        return
+
+
+if __name__ == "__main__":
+    http.server.ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

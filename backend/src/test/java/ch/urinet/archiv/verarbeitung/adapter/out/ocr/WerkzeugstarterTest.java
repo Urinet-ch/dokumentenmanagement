@@ -14,9 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -123,89 +121,8 @@ class WerkzeugstarterTest {
         assertThat(ergebnis.ausgabe()).contains("kaputt");
     }
 
-    @Test
-    void imContainerModusEntferntDieZeitueberschreitungDenContainer() throws Exception {
-        String image = WerkzeugImage.sicherstellen();
-        String container = "archiv-ocr-test-" + UUID.randomUUID();
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of(image), "docker",
-                "/usr/bin:/bin");
-        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC(), () -> container);
-
-        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sleep", "120"), lauf, Instant.now().plusSeconds(5)))
-                .isInstanceOf(OcrFehlgeschlagen.class);
-
-        assertThat(WerkzeugImage.dockerAusgabe("ps", "-a", "-q", "--filter", "name=^/" + container + "$",
-                "--filter", "ancestor=" + image)).isEmpty();
-    }
-
-    @Test
-    void startpruefungFuehrtEinenIsoliertenContaineraufrufAus() throws Exception {
-        String image = WerkzeugImage.sicherstellen();
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of(image), "docker",
-                "/usr/bin:/bin");
-
-        WerkzeugContainerPruefung.pruefen(einstellungen);
-    }
-
-    @Test
-    void speicherKnappUnterDerGrenzeLaeuft() throws Exception {
-        Werkzeugstarter starter = imContainer(128L * 1024 * 1024);
-
-        Werkzeugstarter.Lauf ergebnis = starter.ausfuehren(
-                Befehl.von("python3", "-c", "bytearray(80 * 1024 * 1024)"), lauf, Instant.now().plusSeconds(30));
-
-        assertThat(ergebnis.erfolgreich()).isTrue();
-    }
-
-    @Test
-    void speicherKnappUeberDerGrenzeWirdKontrolliertAbgelehnt() throws Exception {
-        Werkzeugstarter starter = imContainer(128L * 1024 * 1024);
-
-        Werkzeugstarter.Lauf ergebnis = starter.ausfuehren(Befehl.von("python3", "-c",
-                "try:\n bytearray(160 * 1024 * 1024)\nexcept MemoryError:\n raise SystemExit(23)"), lauf,
-                Instant.now().plusSeconds(30));
-
-        assertThat(ergebnis.exitCode()).isEqualTo(23);
-    }
-
-    @Test
-    void containerModusOhneNetzOhneRechteUndNurMitDemLaufverzeichnis() {
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of("werkzeuge:test"),
-                "docker", "/usr/bin:/bin");
-
-        List<String> zeile = new Werkzeugstarter(einstellungen, Clock.systemUTC())
-                .befehlszeile(Befehl.von("pdftotext", "a"), lauf, "archiv-ocr-x");
-
-        assertThat(String.join(" ", zeile)).contains("--network none", "--cap-drop ALL", "--read-only",
-                "--security-opt no-new-privileges", "-v " + lauf + ":" + lauf, "--pull never");
-        assertThat(zeile).endsWith("werkzeuge:test", "/usr/bin/prlimit", "--as=536870912",
-                "--data=536870912", "--", "pdftotext", "a");
-    }
-
-    @Test
-    void produktionsvolumeBindetNurDasLaufunterverzeichnisEin() {
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.of("werkzeuge:test"),
-                "docker", "/usr/bin:/bin", Optional.of("archiv_arbeit"), Optional.of("ocr"), Optional.empty());
-
-        List<String> zeile = new Werkzeugstarter(einstellungen, Clock.systemUTC())
-                .befehlszeile(Befehl.von("pdftotext", "a"), lauf, "archiv-ocr-x");
-
-        assertThat(zeile).contains("--network", "none", "--cap-drop", "ALL",
-        "--mount", "type=volume,source=archiv_arbeit,target=" + lauf + ",volume-subpath=ocr/"
-                        + lauf.getFileName());
-        assertThat(zeile).doesNotContain("-v", lauf + ":" + lauf);
-    }
-
     private Werkzeugstarter direkt() {
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "docker",
-                "/usr/bin:/bin");
-        return new Werkzeugstarter(einstellungen, Clock.systemUTC(), () -> "archiv-ocr-test", Map.of());
-    }
-
-    private Werkzeugstarter imContainer(long maxSpeicherBytes) throws Exception {
-        String image = WerkzeugImage.sicherstellen();
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, maxSpeicherBytes, 25_000_000, 500, BASIS,
-                Optional.of(image), "docker", "/usr/bin:/bin");
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "/usr/bin:/bin");
         return new Werkzeugstarter(einstellungen, Clock.systemUTC());
     }
 

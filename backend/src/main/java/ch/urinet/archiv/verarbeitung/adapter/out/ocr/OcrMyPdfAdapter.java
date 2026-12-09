@@ -57,30 +57,6 @@ public class OcrMyPdfAdapter implements OcrPort {
     private static final Pattern HEIF_BILD = Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
     private static final Pattern PDF_BILD =
             Pattern.compile("(?m)^\\s*\\d+\\s+\\d+\\s+(?:image|mask|smask|stencil)\\s+(\\d+)\\s+(\\d+)\\b");
-    static final String BILDKOPF = """
-            import sys
-            from PIL import Image
-            Image.MAX_IMAGE_PIXELS = None
-            with Image.open(sys.argv[1]) as bild:
-                def pruefen():
-                    breite, hoehe = bild.size
-                    if breite < 1 or hoehe < 1 or breite * hoehe > int(sys.argv[2]):
-                        sys.exit(42)
-                if bild.format == "PNG":
-                    # APNG-Frames teilen die Bildfläche; seek würde den vorherigen Frame dekodieren.
-                    if bild.n_frames > int(sys.argv[3]):
-                        sys.exit(43)
-                    pruefen()
-                else:
-                    for nummer in range(int(sys.argv[3]) + 1):
-                        try:
-                            bild.seek(nummer)
-                        except EOFError:
-                            break
-                        if nummer >= int(sys.argv[3]):
-                            sys.exit(43)
-                        pruefen()
-            """;
     /**
      * Seitenbilder ohne die teure PNG-Kompression (A4 mit 300 dpi: rund 0.15 s statt 6.5 s CPU je Seite; Nachtrag PR
      * #93): graue Seiten (QR) als TIFF mit LZW, farbige Seiten (Bildweg) als unkomprimiertes PPM ({@code pdftoppm} ohne
@@ -331,7 +307,7 @@ public class OcrMyPdfAdapter implements OcrPort {
         }
 
         private void pruefeBildkopf(Path bild) throws InterruptedException {
-            Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("python3", "-c", BILDKOPF, bild.toString(),
+            Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("pruefe-bild", bild.toString(),
                     Long.toString(einstellungen.maxPixel()), Integer.toString(einstellungen.maxSeiten())),
                     verzeichnis, frist);
             if (lauf.exitCode() == 42) {

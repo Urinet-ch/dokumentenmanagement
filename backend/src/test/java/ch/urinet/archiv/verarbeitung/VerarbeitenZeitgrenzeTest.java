@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -34,10 +33,10 @@ import static ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien.seite
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Zeitüberschreitung mitten in OCRmyPDF (Aufgabe 2.6, Teil b): Der Adapter beendet den Container nach
+ * Zeitüberschreitung mitten in OCRmyPDF (Aufgabe 2.6, Teil b): Der Werkzeug-Dienst beendet den Prozess nach
  * {@code archiv.ocr.zeitgrenze}, der Versuch zählt als Fehlversuch, nichts wird abgelegt oder gespeichert, und der
  * nächste Versuch verarbeitet das Dokument genau einmal. Die Zeitgrenze ist kurz, das erste Dokument lang genug, dass
- * OCRmyPDF sie sicher überschreitet; ein Beobachter hält fest, dass dabei ein Container mit {@code ocrmypdf} lief.
+ * OCRmyPDF sie sicher überschreitet; der Dienst markiert während des Aufrufs das isolierte Auftragsverzeichnis.
  */
 @Tag("start-4")
 @QuarkusTest
@@ -46,7 +45,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class VerarbeitenZeitgrenzeTest {
 
     private static final int SEITEN = 48;
-    private static final Path LAUF_BASIS = Path.of("target", "ocr-zeitgrenze-" + UUID.randomUUID())
+    private static final Path LAUF_BASIS = Path.of("target", "arbeit", "ocr")
             .toAbsolutePath().normalize();
 
     public static class KurzeZeitgrenze implements QuarkusTestProfile {
@@ -55,11 +54,6 @@ class VerarbeitenZeitgrenzeTest {
             return Map.of("archiv.ocr.zeitgrenze", "PT15S", "archiv.auftrag.zeitgrenze.VERARBEITEN", "PT60S",
                     "archiv.ocr.arbeitsverzeichnis", LAUF_BASIS.toString());
         }
-    }
-
-    @AfterEach
-    void arbeitsverzeichnisEntfernen() throws IOException {
-        Files.deleteIfExists(arbeitsverzeichnis);
     }
 
     @Inject
@@ -71,34 +65,6 @@ class VerarbeitenZeitgrenzeTest {
     @ConfigProperty(name = "archiv.ocr.arbeitsverzeichnis")
     Path arbeitsverzeichnis;
 
-    @ConfigProperty(name = "archiv.ocr.container-image")
-    String image;
-
-    @Test
-    void fremderContainerMitGleichemImageWirdIgnoriert() throws Exception {
-        String name = "archiv-ocr-fremd-" + UUID.randomUUID();
-        Process start = new ProcessBuilder("docker", "run", "-d", "--rm", "--pull", "never", "--name", name,
-                "--network", "none", "--entrypoint", "sleep", image, "60")
-                .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-        boolean gestartet = false;
-        try {
-            assertThat(start.waitFor(30, TimeUnit.SECONDS)).as("Fremden Testcontainer starten").isTrue();
-            assertThat(start.exitValue()).as("Fremden Testcontainer starten").isZero();
-            gestartet = true;
-            assertThat(containerZeilen()).anyMatch(zeile -> zeile.startsWith(name + "\t"));
-            assertThat(container()).noneMatch(zeile -> zeile.startsWith(name + "\t"));
-        } finally {
-            if (start.isAlive()) {
-                start.destroyForcibly();
-            }
-            Process entfernen = new ProcessBuilder("docker", "rm", "-f", name)
-                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start();
-            assertThat(entfernen.waitFor(30, TimeUnit.SECONDS)).as("Testcontainer entfernen").isTrue();
-            if (gestartet) {
-                assertThat(entfernen.exitValue()).isZero();
-            }
-        }
-    }
 
     @Test
     void zeitueberschreitungInOcrMyPdfSchreibtNichtsUndDerNaechsteVersuchVerarbeitetEinmal() throws Exception {
@@ -117,7 +83,7 @@ class VerarbeitenZeitgrenzeTest {
         AtomicBoolean fertig = new AtomicBoolean();
         CompletableFuture<Void> beobachter = CompletableFuture.runAsync(() -> {
             while (!fertig.get()) {
-                if (container().stream().anyMatch(c -> c.contains("ocrmypdf"))) {
+                if (werkzeugLaeuft().stream().anyMatch(c -> c.equals("ocrmypdf"))) {
                     ocrmypdfGesehen.set(true);
                 }
                 schlafen();
@@ -131,7 +97,7 @@ class VerarbeitenZeitgrenzeTest {
         }
 
         assertThat(ocrmypdfGesehen).as("OCRmyPDF lief beim Abbruch").isTrue();
-        assertThat(container()).as("kein Werkzeug-Container bleibt zurück").isEmpty();
+        assertThat(werkzeugLaeuft()).as("kein Werkzeug-Prozess bleibt zurück").isEmpty();
         assertThat(verzeichnisse()).as("Arbeitsverzeichnisse gelöscht").isEqualTo(verzeichnisseVorher);
         AuftragTestHilfe.Zeile zeile = auftraege.zeile(auftrag);
         assertThat(zeile.status()).isEqualTo("OFFEN");
@@ -158,27 +124,20 @@ class VerarbeitenZeitgrenzeTest {
         assertThat(hilfe.auftragStatus("KI_VORSCHLAG", id)).containsExactly("FERTIG");
     }
 
-    private List<String> container() {
-        return containerZeilen().stream().filter(zeile -> {
-            String[] felder = zeile.split("\t", -1);
-            return felder.length == 3 && Stream.of(felder[2].split(","))
-                    .anyMatch(mount -> mount.startsWith(arbeitsverzeichnis.toAbsolutePath().normalize() + "/lauf-"));
-        }).toList();
-    }
-
-    private static List<String> containerZeilen() {
-        try {
-            Process ps = new ProcessBuilder("docker", "ps", "--no-trunc", "--filter", "name=archiv-ocr-",
-                    "--format", "{{.Names}}\t{{.Command}}\t{{.Mounts}}").redirectErrorStream(true).start();
-            String ausgabe = new String(ps.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-            if (!ps.waitFor(10, TimeUnit.SECONDS) || ps.exitValue() != 0) {
-                throw new IllegalStateException("docker ps gescheitert: " + ausgabe);
-            }
-            return ausgabe.lines().filter(z -> !z.isBlank()).toList();
+    private List<String> werkzeugLaeuft() {
+        if (!Files.isDirectory(arbeitsverzeichnis)) {
+            return List.of();
+        }
+        try (Stream<Path> jobs = Files.list(arbeitsverzeichnis)) {
+            return jobs.filter(Files::isDirectory).map(p -> p.resolve(".werkzeug-lauf"))
+                    .filter(Files::isRegularFile).map(p -> {
+                        try {
+                            return Files.readString(p);
+                        } catch (IOException e) {
+                            throw new IllegalStateException(e);
+                        }
+                    }).toList();
         } catch (IOException e) {
-            throw new IllegalStateException(e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
     }

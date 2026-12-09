@@ -71,6 +71,12 @@ class ArchitekturTest {
                     klasse -> internesBibliotheksPaket(klasse.getPackageName())))
             .because("Produktivcode verwendet nur öffentliche Bibliotheks- und JDK-APIs");
 
+    @ArchTest
+    static final ArchRule keinDockerClientInDerAnwendung = noClasses()
+            .that().resideInAPackage("ch.urinet.archiv..")
+            .should().dependOnClassesThat().resideInAnyPackage("com.github.dockerjava..", "com.github.docker..")
+            .because("nur der separat abgeschottete Werkzeug-Dienst führt Werkzeuge aus; die App steuert Docker nicht");
+
     private static boolean internesBibliotheksPaket(String paket) {
         return !paket.equals(WURZEL) && !paket.startsWith(WURZEL + ".")
                 && (INTERNES_PAKET.matcher(paket).find() || JACKSON_IMPL.matcher(paket).find()

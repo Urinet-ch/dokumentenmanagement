@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
@@ -28,13 +29,13 @@ class OcrEinstellungenTest {
     @Test
     void ressourcengrenzenMuessenPositivSein() {
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 0, 1, 1,
-                Path.of("/tmp/archiv-ocr"), Optional.empty(), "docker", "/usr/bin"))
+                Path.of("/tmp/archiv-ocr"), Optional.empty(), "/usr/bin"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-speicher-bytes");
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 1, 0, 1,
-                Path.of("/tmp/archiv-ocr"), Optional.empty(), "docker", "/usr/bin"))
+                Path.of("/tmp/archiv-ocr"), Optional.empty(), "/usr/bin"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-pixel");
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, 1, 1, 0,
-                Path.of("/tmp/archiv-ocr"), Optional.empty(), "docker", "/usr/bin"))
+                Path.of("/tmp/archiv-ocr"), Optional.empty(), "/usr/bin"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("max-seiten");
     }
 
@@ -53,24 +54,21 @@ class OcrEinstellungenTest {
                 .isLessThan(kuerzeste.getValue());
     }
 
-    /** Leerzeichen, {@code :} oder {@code ,} würden {@code docker -v} bzw. Argumente aufteilen. */
+    /** Das Arbeitsverzeichnis darf keine Steuerzeichen oder Pfadseparatoren enthalten. */
     @ParameterizedTest
     @ValueSource(strings = {"/tmp/mit leerzeichen", "/tmp/a:b", "/tmp/a,b", "/tmp/a;b", "/tmp/$x"})
     void arbeitsverzeichnisNurMitSicherenZeichen(String pfad) {
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, Path.of(pfad), Optional.empty(),
-                "docker", "/usr/bin")).isInstanceOf(IllegalArgumentException.class);
+                "/usr/bin")).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void volumenUnterpfadIstRelativUndSicher() {
+    void werkzeugDienstMussEineInterneHttpAdresseSein() {
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, Path.of("/tmp/archiv-ocr"),
-                Optional.of("werkzeuge:test"), "docker", "/usr/bin", Optional.of("archiv_arbeit"),
-                Optional.of("../andere-dateien"), Optional.empty()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("container-volume-subpfad");
-
+                Optional.of(URI.create("https://werkzeuge:8090")), "/usr/bin"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("werkzeug-dienst");
         assertThatThrownBy(() -> new OcrEinstellungen(Duration.ofMinutes(1), 1, Path.of("/tmp/archiv-ocr"),
-                Optional.of("werkzeuge:test"), "docker", "/usr/bin", Optional.of("archiv_arbeit"),
-                Optional.empty(), Optional.empty()))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("müssen gemeinsam gesetzt sein");
+                Optional.of(URI.create("http://user@werkzeuge:8090")), "/usr/bin"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("werkzeug-dienst");
     }
 }

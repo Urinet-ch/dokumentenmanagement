@@ -1,7 +1,7 @@
 package ch.urinet.archiv.verarbeitung.adapter.in.start;
 
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrEinstellungen;
-import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugContainerPruefung;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugDienstPruefung;
 import io.quarkus.runtime.LaunchMode;
 import io.quarkus.runtime.StartupEvent;
 import io.smallrye.config.SmallRyeConfig;
@@ -20,9 +20,8 @@ import java.util.List;
 
 /**
  * Startprüfung des OCR-Adapters (design.md «Verarbeitung»; tasks.md 2.6): Ohne Stub bricht der Start ab, wenn
- * {@code archiv.ocr.zeitgrenze} nicht unter der Zeitgrenze von {@code VERARBEITEN} liegt oder wenn in {@code prod} das
- * isolierte Werkzeug-Image und sein Arbeitsvolume fehlen. Die Worker-Rolle prüft den Containerstart, bevor sie Aufträge
- * verarbeitet.
+ * {@code archiv.ocr.zeitgrenze} nicht unter der Zeitgrenze von {@code VERARBEITEN} liegt oder wenn in {@code prod} der
+ * Werkzeug-Dienst fehlt. Die Worker-Rolle prüft die interne Dienstverbindung vor der Verarbeitung.
  */
 @ApplicationScoped
 public class OcrPruefung {
@@ -52,8 +51,8 @@ public class OcrPruefung {
                 } catch (java.io.IOException e) {
                     throw new IllegalStateException("Arbeitsverzeichnis der Werkzeug-Isolation ist nicht verfügbar", e);
                 }
-                WerkzeugContainerPruefung.pruefen(ocr);
-            } else if (ocr.containerImage().isEmpty()) {
+                WerkzeugDienstPruefung.pruefen(ocr);
+            } else if (ocr.werkzeugDienst().isEmpty()) {
                 List<String> fehlend = fehlendeWerkzeuge(ocr.pfad());
                 if (!fehlend.isEmpty()) {
                     LOG.warnf("OCR-Werkzeuge fehlen im PATH (%s): %s; Verarbeitung scheitert bis zum Worker-Image",
@@ -68,13 +67,8 @@ public class OcrPruefung {
         if (!prod || !worker) {
             return;
         }
-        if (ocr.containerImage().isEmpty()) {
-            throw new IllegalStateException("archiv.ocr.container-image muss in prod gesetzt sein; "
-                    + "direkte Werkzeugaufrufe sind nicht zulässig");
-        }
-        if (ocr.containerVolume().isEmpty() || ocr.containerVolumeSubpfad().isEmpty()) {
-            throw new IllegalStateException("archiv.ocr.container-volume und "
-                    + "archiv.ocr.container-volume-subpfad müssen in prod gesetzt sein");
+        if (ocr.werkzeugDienst().isEmpty()) {
+        throw new IllegalStateException("archiv.ocr.werkzeug-dienst muss in prod gesetzt sein");
         }
     }
 

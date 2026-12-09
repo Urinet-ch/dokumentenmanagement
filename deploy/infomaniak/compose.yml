@@ -26,6 +26,9 @@ services:
         source: arbeit
         target: /var/lib/archiv/arbeit
       - type: volume
+        source: ocr_arbeit
+        target: /var/lib/archiv/arbeit/ocr
+      - type: volume
         source: eingang
         target: /srv/eingang
     cap_drop: [ALL]
@@ -92,6 +95,7 @@ services:
       - keycloak_verwaltung_secret
     networks:
       intern: {}
+      werkzeuge: {}
       web-archiv: {}
     depends_on:
       db:
@@ -103,6 +107,8 @@ services:
         condition: service_healthy
       # SFTP legt die gemeinsame Volume-Wurzel vor dem API-Start mit uid 10001 an.
       sftp:
+        condition: service_healthy
+      werkzeuge:
         condition: service_healthy
     healthcheck:
       # Readiness: Datenbank (Agroal, DatenbankBereitschaft), Mandanten-Schemas migriert (SchemaBereitschaftCheck) und
@@ -364,9 +370,39 @@ services:
       traefik.http.routers.archiv-auth.service: archiv-auth
       traefik.http.routers.archiv-auth.middlewares: archiv-auth-sts,archiv-auth-drossel
 
+  werkzeuge:
+    image: archiv-werkzeuge:current
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - type: volume
+        source: ocr_arbeit
+        target: /work
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 640m
+    cpus: 0.6
+    pids_limit: 64
+    init: true
+    networks:
+      werkzeuge: {}
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   intern:
     name: archiv_intern
+    driver: bridge
+    internal: true
+  werkzeuge:
+    name: archiv_werkzeuge
     driver: bridge
     internal: true
   # Wird im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
@@ -379,6 +415,8 @@ volumes:
   # Arbeitsverzeichnis der API (flüchtig): Docker übernimmt beim ersten Anlegen Besitzer 10001 aus dem Image
   arbeit:
     name: archiv_arbeit
+  ocr_arbeit:
+    name: archiv_ocr_arbeit
   # Scan-Eingang (flüchtig): Dateien dort sind noch nicht vom Worker übernommen und werden nicht gesichert.
   eingang:
     name: archiv_eingang

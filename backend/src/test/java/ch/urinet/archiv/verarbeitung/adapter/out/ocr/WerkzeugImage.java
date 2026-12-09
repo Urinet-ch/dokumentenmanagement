@@ -9,11 +9,8 @@ import java.util.HexFormat;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Verwendet das Image der Stufe {@code werkzeuge} aus {@code Dockerfile.jvm} (ohne Build-Kontext, die Stufe kopiert
- * nichts). Der Tag enthält den SHA-256 des Dockerfiles, damit Tests ein vorgebautes, passendes Image wiederverwenden.
- * Die Tests rufen die Werkzeuge darin per
- * {@code docker run} auf (Container-Modus), damit sie auf jedem Rechner mit Docker dieselben Versionen nutzen wie das
- * Image der VPS.
+ * Baut die Stufe {@code werkzeuge} aus {@code Dockerfile.jvm}. Der Tag enthält die Hashes des Dockerfiles und des
+ * Dienstes, damit Tests nur ein passendes Image wiederverwenden. Der Build ist derselbe wie für den Produktionsdienst.
  */
 public final class WerkzeugImage {
 
@@ -41,7 +38,14 @@ public final class WerkzeugImage {
             return name;
         }
 
-        Process bau = new ProcessBuilder(docker, "build", "-q", "--target", "werkzeuge", "-t", name, "-")
+        var bauBefehl = new java.util.ArrayList<String>(
+                java.util.List.of(docker, "build", "-q", "--target", "werkzeuge", "-t", name));
+        if (dockerfile.equals(DOCKERFILE)) {
+            bauBefehl.addAll(java.util.List.of("-f", dockerfile.toString(), "."));
+        } else {
+            bauBefehl.add("-");
+        }
+        Process bau = new ProcessBuilder(bauBefehl)
                 .redirectInput(dockerfile.toFile())
                 .redirectErrorStream(true)
                 .redirectOutput(ProcessBuilder.Redirect.INHERIT)
@@ -58,7 +62,12 @@ public final class WerkzeugImage {
 
     static String imageName(Path dockerfile) throws IOException {
         try {
-            byte[] hash = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(dockerfile));
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            digest.update(Files.readAllBytes(dockerfile));
+            if (dockerfile.equals(DOCKERFILE)) {
+                digest.update(Files.readAllBytes(Path.of("src/main/docker/werkzeug-dienst.py")));
+            }
+            byte[] hash = digest.digest();
             return NAME_PREFIX + HexFormat.of().formatHex(hash);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 ist nicht verfügbar", e);

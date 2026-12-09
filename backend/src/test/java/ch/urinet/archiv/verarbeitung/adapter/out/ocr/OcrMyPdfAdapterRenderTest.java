@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Aufrufe der Werkzeuge für die Modelleingabe (Review PR #93, M1 und M3) ohne Docker: ein Starter, der nur die
  * Befehle festhält und die erwarteten Dateien anlegt. Die Pixelgrenze bei MediaBox ≠ CropBox und am Rand (Review PR
- * #120) prüfen zwei Tests zusätzlich mit den echten Werkzeugen im Image der Stufe {@code werkzeuge}.
+ * #120) prüfen zwei Tests zusätzlich mit den echten Werkzeugen im Werkzeug-Dienst.
  */
 class OcrMyPdfAdapterRenderTest {
 
@@ -188,8 +188,7 @@ class OcrMyPdfAdapterRenderTest {
     }
 
     private OcrEinstellungen einstellungen() {
-        return new OcrEinstellungen(Duration.ofMinutes(1), 1, arbeit.resolve("ocr"), Optional.empty(), "docker",
-                "/usr/bin");
+        return new OcrEinstellungen(Duration.ofMinutes(1), 1, arbeit.resolve("ocr"), Optional.empty(), "/usr/bin");
     }
 
     private Path pdf() throws Exception {
@@ -226,17 +225,19 @@ class OcrMyPdfAdapterRenderTest {
 
     /** Rendert farbig mit den echten Werkzeugen und gibt die Köpfe der PPM-Seiten zurück. */
     private List<PpmLeser.Kopf> echteSeiten(Path pdf) throws Exception {
-        OcrEinstellungen echt = new OcrEinstellungen(Duration.ofMinutes(5), 1,
-                Path.of("target/ocr-arbeit/render").toAbsolutePath(), Optional.of(WerkzeugImage.sicherstellen()),
-                "docker", "/usr/bin:/bin");
-        return new OcrMyPdfAdapter(echt).seitenbilder(pdf, new Render(3, true, PIXEL_MAX, Duration.ofMinutes(5)),
-                seiten -> {
-                    List<PpmLeser.Kopf> koepfe = new ArrayList<>();
-                    for (Path seite : seiten) {
-                        koepfe.add(PpmLeser.kopf(seite, Long.MAX_VALUE));
-                    }
-                    return koepfe;
-                });
+        Path root = Path.of("target/ocr-arbeit/render").toAbsolutePath();
+        try (WerkzeugTestDienst dienst = WerkzeugTestDienst.starten(root)) {
+            OcrEinstellungen echt = new OcrEinstellungen(Duration.ofMinutes(5), 1, root,
+                    Optional.of(dienst.adresse()), "/usr/bin:/bin");
+            return new OcrMyPdfAdapter(echt).seitenbilder(pdf,
+                    new Render(3, true, PIXEL_MAX, Duration.ofMinutes(5)), seiten -> {
+                        List<PpmLeser.Kopf> koepfe = new ArrayList<>();
+                        for (Path seite : seiten) {
+                            koepfe.add(PpmLeser.kopf(seite, Long.MAX_VALUE));
+                        }
+                        return koepfe;
+                    });
+        }
     }
 
     /** Hält Befehle fest; {@code pdfinfo} liefert die Seiteninfo, {@code pdftoppm}/{@code pdftotext} eine Datei. */

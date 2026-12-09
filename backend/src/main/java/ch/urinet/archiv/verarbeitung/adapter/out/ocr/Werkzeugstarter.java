@@ -1,10 +1,14 @@
 package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
-import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,30 +18,40 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Supplier;
 
-/**
- * Startet ein Werkzeug per {@link ProcessBuilder} mit fester Argumentliste, ohne Shell (design.md «Verarbeitung»).
- * Jeder Aufruf hat eine Frist (Rest des Zeitbudgets): Läuft sie ab oder wird der Thread unterbrochen, beendet der
- * Starter den Prozess und seine Nachfahren mit {@code destroyForcibly} und wartet auf das Ende des Prozesses (Pflicht der
- * Handler aus PR #41). Die Nachfahren hängen danach am Init und werden dort abgeholt, im Image von {@code tini}
- * ({@code Dockerfile.jvm}); die JVM holt nur ihre eigenen Kinder ab. Mit gesetztem {@code containerImage} läuft jeder
- * Aufruf in einem isolierten Container und wird bei einem Abbruch zusätzlich mit {@code docker rm -f} entfernt.
- * <p>
- * Die Ausgabe der Werkzeuge landet in einer Datei im Laufverzeichnis, nie im Log (Req 16.7); gelesen wird nur das Ende
- * zur Einordnung des Fehlers.
- */
+/** Führt Werkzeugaufrufe lokal aus oder übergibt sie dem isolierten Werkzeug-Dienst. */
 class Werkzeugstarter {
 
     private static final Logger LOG = Logger.getLogger(Werkzeugstarter.class);
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
     private static final int MAX_AUSGABE = 1024 * 1024;
+    private static final String PRUEFE_BILD = """
+            import sys
+            from PIL import Image
+            Image.MAX_IMAGE_PIXELS = None
+            with Image.open(sys.argv[1]) as image:
+                limit, frames = int(sys.argv[2]), int(sys.argv[3])
+                def check():
+                    if image.width < 1 or image.height < 1 or image.width * image.height > limit:
+                        sys.exit(42)
+                if image.format == "PNG":
+                    if image.n_frames > frames:
+                        sys.exit(43)
+                    check()
+                else:
+                    for index in range(frames + 1):
+                        try:
+                            image.seek(index)
+                        except EOFError:
+                            break
+                        if index >= frames:
+                            sys.exit(43)
+                        check()
+            """;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
-    /** Exit-Code und Ende der Ausgabe (nur zur Einordnung, nie loggen). */
     record Lauf(int exitCode, String ausgabe, boolean ausgabeAbgeschnitten) {
-
         Lauf(int exitCode, String ausgabe) {
             this(exitCode, ausgabe, false);
         }
@@ -47,25 +61,18 @@ class Werkzeugstarter {
         }
     }
 
+    private record Anfrage(String job, String programm, List<String> argumente, int timeout) {
+    }
+
+    private record Antwort(int exitCode, String ausgabe, boolean ausgabeAbgeschnitten) {
+    }
+
     private final OcrEinstellungen einstellungen;
     private final Clock uhr;
-    private final Supplier<String> containerNamen;
-    private final Map<String, String> zusatzUmgebung;
 
     Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr) {
-        this(einstellungen, uhr, () -> "archiv-ocr-" + UUID.randomUUID(), Map.of());
-    }
-
-    Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr, Supplier<String> containerNamen) {
-        this(einstellungen, uhr, containerNamen, Map.of());
-    }
-
-    Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr, Supplier<String> containerNamen,
-                    Map<String, String> zusatzUmgebung) {
         this.einstellungen = einstellungen;
         this.uhr = uhr;
-        this.containerNamen = containerNamen;
-        this.zusatzUmgebung = Map.copyOf(zusatzUmgebung);
     }
 
     Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -73,151 +80,120 @@ class Werkzeugstarter {
         if (rest.isNegative() || rest.isZero()) {
             throw zeitueberschreitung(befehl);
         }
-        String container = containerNamen.get();
-        Path ausgabe;
-        Process prozess;
         try {
-            ausgabe = Files.createTempFile(laufverzeichnis, "ausgabe-", ".log");
-            ProcessBuilder pb = new ProcessBuilder(befehlszeile(befehl, laufverzeichnis, container))
-                    .directory(laufverzeichnis.toFile())
-                    .redirectErrorStream(true)
-                    .redirectOutput(ausgabe.toFile());
-            if (einstellungen.containerImage().isEmpty()) {
-                umgebung(pb.environment(), laufverzeichnis);
-            } else {
-                einstellungen.dockerHost().ifPresent(host -> pb.environment().put("DOCKER_HOST", host));
+            if (einstellungen.werkzeugDienst().isPresent()) {
+                return dienst(befehl, laufverzeichnis, rest);
             }
-            pb.environment().putAll(zusatzUmgebung);
-            prozess = pb.start();
-            prozess.getOutputStream().close();
+            return lokal(befehl, laufverzeichnis, rest);
         } catch (IOException e) {
-            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, befehl.programm() + " nicht startbar", e);
+            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+                    "Werkzeugdienst nicht erreichbar oder Werkzeug nicht startbar", e);
         }
+    }
+
+    private Lauf dienst(Befehl befehl, Path laufverzeichnis, Duration rest) throws IOException, InterruptedException {
+        URI basis = einstellungen.werkzeugDienst().orElseThrow();
+        List<String> argumente = new ArrayList<>();
+        for (String argument : befehl.argumente()) {
+            Path pfad = Path.of(argument);
+            if (pfad.isAbsolute()) {
+                Path normalisiert = pfad.toAbsolutePath().normalize();
+                if (!normalisiert.getParent().equals(laufverzeichnis.toAbsolutePath().normalize())) {
+                    throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+                            "Werkzeugpfad liegt ausserhalb des Auftragsverzeichnisses");
+                }
+                argumente.add(normalisiert.getFileName().toString());
+            } else {
+                argumente.add(argument);
+            }
+        }
+        long sekunden = Math.max(1, Math.min(480, rest.toSeconds()));
+        Anfrage anfrage = new Anfrage(laufverzeichnis.getFileName().toString(), befehl.programm(), argumente,
+                Math.toIntExact(sekunden));
+        String inhalt = JSON.writeValueAsString(anfrage);
+        HttpRequest request = HttpRequest.newBuilder(basis.resolve("/v1/run"))
+                .timeout(rest.plusSeconds(2))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(inhalt, StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<String> antwort = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
+                .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        if (antwort.statusCode() != 200) {
+            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
+                    "Werkzeugdienst hat die Anfrage abgewiesen (HTTP " + antwort.statusCode() + ": "
+                            + antwort.body().replaceAll("[\\r\\n]", " ").substring(0,
+                                    Math.min(120, antwort.body().length())) + ")");
+        }
+        Antwort ergebnis = JSON.readValue(antwort.body(), Antwort.class);
+        if (ergebnis.exitCode() == 124) {
+            throw zeitueberschreitung(befehl);
+        }
+        String ausgabe = ergebnis.ausgabe() == null ? "" : ergebnis.ausgabe();
+        boolean abgeschnitten = ergebnis.ausgabeAbgeschnitten() || ausgabe.length() > MAX_AUSGABE;
+        if (abgeschnitten) {
+            ausgabe = ausgabe.substring(ausgabe.length() - MAX_AUSGABE);
+        }
+        return new Lauf(ergebnis.exitCode(), ausgabe, abgeschnitten);
+    }
+
+    private Lauf lokal(Befehl befehl, Path laufverzeichnis, Duration rest)
+            throws IOException, InterruptedException {
+        Path ausgabe = Files.createTempFile(laufverzeichnis, "ausgabe-", ".log");
+        ProcessBuilder builder = new ProcessBuilder(befehlszeile(befehl))
+                .directory(laufverzeichnis.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(ausgabe.toFile());
+        Map<String, String> umgebung = builder.environment();
+        umgebung.clear();
+        umgebung.putAll(Map.of("PATH", einstellungen.pfad(), "LANG", "C.UTF-8", "OMP_THREAD_LIMIT", "1",
+                "HOME", laufverzeichnis.toString(), "TMPDIR", laufverzeichnis.toString()));
+        Process prozess = builder.start();
+        prozess.getOutputStream().close();
         boolean fertig;
         try {
             fertig = prozess.waitFor(rest.toMillis(), TimeUnit.MILLISECONDS);
         } catch (InterruptedException e) {
-            beenden(prozess, container);
+            beenden(prozess);
             throw e;
         }
         if (!fertig) {
-            beenden(prozess, container);
+            beenden(prozess);
             throw zeitueberschreitung(befehl);
         }
-        return new Lauf(prozess.exitValue(), ende(ausgabe), ausgabeAbgeschnitten(ausgabe));
+        long laenge = Files.size(ausgabe);
+        try (var eingabe = Files.newInputStream(ausgabe)) {
+            eingabe.skipNBytes(Math.max(0, laenge - MAX_AUSGABE));
+            return new Lauf(prozess.exitValue(), new String(eingabe.readAllBytes(), StandardCharsets.UTF_8),
+                    laenge > MAX_AUSGABE);
+        }
     }
 
-    /** Vollständige Befehlszeile; der Container erhält nur den Laufordner, kein Netz und keine Zusatzrechte. */
-    List<String> befehlszeile(Befehl befehl, Path laufverzeichnis, String container) {
+    private List<String> befehlszeile(Befehl befehl) {
         List<String> zeile = new ArrayList<>();
-        einstellungen.containerImage().ifPresent(image -> {
-            String verzeichnis = laufverzeichnis.toString();
-            zeile.addAll(List.of(einstellungen.docker(), "run", "--rm", "--pull", "never", "--name", container,
-                    "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
-                    "--tmpfs", "/tmp", "--user", besitzer(laufverzeichnis),
-                    "-e", "HOME=/tmp", "-e", "TMPDIR=" + verzeichnis, "-e", "LANG=C.UTF-8", "-e",
-                    "OMP_THREAD_LIMIT=1"));
-            if (einstellungen.containerVolume().isPresent()) {
-                String unterpfad = einstellungen.containerVolumeSubpfad()
-                        .orElseThrow(() -> new IllegalStateException("archiv.ocr.container-volume-subpfad fehlt"));
-                String laufname = laufverzeichnis.getFileName().toString();
-                if (!laufname.matches("[A-Za-z0-9._-]+")) {
-                    throw new IllegalArgumentException("Laufverzeichnisname für Container ungültig");
-                }
-                zeile.addAll(List.of("--mount", "type=volume,source=" + einstellungen.containerVolume().get()
-                        + ",target=" + verzeichnis + ",volume-subpath=" + unterpfad + "/" + laufname));
-            } else {
-                zeile.addAll(List.of("-v", verzeichnis + ":" + verzeichnis));
-            }
-            zeile.addAll(List.of("-w", verzeichnis, image));
-        });
-        if (einstellungen.containerImage().isPresent() || System.getProperty("os.name").startsWith("Linux")) {
+        if (System.getProperty("os.name").startsWith("Linux")) {
             String grenze = Long.toString(einstellungen.maxSpeicherBytes());
             zeile.addAll(List.of("/usr/bin/prlimit", "--as=" + grenze, "--data=" + grenze, "--"));
+        }
+        if (befehl.programm().equals("pruefe-bild")) {
+            zeile.addAll(List.of("python3", "-c", PRUEFE_BILD));
+            zeile.addAll(befehl.argumente());
+            return zeile;
         }
         zeile.add(befehl.programm());
         zeile.addAll(befehl.argumente());
         return zeile;
     }
 
-    /** Direkter Aufruf: nur die für Werkzeuge benötigten Variablen. */
-    private void umgebung(Map<String, String> umgebung, Path laufverzeichnis) {
-        umgebung.clear();
-        umgebung.put("PATH", einstellungen.pfad());
-        umgebung.put("LANG", "C.UTF-8");
-        umgebung.put("OMP_THREAD_LIMIT", "1");
-        umgebung.put("HOME", laufverzeichnis.toString());
-        umgebung.put("TMPDIR", laufverzeichnis.toString());
-    }
-
-    private static String besitzer(Path verzeichnis) {
-        try {
-            return Files.getAttribute(verzeichnis, "unix:uid") + ":" + Files.getAttribute(verzeichnis, "unix:gid");
-        } catch (IOException | UnsupportedOperationException e) {
-            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE, "Besitzer des Laufverzeichnisses unbekannt",
-                    e);
-        }
-    }
-
-    /**
-     * Beendet den Prozess und die Nachfahren, die er gestartet hat (OCRmyPDF startet Tesseract und Ghostscript), und
-     * wartet, bis er beendet ist. Die Nachfahren werden vor dem Prozess erfasst, weil sie danach nicht mehr an ihm
-     * hängen.
-     */
-    private void beenden(Process prozess, String container) {
+    private void beenden(Process prozess) {
         List<ProcessHandle> nachfahren = prozess.descendants().toList();
         prozess.destroyForcibly();
         nachfahren.forEach(ProcessHandle::destroyForcibly);
-        boolean unterbrochen = false;
         try {
             if (!prozess.waitFor(BEENDEN_FRIST.toMillis(), TimeUnit.MILLISECONDS)) {
                 LOG.warnf("Werkzeug-Prozess %d nach destroyForcibly nicht beendet", prozess.pid());
             }
         } catch (InterruptedException e) {
-            unterbrochen = true;
-        }
-        if (einstellungen.containerImage().isPresent()) {
-            unterbrochen |= containerEntfernen(container);
-        }
-        if (unterbrochen) {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    private boolean containerEntfernen(String container) {
-        try {
-            ProcessBuilder pb = new ProcessBuilder(einstellungen.docker(), "rm", "-f", container)
-                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
-            einstellungen.dockerHost().ifPresent(host -> pb.environment().put("DOCKER_HOST", host));
-            Process rm = pb.start();
-            if (!rm.waitFor(BEENDEN_FRIST.toSeconds() * 3, TimeUnit.SECONDS)) {
-                rm.destroyForcibly();
-                LOG.warnf("Container %s nicht entfernt", container);
-            }
-            return false;
-        } catch (IOException e) {
-            LOG.warnf("Container %s nicht entfernt", container);
-            return false;
-        } catch (InterruptedException e) {
-            return true;
-        }
-    }
-
-    private static String ende(Path ausgabe) {
-        try (InputStream ein = Files.newInputStream(ausgabe)) {
-            long laenge = Files.size(ausgabe);
-            ein.skipNBytes(Math.max(0, laenge - MAX_AUSGABE));
-            return new String(ein.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            return "";
-        }
-    }
-
-    private static boolean ausgabeAbgeschnitten(Path ausgabe) {
-        try {
-            return Files.size(ausgabe) > MAX_AUSGABE;
-        } catch (IOException e) {
-            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE, "Werkzeugausgabe nicht lesbar", e);
         }
     }
 

@@ -2,121 +2,47 @@ package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("spec-01")
 class WerkzeugSandboxTest {
 
-    @TempDir
-    Path temp;
-
     @Test
     @Tag("req-5.1")
-    void isolierterContainerSiehtWederAppUmgebungNochDateienUndHatKeinenNetzweg() throws Exception {
-        String image = WerkzeugImage.sicherstellen();
-        Path arbeitsverzeichnis = Files.createDirectory(temp.resolve("arbeit"));
-        Path markerDatei = Files.writeString(temp.resolve("synthetische-markierung.txt"), "synthetisch");
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, arbeitsverzeichnis,
-                Optional.of(image), "docker", "/usr/bin:/bin");
-        var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC(), () -> "archiv-ocr-test",
-                Map.of("APP_TEST_MARKER", "synthetisch"));
-        String script = """
-                import os
-                from pathlib import Path
-                assert "APP_TEST_MARKER" not in os.environ
-                assert not Path("/run/app-marker").exists()
-                assert len(Path("/proc/net/route").read_text().splitlines()) == 1
-                try:
-                    Path("/etc/app-marker").write_text("synthetisch")
-                except OSError:
-                    pass
-                else:
-                    raise AssertionError("Laufzeitdateisystem muss schreibgeschützt sein")
-                Path("probe.txt").write_text("ok")
-                print("isoliert")
-                """;
-        assertThat(starter.befehlszeile(Befehl.von("python3", "-c", script), arbeitsverzeichnis, "probe"))
-                .doesNotContain(markerDatei.toString(), "APP_TEST_MARKER");
+    void composeHaertetDenDauerhaftenDienstImInternenNetz() throws Exception {
+        String compose = Files.readString(repoDatei("deploy/infomaniak/compose.yml"));
+        int start = compose.indexOf("\n  werkzeuge:\n    image:");
+        String dienst = compose.substring(start, compose.indexOf("\nnetworks:", start));
 
-        Werkzeugstarter.Lauf lauf = starter.ausfuehren(Befehl.von("python3", "-c", script), arbeitsverzeichnis,
-                Instant.now().plusSeconds(30));
-
-        assertThat(lauf.erfolgreich()).as(lauf.ausgabe()).isTrue();
-        assertThat(lauf.ausgabe()).contains("isoliert").doesNotContain("synthetisch");
-        assertThat(arbeitsverzeichnis.resolve("probe.txt")).hasContent("ok");
-        assertThat(markerDatei).hasContent("synthetisch");
+        assertThat(dienst).contains("image: archiv-werkzeuge:current", "read_only: true",
+                "user: \"10001:10001\"", "cap_drop: [ALL]", "no-new-privileges",
+                "mem_limit: 640m", "cpus: 0.6", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
+        assertThat(dienst).doesNotContain("ports:", "docker.sock", "secrets:");
+        assertThat(compose).contains("werkzeuge:\n    name: archiv_werkzeuge\n    driver: bridge\n    internal: true");
     }
 
     @Test
     @Tag("req-5.1")
-    void isolierterContainerSiehtNurSeinVolumeUnterverzeichnis() throws Exception {
-        String image = WerkzeugImage.sicherstellen();
-        String volume = "archiv-ocr-test-" + UUID.randomUUID();
-        String laufname = "lauf-" + UUID.randomUUID();
-        docker("volume", "create", volume);
-        try {
-            String vorbereiten = """
-                    from pathlib import Path
-                    lauf = Path("/volume/ocr/%s")
-                    lauf.mkdir(parents=True)
-                    lauf.chmod(0o777)
-                    sibling = Path("/volume/ocr/sibling")
-                    sibling.mkdir()
-                    (sibling / "synthetische-markierung.txt").write_text("synthetisch")
-                    """.formatted(laufname);
-            docker("run", "--rm", "--network", "none", "--cap-drop", "ALL", "--user", "0:0",
-                    "--mount", "type=volume,source=" + volume + ",target=/volume", image,
-                    "python3", "-c", vorbereiten);
+    void dienstErlaubtNurFesteWerkzeugeUndBegrenztAuftragUndRessourcen() throws Exception {
+        String quelle = Files.readString(repoDatei("backend/src/main/docker/werkzeug-dienst.py"));
+        String app = Files.readString(repoDatei("backend/src/main/java/ch/urinet/archiv/verarbeitung/adapter/out/ocr/"
+                + "Werkzeugstarter.java"));
 
-            String script = """
-                    import os
-                    from pathlib import Path
-                    assert "APP_TEST_MARKER" not in os.environ
-                    assert not Path("/volume/ocr/sibling/synthetische-markierung.txt").exists()
-                    Path("/data/probe.txt").write_text("ok")
-                    print("volume-isoliert")
-                    """;
-            String isolationsAusgabe = docker("run", "--rm", "--pull", "never", "--network", "none",
-                    "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--read-only",
-                    "--tmpfs", "/tmp", "--user", "0:0", "-e", "HOME=/tmp", "-e", "TMPDIR=/data",
-                    "-e", "LANG=C.UTF-8", "-e", "OMP_THREAD_LIMIT=1", "--mount",
-                    "type=volume,source=" + volume + ",target=/data,volume-subpath=ocr/" + laufname,
-                    "-w", "/data", image, "/usr/bin/prlimit", "--as=536870912", "--data=536870912", "--",
-                    "python3", "-c", script);
-
-            assertThat(isolationsAusgabe).contains("volume-isoliert").doesNotContain("synthetisch");
-            String gelesen = docker("run", "--rm", "--network", "none", "--cap-drop", "ALL", "--user", "0:0",
-                    "--mount", "type=volume,source=" + volume + ",target=/volume,readonly", image,
-                    "cat", "/volume/ocr/" + laufname + "/probe.txt");
-            assertThat(gelesen).isEqualTo("ok");
-        } finally {
-            docker("volume", "rm", volume);
-        }
+        assertThat(quelle).contains("PROGRAMS =", "\"ocrmypdf\"", "\"pruefe-bild\"",
+                "program not in PROGRAMS", "MAX_REQUEST = 65536", "MAX_FILES = 2048",
+                "MAX_BYTES = 100 * 1024 * 1024", "MAX_FILE_BYTES = 50 * 1024 * 1024",
+                "MAX_SECONDS = 480", "--as=536870912", "--fsize=104857600",
+                "candidate.is_symlink()", "Nicht freigegebener Werkzeugaufruf", "MAX_OUTPUT = 1024 * 1024");
+        assertThat(quelle).doesNotContain("\"sh\"", "\"bash\"", "\"python3\"");
+        assertThat(app).doesNotContainIgnoringCase("docker", "DOCKER_HOST");
     }
 
-    private static String docker(String... argumente) throws Exception {
-        var befehl = new java.util.ArrayList<String>();
-        befehl.add("docker");
-        befehl.addAll(java.util.List.of(argumente));
-        Process prozess = new ProcessBuilder(befehl).redirectErrorStream(true).start();
-        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        if (!prozess.waitFor(2, TimeUnit.MINUTES)) {
-            prozess.destroyForcibly();
-            throw new IllegalStateException("Docker-Testbefehl überschritt die Zeitgrenze");
-        }
-        assertThat(prozess.exitValue()).as(ausgabe).isZero();
-        return ausgabe.trim();
+    private static Path repoDatei(String pfad) {
+        Path direkt = Path.of(pfad);
+        return Files.exists(direkt) ? direkt : Path.of("..").resolve(pfad);
     }
 }

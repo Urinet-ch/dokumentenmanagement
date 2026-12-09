@@ -16,6 +16,7 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -32,6 +33,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * OCR-Adapter gegen die echten Werkzeuge im Image der Stufe {@code werkzeuge} (Container-Modus); PDF/A-Prüfung mit
+ * OCR-Adapter gegen den Werkzeug-Dienst-Container; PDF/A-Prüfung mit
  * veraPDF. Nachweis auf Adapterebene für Req 5.1, 5.2, 5.8, 5.9 und 5.10 (Teil a von Aufgabe 2.6; Status und Handler
  * folgen in Teil b).
  */
@@ -64,7 +66,8 @@ class OcrMyPdfAdapterTest {
     private static final Path HEIC_PIXEL_PROBE = Path.of("target/ocr-arbeit/heic-pixel-probe").toAbsolutePath();
     private static final Pattern HEIF_BILD =
             Pattern.compile("(?m)^image:\\s*(\\d+)x(\\d+)\\s+\\(id=\\d+\\)");
-    private static String image;
+    private static String dienstAdresse;
+    private static WerkzeugTestDienst testDienst;
     private static long heicPixel;
 
     private final List<Befehl> befehle = Collections.synchronizedList(new ArrayList<>());
@@ -72,14 +75,22 @@ class OcrMyPdfAdapterTest {
 
     @BeforeAll
     static void imageBauen() throws Exception {
-        image = WerkzeugImage.sicherstellen();
+        testDienst = WerkzeugTestDienst.starten(BASIS);
+        dienstAdresse = testDienst.adresse().toString();
         heicPixel = heicPixelAusTestdatei();
+    }
+
+    @AfterAll
+    static void dienstBeenden() throws Exception {
+        if (testDienst != null) {
+            testDienst.close();
+        }
     }
 
     @BeforeEach
     void anlegen() {
-        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS, Optional.of(image), "docker",
-                "/usr/bin:/bin");
+        var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, BASIS,
+                Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
         var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
             @Override
             Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -100,7 +111,7 @@ class OcrMyPdfAdapterTest {
         assertThat(p.ergebnis.ocrAusgefuehrt()).isTrue();
         assertThat(p.ergebnis.volltext()).contains("Rechnung").contains("4711");
         assertThat(p.ergebnis.vorschaubilder()).hasSize(1);
-        assertThat(befehle).extracting(Befehl::programm).containsExactly("python3", "img2pdf", "pdfinfo", "pdfinfo",
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo", "pdfinfo",
                 "pdfimages", "ocrmypdf", "pdftotext", "pdfinfo", "pdfinfo", "pdftoppm");
         assertThat(ocrmypdf().argumente()).contains("--rotate-pages", "--deskew", "deu+eng", "pdfa-2")
                 .containsSubsequence("--max-image-mpixels", "25").doesNotContain("--skip-text");
@@ -113,7 +124,7 @@ class OcrMyPdfAdapterTest {
         assertThat(p.pdfa).isTrue();
         assertThat(p.ergebnis.volltext()).contains("Quittung");
         assertThat(befehle).extracting(Befehl::programm)
-                .startsWith("heif-info", "heif-convert", "python3", "img2pdf", "pdfinfo", "pdfinfo", "pdfimages",
+                .startsWith("heif-info", "heif-convert", "pruefe-bild", "img2pdf", "pdfinfo", "pdfinfo", "pdfimages",
                         "ocrmypdf");
     }
 
@@ -152,7 +163,7 @@ class OcrMyPdfAdapterTest {
                 .isInstanceOf(OcrFehlgeschlagen.class)
                 .satisfies(e -> assertThat(((OcrFehlgeschlagen) e).art()).isEqualTo(OcrFehlgeschlagen.Art.WERKZEUG))
                 .hasMessageContaining("Pixelgrenze");
-        assertThat(befehle).extracting(Befehl::programm).containsExactly("python3");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 
@@ -191,7 +202,7 @@ class OcrMyPdfAdapterTest {
             befehle.clear();
             assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle), ergebnis -> ergebnis))
                     .isInstanceOf(OcrFehlgeschlagen.class).hasMessageContaining("Pixelgrenze");
-            assertThat(befehle).extracting(Befehl::programm).containsExactly("python3");
+            assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild");
             assertThat(laufverzeichnisse()).isEmpty();
         }
     }
@@ -199,7 +210,7 @@ class OcrMyPdfAdapterTest {
     @Test
     void bildMitSeitenformatKnappUnterDerVorschaugrenzeWirdVerarbeitet() throws Exception {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, 512L * 1024 * 1024, 10_000, 500,
-                BASIS, Optional.of(image), "docker", "/usr/bin:/bin");
+                BASIS, Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
         var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
             @Override
             Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -235,14 +246,15 @@ class OcrMyPdfAdapterTest {
 
         assertThatThrownBy(() -> adapter.verarbeiten(OcrEingabe.von(quelle(Quelltyp.PNG, bild)), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class).hasMessageContaining("Pixelgrenze");
-        assertThat(befehle).extracting(Befehl::programm).containsExactly("python3", "img2pdf", "pdfinfo", "pdfinfo");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild", "img2pdf", "pdfinfo",
+                "pdfinfo");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 
     @Test
     void verarbeiteteFassungWirdVorDerVorschauErneutGeprueft() throws Exception {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, 512L * 1024 * 1024, 10_000, 500,
-                BASIS, Optional.of(image), "docker", "/usr/bin:/bin");
+                BASIS, Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
         var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
             @Override
             Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -272,7 +284,7 @@ class OcrMyPdfAdapterTest {
         assertThatThrownBy(() -> adapter.verarbeiten(
                 OcrEingabe.von(quelle(Quelltyp.PNG, "kein Bild".getBytes())), ergebnis -> ergebnis))
                 .isInstanceOf(OcrFehlgeschlagen.class);
-        assertThat(befehle).extracting(Befehl::programm).containsExactly("python3");
+        assertThat(befehle).extracting(Befehl::programm).containsExactly("pruefe-bild");
         assertThat(laufverzeichnisse()).isEmpty();
     }
 
@@ -456,9 +468,9 @@ class OcrMyPdfAdapterTest {
         Pattern erlaubt = Pattern.compile("-[a-z-]*|[A-Za-z0-9+-]+|" + Pattern.quote(BASIS.toString())
                 + "/lauf-[0-9]+/[a-z0-9.-]+");
         assertThat(befehle).isNotEmpty().allSatisfy(b -> {
-            if (b.programm().equals("python3")) {
-                assertThat(b.argumente()).hasSize(5).startsWith("-c", OcrMyPdfAdapter.BILDKOPF);
-                assertThat(b.argumente().subList(2, 5)).allSatisfy(a -> assertThat(a).matches(erlaubt));
+            if (b.programm().equals("pruefe-bild")) {
+                assertThat(b.argumente()).hasSize(3);
+                assertThat(b.argumente()).allSatisfy(a -> assertThat(a).matches(erlaubt));
             } else {
                 assertThat(b.argumente()).allSatisfy(a -> assertThat(a).matches(erlaubt));
             }
@@ -483,11 +495,12 @@ class OcrMyPdfAdapterTest {
     private static long heicPixelAusTestdatei() throws Exception {
         Files.createDirectories(HEIC_PIXEL_PROBE);
         Path laufverzeichnis = Files.createTempDirectory(HEIC_PIXEL_PROBE, "lauf-");
-        Path heic = laufverzeichnis.resolve("foto.heic");
+        Path heic = laufverzeichnis.resolve("quelle-1.heic");
         try {
             Files.write(heic, OcrTestdateien.heic());
+            try (WerkzeugTestDienst probeDienst = WerkzeugTestDienst.starten(HEIC_PIXEL_PROBE)) {
             var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, laufverzeichnis,
-                    Optional.of(image), "docker", "/usr/bin:/bin");
+                    Optional.of(probeDienst.adresse()), "/usr/bin:/bin");
             var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
             var lauf = starter.ausfuehren(Befehl.von("heif-info", heic.toString()), laufverzeichnis,
                     Instant.now().plus(Duration.ofMinutes(5)));
@@ -501,6 +514,7 @@ class OcrMyPdfAdapterTest {
             }
             assertThat(pixel).as("Pixelzahl der HEIC-Testdatei").isPositive();
             return pixel;
+            }
         } finally {
             try (var dateien = Files.list(laufverzeichnis)) {
                 for (Path datei : dateien.toList()) {
@@ -514,7 +528,7 @@ class OcrMyPdfAdapterTest {
 
     private OcrMyPdfAdapter adapterMitGrenzen(long maxPixel, int maxSeiten) {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, 512L * 1024 * 1024, maxPixel, maxSeiten,
-                BASIS, Optional.of(image), "docker", "/usr/bin:/bin");
+                BASIS, Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
         var starter = new Werkzeugstarter(einstellungen, Clock.systemUTC()) {
             @Override
             Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {

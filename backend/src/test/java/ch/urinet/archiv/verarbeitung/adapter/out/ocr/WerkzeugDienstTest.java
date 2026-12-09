@@ -1,0 +1,143 @@
+package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
+
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class WerkzeugDienstTest {
+
+    @TempDir
+    Path arbeit;
+
+    private Process dienst;
+    private HttpServer stub;
+    private Path job;
+    private OcrEinstellungen einstellungen;
+
+    @BeforeEach
+    void starten() throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0)) {
+            port = socket.getLocalPort();
+        }
+        Path root = arbeit.resolve("ocr");
+        Files.createDirectory(root);
+        job = Files.createDirectory(root.resolve("lauf-" + UUID.randomUUID()));
+        einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, root,
+                Optional.of(URI.create("http://127.0.0.1:" + port)), "/usr/bin:/bin");
+        Path script = Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath();
+        ProcessBuilder builder = new ProcessBuilder("python3", script.toString()).redirectErrorStream(true);
+        builder.environment().put("WERKZEUG_ROOT", root.toString());
+        builder.environment().put("WERKZEUG_PORT", Integer.toString(port));
+        dienst = builder.start();
+        warteAufDienst(port);
+    }
+
+    @AfterEach
+    void stoppen() throws Exception {
+        if (dienst != null) {
+            dienst.destroy();
+            if (!dienst.waitFor(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                dienst.destroyForcibly();
+                dienst.waitFor();
+            }
+            assertThat(dienst.isAlive()).isFalse();
+        }
+        if (stub != null) {
+            stub.stop(0);
+        }
+    }
+
+    @Test
+    void dienstLehntUnbekannteBefehleUndDateigroessenUeberDerGrenzeAb() throws Exception {
+        Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sh", "-c", "echo unerlaubt"), job,
+                Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+
+        Path fremdeDatei = Files.writeString(job.resolve("fremd.pdf"), "synthetisch");
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", fremdeDatei.toString()), job,
+                Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+
+        Path grosseDatei = job.resolve("gross.pdf");
+        try (var datei = Files.newByteChannel(grosseDatei, java.util.Set.of(
+                java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
+            datei.position(50L * 1024 * 1024);
+            datei.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
+        }
+        assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", grosseDatei.toString()), job,
+                Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+    }
+
+    @Test
+    void adapterSendetNurDenAuftragsnamenUndErkenntDieAntwortDesDienstes() throws Exception {
+        Files.writeString(job.resolve("eingabe.pdf"), "synthetisch");
+        AtomicReference<String> requestBody = new AtomicReference<>();
+        try (ServerSocket socket = new ServerSocket(0)) {
+            socket.setReuseAddress(true);
+            int port = socket.getLocalPort();
+            socket.close();
+            stub = HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", port), 0);
+            stub.createContext("/v1/run", austausch -> {
+                String request = new String(austausch.getRequestBody().readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8);
+                requestBody.set(request);
+                byte[] response = "{\"exitCode\":0,\"ausgabe\":\"ok\"}".getBytes(
+                        java.nio.charset.StandardCharsets.UTF_8);
+                austausch.sendResponseHeaders(200, response.length);
+                austausch.getResponseBody().write(response);
+                austausch.close();
+            });
+            stub.start();
+            OcrEinstellungen stubEinstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, job.getParent(),
+                    Optional.of(URI.create("http://127.0.0.1:" + port)), "/usr/bin:/bin");
+            Werkzeugstarter starter = new Werkzeugstarter(stubEinstellungen, Clock.systemUTC());
+
+            Werkzeugstarter.Lauf antwort = starter.ausfuehren(Befehl.von("pdfinfo",
+                    job.resolve("eingabe.pdf").toString()), job, Instant.now().plusSeconds(10));
+
+            assertThat(antwort.exitCode()).isZero();
+            assertThat(antwort.ausgabe()).isEqualTo("ok");
+            assertThat(requestBody.get()).contains(job.getFileName().toString(), "pdfinfo", "eingabe.pdf")
+                    .doesNotContain(job.toString());
+            stub.stop(0);
+            stub = null;
+        }
+    }
+
+    private static void warteAufDienst(int port) throws Exception {
+        HttpClient client = HttpClient.newHttpClient();
+        Instant ende = Instant.now().plusSeconds(10);
+        while (Instant.now().isBefore(ende)) {
+            try {
+                if (client.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/health"))
+                                .timeout(Duration.ofSeconds(1)).GET().build(), HttpResponse.BodyHandlers.ofString())
+                        .statusCode() == 200) {
+                    return;
+                }
+            } catch (java.io.IOException ignored) {
+                Thread.sleep(50);
+            }
+        }
+        throw new IllegalStateException("Werkzeug-Dienst im Test nicht gestartet");
+    }
+}

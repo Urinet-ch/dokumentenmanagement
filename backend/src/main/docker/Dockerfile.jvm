@@ -3,8 +3,8 @@
 # Stufe A: API und Worker in einem Container, darum trägt dieses Image die OCR-Werkzeuge (Aufgabe 2.6, design.md
 # «Verarbeitung»); ein eigenes Worker-Image kommt erst mit Stufe B.
 
-# Stufe «werkzeuge»: JRE und OCR-Werkzeuge ohne Anwendung. Tests und das Profil lokal rufen die Werkzeuge darin auf
-# (archiv.ocr.container-image): docker build --target werkzeuge -t urinet-archiv-werkzeuge:lokal - < backend/src/main/docker/Dockerfile.jvm
+# Stufe «werkzeuge»: JRE, OCR-Werkzeuge und der dauerhafte HTTP-Dienst ohne Anwendung. Im Betrieb läuft sie separat.
+# Build aus dem Backend-Verzeichnis: docker build --target werkzeuge -t archiv-werkzeuge:current -f src/main/docker/Dockerfile.jvm .
 FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS werkzeuge
 
 # OCRmyPDF mit Tesseract (deu, eng, osd für --rotate-pages), Ghostscript (PDF/A), img2pdf, libheif mit HEVC-Decoder
@@ -31,13 +31,17 @@ RUN set -eu; \
     && tini --version && ocrmypdf --version && img2pdf --version && gs --version && pdftotext -v && pdftoppm -v \
     && command -v heif-convert && test -x /usr/bin/prlimit \
     && tesseract --list-langs | grep -qx deu && tesseract --list-langs | grep -qx eng \
-    && tesseract --list-langs | grep -qx osd
+    && tesseract --list-langs | grep -qx osd \
+    && test -x /usr/bin/python3
+
+COPY src/main/docker/werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py
+RUN chmod 0555 /usr/local/bin/werkzeug-dienst.py
 
 # Numerische uid ungleich 0 (Compose-Policy der VPS, tech.md)
 RUN groupadd --system --gid 10001 archiv && useradd --system --uid 10001 --gid archiv --no-create-home archiv
 # Arbeitsverzeichnis (archiv.arbeit.verzeichnis): Mountpunkt des Volumes archiv_arbeit; ein neues, leeres Volume übernimmt
 # Besitzer und Rechte von hier. Kein VOLUME-Befehl, das Volume legt nur compose.yml an.
-RUN install -d -o 10001 -g 10001 -m 700 /var/lib/archiv/arbeit
+RUN install -d -o 10001 -g 10001 -m 700 /var/lib/archiv/arbeit /var/lib/archiv/arbeit/ocr /work
 USER 10001
 
 # Init-Prozess: Bricht der Worker ein Werkzeug ab (Zeitgrenze, Unterbrechung), hängen dessen Nachfahren (tesseract, gs)
@@ -45,14 +49,10 @@ USER 10001
 # wirkt auch, wenn tini nicht PID 1 ist (z. B. unter «init: true» in Compose). Die Stufe «archiv» erbt den ENTRYPOINT
 # und setzt nur CMD; WerkzeugImageInitTest prüft das.
 ENTRYPOINT ["tini", "-s", "--"]
+EXPOSE 8090
+CMD ["python3", "/usr/local/bin/werkzeug-dienst.py"]
 
 FROM werkzeuge AS archiv
-
-USER root
-RUN apt-get -o Acquire::Retries=5 update \
-    && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends docker.io \
-    && rm -rf /var/lib/apt/lists/* \
-    && docker --version
 
 ENV JAVA_OPTS_APPEND="-Djava.util.logging.manager=org.jboss.logmanager.LogManager"
 
