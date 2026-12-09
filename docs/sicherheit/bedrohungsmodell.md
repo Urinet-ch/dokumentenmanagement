@@ -140,7 +140,7 @@ flowchart LR
 | D5 | Webseite → `/public/v1/erfassung`: Upload, Ändern, Bestätigen, Veröffentlichen mit Erfassungs-Schlüssel und gemeldetem Bearbeiter | Dateien, Metadaten | G3, G7 |
 | D6 | Generator-Client (Scope `generator`), Drive-Import und Mac-Eingang (Scope `import`) → `/api/v1` | Dateien, Prüfsummen-Abfragen, Quellläufe | G4, G7 |
 | D7 | Scanner → TCP-Eingang → `sftp` → Volume `archiv_eingang` → Takt `ScanEingangTakt` → Stapel, QR-Trennblätter | Scans, QR-Inhalte | G5, G7 |
-| D8 | Postfach → `MailTakt` (IMAP; E-Mail-Eingang, Gmail-Import über Labels) | Mails, Anhänge, Absender | G6, G7 |
+| D8 | Postfach → `MailTakt` (IMAP; E-Mail-Eingang, Gmail-Import über Labels) | Mails, Anhänge, Absender; Bestätigung für den E-Mail-Eingang | G6, G7 |
 | D9 | Worker → Werkzeuge per `ProcessBuilder` (`Werkzeugstarter`), Tika, PDFBox, ZXing; Import von Wissenspaket, Konfigurationsdatei, CSV | fremde Bytes | G7 |
 | D10 | API/Worker → Infomaniak AI: Metadaten-Vorschlag, Chat mit Werkzeugen, Wissens-Ingest, Embeddings, Reranker, Steuer-Nachlauf | OCR-Text, Fragen, Auszüge | G8, G10 |
 | D11 | API/Worker → PostgreSQL: Schema je Mandant, `public.auftrag`, Protokolle, verschlüsselte Zugänge | alle Metadaten, Embeddings, Protokolle | G9 |
@@ -242,7 +242,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Mailflut füllt Eingangskorb und Worker.
 - **E** Mailinhalt setzt Mandant, Art oder Vertraulichkeit (MF-01, MF-25).
 - Vorhanden: `MailHerkunft`, Passwort einmal über die Standardeingabe (`MailPasswortEingabe`), Zugänge verschlüsselt
-  (`DatenschluesselVerschluesselung`).
+  (`DatenschluesselVerschluesselung`); der E-Mail-Eingang erfasst nur bestätigte, zugelassene Absender.
 
 ### G7 Datei → Werkzeuge im Worker
 - **S** Falsch deklarierter Typ, polyglotte Datei (MF-17).

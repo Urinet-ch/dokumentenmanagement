@@ -84,12 +84,14 @@ class MailErfassenGmailTest {
     }
 
     @Test
-    void wiederholterLaufErfasstDieselbeNachrichtNichtNochmals() {
+    void gmailImportBleibtVonDerPostfachbestaetigungUnberuehrt() {
         TestRegister register = new TestRegister();
         MailErfassen erfassen = new MailErfassen(register, null, null, null);
+        PostfachPort.Nachricht gmailNachricht = nachricht();
 
-        MailErfassen.GmailErgebnis erster = erfassen.erfassenGmail(MANDANT, nachricht(), false);
-        MailErfassen.GmailErgebnis zweiter = erfassen.erfassenGmail(MANDANT, nachricht(), false);
+        assertThat(gmailNachricht.absenderBestaetigt()).isFalse();
+        MailErfassen.GmailErgebnis erster = erfassen.erfassenGmail(MANDANT, gmailNachricht, false);
+        MailErfassen.GmailErgebnis zweiter = erfassen.erfassenGmail(MANDANT, gmailNachricht, false);
 
         assertThat(erster).isEqualTo(new MailErfassen.GmailErgebnis(1, 0, 0, 1, 0, List.of()));
         assertThat(zweiter).isEqualTo(new MailErfassen.GmailErgebnis(1, 0, 0, 1, 0, List.of()));
