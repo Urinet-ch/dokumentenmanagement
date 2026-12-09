@@ -156,7 +156,7 @@ public class ExportVerwaltung {
 
     private void jahresfreigabePruefen(Benutzer benutzer, int jahr) {
         if (privaterTreuhender(benutzer) && !jahresfreigabeAktiv(benutzer, jahr)) {
-            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
 
@@ -167,7 +167,7 @@ public class ExportVerwaltung {
     private void eigenenExportPruefen(Benutzer benutzer, Export export) {
         if (privaterTreuhender(benutzer)
                 && (!export.benutzer().equals(benutzer.id()) || !export.rolle().equals(Rolle.TREUHAENDER.name()))) {
-            berechtigung.ohneZugang(Optional.of(benutzer.id()), Optional.of(benutzer.rolle()), Optional.empty());
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }
 

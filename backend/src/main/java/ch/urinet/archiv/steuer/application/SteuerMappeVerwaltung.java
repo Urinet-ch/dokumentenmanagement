@@ -56,6 +56,7 @@ public class SteuerMappeVerwaltung {
         pruefen(benutzer, steuerjahr);
         SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        eigeneMappePruefen(benutzer, mappe);
         if (mappe.status() == SteuerMappeStatus.FERTIG) {
             quellenPruefen(mappe);
         }
@@ -66,7 +67,15 @@ public class SteuerMappeVerwaltung {
     public SteuerMappe status(Benutzer benutzer, UUID id) {
         SteuerMappe mappe = repository.laden(id)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
-        pruefen(benutzer, mappe.steuerjahr());
+        eigeneMappePruefen(benutzer, mappe);
+        try {
+            pruefen(benutzer, mappe.steuerjahr());
+        } catch (FachFehler fehler) {
+            if (fehler.code() == Fehlercode.NICHT_ERLAUBT) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            throw fehler;
+        }
         if (mappe.status() == SteuerMappeStatus.FERTIG) {
             quellenPruefen(mappe);
         }
@@ -78,6 +87,7 @@ public class SteuerMappeVerwaltung {
         pruefen(benutzer, steuerjahr);
         SteuerMappe mappe = repository.laden(id).filter(m -> m.steuerjahr() == steuerjahr)
                 .orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
+        eigeneMappePruefen(benutzer, mappe);
         if (!mappe.herunterladbar(uhr.instant())) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
@@ -92,8 +102,15 @@ public class SteuerMappeVerwaltung {
                 != mappe.anzahlDokumente()) {
             throw new IllegalStateException("Quellen der Steuer-Mappe sind unvollständig");
         }
-        sichtfilter.dokumentePruefen(mappe.steuerjahr(),
-                quellen.stream().map(SteuerMappeRepository.Quelle::dokumentId).distinct().toList());
+        try {
+            sichtfilter.dokumentePruefen(mappe.steuerjahr(),
+                    quellen.stream().map(SteuerMappeRepository.Quelle::dokumentId).distinct().toList());
+        } catch (FachFehler fehler) {
+            if (fehler.code() == Fehlercode.NICHT_ERLAUBT) {
+                throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+            }
+            throw fehler;
+        }
         return quellen;
     }
 
@@ -103,6 +120,12 @@ public class SteuerMappeVerwaltung {
             throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
         }
         if (!kategorien.steuerfunktionAktiv()) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+    }
+
+    private void eigeneMappePruefen(Benutzer benutzer, SteuerMappe mappe) {
+        if (!mappe.benutzer().equals(benutzer.id()) || !mappe.rolle().equals(benutzer.rolle().name())) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
     }

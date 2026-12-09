@@ -12448,10 +12448,10 @@
             }
           },
           "403" : {
-            "description" : "Keine Berechtigung oder eine Quelle nicht sichtbar"
+            "description" : "Keine Berechtigung für das Steuerjahr"
           },
           "404" : {
-            "description" : "Mappe nicht gefunden"
+            "description" : "Mappe nicht gefunden oder nicht sichtbar"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -13067,10 +13067,10 @@
             }
           },
           "403" : {
-            "description" : "Keine Berechtigung oder eine Quelle nicht sichtbar"
+            "description" : "Keine Berechtigung für das Steuerjahr"
           },
           "404" : {
-            "description" : "Mappe nicht gefunden"
+            "description" : "Mappe nicht gefunden oder nicht sichtbar"
           },
           "401" : {
             "description" : "Not Authorized"
@@ -13109,10 +13109,10 @@
             }
           },
           "403" : {
-            "description" : "Keine Berechtigung oder eine Quelle nicht sichtbar"
+            "description" : "Keine Berechtigung für das Steuerjahr"
           },
           "404" : {
-            "description" : "Mappe nicht gefunden oder abgelaufen"
+            "description" : "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
           },
           "401" : {
             "description" : "Not Authorized"

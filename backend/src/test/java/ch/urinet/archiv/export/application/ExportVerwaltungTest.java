@@ -148,7 +148,12 @@ class ExportVerwaltungTest {
                 id))
                 .isInstanceOf(FachFehler.class)
                 .extracting(fehler -> ((FachFehler) fehler).code())
-                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
+        assertThatThrownBy(() -> gesperrt.abrufen(treuhaender,
+                new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), UUID.randomUUID()))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
 
         Jahresfreigabe aktiv = new Jahresfreigabe("urinet", 2025, treuhaender.id(), "synthetischer-inhaber",
                 Instant.parse("2025-01-01T00:00:00Z"), null, null);
@@ -219,13 +224,24 @@ class ExportVerwaltungTest {
                     new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), export.id()))
                     .isInstanceOf(FachFehler.class)
                     .extracting(fehler -> ((FachFehler) fehler).code())
-                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
             assertThatThrownBy(() -> verwaltung.dateiAbrufen(treuhaender,
                     new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), export.id()))
                     .isInstanceOf(FachFehler.class)
                     .extracting(fehler -> ((FachFehler) fehler).code())
-                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_ERLAUBT);
+                    .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
         }
+        UUID unbekannt = UUID.randomUUID();
+        assertThatThrownBy(() -> verwaltung.abrufen(treuhaender,
+                new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), unbekannt))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
+        assertThatThrownBy(() -> verwaltung.dateiAbrufen(treuhaender,
+                new ch.urinet.archiv.mandant.domain.MandantCode("urinet"), unbekannt))
+                .isInstanceOf(FachFehler.class)
+                .extracting(fehler -> ((FachFehler) fehler).code())
+                .isEqualTo(ch.urinet.archiv.gemeinsam.domain.Fehlercode.NICHT_GEFUNDEN);
     }
 
     @Test
