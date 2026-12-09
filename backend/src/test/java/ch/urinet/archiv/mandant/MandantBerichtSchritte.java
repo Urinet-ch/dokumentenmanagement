@@ -28,6 +28,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -250,6 +251,9 @@ public class MandantBerichtSchritte {
             QuarkusTransaction.requiringNew().run(() -> {
                 try (Connection verbindung = datenbank.get().getConnection()) {
                     String schema = new MandantCode(code).schema();
+                    try (Statement trigger = verbindung.createStatement()) {
+                        trigger.execute("set local session_replication_role = replica");
+                    }
                     try (PreparedStatement bericht = verbindung.prepareStatement(
                             "delete from " + schema + ".mandant_bericht where monat = ?")) {
                         bericht.setObject(1, monat.atDay(1));
