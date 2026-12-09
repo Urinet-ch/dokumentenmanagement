@@ -14,6 +14,7 @@ import ch.urinet.archiv.konfiguration.domain.Regel;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.EndpunktWaechterTest;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
@@ -209,6 +210,40 @@ abstract class MandantenIsolationIT {
                 .when().get("/api/v1/dokumente").then().statusCode(400);
         given().auth().oauth2(vhf).queryParam("klassifikation.sitzungsthema", "projekte")
                 .when().get("/api/v1/dokumente").then().statusCode(400);
+    }
+
+    @Test
+    void alleInventarEndpunkteBeachtenDieAuthentifizierungsmarkierung() {
+        for (var endpunkt : EndpunktWaechterTest.inventarEndpunkte()) {
+            String pfad = endpunkt.pfad()
+                    .replace("{jahr}", "2026")
+                    .replace("{nummer}", "1")
+                    .replace("{nr}", "1")
+                    .replace("{position}", "1")
+                    .replaceAll("\\{[^}]+}", "00000000-0000-4000-8000-000000000001");
+            var anfrage = given();
+            if (endpunkt.rechte().equals("@Oeffentlich")) {
+                anfrage.queryParam("domain", "example.org");
+            }
+            if (!endpunkt.methode().equals("GET") && !endpunkt.methode().equals("DELETE")) {
+                anfrage.contentType("application/json").body("{}");
+            }
+            var antwort = switch (endpunkt.methode()) {
+                case "GET" -> anfrage.get(pfad);
+                case "POST" -> anfrage.post(pfad);
+                case "PUT" -> anfrage.put(pfad);
+                case "PATCH" -> anfrage.patch(pfad);
+                case "DELETE" -> anfrage.delete(pfad);
+                default -> throw new IllegalStateException("Unbekannte HTTP-Methode " + endpunkt.methode());
+            };
+            if (endpunkt.rechte().equals("@Oeffentlich")) {
+                assertThat(antwort.statusCode()).as(endpunkt.methode() + " " + endpunkt.pfad())
+                        .isBetween(200, 299);
+            } else {
+                assertThat(antwort.statusCode()).as(endpunkt.methode() + " " + endpunkt.pfad())
+                        .isIn(401, 403);
+            }
+        }
     }
 
     @Test
