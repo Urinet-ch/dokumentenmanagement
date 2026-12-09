@@ -121,6 +121,7 @@ class Werkzeugstarter {
         HttpResponse<String> antwort = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
                 .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (antwort.statusCode() != 200) {
+            LOG.warnf("Werkzeug-Dienst weist %s ab (HTTP %d)", befehl.programm(), antwort.statusCode());
             throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
                     "Werkzeugdienst hat die Anfrage abgewiesen (HTTP " + antwort.statusCode() + ": "
                             + antwort.body().replaceAll("[\\r\\n]", " ").substring(0,
@@ -200,6 +201,7 @@ class Werkzeugstarter {
     }
 
     private static OcrFehlgeschlagen zeitueberschreitung(Befehl befehl) {
+        LOG.warnf("Zeitgrenze des Werkzeugs %s erreicht", befehl.programm());
         return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
                 "Zeitgrenze der Verarbeitung überschritten (" + befehl.programm() + ")");
     }

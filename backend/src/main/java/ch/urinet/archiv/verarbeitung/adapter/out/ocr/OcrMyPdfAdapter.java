@@ -588,6 +588,7 @@ public class OcrMyPdfAdapter implements OcrPort {
     }
 
     private static OcrFehlgeschlagen werkzeugFehler(String programm, Werkzeugstarter.Lauf lauf) {
+        LOG.warnf("Werkzeug %s endet mit Exit-Code %d", programm, lauf.exitCode());
         return new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG, programm + " endete mit Exit-Code "
                 + lauf.exitCode());
     }
