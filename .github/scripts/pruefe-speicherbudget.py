@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Speicherbudget des Zielhosts vor dem Deploy prüfen (Req 16.18, tech.md «Plattform und Betrieb»).
 
-Liest `docker compose config --format json` auf stdin. Jeder Dienst braucht mem_limit und cpus; liegt die Summe
-über dem Budget, bricht der Deploy ab, bevor ein Bundle gebaut wird. Aufruf:
+Liest `docker compose config --format json` auf stdin. Jeder Dienst braucht mem_limit und cpus; die Produktions-API
+und der Migrationsdienst werden nur dann wechselweise budgetiert, wenn die API den erfolgreichen Migrationsabschluss
+als Abhängigkeit hat. Sonst gilt die Summe aller Dienste. Aufruf:
   docker compose -f deploy/infomaniak/compose.yml config --format json | pruefe-speicherbudget.py <MiB> <cpus>
 """
 import json
@@ -52,12 +53,14 @@ def main() -> int:
     compose = json.load(sys.stdin)
     dienste = compose["services"]
     summe_mib, summe_cpus, fehler = Decimal(0), Decimal(0), []
+    ressourcen = {}
     for name, dienst in sorted(dienste.items()):
         if "mem_limit" not in dienst or "cpus" not in dienst:
             fehler.append(f"Dienst {name} ohne mem_limit oder cpus")
             continue
         mib = Decimal(int(dienst["mem_limit"])) / (1024 * 1024)
         cpus = Decimal(str(dienst["cpus"]))
+        ressourcen[name] = (mib, cpus)
         summe_mib += mib
         summe_cpus += cpus
         print(f"{name}: {mib:.0f} MiB, {cpus} CPU")
@@ -66,9 +69,27 @@ def main() -> int:
     if compose.get("name") == "archiv-probe":
         print(f"Deklarierte Summe (nicht gleichzeitig): {summe_mib:.0f} MiB, {summe_cpus} CPU")
         return pruefe_probe(dienste)
-    print(f"Summe: {summe_mib:.0f} MiB (Budget {budget_mib}), {summe_cpus} CPU (Budget {budget_cpus})")
-    if summe_mib > budget_mib or summe_cpus > budget_cpus:
-        fehler.append("Summe über dem Speicherbudget des Zielhosts: Req 16.18 tritt ein. Deploy abbrechen und Budget "
+
+    spitzen_mib, spitzen_cpus = summe_mib, summe_cpus
+    if "api" in ressourcen and "migration" in ressourcen:
+        migration_abhaengigkeit = (
+            dienste.get("api", {}).get("depends_on", {}).get("migration", {})
+        )
+        if migration_abhaengigkeit.get("condition") != "service_completed_successfully":
+            fehler.append("API muss auf den erfolgreichen Abschluss der Migration warten.")
+        else:
+            sonstige = set(ressourcen) - {"api", "migration"}
+            sonstige_mib = sum((ressourcen[name][0] for name in sonstige), Decimal(0))
+            sonstige_cpus = sum((ressourcen[name][1] for name in sonstige), Decimal(0))
+            spitzen_mib = sonstige_mib + max(ressourcen["api"][0], ressourcen["migration"][0])
+            spitzen_cpus = sonstige_cpus + max(ressourcen["api"][1], ressourcen["migration"][1])
+            print(f"Geordnete Startphase: höchstens {spitzen_mib:.0f} MiB, {spitzen_cpus} CPU "
+                  "(API und Migration nacheinander)")
+
+    print(f"Budgetierter Spitzenwert: {spitzen_mib:.0f} MiB (Budget {budget_mib}), "
+          f"{spitzen_cpus} CPU (Budget {budget_cpus})")
+    if spitzen_mib > budget_mib or spitzen_cpus > budget_cpus:
+        fehler.append("Spitzenwert über dem Speicherbudget des Zielhosts: Req 16.18 tritt ein. Deploy abbrechen und Budget "
                       "anpassen.")
     for f in fehler:
         print(f"::error::{f}")

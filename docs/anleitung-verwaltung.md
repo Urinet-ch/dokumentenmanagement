@@ -94,17 +94,24 @@ Dienst. Jeder Aufruf steht im Protokoll als `betreiber:<name>` (`--wer`). Aufruf
 [«Benutzerverwaltung: normaler Weg»](../README.md#benutzerverwaltung-normaler-weg); hier die Bedeutung:
 
 ### Datenbankmigration und Eigentümerzugang
-Der Migrationslauf muss als kurzlebiger Dienst im selben Compose-Deploy vor API und Worker erfolgreich enden
-(`depends_on: service_completed_successfully`). Er verwendet dasselbe Artefakt und migriert `public` sowie alle aktiven
-Mandantenschemas. API und Worker prüfen vor ihrer Readiness sämtliche Changesets des Artefakts, führen aber keine
-Migration aus. Dafür benötigen sie nur `archiv_db_app`; `archiv_db_owner` gehört ausschliesslich zum Migrations- und
-Admin-Prozess. Die Compose-Einbindung, einschliesslich Restore- und Mess-Stacks, ist noch durch Fabian umzusetzen.
+Der Dienst `migration` im Produktions-Compose verwendet dasselbe Artefakt wie API und Worker und führt
+`archiv datenbank migrieren` aus. Er migriert `public` sowie alle aktiven Mandantenschemas. API und Worker hängen von
+seinem erfolgreichen Abschluss ab (`depends_on: service_completed_successfully`); bei Fehler oder Abbruch bleiben beide
+gestoppt. Danach prüfen sie vor ihrer Readiness sämtliche Changesets des Artefakts, führen aber keine Migration aus.
+Der Migrationsdienst und die Laufzeitdienste verwenden je ihre erforderlichen Secret-Dateien; vertrauliche Werte stehen
+nicht in Compose-Umgebungsvariablen.
 
-Mandanten anlegen oder abbauen darf nicht über einen langlebigen API-/Worker-Container erfolgen. Bis der entsprechende
-kurzlebige Compose-Aufruf bereitsteht, die Änderung nicht auf der VPS ausführen. Der freigegebene Weg muss den
-Migrationsdienst mit dem Admin-Kommando starten, das Ende abwarten und den Exit-Code prüfen; danach API-Readiness und
-Mandantenstatus kontrollieren. Für den Rückweg bei fehlgeschlagener Migration das Update abbrechen und den vorherigen
-Stack beibehalten; keine manuelle Rückmigration ausführen.
+Für den Deploy-Ablauf: Datenbank gesund abwarten, Migrationsdienst mit dem neuen Artefakt erfolgreich beenden lassen,
+danach API und Worker starten und deren Readiness prüfen. Bei fehlgeschlagener Migration den Deploy abbrechen; API und
+Worker dürfen nicht gestartet werden. Vorhandenen Stack beibehalten und keine manuelle Rückmigration ausführen.
+Nach erfolgreicher Migration normale Anwendungsfunktion und vollständigen Changeset-Stand prüfen.
+
+Benötigte GitHub-Secrets: `ARCHIV_DB_OWNER`, `ARCHIV_DB_APP`, `S3_APP_ZUGANG_ID`,
+`S3_APP_ZUGANG_GEHEIMNIS`, `INFOMANIAK_AI_TOKEN` und `ARCHIV_MANIFEST_KEY`; die Compose-Dateien heissen
+`archiv_db_owner`, `archiv_db_app`, `s3_app_zugang_id`, `s3_app_zugang_geheimnis`, `infomaniak_ai_token` und
+`archiv_manifest_key`. Nur der Migrationsdienst erhält `ARCHIV_DB_OWNER` beziehungsweise `archiv_db_owner`; API und
+Worker erhalten als Datenbankzugang nur `archiv_db_app`. Für weitere Betreiberkommandos mit Datenbankzugriff den
+kurzlebigen Migrationsdienst verwenden; nie eine zweite JVM im laufenden API-/Worker-Container starten.
 
 | Kommando | Wirkung |
 | --- | --- |
