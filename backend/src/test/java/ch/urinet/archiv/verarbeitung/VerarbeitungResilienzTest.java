@@ -37,6 +37,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -141,6 +142,30 @@ class VerarbeitungResilienzTest {
         assertThat((String) hilfe.dokument(MANDANT, id).get("fehler"))
                 .contains("Zeit- oder Ressourcengrenze")
                 .doesNotContain("nach 3 Versuchen");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Verarbeitungsprüfung")
+    void beschaedigtesPdfEndetNachWiederholungenMitFehlerOhneDateiinhalt() throws Exception {
+        String inhalt = "Synthetischer PDF-Inhalt der ungueltig ist";
+        UUID id = hilfe.anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+                "application/pdf", inhalt.getBytes(StandardCharsets.UTF_8))));
+        long auftrag = hilfe.einreihen(MANDANT, id);
+
+        for (int versuch = 1; versuch <= 3; versuch++) {
+            starten(worker(ablage, ocr)).get(30, TimeUnit.SECONDS);
+            if (versuch < 3) {
+                assertThat(auftraege.zeile(auftrag).status()).isEqualTo("OFFEN");
+                auftraege.aendern(auftrag, "nicht_vor = now()");
+            }
+        }
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(auftraege.zeile(auftrag).versuche()).isEqualTo(3);
+        Map<String, Object> dokument = hilfe.dokument(MANDANT, id);
+        assertThat(dokument).containsEntry("status", "FEHLER").containsEntry("pdfa_fehlt", false)
+                .containsEntry("s3_pdfa", null);
+        assertThat((String) dokument.get("fehler")).contains("nach 3 Versuchen").doesNotContain(inhalt);
     }
 
     @Test
