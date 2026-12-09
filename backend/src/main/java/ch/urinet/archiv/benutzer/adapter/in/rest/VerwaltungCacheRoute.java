@@ -9,12 +9,11 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.Config;
 
 import java.util.Arrays;
-import java.util.List;
 
 @ApplicationScoped
 public class VerwaltungCacheRoute {
 
-    private final List<String> verwaltung;
+    private final String apiBasis;
 
     @Inject
     public VerwaltungCacheRoute(Config config) {
@@ -22,9 +21,7 @@ public class VerwaltungCacheRoute {
     }
 
     VerwaltungCacheRoute(String restPfad) {
-        String basis = restPfad.endsWith("/") ? restPfad.substring(0, restPfad.length() - 1) : restPfad;
-        verwaltung = List.of(basis + "/rollen", basis + "/benutzer", basis + "/mandant/einstellungen",
-                basis + "/wissensbasis/einstellungen", basis + "/konfiguration/versionen");
+        apiBasis = restPfad.endsWith("/") ? restPfad.substring(0, restPfad.length() - 1) : restPfad;
     }
 
     void einrichten(@Observes Router router) {
@@ -34,7 +31,8 @@ public class VerwaltungCacheRoute {
 
     void behandeln(RoutingContext kontext) {
         String pfad = kontext.normalizedPath().replaceAll(";[^/]*", "").replaceAll("/{2,}", "/");
-        if (verwaltung.stream().anyMatch(p -> pfad.equals(p) || pfad.startsWith(p + "/"))) {
+        if ((pfad.equals(apiBasis) || pfad.startsWith(apiBasis + "/"))
+                && !pfad.equals(apiBasis + "/branding")) {
             kontext.addHeadersEndHandler(ignoriert -> {
                 boolean vorhanden = kontext.response().headers().getAll(HttpHeaders.CACHE_CONTROL).stream()
                         .flatMap(wert -> Arrays.stream(wert.split(",")))
