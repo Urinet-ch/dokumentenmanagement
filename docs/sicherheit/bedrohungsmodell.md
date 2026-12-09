@@ -214,7 +214,10 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **E** Erfassungs-Schlüssel erreicht interne Funktionen (MF-15).
 - Vorhanden: `@WebseitenZugang`, `LeseZugriffFilter` (Kappung der Stufe), `WebseitenGrenzenFilter`, `WebseitenSperre`,
   fester Filter in `WebseitenLesenResource`, Monatsbudget `archiv.webseite.chat.monatsbudget-tokens`, Prüfung nach
-  OWASP API Top 10 (`docs/abnahme/owasp-api-top10.md`, Stand 17.11.2026).
+  OWASP API Top 10 (`docs/abnahme/owasp-api-top10.md`, Stand 17.11.2026). Alle Endpunkte der Erfassung verwenden
+  eine Sicht nur auf Dokumente mit Referenz der authentifizierten Webseite; `quelle = 'WEBSEITE'` allein reicht nicht.
+  Nicht zugehörige Dokument-IDs antworten wie unbekannte IDs, auch bei Schreibaktionen. Die PWA-Sicht der
+  Geschäftsstelle bleibt davon getrennt.
 
 ### G4 Lokale Clients → `/api/v1`
 - **S** Gestohlene Token-Datei vom Entwicklerrechner (MF-10, MF-44).
