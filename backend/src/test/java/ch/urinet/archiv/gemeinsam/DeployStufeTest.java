@@ -122,11 +122,12 @@ class DeployStufeTest {
     }
 
     @Test
-    void migrationsSecretIstNurBeiDerSeparatenMigrationPflicht() throws IOException {
+    void migrationsSecretIstNurBeimMigrationsdienstPflicht() throws IOException {
         Map<String, Object> compose = compose(COMPOSE);
+        Map<String, Map<String, Object>> dienste = composeDienste(compose);
         @SuppressWarnings("unchecked")
-        List<Object> secrets = (List<Object>) composeDienste(compose).get("api").get("secrets");
-        assertThat(secrets.remove("archiv_db_owner")).isTrue();
+        List<Object> apiSecrets = (List<Object>) dienste.get("api").get("secrets");
+        assertThat(apiSecrets).doesNotContain("archiv_db_owner");
         Map<String, String> umgebung = apiUmgebung();
         umgebung.put("ARCHIV_ROLLE", "worker");
         umgebung.put("QUARKUS_LIQUIBASE_MIGRATE_AT_START", "false");
@@ -134,8 +135,14 @@ class DeployStufeTest {
         umgebung.put("ARCHIV_ROLLE", "api");
         umgebung.put("QUARKUS_LIQUIBASE_MIGRATE_AT_START", "true");
         assertThatCode(() -> secretsPruefen(compose, "api", umgebung)).doesNotThrowAnyException();
+
+        @SuppressWarnings("unchecked")
+        List<Object> migrationSecrets = (List<Object>) dienste.get("migration").get("secrets");
+        assertThat(migrationSecrets).contains("archiv_db_owner");
         umgebung.put("ARCHIV_ROLLE", "migration");
-        assertThatThrownBy(() -> secretsPruefen(compose, "api", umgebung))
+        assertThatCode(() -> secretsPruefen(compose, "migration", umgebung)).doesNotThrowAnyException();
+        assertThat(migrationSecrets.remove("archiv_db_owner")).isTrue();
+        assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung))
                 .hasMessageContaining("archiv_db_owner");
     }
 

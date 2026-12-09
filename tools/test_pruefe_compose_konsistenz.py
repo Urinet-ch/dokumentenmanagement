@@ -87,6 +87,15 @@ class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
 
+    def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
+        daten = modell()
+        migration = copy.deepcopy(daten["services"]["db"])
+        migration["image"] = "archiv:current"
+        migration.pop("healthcheck")
+        daten["services"]["migration"] = migration
+
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+
     def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
         for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):
             for protokoll in ("http", "tcp"):
