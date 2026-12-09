@@ -41,8 +41,8 @@ public class SteuerMappeStatusResource {
     @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
     @Operation(summary = "PDF-Steuermappe anhand ihrer ID abfragen")
     @APIResponse(responseCode = "200", description = "Auftragsstatus und Fortschritt")
-    @APIResponse(responseCode = "403", description = "Keine Berechtigung für das Steuerjahr")
-    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden oder nicht sichtbar")
+    @APIResponse(responseCode = "403", description = "Keine Berechtigung oder eine Quelle nicht sichtbar")
+    @APIResponse(responseCode = "404", description = "Mappe nicht gefunden")
     public Response status(@PathParam("id") String id) {
         aufloesung.pruefen();
         Benutzer benutzer = new Benutzer(identitaet.getPrincipal().getName(),

@@ -10113,9 +10113,9 @@ paths:
             application/json:
               schema: {}
         "403":
-          description: Keine Berechtigung für das Steuerjahr
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
       security:
@@ -10571,9 +10571,9 @@ paths:
             application/json:
               schema: {}
         "403":
-          description: Keine Berechtigung für das Steuerjahr
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: Mappe nicht gefunden oder nicht sichtbar
+          description: Mappe nicht gefunden
         "401":
           description: Not Authorized
       security:
@@ -10605,9 +10605,9 @@ paths:
           content:
             application/pdf: {}
         "403":
-          description: Keine Berechtigung für das Steuerjahr
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
         "404":
-          description: "Mappe nicht gefunden, nicht sichtbar oder abgelaufen"
+          description: Mappe nicht gefunden oder abgelaufen
         "401":
           description: Not Authorized
       security:
