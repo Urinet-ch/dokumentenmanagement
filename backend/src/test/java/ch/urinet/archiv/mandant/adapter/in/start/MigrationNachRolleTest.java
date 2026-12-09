@@ -10,14 +10,15 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Nur API und Admin-Kommando migrieren {@code db/public}; der Worker nie (design.md «Mandant»). */
+/** Die Migrationsrolle führt in prod die getrennte Migration aus; Dev und Tests behalten den bisherigen Startpfad. */
 class MigrationNachRolleTest {
 
     @Test
-    void nurApiUndKommandoMigrieren() {
+    void laufzeitrollenVerhaltenBleibtInDevUndTestKompatibel() {
         assertThat(migriert("api,worker", "true")).isTrue();
         assertThat(migriert("api", "true")).isTrue();
         assertThat(migriert("kommando", "true")).isTrue();
+        assertThat(migriert("migration", "true")).isTrue();
         assertThat(migriert("worker", "true")).isFalse();
         assertThat(migriert(" worker ", "true")).isFalse();
         assertThat(migriert("worker , api ", "true")).isTrue();
@@ -27,6 +28,23 @@ class MigrationNachRolleTest {
     @Test
     void ausgeschaltetBleibtAus() {
         assertThat(migriert("api", "false")).isFalse();
+    }
+
+    @Test
+    void produktiveMigrationIstGetrenntUndZugaengeBleibenKurzlebig() {
+        SmallRyeConfig api = produktivConfig("api,worker");
+        assertThat(api.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class)).isFalse();
+        assertThat(api.getOptionalValue("quarkus.liquibase.username", String.class)).isEmpty();
+        assertThat(api.getOptionalValue("quarkus.liquibase.password", String.class)).isEmpty();
+
+        SmallRyeConfig migration = produktivConfig("migration");
+        assertThat(migration.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class)).isTrue();
+        assertThat(migration.getValue("quarkus.liquibase.username", String.class)).isEqualTo("archiv_owner");
+        assertThat(migration.getValue("quarkus.liquibase.password", String.class)).isEqualTo("synthetisch");
+
+        SmallRyeConfig kommando = produktivConfig("kommando");
+        assertThat(kommando.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class)).isFalse();
+        assertThat(kommando.getValue("quarkus.liquibase.username", String.class)).isEqualTo("archiv_owner");
     }
 
     @Test
@@ -45,5 +63,16 @@ class MigrationNachRolleTest {
                         "probe", 100))
                 .build();
         return config.getValue(MigrationNachRolle.MIGRIEREN, Boolean.class);
+    }
+
+    private static SmallRyeConfig produktivConfig(String rolle) {
+        Map<String, String> werte = Map.of(
+                MigrationNachRolle.MIGRIEREN, "true",
+                MigrationNachRolle.GETRENNTE_MIGRATION, "true",
+                "archiv.rolle", rolle,
+                "quarkus.liquibase.username", "archiv_owner",
+                "quarkus.liquibase.password", "synthetisch");
+        return new SmallRyeConfigBuilder().addDefaultInterceptors().withInterceptors(new MigrationNachRolle())
+                .withSources(new PropertiesConfigSource(werte, "probe", 100)).build();
     }
 }

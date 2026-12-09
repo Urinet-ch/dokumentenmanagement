@@ -10,6 +10,7 @@ import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -28,6 +29,7 @@ import java.util.function.Supplier;
 public class MigrationBeimStart {
 
     static final String VALIDIEREN = "validate";
+    static final String GETRENNTE_MIGRATION = "archiv.db.migration-separat";
 
     /** Was der Start mit den Mandanten-Schemas tut. */
     enum Schritt { NICHTS, MIGRIEREN, PRUEFEN }
@@ -35,13 +37,14 @@ public class MigrationBeimStart {
     void beimStart(@Observes StartupEvent start,
                    @ConfigProperty(name = "archiv.rolle") String rollen,
                    @ConfigProperty(name = "quarkus.liquibase.migrate-at-start") boolean migrieren,
+                   @ConfigProperty(name = GETRENNTE_MIGRATION, defaultValue = "false") boolean getrennteMigration,
                    @ConfigProperty(name = "quarkus.hibernate-orm.schema-management.strategy") String strategie,
                    InjectableInstance<AgroalDataSource> datenquelle,
                    Instance<MandantMigration> migration,
                    SchemaBereitschaft bereitschaft) {
         boolean datenquelleAktiv = !datenquelle.listActive().isEmpty();
-        ausfuehren(entscheiden(rollen, migrieren, strategie, datenquelleAktiv), meldet(rollen, datenquelleAktiv),
-                migration::get, bereitschaft::melden);
+        ausfuehren(entscheiden(rollen, migrieren, getrennteMigration, strategie, datenquelleAktiv),
+                meldet(rollen, datenquelleAktiv), migration::get, bereitschaft::melden);
     }
 
     /** Führt den Schritt aus und meldet danach die Bereitschaft; eine Ausnahme bricht vor der Meldung ab. */
@@ -59,19 +62,24 @@ public class MigrationBeimStart {
     }
 
     /**
-     * Das Admin-Kommando migriert nur das neue Schema, nicht die bestehenden; es meldet darum ebenso wenig Bereitschaft
-     * wie ein Start ohne Datasource.
+     * Kurzlebige Migrations- und Admin-Prozesse melden keine Laufzeitbereitschaft.
      */
     static boolean meldet(String rollen, boolean datenquelleAktiv) {
-        return datenquelleAktiv && !Rollen.lesen(rollen).contains("kommando");
+        return datenquelleAktiv && Rollen.lesen(rollen).stream()
+                .noneMatch(Set.of("kommando", "migration")::contains);
     }
 
     static Schritt entscheiden(String rollen, boolean migrieren, String strategie, boolean datenquelleAktiv) {
+        return entscheiden(rollen, migrieren, false, strategie, datenquelleAktiv);
+    }
+
+    static Schritt entscheiden(String rollen, boolean migrieren, boolean getrennteMigration,
+                               String strategie, boolean datenquelleAktiv) {
         var rolle = Rollen.lesen(rollen);
         if (rolle.contains("kommando") || !datenquelleAktiv) {
             return Schritt.NICHTS;
         }
-        if (migrieren && rolle.contains("api")) {
+        if (migrieren && (rolle.contains("migration") || !getrennteMigration && rolle.contains("api"))) {
             return Schritt.MIGRIEREN;
         }
         return VALIDIEREN.equals(strategie) ? Schritt.PRUEFEN : Schritt.NICHTS;

@@ -44,6 +44,14 @@ class MigrationEntscheidTest {
     }
 
     @Test
+    void produktiveLaufzeitPrueftUndMigrationLaeuftGetrennt() {
+        assertThat(entscheiden("api,worker", true, true, "validate", true)).isEqualTo(Schritt.PRUEFEN);
+        assertThat(entscheiden("migration", true, true, "validate", true)).isEqualTo(Schritt.MIGRIEREN);
+        assertThat(entscheiden("kommando", true, true, "validate", true)).isEqualTo(Schritt.NICHTS);
+        assertThat(meldet("migration", true)).isFalse();
+    }
+
+    @Test
     void bereitschaftErstNachErfolgreicherMigrationOderPruefung() {
         AtomicInteger gemeldet = new AtomicInteger();
         ausfuehren(Schritt.MIGRIEREN, true, () -> migration(false), gemeldet::incrementAndGet);

@@ -99,6 +99,16 @@ class SecretPruefungTest {
     }
 
     @Test
+    void laufzeitrolleBrauchtBeiGetrennterMigrationKeinenEigentuemerZugang() throws IOException {
+        dateien("archiv_db_app", "s3_app_zugang_id", "s3_app_zugang_geheimnis", "infomaniak_ai_token",
+                "archiv_manifest_key", "keycloak_verwaltung_secret");
+        SmallRyeConfig laufzeit = config("api", Map.of("archiv.db.migration-separat", "true"));
+
+        assertThatCode(() -> laufzeit.getValue(DB_APP, String.class)).doesNotThrowAnyException();
+        assertThat(laufzeit.getOptionalValue(DB_OWNER, String.class)).isEmpty();
+    }
+
+    @Test
     void keycloakSecretNurFuerApiUndKommando() throws IOException {
         dateien("archiv_db_app");
         Map<String, String> ohneMigration = Map.of(SecretPruefung.PFLICHT, "archiv_db_app",

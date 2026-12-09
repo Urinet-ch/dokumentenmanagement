@@ -9,6 +9,7 @@ import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.mandant.domain.MandantVerwaltungsrollen;
+import io.agroal.api.AgroalDataSource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;
 import io.quarkus.test.junit.TestProfile;
@@ -48,6 +49,11 @@ class MandantEigentuemerTest {
         public Map<String, String> getConfigOverrides() {
             return Map.of(
                     "quarkus.datasource.devservices.init-script-path", "db-test/rollen.sql",
+                    "archiv.rolle", "migration",
+                    "quarkus.datasource.devservices.username", "quarkus",
+                    "quarkus.datasource.devservices.password", "dev-nur-test",
+                    "quarkus.datasource.username", "archiv_app",
+                    "quarkus.datasource.password", "app-nur-test",
                     "quarkus.liquibase.username", "archiv_owner",
                     "quarkus.liquibase.password", "owner-nur-test");
         }
@@ -55,6 +61,9 @@ class MandantEigentuemerTest {
 
     @Inject
     MandantProvisionierung provisionierung;
+
+    @Inject
+    AgroalDataSource laufzeitDatenquelle;
 
     @Inject
     MandantDatenbank datenbank;
@@ -67,6 +76,28 @@ class MandantEigentuemerTest {
 
     @Inject
     MandantAbbauRegister abbauRegister;
+
+    @Test
+    void laufzeitDatenquelleVerwendetAppRolle() throws SQLException {
+        try (Connection verbindung = laufzeitDatenquelle.getConnection();
+             Statement befehl = verbindung.createStatement();
+             ResultSet nutzer = befehl.executeQuery("select current_user")) {
+            assertThat(nutzer.next()).isTrue();
+            assertThat(nutzer.getString(1)).isEqualTo("archiv_app");
+        }
+    }
+
+    @Test
+    void migrationenVerwendenEigentuemerrolle() throws SQLException {
+        datenbank.schemaAnlegen("m_probe_migration");
+        try (Connection verbindung = laufzeitDatenquelle.getConnection();
+             Statement befehl = verbindung.createStatement();
+             ResultSet eigentuemer = befehl.executeQuery("select tableowner from pg_tables "
+                     + "where schemaname = 'm_probe_migration' and tablename = 'databasechangelog'")) {
+            assertThat(eigentuemer.next()).isTrue();
+            assertThat(eigentuemer.getString(1)).isEqualTo("archiv_owner");
+        }
+    }
 
     @Test
     void expliziteVerwaltungsrollenWerdenImRegisterGespeichert() throws SQLException {
@@ -147,6 +178,10 @@ class MandantEigentuemerTest {
             befehl.execute("delete from m_probe_eigner.dokumentart where code = 'APP_PROBE'");
 
             verweigert(befehl, "create table m_probe_eigner.x()");
+            assertThatThrownBy(() -> befehl.execute("alter table m_probe_eigner.dokumentart add column probe text"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("must be owner");
+            assertThatThrownBy(() -> befehl.execute("drop table m_probe_eigner.dokumentart"))
+                    .isInstanceOf(SQLException.class).hasMessageContaining("must be owner");
             for (String tabelle : List.of("databasechangelog", "databasechangeloglock")) {
                 verweigert(befehl, "select count(*) from m_probe_eigner." + tabelle);
                 verweigert(befehl, "update m_probe_eigner." + tabelle + " set id = id");
@@ -636,8 +671,8 @@ class MandantEigentuemerTest {
     private static Connection verbinden() throws SQLException {
         var config = ConfigProvider.getConfig();
         return DriverManager.getConnection(config.getValue("quarkus.datasource.jdbc.url", String.class),
-                config.getValue("quarkus.datasource.username", String.class),
-                config.getValue("quarkus.datasource.password", String.class));
+                config.getValue("quarkus.datasource.devservices.username", String.class),
+                config.getValue("quarkus.datasource.devservices.password", String.class));
     }
 
     private static Connection verbinden(String benutzer, String passwort) throws SQLException {
