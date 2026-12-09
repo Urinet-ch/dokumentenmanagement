@@ -6,7 +6,7 @@ Am Handy fehlt oft gerade das Netz. Erfassen geht trotzdem: Ihre Aufnahmen bleib
 
 Im Teil «Warteschlange» der Seite «Erfassen» steht «Wartet auf Upload» mit der Zahl der Erfassungen, die noch auf diesem Gerät liegen. Sie bleiben dort auch, wenn Sie die App schliessen oder das Handy neu starten.
 Der Link «So funktioniert es» bei der Warteschlange und bei fehlgeschlagenen Uploads öffnet diese Hilfe, ohne die Seite zu verlassen.
-Fehlerhafte Aufnahmen, die älter als 7 Tage sind, werden beim Start der App automatisch entfernt. Aufnahmen anderer Benutzer werden entfernt, sobald eine Anmeldung vorliegt und sie älter als 7 Tage sind.
+Fehlerhafte Aufnahmen und Aufnahmen ohne Benutzer, die älter als 7 Tage sind, werden beim Start der App automatisch entfernt. Aufnahmen anderer Benutzer werden entfernt, sobald eine Anmeldung vorliegt und sie älter als 7 Tage sind. Ist der Aufnahmezeitpunkt nicht lesbar, wird die Aufnahme ebenfalls entfernt.
 
 Hochgeladen wird von selbst, sobald das Gerät online ist und Sie angemeldet sind: beim Start der App, wenn die Verbindung zurückkommt, nach der Anmeldung und gleich nach dem Erfassen. Erfolgreich hochgeladene Erfassungen verschwinden aus der Warteschlange. Ist ein Dokument schon im Archiv, gilt die Erfassung ebenfalls als hochgeladen.
 
@@ -41,7 +41,7 @@ So gehen Sie vor:
 1. Wählen Sie bei der Erfassung «Erneut versuchen». Sie kommt zurück in die Warteschlange.
 2. Klappt es wieder nicht, versuchen Sie es später noch einmal oder wählen Sie «Löschen» und bestätigen Sie mit «Endgültig löschen». Erfassen Sie das Dokument dann neu.
 
-> **Achtung:** «Löschen» entfernt die Erfassung endgültig von diesem Gerät. Sie wurde nie hochgeladen und lässt sich nicht wiederherstellen. Von sich aus löscht die App eine Erfassung unter «Nicht hochgeladen» nie.
+> **Achtung:** «Löschen» entfernt die Erfassung endgültig von diesem Gerät. Sie wurde nie hochgeladen und lässt sich nicht wiederherstellen. Fehlerhafte Aufnahmen werden nach 7 Tagen auch automatisch entfernt.
 
 ## Mehrere Personen am selben Gerät
 

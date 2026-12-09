@@ -87,11 +87,44 @@ Funktionalität: Handy-Erfassung
     Und ich 1 Seite aufnehme
     Und ich die Erfassung abschliesse
     Dann hat das Archiv einen Upload-Versuch erhalten
+    Und enthält der lokale Speicher 1 wartende und 0 fehlerhafte eigene Aufnahmen sowie 0 fremde Aufnahmen
     Wenn ich mich unter «Mein Konto» abmelde
     Dann fragt die App vor dem Abmelden nach den eigenen Aufnahmen
     Wenn ich meine Aufnahmen «Behalten und abmelden» wähle
     Dann hat Keycloak die Abmeldung erhalten
     Und liegen 1 Erfassung im lokalen Speicher
+    Und sind die gemerkten eigenen und fremden Aufnahmen mit ihren Blobs unverändert
+
+  @req-4.4
+  Szenario: Beim Abmelden lösche ich meine wartenden und fehlerhaften Aufnahmen, nicht aber fremde
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
+    Dann hat Keycloak die Abmeldung erhalten
+    Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
+    Wenn ich mich anmelde
+    Und ich im Menü «Erfassen» wähle
+    Und ich auf «Behalten» klicke
+    Und das Archiv lehnt den nächsten Upload mit Status 400 und der Meldung «Die Anfrage ist ungültig.» ab
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann sehe ich die Erfassung unter «Nicht hochgeladen» mit der Meldung «Die Anfrage ist ungültig.»
+    Wenn das Archiv antwortet auf den nächsten Upload mit Status 503
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv 3 Upload-Versuche erhalten
+    Und enthält der lokale Speicher 1 wartende und 1 fehlerhafte eigene Aufnahmen sowie 1 fremde Aufnahmen
+    Wenn ich mich unter «Mein Konto» abmelde
+    Dann fragt die App vor dem Abmelden nach den eigenen Aufnahmen
+    Wenn ich meine Aufnahmen «Löschen und abmelden» wähle
+    Dann hat Keycloak 2 Abmeldungen erhalten
+    Und liegen 1 Erfassung im lokalen Speicher
+    Und sind die gemerkten eigenen Aufnahmen samt Blobs gelöscht und die fremden unverändert
 
   @req-4.4 @req-4.5 @req-4.7 @req-4.9
   Szenario: Offline erfasste Seiten lädt die App hoch, sobald die Verbindung besteht

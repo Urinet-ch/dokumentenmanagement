@@ -12,7 +12,7 @@ import { WarteschlangeUpload } from './warteschlange-upload';
 /** Nach einem Fehlversuch im Online-Zustand: neuer Versuch nach Fehlversuche × diese Zeit. */
 export const WIEDERHOLEN_NACH_MS = 30_000;
 
-/** Höchstalter für fehlerhafte und fremde Einträge auf diesem Gerät. */
+/** Höchstalter für fehlerhafte, fremde und nicht zugeordnete Einträge auf diesem Gerät. */
 export const WARTESCHLANGE_MAX_ALTER_TAGE = 7;
 
 const MELDUNGEN: Meldungen = {
@@ -34,7 +34,7 @@ const MELDUNGEN: Meldungen = {
  *
  * Benutzerwechsel (Req 4.10): Meldet sich ein anderer Inhaber an und liegen wartende Einträge anderer Inhaber vor, hält
  * `fremdeFrage` die Frage bereit («Löschen» oder «Behalten»). Gemerkt wird nur im Arbeitsspeicher, wem schon gefragt
- * wurde. Fehlerhafte und fremde Einträge werden nach Ablauf des Höchstalters entfernt (Req 4.11).
+ * wurde. Fehlerhafte, fremde und nicht zugeordnete Einträge werden nach Ablauf des Höchstalters entfernt (Req 4.11).
  */
 @Injectable({ providedIn: 'root' })
 export class WarteschlangeService {
@@ -47,6 +47,7 @@ export class WarteschlangeService {
   private readonly bereinigungFehlerIntern = signal(false);
   readonly bereinigungFehler = this.bereinigungFehlerIntern.asReadonly();
   private laeuft: Promise<void> | null = null;
+  private loeschung: Promise<void> | null = null;
   private bereinigungLauf: Promise<void> = Promise.resolve();
   private nochmal = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -220,15 +221,26 @@ export class WarteschlangeService {
 
   /** Entfernt genau die angegebenen eigenen Einträge samt Originalen und Arbeitsfassungen. */
   async eigeneLoeschen(ids: readonly string[]): Promise<void> {
-    const eigeneIds = new Set(this.eigeneIds());
+    const vorher = this.loeschung;
+    let freigeben!: () => void;
+    const sperre = new Promise<void>((resolve) => (freigeben = resolve));
+    this.loeschung = sperre;
     try {
+      await vorher;
+      await this.laeuft;
+      const eigeneIds = new Set(this.eigeneIds());
       for (const id of ids) {
         if (eigeneIds.has(id)) {
           await this.speicher.loeschen(id);
         }
       }
     } finally {
-      await this.neuLaden();
+      try {
+        await this.neuLaden();
+      } finally {
+        if (this.loeschung === sperre) this.loeschung = null;
+        freigeben();
+      }
     }
   }
 
@@ -251,6 +263,9 @@ export class WarteschlangeService {
    * während eines Laufs hängt einen weiteren an; das Versprechen erfüllt sich erst nach allen.
    */
   verarbeiten(): Promise<void> {
+    if (this.loeschung) {
+      return this.loeschung.then(() => this.verarbeiten());
+    }
     if (this.laeuft) {
       this.nochmal = true;
       return this.laeuft;
@@ -371,9 +386,10 @@ export class WarteschlangeService {
     const inhaber = this.angemeldet();
     for (const eintrag of this.alleEintraege()) {
       const zeitpunkt = Date.parse(eintrag.aufgenommen);
-      const abgelaufen = Number.isFinite(zeitpunkt) && zeitpunkt < grenze;
+      const unlesbar = !Number.isFinite(zeitpunkt);
+      const abgelaufen = unlesbar || zeitpunkt < grenze;
       const fremd = !!inhaber && !!eintrag.benutzer && !gehoert(eintrag, inhaber);
-      if (abgelaufen && (eintrag.zustand === 'fehlerhaft' || fremd)) {
+      if (abgelaufen && (unlesbar || eintrag.zustand === 'fehlerhaft' || fremd || !eintrag.benutzer)) {
         await this.speicher.loeschen(eintrag.id);
       }
     }

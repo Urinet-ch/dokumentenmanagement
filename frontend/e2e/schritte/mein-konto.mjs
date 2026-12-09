@@ -101,6 +101,10 @@ When('ich meine Aufnahmen «Behalten und abmelden» wähle', async function () {
   await this.seite.getByRole('button', { name: 'Behalten und abmelden', exact: true }).click();
 });
 
+When('ich meine Aufnahmen «Löschen und abmelden» wähle', async function () {
+  await this.seite.getByRole('button', { name: 'Löschen und abmelden', exact: true }).click();
+});
+
 Then(/^zeigt die Kopfzeile rechts nur «(.+)» und «(.+)»$/, async function (erstes, zweites) {
   assert.deepEqual(await rechtsInDerKopfzeile(this), [erstes, zweites]);
 });

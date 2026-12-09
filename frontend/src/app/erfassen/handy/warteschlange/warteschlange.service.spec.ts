@@ -254,14 +254,32 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     await speicher.speichern(eintrag('neu-fremd', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE - 1), 'u2'));
     await speicher.speichern(eintrag('alt-eigen', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), 'u1'));
     await speicher.speichern(eintrag('ohne-benutzer', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE + 1), undefined));
+    await speicher.speichern(eintrag('neu-ohne-benutzer', aufgenommenVor(WARTESCHLANGE_MAX_ALTER_TAGE - 1), undefined));
+    await speicher.speichern(eintrag('ungueltig-eigen', 'kein Datum', 'u1'));
+    await speicher.speichern(eintrag('ungueltig-ohne-benutzer', 'kein Datum', undefined));
     await schlange['neuLaden']();
 
     anmeldung.als('u1');
     TestBed.tick();
     await schlange.bereinigungAbwarten();
 
-    expect([...speicher.inhalt.keys()].sort()).toEqual(['alt-eigen', 'neu-fremd', 'ohne-benutzer']);
+    expect([...speicher.inhalt.keys()].sort()).toEqual(['alt-eigen', 'neu-fremd', 'neu-ohne-benutzer']);
     expect(upload.gesendet).toEqual([]);
+  });
+
+  it('bereinigt alte Einträge ohne Benutzer bereits vor einer Anmeldung', async () => {
+    const eintrag: Eintrag = {
+      id: 'ohne-benutzer',
+      aufgenommen: new Date(Date.now() - (WARTESCHLANGE_MAX_ALTER_TAGE + 1) * 86_400_000).toISOString(),
+      seiten: [seite()],
+      fehlversuche: 0,
+      zustand: 'wartet',
+    };
+    await speicher.speichern(eintrag);
+    await speicher.speichern({ ...eintrag, id: 'neu', aufgenommen: new Date().toISOString() });
+    const neu = TestBed.runInInjectionContext(() => new WarteschlangeService());
+    await neu.geladen;
+    expect([...speicher.inhalt.keys()]).toEqual(['neu']);
   });
 
   it('löscht beim Abmelden nur die eigenen Einträge samt Aufnahmen', async () => {
@@ -276,8 +294,10 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
       mandant: 'urinet',
     };
     const fremderEintrag = { ...eigenerEintrag, id: 'fremd', benutzer: 'u2' };
+    const eigenerFehler = { ...eigenerEintrag, id: 'eigen-fehlerhaft', zustand: 'fehlerhaft' as const };
     const ohneBenutzer = { ...eigenerEintrag, id: 'ohne-benutzer', benutzer: undefined, mandant: undefined };
     await speicher.speichern(eigenerEintrag);
+    await speicher.speichern(eigenerFehler);
     await speicher.speichern(fremderEintrag);
     await speicher.speichern(ohneBenutzer);
     await schlange['neuLaden']();
@@ -286,6 +306,28 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
 
     expect([...speicher.inhalt.keys()].sort()).toEqual(['fremd', 'ohne-benutzer']);
     expect(schlange.eintraege().map((e) => e.id)).toEqual(['ohne-benutzer']);
+  });
+
+  it('wartet beim Löschen auf einen laufenden fehlgeschlagenen Upload und sperrt weitere Läufe', async () => {
+    anmeldung.als('u1');
+    await schlange.hinzufuegen([seite()], new Date());
+    await ruhig();
+    let antworten!: (ausgang: Ausgang) => void;
+    let uploadGestartet!: () => void;
+    const gestartet = new Promise<void>((resolve) => (uploadGestartet = resolve));
+    upload.senden = async () => {
+      uploadGestartet();
+      return new Promise<Ausgang>((resolve) => (antworten = resolve));
+    };
+    online.set(true);
+    const lauf = schlange.verarbeiten();
+    await gestartet;
+    const loeschen = schlange.eigeneLoeschen(schlange.eigeneIds());
+    const weitererLauf = schlange.verarbeiten();
+    antworten({ art: 'abgelehnt', status: 503 });
+    await Promise.all([lauf, loeschen, weitererLauf]);
+    expect(speicher.inhalt.size).toBe(0);
+    expect(schlange.eigeneIds()).toEqual([]);
   });
 
   it('markiert 4xx sofort mit der Meldung des Servers als fehlerhaft und lädt die übrigen weiter hoch', async () => {
