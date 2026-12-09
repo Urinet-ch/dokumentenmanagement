@@ -63,7 +63,7 @@ Berichts durch Fabian. Dazu gehören Angriffs-Tests (44.2), Bericht (44.5) und N
 | SR-B6-01 | behoben | 46.100 |
 | SR-B6-02 | behoben | 46.101 |
 | SR-B8-01 | in Arbeit (PR #1110 gemergt, Nachprüfung und Rollout offen) | 46.41 |
-| SR-B8-04 | in Arbeit (PR #1121 gemergt, Rest offen) | 46.40 |
+| SR-B8-04 | in Arbeit (PR #1121 gemergt, Rest in PR #1130) | 46.40 |
 
 Ein Befund gilt erst mit Nachprüfung als erledigt; ein gemergter Teil genügt nicht. Die Befunde der Stufe
 `mittel` (Aufgaben 46.21, 46.23, 46.42, 46.43, 46.61, 46.80, 46.121–46.123, 46.140, 46.141) müssen nachgeprüft
