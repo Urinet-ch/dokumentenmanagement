@@ -37,7 +37,7 @@ class SecretEigentuemerFehltTest {
 
     private static final String PORT = "archiv.test.secret-db-port";
     private static final String APP = "archiv_app";
-    private static final String APP_PASSWORT = "attrappe-app";
+    private static final String APP_PASSWORT = "synthetic-app-database-password-not-a-secret";
 
     public static class ProdOhneDbOwner implements QuarkusTestProfile {
         @Override

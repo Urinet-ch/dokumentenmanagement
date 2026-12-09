@@ -14,7 +14,7 @@ Site-Key mit Scope `wordpress` und ein WordPress-Plugin. Kräfte und Randbedingu
 - **Weitere Webseiten:** Eine Partnerseite oder ein anderer Verband soll dieselbe Schnittstelle nutzen können, ohne
   dass das Archiv WordPress voraussetzt.
 - **Mandanten und Rechte (ADR-002, ADR-009):** Mandant nur aus der Anmeldung; Rechtematrix A1–A14; 404 vor 403.
-- **API-Tokens (Spec 01, 2.5):** Argon2id ohne Cache, an den Mandanten gebunden, widerrufbar, kein Ablauf
+- **API-Tokens (Spec 01, 2.5):** HMAC-SHA-256 mit eigenem Pepper aus Secret-Datei, an den Mandanten gebunden, widerrufbar, kein Ablauf
   (entschieden von Fabian am 10.11.2026).
 - **Plattform (ADR-010):** Die API hat in Stufe A wenig Speicher; Dateien dürfen nie ganz im Heap liegen.
 - **KI nur für Vorschläge (ADR-006):** Die Zugriffsstufe setzt nur ein Mensch.
@@ -68,10 +68,9 @@ gelten mit dem Merge des Spec-PR.
   bleiben, meldet die Webseite ihre Bearbeiter mit Namen; das Archiv führt sie im Benutzerverzeichnis (Spec 01, 10.10).
 - Abweichung von «kein Ablauf» (Spec 01, 2.5, Entscheid vom 10.11.2026): Webseiten-Schlüssel erhalten nach einer
   Rotation ein `gueltig_bis` (Ende der Überlappung); für `generator` und `import` bleibt es beim Entscheid.
-- Abweichung von «kein Cache» (Spec 01, 2.5): Webseiten-Schlüssel haben einen kurzlebigen Prüf-Cache, damit fremde
-  Anfragen mit falschen Schlüsseln die Plätze der Argon2id-Prüfung nicht so belegen können, dass die Webseite
-  ausgesperrt ist; Widerruf und Ablauf wirken trotzdem sofort, weil die Zeile des Schlüssels bei jeder Anfrage gelesen
-  wird.
+- Abweichung von «kein Cache» (Spec 01, 2.5): Webseiten-Schlüssel haben einen kurzlebigen Prüf-Cache. Zusätzlich
+  zählen nur fehlgeschlagene Prüfungen je Quellpräfix; erfolgreiche Prüfungen ohne Cache-Treffer bleiben möglich.
+  Widerruf und Ablauf wirken trotzdem sofort, weil die Zeile des Schlüssels bei jeder Anfrage gelesen wird.
 - Zwei OpenAPI-Beschreibungen: die der App (Angular-Client) und der Vertrag der Webseiten-Schnittstelle, mit eigener
   Prüfung in der CI.
 

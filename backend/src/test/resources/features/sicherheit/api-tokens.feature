@@ -2,7 +2,7 @@
 @spec-01
 Funktionalität: API-Tokens für Skripte
   Generator-Client und Drive-Import melden sich mit einem API-Token `ua_<id>_<geheimnis>` an. Das Token ist an einen
-  Mandanten und einen Scope gebunden, wird nur als Argon2id-Hash gespeichert und ist widerrufbar (Req 2.5).
+  Mandanten und einen Scope gebunden, wird nur als geschützter Hash gespeichert und ist widerrufbar (Req 2.5).
   Anlegen, Anzeigen und Widerrufen ist Aktion A14 und nur dem «inhaber» erlaubt (Req 2.20).
   Der Scope import erreicht den Upload «/api/v1/dokumente» (A1, Aufgabe 2.4), der Scope generator den Generator
   «/api/v1/dokumente/generator» (A1, Aufgabe 4.7); jede Anfrage sendet eine frische synthetische PDF. Der Schritt
