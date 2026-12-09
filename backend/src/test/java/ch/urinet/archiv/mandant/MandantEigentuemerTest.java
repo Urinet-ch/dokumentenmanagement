@@ -85,11 +85,13 @@ class MandantEigentuemerTest {
             assertThat(nutzer.next()).isTrue();
             assertThat(nutzer.getString(1)).isEqualTo("archiv_app");
         }
+        datenbank.migrationenPruefen("public");
     }
 
     @Test
     void migrationenVerwendenEigentuemerrolle() throws SQLException {
         datenbank.schemaAnlegen("m_probe_migration");
+        datenbank.migrationenPruefen("m_probe_migration");
         try (Connection verbindung = laufzeitDatenquelle.getConnection();
              Statement befehl = verbindung.createStatement();
              ResultSet eigentuemer = befehl.executeQuery("select tableowner from pg_tables "
@@ -145,11 +147,15 @@ class MandantEigentuemerTest {
                 assertThat(wahr(befehl, "has_table_privilege('m_probe_eigner.dokumentart', '" + recht + "')")).as(recht).isTrue();
                 for (String tabelle : List.of("databasechangelog", "databasechangeloglock")) {
                     assertThat(wahr(befehl, "has_table_privilege('m_probe_eigner." + tabelle + "', '" + recht + "')"))
-                            .as(tabelle + " " + recht).isFalse();
+                            .as(tabelle + " " + recht)
+                            .isEqualTo(tabelle.equals("databasechangelog") && recht.equals("SELECT"));
                 }
 
                 assertThat(wahr(befehl, "has_table_privilege('public.mandant', '" + recht + "')"))
                         .as("public.mandant " + recht).isEqualTo(recht.equals("SELECT"));
+                assertThat(wahr(befehl, "has_table_privilege('public.databasechangelog', '" + recht + "')"))
+                        .as("public.databasechangelog " + recht)
+                        .isEqualTo(recht.equals("SELECT"));
                 for (String tabelle : List.of("auftrag", "api_client", "verwaltung_vorgang")) {
                     assertThat(wahr(befehl, "has_table_privilege('public." + tabelle + "', '" + recht + "')"))
                             .as("public." + tabelle + " " + recht).isTrue();
@@ -166,6 +172,8 @@ class MandantEigentuemerTest {
                 assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', '" + recht + "')"))
                         .as("public.token_widerruf " + recht).isTrue();
             }
+            assertThat(wahr(befehl, "has_table_privilege('m_probe_eigner.databasechangelog', 'TRUNCATE')")).isFalse();
+            assertThat(wahr(befehl, "has_table_privilege('public.databasechangelog', 'TRUNCATE')")).isFalse();
             assertThat(wahr(befehl, "has_sequence_privilege('public.auftrag_id_seq', 'USAGE')")).isTrue();
             assertThat(wahr(befehl, "has_schema_privilege('public', 'CREATE')")).isFalse();
             assertThat(wahr(befehl, "has_schema_privilege('m_probe_eigner', 'CREATE')")).isFalse();
@@ -183,9 +191,16 @@ class MandantEigentuemerTest {
             assertThatThrownBy(() -> befehl.execute("drop table m_probe_eigner.dokumentart"))
                     .isInstanceOf(SQLException.class).hasMessageContaining("must be owner");
             for (String tabelle : List.of("databasechangelog", "databasechangeloglock")) {
-                verweigert(befehl, "select count(*) from m_probe_eigner." + tabelle);
+                if (tabelle.equals("databasechangelog")) {
+                    assertThat(wert(befehl, "select count(*)::text from m_probe_eigner." + tabelle)).isNotEqualTo("0");
+                } else {
+                    verweigert(befehl, "select count(*) from m_probe_eigner." + tabelle);
+                }
                 verweigert(befehl, "update m_probe_eigner." + tabelle + " set id = id");
                 verweigert(befehl, "delete from m_probe_eigner." + tabelle);
+                if (tabelle.equals("databasechangelog")) {
+                    verweigert(befehl, "truncate table m_probe_eigner." + tabelle);
+                }
             }
             verweigert(befehl, "insert into m_probe_eigner.databasechangeloglock (id, locked) values (99, false)");
         }
@@ -201,6 +216,29 @@ class MandantEigentuemerTest {
             assertThat(wert(befehl, "select nextval('m_probe_eigner.spaeter_seq')")).isEqualTo("1");
             assertThat(wahr(befehl, "has_sequence_privilege('m_probe_eigner.spaeter_seq', 'USAGE')")).isTrue();
             assertThat(wahr(befehl, "has_sequence_privilege('m_probe_eigner.spaeter_seq', 'SELECT')")).isTrue();
+        }
+    }
+
+    @Test
+    void fehlendesChangesetVerhindertStartpruefung() throws SQLException {
+        String schema = "m_probe_unvollstaendig";
+        try {
+            datenbank.schemaAnlegen(schema);
+            try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+                 Statement befehl = eigentuemer.createStatement()) {
+                befehl.execute("delete from " + schema
+                        + ".databasechangelog where id = (select id from " + schema
+                        + ".databasechangelog order by orderexecuted desc limit 1)");
+            }
+
+            assertThatThrownBy(() -> datenbank.migrationenPruefen(schema))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("Changeset(s) fehlen");
+        } finally {
+            try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+                 Statement befehl = eigentuemer.createStatement()) {
+                befehl.execute("drop schema if exists " + schema + " cascade");
+            }
         }
     }
 

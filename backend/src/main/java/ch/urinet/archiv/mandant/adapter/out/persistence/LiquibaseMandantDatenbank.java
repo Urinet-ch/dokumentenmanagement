@@ -2,7 +2,9 @@ package ch.urinet.archiv.mandant.adapter.out.persistence;
 
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.domain.DokumentartVorlage;
+import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import liquibase.Scope;
 import liquibase.command.CommandScope;
 import liquibase.command.core.UpdateCommandStep;
@@ -48,14 +50,17 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
     private final EigentuemerVerbindung eigentuemer;
+    private final Instance<AgroalDataSource> laufzeitDatenquelle;
     private final String appRolle;
 
     public LiquibaseMandantDatenbank(EigentuemerVerbindung eigentuemer,
+                                     Instance<AgroalDataSource> laufzeitDatenquelle,
                                      @ConfigProperty(name = "archiv.db.app-rolle") String appRolle) {
         if (!ROLLE.matcher(appRolle).matches()) {
             throw new IllegalArgumentException("Ungültige App-Rolle: " + appRolle);
         }
         this.eigentuemer = eigentuemer;
+        this.laufzeitDatenquelle = laufzeitDatenquelle;
         this.appRolle = appRolle;
     }
 
@@ -310,6 +315,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
             if (!rolleVorhanden(verbindung)) {
                 return;
             }
+
             verbindung.setAutoCommit(false);
             try {
                 gemeinsameRechte(befehl);
@@ -325,8 +331,24 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         }
     }
 
+    @Override
+    public void migrationenPruefen(String schema) {
+        String changelog = schema.equals("public") ? "db/public/changelog.xml" : CHANGELOG;
+        if (!schema.equals("public")) {
+            pruefen(schema);
+        }
+        try (Connection verbindung = laufzeitDatenquelle.get().getConnection()) {
+            LiquibaseChangelogPruefung.pruefen(verbindung, schema, changelog);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Liquibase-Stand im Schema " + schema
+                    + " kann mit der Laufzeitrolle nicht geprüft werden; SELECT-Rechte auf databasechangelog prüfen", e);
+        }
+    }
+
     private void gemeinsameRechte(Statement befehl) throws SQLException {
         befehl.execute("grant usage on schema public to " + appRolle);
+        befehl.execute("grant select on public.databasechangelog to " + appRolle);
+        befehl.execute("revoke all on public.databasechangeloglock from " + appRolle);
         befehl.execute("revoke all on public.mandant from " + appRolle);
         befehl.execute("grant select on public.mandant to " + appRolle);
         befehl.execute("grant update (" + String.join(", ", REGISTER_SPALTEN_APP) + ") on public.mandant to "
@@ -394,6 +416,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                 + " grant select, insert, update, delete on tables to " + appRolle);
         befehl.execute("alter default privileges in schema " + schema + " grant usage, select on sequences to " + appRolle);
         befehl.execute("revoke all on " + schema + ".databasechangelog, " + schema + ".databasechangeloglock from " + appRolle);
+        befehl.execute("grant select on " + schema + ".databasechangelog to " + appRolle);
         for (String tabelle : NUR_EINFUEGEN) {
             if (tabelleVorhanden(befehl.getConnection(), schema, tabelle)) {
                 befehl.execute("revoke update, delete, truncate on " + schema + "." + tabelle + " from " + appRolle);

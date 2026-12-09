@@ -41,7 +41,8 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
-   Apps und `MemTotal` festhalten. Die Vorlage ohne SFTP lässt dessen Anteil frei:
+   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und
+   dessen Speicherlimit im Budget mitzählen. Die Vorlage ohne SFTP lässt dessen Anteil frei:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
@@ -57,10 +58,13 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 2. Archiv-Stack im Wartungsfenster über den freigegebenen Betriebsweg anhalten.
    Mess-Bundle und Secrets gemäss «Isoliertes Messprojekt» bereitstellen,
    Freigabe des Messprojekt-Ziels nachweisen und darüber DB, Keycloak und
-   Speicher starten. Eine leere API zunächst ohne Benutzerverkehr starten,
-   damit die öffentlichen DB-Rechte eingerichtet werden, und wieder stoppen.
-   Im API-Anteil das Kommando `archiv mandant anlegen last` ausführen; erst
-   nach dessen Ende API und Worker starten. Keine zweite JVM im API-Container.
+   Speicher starten. Danach den kurzlebigen Migrationsdienst mit demselben
+   Artefakt ausführen und dessen erfolgreichen Abschluss abwarten; er benötigt
+   `archiv_db_owner` und `archiv_db_app`. Erst danach API und Worker starten;
+   beide erhalten nur `archiv_db_app` und müssen ihre vollständige
+   Changeset-Prüfung vor Readiness bestehen. Das Kommando
+   `archiv mandant anlegen last` läuft ebenfalls als kurzlebiger Prozess mit
+   Eigentümerzugang, nie als zweite JVM im API-Container.
    Nur den leeren Messmandanten und den zugehörigen separaten
    Bucket akzeptieren; sonst abbrechen. Synthetische Rollen und Token-Dateien
    bereitstellen. Details und Einschränkungen stehen im nächsten Abschnitt.
@@ -160,13 +164,15 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Der bestehende Archiv-Workflow hat noch kein Messprojekt-Ziel; dessen
    Freigabe/Einbindung ist ein Schritt für Fabian im Infra-/Pipeline-Betriebsweg,
    nicht durch diese Vorlage erledigt. Keine Produktionsroute auf das Projekt legen.
-4. Bei einer neuen Datenbank die API zuerst ohne Benutzerverkehr starten:
-   Sie migriert `public` und vergibt die App-Rollenrechte. Dann API stoppen.
-   Im Anteil der API einen kurzlebigen Kommando-Container mit derselben
-   Messkonfiguration und `archiv mandant anlegen last` ausführen, danach
-   entfernen und erst dann den API-Dienst wieder starten. Ohne den ersten
-   API-Start fehlen dem Kommando die Rechte auf `public.mandant`. Kein
-   `docker exec` einer zweiten JVM in der API.
+4. Bei einer neuen oder wiederhergestellten Datenbank vor der API den
+   Migrationsdienst ausführen. Er migriert `public` und bestehende aktive
+   Mandantenschemas; die App-Rollenrechte werden dabei eingerichtet. Danach
+   `archiv mandant anlegen last` als kurzlebiges Kommando mit Eigentümerzugang
+   ausführen. Erst nach erfolgreichem Ende API und Worker starten. Kein
+   `docker exec` einer zweiten JVM in einem Laufzeitdienst. In der Restore-Probe
+   muss der Migrationsdienst vom erfolgreich abgeschlossenen Restore abhängen;
+   `api_restore` startet erst nach erfolgreicher Migration. Für Last- und Probe-
+   Stacks gelten dieselben Eigentümer- und Laufzeitrollen wie im Haupt-Compose.
    Bucket und aktive Mandanten unabhängig prüfen: ausschliesslich `last` und
    `urinet-archiv-a-last`. Das Init des leeren DB-Volumes legt nur Messdatenbanken an.
 5. Im eigenen Keycloak ausschliesslich synthetische Benutzer anlegen:

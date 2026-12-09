@@ -93,6 +93,19 @@ Die Kommandos laufen im Wegwerf-Container wie im README unter «Admin-Kommandos 
 Dienst. Jeder Aufruf steht im Protokoll als `betreiber:<name>` (`--wer`). Aufruf und Platzhalter stehen im README unter
 [«Benutzerverwaltung: normaler Weg»](../README.md#benutzerverwaltung-normaler-weg); hier die Bedeutung:
 
+### Datenbankmigration und Eigentümerzugang
+Der Migrationslauf muss als kurzlebiger Dienst im selben Compose-Deploy vor API und Worker erfolgreich enden
+(`depends_on: service_completed_successfully`). Er verwendet dasselbe Artefakt und migriert `public` sowie alle aktiven
+Mandantenschemas. API und Worker prüfen vor ihrer Readiness sämtliche Changesets des Artefakts, führen aber keine
+Migration aus. Dafür benötigen sie nur `archiv_db_app`; `archiv_db_owner` gehört ausschliesslich zum Migrations- und
+Admin-Prozess. Die Compose-Einbindung, einschliesslich Restore- und Mess-Stacks, ist noch durch Fabian umzusetzen.
+
+Mandanten anlegen oder abbauen darf nicht über einen langlebigen API-/Worker-Container erfolgen. Bis der entsprechende
+kurzlebige Compose-Aufruf bereitsteht, die Änderung nicht auf der VPS ausführen. Der freigegebene Weg muss den
+Migrationsdienst mit dem Admin-Kommando starten, das Ende abwarten und den Exit-Code prüfen; danach API-Readiness und
+Mandantenstatus kontrollieren. Für den Rückweg bei fehlgeschlagener Migration das Update abbrechen und den vorherigen
+Stack beibehalten; keine manuelle Rückmigration ausführen.
+
 | Kommando | Wirkung |
 | --- | --- |
 | `mandant inhaber-einladen <code> --benutzer <name> --email <adresse> --vorname <v> --nachname <n> --wer <betreiber>` | Legt den ersten Inhaber des Mandanten über das Dienstkonto an; Keycloak versendet den Einmal-Link. Passwort und Link erscheinen nie im Terminal. `mandant anlegen` legt keine Benutzer an. |
