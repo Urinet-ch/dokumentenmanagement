@@ -127,6 +127,11 @@ class WerkzeugstarterTest {
         assertThat(Werkzeugstarter.fehlerkategorie("No space left on device")).isEqualTo("PLATZ");
         assertThat(Werkzeugstarter.fehlerkategorie("Cannot allocate memory")).isEqualTo("SPEICHER");
         assertThat(Werkzeugstarter.fehlerkategorie("No such file or directory")).isEqualTo("PFAD");
+        assertThat(Werkzeugstarter.fehlerkategorie("BlockingIOError: Resource temporarily unavailable"))
+                .isEqualTo("PROZESSGRENZE");
+        assertThat(Werkzeugstarter.fehlerkategorie("RuntimeError: vertraulicher Inhalt")).isEqualTo("RUNTIMEERROR");
+        assertThat(Werkzeugstarter.fehlerkategorie("Traceback (most recent call last): vertraulich"))
+                .isEqualTo("TRACEBACK");
         assertThat(Werkzeugstarter.fehlerkategorie("Sensitive OCR output")).isEqualTo("UNBEKANNT");
     }
 

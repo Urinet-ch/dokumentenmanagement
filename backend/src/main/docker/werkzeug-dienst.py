@@ -31,6 +31,21 @@ PIXEL_LIMIT = 25
 PAGE_LIMIT = 500
 LOCK = threading.BoundedSemaphore(1)
 
+
+def timeout_diagnose(process, program):
+    state, threads = "?", 0
+    try:
+        for line in pathlib.Path(f"/proc/{process.pid}/status").read_text().splitlines():
+            if line.startswith("State:"):
+                code = line.split()[1]
+                state = code if code in ("R", "S", "D", "T", "Z", "I") else "?"
+            elif line.startswith("Threads:"):
+                threads = int(line.split()[1])
+    except (OSError, ValueError, IndexError):
+        state, threads = "?", 0
+    print(f"werkzeug-timeout programm={program} zustand={state} threads={threads}", flush=True)
+
+
 def valid_request(payload):
     if not isinstance(payload, dict) or set(payload) != {"job", "programm", "argumente", "timeout"}:
         raise ValueError("Ungültige Werkzeuganfrage")
@@ -239,6 +254,7 @@ def run(payload):
                         if rest <= 0:
                             code = process.poll()
                             if code is None:
+                                timeout_diagnose(process, program)
                                 try:
                                     os.killpg(process.pid, signal.SIGKILL)
                                 except ProcessLookupError:

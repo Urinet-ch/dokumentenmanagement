@@ -20,7 +20,7 @@ class WerkzeugSandboxTest {
 
         assertThat(dienst).contains("image: ${ARCHIV_WERKZEUGE_IMAGE:?", "read_only: true",
                 "user: \"10001:10001\"", "cap_drop: [ALL]", "no-new-privileges",
-                "mem_limit: 640m", "cpus: 0.6", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
+                "mem_limit: 384m", "cpus: 0.5", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
         assertThat(dienst).doesNotContain("ports:", "docker.sock", "secrets:");
         assertThat(compose).contains("werkzeuge:\n    name: archiv_werkzeuge\n    driver: bridge\n    internal: true");
     }

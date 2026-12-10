@@ -69,6 +69,29 @@ class WerkzeugDienstTest {
     }
 
     @Test
+    void zeitdiagnoseEnthaeltKeineWerkzeugausgabe() throws Exception {
+        String script = """
+                import importlib.util, subprocess, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                prozess = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(20)'])
+                try:
+                    dienst.timeout_diagnose(prozess, 'heif-info')
+                finally:
+                    prozess.terminate()
+                    prozess.wait()
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).isZero();
+        assertThat(ausgabe.trim()).matches("werkzeug-timeout programm=heif-info zustand=[RSDTZI?] threads=[0-9]+");
+    }
+
+    @Test
     void dienstLehntUnbekannteBefehleUndDateigroessenUeberDerGrenzeAb() throws Exception {
         Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("sh", "-c", "echo unerlaubt"), job,

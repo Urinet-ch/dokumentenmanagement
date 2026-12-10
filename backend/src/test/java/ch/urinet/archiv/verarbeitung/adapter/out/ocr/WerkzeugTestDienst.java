@@ -23,6 +23,17 @@ final class WerkzeugTestDienst implements AutoCloseable {
     private WerkzeugTestDienst(Path arbeitsverzeichnis) throws Exception {
         Files.createDirectories(arbeitsverzeichnis);
         String image = WerkzeugImage.sicherstellen();
+        if (System.getenv("CI") != null && System.getProperty("os.name").startsWith("Linux")) {
+            String uid = hostId("-u");
+            Process ps = new ProcessBuilder("ps", "-eLo", "uid=").start();
+            long threads = new String(ps.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+                    .lines().map(String::trim).filter(uid::equals).count();
+            if (!ps.waitFor(10, TimeUnit.SECONDS) || ps.exitValue() != 0) {
+                ps.destroyForcibly();
+                throw new IllegalStateException("Prozessgrenzen-Diagnose fehlgeschlagen");
+            }
+            System.out.printf("Werkzeug-Test: Host-Threads derselben UID=%d, RLIMIT_NPROC=32%n", threads);
+        }
         List<String> start = new ArrayList<>(List.of("run", "-d", "--name", name,
                 "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=384m", "--cpus=0.5",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -80,7 +91,16 @@ final class WerkzeugTestDienst implements AutoCloseable {
 
     @Override
     public void close() throws Exception {
-        ausfuehren("rm", "-f", name);
+        try {
+            if (System.getenv("CI") != null) {
+                ausfuehren("logs", name).lines()
+                        .filter(zeile -> zeile.matches(
+                                "werkzeug-timeout programm=[a-z0-9-]+ zustand=[RSDTZI?] threads=[0-9]+"))
+                        .forEach(System.out::println);
+            }
+        } finally {
+            ausfuehren("rm", "-f", name);
+        }
     }
 
     private void bereit() throws Exception {

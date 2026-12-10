@@ -79,6 +79,22 @@ class Werkzeugstarter {
         if (text.contains("no such file or directory") || text.contains("command not found")) {
             return "PFAD";
         }
+        if (text.contains("resource temporarily unavailable") || text.contains("can't start new thread")
+                || text.contains("failed to create thread") || text.contains("error creating thread")) {
+            return "PROZESSGRENZE";
+        }
+        if (text.contains("modulenotfounderror") || text.contains("importerror")) {
+            return "IMPORT";
+        }
+        for (String typ : List.of("valueerror", "runtimeerror", "attributeerror", "typeerror",
+                "brokenprocesspool", "calledprocesserror", "oserror")) {
+            if (text.contains(typ)) {
+                return typ.toUpperCase(Locale.ROOT);
+            }
+        }
+        if (text.contains("traceback (most recent call last)")) {
+            return "TRACEBACK";
+        }
         return "UNBEKANNT";
     }
 
