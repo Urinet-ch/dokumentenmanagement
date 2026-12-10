@@ -356,7 +356,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 448m
-    cpus: 0.2
+    cpus: 0.1
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: keycloak

@@ -33,10 +33,10 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Stufe-A-Budget: API 640m / 0.5 CPU und Werkzeugdienst 384m / 0.1 CPU zusammen mit unveränderten Limits.
+    # Stufe-A-Budget: API 640m / 0.4 CPU und Werkzeugdienst 384m / 0.2 CPU zusammen mit unveränderten Limits.
     # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
     mem_limit: 640m
-    cpus: 0.5
+    cpus: 0.4
     init: true
     environment:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
@@ -384,7 +384,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 384m
-    cpus: 0.1
+    cpus: 0.2
     pids_limit: 64
     init: true
     networks:
