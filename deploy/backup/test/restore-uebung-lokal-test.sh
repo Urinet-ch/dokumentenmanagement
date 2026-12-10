@@ -50,9 +50,9 @@ service_hat_arbeit_tmpfs() {
 }
 
 service_hat_restore_speicher() {
-  awk -v ziel="$1" '
+  awk -v ziel="$1" -v limit="$3" '
     /^  [A-Za-z0-9_-]+:$/ { dienst = ($1 == ziel ":"); next }
-    dienst && /-XX:MaxMetaspaceSize=112m/ { gefunden = 1 }
+    dienst && index($0, "-XX:MaxMetaspaceSize=" limit) { gefunden = 1 }
     END { exit !gefunden }
   ' "$2"
 }
@@ -70,6 +70,7 @@ if grep -Eq 'sha256:[0-9a-f]{64}' "$script"; then
   printf 'Das Übungsskript darf keine eigenen Image-Digests führen.\n' >&2
   exit 1
 fi
+# shellcheck disable=SC2016 # Der Ausdruck wird als Quelltext gesucht.
 assert grep -q 'entschluesselt-vergleich/${dateiname%.age}' "$script"
 assert grep -q 'archiv_manifest_public_key' "$compose_file"
 assert grep -q 'openssl pkey -in .*archiv_manifest_key.*-pubout' "$script"
@@ -93,8 +94,8 @@ service_hat_arbeit_tmpfs restore "$compose_file"
 service_hat_arbeit_tmpfs api "$repo_root/deploy/probe/compose.yml"
 service_hat_arbeit_tmpfs restore-auth "$repo_root/deploy/probe/compose.yml"
 service_hat_arbeit_tmpfs restore "$repo_root/deploy/probe/compose.yml"
-service_hat_restore_speicher restore "$compose_file"
-service_hat_restore_speicher restore "$repo_root/deploy/probe/compose.yml"
+service_hat_restore_speicher restore "$compose_file" 112m
+service_hat_restore_speicher restore "$repo_root/deploy/probe/compose.yml" 192m
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$compose_file"
 assert grep -q 'QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous' "$repo_root/deploy/probe/compose.yml"
 if grep -Eq 'grant (connect, )?create on (database|schema) archiv_restore to archiv_app|grant create on (database|schema) archiv to archiv_app' \

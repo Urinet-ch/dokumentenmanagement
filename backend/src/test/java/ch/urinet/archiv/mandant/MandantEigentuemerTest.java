@@ -3,6 +3,7 @@ package ch.urinet.archiv.mandant;
 import ch.urinet.archiv.mandant.adapter.in.kommando.MandantKommando;
 import ch.urinet.archiv.mandant.application.MandantAbbauRegister;
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
+import ch.urinet.archiv.mandant.application.MandantMigration;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
@@ -79,6 +80,9 @@ class MandantEigentuemerTest {
 
     @Inject
     MandantDatenbank datenbank;
+
+    @Inject
+    MandantMigration migration;
 
     @Inject
     MandantKommando kommando;
@@ -370,6 +374,31 @@ class MandantEigentuemerTest {
         try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
             assertThat(wahr(befehl, "has_table_privilege('public.token_widerruf', 'SELECT')")).isTrue();
             befehl.executeQuery("select ab from public.token_widerruf where benutzer = 'restore-probe'").close();
+        }
+    }
+
+    @Test
+    void restoreErneuertRegisterrechteVorMandantenmigration() throws SQLException {
+        try {
+            try (Connection eigentuemer = verbinden("archiv_owner", "owner-nur-test");
+                 Statement befehl = eigentuemer.createStatement()) {
+                befehl.execute("revoke all on public.mandant from archiv_app");
+            }
+            try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+                assertThatThrownBy(() -> befehl.executeQuery("select * from public.mandant"))
+                        .isInstanceOf(SQLException.class).hasMessageContaining("permission denied for table mandant");
+            }
+
+            migration.aktiveMigrieren();
+
+            try (Connection app = verbinden("archiv_app", "app-nur-test"); Statement befehl = app.createStatement()) {
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'SELECT')")).isTrue();
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'INSERT')")).isFalse();
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'DELETE')")).isFalse();
+                assertThat(wahr(befehl, "has_table_privilege('public.mandant', 'UPDATE')")).isFalse();
+            }
+        } finally {
+            datenbank.gemeinsamesSchemaBerechtigen();
         }
     }
 

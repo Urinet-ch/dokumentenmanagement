@@ -27,9 +27,9 @@ public class MandantMigration {
 
     /** API: alle aktiven Schemas migrieren, danach jedes validieren. */
     public int aktiveMigrieren() {
+        datenbank.gemeinsamesSchemaBerechtigen();
         List<Mandant> aktive = register.aktive();
         registerSchemasPruefen(aktive);
-        datenbank.gemeinsamesSchemaBerechtigen();
         datenbank.migrationenPruefen("public");
         for (Mandant mandant : aktive) {
             schemaVorhanden(mandant);

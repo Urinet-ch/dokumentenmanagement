@@ -358,8 +358,17 @@ probe_sammlung_exportieren() {
   cp "$temp/secrets/keycloak_admin" "$ziel/secrets/keycloak_admin"
   chmod 700 "$ziel" "$ziel/sammlung" "$ziel/secrets"
   chmod 444 "$ziel/sammlung/"* "$ziel/secrets/keycloak_admin"
-  docker image tag "$api_image" archiv:current
-  docker image tag "$keycloak_image" archiv:kc-current
+  [[ -n ${ARCHIV_RESTORE_PROBE_API_IMAGE:-} && -n ${ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE:-} ]] \
+    || fehler "Eigene Image-Tags für den Probe-Export fehlen."
+  for image in "$ARCHIV_RESTORE_PROBE_API_IMAGE" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"; do
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      fehler "Image-Tag für den Probe-Export ist bereits belegt: $image"
+    fi
+  done
+  [[ $ARCHIV_RESTORE_PROBE_API_IMAGE != "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE" ]] \
+    || fehler "Die Image-Tags für den Probe-Export müssen verschieden sein."
+  docker image tag "$api_image" "$ARCHIV_RESTORE_PROBE_API_IMAGE"
+  docker image tag "$keycloak_image" "$ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE"
   bericht OK "Synthetische Sammlung und lokale Probe-Images exportiert" "$((SECONDS))"
 }
 
