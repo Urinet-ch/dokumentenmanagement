@@ -36,8 +36,10 @@ diesem Foto-Messweg.
 Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
 Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
 Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
-Ein Messprojekt-Ziel im Deploy-Betriebsweg fehlt noch: Bis zu dessen Freigabe
-bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
+Das Messprojekt-Ziel ist noch nicht freigegeben. Bis alle Schritte in
+«Messprojekt-Ziel im Deploy-Betriebsweg freigeben» abgeschlossen und der
+Messprojekt-Deploy erfolgreich geprüft sind, bei Schritt 2 stoppen. Für jede
+Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
@@ -131,6 +133,104 @@ bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
 | Volltext je Rolle und OCR-Zustand, Req 14.3 | p95 höchstens 1 s serverseitig | `<Wert je Block>` | `<ja/nein>` |
 | Hybridsuche je Rolle und OCR-Zustand, Spec 02, 2.6 | p95 höchstens 2 s serverseitig | `<Wert je Block>` | `<ja/nein>` |
 | Bildweg, Budget, Health und Rückbau | Bedingungen und Beobachtungen vollständig | `<Ergebnis>` | `<ja/nein>` |
+
+## Messprojekt-Ziel im Deploy-Betriebsweg freigeben
+
+Diese Vorbereitung ändert weder den Produktions-Workflow noch das Infra-Repo.
+`docs/betrieb/messprojekt-workflow.diff` ist ein **nicht angewendeter Vorschlag**
+für eine manuelle Ausführung. Das Messziel darf erst verwendet werden, nachdem
+Fabian die folgenden Schritte abgeschlossen, geprüft und freigegeben hat. Keine
+Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
+
+1. Workflow-Diff prüfen und separat umsetzen:
+   - Den Diff auf den aktuellen Stand von `.github/workflows/infomaniak-deploy.yml`
+     anwenden und die Änderungen als eigenen PR reviewen. Er ergänzt ein
+     manuelles Ziel `messprojekt`; Produktions-Deploys und Release-Tags müssen
+     weiterhin ausschliesslich `deploy/infomaniak/compose.yml` und `archiv`
+     verwenden.
+   - In GitHub Actions die Umgebungen `production` und `messprojekt`
+     einrichten. `messprojekt` verlangt einen manuellen Reviewer; `production`
+     erhält keine neue Freigabesperre, damit bestehende Deploys unverändert
+     bleiben. Verschiebe bestehende Deploy-Secrets und -Variablen aus Repo-
+     und Organisationsumfang in `production`; entferne dort ihre alten
+     Duplikate, damit ein fehlender Messwert nicht auf einen Produktionswert
+     zurückfällt. `INFOMANIAK_HOST` bleibt als gemeinsame Repo-Variable
+     verfügbar, da der Job sie bereits vor dem Laden der Umgebung zur
+     Branch-/Zielprüfung benötigt.
+   - In `messprojekt` dieselben Secret-Namen wie beim Produktionsworkflow,
+     aber ausschliesslich mit eigenen Messzugängen befüllen:
+     `INFOMANIAK_SSH_KEY`, `ARCHIV_DB_POSTGRES`, `ARCHIV_DB_OWNER`,
+     `ARCHIV_DB_APP`, `KEYCLOAK_DB`, `KEYCLOAK_ADMIN`,
+     `S3_APP_ZUGANG_ID`, `S3_APP_ZUGANG_GEHEIMNIS`,
+     `ARCHIV_MANIFEST_KEY`, `ARCHIV_DATA_KEY`, `NAMENSSPERRE_SALZ` und
+     `KEYCLOAK_VERWALTUNG_SECRET`. Der Deploy-Schlüssel muss im
+     Forced-Command zusätzlich ausschliesslich auf `archiv-last` begrenzt
+     werden. `KEYCLOAK_SMTP_PASSWORT` darf leer sein. Nicht benötigte Secrets
+     (KI, SFTP, Google-Anmeldung und Benachrichtigungen) in `messprojekt`
+     leer lassen. Die S3-Zugangsdaten dürfen ausschliesslich den Mess-Bucket
+     erreichen. Keine Produktions-Secrets für Messdaten wiederverwenden.
+   - Die Umgebungsvariablen `INFOMANIAK_KNOWN_HOSTS` und
+     `INFOMANIAK_ANDERE_APPS_HEALTH` gehören in beide Umgebungen;
+     `LAST_S3_ENDPOINT` und `LAST_S3_REGION` nur in `messprojekt`. Keine
+     echten Werte dieser Variablen ins Repo schreiben.
+   - Der Workflow muss die Mess-Secrets als Dateien unter `bundle/secrets/`
+     bereitstellen und `LAST_SECRETS` im Bundle auf den zugehörigen relativen
+     Secret-Pfad setzen. Zugangsdaten und URLs dürfen nicht in Compose-
+     Umgebungswerten landen. Die Bundle-Erzeugung muss die benötigten SCRAM-
+     Verifier für die drei Datenbankrollen wie beim bestehenden Deploy
+     erstellen.
+   - Der einzelne Deploy-Job startet die Services des Mess-Compose gemeinsam.
+     Vor Freigabe prüfen, dass der umgesetzte Pipeline-/Infra-Weg trotzdem die
+     Migration mit Eigentümerzugang vor API/Worker ausführt, API/Worker danach
+     nur mit `archiv_db_app` startet und Eigentümerzugang nicht in einen
+     Laufzeitcontainer einhängt. Die gezeigte Workflow-Diff löst diese
+     Reihenfolge nicht selbst; wenn der vorhandene Betriebsweg sie nicht
+     garantiert, Fabian ergänzt den gestuften Weg dort und stoppt hier bis zum
+     Review.
+   - Die Ausführung muss von `main` kommen, CI für genau diesen Commit
+     nachweisen, vor dem Deploy den Zustand der anderen Apps prüfen und den
+     freigegebenen SSH-Forced-Command benutzen. Für `messprojekt` gelten
+     `archiv-last`, `deploy/last/compose.yml` und das Messbudget. Öffentliche
+     Routen- und Host-Health-Prüfungen des Produktionsziels dürfen dafür nicht
+     ausgeführt werden. Deploy, Status, Health, Speicherprüfung, Rollback und
+     Aufräumen dürfen ausschliesslich das Messprojekt adressieren; bei einer
+     fehlgeschlagenen Messprojekt-Prüfung darf kein Produktions-Rollback laufen.
+   - Vor dem Merge den Diff gegen den dann aktuellen Workflow mit
+     `git apply --check` prüfen. Danach den Workflow-PR mit CI und Review
+     freigeben lassen; das Messziel erst nach erfolgreichem Deploy-Lauf als
+     freigegeben betrachten.
+2. Änderungen im Infra-Repo der VPS durch Fabian:
+   - Den bestehenden Forced-Command-Deployweg und die Compose-Policy prüfen.
+     Das Ziel `archiv-last` eng begrenzt zusätzlich erlauben: nur das vom
+     freigegebenen Workflow gelieferte Compose-Bundle, nur eigene Container,
+     Volumes und Netze, und nur die Kommandos Deploy, Status und Rollback für
+     dieses Ziel. Keine generische Shell, keine manuelle `docker compose`-
+     Ausführung, kein Zugriff auf das Produktionsprojekt und kein Ausweiten
+     des bestehenden Produktions-Allowlists.
+   - Sicherstellen, dass `archiv-last` beim Deploy genau als Compose-
+     Projektnamen verwendet wird. Die von `deploy/last/compose.yml`
+     verwendeten Secret-Dateipfade müssen auf die bereitgestellten
+     Mess-Secret-Dateien zeigen. Der Server darf keine App-Secrets aus
+     Umgebungsvariablen oder einem anderen Projekt übernehmen.
+   - Die bestehende VPS-Netz- und Härtungspolitik unverändert einhalten:
+     keine veröffentlichten Ports oder Traefik-Routen, kein geteiltes
+     App-Netz, keine produktiven Volumes, keine Verbindung des Lastclients
+     zu anderen Apps und keine Docker-Socket-Freigabe. Die API benötigt nur
+     den vorgesehenen Ausgang zum Object Storage. Compose-Policy und
+     Allowlist dürfen nur das separate Messprojekt freigeben.
+   - Den Deploy-/Status-/Rollback-Weg zunächst mit synthetischen Testdaten
+     und einem kontrollierten Fehlversuch gegen ein leeres Messprojekt prüfen.
+     Nachweisen, dass ein fehlgeschlagener Messprojekt-Deploy weder die
+     Produktions-Container noch deren Volumes oder Konfiguration verändert.
+     Die Prüfung und der Infra-Änderungs-PR bleiben bei Fabian.
+3. Vor dem ersten Messlauf: beide PRs müssen gemergt und die CI grün sein; die
+   Umgebung muss geschützt sein; der Forced Command muss `archiv-last`
+   separat adressieren; die anderen Apps müssen gesund sein; das Budget muss
+   gegen die tatsächlich freigegebene Compose-Datei geprüft sein. Dann den
+   Workflow von `main` manuell mit Ziel `messprojekt` starten und die
+   Freigabeanforderung bestätigen. Prüfen, dass der Lauf ausschliesslich
+   `archiv-last` meldet, und bei jeder Abweichung abbrechen. Erst danach mit
+   der Befehlsfolge oben fortfahren.
 
 ## Isoliertes Messprojekt
 

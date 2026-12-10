@@ -1,0 +1,146 @@
+diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
+--- a/.github/workflows/infomaniak-deploy.yml
++++ b/.github/workflows/infomaniak-deploy.yml
+@@ -7,6 +7,13 @@
+ 
+ on:
+   workflow_dispatch:
++    inputs:
++      ziel:
++        description: Deploy-Ziel
++        type: choice
++        required: true
++        default: archiv
++        options: [archiv, messprojekt]
+   push:
+     tags: ['v*']
+ 
+@@ -21,7 +28,8 @@
+   cancel-in-progress: false
+ 
+ env:
+-  APP: archiv
++  APP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.ziel == 'messprojekt' && 'archiv-last' || 'archiv' }}
++  COMPOSE_FILE: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.ziel == 'messprojekt' && 'deploy/last/compose.yml' || 'deploy/infomaniak/compose.yml' }}
+   HOST_ARCHIV: archiv.apps.urinet.ch
+   HOST_AUTH: archiv-auth.apps.urinet.ch
+   # Speicherbudget Stufe A aus tech.md (1150 MiB, geändert 21.11.2026, Entscheid Fabian: Keycloak 550m; davor 1000 MiB seit 13.11.2026, 900 MiB); liegt compose.yml darüber,
+@@ -35,9 +43,11 @@
+ 
+ jobs:
+   deploy:
+-    name: Deploy Stufe A
++    name: Deploy Archiv oder Messprojekt
+     # Nur main oder ein Release-Tag; ohne Server-Variable läuft nichts
+     if: vars.INFOMANIAK_HOST != '' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
++    environment:
++      name: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.ziel == 'messprojekt' && 'messprojekt' || 'production' }}
+     runs-on: ubuntu-24.04
+     timeout-minutes: 45
+     steps:
+@@ -55,12 +65,23 @@
+             exit 1
+           fi
+ 
+-      - name: Speicherbudget Stufe A (Req 16.18)
++      - name: Speicherbudget des Deployziels (Req 16.18)
+         env:
+           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+-        run: |
+-          docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
+-            | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
++          LAST_API_IMAGE: archiv-last:budget-check
++          LAST_DB_IMAGE: archiv-last-db:budget-check
++          LAST_KC_IMAGE: archiv-last-kc:budget-check
++          LAST_S3_ENDPOINT: ${{ vars.LAST_S3_ENDPOINT }}
++          LAST_S3_REGION: ${{ vars.LAST_S3_REGION }}
++          LAST_SECRETS: ${{ runner.temp }}
++        run: |
++          if [ "$APP" = archiv-last ]; then
++            docker compose -p "$APP" -f "$COMPOSE_FILE" config --format json \
++              | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.5
++          else
++            docker compose -p "$APP" -f "$COMPOSE_FILE" config --format json \
++              | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
++          fi
+ 
+       - name: CI für diesen Stand grün
+         env:
+@@ -76,6 +97,8 @@
+           SSH_KEY: ${{ secrets.INFOMANIAK_SSH_KEY }}
+           KNOWN_HOSTS: ${{ vars.INFOMANIAK_KNOWN_HOSTS }}
+           ANDERE_APPS: ${{ vars.INFOMANIAK_ANDERE_APPS_HEALTH }}
++          LAST_S3_ENDPOINT: ${{ vars.LAST_S3_ENDPOINT }}
++          LAST_S3_REGION: ${{ vars.LAST_S3_REGION }}
+           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
+           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
+           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
+@@ -97,6 +120,21 @@
+           pruefe INFOMANIAK_SSH_KEY "$SSH_KEY"
+           pruefe INFOMANIAK_KNOWN_HOSTS "$KNOWN_HOSTS"
+           pruefe INFOMANIAK_ANDERE_APPS_HEALTH "$ANDERE_APPS"
++          if [ "$APP" = archiv-last ]; then
++            pruefe LAST_S3_ENDPOINT "$LAST_S3_ENDPOINT"
++            pruefe LAST_S3_REGION "$LAST_S3_REGION"
++            pruefe ARCHIV_DB_POSTGRES "$ARCHIV_DB_POSTGRES"
++            pruefe ARCHIV_DB_OWNER "$ARCHIV_DB_OWNER"
++            pruefe ARCHIV_DB_APP "$ARCHIV_DB_APP"
++            pruefe KEYCLOAK_DB "$KEYCLOAK_DB"
++            pruefe KEYCLOAK_ADMIN "$KEYCLOAK_ADMIN"
++            pruefe S3_APP_ZUGANG_ID "$S3_APP_ZUGANG_ID"
++            pruefe S3_APP_ZUGANG_GEHEIMNIS "$S3_APP_ZUGANG_GEHEIMNIS"
++            pruefe ARCHIV_MANIFEST_KEY "$ARCHIV_MANIFEST_KEY"
++            pruefe NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
++            pruefe KEYCLOAK_VERWALTUNG_SECRET "$KEYCLOAK_VERWALTUNG_SECRET"
++            exit "$fehlt"
++          fi
+           pruefe ARCHIV_DB_POSTGRES "$ARCHIV_DB_POSTGRES"
+           pruefe ARCHIV_DB_OWNER "$ARCHIV_DB_OWNER"
+           pruefe ARCHIV_DB_APP "$ARCHIV_DB_APP"
+@@ -167,6 +205,8 @@
+       - name: Bundle schnüren
+         env:
+           TAGS: ${{ steps.images.outputs.tags }}
++          LAST_S3_ENDPOINT: ${{ vars.LAST_S3_ENDPOINT }}
++          LAST_S3_REGION: ${{ vars.LAST_S3_REGION }}
+           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
+           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
+           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
+@@ -203,7 +243,7 @@
+           # read -a statt Wortaufteilung ohne Anführungszeichen (die Tags enthalten keine Leerzeichen)
+           read -r -a tags <<< "$TAGS"
+           docker save "${tags[@]}" -o bundle/image.tar
+-          cp deploy/infomaniak/compose.yml bundle/compose.yml
++          cp "$COMPOSE_FILE" bundle/compose.yml
+           # Eine Datei je Secret, nur der Wert (deploy-app.sh liest bundle/secrets/<name>)
+           schreibe() { printf '%s' "$2" > "bundle/secrets/$1"; }
+           schreibe archiv_db_postgres "$ARCHIV_DB_POSTGRES"
+@@ -227,11 +267,18 @@
+           schreibe google_client_secret "$GOOGLE_CLIENT_SECRET"
+           # .env für die Interpolation in compose.yml (deploy-app.sh übernimmt sie): nur eine einzelne Adresse, sonst
+           # bricht das Skript ab (kein Deploy)
+-          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
++          if [ "$APP" != archiv-last ] && [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
+             echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
+           fi
+           bash .github/scripts/schreibe-env.sh bundle/.env
+-          printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
++          if [ "$APP" = archiv-last ]; then
++            printf 'LAST_API_IMAGE=%s\nLAST_DB_IMAGE=%s\nLAST_KC_IMAGE=%s\n' \
++              "${tags[0]}" "${tags[1]}" "${tags[2]}" >> bundle/.env
++            printf 'LAST_S3_ENDPOINT=%s\nLAST_S3_REGION=%s\nLAST_SECRETS=./secrets\n' \
++              "$LAST_S3_ENDPOINT" "$LAST_S3_REGION" >> bundle/.env
++          else
++            printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
++          fi
+           # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen
+           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
+             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"
+@@ -327,6 +374,7 @@
+           exit 1
+ 
+       - name: Öffentliche Prüfung
++        if: env.APP == 'archiv'
+         run: |
+           code() { curl -s -o /dev/null --max-time 15 -w '%{http_code}' "$1"; }
+           warte() {
