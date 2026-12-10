@@ -20,6 +20,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      # Der Start legt das Verzeichnis für Uploads an (quarkus.http.body.uploads-directory), auch ohne HTTP-Server;
+      # bei read_only scheitert er ohne beschreibbares Arbeitsverzeichnis mit Exit 3 (Deploy 10.12.2026)
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 1024m
