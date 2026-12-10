@@ -7,6 +7,8 @@ target/
 # Deploy: Secrets und lokale Umgebung nie ins Repository (tech.md Regel 7)
 deploy/infomaniak/secrets/
 deploy/infomaniak/.env
+/.archiv-deploy-probe-*/
+/.archiv-probe-lokal.*/
 .copilot-specs-cache/
 
 # tokenade — per-project cache / scaffold flag / dedup refs
