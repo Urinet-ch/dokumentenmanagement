@@ -115,7 +115,9 @@ final class WerkzeugTestDienst implements AutoCloseable {
             if (System.getenv("CI") != null) {
                 ausfuehren("logs", name).lines()
                         .filter(zeile -> zeile.matches(
-                                "werkzeug-timeout programm=[a-z0-9-]+ zustand=[RSDTZI?] threads=[0-9]+"))
+                                "werkzeug-timeout programm=[a-z0-9-]+ zustand=[RSDTZI?] threads=[0-9]+"
+                                        + "|werkzeug-dateifehler stelle=(unbekannt|do_POST|run|workspace|checked_args|source)"
+                                        + " zeile=[0-9]+ errno=[A-Z0-9_]+"))
                         .forEach(System.out::println);
             }
         } finally {

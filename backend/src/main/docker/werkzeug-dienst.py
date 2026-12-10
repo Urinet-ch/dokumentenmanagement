@@ -1,11 +1,13 @@
 #!/usr/bin/python3
 import http.server
 import ctypes
+import errno
 import json
 import os
 import pathlib
 import re
 import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -100,6 +102,18 @@ def timeout_diagnose(process, program):
     print(f"werkzeug-timeout programm={program} zustand={state} threads={threads}", flush=True)
 
 
+def dateifehler_diagnose(error):
+    stelle, zeile = "unbekannt", 0
+    traceback = error.__traceback__
+    while traceback:
+        code = traceback.tb_frame.f_code
+        if code.co_filename == __file__ and code.co_name in ("do_POST", "run", "workspace", "checked_args", "source"):
+            stelle, zeile = code.co_name, traceback.tb_lineno
+        traceback = traceback.tb_next
+    grund = errno.errorcode.get(error.errno, "UNBEKANNT")
+    print(f"werkzeug-dateifehler stelle={stelle} zeile={zeile} errno={grund}", flush=True)
+
+
 def valid_request(payload):
     if not isinstance(payload, dict) or set(payload) != {"job", "programm", "argumente", "timeout"}:
         raise ValueError("Ungültige Werkzeuganfrage")
@@ -139,8 +153,12 @@ def workspace(job):
                 raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
             if not ziel.is_relative_to(directory) or (ziel.exists() and not ziel.is_file()):
                 raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
-        if entry.is_file():
-            file_size = entry.stat().st_size
+        try:
+            metadata = entry.stat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(metadata.st_mode):
+            file_size = metadata.st_size
             size += file_size
             if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
@@ -391,7 +409,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except (ValueError, KeyError) as error:
             body = str(error).encode("utf-8")
             self.send_response(400)
-        except (OSError, json.JSONDecodeError):
+        except OSError as error:
+            dateifehler_diagnose(error)
             body = b"Werkzeugdatei oder Anfrage nicht verfuegbar"
             self.send_response(400)
         self.send_header("Content-Type", "application/json; charset=utf-8")
