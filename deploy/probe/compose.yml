@@ -47,6 +47,7 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
+      - namenssperre_salz
     networks:
       - intern
     depends_on:
@@ -476,6 +477,8 @@ volumes:
     name: archiv_probe_arbeit
 
 secrets:
+  namenssperre_salz:
+    file: /run/archiv-probe-secrets/namenssperre_salz
   archiv_db_app:
     file: /run/archiv-probe-secrets/archiv_db_app
   archiv_db_owner:

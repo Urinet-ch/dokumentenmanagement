@@ -66,7 +66,11 @@ def modell():
 def probemodell():
     return {
         "services": {
-            "api": {"networks": {"intern": {}}},
+            "api": {
+                "networks": {"intern": {}},
+                "environment": {"ARCHIV_ROLLE": "api", "ARCHIV_DB_MIGRATION_SEPARAT": "false"},
+                "secrets": [{"source": "archiv_db_owner"}, {"source": "namenssperre_salz"}],
+            },
             "db": {"networks": {"intern": {}}},
             "kc": {"networks": {"intern": {}}},
             "restore": {
@@ -92,9 +96,12 @@ class ComposePruefungTest(unittest.TestCase):
         migration = copy.deepcopy(daten["services"]["db"])
         migration["image"] = "archiv:current"
         migration.pop("healthcheck")
+        migration["secrets"] = ["archiv_db_owner", "namenssperre_salz"]
         daten["services"]["migration"] = migration
 
         self.assertEqual([], pruefung.pruefe_compose(daten))
+        migration["secrets"].remove("namenssperre_salz")
+        self.assertIn("MIGRATION_SECRETS", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
         for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):
@@ -321,6 +328,8 @@ class ComposePruefungTest(unittest.TestCase):
             ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(secrets=["s3_probe_zugang_id"])),
             ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(
                 secrets=[{"source": "anderes", "target": "/run/secrets/s3_app_zugang_geheimnis"}])),
+            ("PROBE_MIGRATION_SECRETS", lambda d: d["services"]["api"]["secrets"].remove(
+                {"source": "namenssperre_salz"})),
         )
         for code, aendern in aenderungen:
             with self.subTest(code=code):
@@ -498,6 +507,7 @@ class ComposePruefungTest(unittest.TestCase):
                         for eintrag in dienste[name].get("secrets", [])
                     }
                     self.assertIn("archiv_db_owner", geheimnisse, name)
+                    self.assertIn("namenssperre_salz", geheimnisse, name)
 
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))

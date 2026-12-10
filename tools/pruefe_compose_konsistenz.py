@@ -157,6 +157,14 @@ def pruefe_compose(compose):
 
     for name, dienst in sorted(dienste.items()):
         ort = f"services.{name}"
+        if name == "migration":
+            secret_namen = {
+                str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
+                for eintrag in dienst.get("secrets", [])
+            }
+            if not {"archiv_db_owner", "namenssperre_salz"} <= secret_namen:
+                melde("MIGRATION_SECRETS", f"{ort}.secrets",
+                      "Migration benötigt Eigentümer- und Namenssperre-Secrets.")
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
         healthcheck_fehlt = (
@@ -352,6 +360,12 @@ def pruefe_probe(compose):
         if name == "restore" and umgebung.get("ARCHIV_RESTORE_QUELLSTUFE") != "A":
             melde("PROBE_RESTORE_QUELLSTUFE", f"{ort}.environment.ARCHIV_RESTORE_QUELLSTUFE",
                   "Restore-Quellstufe muss in der Probe A sein.")
+        if (umgebung.get("ARCHIV_DB_MIGRATION_SEPARAT") == "false"
+                and "api" in str(umgebung.get("ARCHIV_ROLLE", "")).split(",")):
+            erforderliche_migrationssecrets = {"archiv_db_owner", "namenssperre_salz"}
+            if not erforderliche_migrationssecrets <= quellen:
+                melde("PROBE_MIGRATION_SECRETS", f"{ort}.secrets",
+                      "API mit eigener Migration benötigt Eigentümer- und Namenssperre-Secrets.")
         if (image.startswith("archiv:")
                 and not image.startswith(("archiv:kc-", "archiv:db-"))
                 and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien

@@ -119,7 +119,8 @@ class SecretPruefungTest {
         alleDateien();
         for (var ziel : SecretPruefung.ZIELE.entrySet()) {
             if (ziel.getValue().equals("keycloak_verwaltung_secret") || ziel.getValue().equals("archiv_db_owner")
-                    || ziel.getValue().equals("archiv_api_token_pepper")) {
+                    || ziel.getValue().equals("archiv_api_token_pepper")
+                    || ziel.getValue().equals("namenssperre_salz")) {
                 continue;
             }
             assertThatThrownBy(() -> config("worker", Map.of(SecretPruefung.MIGRIEREN, "false",
@@ -138,6 +139,24 @@ class SecretPruefungTest {
                 .doesNotThrowAnyException();
         assertThatThrownBy(() -> config("api", Map.of()).getValue(DB_APP, String.class)).as("API")
                 .hasMessageContaining("archiv_db_owner");
+    }
+
+    @Test
+    void namenssperreSalzIstBeiGetrennterBestandsmigrationPflicht() throws IOException {
+        dateien("archiv_db_app", "archiv_db_owner", "archiv_api_token_pepper", "s3_app_zugang_id",
+                "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
+                "keycloak_verwaltung_secret");
+
+        assertThatThrownBy(() -> config("migration", Map.of()).getValue(DB_OWNER, String.class))
+                .hasMessageContaining("namenssperre_salz");
+
+        dateien("namenssperre_salz");
+        assertThatCode(() -> config("migration", Map.of()).getValue(DB_OWNER, String.class))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> config("migration", Map.of("archiv.verwaltung.namenssperre-salz",
+                "synthetisch-uebersteuert")).getValue(DB_OWNER, String.class))
+                .hasMessageContaining("namenssperre_salz")
+                .hasMessageNotContaining("synthetisch-uebersteuert");
     }
 
     @Test
@@ -200,7 +219,7 @@ class SecretPruefungTest {
     @Tag("req-16.24")
     void stufePOhneKiUndManifestSchluesselZulaessigUndStufeBVerlangtKiToken() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "archiv_api_token_pepper", "s3_app_zugang_id",
-                "s3_app_zugang_geheimnis", "keycloak_verwaltung_secret");
+                "s3_app_zugang_geheimnis", "keycloak_verwaltung_secret", "namenssperre_salz");
         String pflichtOhneKiOderManifest = "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
         SmallRyeConfig stufeP = config("api", Map.of(SecretPruefung.PFLICHT, pflichtOhneKiOderManifest));
 
@@ -218,7 +237,7 @@ class SecretPruefungTest {
     private void alleDateien() throws IOException {
         dateien("archiv_db_app", "archiv_db_owner", "archiv_api_token_pepper", "s3_app_zugang_id",
                 "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
-                "keycloak_verwaltung_secret");
+                "keycloak_verwaltung_secret", "namenssperre_salz");
     }
 
     private void dateien(String... namen) throws IOException {
@@ -237,7 +256,7 @@ class SecretPruefungTest {
         werte.put("archiv.rolle", rolle);
         werte.put("%prod." + SecretPruefung.PFLICHT,
                 "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis,infomaniak_ai_token,archiv_manifest_key");
-        werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner");
+        werte.put("%prod." + SecretPruefung.PFLICHT_MIGRATION, "archiv_db_owner,namenssperre_salz");
         werte.put(SecretPruefung.MIGRIEREN, "true");
         werte.put("%prod." + SecretPruefung.ADMIN_URL, "http://kc:8080");
         werte.put("%prod.smallrye.config.source.file.locations", verzeichnis.toString());

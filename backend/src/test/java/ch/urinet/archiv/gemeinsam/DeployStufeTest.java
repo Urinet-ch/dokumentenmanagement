@@ -47,6 +47,10 @@ class DeployStufeTest {
 
     private static final Path COMPOSE = GemeinsamSchritte.REPO.resolve("deploy/infomaniak/compose.yml");
     private static final Path PROBE = GemeinsamSchritte.REPO.resolve("deploy/probe/compose.yml");
+    private static final Map<Path, List<String>> MIGRATIONS_COMPOSES = Map.of(
+            GemeinsamSchritte.REPO.resolve("deploy/backup/test/restore-compose.yml"), List.of("api", "api_restore"),
+            PROBE, List.of("api"),
+            GemeinsamSchritte.REPO.resolve("deploy/last/compose.yml"), List.of("api"));
     private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?}");
 
     @TempDir
@@ -138,12 +142,41 @@ class DeployStufeTest {
 
         @SuppressWarnings("unchecked")
         List<Object> migrationSecrets = (List<Object>) dienste.get("migration").get("secrets");
-        assertThat(migrationSecrets).contains("archiv_db_owner");
+        assertThat(migrationSecrets).contains("archiv_db_owner", "namenssperre_salz");
         umgebung.put("ARCHIV_ROLLE", "migration");
         assertThatCode(() -> secretsPruefen(compose, "migration", umgebung)).doesNotThrowAnyException();
         assertThat(migrationSecrets.remove("archiv_db_owner")).isTrue();
         assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung))
                 .hasMessageContaining("archiv_db_owner");
+        migrationSecrets.add("archiv_db_owner");
+        assertThat(migrationSecrets.remove("namenssperre_salz")).isTrue();
+        assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung))
+                .hasMessageContaining("namenssperre_salz");
+    }
+
+    @Test
+    void isolierteMigrationsStacksVerlangenDasNamenssperreSalz() throws IOException {
+        for (var stack : MIGRATIONS_COMPOSES.entrySet()) {
+            Map<String, Object> compose = compose(stack.getKey());
+            Map<String, Map<String, Object>> dienste = composeDienste(compose);
+            for (String dienstName : stack.getValue()) {
+                @SuppressWarnings("unchecked")
+                List<Object> secrets = (List<Object>) dienste.get(dienstName).get("secrets");
+                assertThat(secrets).as("%s / %s", stack.getKey(), dienstName)
+                        .contains("namenssperre_salz");
+                Map<String, String> umgebung = strings(dienste.get(dienstName).get("environment"));
+                assertThat(umgebung.get("ARCHIV_ROLLE").split(",")).contains("api");
+                assertThat(umgebung).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "false");
+                umgebung.put("ARCHIV_ROLLE", "migration");
+                assertThatCode(() -> secretsPruefen(compose, dienstName, umgebung, false))
+                        .as("%s / %s", stack.getKey(), dienstName).doesNotThrowAnyException();
+
+                assertThat(secrets.remove("namenssperre_salz")).isTrue();
+                assertThatThrownBy(() -> secretsPruefen(compose, dienstName, umgebung, false))
+                        .as("%s / %s ohne Namenssperre-Salz", stack.getKey(), dienstName)
+                        .hasMessageContaining("namenssperre_salz");
+            }
+        }
     }
 
     @Test
@@ -171,6 +204,11 @@ class DeployStufeTest {
 
     private void secretsPruefen(Map<String, Object> compose, String dienstName,
                                 Map<String, String> umgebung) throws IOException {
+        secretsPruefen(compose, dienstName, umgebung, true);
+    }
+
+    private void secretsPruefen(Map<String, Object> compose, String dienstName,
+                                Map<String, String> umgebung, boolean pruefeStandardPflicht) throws IOException {
         Map<String, Object> dienst = composeDienste(compose).get(dienstName);
         assertThat(dienst).as("Dienst %s in %s", dienstName, COMPOSE).doesNotContainKey("env_file");
         Path dateien = Files.createTempDirectory(temporaer, dienstName);
@@ -220,6 +258,9 @@ class DeployStufeTest {
                 .as("Secret-Verzeichnis von Dienst %s", dienstName).isEqualTo("/run/secrets");
         SmallRyeConfig standard = prodConfig(Map.of());
         for (String schluessel : List.of("archiv.secrets.pflicht", "archiv.secrets.pflicht-migration")) {
+            if (!pruefeStandardPflicht && "archiv.secrets.pflicht".equals(schluessel)) {
+                continue;
+            }
             assertThat(config.getOptionalValues(schluessel, String.class).orElse(List.of()))
                     .as("%s für Dienst %s", schluessel, dienstName)
                     .containsAll(standard.getValues(schluessel, String.class));
