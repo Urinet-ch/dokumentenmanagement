@@ -140,7 +140,11 @@ def workspace(job):
             if not ziel.is_relative_to(directory) or (ziel.exists() and not ziel.is_file()):
                 raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
         if entry.is_file():
-            file_size = entry.stat().st_size
+            try:
+                file_size = entry.stat().st_size
+            except FileNotFoundError:
+                # Laufende Werkzeuge löschen Zwischendateien jederzeit.
+                continue
             size += file_size
             if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
