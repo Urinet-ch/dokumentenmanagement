@@ -173,6 +173,10 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      `INFOMANIAK_ANDERE_APPS_HEALTH` gehören in beide Umgebungen;
      `LAST_S3_ENDPOINT` und `LAST_S3_REGION` nur in `messprojekt`. Keine
      echten Werte dieser Variablen ins Repo schreiben.
+   - Der Diff prüft das jetzige Mess-Compose ohne SFTP mit 2048 MiB / 1.5 CPU.
+     Falls SFTP Teil der tatsächlich gemessenen Konfiguration ist, den
+     Workflow-PR ausdrücklich auf 2144 MiB / 1.6 CPU und die vollständige
+     Compose-Konfiguration abstimmen; nicht bloss die Prüfsumme lockern.
    - Der Workflow muss die Mess-Secrets als Dateien unter `bundle/secrets/`
      bereitstellen und `LAST_SECRETS` im Bundle auf den zugehörigen relativen
      Secret-Pfad setzen. Zugangsdaten und URLs dürfen nicht in Compose-
