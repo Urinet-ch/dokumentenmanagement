@@ -91,9 +91,11 @@ public class DokumentSchritte {
     }
 
     private static Map<String, Object> nichtGefundenFelder(Response antwort) {
-        return Map.of("type", antwort.path("type"), "title", antwort.path("title"),
-                "status", antwort.path("status"), "detail", antwort.path("detail"),
-                "fehlercode", antwort.path("fehlercode"));
+        Map<String, Object> felder = new java.util.LinkedHashMap<>();
+        for (String name : java.util.List.of("type", "title", "status", "detail", "fehlercode")) {
+            felder.put(name, antwort.path(name));
+        }
+        return felder;
     }
 
     @Dann("sehen die Benutzer die Dokumente so:")
