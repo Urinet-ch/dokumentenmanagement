@@ -13,13 +13,8 @@ public interface ZugriffProtokoll {
 
     void schreiben(ZugriffEintrag eintrag);
 
-    /**
-     * Schreibt für eine Aktion ohne Mandanten-Anfrage (z. B. Schlüsselprüfung) in das angegebene aktive Mandantenschema.
-     * Adapter, die explizite Mandanten nicht unterstützen, verwenden den aktuellen Anfragekontext.
-     */
-    default void schreiben(MandantCode mandant, ZugriffEintrag eintrag) {
-        schreiben(eintrag);
-    }
+    /** Schreibt in das angegebene aktive Mandantenschema, auch ausserhalb einer Mandanten-Anfrage. */
+    void schreiben(MandantCode mandant, ZugriffEintrag eintrag);
 
     /**
      * Schreibt mehrere Einträge in der laufenden Transaktion (z. B. ein Lauf und je Dokument ein Eintrag beim

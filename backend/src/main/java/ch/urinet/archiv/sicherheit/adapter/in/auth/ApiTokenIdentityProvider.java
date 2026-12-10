@@ -38,10 +38,6 @@ public class ApiTokenIdentityProvider implements IdentityProvider<ApiTokenAnfrag
         this.ereignisse = ereignisse;
     }
 
-    public ApiTokenIdentityProvider(ApiTokenPruefung pruefung, WebseitenAbsenderPruefung absenderPruefung) {
-        this(pruefung, absenderPruefung, new SchluesselEreignisProtokoll(e -> { }));
-    }
-
     @Override
     public Class<ApiTokenAnfrage> getRequestType() {
         return ApiTokenAnfrage.class;
