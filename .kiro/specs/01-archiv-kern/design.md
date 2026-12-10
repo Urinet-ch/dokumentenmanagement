@@ -2111,12 +2111,13 @@ Umsetzung der Architekturregeln (Aufgabe 1.6, `ArchitekturTest`, Req 16.13):
   `float`; kein Aufruf von `System.getenv` und von `bypassGovernanceRetention`; JPA-Entitäten auf `public` nur für
   `auftrag`, dazu `mandant` im Fachbereich `mandant` und `api_client` im Fachbereich `sicherheit`. `ArchitekturTest`
   prüft SQL aus JDBC-Aufrufen und SQL-Bausteinen gegen die Mandantentabellen aus Liquibase: unqualifizierte
-  Mandantentabellen sind Verstösse; jede konfigurierte Ausnahme verlangt zusätzlich einen passenden Quellnachweis
-  (z. B. `setSchema`, `search_path` oder den geprüften ORM-/Liquibase-Aufruf). Einfache Komma-Listen werden auch bei
-  qualifizierter oder fachfremder erster Tabelle geprüft. Die textbasierte Erkennung erfasst keine Tabellennamen, die
-  erst über `append`, `formatted` oder `String.join` entstehen, und kein `truncate <tabelle>` ohne `table`; solche
-  Fälle bleiben im Review zu prüfen. `JdbcQuellenRegisterTest` führt die Sichtregel mit Jahresfreigabe gegen die
-  Datenbank aus.
+  Mandantentabellen sind Verstösse; jede konfigurierte Ausnahme verlangt zusätzlich einen passenden Quellnachweis in
+  einem Methodenrumpf derselben Quelldatei (Kommentare zählen nicht). Beispiele sind `setSchema`, `search_path` oder
+  der geprüfte ORM-/Liquibase-Aufruf. Diese textbasierte Prüfung ist nicht abschliessend: Einfache Komma-Listen werden
+  auch bei qualifizierter oder fachfremder erster Tabelle geprüft, aber Tabellennamen, die erst über `append`,
+  `formatted` oder `String.join` entstehen, und `truncate <tabelle>` ohne `table` werden nicht erfasst und bleiben im
+  Review zu prüfen.
+  `JdbcQuellenRegisterTest` führt die Sichtregel mit Jahresfreigabe gegen die Datenbank aus.
 
 ### Umsetzung (QA-Leistungsbasis, 26.11.2026)
 

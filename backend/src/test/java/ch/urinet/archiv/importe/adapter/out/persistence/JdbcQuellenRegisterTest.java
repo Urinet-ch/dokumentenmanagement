@@ -725,12 +725,42 @@ class JdbcQuellenRegisterTest {
         }
         Sichtregel sicht = new Sichtregel("synthetische-treuhand", Sichtregel.Unbestaetigt.KEINE,
                 true, true, Sichtregel.Personal.ALLE, false, null, true);
+        UUID dokumentId = UUID.randomUUID();
+        String sha256 = dokumentId.toString().replace("-", "").repeat(2);
 
-        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
-            Set<String> vorhanden = in(thread, "vhf-gsk", () -> register.vorhandenePruefsummen(
-                    List.of("0".repeat(64)), Optional.of(sicht), false));
+        try {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement dokument = verbindung.prepareStatement(
+                         "insert into m_vhf_gsk.dokument (id, quelle, vertraulichkeit, erstellt_von, status, "
+                                 + "bestaetigt, bestaetigt_von) values (?, 'UPLOAD', 'NORMAL', 'test', "
+                                 + "'EINGANGSKORB', now(), 'test')");
+                 PreparedStatement datei = verbindung.prepareStatement(
+                         "insert into m_vhf_gsk.dokument_datei (dokument_id, nr, rolle, sha256, status) "
+                                 + "values (?, 1, 'ORIGINAL', ?, 'AKTIV')")) {
+                dokument.setObject(1, dokumentId);
+                dokument.executeUpdate();
+                datei.setObject(1, dokumentId);
+                datei.setString(2, sha256);
+                datei.executeUpdate();
+            }
 
-            assertThat(vorhanden).isEmpty();
+            try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+                Set<String> vorhanden = in(thread, "vhf-gsk", () -> register.vorhandenePruefsummen(
+                        List.of(sha256, "0".repeat(64)), Optional.of(sicht), false));
+
+                assertThat(vorhanden).containsExactly(sha256);
+            }
+        } finally {
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement datei = verbindung.prepareStatement(
+                         "delete from m_vhf_gsk.dokument_datei where dokument_id = ?");
+                 PreparedStatement dokument = verbindung.prepareStatement(
+                         "delete from m_vhf_gsk.dokument where id = ?")) {
+                datei.setObject(1, dokumentId);
+                datei.executeUpdate();
+                dokument.setObject(1, dokumentId);
+                dokument.executeUpdate();
+            }
         }
     }
 
