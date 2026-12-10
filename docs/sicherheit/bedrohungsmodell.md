@@ -188,7 +188,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **R** Lesen oder Ändern ohne Eintrag im Zugriffsprotokoll (MF-32).
 - **I** Fremde IDs unterscheidbar von unbekannten (MF-02); Vertraulichkeit auf Nebenwegen (MF-08); ausgelieferte Datei
   als Seite ausgeführt (MF-21); Problem Details mit internen Angaben (MF-43).
-- **D** Grosse Uploads, teure Suche, Argon2-Last (MF-12).
+- **D** Grosse Uploads, teure Suche, Prüf- und Verarbeitungsressourcen (MF-12).
 - **E** Endpunkt ohne oder mit zu schwacher Rechteprüfung (MF-09).
 - Vorhanden: Rechte-Markierung je Endpunkt (`EndpunktWaechterTest`), Drosselung in den Traefik-Labels,
   `X-Real-Ip` nur von vertrauten Netzen (`application.properties`), Upload-Grenzen (`archiv.upload.*`), CSP und
@@ -227,7 +227,7 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **D** Massen-Upload über den Scope `import`.
 - **E** Scope erreicht mehr als `generator` bzw. `import` (MF-13).
 - Vorhanden: Token nur aus Datei mit Rechten 600 (tech.md, Regel 7; Drive-Import bricht bei falschen Rechten ab),
-  Argon2-Prüfung, Scopes (structure.md).
+  Schlüsselprüfung, Scopes (structure.md).
 
 ### G5 Heimanschluss → `sftp` → `archiv_eingang`
 - **S** Anmeldung ohne Schlüssel oder von anderer Adresse (MF-24).
@@ -368,7 +368,7 @@ diese); «Prüfliste» heisst, nur im Betrieb prüfbar (Requirement 6).
 | MF-09 | Schreibender Endpunkt mit zu tiefer Rolle nach Rechtematrix; `PATCH` ohne `If-Match` | A2 | G1 | B3 | Test |
 | MF-10 | Gestohlenes API-Token mit Scope `import`: Dokumente einschleusen, Prüfsummen als Bestandsorakel abfragen | A4 | G4 | B4, B6 | Test |
 | MF-11 | Gefälschtes `X-Real-Ip` umgeht Drosselung, Prüfgrenze oder Absenderprüfung | A1, A4 | G1, G3 | B4 | Test |
-| MF-12 | Durchprobieren von Tokens; gleichzeitige Argon2-Prüfungen als Last | A1 | G1, G3, G4 | B4 | Test |
+| MF-12 | Schlüsselprüfung unter paralleler Last | A1 | G1, G3, G4 | B4 | Test |
 | MF-13 | Widerrufenes Token wirkt weiter; Scope erreicht fremde Endpunkte | A4 | G3, G4 | B4 | Test |
 | MF-14 | Übernommene Webseite meldet `X-Archiv-Zugriff: vorstand` für anonyme Besucher oder liest alles bis zur Stufe des Schlüssels ab | A4 | G3 | B4, B10 | Test |
 | MF-15 | Erfassungs-Schlüssel lädt hoch, bestätigt und veröffentlicht mit frei gemeldetem Bearbeiter | A4 | G3 | B6, B10 | Test |

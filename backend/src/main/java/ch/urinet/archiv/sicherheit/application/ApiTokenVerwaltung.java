@@ -24,9 +24,8 @@ import java.util.Optional;
 
 /**
  * API-Tokens anlegen, auflisten und widerrufen (Req 2.5, 2.20; REST nur mit A14, sonst das Admin-Kommando). Das
- * Geheimnis gibt nur {@link #erstellen} einmal zurück; gespeichert wird sein Argon2id-Hash. Der Hash entsteht über die
- * {@link HashSperre} wie jede Prüfung, damit auch das Anlegen im Speicherbudget bleibt. Geloggt werden nur ID,
- * Mandant und Scope.
+ * Geheimnis gibt nur {@link #erstellen} einmal zurück; gespeichert wird nur sein abgeleiteter Hash. Geloggt werden nur
+ * ID, Mandant und Scope.
  */
 @ApplicationScoped
 public class ApiTokenVerwaltung {

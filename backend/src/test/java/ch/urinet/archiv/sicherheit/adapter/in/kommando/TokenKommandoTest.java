@@ -87,6 +87,11 @@ class TokenKommandoTest {
         }
 
         @Override
+        public boolean hashErsetzen(String id, String erwarteterHash, String neuerHash) {
+            return false;
+        }
+
+        @Override
         public List<ApiClient> liste(String mandant) {
             return List.copyOf(angelegt);
         }

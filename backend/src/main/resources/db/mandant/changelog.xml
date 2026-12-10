@@ -103,5 +103,9 @@
     <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
     <include file="changesets/192-verarbeitung-grenzkontingent.xml" relativeToChangelogFile="true"/>
-    <include file="changesets/193-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/193-dokument-archiviert-loeschschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/194-prueflauf-manifestfenster-befunde.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/195-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/196-mail-eingang-herkunftsschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/199-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

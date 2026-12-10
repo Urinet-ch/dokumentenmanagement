@@ -7,6 +7,10 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
+import ch.urinet.archiv.sicherheit.adapter.out.krypto.HmacGeheimnisHasher;
+import org.bouncycastle.crypto.generators.Argon2BytesGenerator;
+import org.bouncycastle.crypto.params.Argon2Parameters;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -15,6 +19,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Base64;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,13 +27,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Prüfung eines API-Tokens ohne Datenbank und ohne Argon2 (Req 2.5). */
+/** Prüfung eines API-Tokens mit einem In-Memory-Register (Req 2.5). */
+@Tag("spec-01")
+@Tag("req-2.5")
 class ApiTokenPruefungTest {
 
     private static final Instant START = Instant.parse("2026-11-10T08:00:00Z");
@@ -49,7 +58,7 @@ class ApiTokenPruefungTest {
         assertThat(pruefung.pruefen(unbekannt)).isEmpty();
         assertThat(pruefung.pruefen(ApiToken.neu(zufall))).isEmpty();
 
-        // gleich viel Argon2-Arbeit wie bei einer bekannten ID: Die Antwortzeit verrät nicht, ob die ID existiert
+        // Unbekannte IDs folgen demselben Prüfpfad wie bekannte.
         assertThat(hasher.vergleiche).isEqualTo(2);
         assertThat(hasher.gepruefteHashes).allMatch(h -> h.startsWith("hash:"));
     }
@@ -66,7 +75,7 @@ class ApiTokenPruefungTest {
     }
 
     @Test
-    void ohnePlatzInDerSperreUeberlastetOhneArgon2() throws Exception {
+    void ueberlastetePruefungWirdAbgewiesen() throws Exception {
         CountDownLatch drin = new CountDownLatch(1);
         CountDownLatch los = new CountDownLatch(1);
         hasher.bremse = () -> {
@@ -79,7 +88,7 @@ class ApiTokenPruefungTest {
         CompletableFuture<Optional<ApiClient>> erste = CompletableFuture.supplyAsync(() -> eng.pruefen(bekannt));
         assertThat(drin.await(5, TimeUnit.SECONDS)).isTrue();
 
-        // auch die Attrappe für eine unbekannte ID nimmt den Weg durch die Sperre
+        // Die Attrappe nimmt denselben Prüfpfad.
         assertThatThrownBy(() -> eng.pruefen(ApiToken.neu(zufall))).isInstanceOfSatisfying(FachFehler.class,
                 f -> assertThat(f.code()).isEqualTo(Fehlercode.UEBERLASTET));
         assertThat(hasher.vergleiche).isEqualTo(1);
@@ -106,7 +115,7 @@ class ApiTokenPruefungTest {
         CompletableFuture<Optional<ApiClient>> erste = CompletableFuture.supplyAsync(() -> eng.pruefen(bekannt));
         assertThat(drin.await(5, TimeUnit.SECONDS)).isTrue();
 
-        // 19 MiB je Hash: Auch das Anlegen wartet auf einen Platz, statt das Budget zu überschreiten
+        // Das Anlegen teilt die begrenzten Plätze mit der Prüfung.
         assertThatThrownBy(() -> verwaltung.erstellen("urinet", "Probe", "import"))
                 .isInstanceOfSatisfying(FachFehler.class, f -> assertThat(f.code()).isEqualTo(Fehlercode.UEBERLASTET));
         assertThat(hasher.hashes).isZero();
@@ -121,7 +130,7 @@ class ApiTokenPruefungTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("parallele-pruefungen");
         assertThatThrownBy(() -> new HashSperre(2, Duration.ofMillis(-1)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("wartezeit");
-        // Review PR #40 Nacht, K2: mehr als 16 × 19 MiB Argon2 gleichzeitig sprengt jedes Speicherbudget
+        // Die Obergrenze bleibt auch bei fehlerhafter Konfiguration wirksam.
         assertThatThrownBy(() -> new HashSperre(HashSperre.MAX_PLAETZE + 1, Duration.ofMillis(200)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("parallele-pruefungen");
         assertThatCode(() -> new HashSperre(HashSperre.MAX_PLAETZE, Duration.ofMillis(200))).doesNotThrowAnyException();
@@ -153,6 +162,101 @@ class ApiTokenPruefungTest {
 
         assertThat(pruefung.pruefen(token)).map(ApiClient::id).contains(token.id());
         assertThat(hasher.vergleiche).isEqualTo(1);
+    }
+
+    @Test
+    @Tag("req-12.8")
+    void berechtigtePruefungBleibtBeiVollerQuellentabelleUndParallelenFehlversuchenErreichbar() throws Exception {
+        HmacGeheimnisHasher schnellerHasher = new HmacGeheimnisHasher("synthetic-load-test-key-not-a-secret");
+        ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
+                new ApiTokenPruefGrenzen.Einstellung(5, 10, 5), uhr);
+        for (int i = 0; i < 5; i++) {
+            grenzen.pruefen(Optional.of("synthetic-limited-source-" + i));
+        }
+        CountDownLatch fremdePruefungen = new CountDownLatch(15);
+        CountDownLatch fortsetzen = new CountDownLatch(1);
+        GeheimnisHasher unterBeobachtung = new GeheimnisHasher() {
+            @Override
+            public String hashen(String geheimnis) {
+                return schnellerHasher.hashen(geheimnis);
+            }
+
+            @Override
+            public boolean pruefen(String geheimnis, String hash) {
+                boolean passt = schnellerHasher.pruefen(geheimnis, hash);
+                if (!passt) {
+                    fremdePruefungen.countDown();
+                    warten(fortsetzen);
+                }
+                return passt;
+            }
+
+            @Override
+            public boolean erneuerungNoetig(String hash) {
+                return schnellerHasher.erneuerungNoetig(hash);
+            }
+        };
+        ApiTokenPruefung mitBeobachtung = new ApiTokenPruefung(register, unterBeobachtung, uhr,
+                new HashSperre(16, Duration.ofMillis(200)), grenzen, SIGNIERER);
+        ApiToken berechtigt = register.anlegen(ApiToken.neu(zufall), schnellerHasher);
+        int quellen = 15;
+        ExecutorService ausfuehrer = Executors.newFixedThreadPool(quellen);
+        try {
+            List<CompletableFuture<Void>> anfragen = new ArrayList<>();
+            for (int i = 0; i < quellen; i++) {
+                String quelle = "synthetic-overflow-source-" + i;
+                anfragen.add(CompletableFuture.runAsync(() -> {
+                    assertThatThrownBy(() -> mitBeobachtung.pruefen(ApiToken.neu(zufall), Optional.of(quelle)))
+                            .isInstanceOf(ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen.class);
+                }, ausfuehrer));
+            }
+            assertThat(fremdePruefungen.await(5, TimeUnit.SECONDS)).isTrue();
+
+            assertThat(mitBeobachtung.pruefen(berechtigt, Optional.of("synthetic-authorized-source")))
+                    .map(ApiClient::id).contains(berechtigt.id());
+            anfragen.forEach(anfrage -> {
+                try {
+                    anfrage.get(10, TimeUnit.SECONDS);
+                } catch (Exception e) {
+                    throw new AssertionError("Parallele Token-Prüfung fehlgeschlagen", e);
+                }
+            });
+        } finally {
+            fortsetzen.countDown();
+            ausfuehrer.shutdownNow();
+        }
+    }
+
+    @Test
+    void historischerPruefwertWirdNachErfolgreicherPruefungErneuert() {
+        HmacGeheimnisHasher hmac = new HmacGeheimnisHasher("synthetic-migration-test-key-not-a-secret");
+        ApiToken token = ApiToken.neu(zufall);
+        String altHash = historischerPruefwert(token.geheimnis());
+        register.anlegenMitHash(token, altHash);
+        ApiTokenPruefung mitHmac = new ApiTokenPruefung(register, hmac, uhr,
+                new HashSperre(2, Duration.ofMillis(200)), SIGNIERER);
+        ApiToken falscherWert = ApiToken.lesen("ua_" + token.id() + "_" + ApiToken.neu(zufall).geheimnis())
+                .orElseThrow();
+
+        assertThat(mitHmac.pruefen(falscherWert)).isEmpty();
+        assertThat(register.eintraege.get(token.id()).hash()).isEqualTo(altHash);
+        assertThat(mitHmac.pruefen(token)).isPresent();
+        String neuerHash = register.eintraege.get(token.id()).hash();
+        assertThat(neuerHash).startsWith("hmac-sha256$v1$");
+        assertThat(hmac.pruefen(token.geheimnis(), neuerHash)).isTrue();
+    }
+
+    private static String historischerPruefwert(String geheimnis) {
+        byte[] salt = "synthetic-salt01".getBytes(StandardCharsets.UTF_8);
+        Argon2BytesGenerator generator = new Argon2BytesGenerator();
+        generator.init(new Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
+                .withVersion(Argon2Parameters.ARGON2_VERSION_13).withSalt(salt)
+                .withMemoryAsKB(19 * 1024).withIterations(2).withParallelism(1).build());
+        byte[] hash = new byte[32];
+        generator.generateBytes(geheimnis.getBytes(StandardCharsets.UTF_8), hash);
+        Base64.Encoder encoder = Base64.getEncoder().withoutPadding();
+        return "$argon2id$v=19$m=19456,t=2,p=1$" + encoder.encodeToString(salt) + "$"
+                + encoder.encodeToString(hash);
     }
 
     @Test
@@ -203,18 +307,18 @@ class ApiTokenPruefungTest {
                     assertThat(e.grund()).isEqualTo(ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen.Grund.SCHLUESSELPRUEFUNG);
                     assertThat(e.wartezeitSekunden()).isEqualTo(1);
                 });
-        assertThat(hasher.vergleiche).isEqualTo(2);
+        assertThat(hasher.vergleiche).isEqualTo(3);
 
         ApiToken website = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
         ApiToken erfassung = register.anlegenErfassung(ApiToken.neu(zufall));
         assertThat(pruefungMitGrenzen.pruefen(website, quelleB)).isPresent();
         assertThat(pruefungMitGrenzen.pruefen(erfassung, quelleB)).isPresent();
-        assertThat(hasher.vergleiche).isEqualTo(4);
+        assertThat(hasher.vergleiche).isEqualTo(5);
 
         uhr.weiter(Duration.ofSeconds(2));
         ApiToken kalterSchluessel = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
         assertThat(pruefungMitGrenzen.pruefen(kalterSchluessel, quelleA)).isPresent();
-        assertThat(hasher.vergleiche).isEqualTo(5);
+        assertThat(hasher.vergleiche).isEqualTo(6);
     }
 
     @Test
@@ -228,6 +332,7 @@ class ApiTokenPruefungTest {
 
         assertThat(pruefungMitGrenzen.pruefen(website, quelle)).isPresent();
         assertThat(pruefungMitGrenzen.pruefen(ApiToken.neu(zufall), quelle)).isEmpty();
+        assertThat(pruefungMitGrenzen.pruefen(ApiToken.neu(zufall), quelle)).isEmpty();
         assertThatThrownBy(() -> pruefungMitGrenzen.pruefen(ApiToken.neu(zufall), quelle))
                 .isInstanceOf(ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen.class);
         int vergleiche = hasher.vergleiche;
@@ -239,13 +344,13 @@ class ApiTokenPruefungTest {
     @Test
     void quellenTabelleBleibtBegrenztUndEntferntNurErholteBuckets() {
         ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(
-                new ApiTokenPruefGrenzen.Einstellung(0.01, 2, 1), uhr);
+                new ApiTokenPruefGrenzen.Einstellung(1, 2, 1), uhr);
         Optional<String> quelleA = Optional.of("192.0.2.10");
         Optional<String> quelleB = Optional.of("192.0.2.11");
 
         grenzen.pruefen(quelleA);
         grenzen.pruefen(quelleA);
-        uhr.weiter(Duration.ofMinutes(1));
+        uhr.weiter(Duration.ofSeconds(5));
         grenzen.pruefen(quelleB);
         grenzen.pruefen(quelleB);
 
@@ -256,7 +361,7 @@ class ApiTokenPruefungTest {
                 .as("teilweise erholter Quell-Bucket wird nicht verdrängt")
                 .isInstanceOf(ch.urinet.archiv.gemeinsam.domain.ZuVieleAnfragen.class);
 
-        uhr.weiter(Duration.ofSeconds(140));
+        uhr.weiter(Duration.ofSeconds(5));
         grenzen.pruefen(Optional.of("192.0.2.12"));
         assertThat(grenzen.quellen()).isEqualTo(1);
     }
@@ -277,7 +382,7 @@ class ApiTokenPruefungTest {
     }
 
     @Test
-    void abgelaufenerPruefCacheRechnetArgon2Erneut() {
+    void abgelaufenerPruefCacheFuehrtNeuePruefungAus() {
         ApiToken token = register.anlegenWebseite(ApiToken.neu(zufall), true, Optional.empty());
         ApiTokenPruefung kurzerCache = new ApiTokenPruefung(register, hasher, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), Duration.ofSeconds(10), SIGNIERER);
@@ -454,6 +559,19 @@ class ApiTokenPruefungTest {
             return anlegen(token, ApiTokenScope.IMPORT, aktiv, Optional.empty());
         }
 
+        ApiToken anlegen(ApiToken token, HmacGeheimnisHasher hasher) {
+            ApiClient client = new ApiClient(token.id(), "urinet", "Probe", ApiTokenScope.IMPORT, true, START,
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false);
+            eintraege.put(token.id(), new Zugang(client, hasher.hashen(token.geheimnis())));
+            return token;
+        }
+
+        void anlegenMitHash(ApiToken token, String hash) {
+            ApiClient client = new ApiClient(token.id(), "urinet", "Probe", ApiTokenScope.IMPORT, true, START,
+                    Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), false);
+            eintraege.put(token.id(), new Zugang(client, hash));
+        }
+
         ApiToken anlegen(ApiToken token, ApiTokenScope scope, Optional<Instant> gueltigBis) {
             return anlegen(token, scope, true, gueltigBis);
         }
@@ -495,6 +613,16 @@ class ApiTokenPruefungTest {
         @Override
         public void anlegen(ApiClient client, String hash) {
             throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public boolean hashErsetzen(String id, String erwarteterHash, String neuerHash) {
+            Zugang zugang = eintraege.get(id);
+            if (zugang == null || !zugang.hash().equals(erwarteterHash)) {
+                return false;
+            }
+            eintraege.put(id, new Zugang(zugang.client(), neuerHash));
+            return true;
         }
 
         @Override

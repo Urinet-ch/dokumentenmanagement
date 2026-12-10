@@ -13,9 +13,10 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Zähler der Schlüsselprüfung (OWASP API4, F2): Auffüllen, Wartezeit, Obergrenze, Sammel-Bucket, IPv6-Präfix. */
+/** Zähler der Schlüsselprüfung (OWASP API4, F2): Auffüllen, Wartezeit, Obergrenze und IPv6-Präfix. */
 @Tag("spec-01")
 @Tag("req-2.5")
+@Tag("req-12.8")
 class ApiTokenPruefGrenzenTest {
 
     private static final Instant START = Instant.parse("2026-01-01T00:00:00Z");
@@ -86,28 +87,28 @@ class ApiTokenPruefGrenzenTest {
     }
 
     @Test
-    void ipv6ZaehltJePraefix64() {
+    void ipv6ZaehltJePraefix48() {
         ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(new ApiTokenPruefGrenzen.Einstellung(0.01, 1, 10), uhr);
         grenzen.pruefen(Optional.of("2001:db8:1:2::1"));
 
-        assertThat(wartezeit(grenzen, "2001:db8:1:2:ffff:eeee:dddd:cccc")).isPositive();
-        assertThat(wartezeit(grenzen, "2001:db8:1:3::1")).isZero();
+        assertThat(wartezeit(grenzen, "2001:db8:1:ffff:eeee:dddd:cccc:1")).isPositive();
+        assertThat(wartezeit(grenzen, "2001:db8:2::1")).isZero();
         assertThat(grenzen.quellen()).isEqualTo(2);
     }
 
     @Test
-    void vollerSammelBucketGiltFuerNeueQuellenAberNichtFuerBekannte() {
-        ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(new ApiTokenPruefGrenzen.Einstellung(0.01, 2, 2), uhr);
+    void volleQuellentabelleTeiltKeinenBucketZwischenNeuenQuellen() {
+        ApiTokenPruefGrenzen grenzen = new ApiTokenPruefGrenzen(new ApiTokenPruefGrenzen.Einstellung(0.01, 1, 2), uhr);
         grenzen.pruefen(Optional.of("192.0.2.1"));
         grenzen.pruefen(Optional.of("192.0.2.2"));
 
-        // Tabelle voll mit nicht erholten Buckets: neue Quellen teilen sich den Sammel-Bucket (Spitze 2)
-        assertThat(wartezeit(grenzen, "192.0.2.3")).isZero();
-        assertThat(wartezeit(grenzen, "192.0.2.4")).isZero();
-        assertThat(wartezeit(grenzen, "192.0.2.5")).isPositive();
+        assertThatThrownBy(() -> grenzen.pruefen(Optional.of("192.0.2.3")))
+                .isInstanceOf(ZuVieleAnfragen.class);
+        assertThatThrownBy(() -> grenzen.pruefen(Optional.of("192.0.2.4")))
+                .isInstanceOf(ZuVieleAnfragen.class);
         assertThat(grenzen.quellen()).isEqualTo(2);
-        // bekannte Quellen haben ihren eigenen Bucket
-        assertThat(wartezeit(grenzen, "192.0.2.1")).isZero();
+        assertThatThrownBy(() -> grenzen.pruefen(Optional.of("192.0.2.1")))
+                .as("bestehende Quelle behält ihren eigenen Zähler").isInstanceOf(ZuVieleAnfragen.class);
     }
 
     @Test

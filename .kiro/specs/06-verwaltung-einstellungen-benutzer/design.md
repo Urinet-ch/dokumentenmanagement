@@ -98,8 +98,9 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
 | `archiv.tsa.*`, `archiv.manifest.*`, `archiv.prueflauf.*` | Konfiguration | Nachweis nach GeBüV, gemeinsame Dienste |
 | `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Zeitgrenzen der Seitenanalyse), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
+| `archiv.upload.grenzen.*` | `application.properties` | Upload-Anfragen und Gesamtkörper je verifiziertem Benutzer und Mandant begrenzen; instanzweite Grenze, nicht je Mandant änderbar |
 | `archiv.qualitaet.*` | Konfiguration | Instanzweite Option und Schwellen der Scanqualität (Spec 09, Req 13) |
-| `archiv.api-token.*`, `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Schutz vor Überlast und Missbrauch; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3) |
+| `archiv.api-token.*` (einschliesslich eigenem HMAC-Pepper aus `archiv_api_token_pepper`, Pflicht für API/Kommando, fail-closed beim Start), `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Instanzweite Prüfung und Grenzen; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3) |
 | `archiv.chat.*` (Raten je Benutzer, Gleichzeitigkeit, Aufräumzeit) | Konfiguration | Schutz der Instanz |
 | `archiv.mail.*` (Postfach, Intervall, Ordner, Grössen, `mime-max-tiefe`, `zerlegung-zeitgrenze`, `html-zeitgrenze`) | Konfiguration | ein Postfach und ein Abrufer je Instanz (Spec 02) |
 | `archiv.scan.*` (Verzeichnisse, Zuordnung, Takt, Ruhezeit, Grössengrenze, temporäre Namen, Fehlversuche bis Alarm) | Konfiguration | Betreiberzuordnung und Schutz des gemeinsamen Scan-Eingangs (Spec 09) |
@@ -127,7 +128,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | Postfach (`archiv_smtp_passwort`), SMTP von Keycloak (`keycloak_smtp_passwort`, neu) | Spec 01, diese Spec | Passwort im Postfach ändern, GitHub-Secret, Deploy |
 | Google (`google_client_secret`) | Spec 01, O.8 | wie oben |
 | **Dienstkonto (`keycloak_verwaltung_secret`, neu)** | diese Spec | Keycloak erzeugt ein neues Client-Secret (`kcadm.sh` im Wegwerf-Container), GitHub-Secret `KEYCLOAK_VERWALTUNG_SECRET`, Deploy; danach altes ungültig; Ablauf in `docs/` (Aufgabe 21.5); Keycloak kann zwei Secrets mit Überlappung führen (Secret-Rotation, in 19.1 prüfen) |
-| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando) |
+| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank; HMAC-Pepper als GitHub-Secret `ARCHIV_API_TOKEN_PEPPER`, Secret-Datei `archiv_api_token_pepper` (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando); Pepper-Wechsel macht gespeicherte HMAC-Prüfwerte unprüfbar, alle Schlüssel neu ausstellen |
 Die Oberfläche zeigt für kein Geheimnis einen Status; das Fehlen meldet nur die Startprüfung.
 
 ## Components and Interfaces

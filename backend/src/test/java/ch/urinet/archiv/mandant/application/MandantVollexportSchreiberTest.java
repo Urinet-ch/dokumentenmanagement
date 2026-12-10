@@ -3,6 +3,7 @@ package ch.urinet.archiv.mandant.application;
 import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.Kopie;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ProtokollZeilenSerialisierung;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -65,7 +66,12 @@ class MandantVollexportSchreiberTest {
             assertThat(text(zip, "manifeste.csv")).contains("manifest/m");
             assertThat(text(zip, "zugriff_protokoll.jsonl")).contains("\"aktion\":\"ANZEIGEN\"");
             assertThat(text(zip, "benutzer_verzeichnis.jsonl")).contains("\"benutzer\":\"synthetic-user\"");
-            assertThat(text(zip, "protokoll_blatt.jsonl")).contains("\"tabelle\":\"zugriff_protokoll\"");
+            String zeile = text(zip, "zugriff_protokoll.jsonl").strip();
+            String blatt = text(zip, "protokoll_blatt.jsonl");
+            String erwarteterHash = ProtokollZeilenSerialisierung.sha256("zugriff_protokoll", zugriffszeile());
+            assertThat(zeile).contains("\"bearbeiter\":\"synthetic-user\"");
+            assertThat(blatt).contains("\"tabelle\":\"zugriff_protokoll\"")
+                    .contains("\"zeile_id\":1").contains("\"sha256\":\"" + erwarteterHash + "\"");
             assertThat(text(zip, "wissensbasis.zip")).isEqualTo("Wissenspaket");
             assertThat(text(zip, "konfiguration.json")).isEqualTo("{\"version\":2}");
             assertThat(text(zip, "konfiguration/versionen.json"))
@@ -198,7 +204,9 @@ class MandantVollexportSchreiberTest {
 
             @Override
             public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl) {
-                return nach.isEmpty() ? List.of(new ProtokollZeile(1, "{\"id\":1,\"aktion\":\"ANZEIGEN\"}"))
+                return nach.isEmpty() ? List.of(new ProtokollZeile(1,
+                        ProtokollZeilenSerialisierung.jsonMitZusatz("zugriff_protokoll", zugriffszeile(),
+                                Map.of("bearbeiter", "synthetic-user"))))
                         : List.of();
             }
 
@@ -213,10 +221,26 @@ class MandantVollexportSchreiberTest {
             public List<ProtokollBlattZeile> protokollBlaetter(Optional<ProtokollBlattMarke> nach, int anzahl) {
                 return nach.isEmpty()
                         ? List.of(new ProtokollBlattZeile(new ProtokollBlattMarke("zugriff_protokoll", 1),
-                                "{\"tabelle\":\"zugriff_protokoll\",\"zeile_id\":1}"))
+                                "{\"tabelle\":\"zugriff_protokoll\",\"zeile_id\":1,\"manifest_datum\":"
+                                        + "\"2026-01-02\",\"sha256\":\""
+                                        + ProtokollZeilenSerialisierung.sha256("zugriff_protokoll", zugriffszeile())
+                                        + "\"}"))
                         : List.of();
             }
         };
+    }
+
+    private static Map<String, Object> zugriffszeile() {
+        Map<String, Object> zeile = new java.util.LinkedHashMap<>();
+        zeile.put("id", 1L);
+        zeile.put("zeit", java.time.Instant.parse("2026-01-02T10:00:00Z"));
+        zeile.put("benutzer", "synthetic-user");
+        zeile.put("rolle", "INHABER");
+        zeile.put("aktion", "ANZEIGEN");
+        zeile.put("dokument_id", null);
+        zeile.put("ip", "192.0.2.1");
+        zeile.put("details", Map.of());
+        return zeile;
     }
 
     private AblagePort ablage(Map<String, byte[]> inhalt) {

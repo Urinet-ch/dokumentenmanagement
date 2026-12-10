@@ -45,6 +45,7 @@ class MandantVollexportHandlerTest {
 
         t.handler(temp).ausfuehren(auftrag(ID));
 
+        assertThat(t.manifestGeschlossen).isFalse();
         assertThat(t.fertigeAnzahl).containsExactly(2);
         assertThat(t.lebenszyklus).isTrue();
         assertThat(t.zielAbgeschlossen).isTrue();
@@ -55,6 +56,21 @@ class MandantVollexportHandlerTest {
             }
             assertThat(namen).contains("metadaten.json", "metadaten.csv", "manifeste.csv", "pruefsummen.sha256");
         }
+    }
+
+    @Test
+    void fehlendeProtokollblaetterWerdenVorDemSchreibenDesExportsGeschlossen(@TempDir Path temp) throws Exception {
+        Testaufbau t = new Testaufbau(Repository.offen());
+        t.protokolleManifestiert = false;
+
+        t.handler(temp).ausfuehren(auftrag(ID));
+
+        assertThat(t.manifestGeschlossen).isTrue();
+        assertThat(t.ablauf).containsSubsequence("manifest", "zip");
+        assertThat(t.daten.exportzeitpunkte).hasSize(2).containsOnly(t.exportzeit);
+        assertThat(t.exportzeit.getNano() % 1_000).isZero();
+        assertThat(t.lebenszyklus).isTrue();
+        assertThat(t.zielAbgeschlossen).isTrue();
     }
 
     @Test
@@ -279,6 +295,7 @@ class MandantVollexportHandlerTest {
 
     private static final class TestDaten implements MandantVollexportDaten {
         private List<Dokument> dokumente = List.of();
+        private final List<Instant> exportzeitpunkte = new ArrayList<>();
 
         @Override
         public List<Dokument> seite(Optional<UUID> nach, int anzahl) {
@@ -297,7 +314,19 @@ class MandantVollexportHandlerTest {
         }
 
         @Override
+        public List<ProtokollZeile> zugriffProtokoll(Optional<Long> nach, int anzahl, Instant bis) {
+            exportzeitpunkte.add(bis);
+            return List.of();
+        }
+
+        @Override
         public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl) {
+            return List.of();
+        }
+
+        @Override
+        public List<ProtokollZeile> benutzerVerzeichnis(Optional<Long> nach, int anzahl, Instant bis) {
+            exportzeitpunkte.add(bis);
             return List.of();
         }
 
@@ -314,7 +343,11 @@ class MandantVollexportHandlerTest {
         private final List<Map.Entry<UUID, UUID>> fehler = new ArrayList<>();
         final List<MandantVollexportRepository.Fehlerart> fehlerarten = new ArrayList<>();
         final ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
+        final List<String> ablauf = new ArrayList<>();
         MandantVollexportKonfiguration konfiguration = MandantVollexportKonfiguration.leer();
+        boolean protokolleManifestiert = true;
+        boolean manifestGeschlossen;
+        Instant exportzeit;
         private boolean lebenszyklus;
         boolean zielAbgeschlossen;
         boolean zielGeschlossen;
@@ -325,7 +358,13 @@ class MandantVollexportHandlerTest {
         }
 
         MandantVollexportHandler handler(Path temp) {
-            MandantVollexport speichern = new MandantVollexport(new Repository(export), null, null) {
+            Repository repository = new Repository(export) {
+                @Override
+                public boolean protokollzeilenManifestiertBis(Instant bis) {
+                    return protokolleManifestiert;
+                }
+            };
+            MandantVollexport speichern = new MandantVollexport(repository, null, null) {
                 @Override
                 public boolean fertig(Auftrag auftrag, UUID id, AbgelegteDatei zip, int anzahlDokumente) {
                     fertigeAnzahl.add(anzahlDokumente);
@@ -351,7 +390,9 @@ class MandantVollexportHandlerTest {
                             lebenszyklus = true;
                             yield null;
                         }
-                        case "exportSchreiben" -> new Exportziel() {
+                        case "exportSchreiben" -> {
+                            ablauf.add("zip");
+                            yield new Exportziel() {
                             @Override
                             public OutputStream strom() {
                                 return zipBytes;
@@ -368,7 +409,8 @@ class MandantVollexportHandlerTest {
                             public void close() {
                                 zielGeschlossen = true;
                             }
-                        };
+                            };
+                        }
                         case "sicherungsKopie" -> {
                             if (sicherungsKopieFehler) {
                                 throw new IllegalStateException("synthetischer Lesefehler");
@@ -377,8 +419,13 @@ class MandantVollexportHandlerTest {
                         }
                         default -> throw new UnsupportedOperationException(methode.getName());
                     });
-            return new MandantVollexportHandler(speichern, new Repository(export), daten, ablage,
-                    (mandant, strom) -> {}, konfiguration, temp);
+            return new MandantVollexportHandler(speichern, repository, daten, ablage,
+                    (mandant, strom) -> {}, konfiguration, (auftrag, bis) -> {
+                        manifestGeschlossen = true;
+                        exportzeit = bis;
+                        ablauf.add("manifest");
+                        protokolleManifestiert = true;
+                    }, temp);
         }
     }
 }

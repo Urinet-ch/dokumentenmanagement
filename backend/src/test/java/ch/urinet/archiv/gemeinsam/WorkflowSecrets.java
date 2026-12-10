@@ -26,6 +26,8 @@ final class WorkflowSecrets {
             "INFOMANIAK_AI_TOKEN",
             // Aufgabe 5.2: privater Schlüssel des Tages-Manifests als Secret-Datei
             "ARCHIV_MANIFEST_KEY",
+            // SR-B4-01: eigener Pepper für den Prüfwert der API-Token als Secret-Datei
+            "ARCHIV_API_TOKEN_PEPPER",
             // Spec 06, Aufgabe 19.7: dauerhaftes Salz der Namenssperre als Secret-Datei
             "NAMENSSPERRE_SALZ",
             // Spec 06, Aufgabe 19.3: Dienstkonto und SMTP für Keycloak

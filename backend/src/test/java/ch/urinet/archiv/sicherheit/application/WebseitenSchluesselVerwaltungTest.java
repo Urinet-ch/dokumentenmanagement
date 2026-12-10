@@ -202,6 +202,16 @@ class WebseitenSchluesselVerwaltungTest {
         }
 
         @Override
+        public boolean hashErsetzen(String id, String erwarteterHash, String neuerHash) {
+            Zugang zugang = eintraege.get(id);
+            if (zugang == null || !zugang.hash().equals(erwarteterHash)) {
+                return false;
+            }
+            eintraege.put(id, new Zugang(zugang.client(), neuerHash));
+            return true;
+        }
+
+        @Override
         public List<ApiClient> liste(String mandant) {
             return eintraege.values().stream().map(Zugang::client).filter(c -> c.mandant().equals(mandant)).toList();
         }

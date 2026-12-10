@@ -252,7 +252,7 @@ public class WebseitenSchritte {
             abfrage.setString(1, token.id());
             try (var ergebnis = abfrage.executeQuery()) {
                 assertThat(ergebnis.next()).isTrue();
-                assertThat(ergebnis.getString(1)).startsWith("$argon2id$")
+                assertThat(ergebnis.getString(1)).startsWith("hmac-sha256$v1$")
                         .doesNotContain(token.geheimnis());
             }
         }

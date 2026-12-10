@@ -17,10 +17,11 @@ import java.util.function.Function;
 
 /**
  * Fail closed für Secret-Dateien (tech.md Regel 7, design.md «Secrets und Konfiguration»), schon in der
- * Konfigurationsphase: Liest Quarkus in RUNTIME_INIT einen Zugang aus {@link #ZIELE} (Agroal, Liquibase, S3, Manifest), prüft der
- * Interceptor vorher alle Pflicht-Dateien. Jeder Schlüssel aus {@code archiv.secrets.pflicht} muss aus einer Datei unter
+ * Konfigurationsphase: Liest Quarkus in RUNTIME_INIT einen Zugang aus {@link #ZIELE} (Agroal, Liquibase, S3, Manifest,
+ * API-Token-Prüfung), prüft der Interceptor vorher alle Pflicht-Dateien. Jeder Schlüssel aus
+ * {@code archiv.secrets.pflicht} muss aus einer Datei unter
  * {@code smallrye.config.source.file.locations} kommen und darf nicht leer sein; {@code archiv.secrets.pflicht-migration}
- * nur, wenn beim Start migriert wird (API, Admin-Kommando), der Worker nicht. Zusätzlich muss der Zugang selbst aus der
+ * nur für die Migration und bei Bedarf für ein Admin-Kommando. Zusätzlich muss der Zugang selbst aus der
  * Datei stammen: Ein Wert aus Umgebungsvariable oder Systemproperty statt {@code ${<datei>}} zählt nicht. Sonst bricht
  * der Start ab, bevor Liquibase, Agroal oder der S3-Client etwas tun; die Meldung nennt nur Dateinamen, keine Werte.
  */
@@ -39,6 +40,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
             "quarkus.s3.aws.credentials.static-provider.access-key-id", "s3_app_zugang_id",
             "quarkus.s3.aws.credentials.static-provider.secret-access-key", "s3_app_zugang_geheimnis",
             "archiv.manifest.schluessel", "archiv_manifest_key",
+            "archiv.api-token.pepper-datei", "archiv_api_token_pepper",
             "archiv.verwaltung.keycloak.client-secret", "keycloak_verwaltung_secret");
     private static final String DATEI_QUELLE = "FileSystemConfigSource[";
 
@@ -80,10 +82,14 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         if (brauchtEigentuemer) {
             pflicht.addAll(werte(lesen, PFLICHT_MIGRATION));
         }
+        boolean tokenRolle = rollen.contains("api") || rollen.contains("kommando");
+        if (tokenRolle && !pflicht.isEmpty()) {
+            pflicht.add("archiv_db_app");
+            pflicht.add("archiv_api_token_pepper");
+        }
         // Pflicht erst, wenn die Admin-Adresse gesetzt ist (Spec 06, 19.3); ohne sie meldet der Adapter «nicht erreichbar».
         if (!pflicht.isEmpty() && !werte(lesen, ADMIN_URL).isEmpty()
-                && werte(lesen, "archiv.rolle").stream()
-                .anyMatch(rolle -> rolle.equals("api") || rolle.equals("kommando"))) {
+                && rollen.stream().anyMatch(rolle -> rolle.equals("api") || rolle.equals("kommando"))) {
             pflicht.add("keycloak_verwaltung_secret");
         }
         if (pflicht.isEmpty()) {
@@ -126,7 +132,7 @@ public class SecretPruefung implements ConfigSourceInterceptor {
         String roh = ziel.getRawValue() != null ? ziel.getRawValue() : ziel.getValue();
         String referenz = roh == null ? null : roh.trim();
         return ausDatei(ziel) || ("${" + datei + "}").equals(referenz)
-                || (datei.equals("keycloak_verwaltung_secret")
-                && ("${" + datei + ":}").equals(referenz));
+                || ((datei.equals("keycloak_verwaltung_secret") || datei.equals("archiv_api_token_pepper"))
+                        && ("${" + datei + ":}").equals(referenz));
     }
 }

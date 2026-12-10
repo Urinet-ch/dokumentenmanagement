@@ -41,6 +41,11 @@ public class MandantAufloesung {
                         .filter(code.schema()::equals)
                         .orElseThrow(() -> new MandantVerweigert("Mandant unbekannt oder inaktiv"));
             }
+            if (ausAnmeldung instanceof MandantAusAnmeldung.Anonym && kontext.inAbbauManifest(code)) {
+                return verzeichnis.schemaImAbbau(code).or(() -> verzeichnis.aktivesSchema(code))
+                        .filter(code.schema()::equals)
+                        .orElseThrow(() -> new MandantVerweigert("Mandant unbekannt oder inaktiv"));
+            }
             return aktivesSchema(code);
         }
         return switch (ausAnmeldung) {

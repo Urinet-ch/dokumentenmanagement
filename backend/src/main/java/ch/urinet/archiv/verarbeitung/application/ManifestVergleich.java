@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -37,15 +36,18 @@ public interface ManifestVergleich {
      */
     Manifest lesen(MandantCode mandant, Fenster fenster);
 
-    /** Dokument, Variante und Nummer, die im aktuellen Bestand zum Fenster stehen. */
-    Set<Eintrag> bestand(MandantCode mandant, Fenster fenster);
+    /**
+     * Liest Dokument, Variante, Nummer und Prüfsumme des aktuellen Bestandsfensters ausschliesslich aus der Datenbank;
+     * der Object Storage wird hier nicht gelesen.
+     */
+    Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster);
 
     /** Erstes fälliges Datum nach dem letzten Fortschritt, falls das neueste Manifest aussteht. */
     Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt);
 
     /** Datum, Fenster und Hash-Verweis eines festgehaltenen Manifests (Tabelle {@code manifest}). */
     record Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
-                   Optional<String> vorherSha256) {
+                   Optional<String> vorherSha256, boolean ketteIntakt) {
 
         public Fenster {
             Objects.requireNonNull(datum, "datum");
@@ -53,6 +55,11 @@ public interface ManifestVergleich {
             Objects.requireNonNull(bis, "bis");
             Objects.requireNonNull(sha256, "sha256");
             Objects.requireNonNull(vorherSha256, "vorherSha256");
+        }
+
+        public Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                       Optional<String> vorherSha256) {
+            this(datum, von, bis, sha256, vorherSha256, true);
         }
 
         public boolean enthaelt(Instant zeitpunkt) {

@@ -85,8 +85,13 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
         if (anzahl < 1) {
             throw new IllegalArgumentException("Die Seitengrösse muss positiv sein");
         }
-        String sql = "select datum, von, bis, sha256, vorher_sha256 from " + schema() + ".manifest"
-                + (nach.isPresent() ? " where datum > ?" : "") + " order by datum limit ?";
+        String s = schema();
+        String sql = "select m.datum, m.von, m.bis, m.sha256, m.vorher_sha256, "
+                + "case when p.datum is null then m.von is null and m.vorher_sha256 is null "
+                + "else coalesce(m.von = p.bis and m.vorher_sha256 = p.sha256, false) end as kette_intakt "
+                + "from " + s + ".manifest m left join lateral (select datum, bis, sha256 from " + s
+                + ".manifest v where v.datum < m.datum order by v.datum desc limit 1) p on true"
+                + (nach.isPresent() ? " where m.datum > ?" : "") + " order by m.datum limit ?";
         try (Connection v = verbindung(); PreparedStatement p = v.prepareStatement(sql)) {
             int parameter = 1;
             if (nach.isPresent()) {
@@ -100,7 +105,7 @@ public class JdbcManifestDaten implements ManifestDaten, ProtokollBlattVergleich
                     ergebnis.add(new Zustaendig(r.getObject(1, LocalDate.class),
                             Optional.ofNullable(von).map(OffsetDateTime::toInstant),
                             r.getObject(3, OffsetDateTime.class).toInstant(), r.getString(4),
-                            Optional.ofNullable(r.getString(5))));
+                            Optional.ofNullable(r.getString(5)), r.getBoolean(6)));
                 }
                 return ergebnis;
             }

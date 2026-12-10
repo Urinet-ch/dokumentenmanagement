@@ -3,6 +3,7 @@ package ch.urinet.archiv.integration.adapter.out.persistence;
 import ch.urinet.archiv.integration.application.mail.MailEingangRegister;
 import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -46,14 +47,27 @@ public class JdbcMailEingangRegister implements MailEingangRegister {
     @Override
     public boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
                              Optional<String> betreff, MailStatus status, MailHerkunft herkunft) {
+        return eintragen(mandant, messageId, absender, betreff, status, herkunft,
+                Absenderpruefung.NICHT_ERMITTELT);
+    }
+
+    @Override
+    public boolean eintragen(MandantCode mandant, String messageId, Optional<String> absender,
+                             Optional<String> betreff, MailStatus status, MailHerkunft herkunft,
+                             Absenderpruefung absenderpruefung) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement neu =
                 verbindung.prepareStatement("insert into " + tabelle(mandant) + " (message_id, absender, betreff, "
-                        + "status, herkunft) values (?, ?, ?, ?, ?) on conflict (message_id) do nothing")) {
+                        + "status, herkunft, absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                        + "dmarc_ergebnis) values (?, ?, ?, ?, ?, ?, ?, ?, ?) on conflict (message_id) do nothing")) {
             neu.setString(1, messageId);
             neu.setString(2, absender.orElse(null));
             neu.setString(3, betreff.orElse(null));
             neu.setString(4, status.name());
             neu.setString(5, herkunft.name());
+            neu.setBoolean(6, absenderpruefung.bestaetigt());
+            neu.setString(7, absenderpruefung.grund().name());
+            neu.setString(8, absenderpruefung.authservId().orElse(null));
+            neu.setString(9, absenderpruefung.dmarcErgebnis().name());
             return neu.executeUpdate() == 1;
         } catch (SQLException e) {
             throw JdbcMailKonfiguration.fehler("Mail-Eingang nicht eingetragen", e);

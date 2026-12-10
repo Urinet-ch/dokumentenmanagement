@@ -161,6 +161,16 @@ class MandantAbbauTest {
     }
 
     @Test
+    void schlussmanifestNachExportstartMachtDenFertigenExportNichtVeraltet() {
+        Testaufbau t = new Testaufbau(START);
+        t.letzteAenderung = Optional.of(START.plusSeconds(1));
+        t.fertigAm = START.plusSeconds(2);
+
+        assertThat(t.abbau().ausfuehren(CODE, EXPORT_ID, false, false, null).zustand())
+                .isEqualTo(MandantAbbau.Zustand.TROCKENLAUF);
+    }
+
+    @Test
     void nichtManifestierteProtokollzeilenBlockierenDeaktivierung() {
         Testaufbau t = new Testaufbau(START);
         t.protokollzeilenManifestiert = false;
@@ -343,6 +353,7 @@ class MandantAbbauTest {
         int bestandAnzahl = 3;
         boolean protokollzeilenManifestiert = true;
         Optional<Instant> letzteAenderung = Optional.of(START.minusSeconds(60));
+        Instant fertigAm = START;
         boolean zipVorhanden = true;
         final Clock uhr;
 
@@ -369,7 +380,7 @@ class MandantAbbauTest {
                 @Override
                 public Optional<Vollexport> laden(UUID id) {
                     return Optional.of(new Vollexport(id, exportStatus, Optional.of("exporte/x.zip"), Optional.of("v1"),
-                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(START)));
+                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(fertigAm)));
                 }
 
                 @Override

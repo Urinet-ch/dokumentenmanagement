@@ -360,7 +360,7 @@ public class ApiTokenSchritte {
                 .containsEntry("hoechsteStufe", null).containsEntry("gueltigBis", null)
                 .containsEntry("absenderPruefen", false);
         assertThat(eintrag.get("erstellt")).isNotNull();
-        assertThat(antwort.asString()).doesNotContain("argon2");
+        assertThat(antwort.asString()).doesNotContain("hmac-sha256");
         geheimnisseFehlenIn(antwort.asString());
     }
 
