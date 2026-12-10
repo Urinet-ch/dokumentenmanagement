@@ -17,6 +17,7 @@ final class EinstellungskatalogSchema {
             "chat", "chatEinstellungen",
             "webseitenChat", "webseitenChatEinstellungen",
             "wissen", "wissenEinstellungen",
+            "stapel", "stapelEinstellungen",
             "wissen.lintZeitplan", "lintZeitplan");
 
     private EinstellungskatalogSchema() {
@@ -78,6 +79,11 @@ final class EinstellungskatalogSchema {
                     eigenschaft.putArray("type").add("integer").add("null");
                     eigenschaft.put("minimum", einstellung.zahl().minimum())
                             .put("maximum", einstellung.zahl().maximum());
+                }
+                case DEZIMALZAHL -> {
+                    eigenschaft.putArray("type").add("number").add("null");
+                    eigenschaft.put("minimum", Einstellungskatalog.STAPEL_LEER_MIN.doubleValue())
+                            .put("maximum", Einstellungskatalog.STAPEL_LEER_MAX.doubleValue());
                 }
                 case WOCHENTAG -> {
                     eigenschaft.putArray("type").add("string").add("null");

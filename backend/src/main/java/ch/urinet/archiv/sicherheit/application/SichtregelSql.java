@@ -42,18 +42,69 @@ public final class SichtregelSql {
 
     private static final Pattern ALIAS = Pattern.compile("^[a-z][a-z0-9_]{0,15}$");
     private static final Pattern SPALTE = Pattern.compile("^([a-z][a-z0-9_]{0,15}\\.)?[a-zA-Z][a-zA-Z0-9_]{0,30}$");
+    private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
 
     private SichtregelSql() {
     }
 
     /** SQL-Prädikat auf {@code dokument} unter dem Alias {@code alias}. */
     public static Ausdruck dokument(Sichtregel regel, String alias) {
-        return praedikat(regel, Spalten.sql(alias));
+        return dokument(regel, alias, null);
+    }
+
+    /** SQL-Prädikat auf {@code dokument} unter dem Alias {@code alias}, optional mit Mandantenschema. */
+    public static Ausdruck dokument(Sichtregel regel, String alias, String schema) {
+        if (schema != null && !SCHEMA.matcher(schema).matches()) {
+            throw new IllegalArgumentException("Ungültiges Mandantenschema");
+        }
+        Ausdruck sicht = praedikat(regel, Spalten.sql(alias));
+        if (!regel.jahresfreigabeDokumente()) {
+            return sicht;
+        }
+        String schemaPrefix = schema == null ? "" : schema + ".";
+        String jahresfreigabe = """
+                (
+                    coalesce((select inhalt #>> '{steuer,mandantenart}'
+                              from %2$skonfiguration_version order by version desc limit 1), 'FIRMA') <> 'PRIVAT'
+                    or coalesce((
+                        select bool_and(exists (
+                            select 1
+                            from %2$ssteuer_jahresfreigabe f
+                            where f.jahr = stand.steuerjahr
+                              and f.treuhaender_id = :jahresfreigabeBenutzer
+                              and f.widerrufen_am is null
+                              and not exists (
+                                  select 1
+                                  from %2$ssteuer_jahresfreigabe neuer
+                                  where neuer.jahr = f.jahr
+                                    and neuer.treuhaender_id = f.treuhaender_id
+                                    and neuer.id > f.id
+                              )
+                        ))
+                        from %2$ssteuer_markierung m
+                        join lateral (
+                            select v.steuerjahr, v.status
+                            from %2$ssteuer_markierung_version v
+                            where v.markierung_id = m.id
+                            order by v.version desc
+                            limit 1
+                        ) stand on true
+                        where m.dokument_id = %1$s.id
+                          and stand.status = 'BESTAETIGT'
+                    ), false)
+                )
+                """.formatted(alias, schemaPrefix);
+        Map<String, Object> parameter = new HashMap<>(sicht.parameter());
+        parameter.put("jahresfreigabeBenutzer", regel.benutzer());
+        return new Ausdruck("(" + sicht.bedingung() + " and " + jahresfreigabe + ")", parameter);
     }
 
     /** Prädikat über die angegebenen Spalten; der feste Filter der Webseite gehört nicht dazu. */
     public static Ausdruck praedikat(Sichtregel regel, Spalten spalten) {
         Map<String, Object> parameter = new HashMap<>();
+        if (regel.erfassung() != null) {
+            return new Ausdruck("1 = 1", parameter);
+        }
         if (regel.uneingeschraenkt()) {
             return new Ausdruck("1 = 1", parameter);
         }

@@ -1,6 +1,8 @@
 package ch.urinet.archiv.ki.application.chat;
 
 import ch.urinet.archiv.ki.domain.Werteformat;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -28,7 +30,7 @@ public class VollstaendigkeitAbfrage {
      * Kategorien.
      */
     public record Antwort(int geschaeftsjahr, List<Lueckenbericht.Kategorie> kategorien, List<String> nichtGeprueft,
-                          FristenAbfrage.Datenstand datenstand, String hinweis) {
+                          FristenAbfrage.Datenstand datenstand, String hinweis, VollstaendigkeitBerichtDaten bericht) {
 
         public Antwort {
             kategorien = List.copyOf(kategorien);
@@ -36,17 +38,17 @@ public class VollstaendigkeitAbfrage {
         }
     }
 
-    private final Lueckenbericht bericht;
+    private final VollstaendigkeitBericht bericht;
     private final WerkzeugDaten daten;
     private final WerkzeugTransaktion transaktion;
     private final Clock uhr;
 
     @Inject
-    public VollstaendigkeitAbfrage(Lueckenbericht bericht, WerkzeugDaten daten, WerkzeugTransaktion transaktion) {
+    public VollstaendigkeitAbfrage(VollstaendigkeitBericht bericht, WerkzeugDaten daten, WerkzeugTransaktion transaktion) {
         this(bericht, daten, transaktion, Clock.system(ZoneId.of("Europe/Zurich")));
     }
 
-    VollstaendigkeitAbfrage(Lueckenbericht bericht, WerkzeugDaten daten, WerkzeugTransaktion transaktion, Clock uhr) {
+    VollstaendigkeitAbfrage(VollstaendigkeitBericht bericht, WerkzeugDaten daten, WerkzeugTransaktion transaktion, Clock uhr) {
         this.bericht = bericht;
         this.daten = daten;
         this.transaktion = transaktion;
@@ -60,12 +62,13 @@ public class VollstaendigkeitAbfrage {
         if (geschaeftsjahr == null || geschaeftsjahr < JAHR_MIN || geschaeftsjahr > LocalDate.now(uhr).getYear() + 1) {
             throw WerkzeugFehler.ungueltig("geschaeftsjahr");
         }
-        Lueckenbericht.Bericht b = transaktion.neu(() -> {
+        VollstaendigkeitBericht.Gesamt gesamt = transaktion.neu(() -> {
             daten.nurLesend();
-            return bericht.erstellen(kontext.mandant(), geschaeftsjahr, kontext.sicht());
+            return bericht.mitLueckenbericht(kontext.mandant(), geschaeftsjahr, kontext.sicht());
         });
+        Lueckenbericht.Bericht b = gesamt.lueckenbericht();
         return new Antwort(b.geschaeftsjahr(), b.kategorien(), List.of(ABANINJA),
                 new FristenAbfrage.Datenstand(Werteformat.zeitpunkt(uhr.instant()), b.belege()),
-                b.kategorien().isEmpty() ? KEINE_REGELN : null);
+                b.kategorien().isEmpty() ? KEINE_REGELN : null, gesamt.bericht());
     }
 }

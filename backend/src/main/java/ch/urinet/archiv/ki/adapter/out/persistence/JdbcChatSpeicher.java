@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.application.chat.ChatWerkzeugDokument;
 import ch.urinet.archiv.ki.domain.chat.Aufgeraeumt;
 import ch.urinet.archiv.ki.domain.chat.ChatAntwort;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
+import ch.urinet.archiv.ki.domain.chat.ChatSteuerBewertung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
 import ch.urinet.archiv.ki.domain.chat.ChatRolle;
@@ -15,7 +16,6 @@ import ch.urinet.archiv.ki.domain.chat.ChatStatus;
 import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
 import ch.urinet.archiv.ki.domain.chat.Quelle;
-import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -30,6 +30,7 @@ import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -48,6 +49,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
 
     static final int ZEITGRENZE_S = 30;
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
+    private static final ZoneId ZUERICH = ZoneId.of("Europe/Zurich");
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -74,11 +76,71 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     public Optional<Instant> grenzFrage(String benutzer, Instant seit, int grenze) {
         String s = schema();
-        return abfragen("select n.zeit from " + s + ".chat_nachricht n join " + s + ".chat_gespraech g "
-                        + "on g.id = n.gespraech_id where g.benutzer = ? and n.rolle = 'BENUTZER' and n.zeit > ? "
-                        + "order by n.zeit desc offset ? limit 1",
-                z -> z.getTimestamp(1).toInstant(), benutzer, Timestamp.from(seit), grenze - 1)
+        return abfragen("select zeit from (select n.zeit from " + s + ".chat_nachricht n join " + s
+                        + ".chat_gespraech g on g.id = n.gespraech_id "
+                        + "where g.benutzer = ? and n.rolle = 'BENUTZER' and n.zeit > ? union all "
+                        + "select zeit from " + s + ".chat_frage_limit where benutzer = ? and zeit > ?) fragen "
+                        + "order by zeit desc offset ? limit 1",
+                z -> z.getTimestamp(1).toInstant(), benutzer, Timestamp.from(seit), benutzer,
+                Timestamp.from(seit), grenze - 1)
                 .stream().findFirst();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void frageRegistrieren(UUID lauf, UUID gespraech, String benutzer, Instant zeit) {
+        String s = schema();
+        aendern("delete from " + s + ".chat_frage_limit where zeit <= ?",
+                Timestamp.from(zeit.minus(Duration.ofHours(1))));
+        aendern("insert into " + s + ".chat_frage_limit (lauf_id, benutzer, zeit) values (?, ?, ?)",
+                lauf, benutzer, Timestamp.from(zeit));
+        geaendert(s, gespraech, zeit);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public void steuerwerkzeugVormerken(UUID gespraech, UUID lauf) {
+        String s = schema();
+        if (aendern("update " + schema() + ".chat_gespraech set verlauf_vollstaendig = false where id = ?",
+                gespraech) != 1) {
+            throw new IllegalStateException("Gespräch nicht vorhanden");
+        }
+        if (aendern("update " + s + ".chat_frage_limit set steuerantwort = true where lauf_id = ?", lauf) != 1) {
+            throw new IllegalStateException("Chat-Lauf nicht vorhanden");
+        }
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public boolean steuerlaufBewertungSperren(UUID lauf, String benutzer) {
+        return !abfragen("select lauf_id from " + schema()
+                        + ".chat_frage_limit where lauf_id = ? and benutzer = ? and steuerantwort for update",
+                rs -> rs.getObject(1, UUID.class), lauf, benutzer).isEmpty();
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.MANDATORY)
+    public void steuerBewertungSpeichern(ChatSteuerBewertung bewertung) {
+        aendern("insert into " + schema() + ".chat_steuer_bewertung "
+                        + "(lauf_id, rolle, kennzeichen, sterne, grund, zeit) "
+                        + "values (?, ?, ?, ?, ?, ?) on conflict (lauf_id) do update set "
+                        + "rolle = excluded.rolle, kennzeichen = excluded.kennzeichen, sterne = excluded.sterne, "
+                        + "grund = excluded.grund",
+                bewertung.laufId(), bewertung.rolle(), ChatSteuerBewertung.KENNZEICHEN,
+                bewertung.sterne(), bewertung.grund() == null ? null : bewertung.grund().name(),
+                Timestamp.from(bewertung.zeit()));
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
+                                   Instant antwortZeit) {
+        String s = schema();
+        titelSetzenWennLeer(gespraech, ch.urinet.archiv.ki.domain.chat.Gespraechstitel.aus(frage));
+        frageSpeichern(gespraech, frage, frageZeit);
+        long id = antwortEinfuegen(s, gespraech, antwort, antwortZeit);
+        aendern("delete from " + s + ".chat_frage_limit where lauf_id = ?", lauf);
+        return id;
     }
 
     @Override
@@ -94,6 +156,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     public Optional<UUID> leeresGespraechSperren(String benutzer, Chatmodus modus) {
         String s = schema();
         return abfragen("select id from " + s + ".chat_gespraech g where g.benutzer = ? and g.modus = ? "
+                        + "and g.verlauf_vollstaendig "
                         + "and not exists (select 1 from " + s + ".chat_nachricht n where n.gespraech_id = g.id) "
                         + "order by g.erstellt desc, g.id limit 1 for update of g",
                 z -> z.getObject(1, UUID.class), benutzer, modus.name()).stream().findFirst();
@@ -108,28 +171,24 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     }
 
     @Override
-    public List<VerlaufEintrag> verlauf(UUID gespraech, int anzahl) {
-        List<VerlaufEintrag> neueste = abfragen("select rolle, inhalt from " + schema() + ".chat_nachricht "
-                        + "where gespraech_id = ? and inhalt <> '' order by id desc limit ?",
-                z -> new VerlaufEintrag(ChatRolle.valueOf(z.getString(1)), z.getString(2)), gespraech, anzahl);
-        List<VerlaufEintrag> verlauf = new ArrayList<>(neueste);
-        Collections.reverse(verlauf);
-        return verlauf;
-    }
-
-    @Override
-    public List<VerlaufEintrag> verlaufOhneWissen(UUID gespraech, int anzahl) {
-        // Req 22.7: ab der ersten Antwort mit einem Wissenswerkzeug keine Antwort mehr, auch keine, die darauf aufbaut;
-        // die Fragen bleiben
+    public List<ChatNachricht> verlaufNachrichten(UUID gespraech, int anzahl, boolean wissen) {
         String s = schema();
-        List<VerlaufEintrag> neueste = abfragen("select n.rolle, n.inhalt from " + s + ".chat_nachricht n "
-                        + "where n.gespraech_id = ? and n.inhalt <> '' and not (n.rolle = 'ASSISTENT' and exists ("
-                        + "select 1 from " + s + ".chat_nachricht w where w.gespraech_id = n.gespraech_id "
-                        + "and w.rolle = 'ASSISTENT' and w.id <= n.id and coalesce(jsonb_path_exists(w.werkzeuge, "
-                        + "'$[*] ? (@.name starts with \"wissen_\")'), false))) "
-                        + "order by n.id desc limit ?",
-                z -> new VerlaufEintrag(ChatRolle.valueOf(z.getString(1)), z.getString(2)), gespraech, anzahl);
-        List<VerlaufEintrag> verlauf = new ArrayList<>(neueste);
+        String wissenFilter = wissen ? "" : """
+                and not (n.rolle = 'ASSISTENT' and exists (
+                    select 1 from %1$s.chat_nachricht w
+                    where w.gespraech_id = n.gespraech_id and w.rolle = 'ASSISTENT' and w.id <= n.id
+                      and coalesce(jsonb_path_exists(w.werkzeuge,
+                          '$[*] ? (@.name starts with "wissen_")'), false)
+                ))
+                """.formatted(s);
+        List<ChatNachricht> neueste = abfragen("select n.id, n.rolle, n.inhalt, n.quellen::text, n.status, n.zeit "
+                        + "from " + s + ".chat_nachricht n where n.gespraech_id = ? and n.inhalt <> '' "
+                        + wissenFilter + "order by n.id desc limit ?",
+                z -> new ChatNachricht(z.getLong(1), ChatRolle.valueOf(z.getString(2)), z.getString(3),
+                        ChatJson.quellenLesen(z.getString(4)), Optional.ofNullable(z.getString(5))
+                        .map(ChatStatus::valueOf), z.getTimestamp(6).toInstant(), false),
+                gespraech, anzahl);
+        List<ChatNachricht> verlauf = new ArrayList<>(neueste);
         Collections.reverse(verlauf);
         return verlauf;
     }
@@ -137,15 +196,20 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Override
     public List<ChatWerkzeugDokument> werkzeugDokumente(UUID gespraech) {
         String s = schema();
-        return abfragen("select aufruf.wert ->> 'name', dokument.id::uuid from " + s
+        return abfragen("select nachricht.id, aufruf.wert ->> 'name', dokument.id::uuid, "
+                        + "(aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit') "
+                        + "and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb) from " + s
                         + ".chat_nachricht nachricht "
                         + "cross join lateral jsonb_array_elements(nachricht.werkzeuge) with ordinality "
                         + "as aufruf(wert, nr_aufruf) "
-                        + "cross join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') "
-                        + "with ordinality as dokument(id, nr_dokument) "
+                        + "left join lateral jsonb_array_elements_text(aufruf.wert -> 'dokumentIds') "
+                        + "with ordinality as dokument(id, nr_dokument) on true "
                         + "where nachricht.gespraech_id = ? and nachricht.rolle = 'ASSISTENT' "
+                        + "and (dokument.id is not null or (aufruf.wert ->> 'name' in ('kennzahl', 'offene_posten', 'vollstaendigkeit') "
+                        + "and aufruf.wert -> 'sichtVollstaendig' is distinct from 'true'::jsonb)) "
                         + "order by nachricht.id, aufruf.nr_aufruf, dokument.nr_dokument",
-                z -> new ChatWerkzeugDokument(z.getString(1), z.getObject(2, UUID.class)), gespraech);
+                z -> new ChatWerkzeugDokument(z.getLong(1), z.getString(2), z.getObject(3, UUID.class),
+                        z.getBoolean(4)), gespraech);
     }
 
     @Override
@@ -161,6 +225,10 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public long antwortSpeichern(UUID gespraech, ChatAntwort antwort, Instant zeit) {
         String s = schema();
+        return antwortEinfuegen(s, gespraech, antwort, zeit);
+    }
+
+    private long antwortEinfuegen(String s, UUID gespraech, ChatAntwort antwort, Instant zeit) {
         long id = abfragen("insert into " + s + ".chat_nachricht (gespraech_id, rolle, inhalt, werkzeuge, quellen, tokens_ein, "
                         + "tokens_aus, status, zeit, kontext_vollstaendig, zeit_bis_erster_text_ms, modellkennung, "
                         + "systemprompt_version) "
@@ -332,7 +400,7 @@ public class JdbcChatSpeicher implements ChatSpeicher {
     /**
      * In einer Transaktion: Nachrichten vor der Grenze, danach Gespräche ohne Nachrichten, deren letzte Änderung vor der
      * Grenze liegt. Die Bedingung auf {@code geaendert} schützt ein Gespräch, in das gerade eine neue Frage kommt
-     * ({@link #gespraechSperren} sperrt die Zeile, {@link #frageSpeichern} setzt {@code geaendert}).
+     * ({@link #gespraechSperren} sperrt die Zeile, {@link #frageRegistrieren} setzt {@code geaendert}).
      */
     @Override
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -344,7 +412,23 @@ public class JdbcChatSpeicher implements ChatSpeicher {
         int nachrichten = aendern("delete from " + s + ".chat_nachricht where zeit < ?", Timestamp.from(grenze));
         int gespraeche = aendern("delete from " + s + ".chat_gespraech g where g.geaendert < ? and not exists "
                 + "(select 1 from " + s + ".chat_nachricht n where n.gespraech_id = g.id)", Timestamp.from(grenze));
+        aendern("delete from " + s + ".chat_steuer_bewertung where zeit < ?",
+                Timestamp.from(grenze.atZone(ZUERICH).toLocalDate().atStartOfDay(ZUERICH).toInstant()));
+        aendern("delete from " + s + ".chat_frage_limit where zeit < ?", Timestamp.from(grenze));
         return new Aufgeraeumt(nachrichten, gespraeche);
+    }
+
+    @Override
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public int steuerlaufLimitsAufraeumen(Instant grenze) {
+        String s = schema();
+        int geloescht = aendern("delete from " + s + ".chat_frage_limit where steuerantwort and zeit <= ?",
+                Timestamp.from(grenze));
+        aendern("delete from " + s + ".chat_bewertung_versuch where zeit <= ?", Timestamp.from(grenze));
+        aendern("update " + s + ".chat_steuer_bewertung set zeit = date_trunc('day', zeit, 'Europe/Zurich') "
+                + "where zeit <> (date_trunc('day', zeit at time zone 'Europe/Zurich') "
+                + "at time zone 'Europe/Zurich')");
+        return geloescht;
     }
 
     private void geaendert(String s, UUID gespraech, Instant zeit) {

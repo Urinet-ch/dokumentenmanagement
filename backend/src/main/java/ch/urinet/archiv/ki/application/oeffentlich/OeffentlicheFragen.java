@@ -15,9 +15,12 @@ import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.ki.domain.chat.ChatStatus;
 import ch.urinet.archiv.ki.domain.chat.Quelle;
 import ch.urinet.archiv.ki.domain.oeffentlich.FrageBereinigung;
+import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicheAntwortFilter;
 import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicheAusgabe;
 import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicheQuelle;
 import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicheWissensquelle;
+import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicherSystemPrompt;
+import ch.urinet.archiv.ki.domain.oeffentlich.OeffentlicherWissenSystemPrompt;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -67,6 +70,8 @@ public class OeffentlicheFragen {
 
     /** Wortlaut bei Ausfall des Agenten: fest, ohne interne Angaben. */
     public static final String NICHT_VERFUEGBAR = ChatFragen.NICHT_VERFUEGBAR;
+    static final String WERKZEUGGRENZE_MELDUNG = "Die Frage benötigt zu viele Abfragen. Bitte stellen Sie eine "
+            + "einfachere Frage.";
     /** Retry-After bei laufender Frage des Mandanten, in Sekunden. */
     static final long MANDANT_LAEUFT_SEKUNDEN = 5;
     private static final String WISSENSCHAT_PROTOKOLL_FRAGE = "Öffentliche Wissenschat-Frage";
@@ -309,7 +314,9 @@ public class OeffentlicheFragen {
         ChatAntwort antwort = durchgang.antwort(abbruch.gesetzt());
         if (antwort.status() == ChatStatus.FEHLER) {
             LOG.warnf("Öffentlicher Chat-Agent ausgefallen, grund=%s", durchgang.ausfallgrund().orElse("-"));
-            strom.accept(new OeffentlicheAusgabe.Fehler(NICHT_VERFUEGBAR, id));
+            String meldung = durchgang.ausfallgrund().filter(OeffentlicherChatAgentPort.WERKZEUGGRENZE::equals)
+                    .map(ignoriert -> WERKZEUGGRENZE_MELDUNG).orElse(NICHT_VERFUEGBAR);
+            strom.accept(new OeffentlicheAusgabe.Fehler(meldung, id));
             return;
         }
         if (antwort.status() == ChatStatus.ABGEBROCHEN) {
@@ -329,8 +336,8 @@ public class OeffentlicheFragen {
             strom.accept(new OeffentlicheAusgabe.Fehler(NICHT_VERFUEGBAR, id));
             return;
         }
-        String text = antwort.inhalt();
-        if (quellen.isEmpty()) {
+        String text = gefiltert(antwort.inhalt(), anfrage);
+        if (quellen.isEmpty() && !text.equals(OeffentlicheAntwortFilter.STANDARDANTWORT)) {
             text = KEIN_TREFFER.formatted(kontakt(anfrage.mandant()));
         }
         if (!text.isBlank()) {
@@ -371,7 +378,10 @@ public class OeffentlicheFragen {
                                 d.id(), ohneSteuerzeichen(d.titel()), ohneSteuerzeichen(d.reiheCode()),
                                 ohneSteuerzeichen(d.reiheName()), d.ausgabe() == null ? null
                                 : ohneSteuerzeichen(d.ausgabe()))).toList())).toList();
-                String text = quellen.isEmpty() ? "Dazu steht nichts in der Wissensbasis." : antwort.inhalt();
+                String text = gefiltert(antwort.inhalt(), anfrage);
+                if (quellen.isEmpty() && !text.equals(OeffentlicheAntwortFilter.STANDARDANTWORT)) {
+                    text = "Dazu steht nichts in der Wissensbasis.";
+                }
                 List<OeffentlicheQuelle> protokollQuellen = durchgang.gezeigteDieserRunde().stream()
                         .flatMap(s -> s.dokumente().stream())
                         .collect(java.util.stream.Collectors.toMap(OeffentlichesWissenPort.Dokument::id,
@@ -403,6 +413,22 @@ public class OeffentlicheFragen {
         return konfiguration.getOptionalValue("archiv.mandant." + mandant.wert() + ".chat-geschaeftsstelle",
                 String.class).map(OeffentlicheFragen::ohneSteuerzeichen).filter(k -> !k.isEmpty())
                 .map(k -> " (" + k + ")").orElse("");
+    }
+
+    private String gefiltert(String text, OeffentlicheAnfrage anfrage) {
+        String key = "archiv.mandant." + anfrage.mandant().wert() + ".webseite."
+                + anfrage.zugriff().webseite() + ".chat-origin";
+        String prompt = anfrage.wissen() == null
+                ? OeffentlicherSystemPrompt.system(anfrage.mandantenname(), uhr.instant())
+                : OeffentlicherWissenSystemPrompt.system();
+        Optional<String> origin = konfiguration.getOptionalValue(key, String.class);
+        if (origin.isPresent() && !OeffentlicheAntwortFilter.gueltigerOrigin(origin.orElseThrow())) {
+            LOG.warn("Ungültiger Webseiten-Chat-Origin wird wie ein fehlender Origin behandelt");
+            origin = Optional.empty();
+        }
+        Optional<String> kontakt = konfiguration.getOptionalValue(
+                "archiv.mandant." + anfrage.mandant().wert() + ".chat-geschaeftsstelle", String.class);
+        return OeffentlicheAntwortFilter.filtern(text, origin, prompt, kontakt);
     }
 
     /**

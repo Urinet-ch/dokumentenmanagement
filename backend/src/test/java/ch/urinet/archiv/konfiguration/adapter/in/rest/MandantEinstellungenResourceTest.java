@@ -5,6 +5,7 @@ import ch.urinet.archiv.benutzer.application.StepUp;
 import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
 import ch.urinet.archiv.benutzer.adapter.out.persistence.JdbcVerwaltungGrenzen;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.konfiguration.application.KonfigurationLesen;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -45,8 +46,42 @@ class MandantEinstellungenResourceTest {
     @Inject VerwaltungGrenzen grenzen;
     @Inject MandantKontext kontext;
     @Inject MandantEinstellungen einstellungen;
+    @Inject KonfigurationLesen konfiguration;
     @Inject StepUp stepUp;
     private VerwaltungGrenzen urspruenglicheGrenzen;
+
+    @Test
+    void stapelSchwelleGiltNurImEigenenMandantenUndIstImWorkerLesbar() throws Exception {
+        for (String code : new String[] {"urinet", "vhf-gsk"}) {
+            if (!imRegister(code)) {
+                provisionierung.anlegen(code, null, null);
+            }
+        }
+        String urinet = Testanmeldung.token("inhaber-urinet");
+        Response vorher = given().auth().oauth2(urinet).get("/api/v1/konfiguration");
+        String bisher = vorher.jsonPath().getString("einstellungen.stapel.leerSchwelleProzent");
+        var andererVorher = CompletableFuture.supplyAsync(() -> kontext.mit(new MandantCode("vhf-gsk"),
+                () -> konfiguration.aktuell().einstellungen().stapel().leerSchwelle())).join();
+        String neuerWert = "0.125".equals(bisher) ? "0.75" : "0.125";
+        Response gespeichert = patch(urinet, vorher.getHeader("ETag"),
+                "{\"stapel\":{\"leerSchwelleProzent\":" + neuerWert + "}}");
+        assertThat(gespeichert.statusCode()).as(gespeichert.asString()).isEqualTo(200);
+        try {
+            var eigener = CompletableFuture.supplyAsync(() -> kontext.mit(new MandantCode("urinet"),
+                    () -> konfiguration.aktuell().einstellungen().stapel().leerSchwelle())).join();
+            var anderer = CompletableFuture.supplyAsync(() -> kontext.mit(new MandantCode("vhf-gsk"),
+                    () -> konfiguration.aktuell().einstellungen().stapel().leerSchwelle())).join();
+            assertThat(eigener).isEqualByComparingTo(new java.math.BigDecimal(neuerWert).movePointLeft(2));
+            assertThat(anderer).isEqualByComparingTo(andererVorher);
+            Response ungueltig = patch(urinet, gespeichert.getHeader("ETag"),
+                    "{\"stapel\":{\"leerSchwelleProzent\":0.0999}}");
+            assertThat(ungueltig.statusCode()).as(ungueltig.asString()).isEqualTo(422);
+        } finally {
+            Response zurueck = patch(urinet, gespeichert.getHeader("ETag"),
+                    "{\"stapel\":{\"leerSchwelleProzent\":" + (bisher == null ? "null" : bisher) + "}}");
+            assertThat(zurueck.statusCode()).as(zurueck.asString()).isEqualTo(200);
+        }
+    }
 
     @Test
     void aufbewahrungIstImWorkerKontextAusDerAktuellenVersionLesbar() throws Exception {
@@ -117,7 +152,11 @@ class MandantEinstellungenResourceTest {
         assertThat(urinet.statusCode()).as(urinet.asString()).isEqualTo(200);
         assertThat(vhf.statusCode()).as(vhf.asString()).isEqualTo(200);
         assertThat(urinet.getHeader("ETag")).isEqualTo("\"" + urinet.jsonPath().getInt("version") + "\"");
-        assertThat(urinet.jsonPath().getList("katalog")).hasSize(12);
+        assertThat(urinet.jsonPath().getList("katalog")).hasSize(13);
+        String stapel = "katalog.find { it.schluessel == 'stapel.leerSchwelleProzent' }";
+        assertThat(urinet.jsonPath().getFloat(stapel + ".minimumDezimal")).isEqualTo(0.1f);
+        assertThat(urinet.jsonPath().getFloat(stapel + ".maximumDezimal")).isEqualTo(3f);
+        assertThat(urinet.jsonPath().getFloat(stapel + ".aktuellerWert")).isEqualTo(0.5f);
         assertThat(urinet.jsonPath().getString("katalog.find { it.schluessel == 'branding.name' }.standard"))
                 .isEqualTo("UriNet Archiv");
         assertThat(vhf.jsonPath().getString("katalog.find { it.schluessel == 'branding.name' }.standard"))

@@ -47,6 +47,10 @@ class DeployStufeTest {
 
     private static final Path COMPOSE = GemeinsamSchritte.REPO.resolve("deploy/infomaniak/compose.yml");
     private static final Path PROBE = GemeinsamSchritte.REPO.resolve("deploy/probe/compose.yml");
+    private static final Map<Path, List<String>> MIGRATIONS_COMPOSES = Map.of(
+            GemeinsamSchritte.REPO.resolve("deploy/backup/test/restore-compose.yml"), List.of("api", "api_restore"),
+            PROBE, List.of("api"),
+            GemeinsamSchritte.REPO.resolve("deploy/last/compose.yml"), List.of("api"));
     private static final Pattern INTERPOLATION = Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-(.*?))?}");
 
     @TempDir
@@ -122,19 +126,69 @@ class DeployStufeTest {
     }
 
     @Test
-    void migrationsSecretIstNurBeiAktiverMigrationPflicht() throws IOException {
+    void migrationsSecretIstNurBeimMigrationsdienstPflicht() throws IOException {
         Map<String, Object> compose = compose(COMPOSE);
+        Map<String, Map<String, Object>> dienste = composeDienste(compose);
         @SuppressWarnings("unchecked")
-        List<Object> secrets = (List<Object>) composeDienste(compose).get("api").get("secrets");
-        assertThat(secrets.remove("archiv_db_owner")).isTrue();
+        List<Object> apiSecrets = (List<Object>) dienste.get("api").get("secrets");
+        assertThat(apiSecrets).doesNotContain("archiv_db_owner");
         Map<String, String> umgebung = apiUmgebung();
         umgebung.put("ARCHIV_ROLLE", "worker");
         umgebung.put("QUARKUS_LIQUIBASE_MIGRATE_AT_START", "false");
         assertThatCode(() -> secretsPruefen(compose, "api", umgebung)).doesNotThrowAnyException();
         umgebung.put("ARCHIV_ROLLE", "api");
         umgebung.put("QUARKUS_LIQUIBASE_MIGRATE_AT_START", "true");
-        assertThatThrownBy(() -> secretsPruefen(compose, "api", umgebung))
+        assertThatCode(() -> secretsPruefen(compose, "api", umgebung)).doesNotThrowAnyException();
+
+        @SuppressWarnings("unchecked")
+        List<Object> migrationSecrets = (List<Object>) dienste.get("migration").get("secrets");
+        assertThat(migrationSecrets).contains("archiv_db_owner", "namenssperre_salz");
+        umgebung.put("ARCHIV_ROLLE", "migration");
+        assertThatCode(() -> secretsPruefen(compose, "migration", umgebung)).doesNotThrowAnyException();
+        assertThat(migrationSecrets.remove("archiv_db_owner")).isTrue();
+        assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung))
                 .hasMessageContaining("archiv_db_owner");
+        migrationSecrets.add("archiv_db_owner");
+        assertThat(migrationSecrets.remove("namenssperre_salz")).isTrue();
+        assertThatThrownBy(() -> secretsPruefen(compose, "migration", umgebung))
+                .hasMessageContaining("namenssperre_salz");
+    }
+
+    @Test
+    void isolierteMigrationsStacksVerlangenDasNamenssperreSalz() throws IOException {
+        for (var stack : MIGRATIONS_COMPOSES.entrySet()) {
+            Map<String, Object> compose = compose(stack.getKey());
+            Map<String, Map<String, Object>> dienste = composeDienste(compose);
+            for (String dienstName : stack.getValue()) {
+                @SuppressWarnings("unchecked")
+                List<Object> secrets = (List<Object>) dienste.get(dienstName).get("secrets");
+                Map<String, String> umgebung = strings(dienste.get(dienstName).get("environment"));
+                if (stack.getKey().equals(PROBE)) {
+                    assertThat(secrets).contains("archiv_db_owner").doesNotContain("namenssperre_salz");
+                    assertThat(umgebung.get("ARCHIV_SECRETS_PFLICHT_MIGRATION"))
+                            .isEqualTo("archiv_db_owner");
+                    assertThat(prodConfig(umgebung).getValues("archiv.secrets.pflicht-migration", String.class))
+                            .containsExactly("archiv_db_owner");
+                    umgebung.put("ARCHIV_ROLLE", "migration");
+                    assertThatCode(() -> secretsPruefen(compose, dienstName, umgebung, false, false))
+                            .as("%s / %s ohne Namenssperre-Salz", stack.getKey(), dienstName)
+                            .doesNotThrowAnyException();
+                    continue;
+                }
+                assertThat(secrets).as("%s / %s", stack.getKey(), dienstName)
+                        .contains("namenssperre_salz");
+                assertThat(umgebung.get("ARCHIV_ROLLE").split(",")).contains("api");
+                assertThat(umgebung).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "false");
+                umgebung.put("ARCHIV_ROLLE", "migration");
+                assertThatCode(() -> secretsPruefen(compose, dienstName, umgebung, false))
+                        .as("%s / %s", stack.getKey(), dienstName).doesNotThrowAnyException();
+
+                assertThat(secrets.remove("namenssperre_salz")).isTrue();
+                assertThatThrownBy(() -> secretsPruefen(compose, dienstName, umgebung, false))
+                        .as("%s / %s ohne Namenssperre-Salz", stack.getKey(), dienstName)
+                        .hasMessageContaining("namenssperre_salz");
+            }
+        }
     }
 
     @Test
@@ -162,6 +216,17 @@ class DeployStufeTest {
 
     private void secretsPruefen(Map<String, Object> compose, String dienstName,
                                 Map<String, String> umgebung) throws IOException {
+        secretsPruefen(compose, dienstName, umgebung, true);
+    }
+
+    private void secretsPruefen(Map<String, Object> compose, String dienstName,
+                                Map<String, String> umgebung, boolean pruefeStandardPflicht) throws IOException {
+        secretsPruefen(compose, dienstName, umgebung, pruefeStandardPflicht, true);
+    }
+
+    private void secretsPruefen(Map<String, Object> compose, String dienstName,
+                                Map<String, String> umgebung, boolean pruefeStandardPflicht,
+                                boolean pruefeStandardMigrationsPflicht) throws IOException {
         Map<String, Object> dienst = composeDienste(compose).get(dienstName);
         assertThat(dienst).as("Dienst %s in %s", dienstName, COMPOSE).doesNotContainKey("env_file");
         Path dateien = Files.createTempDirectory(temporaer, dienstName);
@@ -211,6 +276,10 @@ class DeployStufeTest {
                 .as("Secret-Verzeichnis von Dienst %s", dienstName).isEqualTo("/run/secrets");
         SmallRyeConfig standard = prodConfig(Map.of());
         for (String schluessel : List.of("archiv.secrets.pflicht", "archiv.secrets.pflicht-migration")) {
+            if (!pruefeStandardPflicht && "archiv.secrets.pflicht".equals(schluessel)
+                    || !pruefeStandardMigrationsPflicht && "archiv.secrets.pflicht-migration".equals(schluessel)) {
+                continue;
+            }
             assertThat(config.getOptionalValues(schluessel, String.class).orElse(List.of()))
                     .as("%s für Dienst %s", schluessel, dienstName)
                     .containsAll(standard.getValues(schluessel, String.class));
@@ -328,13 +397,22 @@ class DeployStufeTest {
         Map<String, Map<String, Object>> alleDienste = composeDienste(compose);
         Map<String, Map<String, String>> dienste = archivDienste(PROBE);
 
-        assertThat(alleDienste.keySet()).contains("api", "worker", "db", "kc");
+        assertThat(alleDienste.keySet()).contains("api", "restore", "db", "kc");
+        assertThat(dienste.get("restore")).containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "B");
         for (var dienst : alleDienste.entrySet()) {
             assertThat(dienst.getValue()).as("Dienst %s", dienst.getKey())
                     .doesNotContainKeys("labels", "ports");
         }
         for (var dienst : dienste.entrySet()) {
             Map<String, String> umgebung = dienst.getValue();
+            assertThatCode(() -> secretsPruefen(compose, dienst.getKey(), umgebung, false, false))
+                    .as("Pflicht-Secrets: %s / Dienst %s", PROBE, dienst.getKey())
+                    .doesNotThrowAnyException();
+            String pflichtSecrets = switch (dienst.getKey()) {
+                case "restore" -> "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
+                case "restore-auth" -> "archiv_db_app";
+                default -> "archiv_db_app,archiv_db_owner";
+            };
             assertThat(pruefen(umgebung, true)).as("Dienst %s", dienst.getKey()).isEmpty();
             assertThat(umgebung).containsEntry("ARCHIV_STUFE", "P")
                     .containsEntry("ARCHIV_ABLAGE_BUCKET_PRAEFIX", Stufenregel.PRAEFIX_STUFE_P)
@@ -344,22 +422,74 @@ class DeployStufeTest {
                     .containsEntry("ARCHIV_TSA_DIENSTE", "")
                     .containsEntry("ARCHIV_MANIFEST_BEIM_START", "false")
                     .containsEntry("ARCHIV_MANIFEST_ZEITPLAN", "off")
-                    .containsEntry("ARCHIV_SECRETS_PFLICHT",
-                            "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis")
+                    .containsEntry("ARCHIV_SECRETS_PFLICHT", pflichtSecrets)
                     .containsEntry("ARCHIV_ALARM_EMPFAENGER_URINET", "");
             assertThat(alleDienste.get(dienst.getKey()).get("secrets").toString())
                     .doesNotContain("infomaniak_ai_token", "archiv_smtp_passwort", "archiv_manifest_key");
         }
         assertThat(dienste.get("api").toString())
-                .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "probe-kc:8080")
+                .contains("QUARKUS_OIDC_AUTH_SERVER_URL", "kc:8080")
                 .contains("ARCHIV_ALARM_EMPFAENGER_URINET");
         assertThat(alleDienste.get("kc").get("environment").toString()).contains("KC_HOSTNAME")
-                .contains("probe-kc:8080");
+                .contains("kc:8080");
 
         Map<?, ?> netzwerke = (Map<?, ?>) compose.get("networks");
-        assertThat(netzwerke).hasSize(1);
+        assertThat(netzwerke.keySet()).isEqualTo(Set.of("intern", "ausgang"));
         assertThat(((Map<?, ?>) netzwerke.get("intern")).get("internal")).isEqualTo(true);
+        for (var dienst : alleDienste.entrySet()) {
+            Object erwarteteNetze = dienst.getKey().equals("restore")
+                    ? List.of("intern", "ausgang")
+                    : List.of("intern");
+            assertThat(dienst.getValue().get("networks")).as("Netze von %s", dienst.getKey())
+                    .isEqualTo(erwarteteNetze);
+        }
         assertThat(compose).doesNotContainKey("ports");
+    }
+
+    @Test
+    void restoreEinstiegVerkettetDumpsRealmAnmeldungUndBucketpruefung() throws IOException {
+        Map<String, Map<String, Object>> dienste = composeDienste(compose(PROBE));
+
+        assertThat(dienste.keySet()).contains("restore", "restore-db", "realm-import", "kc", "api", "restore-auth");
+        abhaengigkeiten(dienste.get("restore"), Map.of(
+                "db", "service_healthy",
+                "restore-auth", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-auth"), Map.of(
+                "api", "service_healthy",
+                "kc", "service_healthy",
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("api"), Map.of(
+                "db", "service_healthy",
+                "kc", "service_healthy",
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("kc"), Map.of(
+                "db", "service_healthy",
+                "realm-import", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("realm-import"), Map.of(
+                "restore-db", "service_completed_successfully"));
+        abhaengigkeiten(dienste.get("restore-db"), Map.of("db", "service_healthy"));
+
+        assertThat(String.valueOf(dienste.get("restore-db").get("command")))
+                .contains("--no-owner --no-acl", "--username=archiv_owner --role=archiv_owner",
+                        "--username=keycloak --role=keycloak")
+                .doesNotContain("--username=postgres");
+        assertThat(String.valueOf(dienste.get("realm-import").get("command")))
+                .contains("kc.sh import --optimized");
+        assertThat(String.valueOf(dienste.get("restore-auth").get("command")))
+                .contains("restore anmeldung");
+        assertThat(String.valueOf(dienste.get("restore").get("command")))
+                .contains("quarkus-run.jar restore")
+                .doesNotContain("restore anmeldung");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void abhaengigkeiten(Map<String, Object> dienst, Map<String, String> erwartet) {
+        Map<String, Object> abhaengigkeiten = (Map<String, Object>) dienst.get("depends_on");
+        assertThat(abhaengigkeiten).containsOnlyKeys(erwartet.keySet());
+        erwartet.forEach((name, bedingung) -> {
+            Map<String, Object> konfiguration = (Map<String, Object>) abhaengigkeiten.get(name);
+            assertThat(konfiguration).containsEntry("condition", bedingung);
+        });
     }
 
     /** Req 15.3, 15.11: zwei Zeitstempeldienste, je mit Endpunkt, Policy-OIDs, CA im Classpath und Prüfdaten-Adresse. */

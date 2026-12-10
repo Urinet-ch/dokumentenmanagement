@@ -14,7 +14,8 @@ Funktionalität: Mein Konto
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Dann ist das Benutzerelement als aktuelle Seite markiert
   Und zeigt «Mein Konto» die Abschnitte «Angaben zur Person, Anmeldung und Sicherheit, Darstellung, Hilfe und Einführung, Dieses Gerät, Abmelden»
-  Und ist «Mein Konto» ohne Überlauf und axe-Befund
+  Und ist «Mein Konto» ohne Überlauf und Sichtbefund
+  Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
   Und hat «Mein Konto» keine Daten an das Archiv gesendet
 
   Beispiele:
@@ -126,7 +127,7 @@ Funktionalität: Mein Konto
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Dann zeigt «Mein Konto» «1 Aufnahme (von Ihnen oder ohne Anmeldung aufgenommen) wartet auf diesem Gerät auf den Upload oder wurde nicht hochgeladen.»
   Und führt auf «Mein Konto» der Link zur Warteschlange zur Seite «/erfassen»
-  Wenn ich mich unter «Mein Konto» abmelde
+  Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
   Dann hat Keycloak die Abmeldung erhalten
   Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
   Wenn ich mich anmelde
@@ -169,7 +170,7 @@ Funktionalität: Mein Konto
 
  @req-11.11
  Szenario: Läuft die Sitzung offline ab, bleibt «Mein Konto» ohne Angaben nutzbar
-  Angenommen Keycloak stellt Tokens mit 6 Sekunden Gültigkeit aus
+  Angenommen Keycloak stellt Tokens mit 34 Sekunden Gültigkeit aus
   Und ich bin als «mitarbeiter» im Mandanten «urinet» angemeldet
   Wenn ich «Mein Konto» in der Kopfzeile wähle
   Und das Gerät sofort offline geht

@@ -1,6 +1,6 @@
 import { Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 
 const bewertung = (seite) => seite.locator('[data-test=bewertung]').first();
 
@@ -14,10 +14,15 @@ Then('sind die Sterne und der Datenschutzhinweis sichtbar', async function () {
 // Spec 02, 15.9 (präzisiert 29.11.2026, Entscheid Fabian): einmal je Seite, über der ersten Bewertung
 Then('steht der Datenschutzhinweis genau einmal auf der Seite, über der ersten Bewertung', async function () {
   const alle = this.seite.locator('[data-test=bewertung]');
+  await alle.nth(1).waitFor();
   assert.ok((await alle.count()) >= 2, 'das Szenario braucht mindestens zwei bewertbare Antworten');
   const hinweise = this.seite.getByText(/12 Monate gespeichert und vom Inhaber ausgewertet/);
   assert.equal(await hinweise.count(), 1);
-  assert.equal(await alle.first().locator('[data-test=bewertung-datenschutz]').count(), 1);
+  const hinweis = alle.first().locator('[data-test=bewertung-datenschutz]');
+  const steuerHinweis = 'Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+    'Bewertungsexport übernommen.';
+  assert.equal(await hinweis.count(), 1);
+  assert.ok((await hinweis.innerText()).includes(steuerHinweis));
   // über den Sternen der ersten Bewertung
   const satz = await alle.first().locator('[data-test=bewertung-datenschutz]').boundingBox();
   const stern = await alle.first().locator('[data-test=stern]').first().boundingBox();
@@ -42,12 +47,8 @@ When('ich den Grund «Antwort falsch» und einen Freitext angebe und die Bewertu
   await bereich.getByRole('button', { name: 'Bewertung entfernen' }).waitFor();
 });
 
-Then('hat die Bewertung keinen axe-Befund und keinen horizontalen Überlauf', async function () {
-  await this.seite.addScriptTag({ content: axe.source });
-  const ergebnis = await this.seite.evaluate(() => window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-  }));
-  assert.deepEqual(ergebnis.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })), []);
+Then('hat die Bewertung keinen Sichtbefund und keinen horizontalen Überlauf', async function () {
+  assert.deepEqual(await axeBefunde(this.seite), []);
   const breite = await this.seite.evaluate(() => ({
     inhalt: document.documentElement.scrollWidth, fenster: document.documentElement.clientWidth,
   }));

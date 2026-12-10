@@ -32,7 +32,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Testabhängigkeiten
@@ -180,11 +180,13 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # Budget der Restore-Probe 1792 MiB / 2.0 CPU (Entscheid Fabian 01.12.2026, PR #784: sieben Dienste inkl.
+      # Keycloak und Realm-Import; vorher 1024 MiB)
       - name: "Restore-Probe: Compose und Speicherbudget"
         run: |
           python3 -m unittest tools/test_pruefe_speicherbudget.py
           docker compose -f deploy/probe/compose.yml config --format json \
-            | python3 .github/scripts/pruefe-speicherbudget.py 1024 2.0
+            | python3 .github/scripts/pruefe-speicherbudget.py 1792 2.0
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -200,7 +202,7 @@ jobs:
           restore-keys: |
             maven-${{ github.job }}-
             maven-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -272,6 +274,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Dockerfile-Hash berechnen
+        id: werkzeug-image
+        run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend/src/main/docker
+          file: backend/src/main/docker/Dockerfile.jvm
+          target: werkzeuge
+          tags: urinet-archiv-werkzeuge:${{ steps.werkzeug-image.outputs.tag }}
+          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
+          # Nur dieser Job schreibt den Cache; die Gruppen lesen ihn, ohne auf diesen Job zu warten.
+          cache-to: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }},mode=max,ignore-error=true
+          load: true
+          push: false
+      - name: OCR-Werkzeug-Image prüfen
+        run: docker image inspect "urinet-archiv-werkzeuge:$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" > /dev/null
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -317,7 +337,7 @@ jobs:
       matrix:
         # Tags synchron halten mit -DexcludedGroups (Job backend), GRUPPEN in StartGruppenTest und den @Tag der
         # Szenario-Runner; jedes Tag in genau einer Gruppe (prüft «testzahl»). Start-Gruppen nach gemessener Laufzeit
-        # gefüllt (je etwa 410 s samt Szenario-Runner, Mittel zweier Läufe 18.11.2026)
+        # gefüllt; Szenario-Runner nach den gemessenen langsamen Features ausgeglichen
         include:
           - {name: gruppe-1, tags: 'start-1,szenarien-1'}
           - {name: gruppe-2, tags: 'start-2,szenarien-2'}
@@ -327,6 +347,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Dockerfile-Hash berechnen
+        id: werkzeug-image
+        run: echo "tag=$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: OCR-Werkzeug-Image bauen (BuildKit-Cache)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: backend/src/main/docker
+          file: backend/src/main/docker/Dockerfile.jvm
+          target: werkzeuge
+          tags: urinet-archiv-werkzeuge:${{ steps.werkzeug-image.outputs.tag }}
+          cache-from: type=gha,scope=ocr-werkzeuge-${{ hashFiles('backend/src/main/docker/Dockerfile.jvm') }}
+          load: true
+          push: false
+      - name: OCR-Werkzeug-Image prüfen
+        run: docker image inspect "urinet-archiv-werkzeuge:$(sha256sum backend/src/main/docker/Dockerfile.jvm | cut -d' ' -f1)" > /dev/null
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -388,7 +424,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -423,10 +459,18 @@ jobs:
         run: python3 -m unittest tools/last/test_last.py
 
   browser:
-    name: Browser-Szenarien (Cucumber.js, Playwright)
+    name: Browser-Szenarien (${{ matrix.name }})
     if: needs.art.outputs.nur-spec != 'true'
     needs: [art, build]
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: spec-01-und-06
+            tags: '@browser and not @flaky and (@spec-01 or @spec-06)'
+          - name: rest
+            tags: '@browser and not @flaky and not (@spec-01 or @spec-06)'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -446,23 +490,27 @@ jobs:
           restore-keys: |
             maven-${{ github.job }}-
             maven-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: quarkus-app
           path: backend/target/quarkus-app/
-      - working-directory: frontend
-        run: |
-          npm ci
-          for source in /etc/apt/sources.list.d/*microsoft*.list /etc/apt/sources.list.d/*microsoft*.sources; do
-            test -f "$source" || continue
-            if grep -qF 'packages.microsoft.com' "$source"; then sudo mv "$source" "$source.disabled"; fi
-          done
-          npx playwright install --with-deps chromium
+      - name: npm ci
+        working-directory: frontend
+        run: npm ci
+      - name: Playwright Chromium installieren
+        working-directory: frontend
+        run: npx playwright install chromium
       # Die Upload-Szenarien (Aufgabe 2.4) laufen gegen das echte Archiv im Testmodus: Dev Services (PostgreSQL,
       # Keycloak mit Test-Realm, MinIO), synthetische Dateien. Es schreibt backend/target/browser-backend.json, sobald
       # es bereit ist, und hält, bis backend/target/browser-backend.stop erscheint (BrowserBackendTest).
@@ -516,7 +564,9 @@ jobs:
           tail -n 80 "$RUNNER_TEMP/archiv.log"
           exit 1
       - working-directory: frontend
-        run: npx cucumber-js
+        env:
+          CUCUMBER_TAGS: ${{ matrix.tags }}
+        run: npx cucumber-js --tags "$CUCUMBER_TAGS"
       - name: Echtes Archiv beenden
         if: always()
         run: touch backend/target/browser-backend.stop

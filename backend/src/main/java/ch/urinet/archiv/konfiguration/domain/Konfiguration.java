@@ -1,5 +1,6 @@
 package ch.urinet.archiv.konfiguration.domain;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,7 +16,7 @@ import java.util.regex.Pattern;
 /** Unveränderliches Abbild der fachlichen Konfiguration eines Mandanten. */
 public record Konfiguration(int version, Einstellungen einstellungen, List<Art> arten,
                             List<Klassifikation> klassifikationen, List<Regel> regeln, KiTexte kiTexte,
-                            List<DateinamenRegel> dateinamenRegeln) {
+                            List<DateinamenRegel> dateinamenRegeln, SteuerKonfiguration steuer) {
 
     /** Schema einer Art ohne Zusatzfelder. */
     public static final String OHNE_ZUSATZ = "{\"additionalProperties\":false,\"properties\":{},\"type\":\"object\"}";
@@ -42,7 +43,14 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
 
     public Konfiguration(int version, Einstellungen einstellungen, List<Art> arten,
                          List<Klassifikation> klassifikationen, List<Regel> regeln, KiTexte kiTexte) {
-        this(version, einstellungen, arten, klassifikationen, regeln, kiTexte, List.of());
+        this(version, einstellungen, arten, klassifikationen, regeln, kiTexte, List.of(), SteuerKonfiguration.LEER);
+    }
+
+    public Konfiguration(int version, Einstellungen einstellungen, List<Art> arten,
+                         List<Klassifikation> klassifikationen, List<Regel> regeln, KiTexte kiTexte,
+                         List<DateinamenRegel> dateinamenRegeln) {
+        this(version, einstellungen, arten, klassifikationen, regeln, kiTexte, dateinamenRegeln,
+                SteuerKonfiguration.LEER);
     }
 
     /** Die Arten stehen nach Code sortiert, damit Abbilder aus Migration und App gleich aufgebaut sind. */
@@ -58,6 +66,7 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
         kiTexte = kiTexte == null ? KiTexte.LEER : kiTexte;
         dateinamenRegeln = dateinamenRegeln == null ? List.of()
                 : dateinamenRegeln.stream().sorted(Comparator.comparingInt(DateinamenRegel::nr)).toList();
+        steuer = steuer == null ? SteuerKonfiguration.LEER : steuer;
     }
 
     /**
@@ -116,9 +125,16 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                     einstellungen.wissen().monatsbudgetTokens());
             zahlPruefen(befunde, Einstellungskatalog.Zahl.WISSEN_LINT_STUNDE,
                     einstellungen.wissen().lintZeitplan().stunde());
+            BigDecimal schwelle = einstellungen.stapel().leerSchwelleProzent();
+            if (schwelle != null && (schwelle.compareTo(Einstellungskatalog.STAPEL_LEER_MIN) < 0
+                    || schwelle.compareTo(Einstellungskatalog.STAPEL_LEER_MAX) > 0)) {
+                befunde.add(new Befund("einstellungen.stapel.leerSchwelleProzent", "WERT_UNGUELTIG",
+                        "Die Leerseiten-Schwelle muss zwischen 0.1 und 3 Prozent liegen."));
+            }
         }
         Set<String> codes = new HashSet<>();
         Map<String, Art> nachCode = nachCode(arten);
+        steuerPruefen(befunde, nachCode);
         for (Art art : arten) {
             if (!codes.add(art.code())) {
                 befunde.add(new Befund("arten." + art.code(), "DOKUMENTART_DOPPELT",
@@ -211,6 +227,67 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
         regelnPruefen(befunde, nachCode);
         dateinamenRegelnPruefen(befunde, nachCode);
         return List.copyOf(befunde);
+    }
+
+    private void steuerPruefen(List<Befund> befunde, Map<String, Art> artenNachCode) {
+        if (steuer.kategorien().size() > 200) {
+            befunde.add(new Befund("steuer.kategorien", "ANZAHL_UNGUELTIG",
+                    "Die Konfiguration enthält zu viele Steuerkategorien."));
+        }
+        if (steuer.funktionAktiv() && steuer.kategorien().stream()
+                .noneMatch(kategorie -> kategorie.aktiv() && !kategorie.gesperrt())) {
+            befunde.add(new Befund("steuer.funktionAktiv", "STEUERKATEGORIE_FEHLT",
+                    "Die Steuerfunktion benötigt mindestens eine freigegebene aktive Kategorie."));
+        }
+        Set<String> codes = new HashSet<>();
+        for (SteuerkategorieEinstellung kategorie : steuer.kategorien()) {
+            String code = kategorie.code();
+            String pfad = "steuer.kategorien." + (code == null ? "unbekannt" : code);
+            if (code == null || !Pattern.matches("^[A-Z][A-Z0-9_]{1,39}$", code)) {
+                befunde.add(new Befund("steuer.kategorien", "CODE_UNGUELTIG",
+                        "Ein Steuerkategorie-Code ist ungültig."));
+            } else if (!codes.add(code)) {
+                befunde.add(new Befund(pfad, "CODE_DOPPELT",
+                        "Der Steuerkategorie-Code kommt mehrfach vor."));
+            }
+            if (!text(kategorie.name(), 100) || !optionalerText(kategorie.beschreibung(), 1000)) {
+                befunde.add(new Befund(pfad, "TEXT_UNGUELTIG",
+                        "Name oder Beschreibung der Steuerkategorie ist ungültig."));
+            }
+            if (kategorie.bereich() == null) {
+                befunde.add(new Befund(pfad + ".bereich", "WERT_UNGUELTIG",
+                        "Der Geltungsbereich der Steuerkategorie fehlt."));
+            } else if (steuer.mandantenart() == SteuerMandantenart.FIRMA
+                    && kategorie.bereich() == SteuerAnwendungsbereich.PRIVAT) {
+                befunde.add(new Befund(pfad + ".bereich", "PRIVATE_KATEGORIE_UNZULAESSIG",
+                        "Ein Firmenmandant darf keine privaten Steuerkategorien führen."));
+            }
+            if (kategorie.status() == null) {
+                befunde.add(new Befund(pfad + ".status", "WERT_UNGUELTIG",
+                        "Der Status der Steuerkategorie fehlt."));
+            }
+            if (kategorie.mindestVertraulichkeit() == null) {
+                befunde.add(new Befund(pfad + ".mindestVertraulichkeit", "WERT_UNGUELTIG",
+                        "Die Mindest-Vertraulichkeit der Steuerkategorie fehlt."));
+            }
+            if (kategorie.besondersSchuetzenswert() && !kategorie.gesperrt()) {
+                befunde.add(new Befund(pfad + ".status", "STEUERKATEGORIE_GESPERRT",
+                        "Besonders schützenswerte Kategorien bleiben bis zur Umsetzung von Spec 11, Aufgabe 33.3, gesperrt."));
+            }
+            if (kategorie.gesperrt() && !kategorie.besondersSchuetzenswert()) {
+                befunde.add(new Befund(pfad + ".besondersSchuetzenswert", "WERT_UNGUELTIG",
+                        "Nur besonders schützenswerte Kategorien können bis zur Umsetzung von Spec 11, Aufgabe 33.3, gesperrt sein."));
+            }
+            Set<String> arten = new HashSet<>();
+            for (String artCode : kategorie.dokumentarten()) {
+                Art art = artenNachCode.get(artCode);
+                if (!arten.add(artCode) || art == null || !art.aktiv()) {
+                    befunde.add(new Befund(pfad + ".dokumentarten", "DOKUMENTART_UNGUELTIG",
+                            "Eine eingeschränkte Dokumentart fehlt, ist inaktiv oder doppelt."));
+                    break;
+                }
+            }
+        }
     }
 
     private void dateinamenRegelnPruefen(List<Befund> befunde, Map<String, Art> artenNachCode) {
@@ -512,7 +589,8 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
     public boolean gleicherInhalt(Konfiguration andere) {
         return andere != null && einstellungen.equals(andere.einstellungen) && arten.equals(andere.arten)
                 && klassifikationen.equals(andere.klassifikationen) && regeln.equals(andere.regeln)
-                && kiTexte.equals(andere.kiTexte) && dateinamenRegeln.equals(andere.dateinamenRegeln);
+                && kiTexte.equals(andere.kiTexte) && dateinamenRegeln.equals(andere.dateinamenRegeln)
+                && steuer.equals(andere.steuer);
     }
 
     public List<Aenderung> aenderungen(Konfiguration neu) {
@@ -541,10 +619,17 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
                 einstellungen.wissen().lintZeitplan().wochentag(), neu.einstellungen.wissen().lintZeitplan().wochentag());
         feld(aenderungen, "einstellungen.wissen.lintZeitplan.stunde",
                 einstellungen.wissen().lintZeitplan().stunde(), neu.einstellungen.wissen().lintZeitplan().stunde());
+        feld(aenderungen, "einstellungen.stapel.leerSchwelleProzent",
+                einstellungen.stapel().leerSchwelleProzent(), neu.einstellungen.stapel().leerSchwelleProzent());
         feld(aenderungen, "kiTexte.rolle", kiTexte.rolle(), neu.kiTexte.rolle());
         feld(aenderungen, "kiTexte.feldregeln", kiTexte.feldregeln(), neu.kiTexte.feldregeln());
         feld(aenderungen, "kiTexte.kiFreigegeben", kiTexte.kiFreigegeben(), neu.kiTexte.kiFreigegeben());
         feld(aenderungen, "dateinamenRegeln", dateinamenRegeln, neu.dateinamenRegeln);
+        feld(aenderungen, "steuer.mandantenart", steuer.mandantenart(), neu.steuer.mandantenart());
+        feld(aenderungen, "steuer.funktionAktiv", steuer.funktionAktiv(), neu.steuer.funktionAktiv());
+        if (!steuer.kategorien().equals(neu.steuer.kategorien())) {
+            aenderungen.add(new Aenderung("steuer.kategorien", null, null));
+        }
 
         Map<String, Art> vorher = nachCode(arten);
         Map<String, Art> nachher = nachCode(neu.arten);
@@ -748,9 +833,15 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
 
     public record Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
                                 ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
-                                WissenEinstellungen wissen) {
+                                WissenEinstellungen wissen, StapelEinstellungen stapel) {
         public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen) {
-            this(geschaeftsjahrEnde, kennungen, null, null, null, null);
+            this(geschaeftsjahrEnde, kennungen, null, null, null, null, null);
+        }
+
+        public Einstellungen(String geschaeftsjahrEnde, Kennungen kennungen, EinstellungenBranding branding,
+                             ChatEinstellungen chat, WebseitenChatEinstellungen webseitenChat,
+                             WissenEinstellungen wissen) {
+            this(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, wissen, null);
         }
 
         public Einstellungen {
@@ -759,11 +850,12 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
             chat = chat == null ? new ChatEinstellungen(null) : chat;
             webseitenChat = webseitenChat == null ? new WebseitenChatEinstellungen(null) : webseitenChat;
             wissen = wissen == null ? new WissenEinstellungen(null, null, null, null) : wissen;
+            stapel = stapel == null ? new StapelEinstellungen(null) : stapel;
         }
 
         /** Dieselben Einstellungen mit anderen Einstellungen der Wissensbasis. */
         public Einstellungen mitWissen(WissenEinstellungen andere) {
-            return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere);
+            return new Einstellungen(geschaeftsjahrEnde, kennungen, branding, chat, webseitenChat, andere, stapel);
         }
     }
 
@@ -774,6 +866,13 @@ public record Konfiguration(int version, Einstellungen einstellungen, List<Art> 
     }
 
     public record WebseitenChatEinstellungen(Integer aufbewahrungTage) {
+    }
+
+    public record StapelEinstellungen(BigDecimal leerSchwelleProzent) {
+        public BigDecimal leerSchwelle() {
+            return (leerSchwelleProzent == null ? Einstellungskatalog.STAPEL_LEER_STANDARD : leerSchwelleProzent)
+                    .movePointLeft(2);
+        }
     }
 
     public record WissenEinstellungen(Integer budgetTokens, Integer lintBudgetTokens, Integer monatsbudgetTokens,

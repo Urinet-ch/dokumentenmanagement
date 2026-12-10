@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Abschnitte und Embeddings archivierter Dokumente
   Spec 02, Aufgabe 6.3: Jedes archivierte Dokument wird in Abschnitte von höchstens 3'000 Zeichen mit 400 Zeichen
   Überlappung zerlegt; jeder Abschnitt trägt die Kopfzeile «Titel – Art – Partner» und erhält das Embedding von
@@ -153,7 +153,17 @@ Funktionalität: Abschnitte und Embeddings archivierter Dokumente
     Dann meldet das Archiv Status 200
     Und ist für das Dokument «Q» ein Auftrag «EMBEDDING» eingereiht
     Wenn der Worker die Archivierung ausführt
-    Dann beginnt jeder Abschnitt des archivierten Dokuments «Q» mit dem Titel "Quittung Werkstatt Uri" und endet seine Kopfzeile mit dem Partner "Probe-Garage"
+    Dann ist für das Dokument «Q» kein Auftrag «EMBEDDING» eingereiht
+    Und hat das archivierte Dokument «Q» Abschnitte mit Embedding
+    Und für das Dokument «Q» läuft bereits ein synthetischer Auftrag «EMBEDDING»
+    Wenn «inhaber-urinet» das Dokument «Q» so ändert:
+      | titel | Quittung Werkstatt Uri 2 |
+      | grund | Laufender Auftrag       |
+    Dann meldet das Archiv Status 200
+    Und ist für das Dokument «Q» ein Auftrag «EMBEDDING» eingereiht
+    Und läuft der bestehende Embedding-Auftrag für «Q» weiter
+    Wenn der Worker die Archivierung ausführt
+    Dann beginnt jeder Abschnitt des archivierten Dokuments «Q» mit dem Titel "Quittung Werkstatt Uri 2" und endet seine Kopfzeile mit dem Partner "Probe-Garage"
     Und hat das archivierte Dokument «Q» Abschnitte mit Embedding
     Wenn «inhaber-urinet» das Dokument «Q» so ändert:
       | tags  | Werkstatt   |

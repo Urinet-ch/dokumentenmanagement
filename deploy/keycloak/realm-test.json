@@ -6,6 +6,11 @@
   "registrationAllowed": false,
   "accessTokenLifespan": 300,
   "actionTokenGeneratedByAdminLifespan": 86400,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "offlineSessionIdleTimeout": 1800,
+  "offlineSessionMaxLifespanEnabled": true,
+  "offlineSessionMaxLifespan": 2592000,
   "passwordPolicy": "length(12) and notUsername and notEmail",
   "smtpServer": {
     "host": "mailpit",
@@ -90,7 +95,6 @@
         "composite": true,
         "composites": {
           "realm": [
-            "offline_access",
             "uma_authorization"
           ],
           "client": {
@@ -678,6 +682,15 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "serviceAccountsEnabled": false,
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "profile",
+        "roles",
+        "basic",
+        "email"
+      ],
+      "optionalClientScopes": [],
       "frontchannelLogout": true,
       "redirectUris": [
         "https://pwa.example.invalid/*",
@@ -1179,7 +1192,8 @@
         "realm-management": [
           "query-users",
           "view-users",
-          "manage-users"
+          "manage-users",
+          "manage-consent"
         ]
       }
     },
@@ -1286,6 +1300,37 @@
       "attributes": {
         "mandant": [
           "vhf-gsk"
+        ]
+      },
+      "realmRoles": [
+        "inhaber",
+        "default-roles-urinet-archiv"
+      ],
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "Test-Passwort-1",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "Test",
+          "secretData": "{\"value\": \"urinet-archiv-test-otp-nur-lokal\"}",
+          "credentialData": "{\"subType\": \"totp\", \"digits\": 6, \"counter\": 0, \"period\": 30, \"algorithm\": \"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "username": "inhaber-steuer-privat",
+      "enabled": true,
+      "email": "inhaber-steuer-privat@example.invalid",
+      "emailVerified": true,
+      "firstName": "Inhaber",
+      "lastName": "steuer-privat",
+      "attributes": {
+        "mandant": [
+          "steuer-privat"
         ]
       },
       "realmRoles": [

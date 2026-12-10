@@ -81,4 +81,33 @@
     <include file="changesets/154-dateinamen-regeln.xml" relativeToChangelogFile="true"/>
     <include file="changesets/155-dubletten-hauptfassung.xml" relativeToChangelogFile="true"/>
     <include file="changesets/156-lohn-dateinamen-regel-periode.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/157-luecke-begruendung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/158-stapel-seite-knapp-leer.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/159-stapel-abschluss.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/165-vollstaendigkeit-identitaetsschluessel.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/166-scan-protokoll.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/167-prueflauf-manifest-bestand.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/173-scan-empfang-index.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/174-stapel-aufloesung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/175-dokument-seite-vermerk.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/176-steuerkategorien.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/177-steuermarkierung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/180-steuer-mappe.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/181-chat-frage-limit.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/182-steuer-mappe-quellen.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/183-steuer-nachlauf-vorschlag.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/187-chat-steuer-bewertung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/188-steuer-nachlauf-protokoll.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/189-steuerbewertung-freitext-leeren.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/178-steuer-jahresfreigabe.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/190-startseite-anpassung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/191-steuerbewertung-schutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/192-verarbeitung-grenzkontingent.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/193-dokument-archiviert-loeschschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/194-prueflauf-manifestfenster-befunde.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/195-mail-eingang-absenderpruefung.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/196-mail-eingang-herkunftsschutz.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/197-mandant-vollexport-exportzeit.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/198-dokument-archiviert-truncate-schema.xml" relativeToChangelogFile="true"/>
+    <include file="changesets/199-schluessel-protokollaktionen.xml" relativeToChangelogFile="true"/>
 </databaseChangeLog>

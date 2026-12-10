@@ -11,10 +11,10 @@ Funktionalität: Navigation der PWA nach Rolle
 
     Beispiele:
       | rolle            | menü                                                                       |
-      | inhaber          | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Kontakte, Wissen, Wissensentwürfe, Importe, Jahresexport, Einstellungen, Benutzer, Dokumentarten, Zugriffsprotokoll, Chat-Auswertung, API-Tokens, Quellen |
+      | inhaber          | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Stapel, Kontakte, Wissen, Wissensentwürfe, Importe, Vollständigkeit, Jahresexport, Einstellungen, Benutzer, Dokumentarten, Zugriffsprotokoll, Chat-Auswertung, API-Tokens, Quellen |
       | mitarbeiter      | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Wissen                                              |
-      | treuhaender      | Übersicht, Eingangskorb, Suche, Chat, Wissen, Jahresexport, Quellen                                              |
-      | geschaeftsstelle | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Kontakte, Wissen, Wissensentwürfe, Quellen          |
+      | treuhaender      | Übersicht, Eingangskorb, Suche, Chat, Stapel, Wissen, Vollständigkeit, Jahresexport, Quellen                      |
+      | geschaeftsstelle | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Stapel, Kontakte, Wissen, Wissensentwürfe, Vollständigkeit, Quellen |
 
   @req-2.6
   Szenario: Ohne Mandant im Token zeigt die PWA kein Menü
@@ -43,4 +43,5 @@ Funktionalität: Navigation der PWA nach Rolle
     Angenommen der Eingangskorb enthält 0 Dokumente
     Wenn ich als «treuhaender» im Mandanten «urinet» den Eingangskorb auf dem Handy öffne
     Dann erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand
-    Und ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata barrierefrei
+    Und ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde

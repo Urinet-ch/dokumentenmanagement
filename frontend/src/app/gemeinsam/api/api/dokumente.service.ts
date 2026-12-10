@@ -649,7 +649,7 @@ export class DokumenteService extends BaseService {
 
     /**
      * Datei eines Dokuments herunterladen
-     * Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.
+     * Treuhänder im Privatmandanten erhalten die gespeicherte Version nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA), kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN.
      * @endpoint get /api/v1/dokumente/{id}/datei
      * @param id 
      * @param ansicht 
@@ -659,10 +659,10 @@ export class DokumenteService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<DownloadAdresse>;
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadAdresse>>;
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadAdresse>>;
-    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<DownloadAdresse>;
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<DownloadAdresse>>;
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<DownloadAdresse>>;
+    public apiV1DokumenteIdDateiGet(id: string, ansicht?: 'download' | 'vorschau', nr?: number, variante?: 'pdfa' | 'original' | 'arbeitsfassung', observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/octet-stream', context?: HttpContext, transferCache?: boolean}): Observable<any> {
         if (id === null || id === undefined) {
             throw new Error('Required parameter id was null or undefined when calling apiV1DokumenteIdDateiGet.');
         }
@@ -702,7 +702,8 @@ export class DokumenteService extends BaseService {
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
+            'application/json',
+            'application/octet-stream'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);
@@ -1105,10 +1106,10 @@ export class DokumenteService extends BaseService {
      * @param reportProgress flag to report request and response progress.
      * @param options additional options
      */
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UploadErgebnis>>;
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UploadErgebnis>>>;
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UploadErgebnis>>>;
-    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'body', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<Array<UploadErgebnis>>;
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'response', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpResponse<Array<UploadErgebnis>>>;
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe?: 'events', reportProgress?: boolean, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<HttpEvent<Array<UploadErgebnis>>>;
+    public apiV1DokumentePost(dateien?: Array<Blob>, arbeitsfassungen?: Array<Blob>, zusammenfassen?: boolean, hinweis?: string, art?: string, klassifikationen?: string, quelle?: string, quelllauf?: string, observe: any = 'body', reportProgress: boolean = false, options?: {httpHeaderAccept?: 'application/json' | 'application/problem+json', context?: HttpContext, transferCache?: boolean}): Observable<any> {
 
         let localVarHeaders = this.defaultHeaders;
 
@@ -1116,7 +1117,8 @@ export class DokumenteService extends BaseService {
         localVarHeaders = this.configuration.addCredentialToHeaders('SecurityScheme', 'Authorization', localVarHeaders, 'Bearer ');
 
         const localVarHttpHeaderAcceptSelected: string | undefined = options?.httpHeaderAccept ?? this.configuration.selectHeaderAccept([
-            'application/json'
+            'application/json',
+            'application/problem+json'
         ]);
         if (localVarHttpHeaderAcceptSelected !== undefined) {
             localVarHeaders = localVarHeaders.set('Accept', localVarHttpHeaderAcceptSelected);

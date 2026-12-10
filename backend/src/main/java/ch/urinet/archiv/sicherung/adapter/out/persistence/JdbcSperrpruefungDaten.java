@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherung.adapter.out.persistence;
 
+import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.dokument.application.DokumentPrueflaufPort;
@@ -28,13 +29,15 @@ public class JdbcSperrpruefungDaten implements SperrpruefungDaten {
     private final DokumentPrueflaufPort dokumente;
     private final ManifestDaten manifeste;
     private final ExportBelege exportBelege;
+    private final AblagePort ablage;
     private final MandantKontext kontext;
 
     public JdbcSperrpruefungDaten(DokumentPrueflaufPort dokumente, ManifestDaten manifeste,
-                                  ExportBelege exportBelege, MandantKontext kontext) {
+                                  ExportBelege exportBelege, AblagePort ablage, MandantKontext kontext) {
         this.dokumente = dokumente;
         this.manifeste = manifeste;
         this.exportBelege = exportBelege;
+        this.ablage = ablage;
         this.kontext = kontext;
     }
 
@@ -51,7 +54,7 @@ public class JdbcSperrpruefungDaten implements SperrpruefungDaten {
             List<Pruefmanifest> ergebnis = new ArrayList<>(seite.size());
             for (ManifestDaten.Sperrpruefstand stand : seite) {
                 var fristen = manifeste.fristen(stand.von().orElse(null), stand.bis());
-                var dateien = exportBelege.manifeste(stand.datum(), stand.datum());
+                var dateien = zielVersionen(mandant, exportBelege.manifeste(stand.datum(), stand.datum()));
                 ergebnis.add(new Pruefmanifest(stand, fristen, dateien));
             }
             return List.copyOf(ergebnis);
@@ -81,13 +84,31 @@ public class JdbcSperrpruefungDaten implements SperrpruefungDaten {
             }
             Set<Version> bekannt = new HashSet<>();
             for (LocalDate datum : daten) {
-                exportBelege.manifeste(datum, datum).stream()
+                zielVersionen(mandant, exportBelege.manifeste(datum, datum)).stream()
                         .map(datei -> new Version(datei.schluessel(), datei.versionId()))
                         .filter(gesucht::contains)
                         .forEach(bekannt::add);
             }
             return Set.copyOf(bekannt);
         });
+    }
+
+    private List<ExportBelege.Manifestdatei> zielVersionen(MandantCode mandant,
+                                                            List<ExportBelege.Manifestdatei> dateien) {
+        return dateien.stream().map(datei -> {
+            var ziel = ablage.lesenManifest(mandant, datei.datum(), new ManifestTeil(datei.endung()));
+            if (ziel.isEmpty()) {
+                return datei;
+            }
+            var abgelegt = ziel.orElseThrow().datei();
+            if (!abgelegt.schluessel().equals(datei.schluessel())
+                    || !abgelegt.sha256().equalsIgnoreCase(datei.sha256())) {
+                return datei;
+            }
+            // Manifestreferenzen bleiben append-only und behalten die Quell-ID; der Ziel-Bucket vergibt neue IDs.
+            return new ExportBelege.Manifestdatei(datei.datum(), datei.endung(), datei.schluessel(),
+                    abgelegt.versionId(), datei.sha256());
+        }).toList();
     }
 
     private <T> T imMandant(MandantCode mandant, java.util.concurrent.Callable<T> abfrage) {

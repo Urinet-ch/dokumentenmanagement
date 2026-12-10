@@ -51,5 +51,18 @@ class QuellAdresseTest {
     void ungueltigesNetzBrichtDenStartAb() {
         assertThatThrownBy(() -> new QuellAdresse(List.of("172.16.0.0/40"))).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new QuellAdresse(List.of("kein-netz"))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new QuellAdresse(List.of(""))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> new QuellAdresse(List.of("172.16.0.0/12", " ")))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void leereKonfigurationErgibtEineLeereNetzliste() {
+        assertThat(new QuellAdresse(List.of()).ohneNetze()).isTrue();
+        assertThat(new QuellAdresse(List.of()).aufloesen("172.18.0.5", "203.0.113.17"))
+                .contains("172.18.0.5");
+        assertThat(QuellAdresse.netzeLesen("")).isEmpty();
+        assertThatThrownBy(() -> new QuellAdresse(QuellAdresse.netzeLesen("172.16.0.0/12,")))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

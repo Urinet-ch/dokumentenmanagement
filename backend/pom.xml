@@ -15,18 +15,19 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <!-- Quarkus 3.40 LTS; 3.40.1.2 ist das aktuelle Patch-Release (CVE-Fixes) -->
-        <quarkus.platform.version>3.40.1.2</quarkus.platform.version>
+        <quarkus.platform.version>3.40.2</quarkus.platform.version>
         <quinoa.version>2.9.3</quinoa.version>
         <quarkus-cucumber.version>1.5.0</quarkus-cucumber.version>
         <archunit.version>1.5.1</archunit.version>
         <assertj.version>3.27.7</assertj.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <jbig2-imageio.version>3.0.5</jbig2-imageio.version>
         <verapdf.version>1.30.4</verapdf.version>
         <compiler-plugin.version>3.16.0</compiler-plugin.version>
         <surefire-plugin.version>3.6.1</surefire-plugin.version>
         <argLine></argLine>
         <spotbugs-plugin.version>4.10.5.0</spotbugs-plugin.version>
-        <build-helper-plugin.version>3.8.0</build-helper-plugin.version>
+        <build-helper-plugin.version>3.9.0</build-helper-plugin.version>
         <!-- 3.x braucht Jackson 3 (tools.jackson) neben dem Jackson 2 von Quarkus; nur der Schema-Prüfer nutzt es (Jackson3Baum).
              Jackson 3 kommt nur transitiv über diese Bibliothek (Version bestimmt sie, Dependabot hebt es nicht selbst):
              Sicherheitsmeldungen zu tools.jackson betreffen darum dieses Update (Review PR #83, Kann 3). -->
@@ -39,7 +40,7 @@
         <!-- Swiss QR Code (Aufgabe 3.2, Req 7.11): dieselbe Version wie im Golden-Lauf (spikes/golden-lauf) -->
         <zxing.version>3.5.4</zxing.version>
         <wiremock.version>3.13.2</wiremock.version>
-        <greenmail.version>2.1.15</greenmail.version>
+        <greenmail.version>2.1.16</greenmail.version>
         <!-- Gleiche Version wie deploy/infomaniak/sftp/pom.xml (ScanEingangVersionTest) -->
         <sshd.version>2.20.1</sshd.version>
         <snakeyaml-engine.version>3.2</snakeyaml-engine.version>
@@ -47,6 +48,7 @@
 
     <dependencyManagement>
         <dependencies>
+
             <dependency>
                 <groupId>io.quarkus.platform</groupId>
                 <artifactId>quarkus-bom</artifactId>
@@ -168,12 +170,17 @@
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
         </dependency>
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>jbig2-imageio</artifactId>
+            <version>${jbig2-imageio.version}</version>
+        </dependency>
         <!-- Secret-Dateien unter /run/secrets als Konfiguration (tech.md Regel 7); Version aus dem Quarkus-BOM -->
         <dependency>
             <groupId>io.smallrye.config</groupId>
             <artifactId>smallrye-config-source-file-system</artifactId>
         </dependency>
-        <!-- Argon2id für API-Tokens (Aufgabe 1.5); Version aus dem Quarkus-BOM -->
+        <!-- Kryptografische Funktionen (Zeitstempel und Manifest-Schlüssel); Version aus dem Quarkus-BOM -->
         <dependency>
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>

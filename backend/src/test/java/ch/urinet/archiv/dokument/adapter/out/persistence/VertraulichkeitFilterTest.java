@@ -43,7 +43,11 @@ class VertraulichkeitFilterTest {
     void hqlUndSqlEntstehenAusDerselbenRegel() {
         for (Sichtregel regel : alleRegeln()) {
             VertraulichkeitFilter hql = VertraulichkeitFilter.fuer(regel);
-            VertraulichkeitFilter sql = VertraulichkeitFilter.sql(regel, "d");
+            Sichtregel basis = regel.jahresfreigabeDokumente()
+                    ? new Sichtregel(regel.benutzer(), regel.unbestaetigt(), regel.normal(), regel.intern(),
+                    regel.personal(), regel.eingangskorbNurErfasste(), regel.webseite(), false)
+                    : regel;
+            VertraulichkeitFilter sql = VertraulichkeitFilter.sql(basis, "d");
             assertThat(hql.bedingung()).as(regel.toString()).isEqualTo(alsHql(sql.bedingung()));
             assertThat(hql.parameter()).as(regel.toString()).isEqualTo(sql.parameter());
         }
@@ -74,6 +78,23 @@ class VertraulichkeitFilterTest {
         assertThat(hql.bedingung()).isEqualTo("(1 = 0 or (bestaetigt is not null and (vertraulichkeit = 'NORMAL'"
                 + " or vertraulichkeit = 'INTERN' or vertraulichkeit = 'PERSONAL')))");
         assertThat(hql.parameter()).isEmpty();
+    }
+
+    @Test
+    void treuhaenderSqlFilterVerlangtImPrivatmandantenFreigegebeneBestaetigteJahresmarkierungen() {
+        Sichtregel regel = Sichtregel.fuer(new Benutzer("treuhänder", Rolle.TREUHAENDER));
+        VertraulichkeitFilter sql = VertraulichkeitFilter.sql(regel, "d");
+        assertThat(sql.bedingung()).contains("'{steuer,mandantenart}'", "'PRIVAT'", "'FIRMA'",
+                "steuer_markierung_version", "BESTAETIGT", "steuer_jahresfreigabe", "widerrufen_am",
+                "order by v.version desc", "bool_and")
+                .contains("coalesce")
+                .doesNotContain("is distinct from 'PRIVAT'");
+        assertThat(sql.parameter()).containsEntry("jahresfreigabeBenutzer", "treuhänder");
+        assertThat(SichtregelSql.dokument(regel, "d").bedingung()).contains("steuer_jahresfreigabe");
+
+        VertraulichkeitFilter inhaber = VertraulichkeitFilter.sql(
+                Sichtregel.fuer(new Benutzer("inhaber", Rolle.INHABER)), "d");
+        assertThat(inhaber.bedingung()).doesNotContain("steuer_jahresfreigabe");
     }
 
     @Test

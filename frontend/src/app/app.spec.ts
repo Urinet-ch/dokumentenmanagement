@@ -92,7 +92,17 @@ describe('App (Req 2.6, 8.6)', () => {
           { path: 'wissen/entwuerfe', component: Leer },
           { path: 'konto', component: Leer },
         ]),
-        { provide: WarteschlangeService, useFactory: () => ((warteschlangeGestartet = true), {}) },
+        {
+          provide: WarteschlangeService,
+          useFactory: () => {
+            warteschlangeGestartet = true;
+            return {
+              bereinigungAbwarten: vi.fn(async () => undefined),
+              eigeneIds: vi.fn(() => []),
+              eigeneLoeschen: vi.fn(async () => undefined),
+            };
+          },
+        },
         { provide: AnmeldungService, useValue: anmeldung },
         { provide: BrandingService, useValue: { branding: signal(STANDARD_BRANDING) } },
         { provide: EingangskorbZaehler, useValue: zaehler },
@@ -155,10 +165,12 @@ describe('App (Req 2.6, 8.6)', () => {
         TEXTE.menue.suche,
         TEXTE.menue.chat,
         TEXTE.menue.trennblaetter,
+        TEXTE.menue.stapel,
         TEXTE.menue.kontakte,
         TEXTE.menue.wissen,
         TEXTE.wissen.entwuerfe.titel,
         TEXTE.menue.importe,
+        TEXTE.menue.vollstaendigkeit,
         TEXTE.menue.export,
         TEXTE.menue.einstellungen,
         TEXTE.menue.benutzer,
@@ -190,13 +202,15 @@ describe('App (Req 2.6, 8.6)', () => {
         TEXTE.menue.suche,
         TEXTE.menue.chat,
         TEXTE.menue.trennblaetter,
+        TEXTE.menue.stapel,
         TEXTE.menue.kontakte,
         TEXTE.menue.wissen,
         TEXTE.wissen.entwuerfe.titel,
+        TEXTE.menue.vollstaendigkeit,
         TEXTE.menue.quellen,
       ],
     ],
-    ['treuhaender', [TEXTE.menue.uebersicht, TEXTE.menue.eingangskorb, TEXTE.menue.suche, TEXTE.menue.chat, TEXTE.menue.wissen, TEXTE.menue.export, TEXTE.menue.quellen]],
+    ['treuhaender', [TEXTE.menue.uebersicht, TEXTE.menue.eingangskorb, TEXTE.menue.suche, TEXTE.menue.chat, TEXTE.menue.stapel, TEXTE.menue.wissen, TEXTE.menue.vollstaendigkeit, TEXTE.menue.export, TEXTE.menue.quellen]],
   ])('zeigt der Rolle %s nur die erlaubten Menüpunkte', async (rolle, erwartet) => {
     anmeldung.als(rolle);
     const element = await zeigen();
@@ -346,8 +360,8 @@ describe('App (Req 2.6, 8.6)', () => {
       (b) => b.textContent?.trim() === TEXTE.anmeldung.abmelden,
     );
     abmelden!.click();
+    await vi.waitFor(() => expect(anmeldung.abmelden).toHaveBeenCalledOnce());
     expect(window.sessionStorage.getItem('archiv.eingangskorb.entwurf.v1:u:d1')).toBeNull();
-    expect(anmeldung.abmelden).toHaveBeenCalledOnce();
   });
 
   it('führt bei abgelaufener Sitzung zur Startseite und merkt sich die Seite als Ziel', async () => {

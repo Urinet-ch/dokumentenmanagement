@@ -3,7 +3,7 @@
 import { After, Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { SEEDORF, chatAttrappe, chatAttrappeBeenden } from '../hilfen/chat-attrappe.mjs';
 
 function attrappe(welt) {
@@ -158,10 +158,7 @@ Then('ist der Wissensmodus im Gespräch und in der Liste festgehalten', async fu
   assert.equal(attrappe(this).gespraeche.find((g) => g.id === frage.gespraechId)?.modus, 'WISSEN');
 });
 
-Then('ist der Chat in beiden Farbschemata ohne axe-Befund und Überlauf sichtbar', async function () {
-  if (!(await this.seite.evaluate(() => typeof window.axe !== 'undefined'))) {
-    await this.seite.addScriptTag({ content: axe.source });
-  }
+Then('ist der Chat in beiden Farbschemata ohne Sichtbefund und Überlauf sichtbar', async function () {
   for (const schema of ['light', 'dark']) {
     await this.seite.emulateMedia({ colorScheme: schema });
     const ergebnis = await this.seite.evaluate(() => ({
@@ -169,10 +166,7 @@ Then('ist der Chat in beiden Farbschemata ohne axe-Befund und Überlauf sichtbar
       fenster: document.documentElement.clientWidth,
     }));
     assert.ok(ergebnis.breite <= ergebnis.fenster, `Horizontaler Überlauf: ${JSON.stringify(ergebnis)}`);
-    const violations = await this.seite.evaluate(() => window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    }));
-    assert.deepEqual(violations.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })), []);
+    assert.deepEqual(await axeBefunde(this.seite), []);
     if (process.env.CHAT_MODUS_BILDER) {
       const breite = this.seite.viewportSize().width;
       const zustand = await this.seite.locator('[data-test=aktiver-modus]').count() ? 'gespraech' : 'auswahl';

@@ -28,7 +28,7 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
 
     /** HQL-Prädikat auf {@link DokumentEintrag} ohne Alias. */
     static VertraulichkeitFilter fuer(Sichtregel regel) {
-        if (regel.webseite() != null) {
+        if (regel.webseite() != null || regel.erfassung() != null) {
             // der feste Filter der Webseiten-Schnittstelle ist nur als SQL gebaut: lieber Fehler als eine zu weite Sicht
             throw new IllegalStateException("Sichtregel der Webseite nur für SQL-Abfragen");
         }
@@ -40,7 +40,10 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
     static VertraulichkeitFilter sql(Sichtregel regel, String alias) {
         SichtregelSql.Ausdruck ausdruck = SichtregelSql.dokument(regel, alias);
         VertraulichkeitFilter sicht = new VertraulichkeitFilter(ausdruck.bedingung(), ausdruck.parameter());
-        return regel.webseite() == null ? sicht : webseite(sicht, regel.webseite(), alias);
+        if (regel.erfassung() != null) {
+            return erfassung(sicht, regel.erfassung(), alias);
+        }
+        return regel.webseite() != null ? webseite(sicht, regel.webseite(), alias) : sicht;
     }
 
     /**
@@ -61,6 +64,14 @@ record VertraulichkeitFilter(String bedingung, Map<String, Object> parameter) {
             parameter.put("webAusgabe", w.ausgabe());
         }
         return new VertraulichkeitFilter("(" + bedingung + ")", parameter);
+    }
+
+    /** Erfassung: Dokumente mit Referenz der verifizierten Webseite. */
+    private static VertraulichkeitFilter erfassung(VertraulichkeitFilter sicht, Sichtregel.Erfassung erfassung,
+                                                    String alias) {
+        return sicht.und("exists (select 1 from webseite_referenz wr "
+                + "where wr.dokument_id = " + alias + ".id and wr.webseite = :erfassungsWebseite)",
+                Map.of("erfassungsWebseite", erfassung.webseite()));
     }
 
     /** Verknüpft das Prädikat mit einer weiteren Bedingung und deren Parametern. */

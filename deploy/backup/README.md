@@ -67,7 +67,8 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
 
 ## Ablauf
 
-1. `pg_dump` sichert die Archiv-Datenbank.
+1. `pg_dump` sichert die Archiv-Datenbank. Ein exportierter PostgreSQL-Snapshot hält gleichzeitig die Anzahl
+   Wissensseiten und Versionen je Mandant fest, damit die Zähler exakt zum Dump passen.
 2. Der Keycloak-Dienst wird für den konsistenten Realm-Export kurz angehalten. Das Skript
    exportiert Realm und Keycloak-Datenbank in einem Wegwerf-Container und startet den Dienst
    auch nach einem Fehler erneut. Währenddessen ist die Anmeldung vorübergehend nicht verfügbar.
@@ -82,6 +83,14 @@ mit Rechten 600/700 vor, nicht verschlüsselt: Zur Laufzeit gibt es keinen priva
    Nach erfolgreichem Registereintrag und vor `FERTIG` entsteht das Lauf-Manifest (unten). Erst dann
    entsteht `FERTIG` und wird das Vorinventar für den nächsten Lauf aktualisiert. Alte Läufe werden erst danach innerhalb des konfigurierten
    Sicherungsverzeichnisses aufgeräumt.
+
+Das Realm-TAR enthält neben dem Realm die Datei `wissenszaehler.tsv` (Formatkennung
+`urinet-wissenszaehler-v1`, danach je Mandant Code, Seitenzahl und Versionszahl, tabulatorgetrennt).
+Der Chiffrat-Hash bindet sie an den Sicherungslauf; das äussere Lauf-Manifest bleibt unverändert.
+Die Restore-Probe bricht bei fehlenden oder ungültigen Soll-Zahlen mit Hinweis und Exit 3 ab, auch bei alten
+Sicherungen; abweichende Zahlen ergeben Exit 1. Für die Einführung muss zuerst die Probe-Anwendung mit
+Zählvergleich bereitstehen und danach die Sicherung aktualisiert und ein neuer Sicherungslauf erstellt werden.
+Bis zum ersten neuen Lauf bleibt die Probe alter Sicherungen rot; das verhindert stilles Grün.
 
 Die Quarkus-Adminbefehle (`inventar`, `zuwachs`, `festhalten`) laufen wie in der README des Repositories unter
 «Admin-Kommandos auf der VPS» in einem Wegwerf-Container (`docker compose run --rm --no-deps -T -l
@@ -158,16 +167,10 @@ liest die erwarteten Images aus `compose config --images` und den Dockerfiles un
 per Digest wie im Deploy); fehlt eines, bricht es mit Exit-Code `2` und dem passenden `docker pull` ab. Es erzeugt eigene
 Wegwerf-Schlüssel und synthetische Zugangsdaten und führt den echten `taeglich.sh`-Export aus.
 
-Der Compose-Stack (`deploy/backup/test/restore-compose.yml`) hat zwei Netze. Quell-Keycloak und API hängen nur am Netz
-`intern` (`internal: true`) und veröffentlichen keine Ports; ihre HTTP-Prüfungen laufen per `compose exec` aus dem
-Datenbank-Container. PostgreSQL und MinIO hängen zusätzlich am Netz `hostzugang` und sind an `127.0.0.1` veröffentlicht,
-weil Maven-Test und Wiederherstellungskommando vom Host aus auf sie zugreifen. Das wiederhergestellte Keycloak erhält
-ebenfalls einen zufälligen Loopback-Port, damit der Maven-Test mit einem Token aus dem wiederhergestellten Realm die
-geschützte API aufrufen kann. Vor dem Export legt die Übung im temporären Quell-Realm dafür einen synthetischen
-Dienstkonto-Client mit Mandanten-Mapper und Rolle an. Seine JSON-Dateien werden mit `jq` erzeugt und vor dem
-Keycloak-Aufruf geprüft. Der Client und sein Dienstkonto bleiben ausschliesslich in den Wegwerf-Datenbanken;
-Realm-Dateien, TOTP-Pflicht und Produktionsflows werden nicht geändert. Die OIDC-Issuer-URL des Ziel-Realm ist an den
-Loopback-Port gebunden. Die Daten von PostgreSQL und MinIO liegen in tmpfs. Für den Realm-Export erstellt
+Der Compose-Stack (`deploy/backup/test/restore-compose.yml`) hat zwei Netze. Quell- und Ziel-Keycloak sowie APIs
+hängen nur am Netz `intern` (`internal: true`) und veröffentlichen keine Ports; interne HTTP-Prüfungen laufen zwischen
+den Containern. PostgreSQL und MinIO hängen zusätzlich am Netz `hostzugang` und sind an `127.0.0.1` veröffentlicht,
+weil Maven-Tests vom Host aus auf sie zugreifen. Die Daten von PostgreSQL und MinIO liegen in tmpfs. Für den Realm-Export erstellt
 `taeglich.sh` ein eigenes, zugriffsbeschränktes Docker-Volume, kopiert den Export daraus und entfernt das Volume auch
 bei Fehlern. Keycloak und die API haben ein `mem_limit` von 768 MiB, Keycloak dazu eine Heap-Grenze; ohne sie beendet
 der OOM-Killer einer knappen Docker-VM Keycloak.
@@ -183,16 +186,21 @@ Der Lauf prüft `SHA256SUMS` (`--strict`, jede Datei genau einmal),
 weist einen falschen Schlüssel und eine manipulierte Prüfsumme zurück und entschlüsselt das Paket mit beiden
 Wegwerf-Schlüsseln.
 
-Der Lauf spielt den Archiv- und Keycloak-Dump in neue Datenbanken ein. Danach startet er Keycloak mit der
-wiederhergestellten Datenbank und prüft den Realm über den Issuer seiner OIDC-Konfiguration. Der Maven-Test fordert
-ein `client_credentials`-Token für das Dienstkonto im wiederhergestellten Realm an und ruft damit einen geschützten
-API-Endpunkt auf. Der Passwort-Grant ist für diesen synthetischen Test ungeeignet, weil der Direct-Grant-Flow TOTP
-verlangt; darum verwendet der Funktionstest ein Dienstkonto, ohne TOTP-Pflicht oder Produktionsflows zu ändern. Der
-Bucket-Strom wird mit `archiv sicherung wiederherstellen`
-in den neuen `urinet-archiv-p-`-Bucket eingespielt; eine absichtlich unvollständige Inventarliste ohne Manifest wird
-vorher zurückgewiesen. Die Quarkus-Testanwendung startet gegen die wiederhergestellte Archivdatenbank und vergleicht je
-Mandant die vor der Sicherung erfassten Zahlen für Dokumente, Wissensseiten, Seitenversionen und Quelleneinträge mit dem
-Restore. Sie
+Der lokale Prüflauf startet den gesamten Restore über denselben einzelnen Einstieg wie die Probe:
+`docker compose run --rm restore`. Abhängigkeiten spielen die Archiv- und Keycloak-Dumps als `archiv_app` bzw.
+`keycloak` in neue Datenbanken ein, importieren danach den Realm-Export mit `kc.sh import` und starten Keycloak sowie
+die wiederhergestellte API. `restore_auth` erzeugt je Lauf einen synthetischen Benutzer mit zufälligem Passwort
+und zufälligem TOTP-Geheimnis,
+legt einen nur für diesen Lauf aktivierten Direct-Grant-Client im wiederhergestellten Realm an und sendet Passwort
+und aktuellen TOTP-Code an den bestehenden MFA-Flow. Der Client und der Benutzer werden anschliessend gelöscht;
+Realm-Vorlage und dauerhafte Clients bleiben unverändert. Danach ruft der Schritt einen geschützten
+Dokument-Endpunkt auf; geprüft werden Dokumentmetadaten, es wird keine Datei heruntergeladen. Passwort, OTP-Geheimnis
+und Token werden weder als Prozessargument noch in der Ausgabe geführt. Fehlermeldungen nennen die Phase,
+HTTP-Status beziehungsweise Exit-Code und ausschliesslich einen geprüften Fehlercode, nie Antwortinhalte.
+Erst danach spielt `restore` den Bucket-Strom ein, prüft die Sperren und führt den Prüflauf aus. Eine absichtlich
+unvollständige Inventarliste ohne Manifest wird vorher zurückgewiesen. Die
+Quarkus-Testanwendung startet anschliessend gegen die wiederhergestellte Archivdatenbank und vergleicht je Mandant die
+vor der Sicherung erfassten Zahlen für Dokumente, Wissensseiten, Seitenversionen und Quelleneinträge mit dem Restore. Sie
 prüft zusätzlich IDs, SHA-256 und Lesbarkeit der Dateien. Zudem prüft
 sie, dass weder das Dokument noch Versionen oder Löschmarken seines Originals und PDF/A aus dem anderen Mandanten
 im jeweiligen Ziel vorhanden sind. Dies wird für beide Mandanten geprüft.

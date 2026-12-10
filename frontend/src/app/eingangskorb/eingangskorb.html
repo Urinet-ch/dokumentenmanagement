@@ -6,6 +6,24 @@
 
 <p class="meldung" role="status" data-test="meldung">{{ meldung() }}</p>
 
+@if (darfStapelSehen()) {
+  @if (fehlerStapel()) {
+    <div class="hinweis warnung" role="status" data-test="stapel-fehler">
+      <app-symbol name="warnung" />
+      <p>{{ texte.stapelFehler }}</p>
+      <button mat-stroked-button type="button" (click)="ladenAngehalteneStapel()">
+        {{ texte.stapelNeuLaden }}
+      </button>
+    </div>
+  } @else if ((angehalteneStapel() ?? 0) > 0) {
+    <div class="hinweis info" role="status" data-test="stapel-hinweis">
+      <app-symbol name="dokument" />
+      <p>{{ texte.angehalteneStapel(angehalteneStapel() ?? 0) }}</p>
+      <a routerLink="/stapel">{{ texte.stapelOeffnen }}</a>
+    </div>
+  }
+}
+
 @if (fehlerLaden()) {
   <div class="hinweis gefahr" role="alert">
     <app-symbol name="warnung" />

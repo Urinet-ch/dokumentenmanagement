@@ -24,6 +24,7 @@ import java.time.MonthDay;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -35,7 +36,7 @@ import java.util.regex.Pattern;
 
 /** Liefert Lücken nach den aktiven Regeln {@code FOLGE} und {@code ERWARTET} der Mandantenkonfiguration. */
 @ApplicationScoped
-public class KonfigurierteLuecken implements Lueckenbericht {
+public class KonfigurierteLuecken implements Lueckenbericht.Intern {
 
     private static final Logger LOG = Logger.getLogger(KonfigurierteLuecken.class);
     private static final ZoneId ZONE = ZoneId.of("Europe/Zurich");
@@ -48,6 +49,9 @@ public class KonfigurierteLuecken implements Lueckenbericht {
     }
 
     private record Monatlich(String art, String bezug, YearMonth ab, String nurMonat, String gruppe) {
+    }
+
+    private record ReiheIntern(Reihe reihe, String gruppenSchluessel) {
     }
 
     private final WerkzeugDaten daten;
@@ -95,6 +99,11 @@ public class KonfigurierteLuecken implements Lueckenbericht {
 
     @Override
     public Bericht erstellen(MandantCode mandant, int geschaeftsjahr, Sichtregel sicht) {
+        return erstellenIntern(mandant, geschaeftsjahr, sicht).extern();
+    }
+
+    @Override
+    public BerichtIntern erstellenIntern(MandantCode mandant, int geschaeftsjahr, Sichtregel sicht) {
         // Verteidigung in der Tiefe (Req 5.4): auch ohne Werkzeugauswahl nur für Rollen, die A3 und A4 voll sehen
         if (!WerkzeugAuswahl.vollstaendigkeitErlaubt(sicht)) {
             throw new WerkzeugFehler(WerkzeugFehler.NICHT_VERFUEGBAR);
@@ -102,10 +111,10 @@ public class KonfigurierteLuecken implements Lueckenbericht {
         return erstellenAusRegeln(geschaeftsjahr, sicht, konfigurationLesen.aktuell());
     }
 
-    private Bericht erstellenAusRegeln(int geschaeftsjahr, Sichtregel sicht, Konfiguration konfiguration) {
+    private BerichtIntern erstellenAusRegeln(int geschaeftsjahr, Sichtregel sicht, Konfiguration konfiguration) {
         Map<String, Konfiguration.Art> arten = new LinkedHashMap<>();
         konfiguration.arten().stream().filter(Konfiguration.Art::aktiv).forEach(art -> arten.put(art.code(), art));
-        List<Kategorie> kategorien = new ArrayList<>();
+        List<KategorieIntern> kategorien = new ArrayList<>();
         Set<String> betroffeneArten = new LinkedHashSet<>();
         BerichtBudget budget = new BerichtBudget();
         for (ch.urinet.archiv.konfiguration.domain.Regel regel : konfiguration.regeln()) {
@@ -120,22 +129,23 @@ public class KonfigurierteLuecken implements Lueckenbericht {
                 betroffeneArten.add(art.code());
                 if (parameter instanceof ch.urinet.archiv.konfiguration.domain.Regel.Folge folge) {
                     Folge bericht = folge(art, folge);
-                    kategorien.add(folge(bericht, geschaeftsjahr, sicht, budget, regel.code()));
+                    kategorien.add(ohneGruppierung(folge(bericht, geschaeftsjahr, sicht, budget, regel.code()),
+                            regel.code()));
                 } else if (parameter instanceof ch.urinet.archiv.konfiguration.domain.Regel.Erwartet erwartet) {
                     if ("MONAT".equals(erwartet.je())) {
                         kategorien.add(monatlich(new Monatlich(art.code(), bezug(erwartet.datum()),
                                         erwartet.ab() == null ? null : YearMonth.from(LocalDate.parse(erwartet.ab())),
                                         erwartet.nurMonat(), erwartet.gruppe()),
                                 spanne(konfiguration, geschaeftsjahr),
-                                YearMonth.from(LocalDate.now(uhr)).minusMonths(1), sicht));
+                                YearMonth.from(LocalDate.now(uhr)).minusMonths(1), sicht, regel.code()));
                     } else {
-                        kategorien.add(jahrlich(art.code(), erwartet, geschaeftsjahr, geschaeftsjahrEnde(konfiguration),
-                                sicht));
+                        kategorien.add(ohneGruppierung(jahrlich(art.code(), erwartet, geschaeftsjahr,
+                                geschaeftsjahrEnde(konfiguration), sicht), regel.code()));
                     }
                 }
             }
         }
-        return new Bericht(geschaeftsjahr, kategorien, daten.belege(betroffeneArten, sicht));
+        return new BerichtIntern(geschaeftsjahr, kategorien, daten.belege(betroffeneArten, sicht));
     }
 
     private Folge folge(Konfiguration.Art art, ch.urinet.archiv.konfiguration.domain.Regel.Folge regel) {
@@ -172,7 +182,8 @@ public class KonfigurierteLuecken implements Lueckenbericht {
         return new Kategorie(Regel.FOLGE, regel.art(), null, null, nummern.size(), null, reihen.size(), reihen);
     }
 
-    private Kategorie monatlich(Monatlich regel, Monatsluecken.Spanne spanne, YearMonth letzter, Sichtregel sicht) {
+    private KategorieIntern monatlich(Monatlich regel, Monatsluecken.Spanne spanne, YearMonth letzter, Sichtregel sicht,
+                                      String regelCode) {
         List<WerkzeugDaten.Monatszeile> zeilen = daten.monate(
                 new WerkzeugDaten.Monatsquelle(regel.art(), regel.bezug(), regel.gruppe(), regel.nurMonat()), sicht);
         Map<String, Set<YearMonth>> monateJeSchluessel = new LinkedHashMap<>();
@@ -195,7 +206,7 @@ public class KonfigurierteLuecken implements Lueckenbericht {
         if (regel.gruppe() == null && monateJeSchluessel.isEmpty() && regel.ab() != null) {
             monateJeSchluessel.put("", new HashSet<>());
         }
-        List<Reihe> reihen = new ArrayList<>();
+        List<ReiheIntern> reihen = new ArrayList<>();
         boolean monateZuPruefen = spanne != null && !letzter.isBefore(spanne.erster());
         if (monateZuPruefen) {
             for (Map.Entry<String, Set<YearMonth>> eintrag : monateJeSchluessel.entrySet()) {
@@ -208,15 +219,19 @@ public class KonfigurierteLuecken implements Lueckenbericht {
                         .filter(m -> !m.isBefore(spanne.erster()) && !m.isAfter(spanne.letzter())).count();
                 List<String> fehlend = e.fehlend().stream().limit(Reihe.FEHLEND_MAX).map(YearMonth::toString).toList();
                 String gruppe = anzeigeJeSchluessel.get(eintrag.getKey());
-                reihen.add(new Reihe(gruppe == null || gruppe.isEmpty() ? null : gruppe,
-                        beginn.toString(), null, vorhanden, e.fehlend().size(), fehlend));
+                reihen.add(new ReiheIntern(new Reihe(gruppe == null || gruppe.isEmpty() ? null : gruppe,
+                        beginn.toString(), null, vorhanden, e.fehlend().size(), fehlend), eintrag.getKey()));
             }
         }
-        reihen.sort(Comparator.comparingLong(Reihe::anzahlFehlend).reversed()
-                .thenComparing(r -> r.gruppe() == null ? "" : r.gruppe(), String.CASE_INSENSITIVE_ORDER));
-        List<Reihe> sichtbar = reihen.size() > Kategorie.REIHEN_MAX ? reihen.subList(0, Kategorie.REIHEN_MAX) : reihen;
-        return new Kategorie(Regel.ERWARTET, regel.art(), "MONAT", monateZuPruefen ? null : KEINE_MONATE, belege,
-                ohneZuordnung == 0 ? null : ohneZuordnung, reihen.size(), sichtbar);
+        reihen.sort(Comparator.comparingLong((ReiheIntern r) -> r.reihe().anzahlFehlend()).reversed()
+                .thenComparing(r -> r.reihe().gruppe() == null ? "" : r.reihe().gruppe(),
+                        String.CASE_INSENSITIVE_ORDER));
+        List<ReiheIntern> sichtbar = reihen.size() > Kategorie.REIHEN_MAX
+                ? reihen.subList(0, Kategorie.REIHEN_MAX) : reihen;
+        Kategorie kategorie = new Kategorie(Regel.ERWARTET, regel.art(), "MONAT",
+                monateZuPruefen ? null : KEINE_MONATE, belege, ohneZuordnung == 0 ? null : ohneZuordnung,
+                reihen.size(), sichtbar.stream().map(ReiheIntern::reihe).toList());
+        return new KategorieIntern(kategorie, regelCode, sichtbar.stream().map(ReiheIntern::gruppenSchluessel).toList());
     }
 
     private Monatsluecken.Spanne spanne(Konfiguration konfiguration, int geschaeftsjahr) {
@@ -270,6 +285,10 @@ public class KonfigurierteLuecken implements Lueckenbericht {
         List<Reihe> reihen = List.of(new Reihe(null, Integer.toString(erster), Integer.toString(bis),
                 jahreVorhanden, fehlendGesamt, fehlend));
         return new Kategorie(Regel.ERWARTET, art, "JAHR", null, belege, null, reihen.size(), reihen);
+    }
+
+    private static KategorieIntern ohneGruppierung(Kategorie kategorie, String regelCode) {
+        return new KategorieIntern(kategorie, regelCode, Collections.nCopies(kategorie.reihen().size(), ""));
     }
 
     private static String bezug(String feld) {

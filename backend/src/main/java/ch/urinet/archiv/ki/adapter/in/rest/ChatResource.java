@@ -7,6 +7,7 @@ import ch.urinet.archiv.ki.application.chat.ChatAbbruch;
 import ch.urinet.archiv.ki.application.chat.ChatBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatFragen;
 import ch.urinet.archiv.ki.application.chat.ChatGespraecheAnlegen;
+import ch.urinet.archiv.ki.application.chat.ChatSteuerBewertungen;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
 import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
@@ -20,6 +21,9 @@ import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.AlleArchivRollen;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import com.fasterxml.jackson.annotation.JsonAnySetter;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -58,6 +62,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -79,17 +84,19 @@ public class ChatResource {
     private final ChatGespraecheAnlegen anlegen;
     private final ChatVerlauf verlauf;
     private final ChatBewertungen bewertungen;
+    private final ChatSteuerBewertungen steuerBewertungen;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
     private final Instance<HttpServerRequest> anfrage;
 
     public ChatResource(ChatFragen fragen, ChatGespraecheAnlegen anlegen, ChatVerlauf verlauf, ChatBewertungen bewertungen,
-                        MandantAufloesung aufloesung, SecurityIdentity identitaet,
+                        ChatSteuerBewertungen steuerBewertungen, MandantAufloesung aufloesung, SecurityIdentity identitaet,
                         Instance<HttpServerRequest> anfrage) {
         this.fragen = fragen;
         this.anlegen = anlegen;
         this.verlauf = verlauf;
         this.bewertungen = bewertungen;
+        this.steuerBewertungen = steuerBewertungen;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.anfrage = anfrage;
@@ -178,6 +185,18 @@ public class ChatResource {
                                       @Schema(nullable = true, maxLength = ChatBewertung.MAX_FREITEXT) String freitext) {
     }
 
+    @Schema(name = "ChatSteuerBewertungEingabe")
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public record SteuerBewertungEingabeDto(@Schema(required = true, minimum = "1", maximum = "5") Integer sterne,
+                                            @Schema(nullable = true) String grund) {
+        @JsonAnySetter
+        public void unbekanntesFeld(String name, JsonNode wert) {
+            if (!"freitext".equals(name) || wert != null && !wert.isNull()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+        }
+    }
+
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
@@ -188,7 +207,8 @@ public class ChatResource {
             description = "Antwort als Server-Sent Events mit benannten Ereignissen, JSON in data: «werkzeug» {name} "
                     + "je Werkzeugaufruf, «text» {delta}, genau ein «quellen» [{id, titel, link} | {werkzeug, "
                     + "datenstand, belege} | {wissen: {titel, link, stand}, dokumente: [{titel, link, seiten}]}] "
-                    + "vor «fertig» {gespraechId, nachrichtId, tokens: {ein, aus}}; «fehler» {meldung, "
+                    + "vor «fertig» {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug "
+                    + "fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der Durchgang nicht gespeichert wird. «fehler» {meldung, "
                     + "gespraechId} beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 "
                     + "NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After "
                     + "und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen in 60 Minuten; "
@@ -280,11 +300,13 @@ public class ChatResource {
         } catch (IllegalArgumentException e) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
-        Gespraech gespraech = verlauf.gespraech(benutzer(), gespraechId);
+        ChatVerlauf.SichtbarerVerlauf sichtbarerVerlauf = verlauf.gespraech(benutzer(), gespraechId);
+        Gespraech gespraech = sichtbarerVerlauf.gespraech();
         GespraechKopf kopf = gespraech.kopf();
         boolean wissen = verlauf.wissenVerfuegbar();
         return new VerlaufDto(kopf.id(), kopf.titel(), kopf.geaendert(), kopf.modus().name(),
-                gespraech.nachrichten().stream().map(n -> dto(n, wissen)).toList());
+                gespraech.nachrichten().stream()
+                        .map(n -> dto(n, wissen, sichtbarerVerlauf.sichtbareDokumente())).toList());
     }
 
     @PUT
@@ -311,6 +333,37 @@ public class ChatResource {
         BewertungEingabe eingabe = bewertungEingabe(bewertungKoerper(body));
         return dto(bewertungen.speichern(bewertungId(id), benutzer().id(), eingabe.sterne(),
                 eingabe.grund(), eingabe.freitext()));
+    }
+
+    @PUT
+    @Path("/laeufe/{laufId}/bewertung")
+    @Consumes(MediaType.APPLICATION_JSON)
+    @Blocking
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Operation(summary = "Nicht persistierte Steuerantwort bewerten",
+            description = "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT und der Mandantenzuordnung "
+                    + "aus dem Token. Freitext ist nicht zulässig; Frage, Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID "
+                    + "stammt aus dem abgeschlossenen Chat-Durchgang.")
+    @RequestBody(required = true, description = "Bewertung ohne Steuerinhalte",
+            content = @Content(schema = @Schema(implementation = SteuerBewertungEingabeDto.class)))
+    @APIResponse(responseCode = "204", description = "Bewertung gespeichert")
+    @APIResponse(responseCode = "400", description = "Bewertung ungültig")
+    @APIResponse(responseCode = "404", description = "Steuerlauf nicht gefunden")
+    @APIResponse(responseCode = "413", description = "Bewertung zu gross")
+    @APIResponse(responseCode = "429", description = "Bewertungslimit erreicht",
+            headers = @Header(name = "Retry-After", description = "Sekunden bis zum nächsten Versuch"))
+    public Response steuerAntwortBewerten(@PathParam("laufId") String laufId, InputStream body) throws IOException {
+        aufloesung.pruefen();
+        SteuerBewertungEingabeDto eingabe = steuerBewertungEingabe(bewertungKoerper(body));
+        ChatBewertung.Grund grund;
+        try {
+            grund = eingabe.grund() == null ? null : ChatBewertung.Grund.valueOf(eingabe.grund());
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
+        steuerBewertungen.speichern(uuid(laufId), benutzer(), eingabe.sterne(), grund);
+        return Response.noContent().build();
     }
 
     static String bewertungKoerper(InputStream body) throws IOException {
@@ -355,6 +408,28 @@ public class ChatResource {
     }
 
     private record BewertungEingabe(int sterne, ChatBewertung.Grund grund, String freitext) {
+    }
+
+    static SteuerBewertungEingabeDto steuerBewertungEingabe(String body) throws IOException {
+        try (JsonParser parser = JSON.getFactory().createParser(body)
+                .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)) {
+            JsonNode wurzel = JSON.readTree(parser);
+            if (wurzel == null || !wurzel.isObject()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            if (parser.nextToken() != null) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            JsonNode sterne = wurzel.get("sterne");
+            JsonNode grund = wurzel.get("grund");
+            if (sterne == null || !sterne.isIntegralNumber() || !sterne.canConvertToInt()
+                    || grund != null && !grund.isNull() && !grund.isTextual()) {
+                throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+            }
+            return JSON.treeToValue(wurzel, SteuerBewertungEingabeDto.class);
+        } catch (JsonProcessingException e) {
+            throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
+        }
     }
 
     /**
@@ -442,6 +517,14 @@ public class ChatResource {
         }
     }
 
+    private static UUID uuid(String id) {
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
+    }
+
     private static BewertungDto dto(ChatBewertung bewertung) {
         return new BewertungDto(Long.toString(bewertung.nachrichtId()), bewertung.sterne(),
                 bewertung.grund() == null ? null : bewertung.grund().name(), bewertung.freitext(),
@@ -453,28 +536,39 @@ public class ChatResource {
     }
 
     /** Ohne Freischaltung (Spec 04, Req 22.7): Wissensquellen ohne Titel und Link, keine Analyse. */
-    private static NachrichtDto dto(ChatNachricht n, boolean wissen) {
+    private static NachrichtDto dto(ChatNachricht n, boolean wissen, Set<UUID> sichtbareDokumente) {
         return new NachrichtDto(Long.toString(n.id()), n.rolle().name(), n.inhalt(),
-                n.quellen().stream().map(q -> wissen ? dto(q) : ohneWissen(q)).toList(),
+                n.quellen().stream().map(q -> wissen
+                        ? dto(q, sichtbareDokumente, ChatVerlauf.ANTWORT_AUSGEBLENDET.equals(n.inhalt()))
+                        : ohneWissen(q, sichtbareDokumente)).toList(),
                 n.status().map(Enum::name).orElse(null), n.zeit(), wissen && n.analyseMoeglich());
     }
 
-    private static QuelleDto ohneWissen(Quelle quelle) {
+    private static QuelleDto ohneWissen(Quelle quelle, Set<UUID> sichtbareDokumente) {
         if (quelle instanceof Quelle.Wissen w) {
             return new QuelleDto(null, null, null, null, null, null, new WissensquelleDto(null, null, w.stand()),
-                    w.dokumente().stream().map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
+                    w.dokumente().stream().filter(d -> sichtbareDokumente.contains(d.id()))
+                            .map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
         }
-        return dto(quelle);
+        return dto(quelle, sichtbareDokumente, false);
     }
 
-    private static QuelleDto dto(Quelle quelle) {
+    private static QuelleDto dto(Quelle quelle, Set<UUID> sichtbareDokumente, boolean antwortAusgeblendet) {
         return switch (quelle) {
-            case Quelle.Dokument d -> new QuelleDto(d.id(), d.titel(), d.link(), null, null, null, null, null);
+            case Quelle.Dokument d -> sichtbareDokumente.contains(d.id())
+                    ? new QuelleDto(d.id(), d.titel(), d.link(), null, null, null, null, null)
+                    : new QuelleDto(null, null, null, null, null, null, null, null);
             case Quelle.Stand s -> new QuelleDto(null, null, null, s.werkzeug(), s.datenstand().zeitpunkt(),
                     s.datenstand().belege(), null, null);
-            case Quelle.Wissen w -> new QuelleDto(null, null, null, null, null, null,
-                    new WissensquelleDto(w.titel(), w.link(), w.stand()),
-                    w.dokumente().stream().map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
+            case Quelle.Wissen w -> {
+                boolean alleSichtbar = !antwortAusgeblendet
+                        && w.dokumente().stream().allMatch(d -> sichtbareDokumente.contains(d.id()));
+                yield new QuelleDto(null, null, null, null, null, null,
+                        new WissensquelleDto(alleSichtbar ? w.titel() : null,
+                                alleSichtbar ? w.link() : null, w.stand()),
+                        w.dokumente().stream().filter(d -> sichtbareDokumente.contains(d.id()))
+                                .map(d -> new QuelldokumentDto(d.titel(), d.link(), d.seite())).toList());
+            }
         };
     }
 

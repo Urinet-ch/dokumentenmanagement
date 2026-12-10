@@ -41,7 +41,7 @@ public class ChatBewertungZipExport implements ChatBewertungZipPort {
                           OutputStream ziel) throws IOException {
         try (ZipOutputStream zip = new ZipOutputStream(new NichtSchliessend(ziel), StandardCharsets.UTF_8)) {
             eintrag(zip, "schema.json", ressourcenText("/chat-bewertungen-schema.json"));
-            eintrag(zip, "README.txt", readme());
+            eintrag(zip, "README.txt", readme(snapshot.steuerAntwortBewertungen()));
             zip.putNextEntry(new ZipEntry("bewertungen.jsonl"));
             try (BufferedWriter text = new BufferedWriter(new OutputStreamWriter(
                     new NichtSchliessend(zip), StandardCharsets.UTF_8))) {
@@ -203,12 +203,14 @@ public class ChatBewertungZipExport implements ChatBewertungZipPort {
         }
     }
 
-    private static String readme() {
+    private static String readme(long steuerAntwortBewertungen) {
         return """
                 Chat-Bewertungen, Format chat-bewertungen/v1
 
                 Die Datei bewertungen.jsonl enthält eine JSON-Zeile je Bewertung. schema.json beschreibt die Felder.
                 modus bezeichnet den gespeicherten Gesprächsmodus ARCHIV oder WISSEN.
+                Nicht persistierte Steuerantworten werden nicht als Zeilen exportiert. Anzahl Steuerantwort-Bewertungen: %d.
+                Kennzeichen: STEUERANTWORT; Inhalte der Steuerinteraktion sind nicht enthalten.
                 Die Treffer-Kennungen sind mit einem nur für diesen Export verwendeten Salz gehashte IDs.
                 Zeit bis zum ersten Text, Modellkennung und Prompt-Version sind null, wenn sie für eine historische
                 Antwort nicht gespeichert wurden. Ähnlichkeit ist null, wenn sie nicht erfasst wurde oder der Treffer
@@ -218,7 +220,7 @@ public class ChatBewertungZipExport implements ChatBewertungZipPort {
                 UID- und AHV-Nummern, Geldbeträge, Datumsangaben und bekannte Kontakt- und Partnernamen ersetzt.
                 Freie Personennamen und Zusammenhänge werden nicht zuverlässig erkannt. Prüfen Sie die Datei
                 vor jeder Weitergabe manuell.
-                """;
+                """.formatted(steuerAntwortBewertungen);
     }
 
     private static final class NichtSchliessend extends FilterOutputStream {

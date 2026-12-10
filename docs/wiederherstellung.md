@@ -58,13 +58,15 @@ Die Zielzeit für den Wiederanlauf ist **ein Arbeitstag** ab dem Entscheid «neu
    kc.sh import --file realm-export.json
    ```
 4. **Bucket und Sperren wiederherstellen.** Als Ziel zuerst einen neuen, leeren Bucket des Mandanten anlegen, mit
-   aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche Zuwächse chronologisch zu einer Datei
-   zusammenfügen. Die Zuwächse explizit in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
-   verwenden:
+   aktivierter Versionierung und aktiviertem Object Lock (keine Versionen, keine Löschmarken). Vollexport und sämtliche
+   Zuwächse mit wiederholtem `--strom` in zeitlicher Reihenfolge aufführen; als `--inventar` das jüngste Inventar
+   verwenden. Ein Zusammenkopieren ist nicht nötig; eine bereits zusammengefügte Datei ist weiterhin zulässig:
+   Die Artefakte des Sicherungslaufs und das Lauf-Manifest sind in der
+   [Sicherungsdokumentation](../deploy/backup/README.md#lauf-manifest) beschrieben.
 
    ```sh
-   cat voll.bin zuwachs-2026-01-02.bin zuwachs-2026-01-03.bin > bucket-export.bin
-   archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl --strom bucket-export.bin
+   archiv sicherung wiederherstellen --mandant <code> --inventar inventar.jsonl \
+     --strom voll.bin --strom zuwachs-1.bin --strom zuwachs-2.bin
    ```
 
    Exit-Codes: `0` Erfolg. `2` Ziel ungeeignet (Bucket fehlt, Versionierung oder Object Lock aus), Ziel nicht leer,
@@ -120,6 +122,18 @@ Sperre hat. Exit-Codes: `0` keine Abweichung, `1` Abweichung gefunden, `2` ungü
 Mandant oder falsches Bucketpräfix, `3` Zugriffsfehler auf Datenbank oder Bucket beziehungsweise sonstiger technischer
 Fehler.
 
+## Prüflauf der Restore-Probe
+
+Nach der Sperrprüfung führt die Probe je Mandant den Prüflauf ohne Worker aus:
+
+```sh
+archiv sicherung prueflauf --mandant <code>
+```
+
+Das Kommando ist nur in Stufe P zulässig und verlängert keine Sperren. Es gibt eine Lauf-ID und Zähler als JSON aus.
+Exit `0` bedeutet keine Abweichung, `1` eine Abweichung und `3` einen technischen Fehler; ein ungültiger Aufruf
+endet mit `2`. Die wiederkehrende Probe und ihr automatischer Einstieg sind noch nicht umgesetzt.
+
 ## Aufbewahrung und Rückfall
 
 `forget` und `prune` werden nur von Hand mit dem zweiten Schlüssel aus den Notfallunterlagen ausgeführt. Vor dem
@@ -134,6 +148,8 @@ Wird Hostpoint als Zweitkopie abgelehnt, ist cloudscale.ch der vorgesehene Rück
 nichts daran, dass ein Snapshot nur mit passendem Manifestnachweis verwendet werden darf.
 
 ## Status
+
+Für die Diagnose der betrieblichen Restore-Probe siehe [Restore-Probe: Diagnose](betrieb/restore-probe-diagnose.md).
 
 Die lokale synthetische Teilprobe steht unter `deploy/backup/restore-uebung-lokal.sh`. Sie prüft den
 Sicherungs-Shellablauf mit Attrappen sowie S3-Restore und Dateireferenzen mit lokalen Dev Services. Beim

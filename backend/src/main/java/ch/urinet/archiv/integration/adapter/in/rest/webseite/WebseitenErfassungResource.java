@@ -16,6 +16,7 @@ import ch.urinet.archiv.sicherheit.application.WebseitenZugang;
 import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -76,6 +77,7 @@ import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.protokoll.domain.IpAdresse;
 import ch.urinet.archiv.sicherheit.application.Berechtigung;
 import ch.urinet.archiv.gemeinsam.adapter.in.rest.Versionskopf;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.vertx.core.http.HttpServerRequest;
 import jakarta.ws.rs.core.StreamingOutput;
@@ -256,7 +258,7 @@ public class WebseitenErfassungResource {
             @Parameter(hidden = true) MultipartFormDataInput formular) {
         formularPruefen(formular, datei, referenz, hinweis);
         Erfassungsergebnis ergebnis = erfassung.hochladen(webseite(), referenz, datei.uploadedFile(),
-                datei.fileName(), hinweis, benutzer());
+                datei.fileName(), hinweis, benutzer(), sichtregel());
         UploadDto antwort = uploadDto(ergebnis);
         Response.ResponseBuilder response = ergebnis.dublette() || ergebnis.idempotent()
                 ? Response.ok(antwort) : Response.accepted(antwort);
@@ -332,10 +334,10 @@ public class WebseitenErfassungResource {
             if (uriInfo.getQueryParameters().keySet().stream().anyMatch(k -> !k.equals("referenz"))) {
                 throw new FachFehler(Fehlercode.ANFRAGE_UNGUELTIG);
             }
-            Dokument dokument = erfassung.status(benutzer(), webseite(), referenz);
+            Dokument dokument = erfassung.status(sichtregel(), webseite(), referenz);
             return Response.ok(statusDto(dokument, referenz)).tag(etag(dokument)).build();
         }
-        Liste ergebnis = erfassung.liste(benutzer(), webseite(), status, reihe, jahr,
+        Liste ergebnis = erfassung.liste(sichtregel(), webseite(), status, reihe, jahr,
                 bool(veroeffentlicht), begriff, seite, groesse);
         List<DokumentDto> eintraege = ergebnis.dokumente().stream()
                 .map(d -> dokumentDto(d, ergebnis.referenzen().get(d.id()))).toList();
@@ -364,7 +366,7 @@ public class WebseitenErfassungResource {
             @HeaderParam("X-Archiv-Bearbeiter")
             @Parameter(in = ParameterIn.HEADER, required = true, description = "Zuvor gemeldete Bearbeiterkennung")
             String bearbeiter) {
-        Dokument dokument = erfassung.detail(benutzer(), id);
+        Dokument dokument = erfassung.detail(sichtregel(), id);
         return Response.ok(detailsDto(dokument, erfassung.referenz(webseite(), id).orElse(null)))
                 .tag(etag(dokument)).build();
     }
@@ -384,7 +386,7 @@ public class WebseitenErfassungResource {
     @APIResponse(responseCode = "503", ref = "Ueberlastet")
     public ListeDto eingangskorb(@QueryParam("seite") @DefaultValue("0") int seite,
                                  @QueryParam("groesse") @DefaultValue("20") int groesse) {
-        var treffer = lesen.eingangskorb(benutzer(), seite, groesse);
+        var treffer = lesen.eingangskorb(sichtregel(), seite, groesse);
         return new ListeDto(treffer.eintraege().stream()
                 .map(d -> dokumentDto(d, erfassung.referenz(webseite(), d.id()).orElse(null))).toList(),
                 seite, groesse, treffer.gesamt());
@@ -438,14 +440,15 @@ public class WebseitenErfassungResource {
                             @HeaderParam("If-Match") @Parameter(required = true) String ifMatch,
                             @HeaderParam("X-Archiv-Bearbeiter") @Parameter(required = true) String bearbeiter,
                             String inhalt) {
+        sichtbarkeitPruefen(id);
         fassungsBearbeiter.setzen(webseite() + "/" + bearbeiter);
         var parser = new ErfassungsMetadaten(json);
-        Dokument d = pflege.aendern(benutzer(), id, Versionskopf.version(ifMatch), false, () -> {
+        Dokument d = pflege.aendern(sichtregel(), benutzer(), id, Versionskopf.version(ifMatch), false, () -> {
             ObjectNode eingabe = parser.lesen(inhalt, false);
             if (eingabe.has("vertraulichkeit")) {
                 berechtigung.dokumentAktion(benutzer(), Aktion.A8, id);
             }
-            veroeffentlichtErhalten(eingabe, id);
+            veroeffentlichtErhalten(eingabe, sichtregel(), id);
             return parser.aenderung(eingabe);
         });
         return dokumentAntwort(d, false);
@@ -479,8 +482,9 @@ public class WebseitenErfassungResource {
                                 @HeaderParam("If-Match") @Parameter(required = true) String ifMatch,
                                 @HeaderParam("X-Archiv-Bearbeiter") @Parameter(required = true) String bearbeiter,
                                 String inhalt) {
+        sichtbarkeitPruefen(id);
         var parser = new ErfassungsMetadaten(json);
-        Dokument d = pflege.bestaetigen(benutzer(), id, Versionskopf.version(ifMatch), () -> {
+        Dokument d = pflege.bestaetigen(sichtregel(), benutzer(), id, Versionskopf.version(ifMatch), () -> {
             ObjectNode eingabe = parser.lesen(inhalt, true);
             if (eingabe.has("vertraulichkeit") || eingabe.has("personBenutzer")) {
                 berechtigung.dokumentAktion(benutzer(), Aktion.A8, id);
@@ -495,7 +499,7 @@ public class WebseitenErfassungResource {
                 ObjectNode patch = json.createObjectNode();
                 patch.set("zusatz", eingabe.get("zusatz"));
                 patch.put("art", bestaetigung.art());
-                veroeffentlichtErhalten(patch, id);
+                veroeffentlichtErhalten(patch, sichtregel(), id);
                 zusatz = parser.aenderung(patch);
             }
             return new WebseitenPflege.Bestaetigungsangaben(bestaetigung, zusatz);
@@ -576,7 +580,8 @@ public class WebseitenErfassungResource {
     public Response wiederholen(@PathParam("id") UUID id,
                                 @HeaderParam("If-Match") @Parameter(required = true) String ifMatch,
                                 @HeaderParam("X-Archiv-Bearbeiter") @Parameter(required = true) String bearbeiter) {
-        int neu = wiederholen.wiederholen(benutzer(), id, Versionskopf.version(ifMatch));
+        sichtbarkeitPruefen(id);
+        int neu = wiederholen.wiederholen(benutzer(), sichtregel(), id, Versionskopf.version(ifMatch));
         return Response.accepted().tag(new EntityTag(Integer.toString(neu))).build();
     }
 
@@ -606,7 +611,7 @@ public class WebseitenErfassungResource {
         if (http.method() == io.vertx.core.http.HttpMethod.HEAD) {
             return Response.status(Response.Status.METHOD_NOT_ALLOWED).header(HttpHeaders.ALLOW, "GET").build();
         }
-        var strom = auslieferung.erfassung(aufloesung.pruefen(), benutzer(), id, IpAdresse.aus(ip),
+        var strom = auslieferung.erfassung(aufloesung.pruefen(), benutzer(), sichtregel(), id, IpAdresse.aus(ip),
                 webseite() + "/" + bearbeiter, () -> http.response().close());
         try {
             StreamingOutput ausgabe = strom.lauf()::senden;
@@ -624,9 +629,10 @@ public class WebseitenErfassungResource {
     }
 
     private Response veroeffentlichung(UUID id, String ifMatch, String bearbeiter, boolean wert) {
+        sichtbarkeitPruefen(id);
         fassungsBearbeiter.setzen(webseite() + "/" + bearbeiter);
-        Dokument d = pflege.aendern(benutzer(), id, Versionskopf.version(ifMatch), true, () -> {
-            Dokument aktuell = erfassung.detail(benutzer(), id);
+        Dokument d = pflege.aendern(sichtregel(), benutzer(), id, Versionskopf.version(ifMatch), true, () -> {
+            Dokument aktuell = lesen.lesen(sichtregel(), id);
             JsonNode bisher = json(aktuell.zusatz());
             ObjectNode zusatz = bisher instanceof ObjectNode objekt ? objekt.deepCopy() : json.createObjectNode();
             zusatz.put("veroeffentlicht", wert);
@@ -638,11 +644,11 @@ public class WebseitenErfassungResource {
         return dokumentAntwort(d, false);
     }
 
-    private void veroeffentlichtErhalten(ObjectNode eingabe, UUID id) {
+    private void veroeffentlichtErhalten(ObjectNode eingabe, Sichtregel regel, UUID id) {
         if (!eingabe.has("zusatz")) {
             return;
         }
-        Dokument bisher = erfassung.detail(benutzer(), id);
+        Dokument bisher = lesen.lesen(regel, id);
         String art = eingabe.hasNonNull("art") ? eingabe.path("art").asText() : bisher.art();
         JsonNode alt = json(bisher.zusatz());
         JsonNode flag = alt == null ? null : alt.get("veroeffentlicht");
@@ -675,13 +681,14 @@ public class WebseitenErfassungResource {
                 dokument.version());
     }
 
-    private DetailsDto detailsDto(Dokument d, String referenz) {
+    DetailsDto detailsDto(Dokument d, String referenz) {
         JsonNode zusatz = json(d.zusatz());
         return new DetailsDto(d.id(), referenz, d.art(), d.titel(), d.datum(), d.eingang(), d.quelle(), d.tags(),
                 d.wirksameVertraulichkeit(), d.personBenutzer(), d.erstelltVon(), d.status().name(), d.bestaetigt(),
                 d.geschaeftsjahr(), d.aufbewahrenBis(), d.sperreBis(), d.fristAbgelaufen(), zusatz, d.version(),
                 fehlercode(d), d.pdfaFehlt(), d.seiten(), d.partnerId(), d.partnerName(),
-                json(d.kiVorschlag()), json(d.kiSicherheit()), d.projekt(), text(zusatz, "zugriff"),
+                SteuerVorschlagFilter.ohneSteuerdaten(json(d.kiVorschlag())),
+                SteuerVorschlagFilter.ohneSteuerdaten(json(d.kiSicherheit())), d.projekt(), text(zusatz, "zugriff"),
                 bool(zusatz, "veroeffentlicht"), d.finanz(), d.vertrag());
     }
 
@@ -758,6 +765,14 @@ public class WebseitenErfassungResource {
 
     private Benutzer benutzer() {
         return new Benutzer(identitaet.getPrincipal().getName(), Rolle.GESCHAEFTSSTELLE);
+    }
+
+    private Sichtregel sichtregel() {
+        return Sichtregel.fuerWebseitenErfassung(webseite());
+    }
+
+    private void sichtbarkeitPruefen(UUID id) {
+        lesen.lesen(sichtregel(), id);
     }
 
     private static void formularPruefen(MultipartFormDataInput formular, FileUpload datei, String referenz,

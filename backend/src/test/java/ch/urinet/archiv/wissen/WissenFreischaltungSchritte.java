@@ -20,6 +20,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -36,6 +37,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 04, Requirement 22 (Wissen je Mandant freischalten). Geschaltet wird wie im Betrieb über
@@ -88,47 +90,48 @@ public class WissenFreischaltungSchritte {
     private Integer versionVorWissen;
     private String benutzerVorWissen;
 
-    @After("@wissen-freischaltung")
-    public void standardWiederherstellen() throws SQLException {
+    @After("@infra-wissen-freischaltung-testaufraeumen")
+    public void standardWiederherstellen() {
+        assertAll("Wissensfreischaltung zurücksetzen",
+                () -> assertAll("Tokens entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        loeschen("delete from public.api_client where id = ?", id))),
+                () -> assertAll("Widerrufe aufheben", widerrufeneSitzungen.keySet().stream().<Executable>map(benutzer ->
+                        () -> loeschen("delete from public.token_widerruf where benutzer = ?",
+                                Testanmeldung.sub(benutzer)))),
+                () -> assertAll("Widerrufs-Zwischenspeicher abwarten",
+                        widerrufeneSitzungen.keySet().stream().<Executable>map(benutzer -> () -> {
+                            // der Zwischenspeicher des Widerrufs hält höchstens wenige Sekunden
+                            long bis = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
+                            while (tokenWiderruf.widerrufen(Testanmeldung.sub(benutzer), Instant.EPOCH)
+                                    && System.nanoTime() < bis) {
+                                try {
+                                    Thread.sleep(200);
+                                } catch (InterruptedException e) {
+                                    Thread.currentThread().interrupt();
+                                    throw e;
+                                }
+                            }
+                        })),
+                () -> assertAll("Mandanten freischalten",
+                        List.of(WissenInTestdaten.URINET, WissenInTestdaten.VHF_GSK).stream().<Executable>map(code ->
+                                () -> ohneAnfrage(() -> freischalten.setzen(new MandantCode(code), true)))),
+                () -> {
+                    if (versionVorWissen != null) {
+                        String token = Testanmeldung.token(benutzerVorWissen);
+                        String etag = given().auth().oauth2(token).get(EINSTELLUNGEN).getHeader("ETag");
+                        given().auth().oauth2(token).header("If-Match", etag).contentType(ContentType.JSON)
+                                .body("{\"version\":" + versionVorWissen + "}").post(EINSTELLUNGEN + "/zuruecksetzen")
+                                .then().statusCode(200);
+                        versionVorWissen = null;
+                    }
+                });
+    }
+
+    private void loeschen(String sql, String wert) throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement loeschen = verbindung.prepareStatement("delete from public.api_client where id = ?")) {
-            for (String id : tokenIds) {
-                loeschen.setString(1, id);
-                loeschen.executeUpdate();
-            }
-        }
-        tokenIds.clear();
-        try (Connection verbindung = datenbank.get().getConnection();
-             PreparedStatement loeschen = verbindung.prepareStatement(
-                     "delete from public.token_widerruf where benutzer = ?")) {
-            for (String benutzer : widerrufeneSitzungen.keySet()) {
-                loeschen.setString(1, Testanmeldung.sub(benutzer));
-                loeschen.executeUpdate();
-            }
-        }
-        for (String benutzer : widerrufeneSitzungen.keySet()) {
-            // der Zwischenspeicher des Widerrufs hält höchstens wenige Sekunden
-            long bis = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(15);
-            while (tokenWiderruf.widerrufen(Testanmeldung.sub(benutzer), Instant.EPOCH) && System.nanoTime() < bis) {
-                try {
-                    Thread.sleep(200);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        }
-        widerrufeneSitzungen.clear();
-        for (String code : List.of(WissenInTestdaten.URINET, WissenInTestdaten.VHF_GSK)) {
-            ohneAnfrage(() -> freischalten.setzen(new MandantCode(code), true));
-        }
-        if (versionVorWissen != null) {
-            String token = Testanmeldung.token(benutzerVorWissen);
-            String etag = given().auth().oauth2(token).get(EINSTELLUNGEN).getHeader("ETag");
-            given().auth().oauth2(token).header("If-Match", etag).contentType(ContentType.JSON)
-                    .body("{\"version\":" + versionVorWissen + "}").post(EINSTELLUNGEN + "/zuruecksetzen")
-                    .then().statusCode(200);
-            versionVorWissen = null;
+             PreparedStatement loeschen = verbindung.prepareStatement(sql)) {
+            loeschen.setString(1, wert);
+            loeschen.executeUpdate();
         }
     }
 

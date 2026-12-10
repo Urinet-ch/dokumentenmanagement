@@ -39,6 +39,7 @@ class WerkzeugeNurLesendTest {
     /** Lesende Ports anderer Fachbereiche und die Methoden, die die Werkzeuge aufrufen dürfen. */
     static final Map<String, Set<String>> LESENDE_PORTS = Map.ofEntries(
             Map.entry("ch.urinet.archiv.dokument.application.DokumentRepository", Set.of("finden")),
+            Map.entry("ch.urinet.archiv.sicherheit.application.Sichtbarkeit", Set.of("sichtbar", "sichtbareDokumentIds")),
             Map.entry("ch.urinet.archiv.suche.application.SuchePort", Set.of("suchen")),
             // Hybridsuche der Wortsuche vorgeschaltet (7.1d); liest nur
             Map.entry("ch.urinet.archiv.suche.application.HybridSuche", Set.of("suchen")),
@@ -48,12 +49,17 @@ class WerkzeugeNurLesendTest {
             Map.entry("ch.urinet.archiv.mandant.application.MandantEinstellungen", Set.of("lesen", "aufbewahrung")),
             // Angebot von kennzahl und offene_posten (7.1b, Spec 05, Req 8.8)
             Map.entry("ch.urinet.archiv.konfiguration.application.Funktionen", Set.of("finanzVerfuegbar")),
+            Map.entry("ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht",
+                    Set.of("mitLueckenbericht")),
             Map.entry("ch.urinet.archiv.wissen.application.WissenLesen",
                     Set.of("index", "seite", "quellenAnzeige", "inhaltDarstellen")),
             Map.entry("ch.urinet.archiv.wissen.application.WissensSuche", Set.of("suchen")),
             Map.entry("ch.urinet.archiv.wissen.application.WissenKonfiguration", Set.of("ingest")),
             Map.entry("ch.urinet.archiv.wissen.application.OeffentlichesWissenPort",
                     Set.of("suchen", "seite", "aktuell")),
+            Map.entry("ch.urinet.archiv.steuer.application.SteuerSichtfilter", Set.of("pruefen")),
+            Map.entry("ch.urinet.archiv.steuer.application.SteuerkategorienAbfrage", Set.of("steuerfunktionAktiv")),
+            Map.entry("ch.urinet.archiv.steuer.application.SteuerChatAbfrage", Set.of("laden")),
             // E4: das Zugriffsprotokoll ist der einzige schreibende Port (Anzeige und Verweigerung mit Kanal Chat)
             Map.entry("ch.urinet.archiv.protokoll.application.ZugriffProtokoll", Set.of("schreiben")));
 
@@ -64,6 +70,7 @@ class WerkzeugeNurLesendTest {
     // Daten- und Fehlertypen ohne Zugriff auf andere Fachbereiche.
     static final Set<String> LESENDE_WERTETYPEN = Set.of(
             "ch.urinet.archiv.sicherheit.application.Verweigerung",
+            "ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten",
             "ch.urinet.archiv.wissen.application.WissenLesenRepository$IndexZeile");
 
     private static final Pattern FACHBEREICH = Pattern.compile("^ch\\.urinet\\.archiv\\.([a-z]+)\\.(application|adapter)\\..*$");
@@ -162,6 +169,15 @@ class WerkzeugeNurLesendTest {
 
         assertThat(nurLesendeMethoden.evaluate(klassen).getFailureReport().getDetails())
                 .anyMatch(zeile -> zeile.contains("modell"));
+    }
+
+    @Test
+    void nichtFreigegebeneSteuermethodeVerstoesst() {
+        JavaClasses klassen = new ClassFileImporter()
+                .importClasses(SchreibenderZugriffGegenprobe.SteuerKonfigurationZugriff.class);
+
+        assertThat(nurLesendeMethoden.evaluate(klassen).getFailureReport().getDetails())
+                .anyMatch(zeile -> zeile.contains("aktiveKategorie"));
     }
 
     @Test

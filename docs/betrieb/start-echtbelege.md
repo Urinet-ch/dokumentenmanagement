@@ -117,6 +117,10 @@ Checkboxen bleiben offen, bis Fabian den Betriebsnachweis geprüft hat.
   Upload geleert und gelöscht, Archiv- und Keycloak-Datenbank leer neu (Testbenutzer weg), Testschlüsselpaar
   verworfen; bestätigt, welche Testdaten auf Stufe A lagen. Beleg: Wechselprotokoll;
   [Aufgabe 31.7](../../.kiro/specs/01-archiv-kern/tasks.md).
+- [ ] **Spec 13, Req 8.2 – Security Review der Priorität 1 abgenommen:** jeder Bereich der Priorität 1 mit
+  Abdeckungsnotiz, Prüfliste Betrieb ausgefüllt, kein Befund «kritisch» oder «hoch» offen, jeder Befund «mittel»
+  nachgeprüft oder von Fabian angenommen (Entscheid Fabian 07.12.2026, E2). Beleg: freigegebener Bericht;
+  [Spec 13, Aufgabe 44.7](../../.kiro/specs/13-security-review/tasks.md).
 - [ ] **Aufgabe 31.8 – Go:** alle Punkte oben abgehakt; Ergebnis im Wechselprotokoll.
 - [ ] **Aufgabe 31.9 – Restore-Probe auf Stufe B:** nach dem Probelauf mit echten Belegen und vor dem Import des
   Bestands grün. Beleg: Restore-Protokoll.

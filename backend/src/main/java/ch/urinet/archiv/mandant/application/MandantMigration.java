@@ -27,11 +27,14 @@ public class MandantMigration {
 
     /** API: alle aktiven Schemas migrieren, danach jedes validieren. */
     public int aktiveMigrieren() {
-        datenbank.gemeinsamesSchemaBerechtigen();
         List<Mandant> aktive = register.aktive();
+        registerSchemasPruefen(aktive);
+        datenbank.gemeinsamesSchemaBerechtigen();
+        datenbank.migrationenPruefen("public");
         for (Mandant mandant : aktive) {
             schemaVorhanden(mandant);
             datenbank.schemaMigrieren(mandant.schema());
+            datenbank.migrationenPruefen(mandant.schema());
         }
         LOG.infof("%d aktive Mandanten migriert", aktive.size());
         pruefen(aktive);
@@ -44,13 +47,16 @@ public class MandantMigration {
      */
     public int aktivePruefen() {
         List<Mandant> aktive = register.aktive();
+        datenbank.migrationenPruefen("public");
         pruefen(aktive);
         return aktive.size();
     }
 
     private void pruefen(List<Mandant> aktive) {
+        registerSchemasPruefen(aktive);
         for (Mandant mandant : aktive) {
             try {
+                datenbank.migrationenPruefen(mandant.schema());
                 schemaPruefung.pruefen(mandant.schema());
             } catch (MandantFehler e) {
                 LOG.errorf("Schema weicht ab für Mandant %s, Start abgebrochen", mandant.code().wert());
@@ -58,6 +64,18 @@ public class MandantMigration {
             }
         }
         LOG.infof("%d Mandanten-Schemas geprüft", aktive.size());
+    }
+
+    private void registerSchemasPruefen(List<Mandant> aktive) {
+        for (Mandant mandant : aktive) {
+            if (!mandant.code().schema().equals(mandant.schema())) {
+                LOG.errorf("Schema im Register stimmt nicht mit dem Mandant-Code überein für Mandant %s, Start abgebrochen",
+                        mandant.code().wert());
+                throw new MandantFehler(MandantFehler.Grund.SCHEMA_ABWEICHUNG,
+                        "Schema im Register stimmt nicht mit dem Mandant-Code überein; Start abgebrochen (Mandant "
+                                + mandant.code().wert() + ")");
+            }
+        }
     }
 
     private void schemaVorhanden(Mandant mandant) {

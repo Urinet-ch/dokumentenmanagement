@@ -788,10 +788,50 @@ class NetworkntZusatzSchemaPrueferTest {
                  "if":{"properties":{"x":{"const":1}}},"then":{"$ref":"#/$defs/z"}}""")) {
             assertThat(pruefer.reservierteFelderGueltig(schema)).as(schema).isFalse();
         }
+
         // unverdächtige Kombinatoren und patternProperties bleiben erlaubt
         assertThat(pruefer.reservierteFelderGueltig("""
                 {"type":"object","patternProperties":{"^x_":{"type":"string"}},
                  "anyOf":[{"required":["a"]}],"properties":{"a":{"type":"string"}}}""")).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"herkunft", "bittePruefen"})
+    void kiVorschlagsmetadatenSindKeineZusatzfelder(String feld) {
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"properties\":{\"" + feld + "\":{\"type\":\"string\"}}}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"allOf\":[{\"properties\":{\"" + feld + "\":{}}}]}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"patternProperties\":{\"^" + feld + "$\":{}}}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"$ref\":\"#/$defs/teil\",\"$defs\":{\"teil\":{\"properties\":{\""
+                        + feld + "\":{}}}}}")).isFalse();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"properties\":{\"anderes\":{\"type\":\"object\",\"properties\":{\""
+                        + feld + "\":{}}}}}")).isTrue();
+        assertThat(pruefer.reservierteFelderGueltig(
+                "{\"type\":\"object\",\"title\":\"" + feld + "\"}")).isTrue();
+    }
+
+    @Test
+    void reservierteFeldpruefungVerwendetJeweilsDieGesamteApiOderSeedFrist() {
+        String muster = java.util.stream.IntStream.range(0, 60)
+                .mapToObj(i -> "\"^unbekannt" + i + "$\":{}")
+                .collect(java.util.stream.Collectors.joining(","));
+        String schema = "{\"type\":\"object\",\"patternProperties\":{" + muster + "}}";
+
+        TestUhr apiUhr = new TestUhr();
+        apiUhr.schritt(Duration.ofMillis(1));
+        var apiPruefer = new NetworkntZusatzSchemaPruefer(
+                GRENZE, SEED_GRENZE, () -> Uhren.eine(apiUhr));
+        assertThat(apiPruefer.reservierteFelderGueltig(schema)).isFalse();
+
+        TestUhr seedUhr = new TestUhr();
+        seedUhr.schritt(Duration.ofMillis(1));
+        var seedPruefer = new NetworkntZusatzSchemaPruefer(
+                GRENZE, SEED_GRENZE, () -> Uhren.eine(seedUhr));
+        assertThat(seedPruefer.seedReservierteFelderGueltig(schema)).isTrue();
     }
 
     private static String musterSchema(String muster) {

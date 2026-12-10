@@ -60,6 +60,7 @@ Nachweis-Vermerk) und erfüllt die Definition of Done aus `tech.md`.
 
 - [ ] 13.7 Zählvergleich in der betrieblichen Restore-Probe [Infra] [nachgelagert]
   - Der lokale Rundlauf aus #397 weist den Vergleich in der wiederkehrenden betrieblichen Restore-Probe nicht nach. Den Vergleich der Seiten- und Versionszahl dort ergänzen und bei der Restore-Probe auf Stufe B nachweisen; ein Bucket-Restore mit Zählen derselben Datenbank reicht nicht.
+  - Repo-Teil umgesetzt (PR #886); der Nachweis in der betrieblichen Restore-Probe auf Stufe B bleibt [Fabian]/[Infra] offen.
   - _Anforderungen: 4.7_
   - _Abhängig von: 13.3, Spec 01: 5.11_
 
@@ -328,12 +329,20 @@ Anlass: Ein Ingest eines 17-seitigen, tabellenreichen PDF (internes Konzeptpapie
   - _Anforderungen: 22.2, 22.5, 22.10_
   - _Abhängig von: 25.5_
 
+## Welle 38 — Folgeänderungen aus Spec 11 (OD-11)
+- [x] 38.1 Steuerinteraktionen vom Analyse-Vorschlag ausschliessen [Backend] [Frontend] [QA]
+  - Herkunft: Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11)
+  - Aufrufe eines Steuerwerkzeugs in der Prüfung von `POST /wissensentwuerfe/analyse` ausschliessen und die Aktion «Als Analyse vorschlagen» für solche Gespräche ausblenden; Nachweis in `chat-analyse.feature` (`@req-12.4`, `@req-16.6`) und `chat.spec.ts`. Ohne persistierte Nachricht gilt die dauerhafte Gesprächsmarkierung `verlauf_vollstaendig = false`; damit werden vorsorglich auch alle früheren Antworten ausgeschlossen.
+  - _Anforderungen: 12.4, 16.6_
+  - Merge vor 32.2 erlaubt (Entscheid Fabian 04.12.2026); physische Löschung erst nach 32.2/32.3.
+
 ## Optionen
 Optionale Aufgaben führen die Nummern von Spec 02 (`O.1`–`O.3`) fort. O.5 ist seit dem 18.11.2026 in den Plan übernommen (15.6 bis 15.8).
 
 - [ ]* O.4 Wissensseiten für Verbandsmitglieder VHF/GSK [Backend]
   - öffentliche Schnittstelle und Chatbot (Spec 03) um freigegebene Seiten mit Hülle nur aus veröffentlichten `NORMAL`-Dokumenten erweitern; ändert Spec 03, 6.1
   - Spec 03 ergänzt (Spec 03, 3.7; 13.11.2026): Die Zugriffsstufe einer Seite wäre die höchste Stufe ihrer Hülle (drei Stufen); die Erweiterung wäre additiv im Vertrag `public-v1` (Spec 03, 11.3)
+  - Entscheid Fabian (02.12.2026): O.4 bleibt optional und wird **nach dem Stichtag** neu beurteilt.
 - [ ]* O.5 Import eines OKF-Bundles als Entwurf [Backend] — **übernommen in 15.6 bis 15.8 (Entscheid Fabian 18.11.2026, Requirement 19)**; nicht als Option umsetzen
   - z. B. ein bestehendes LLM-Wiki; Quellen ohne Archivdokument werden als Befund `QUELLE_UNBEKANNT` markiert (Zuordnung über SHA-256, 19.13, 19.14)
 - [ ]* O.6 Wissenswerkzeuge im MCP-Server (O.3) [Backend] — **entfällt (folgt aus Spec 02, O.3, Entscheid 18.11.2026)** (nicht umsetzen)

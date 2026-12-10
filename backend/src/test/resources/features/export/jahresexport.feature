@@ -1,5 +1,5 @@
 # language: de
-@spec-02
+@spec-02 @infra-export-mail-testaufraeumen
 Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
   «POST /api/v1/exporte» reiht für Inhaber und Treuhänder den Auftrag EXPORT_JAHR ein; der Worker schreibt das ZIP
   stromweise nach «exporte/<id>.zip» (ohne Sperre, Lebenszyklus 7 Tage): die PDF/A-Fassungen der Belege des
@@ -39,6 +39,8 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
       | manifeste/2025-03-14.sgpki.tsr |
       | manifeste/2025-03-14.sgpki.kette.pem |
       | belegliste.csv |
+      | vollstaendigkeit.json |
+      | vollstaendigkeit.pdf |
       | pruefsummen.sha256 |
     Und im ZIP hat «belege/2025-03-14_AUSGANGSRECHNUNG_2025-007_Mueller-Soehne-AG.pdf» den Inhalt «PDF/A B_RECHNUNG»
     Und im ZIP hat «belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf» den Inhalt «Original B_ORIGINAL»
@@ -50,11 +52,218 @@ Funktionalität: Jahresexport für den Treuhänder (Aufgabe 6.5)
       | {B_ORIGINAL} | LIEFERANTENBELEG | 2025-09-01 | '=HYPERLINK("x") | F0003 | AUSGABE | 99.90 | CHF | {sha B_ORIGINAL} | belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf |
     Und «pruefsummen.sha256» im ZIP nennt jede andere Datei des ZIP mit ihrer SHA-256
 
+  @req-7.7
+  Szenario: Im Firmenmandanten kann der Treuhänder ohne Jahresfreigabe exportieren
+    Wenn «treuhaender-urinet» fragt die Funktionen des Mandanten ab
+    Dann ist der Steuerjahr-Export in den Funktionen nicht verfügbar
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
+    Wenn der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 3 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | belege/2025-03-14_AUSGANGSRECHNUNG_2025-007_Mueller-Soehne-AG.pdf |
+      | belege/2025-06-30_LOHNABRECHNUNG_{B_LOHN}_ohne-partner.pdf |
+      | belege/2025-09-01_LIEFERANTENBELEG_F0003_HYPERLINK-x.pdf |
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Der private Treuhänder exportiert nach bestätigtem Steuerjahr statt Geschäftsjahr
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «treuhaender-urinet» fragt die Funktionen des Mandanten ab
+    Dann ist der Steuerjahr-Export in den Funktionen verfügbar
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_RECHNUNG» hat eine private Steuermarkierung im Status «VORGESCHLAGEN» für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025 mit einer später abgelehnten Version
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | belege/2024-12-31_QUITTUNG_{B_VORJAHR}_Baeckerei-Beispiel.pdf |
+    Und die Belegliste enthält das Dokument «B_VORJAHR»
+    Und die Belegliste enthält das Dokument «B_RECHNUNG» nicht
+    Und die Belegliste enthält das Dokument «B_LOHN» nicht
+    Und die Belegliste enthält das Dokument «B_ORIGINAL» nicht
+    Und das ZIP verrät nichts über das Dokument «B_RECHNUNG»
+    Und das ZIP verrät nichts über das Dokument «B_LOHN»
+    Und das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Die Markierung des Folgejahres nimmt den Beleg nicht in den Export des Vorjahres auf
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2024 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2024 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 0 Belegen
+    Und die Belegliste enthält das Dokument «B_VORJAHR» nicht
+
+  @req-7.7
+  Szenario: Der Inhaber exportiert weiterhin nach Geschäftsjahr
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Wenn «inhaber-urinet» den Jahresexport 2024 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und die Belegliste enthält das Dokument «B_VORJAHR»
+
+  @req-7.7
+  Szenario: Im Privatmandanten fehlen ohne Jahresfreigabe Anforderung, Status und Download
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Eine sichtbare Beilage nennt im Privat-Treuhänder-Export keine gesperrte Hauptfassung
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_RECHNUNG» ist Hauptfassung von «B_LOHN»
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 0 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/zuordnung-offen/{B_LOHN}.pdf |
+    Und das ZIP verrät nichts über das Dokument «B_RECHNUNG»
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Eine Hauptfassung im Vorjahr wird über ihr Steuerjahr der sichtbaren Beilage zugeordnet
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_VORJAHR» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_VORJAHR» ist Hauptfassung von «B_LOHN»
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 1 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/{B_VORJAHR}/{B_LOHN}.pdf |
+    Und die Belegliste enthält das Dokument «B_VORJAHR»
+
+  @req-7.7
+  Szenario: Der Inhaber-Export behält die Zuordnung zur Hauptfassung
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_RECHNUNG» ist Hauptfassung von «B_LOHN»
+    Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 2 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/{B_RECHNUNG}/{B_LOHN}.pdf |
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Im Privatmandanten enthält der Export nur sichtbare Dokumente und ein Widerruf sperrt die Adresse
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und «B_RECHNUNG» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und «B_LOHN» hat eine bestätigte private Steuermarkierung für das Jahr 2025
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Dann antwortet das Archiv auf die Anforderung mit 202 und Status «OFFEN»
+    Wenn der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 2 Belegen
+    Und das ZIP enthält nur die sichtbaren Belege «B_RECHNUNG» und «B_LOHN», nicht aber «B_ORIGINAL»
+    Und das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen
+    Wenn «treuhaender-urinet» den Export abruft
+    Und die Adresse verweist auf den geschützten API-Download
+    Und der Privatmandanten-Download liefert das ZIP
+    Wenn der Inhaber die Jahresfreigabe für 2025 widerruft
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die Liste der Exporte abruft
+    Dann die Exportliste enthält den aktuellen Export nicht
+    Und die Exportliste hat keinen Protokolleintrag erzeugt
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die zuvor ausgegebene Download-Adresse abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Ein Privat-Treuhänder kann den Inhaber-Export trotz aktiver Jahresfreigabe nicht sehen
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Wenn «inhaber-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die Liste der Exporte abruft
+    Dann die Exportliste enthält den aktuellen Export nicht
+    Und die Exportliste hat keinen Protokolleintrag erzeugt
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+
+  @req-7.7 @jahresfreigabe-testidentitaeten @infra-jahresfreigabe-testidentitaeten
+  Szenario: Ein Privat-Treuhänder kann den Export eines anderen Treuhänders nicht sehen
+    Angenommen der Mandant «urinet» ist privat konfiguriert
+    Und der Inhaber hat dem Treuhänder die Jahresfreigabe für 2025 erteilt
+    Und ein Export eines anderen Treuhänders für Jahr 2025
+    Und der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» die Liste der Exporte abruft
+    Dann die Exportliste enthält den aktuellen Export nicht
+    Und die Exportliste hat keinen Protokolleintrag erzeugt
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den Export abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+    Angenommen der Stand des Zugriffsprotokolls für den Export von «urinet» ist gemerkt
+    Wenn «treuhaender-urinet» den geschützten Download des Exports abruft
+    Dann antwortet das Archiv auf die Anforderung mit 403 «NICHT_ERLAUBT»
+    Und die Antwort verrät keine Export- oder Dokumentdaten
+    Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag VERWEIGERT von «treuhaender-urinet»
+
   @req-7.4
   Szenario: Dateinamen im ZIP folgen dem Muster, nur ASCII und ohne Leerzeichen
     Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
     Und der Worker die Aufträge abarbeitet
     Dann folgt jeder Name unter «belege/» im ZIP dem Muster «<datum>_<art>_<belegnummer|id>_<partner>.pdf» nur mit ASCII ohne Leerzeichen
+
+  Szenariogrundriss: Eine archivierte Fassung bleibt beim Wechsel im Geschäftsjahr erhalten (<jahr>)
+    Angenommen «B_EINGANG» ist die unbestätigte Hauptfassung von «B_RECHNUNG» mit Geschäftsjahr <jahr>
+    Wenn «treuhaender-urinet» den Jahresexport 2025 anfordert
+    Und der Worker die Aufträge abarbeitet
+    Dann ist der Export «FERTIG» mit 2 Belegen
+    Und das ZIP enthält diese Dateien:
+      | datei |
+      | beilagen/zuordnung-offen/{B_RECHNUNG}.pdf |
+    Und im ZIP hat «beilagen/zuordnung-offen/{B_RECHNUNG}.pdf» den Inhalt «PDF/A B_RECHNUNG»
+    Und die Belegliste enthält das Dokument «B_RECHNUNG» nicht
+    Und das ZIP verrät nichts über das Dokument «B_EINGANG»
+    Und «pruefsummen.sha256» im ZIP nennt jede andere Datei des ZIP mit ihrer SHA-256
+
+    Beispiele:
+      | jahr |
+      | 2025 |
+      | 2024 |
+      | 0    |
 
   @req-7.2 @req-7.6
   Szenario: Der fertige Export ist 24 Stunden lang über eine Adresse abrufbar und wird ohne Inhalte per E-Mail gemeldet

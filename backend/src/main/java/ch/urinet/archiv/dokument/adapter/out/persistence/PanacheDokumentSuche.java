@@ -1,5 +1,6 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.suche.application.SuchePort;
 import ch.urinet.archiv.suche.application.SuchfacettenPort;
@@ -84,6 +85,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         Map<String, Object> parameter = new HashMap<>();
         String sql = sql(anfrage, regel, mitDateiname, parameter);
         EntityManager em = DokumentEintrag.getEntityManager();
+        KurzeAbfrage.ohneJit(em);
         em.createNativeQuery("select set_config('statement_timeout', :ms, true)")
                 .setParameter("ms", Long.toString(zeitgrenze.toMillis())).getSingleResult();
         Query abfrage = em.createNativeQuery(sql);
@@ -148,11 +150,11 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
 
         String sql = """
                 with treffer as materialized (
-                    select d.id
+                    select d.id, %s as familie
                     from dokument d left join dokument_finanz f on f.dokument_id = d.id
                     where %s
                 )
-                select c.code, c.name, w.code, w.name, count(distinct t.id)
+                select c.code, c.name, w.code, w.name, count(distinct t.familie)
                 from klassifikation c
                 join klassifikation_wert w on w.klassifikation = c.code
                 left join dokument_klassifikation dk on dk.klassifikation = c.code and dk.wert = w.code
@@ -160,7 +162,8 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
                 where c.aktiv and c.suchfilter and w.aktiv
                 group by c.code, c.name, w.code, w.name, w.reihenfolge
                 order by c.code, w.reihenfolge, w.code
-                """.formatted(String.join("\n      and ", bedingungen),
+                """.formatted(SuchFilter.familie(regel),
+                String.join("\n      and ", bedingungen),
                 klassifikationsFilter.isEmpty() ? "" : "and " + String.join("\n      and ", klassifikationsFilter));
         // Die Filter der übrigen Klassifikationen stehen in der Join-Bedingung: Werte ohne Treffer bleiben mit Anzahl 0
 
@@ -206,31 +209,39 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
         parameter.put("groesse", a.groesse());
         parameter.put("start", a.seite() * a.groesse());
         String ordnung = a.wirksameSortierung() == Sortierung.RELEVANZ ? RELEVANZ : DATUM;
+        String familienOrdnung = "belegtreffer desc, hauptfassung desc, "
+                + (a.wirksameSortierung() == Sortierung.RELEVANZ ? "rang desc, eingang desc, id desc" : DATUM);
         return """
-                with treffer as materialized (
-                    select d.id, d.datum, d.eingang, %s as rang, %s as belegtreffer
+                with roh as materialized (
+                    select d.id, d.datum, d.eingang, d.hauptfassung, %s as rang, %s as belegtreffer, %s as familie
                     from dokument d left join dokument_finanz f on f.dokument_id = d.id
                     where %s
+                ), gruppiert as (
+                    select roh.*, row_number() over (partition by familie order by %s) as nr from roh
+                ), treffer as materialized (
+                    select * from gruppiert where nr = 1
                 ), seite as (
                     select * from treffer order by %s limit :groesse offset :start
                 )
                 select g.gesamt, s.id, s.art, s.titel, s.datum, s.eingang, s.status, s.vertraulichkeit, s.tags,
                     s.geschaeftsjahr, s.partner_id, s.partner_name, s.belegnummer, s.betrag, s.waehrung, s.richtung,
-                    s.auszug, s.dateiname
+                    s.auszug, s.dateiname, s.familie
                 from (select count(*) as gesamt from treffer) g
                 left join (
                     select d.id, d.art, d.titel, d.datum, d.eingang, d.status,
                         case when d.bestaetigt is null then 'PERSONAL' else d.vertraulichkeit end as vertraulichkeit,
                         cast(array_to_json(d.tags) as text) as tags, d.geschaeftsjahr, d.partner_id, d.partner_name,
                         f.belegnummer, f.betrag, cast(f.waehrung as text) as waehrung, f.richtung, %s as auszug,
-                        %s as dateiname, p.rang, p.belegtreffer
+                        %s as dateiname, p.rang, p.belegtreffer, p.familie
                     from seite p join dokument d on d.id = p.id
                     left join dokument_finanz f on f.dokument_id = d.id
                 ) s on true
                 order by %s""".formatted(
                 mitBegriff ? "ts_rank_cd(" + vektor + ", " + TSQ + ")" : "cast(0 as real)",
                 mitBegriff ? "coalesce(f.belegnummer = :begriff, false)" : "false",
+                SuchFilter.familie(regel),
                 String.join("\n      and ", bedingungen),
+                familienOrdnung,
                 ordnung,
                 mitBegriff ? AUSZUG.formatted(mitDateiname ? AUSZUG_DATEINAME : "") : "cast(null as text)",
                 mitDateiname ? "d.dateiname" : "cast(null as text)",
@@ -251,7 +262,7 @@ public class PanacheDokumentSuche implements SuchePort, SuchfacettenPort {
                 zeitpunkt(z[i + 4]), (String) z[i + 5], (String) z[i + 6], texte((String) z[i + 7], json),
                 z[i + 8] == null ? null : ((Number) z[i + 8]).intValue(), (UUID) z[i + 9], (String) z[i + 10],
                 (String) z[i + 11], (BigDecimal) z[i + 12], (String) z[i + 13], (String) z[i + 14],
-                Auszug.zerlegen((String) z[i + 15]), (String) z[i + 16]);
+                Auszug.zerlegen((String) z[i + 15]), (String) z[i + 16], (UUID) z[i + 17]);
     }
 
     private static List<String> texte(String jsonText, ObjectMapper json) {

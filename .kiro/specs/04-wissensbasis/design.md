@@ -399,6 +399,7 @@ flowchart LR
   - Zulässig nur, wenn `chat_nachricht.werkzeuge` des Gesprächs bis zu dieser Nachricht ausschliesslich
     `dokumente_suchen`, `dokument_zeigen`, `wissen_index` und `wissen_seite_zeigen` enthalten; sonst 422
     `ANALYSE_NICHT_MOEGLICH`.
+    Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11): Ein Durchgang mit Steuerwerkzeug ist immer unzulässig; auch eine teilweise oder indirekte Übernahme seiner Antwort, Quellen oder Parameter in einen Wissensentwurf ist ausgeschlossen. Die Chat-Oberfläche bietet dafür keine Vorschlagsaktion an. Zur Erkennung ohne persistierte Nachricht siehe «Umsetzung 38.1».
   - Inhalt = Antworttext; Quelleneinträge aus den Dokument- und Seitenquellen der Nachricht, Dokumentquellen ohne
     Seite (Befund `SEITE_FEHLT`), Fussnoten fehlen (Befund `AUSSAGE_OHNE_BELEG`). Annehmbar erst nach Bearbeitung
     durch A17.
@@ -941,6 +942,16 @@ unvollständig; ein Datenbanktrigger bewahrt diese Regel auch beim Aufräumen du
 Die Oberfläche unterscheidet Quellen-Chips, bietet die Aktion nur bei nachweislich geeigneten Antworten an und zeigt
 den Status eigener Vorschläge. Der Vorschlag selbst löst keinen KI-Aufruf aus.
 
+#### Umsetzung 38.1 (OD-11, 04.12.2026)
+
+Beim ersten Start oder Ergebnis von `steuer_uebersicht` wird das Gespräch dauerhaft als unvollständig markiert, bevor
+der Steuerdurchgang fortgesetzt wird. Weil die Steuerantwort nicht gespeichert wird, gilt diese Markierung auch für
+frühere Nachrichten: Die Analyseprüfung lehnt sie mit `422 ANALYSE_NICHT_MOEGLICH` ab, und der laufende Chat blendet
+die Vorschlagsaktion unmittelbar aus. Kommt wegen der Rundengrenze nur ein Werkzeugergebnis, meldet der Server nach
+der Markierung ebenfalls ein Werkzeugereignis. Beim Wiederöffnen liefern die gespeicherten Eignungsflags keine Vorschlagsaktion.
+Vorsorglich wird bei einem solchen Durchgang das ganze Gespräch ausgeschlossen; ein Steuerrücklauf ohne persistierte
+Antwort lässt sich sonst nicht verlässlich einer Nachrichten-ID zuordnen.
+
 #### Umsetzung 14.6 (PR #352)
 
 Die beiden Entwurfsrouten und der Navigationszähler verlangen A17; Mitarbeiter und Treuhänder erhalten
@@ -1133,6 +1144,12 @@ wissens_einstellung(id int pk default 1, budget_tokens int, lint_budget_tokens i
 - Nachtrag 28.11.2026: Der vollständige lokale synthetische Lauf (282 s, Exit 0) prüft zusätzlich Webfreigaben,
   öffentliche Fragen und Benutzereinladungen. Das belegt weiterhin nicht den Zählvergleich in der wiederkehrenden
   betrieblichen Probe; Aufgabe 13.7 bleibt offen.
+- Repo-Teil 13.7 (PR #886): Der Sicherungslauf zählt Seiten und Versionen je Mandant im selben exportierten
+  PostgreSQL-Snapshot wie der Archiv-Dump. Das verschlüsselte Realm-TAR enthält zusätzlich das versionierte
+  Sicherungsmanifest `wissenszaehler.tsv` mit ausschliesslich Mandantencodes und Zählern; es ist über den
+  Chiffrat-Hash des Lauf-Manifests an den Lauf gebunden. Der betriebliche Restore vergleicht diese Soll-Zahlen
+  nach dem Datenbank-Restore je Mandant mit den Ist-Zahlen. Abweichungen ergeben Exit 1; fehlende oder ungültige
+  Soll-Zahlen, auch bei alten Sicherungen, ergeben mit festem Hinweis Exit 3. Der Nachweis auf Stufe B bleibt offen.
 - Das Secret `keycloak_verwaltung_secret` steht seit PR #397 in der Secret-Liste von `restore-uebung-lokal.sh` und im
   Restore-Compose-Stack: `application.properties` (`%prod`, Spec 06, ADR-015) verlangt es, der Stack startet sonst
   nicht. Es hat mit dem Wissensvergleich nichts zu tun.

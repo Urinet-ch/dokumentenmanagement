@@ -12,7 +12,7 @@ import serverauswertung
 
 
 def histogramm(n, innerhalb, methode="GET", status="200"):
-    labels = f'method="{methode}",status="{status}",uri="/api/v1/dokumente"'
+    labels = f'method="{methode}",status="{status}",uri="/dokumente"'
     return "\n".join([
         f'http_server_requests_seconds_count{{{labels}}} {n}',
         f'http_server_requests_seconds_bucket{{{labels},le="1.0"}} {innerhalb}',
@@ -43,6 +43,18 @@ class BestandTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bestand.schreiben(Path(__file__).parent / "nicht-erzeugen.sql", "")
 
+    def test_kleiner_probelauf_ist_eindeutig_und_begrenzt(self):
+        sql = bestand.sql(anzahl=120)
+        self.assertIn("generate_series(1,120)", sql)
+        self.assertIn("PROBELAUF: KEIN LEISTUNGSNACHWEIS", sql)
+        self.assertIn("length(volltext)>20000) <> 6", sql)
+        self.assertIn("dokument_finanz) <> 40", sql)
+        for anzahl in (0, 61, 3060):
+            with self.assertRaises(ValueError):
+                bestand.sql(anzahl=anzahl)
+            with self.assertRaises(ValueError):
+                bestand.kontroll_sql(anzahl)
+
 
 class HistogrammTest(unittest.TestCase):
     def test_delta_ohne_aufwaermen_und_p95_grenze(self):
@@ -67,8 +79,8 @@ class HistogrammTest(unittest.TestCase):
 
 class AuftragTest(unittest.TestCase):
     def zeilen(self):
-        return [{"id": str(n), "status": "FERTIG", "versuche": "0", "auftraege": "2",
-                 "ki_stub": "true", "gestartet": "2026-01-01T00:00:00+00:00",
+        return [{"id": str(n), "status": "FERTIG", "versuche": "0", "auftraege": "1",
+                 "ki_status": "NICHT_GEMESSEN", "gestartet": "2026-01-01T00:00:00+00:00",
                  "beendet": "2026-01-01T00:00:30+00:00"} for n in range(50)]
 
     def test_grenze_und_wiederholungen(self):
@@ -81,10 +93,10 @@ class AuftragTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             auftragsauswertung.auswerten(zeilen)
 
-    def test_keine_stille_teilauswertung_oder_unbestaetigte_ki(self):
+    def test_keine_stille_teilauswertung_oder_ki_folgeauftraege(self):
         with self.assertRaises(ValueError):
             auftragsauswertung.auswerten(self.zeilen()[:49])
-        for feld, wert in (("ki_stub", "false"), ("status", "FEHLER"), ("auftraege", "1"),
+        for feld, wert in (("ki_status", "FREIGEGEBEN"), ("status", "FEHLER"), ("auftraege", "2"),
                            ("gestartet", "2026-01-01T00:00:00"), ("beendet", None)):
             zeilen = self.zeilen()
             zeilen[0][feld] = wert
@@ -94,7 +106,11 @@ class AuftragTest(unittest.TestCase):
     def test_export_nur_valide_foto_ids(self):
         ids = [str(UUID(int=n)) for n in range(50)]
         sql = auftrags_export.sql(ids)
-        self.assertIn("KI_VORSCHLAG", sql)
+        self.assertIn("ki_freigegeben=false", sql)
+        self.assertIn("a.typ='VERARBEITEN'", sql)
+        self.assertIn("ki.typ='KI_VORSCHLAG'", sql)
+        self.assertIn("d.pdfa_fehlt=false", sql)
+        self.assertIn("length(btrim(coalesce(d.volltext,'')))>0", sql)
         self.assertIn("m_last.dokument", sql)
         for falsch in (ids[:-1], [ids[0]] * 50, ids[:-1] + ["'; DROP TABLE dokument;"],
                        ids[:-1] + [1]):

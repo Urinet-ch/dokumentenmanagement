@@ -5,6 +5,133 @@ Vorbereitung für Fabian bis 22.12.2026, **kein Betriebsnachweis**. Die Checkbox
 ADR-020 sowie die weiterhin gültigen Messbedingungen von Aufgabe 5.11.
 Nur synthetische Daten; keine VPS-Adressen, Schlüssel oder Rohberichte ins Repo.
 
+**Zulässiger Foto-Messweg:** Die Vorlage verwendet die echten OCR- und
+Ablageadapter, `ARCHIV_KI_STUB=false` und die unabgeschwächte Startschutzprüfung.
+Im Seed bleibt die KI global nicht freigegeben; auch die synthetischen Arten
+haben keinen KI-Vorschlag. Das ist keine KI-Freigabe und erfordert keinen
+KI-Aufruf. Bei nicht freigegebener KI speichert `VERARBEITEN` PDF/A, OCR-Text
+und Vorschau und setzt das Dokument direkt auf `EINGANGSKORB`, ohne einen
+`KI_VORSCHLAG`-Auftrag einzureihen (`VerarbeitungSpeichern`, Req 5.5).
+Die Produktivcodeänderung korrigiert den URI-Filter des Mess-Histogramms: Der
+Micrometer-URI-Tag ist relativ zu `quarkus.rest.path=/api/v1` und lautet
+`/dokumente`; das fachliche Produktivverhalten bleibt unverändert.
+
+Die Fotoauswertung misst ausschliesslich den serverseitigen Auftrag
+`VERARBEITEN` vom Start bis zum Abschluss. Ein Export ist nur gültig, wenn
+genau ein erfolgreicher Erstversuch vorliegt, die KI-Freigabe im Mandanten
+weiterhin aus ist, kein `KI_VORSCHLAG`-Auftrag für das Foto existiert und das
+Dokument mit vorhandener PDF/A-Fassung, Seitenzahl und nichtleerem OCR-Text im
+`EINGANGSKORB` liegt. Das Fotowerkzeug prüft nach dem Zeitstopp zusätzlich die
+lesbare Vorschau der ersten Seite. KI-Schritte sind ausdrücklich
+**«nicht gemessen»**; sie werden weder durch einen Dev-Stub ersetzt noch
+abgezogen. Ein KI-Lauf oder Bildweg mit freigegebener KI ist ein separater,
+hier nicht enthaltener Nachweis.
+Für eine spätere separate KI-Messung müssen in
+`seed/last/konfiguration.json` die passenden `kiVorschlag`-Werte aktiviert und
+im Mandanten `last` die KI-Freigabe eingeschaltet werden; beides gehört nicht zu
+diesem Foto-Messweg.
+
+## Befehlsfolge für Fabian
+
+Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
+Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
+Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
+Ein Messprojekt-Ziel im Deploy-Betriebsweg fehlt noch: Bis zu dessen Freigabe
+bei Schritt 2 stoppen. Für jede Datei einen neuen geschützten Pfad verwenden.
+
+1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
+   Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
+   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und
+   dessen Speicherlimit im Budget mitzählen. Die Vorlage ohne SFTP lässt dessen Anteil frei:
+
+   ```sh
+   docker compose -p archiv-last -f '<mess-compose>' config --quiet
+   docker compose -p archiv-last -f '<mess-compose>' config --format json \
+     | python3 .github/scripts/pruefe-speicherbudget.py 2048 1.5
+   ```
+
+   Ist SFTP Teil der tatsächlich gemessenen Konfiguration, stattdessen die
+   vollständige Konfiguration einschliesslich SFTP gegen 2144 MiB und 1.6 CPU
+   prüfen. Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
+   kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
+   weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
+2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
+   Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
+   Migration dürfen nicht gleichzeitig laufen. Mess-Bundle und Secrets gemäss
+   «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
+   nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
+   kurzlebigen Migrationsdienst mit demselben
+   Artefakt ausführen und dessen erfolgreichen Abschluss abwarten; er benötigt
+   `archiv_db_owner` und `archiv_db_app`. Erst danach API und Worker starten;
+   beide erhalten nur `archiv_db_app` und müssen ihre vollständige
+   Changeset-Prüfung vor Readiness bestehen. `archiv mandant anlegen` und
+   `archiv mandant abbauen` ebenfalls im kurzlebigen Prozess mit
+   Eigentümerzugang ausführen. Im laufenden API-Container prüfen,
+   dass `/run/secrets/archiv_db_owner` nicht existiert; den gespeicherten
+   Changeset-Stand mit dem Laufzeit-Changelog des Images abgleichen. Das Kommando
+   `archiv mandant anlegen last` läuft ebenfalls als kurzlebiger Prozess mit
+   Eigentümerzugang, nie als zweite JVM im API-Container.
+   Nur den leeren Messmandanten und den zugehörigen separaten
+   Bucket akzeptieren; sonst abbrechen. Synthetische Rollen und Token-Dateien
+   bereitstellen. Details und Einschränkungen stehen im nächsten Abschnitt.
+3. Vor jeder Suchmessung den Bestand einmal erzeugen und prüfen:
+
+   ```sh
+   umask 077
+   python3 tools/last/bestand.py '<neuer-bestand.sql>' --mitarbeiter-sub '<synthetischer-sub>'
+   docker compose -p archiv-last -f '<mess-compose>' exec -T db \
+     psql -U postgres -d archiv -q < '<neuer-bestand.sql>'
+   python3 tools/last/bestand.py '<neue-pruefung.sql>' --nur-pruefung
+   docker compose -p archiv-last -f '<mess-compose>' exec -T db \
+     psql -U postgres -d archiv -q < '<neue-pruefung.sql>'
+   ```
+
+   Das optionale `--probelauf` ist ausschliesslich für lokale Funktionsproben
+   und darf für den Betriebsnachweis nicht verwendet werden.
+4. Je Rolle ohne und mit unabhängig beobachtetem OCR-Lauf: Token-Dateipfad
+   setzen, 20 Aufwärmsuchen ausführen, Histogramme unmittelbar vor und nach
+   **jedem** Block sichern und die Fensterdauer messen:
+
+   ```sh
+   export ARCHIV_TOKEN_DATEI='<token-datei-der-rolle>'
+   python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
+     --anzahl 20 --parallel 4 --json
+   curl -fsS '<interne-api-url>/q/metrics' > '<neues-vorher.prom>'
+   python3 tools/last/suche.py --url '<interne-api-url>' --modus volltext \
+     --anzahl 500 --parallel 4 --ohne-bestandsabfrage --json
+   curl -fsS '<interne-api-url>/q/metrics' > '<neues-nachher.prom>'
+   python3 tools/last/serverauswertung.py suche '<neues-vorher.prom>' \
+     '<neues-nachher.prom>' --fenster-s '<gemessene-sekunden>'
+   ```
+
+   Vorher und nachher keine fremden Suchanfragen; der erste Aufruf enthält
+   zusätzlich eine Bestandsabfrage, der zweite ausdrücklich nicht. Alle sechs
+   Kombinationen und Dateinamen-Treffer dokumentieren.
+5. Upload-Blöcke und Fotoläufe nach «Servermessung» bzw. «Fotos» ausführen.
+   Für jeden Block neue Histogramm- bzw. CSV-Dateien verwenden, Auftragsfehler
+   prüfen und die Auftragszeitstempel exportieren und auswerten. Bildweg und
+   Hybridsuche benötigen die dort genannten gesonderten Vorkehrungen; der
+   KI-Stub belegt sie nicht.
+6. Laufend Budget, OOM und Health der anderen Apps überwachen. Bei einem
+   Abbruchkriterium nach unten **sofort** Messlast und Archiv auf Stufe A über
+   den freigegebenen Betriebsweg stoppen und Fabian informieren. Ein
+   verfehltes Ziel allein wird als Entscheid vorgelegt, nicht automatisch
+   durch Aufrüstung oder Neustart behandelt.
+7. Bericht mit der folgenden Vorlage ausfüllen. Danach ausschliesslich das
+   Messprojekt im freigegebenen Betriebsweg stoppen und seine Container,
+   Volumes und Netze nach geprüfter Zuordnung einzeln entfernen; kein Prune.
+   Den Mess-Bucket frühestens einen Tag nach dem letzten Upload ohne Bypass
+   leeren und entfernen. Mess-Secrets verwerfen, den normalen Archiv-Stack im
+   Betriebsweg wieder starten und Health prüfen. Rückbau dokumentieren.
+
+| Nachweis | Ziel | Gemessen | Entscheid nötig? |
+| --- | --- | --- | --- |
+| Upload klein und gross, Req 3.2 | alle innerhalb 2 s serverseitig | `<Wert je Block>` | `<ja/nein>` |
+| Foto JPEG, HEIC und mit Scan, Req 5.5 | p95 höchstens 30 s ohne KI-Wartezeit | `<Wert je Block>` | `<ja/nein>` |
+| Volltext je Rolle und OCR-Zustand, Req 14.3 | p95 höchstens 1 s serverseitig | `<Wert je Block>` | `<ja/nein>` |
+| Hybridsuche je Rolle und OCR-Zustand, Spec 02, 2.6 | p95 höchstens 2 s serverseitig | `<Wert je Block>` | `<ja/nein>` |
+| Bildweg, Budget, Health und Rückbau | Bedingungen und Beobachtungen vollständig | `<Ergebnis>` | `<ja/nein>` |
+
 ## Isoliertes Messprojekt
 
 `deploy/last/compose.yml` definiert `archiv-last` ohne veröffentlichte Ports,
@@ -21,7 +148,9 @@ Mandant `last` wird aus `seed/last/konfiguration.json` provisioniert, Bucket
 `urinet-archiv-a-last` aus `LAST_BUCKET_PRAEFIX=urinet-archiv-a-` plus Mandant
 `last`. Die Anwendung konfiguriert den Präfix, nicht den vollständigen Namen;
 für diese Messung diesen Wert behalten. `archiv.stufe=A`, Sperren höchstens einen Tag,
-Manifest-Modus COMPLIANCE. KI-Stub ist aktiv, OCR und S3 sind echt.
+Manifest-Modus COMPLIANCE. Die Vorlage verwendet echte OCR- und S3-Adapter,
+setzt `ARCHIV_KI_STUB=false` und startet ein gepacktes Artefakt ohne die
+Startschutzprüfung zu umgehen oder abzuschwächen.
 
 Vorbereitung durch Fabian im freigegebenen Betriebsweg:
 
@@ -41,10 +170,15 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Der bestehende Archiv-Workflow hat noch kein Messprojekt-Ziel; dessen
    Freigabe/Einbindung ist ein Schritt für Fabian im Infra-/Pipeline-Betriebsweg,
    nicht durch diese Vorlage erledigt. Keine Produktionsroute auf das Projekt legen.
-4. API für die Provisionierung noch nicht parallel starten. Im Anteil der API
-   einen kurzlebigen Kommando-Container mit derselben Messkonfiguration und
-   `archiv mandant anlegen last` ausführen, danach entfernen und erst dann
-   den API-Dienst starten. Kein `docker exec` einer zweiten JVM in der API.
+4. Bei einer neuen oder wiederhergestellten Datenbank vor der API den
+   Migrationsdienst ausführen. Er migriert `public` und bestehende aktive
+   Mandantenschemas; die App-Rollenrechte werden dabei eingerichtet. Danach
+   `archiv mandant anlegen last` als kurzlebiges Kommando mit Eigentümerzugang
+   ausführen. Erst nach erfolgreichem Ende API und Worker starten. Kein
+   `docker exec` einer zweiten JVM in einem Laufzeitdienst. In der Restore-Probe
+   muss der Migrationsdienst vom erfolgreich abgeschlossenen Restore abhängen;
+   `api_restore` startet erst nach erfolgreicher Migration. Für Last- und Probe-
+   Stacks gelten dieselben Eigentümer- und Laufzeitrollen wie im Haupt-Compose.
    Bucket und aktive Mandanten unabhängig prüfen: ausschliesslich `last` und
    `urinet-archiv-a-last`. Das Init des leeren DB-Volumes legt nur Messdatenbanken an.
 5. Im eigenen Keycloak ausschliesslich synthetische Benutzer anlegen:
@@ -101,9 +235,11 @@ hinzugefügt werden; danach zusätzliche OCR-Dokumente separat dokumentieren.
 Die vorhandenen Micrometer-HTTP-Timer liefern Serverzeit, aber ohne feste
 Ziel-Buckets keinen belastbaren p95-Nachweis aus zwei Stichproben.
 `ARCHIV_LAST_HISTOGRAMME=true` aktiviert deshalb ausschliesslich für den
-vorhandenen Timer `http.server.requests` mit URI `/api/v1/dokumente` feste
+vorhandenen Timer `http.server.requests` mit URI-Tag `/dokumente` feste
 Grenzen von 1 und 2 Sekunden. Keine neuen Labels oder Dokumentinhalte.
 Standard ausserhalb des Messprojekts bleibt aus.
+Das URI-Tag ist relativ zu `quarkus.rest.path=/api/v1`, nicht die vollständige
+HTTP-Adresse. Vor dem Messblock prüfen, ob der Timer mit den Grenzen erscheint.
 
 Nach dem Aufwärmen und unmittelbar nach jedem einzelnen Lastblock intern
 `GET http://api:8080/q/metrics` speichern (neue Dateien, Rechte 600).
@@ -139,7 +275,7 @@ python3 tools/last/suche.py --url http://api:8080 --modus volltext \
   --anzahl 20 --parallel 4 --json
 # Histogramm vorher aufnehmen:
 python3 tools/last/suche.py --url http://api:8080 --modus volltext \
-  --anzahl 500 --parallel 4 --json
+  --anzahl 500 --parallel 4 --ohne-bestandsabfrage --json
 # Histogramm nachher aufnehmen:
 python3 tools/last/serverauswertung.py suche /ausserhalb/vorher.prom \
   /ausserhalb/nachher.prom --fenster-s <gemessene-sekunden>
@@ -188,24 +324,29 @@ Für Suchlast den Scanstatus vor und während des Lastblocks unabhängig
 beobachten und Zeiten dokumentieren; fehlt beobachtete OCR, Block wiederholen
 mit neuem Scan. Keine künstliche Verzögerung als Nachweis echter OCR.
 
-Serverzeit aus vorhandenen DB-Zeitstempeln: vom Start des `VERARBEITEN`-
-Auftrags bis zum Ende des `KI_VORSCHLAG`-Auftrags. Bei aktivem KI-Stub ist keine
-KI-Netzwartezeit enthalten; die Zwischenwarteschlange und Abschlussarbeiten
-zählen konservativ mit. Kein Abzug aus `ki_verbrauch` (enthält keine Dauer).
+Serverzeit aus vorhandenen DB-Zeitstempeln: Start und Ende des einzelnen
+`VERARBEITEN`-Auftrags. Weil die KI im Messmandanten nicht freigegeben ist,
+gibt es keinen KI-Folgeauftrag und keine KI-Netzwartezeit; die Dauer enthält
+die vollständige Verarbeitung einschliesslich PDF/A, OCR, Vorschau und
+Abschlussarbeiten. Der Export verwirft Datensätze mit fehlender PDF/A-Fassung,
+leerer Textextraktion, fehlender Seitenzahl, KI-Freigabe oder einem
+KI-Folgeauftrag. Kein Abzug aus `ki_verbrauch`.
 
 ```sh
-# Zuerst tatsächliche Laufzeitkonfiguration prüfen: KI-Stub true, OCR-Stub false.
+# Die SQL-Prüfung bestätigt KI-Freigabe aus und genau einen VERARBEITEN-Auftrag.
 python3 tools/last/auftrags_export.py /ausserhalb/jpeg-ids.json \
-  /ausserhalb/jpeg-export.sql --ki-stub-bestaetigt
+  /ausserhalb/jpeg-export.sql
 docker compose -p archiv-last -f /messbundle/compose.yml exec -T db \
   psql -U postgres -d archiv -q < /ausserhalb/jpeg-export.sql > /ausserhalb/jpeg-server.csv
 python3 tools/last/auftragsauswertung.py /ausserhalb/jpeg-server.csv
 ```
 
 Nur die 50 Messfoto-IDs, keine Aufwärm- oder Scan-IDs. Export und Auswertung
-verlangen zwei erfolgreiche Aufträge ohne Fehlversuch und Status EINGANGSKORB.
-Ziel Req 5.5: p95 höchstens 30 Sekunden. Die Bestätigung des KI-Stubs ist eine
-Selbstauskunft nach tatsächlicher Prüfung, kein automatischer Konfigurationsnachweis.
+verlangen ausschliesslich `VERARBEITEN` ohne Fehlversuch und Status
+`EINGANGSKORB`. Ziel Req 5.5: p95 höchstens 30 Sekunden. Die SQL-Ausgabe
+kennzeichnet KI als `NICHT_GEMESSEN` und bricht die Auswertung ab, falls die KI
+freigegeben oder ein KI-Folgeauftrag vorhanden ist. Keine direkte Änderung
+der KI-Freigabe in der Datenbank.
 Für isolierte OCR-/Renderzeit liefern diese DB-Werte **keinen** separaten Messpunkt.
 
 Das dreiseitige PDF zusätzlich über die API erfassen und mit echtem KI-Bildweg
@@ -248,8 +389,13 @@ der SQL-Trockenlauf: eigene PostgreSQL-Instanz ohne Netz und veröffentlichte
 Ports, 50'000er-Bestand samt Prüfung und Foto-Auftragsexport. Er entfernt nur
 seinen Container und dessen anonymes Datenvolume; kein Image-Pull oder Prune.
 Compose wird nur normalisiert, HEIC dekodiert und das dreiseitige PDF gerendert.
-Das ersetzt keinen vollständigen API-/S3-/Keycloak-Messlauf; dafür fehlen lokal
-ein freigegebenes isoliertes Deploy-Ziel und dessen separate Mess-Zugänge.
+Lokale Generalprobe auf Mac 2 vom 03.12.2026 (PR #876): gepacktes Artefakt mit
+unveränderter Startschutzprüfung, synthetischer Mandant `last` und ein Foto mit
+echtem OCR-/Ablageadapter. PDF/A, OCR-Text und PNG-Vorschau wurden geprüft;
+SQL bestätigte die nicht freigegebene KI, genau einen erfolgreichen
+Erstversuch `VERARBEITEN` und keinen KI-Folgeauftrag. Der Einzellauf ist kein
+Leistungsnachweis und ersetzt weder den vollständigen 50-Läufe-Block noch den
+freigegebenen Deploy-Betriebsweg.
 
 `docs/betrieb/leistungsmessung-ci.diff` ist ein **nicht angewendeter** Vorschlag:
 Der bestehende CI-Schritt startet nur `test_last.py`. Der Patch lässt zusätzlich

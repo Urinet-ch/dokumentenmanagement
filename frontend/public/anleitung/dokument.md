@@ -2,6 +2,8 @@ Die Dokumentansicht zeigt ein Dokument mit Vorschau, allen Angaben, Aufbewahrung
 
 Sie sehen nur Dokumente, die Ihre Rolle sehen darf.
 
+Wenn Sie den Stapel einsehen dürfen, zeigt die Dokumentansicht den Stapel und den Seitenbereich im Original. Wählen Sie den Stapelverweis, um das Stapelprotokoll zu öffnen.
+
 ## Oben auf der Seite
 
 Oben stehen der Titel, die Dokumentart und der Partner sowie der Zustand, zum Beispiel «Im Eingangskorb», «Wird archiviert» oder «Archiviert». Fehlt ein Titel, steht dort «Ohne Titel» und, falls vorhanden, der Dateiname.
@@ -9,7 +11,7 @@ Oben stehen der Titel, die Dokumentart und der Partner sowie der Zustand, zum Be
 ## Vorschau und herunterladen
 
 - Auf schmalen Bildschirmen zeigt die Vorschau meist ein Bild der Seite. Sonst öffnen Sie das PDF mit «PDF öffnen» in einem neuen Tab.
-- Mit «PDF/A herunterladen» laden Sie die archivierte PDF/A-Fassung herunter. Der Download-Link gilt höchstens 5 Minuten und wird bei Bedarf neu angefordert.
+- Mit «PDF/A herunterladen» laden Sie die archivierte PDF/A-Fassung herunter. Treuhänder im Privatmandanten erhalten die Datei über einen geschützten Stream; das Archiv prüft ihre aktuelle Jahresfreigabe bei jedem Abruf. Im Firmenmandanten und für andere Rollen gibt es einen Download-Link, der höchstens 5 Minuten gilt und bei Bedarf neu angefordert wird.
 - Gibt es noch keine PDF/A-Fassung, steht «Für dieses Dokument gibt es noch keine PDF/A-Fassung. Sie entsteht bei der Archivierung; das Original lässt sich herunterladen.» Wählen Sie dann «Original herunterladen».
 - Erscheint «Öffnet sich keine neue Seite, etwa wegen eines Popup-Blockers?», wählen Sie «Datei jetzt öffnen».
 

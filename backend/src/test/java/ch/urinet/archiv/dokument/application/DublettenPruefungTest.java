@@ -60,6 +60,33 @@ class DublettenPruefungTest {
     }
 
     @Test
+    void vorhandeneHashesWerdenOhneVolltextVerglichen() {
+        Dokument aktuell = mitHash(dokument("LIEFERANTENBELEG", null, null, null, null, null), 123L);
+        Dokument kandidat = mitHash(dokument("LIEFERANTENBELEG", null, null, null, null, null), 123L);
+        FakeRepository repository = new FakeRepository(aktuell, kandidat);
+
+        new DublettenPruefung(repository).pruefen(aktuell.id());
+
+        assertThat(repository.treffer).singleElement().satisfies(t ->
+                assertThat(t.stufe()).isEqualTo(DubletteStufe.MOEGLICH));
+        assertThat(repository.hashes).isEmpty();
+    }
+
+    @Test
+    void fehlendeHashesWerdenAuchBeiSicheremTrefferNachgeruestet() {
+        String text = ("synthetischer beleg mit ausreichend vielen worten für den ähnlichkeitstest ").repeat(8);
+        Dokument aktuell = dokument("LIEFERANTENBELEG", "SYN-1", null, null, null, null, text);
+        Dokument kandidat = dokument("LIEFERANTENBELEG", "SYN-1", null, null, null, null, text);
+        FakeRepository repository = new FakeRepository(aktuell, kandidat);
+
+        new DublettenPruefung(repository).pruefen(aktuell.id());
+
+        assertThat(repository.treffer).singleElement().satisfies(t ->
+                assertThat(t.stufe()).isEqualTo(DubletteStufe.SICHER));
+        assertThat(repository.hashes).containsOnlyKeys(aktuell.id(), kandidat.id());
+    }
+
+    @Test
     void fehlendeBetraegeSindKeineWahrscheinlicheDublette() {
         UUID partner = UUID.randomUUID();
         FakeRepository repository = new FakeRepository(
@@ -91,12 +118,18 @@ class DublettenPruefungTest {
                 volltext, null, DokumentStatus.EINGANGSKORB, 1, true);
     }
 
+    private static Dokument mitHash(Dokument d, long hash) {
+        return new Dokument(d.id(), d.art(), d.belegnummer(), d.partnerId(), d.datum(), d.betrag(), d.waehrung(),
+                d.quelle(), d.volltext(), hash, d.status(), d.version(), d.hauptfassung());
+    }
+
     private static final class FakeRepository implements DublettenRepository {
 
         private final Dokument aktuell;
         private final Dokument kandidat;
         private final List<Dublette> treffer = new ArrayList<>();
         private final java.util.Map<String, String> aliasse = new java.util.HashMap<>();
+        private final java.util.Map<UUID, Long> hashes = new java.util.HashMap<>();
 
         private FakeRepository(Dokument aktuell, Dokument kandidat) {
             this.aktuell = aktuell;
@@ -138,6 +171,7 @@ class DublettenPruefungTest {
 
         @Override
         public void textSimhashSetzen(UUID id, long hash) {
+            hashes.put(id, hash);
         }
 
         @Override

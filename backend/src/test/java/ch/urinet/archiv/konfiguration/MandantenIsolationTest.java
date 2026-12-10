@@ -428,6 +428,8 @@ abstract class MandantenIsolationIT {
             UUID unbekannteId = UUID.randomUUID();
             pruefeRessourcenIsolation(tokenA, "GET", "/api/v1/exporte/" + fremdesId,
                     "/api/v1/exporte/" + unbekannteId, null, null, fremdesId.toString());
+            pruefeRessourcenIsolation(tokenA, "GET", "/api/v1/exporte/" + fremdesId + "/datei",
+                    "/api/v1/exporte/" + unbekannteId + "/datei", null, null, fremdesId.toString());
         } finally {
             jahresexportEntfernen("m_urinet", eigenesId);
             jahresexportEntfernen("m_vhf_gsk", fremdesId);

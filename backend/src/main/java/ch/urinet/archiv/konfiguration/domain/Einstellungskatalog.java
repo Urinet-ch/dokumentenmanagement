@@ -2,6 +2,7 @@ package ch.urinet.archiv.konfiguration.domain;
 
 import ch.urinet.archiv.gemeinsam.domain.FarbKontrast;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.util.Arrays;
 import java.util.List;
@@ -16,13 +17,16 @@ public final class Einstellungskatalog {
             Pattern.compile("^[\\p{L}\\p{N}][\\p{L}\\p{N} &'’().,/-]{0,59}$");
     public static final String UID_MUSTER = "(?i)^CHE[-. ]?\\d{3}[. ]?\\d{3}[. ]?\\d{3}(?: *(?:MWST|TVA|IVA))?$";
     public static final String GESCHAEFTSJAHR_STANDARD = "12-31";
+    public static final BigDecimal STAPEL_LEER_MIN = new BigDecimal("0.1");
+    public static final BigDecimal STAPEL_LEER_MAX = new BigDecimal("3");
+    public static final BigDecimal STAPEL_LEER_STANDARD = new BigDecimal("0.5");
     public static final int IBAN_ANZAHL_MAX = 20;
     /** Längste IBAN-Schreibweise (34 Zeichen); je Eintrag begrenzt, damit kein Freitext in Konfiguration und Export gelangt. */
     public static final int IBAN_LAENGE_MAX = 34;
     private static final Pattern UID = Pattern.compile(UID_MUSTER);
 
-    public enum Gruppe { GESCHAEFTSJAHR, KENNUNGEN, BRANDING, CHAT, WEBSEITEN_CHAT, WISSEN }
-    public enum Typ { DATUM, UID, IBANS, TEXT, FARBE, GANZZAHL, WOCHENTAG }
+    public enum Gruppe { GESCHAEFTSJAHR, KENNUNGEN, BRANDING, CHAT, WEBSEITEN_CHAT, WISSEN, STAPEL }
+    public enum Typ { DATUM, UID, IBANS, TEXT, FARBE, GANZZAHL, WOCHENTAG, DEZIMALZAHL }
     public enum Risiko { KEINES, IMMER, WENN_KUERZER, WENN_UEBER_DOPPELTEM_STANDARD }
     public enum Recht { A19, A20 }
     public enum Standard { INSTANZ }
@@ -47,6 +51,7 @@ public final class Einstellungskatalog {
                 case "wissen.monatsbudgetTokens" -> "Monatsbudget der Wissensbasis";
                 case "wissen.lintZeitplan.wochentag" -> "Wochentag der Wissensprüfung";
                 case "wissen.lintZeitplan.stunde" -> "Stunde der Wissensprüfung";
+                case "stapel.leerSchwelleProzent" -> "Leerseiten-Schwelle";
                 default -> throw new IllegalStateException("Katalogeintrag ohne Namen");
             };
         }
@@ -65,6 +70,8 @@ public final class Einstellungskatalog {
                 case "wissen.monatsbudgetTokens" -> "Höchstens verwendete Tokens der Wissensbasis je Monat.";
                 case "wissen.lintZeitplan.wochentag" -> "Wochentag der geplanten Wissensprüfung.";
                 case "wissen.lintZeitplan.stunde" -> "Stunde der geplanten Wissensprüfung in Zürich.";
+                case "stapel.leerSchwelleProzent" -> "Tintenanteil unter dem eine Seite als leer gilt. "
+                        + "Wirksam, sobald die Stapelverarbeitung verfügbar ist.";
                 default -> throw new IllegalStateException("Katalogeintrag ohne Beschreibung");
             };
         }
@@ -75,6 +82,7 @@ public final class Einstellungskatalog {
                 case "webseitenChat.aufbewahrungTage" -> "Tage";
                 case "wissen.budgetTokens", "wissen.lintBudgetTokens", "wissen.monatsbudgetTokens" -> "Tokens";
                 case "wissen.lintZeitplan.stunde" -> "Stunde";
+                case "stapel.leerSchwelleProzent" -> "%";
                 default -> null;
             };
         }
@@ -87,6 +95,7 @@ public final class Einstellungskatalog {
                 case CHAT, WEBSEITEN_CHAT -> "Beim nächsten Aufräumlauf.";
                 case WISSEN -> schluessel.startsWith("wissen.lintZeitplan.")
                         ? "Beim nächsten Planungslauf nach höchstens 5 Minuten." : "Bei der nächsten Budgetprüfung.";
+                case STAPEL -> "Bei der nächsten Seitenanalyse.";
             };
         }
     }
@@ -107,7 +116,9 @@ public final class Einstellungskatalog {
             zahl(Zahl.WISSEN_MONATSBUDGET, Gruppe.WISSEN, Risiko.WENN_UEBER_DOPPELTEM_STANDARD, Recht.A19),
             new Einstellung("wissen.lintZeitplan.wochentag", Gruppe.WISSEN, Typ.WOCHENTAG, DayOfWeek.SUNDAY,
                     Risiko.KEINES, Recht.A19, null),
-            zahl(Zahl.WISSEN_LINT_STUNDE, Gruppe.WISSEN, Risiko.KEINES, Recht.A19));
+            zahl(Zahl.WISSEN_LINT_STUNDE, Gruppe.WISSEN, Risiko.KEINES, Recht.A19),
+            new Einstellung("stapel.leerSchwelleProzent", Gruppe.STAPEL, Typ.DEZIMALZAHL, STAPEL_LEER_STANDARD,
+                    Risiko.KEINES, Recht.A20, null));
 
     private Einstellungskatalog() {
     }

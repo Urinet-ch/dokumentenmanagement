@@ -217,6 +217,8 @@ describe('Einstellungskatalog', () => {
     service.apiV1MandantEinstellungenGet.mockReturnValue(of(antwort([
       { gruppe: 'CHAT', schluessel: 'chat.aufbewahrungMonate', name: 'Chat', typ: 'GANZZAHL', aktuellerWert: 12 },
       { gruppe: 'KENNUNGEN', schluessel: 'kennungen.ibans', name: 'IBANs', typ: 'IBANS', aktuellerWert: [] },
+      { gruppe: 'STAPEL', schluessel: 'stapel.leerSchwelleProzent', name: 'Leerseiten-Schwelle',
+        typ: 'DEZIMALZAHL', aktuellerWert: 0.5 },
     ])));
     const fixture = starten();
     const element = fixture.nativeElement as HTMLElement;
@@ -229,7 +231,9 @@ describe('Einstellungskatalog', () => {
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === TEXTE.einstellungen.versionVormerken)!.click();
     http.expectOne('/api/v1/konfiguration/versionen/2').flush({
-      inhalt: { einstellungen: { chat: { aufbewahrungMonate: 6 }, kennungen: { ibans: ['CH00'] } } },
+      inhalt: { einstellungen: {
+        chat: { aufbewahrungMonate: 6 }, kennungen: { ibans: ['CH00'] }, stapel: { leerSchwelleProzent: 0.125 },
+      } },
     });
     fixture.detectChanges();
     expect(element.textContent).toContain(TEXTE.einstellungen.versionVorgemerkt);
@@ -238,7 +242,9 @@ describe('Einstellungskatalog', () => {
     [...element.querySelectorAll<HTMLButtonElement>('button')]
       .find((button) => button.textContent?.trim() === TEXTE.einstellungen.vorschau)!.click();
     const vorschau = http.expectOne('/api/v1/mandant/einstellungen/vorschau');
-    expect(vorschau.request.body).toEqual({ chat: { aufbewahrungMonate: 6 }, kennungen: { ibans: ['CH00'] } });
+    expect(vorschau.request.body).toEqual({
+      chat: { aufbewahrungMonate: 6 }, kennungen: { ibans: ['CH00'] }, stapel: { leerSchwelleProzent: 0.125 },
+    });
     vorschau.flush({ auswirkungen: [] });
     http.verify();
   });

@@ -20,6 +20,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -47,6 +48,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.1a (Req 3.5, 5.1, 5.2): synthetische Dokumente per JDBC, die Werkzeuge direkt über CDI,
@@ -91,29 +93,32 @@ public class WerkzeugSchritte {
     private String letztesBis;
 
     @After
-    public void aufraeumen() throws SQLException {
-        artenWiederAktivieren();
-        laeufe.forEach(register::entfernen);
-        laeufe.clear();
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, List<String>> e : angelegteArten.entrySet()) {
-                ausfuehren(verbindung, "delete from " + schema(e.getKey()) + ".dokumentart where code = any(?)",
-                        (Object) verbindung.createArrayOf("text", e.getValue().toArray()));
-            }
-            angelegteArten.clear();
-            for (Ort kontakt : kontakte.values()) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?")) {
-                    loeschen.setObject(1, kontakt.id());
-                    loeschen.executeUpdate();
-                }
-            }
-        }
+        assertAll("Chat-Werkzeuge zurücksetzen",
+                this::artenWiederAktivieren,
+                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(id -> () -> register.entfernen(id))),
+                () -> assertAll("Beziehungen entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        beziehungenLoeschen(eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Dokumentarten entfernen", angelegteArten.entrySet().stream().<Executable>map(e -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection()) {
+                        ausfuehren(verbindung, "delete from " + schema(e.getKey()) + ".dokumentart where code = any(?)",
+                                (Object) verbindung.createArrayOf("text", e.getValue().toArray()));
+                    }
+                })),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?")) {
+                        loeschen.setObject(1, kontakt.id());
+                        loeschen.executeUpdate();
+                    }
+                })));
+        laeufe.clear();
+        angelegteArten.clear();
         dokumente.clear();
         namen.clear();
         kontakte.clear();
@@ -143,6 +148,22 @@ public class WerkzeugSchritte {
         try (Connection verbindung = datenbank.get().getConnection()) {
             for (Map<String, String> zeile : tabelle.asMaps()) {
                 dokumentEinfuegen(verbindung, mandant, zeile);
+            }
+        }
+    }
+
+    @Angenommen("die Chat-Dokumente «{}» sind Fassungen von «{word}»")
+    public void fassungenVerknuepfen(String fassungen, String hauptfassung) throws SQLException {
+        Ort haupt = dokumente.get(hauptfassung);
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            for (String name : liste(fassungen)) {
+                Ort fassung = dokumente.get(name);
+                ausfuehren(verbindung, "update " + schema(fassung.mandant())
+                        + ".dokument set hauptfassung = false where id = ?", fassung.id());
+                ausfuehren(verbindung, "insert into " + schema(haupt.mandant())
+                        + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                        + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
+                        UUID.randomUUID(), haupt.id(), fassung.id());
             }
         }
     }
@@ -217,9 +238,10 @@ public class WerkzeugSchritte {
         Ort kontakt = partner == null ? null : kontakte.get(partner);
         ausfuehren(verbindung, "insert into " + schema + ".dokument (id, art, titel, datum, quelle, partner_id, "
                         + "partner_name, tags, vertraulichkeit, person_benutzer, erstellt_von, status, bestaetigt, "
-                        + "bestaetigt_von, geschaeftsjahr, volltext, dateiname) values (?, ?, ?, ?, 'UPLOAD', ?, ?, "
+                        + "bestaetigt_von, geschaeftsjahr, volltext, dateiname) values (?, ?, ?, ?, ?, ?, ?, "
                         + "cast('{}' as text[]), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                id, z.get("art"), z.get("titel"), datum, kontakt == null ? null : kontakt.id(), partner,
+                id, z.get("art"), z.get("titel"), datum, z.getOrDefault("quelle", "UPLOAD"),
+                kontakt == null ? null : kontakt.id(), partner,
                 z.get("vertraulichkeit"), z.get("person") == null ? null : Testanmeldung.sub(z.get("person")),
                 Testanmeldung.sub(z.get("erfasser")), z.get("status"), bestaetigt ? OffsetDateTime.now() : null,
                 bestaetigt ? "probe" : null, datum == null ? null : datum.getYear(), z.get("text"), z.get("dateiname"));
@@ -432,6 +454,20 @@ public class WerkzeugSchritte {
     public void treffer(String benutzer, String frage, String erwartet) {
         assertThat(trefferNamen(suchen(benutzer, frage, null, null, null))).as(antwortText)
                 .containsExactlyInAnyOrderElementsOf(liste(erwartet));
+    }
+
+    @Dann("findet «{word}» im Volltext zu «{}» genau den Treffer «{word}»")
+    public void fassungTreffer(String benutzer, String frage, String erwartet) {
+        JsonNode suche = suchen(benutzer, frage, null, null, true);
+        assertThat(trefferNamen(suche)).as(antwortText).containsExactly(erwartet);
+        assertThat(suche.path("gesamt").asLong()).as(antwortText).isEqualTo(1);
+    }
+
+    @Dann("findet «{word}» im Volltext zu «{}» keine Treffer")
+    public void keineVolltextTreffer(String benutzer, String frage) {
+        JsonNode suche = suchen(benutzer, frage, null, null, true);
+        assertThat(suche.path("treffer").size()).as(antwortText).isZero();
+        assertThat(suche.path("gesamt").asLong()).as(antwortText).isZero();
     }
 
     @Dann("keine Antwort von dokumente_suchen zu «{}» oder von dokument_zeigen für «{word}» und «{word}» enthält den Dateinamen")
@@ -654,13 +690,13 @@ public class WerkzeugSchritte {
         }
     }
 
-    private void artenWiederAktivieren() throws SQLException {
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (Map.Entry<String, List<String>> e : deaktivierteArten.entrySet()) {
+    private void artenWiederAktivieren() {
+        assertAll("Dokumentarten aktivieren", deaktivierteArten.entrySet().stream().<Executable>map(e -> () -> {
+            try (Connection verbindung = datenbank.get().getConnection()) {
                 ausfuehren(verbindung, "update " + schema(e.getKey()) + ".dokumentart set aktiv = true "
                         + "where code = any(?)", (Object) verbindung.createArrayOf("text", e.getValue().toArray()));
             }
-        }
+        }));
         deaktivierteArten.clear();
     }
 
@@ -859,6 +895,27 @@ public class WerkzeugSchritte {
                 }
             }
             befehl.executeUpdate();
+        }
+    }
+
+    private void beziehungenLoeschen(String mandant, List<UUID> ids) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + schema(mandant)
+                        + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                    loeschen.setArray(1, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.setArray(2, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
         }
     }
 }

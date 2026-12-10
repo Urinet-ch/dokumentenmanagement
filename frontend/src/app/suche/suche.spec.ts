@@ -375,11 +375,16 @@ describe('Suche (Req 14.1, 14.2, 14.4, 14.7)', () => {
     await oeffnen();
     await antworten(ergebnis());
     port.kontaktListe = [{ id: 'k7', typ: 'PERSON', vorname: 'Anna', name: 'Muster', ort: 'Altdorf' }];
-    eingeben('partner', 'Mus');
-    await new Promise((fertig) => setTimeout(fertig, 350));
-    await fixture.whenStable();
+    vi.useFakeTimers();
+    try {
+      eingeben('partner', 'Mus');
+      await vi.advanceTimersByTimeAsync(300);
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.detectChanges();
     [...element.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Anna Muster'))!.click();
-    await fixture.whenStable();
+    fixture.detectChanges();
     expect(port.anfragen.at(-1)).toMatchObject({ partner: 'k7' });
     expect(element.querySelector('[data-test=partnerfilter]')!.textContent).toContain('Anna Muster, Altdorf');
   });

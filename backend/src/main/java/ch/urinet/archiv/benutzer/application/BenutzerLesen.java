@@ -66,10 +66,14 @@ public class BenutzerLesen {
 
     public BenutzerAnsicht lesen(String id) {
         String code = mandant.pruefen().wert();
-        if (id == null || !KENNUNG.matcher(id).matches()) {
+        if (!gueltigeKennung(id)) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         return darstellen(code, identitaet.benutzerLesen(code, id));
+    }
+
+    public static boolean gueltigeKennung(String id) {
+        return id != null && KENNUNG.matcher(id).matches();
     }
 
     private BenutzerAnsicht darstellen(String code, IdentitaetsDienst.Benutzer benutzer) {

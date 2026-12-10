@@ -68,7 +68,7 @@ public class RegelVerwaltung {
         List<Regel> uebrige = repository.alle().stream().filter(regel -> !regel.code().equals(code)).toList();
         Konfiguration vorher = konfiguration.aktuell();
         pruefen(new Konfiguration(vorher.version() + 1, vorher.einstellungen(), vorher.arten(),
-                vorher.klassifikationen(), uebrige));
+                vorher.klassifikationen(), uebrige, vorher.kiTexte(), vorher.dateinamenRegeln(), vorher.steuer()));
         repository.ersetzen(uebrige);
         return konfiguration.aenderungSpeichern(wer, grund);
     }
@@ -83,14 +83,14 @@ public class RegelVerwaltung {
         List<Regel> regeln = new ArrayList<>(aktuell.regeln());
         regeln.add(neu);
         return new Konfiguration(aktuell.version() + 1, aktuell.einstellungen(), aktuell.arten(),
-                aktuell.klassifikationen(), regeln);
+                aktuell.klassifikationen(), regeln, aktuell.kiTexte(), aktuell.dateinamenRegeln(), aktuell.steuer());
     }
 
     private static Konfiguration mitErsetzterRegel(Konfiguration aktuell, Regel neu) {
         List<Regel> regeln = aktuell.regeln().stream()
                 .map(alt -> alt.code().equals(neu.code()) ? neu : alt).toList();
         return new Konfiguration(aktuell.version() + 1, aktuell.einstellungen(), aktuell.arten(),
-                aktuell.klassifikationen(), regeln);
+                aktuell.klassifikationen(), regeln, aktuell.kiTexte(), aktuell.dateinamenRegeln(), aktuell.steuer());
     }
 
     private static <T> T wert(RegelAenderung aenderung, String feld, T neu, T alt) {

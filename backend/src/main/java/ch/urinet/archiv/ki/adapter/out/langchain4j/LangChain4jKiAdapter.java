@@ -8,6 +8,7 @@ import ch.urinet.archiv.ki.domain.KiKlassifikation;
 import ch.urinet.archiv.wissen.application.WissenAusgeschaltet;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
+import ch.urinet.archiv.ki.domain.SteuerVorschlag;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.image.Image;
@@ -16,7 +17,6 @@ import dev.langchain4j.data.message.ImageContent;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
-import dev.langchain4j.internal.JsonSchemaElementUtils;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
@@ -28,6 +28,7 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.service.output.JsonSchemas;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
+import org.jboss.logging.Logger;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +54,8 @@ import java.util.Objects;
 @Typed(LangChain4jKiAdapter.class)
 public class LangChain4jKiAdapter implements KiPort {
 
+    private static final Logger LOG = Logger.getLogger(LangChain4jKiAdapter.class);
+
     private final TokenZaehler zaehler;
     private final KiModell modell;
     private final Wissensfreischaltung freischaltung;
@@ -69,27 +72,66 @@ public class LangChain4jKiAdapter implements KiPort {
             return new OhneZugang(new Verbrauch(modell.modell(), 0, 0));
         }
         zaehler.zuruecksetzen();
+        long start = System.nanoTime();
+        String schema = null;
+        int benutzerZeichen = 0;
         try {
-            String schema = antwortschema(anfrage);
-            ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema));
+            String benutzer = benutzertext(anfrage);
+            benutzerZeichen = benutzer.length();
+            schema = antwortschema(anfrage);
+            ChatResponse ergebnis = modell.get().chat(aufbau(anfrage, schema, benutzer));
             String roh = ergebnis == null || ergebnis.aiMessage() == null ? null : ergebnis.aiMessage().text();
             TokenUsage tokenUsage = ergebnis == null ? null : ergebnis.tokenUsage();
             Verbrauch verbrauch = tokenUsage == null || tokenUsage.inputTokenCount() == null
                     || tokenUsage.outputTokenCount() == null
                     ? verbrauch(null) : verbrauch(tokenUsage, modell.modell());
             if (roh == null) {
+                diagnose(anfrage, schema, benutzerZeichen, "leere Antwort", start);
                 return new Schemafehler("leere Antwort", verbrauch);
             }
+            roh = steuerwerteBereinigen(roh, schema);
             if (!AntwortSchema.gueltig(roh, schema)) {
+                diagnose(anfrage, schema, benutzerZeichen, "Schemafehler", start);
                 return new Schemafehler("Antwort ausserhalb des Schemas", verbrauch);
             }
             return new Gueltig(roh(roh), verbrauch);
         } catch (RuntimeException e) {
             Verbrauch verbrauch = verbrauch(null);
-            return KiFehler.istSchemafehler(e) ? new Schemafehler(KiFehler.grund(e), verbrauch)
-                    : new Ausfall(KiFehler.grund(e), verbrauch);
+            String grund = KiFehler.grund(e);
+            diagnose(anfrage, schema, benutzerZeichen, grund, start);
+            return KiFehler.istSchemafehler(e) ? new Schemafehler(grund, verbrauch)
+                    : new Ausfall(grund, verbrauch);
         } finally {
             zaehler.zuruecksetzen();
+        }
+    }
+
+    static String steuerwerteBereinigen(String roh, String schema) {
+        ObjectMapper mapper = new ObjectMapper();
+        try {
+            JsonNode antwort = mapper.readTree(roh);
+            if (antwort == null) {
+                return roh;
+            }
+            JsonNode positionen = antwort.path("steuerVorschlaege");
+            JsonNode felder = mapper.readTree(schema).path("properties").path("steuerVorschlaege")
+                    .path("items").path("properties");
+            if (!positionen.isArray() || !felder.isObject()) {
+                return roh;
+            }
+            for (JsonNode position : positionen) {
+                if (position instanceof com.fasterxml.jackson.databind.node.ObjectNode objekt) {
+                    felder.properties().forEach(eintrag -> {
+                        JsonNode wert = objekt.get(eintrag.getKey());
+                        if (wert == null || !AntwortSchema.gueltig(wert.toString(), eintrag.getValue().toString())) {
+                            objekt.putNull(eintrag.getKey());
+                        }
+                    });
+                }
+            }
+            return mapper.writeValueAsString(antwort);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return roh;
         }
     }
 
@@ -103,7 +145,7 @@ public class LangChain4jKiAdapter implements KiPort {
             Class<?> antworttyp = WissenIngestSchemas.antworttyp(anfrage.schritt());
             JsonSchema schema = JsonSchema.builder()
                     .name("wissen_ingest_" + anfrage.schritt().name().toLowerCase(Locale.ROOT))
-                    .rootElement(JsonSchemaElementUtils.jsonSchemaElementFrom(antworttyp))
+                    .rootElement(JsonSchemas.jsonSchemaFrom(antworttyp).orElseThrow().rootElement())
                     .build();
             ChatRequest request = ChatRequest.builder()
                     .messages(SystemMessage.from(anfrage.systemPrompt()), UserMessage.from(anfrage.nachricht()))
@@ -144,15 +186,9 @@ public class LangChain4jKiAdapter implements KiPort {
         }
     }
 
-    private ChatRequest aufbau(Anfrage anfrage, String schema) {
+    private ChatRequest aufbau(Anfrage anfrage, String schema, String text) {
         List<ChatMessage> messages = new ArrayList<>();
         messages.add(SystemMessage.from(anfrage.systemPrompt()));
-        String text = (anfrage.beispiele().isEmpty() ? ""
-                : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
-                + benutzernachricht(anfrage);
-        if (anfrage.fehler().isPresent()) {
-            text += ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().get());
-        }
         if (anfrage.bildJpeg().isPresent()) {
             Image bild = Image.builder().base64Data(Base64.getEncoder().encodeToString(anfrage.bildJpeg().get()))
                     .mimeType("image/jpeg").build();
@@ -174,9 +210,23 @@ public class LangChain4jKiAdapter implements KiPort {
                 .build();
     }
 
-    private static String benutzernachricht(Anfrage anfrage) {
+    private static String benutzertext(Anfrage anfrage) {
         String vorlage = anfrage.bildJpeg().isPresent() ? ErfassungPrompt.BENUTZER_K1 : ErfassungPrompt.BENUTZER;
-        return vorlage.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text());
+        return (anfrage.beispiele().isEmpty() ? ""
+                : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
+                + vorlage.replace("{qr}", anfrage.qr())
+                        .replace("{text}", ErfassungPrompt.jsonZeichenkette(anfrage.text()))
+                + anfrage.fehler().map(fehler -> ErfassungPrompt.NACHFRAGE.replace("{fehler}", fehler)).orElse("");
+    }
+
+    private void diagnose(Anfrage anfrage, String schema, int benutzerZeichen, String grund, long start) {
+        long zeichen = (long) anfrage.systemPrompt().length() + benutzerZeichen
+                + (schema == null ? 0 : schema.length());
+        int bildBytes = anfrage.bildJpeg().map(bytes -> bytes.length).orElse(0);
+        LOG.warnf("KI-Aufruf fehlgeschlagen: grund=%s dauer-ms=%d modell=%s eingabe-zeichen=%d bild-bytes=%d "
+                        + "bild-seiten=%d", grund, java.util.concurrent.TimeUnit.NANOSECONDS
+                        .toMillis(System.nanoTime() - start), modell.modell(), zeichen, bildBytes,
+                anfrage.bildSeiten());
     }
 
     /** Tokens aus dem Listener (auch bei nicht parsebarer Antwort), sonst aus dem Ergebnis. */
@@ -200,12 +250,12 @@ public class LangChain4jKiAdapter implements KiPort {
 
     @Override
     public String antwortschema(Anfrage anfrage) {
-        return AntwortSchema.json(anfrage.arten(), anfrage.klassifikationen());
+        return ErfassungAntwortSchema.json(anfrage.arten(), anfrage.klassifikationen(), anfrage.steuerKategorien());
     }
 
     @Override
     public String antwortschemaFuerKennung(Anfrage anfrage) {
-        return schemaFuerKennung(anfrage.arten(), anfrage.klassifikationen());
+        return antwortschema(anfrage);
     }
 
     @Override
@@ -232,8 +282,8 @@ public class LangChain4jKiAdapter implements KiPort {
             return AntwortSchema.json(arten, klassifikationen);
         }
 
-        JsonObjectSchema basis = (JsonObjectSchema) JsonSchemaElementUtils
-                .jsonSchemaElementFrom(MetadatenVorschlag.class);
+        JsonObjectSchema basis = (JsonObjectSchema) JsonSchemas.jsonSchemaFrom(MetadatenVorschlag.class)
+                .orElseThrow().rootElement();
         JsonEnumSchema art = JsonEnumSchema.builder()
                 .description("Code der Dokumentart aus der Liste")
                 .enumValues(arten.stream().map(ArtEintrag::code).toList())
@@ -279,11 +329,19 @@ public class LangChain4jKiAdapter implements KiPort {
                 dynamischeWerte.put(e.getKey(), new ObjectMapper().convertValue(e.getValue(), Object.class));
             }
         });
+        List<SteuerVorschlag> steuerVorschlaege = new ArrayList<>();
+        JsonNode steuer = v.path("steuerVorschlaege");
+        if (steuer.isArray()) {
+            steuer.forEach(position -> steuerVorschlaege.add(new SteuerVorschlag(text(position, "steuerjahr"),
+                    text(position, "kategorieCode"), dezimal(position, "betrag"),
+                    dezimal(position, "sicherheitSteuerjahr"), dezimal(position, "sicherheitKategorie"),
+                    dezimal(position, "sicherheitBetrag"))));
+        }
         return new Rohvorschlag(text(v, "art"), text(v, "titel"), text(v, "datum"), text(v, "partnerName"),
                 text(v, "partnerUid"), text(v, "partnerIban"), text(v, "partnerEmail"), text(v, "belegnummer"),
                 text(v, "richtung"), dezimal(v, "betrag"), text(v, "waehrung"), text(v, "faelligkeit"),
                 text(v, "qrReferenz"), text(v, "vertraulichkeit"), tags, sicherheit, dynamischeWerte,
-                dynamischeSicherheit);
+                dynamischeSicherheit, steuerVorschlaege);
     }
 
     private static String text(JsonNode node, String feld) {

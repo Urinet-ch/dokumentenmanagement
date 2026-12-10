@@ -16,11 +16,20 @@ import java.util.UUID;
 public record Suchtreffer(UUID id, String art, String titel, LocalDate datum, Instant eingang, String status,
                           String vertraulichkeit, List<String> tags, Integer geschaeftsjahr, UUID partnerId,
                           String partnerName, String belegnummer, BigDecimal betrag, String waehrung, String richtung,
-                          List<AuszugTeil> auszug, String dateiname) {
+                          List<AuszugTeil> auszug, String dateiname, UUID familie) {
 
     public Suchtreffer {
         Objects.requireNonNull(id, "id");
         tags = tags == null ? List.of() : List.copyOf(tags);
         auszug = auszug == null ? List.of() : List.copyOf(auszug);
+        familie = familie == null ? id : familie;
+    }
+
+    public Suchtreffer(UUID id, String art, String titel, LocalDate datum, Instant eingang, String status,
+                       String vertraulichkeit, List<String> tags, Integer geschaeftsjahr, UUID partnerId,
+                       String partnerName, String belegnummer, BigDecimal betrag, String waehrung, String richtung,
+                       List<AuszugTeil> auszug, String dateiname) {
+        this(id, art, titel, datum, eingang, status, vertraulichkeit, tags, geschaeftsjahr, partnerId, partnerName,
+                belegnummer, betrag, waehrung, richtung, auszug, dateiname, id);
     }
 }

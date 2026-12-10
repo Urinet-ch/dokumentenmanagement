@@ -52,4 +52,15 @@ class PdfBoxTextPdfTest {
             assertThat(dokument.getNumberOfPages()).isEqualTo(1);
         }
     }
+
+    @Test
+    void mailtextBleibtAufDasBisherigeLimitBegrenzt() throws Exception {
+        Path pdf = verzeichnis.resolve("begrenzt.pdf");
+        new PdfBoxTextPdf().erzeugen(List.of(), "x".repeat(200_001), pdf);
+        try (PDDocument dokument = Loader.loadPDF(pdf.toFile())) {
+            String text = new PDFTextStripper().getText(dokument);
+            assertThat(text.chars().filter(c -> c == 'x').count()).isEqualTo(200_000);
+            assertThat(text).contains("[…]");
+        }
+    }
 }

@@ -67,7 +67,9 @@ Person möchte ich sie danach nicht mehr sehen, damit ich mich schnell zurechtfi
    für seinen Mandanten (Claim `mandant`) und seine Benutzer-ID (Claim `sub`) kein Einführungsvermerk besteht, DANN SOLL
    die App die Einführung zeigen.
 2. WENN für den angemeldeten Benutzer ein Einführungsvermerk besteht, DANN SOLL die App die Startseite ohne Einführung
-   zeigen, mit Gruss und Kacheln wie bisher (Spec 01, Aufgabe 2.7, und der Anzahl im Eingangskorb nach Spec 01, 8.6).
+   zeigen, mit Gruss, Schnellansicht und der Anzahl im Eingangskorb nach Spec 01, 8.6. Die Schnellansicht folgt der
+   persönlichen Anpassung oder den Standard-Favoriten der Rolle gemäss Spec 12, Requirements 1.3 und 1.4; im
+   Bearbeitungsmodus wird die Einführung nicht gezeigt (Spec 12, Requirement 10.2).
 3. WENN der Benutzer die Einführung abschliesst oder überspringt, DANN SOLL die App den Einführungsvermerk im
    `localStorage` unter dem Schlüssel `archiv.einfuehrung` ablegen: je Benutzer ein Eintrag mit dem SHA-256 von
    `<mandant>:<sub>` als Kennung, der Version der Einführung, der Art (`ABGESCHLOSSEN` oder `UEBERSPRUNGEN`) und dem Datum.
@@ -205,6 +207,7 @@ den Begriffen, die ich in der App sehe, damit ich die Schritte direkt nachvollzi
 | Abschnitt | Anker | Bedingung |
 | --- | --- | --- |
 | Erste Schritte (Anmelden, Navigation, Farbschema, Abmelden, die eigene Rolle) | `erste-schritte` | allgemein |
+| Startseite anpassen | `startseite` | alle angemeldeten Rollen |
 | Erfassen, auch am Handy und ohne Netz | `erfassen` | A1 |
 | Eingangskorb | `eingangskorb` | A5 |
 | Suche | `suche` | A2 |

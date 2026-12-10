@@ -24,6 +24,11 @@ public interface WiederherstellungsZiel {
 
     boolean leer(MandantCode mandant);
 
+    /** Nur für die Restore-Probe: entfernt nicht mehr gesperrte Versionen und Löschmarken. */
+    default void probeBereinigen(MandantCode mandant) {
+        throw new UnsupportedOperationException("Probe-Bereinigung nicht unterstützt");
+    }
+
     record Quittung(String versionId, String sha256) {
         private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
 

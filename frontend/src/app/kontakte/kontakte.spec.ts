@@ -30,8 +30,6 @@ const liste = (gesamt: number, ...eintraege: KontaktEintrag[]): KontaktListe => 
   groesse: 25,
   eintraege,
 });
-const warten = (ms: number) => new Promise((fertig) => setTimeout(fertig, ms));
-
 describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
   let port: KontakteAttrappe;
   let harness: RouterTestingHarness;
@@ -174,15 +172,28 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
   it('wartet 300 ms nach der letzten Eingabe, sendet dann einmal und schreibt den Begriff in die Adresse', async () => {
     await oeffnen();
     await antworten(liste(0));
+    const router = TestBed.inject(Router);
+    let letzteNavigation: Promise<boolean> | undefined;
+    const navigate = router.navigate.bind(router);
+    vi.spyOn(router, 'navigate').mockImplementation((commands, extras) => {
+      letzteNavigation = navigate(commands, extras);
+      return letzteNavigation;
+    });
     const feld = element.querySelector<HTMLInputElement>('[data-test=suche]')!;
-    for (const text of ['g', 'ga', 'gar']) {
-      feld.value = text;
-      feld.dispatchEvent(new Event('input'));
-      await warten(50);
+    vi.useFakeTimers();
+    try {
+      for (const text of ['g', 'ga', 'gar']) {
+        feld.value = text;
+        feld.dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(50);
+      }
+      expect(port.listeAnfragen).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(300);
+    } finally {
+      vi.useRealTimers();
     }
-    expect(port.listeAnfragen).toHaveLength(1);
-    await warten(300);
-    await harness.fixture.whenStable();
+    if (letzteNavigation) await letzteNavigation;
+    harness.detectChanges();
     expect(port.listeAnfragen).toHaveLength(2);
     expect(port.listeAnfragen[1].q).toBe('gar');
     expect(port.listeAnfragen[1].seite).toBe(0);
@@ -195,10 +206,15 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
     await antworten(liste(0));
     const feld = element.querySelector<HTMLInputElement>('[data-test=suche]')!;
     expect(feld.value).toBe('gar');
-    feld.value = '   ';
-    feld.dispatchEvent(new Event('input'));
-    await warten(350);
-    await harness.fixture.whenStable();
+    vi.useFakeTimers();
+    try {
+      feld.value = '   ';
+      feld.dispatchEvent(new Event('input'));
+      await vi.advanceTimersByTimeAsync(300);
+    } finally {
+      vi.useRealTimers();
+    }
+    harness.detectChanges();
     expect(port.listeAnfragen.at(-1)!.q).toBeUndefined();
     expect(url()).toBe('/kontakte');
   });
@@ -206,12 +222,25 @@ describe('Kontakte: Liste (Req 17.1, 17.2)', () => {
   it('übernimmt dieselbe Eingabe nach der Zurück-Taste erneut (Feld und Liste stimmen überein)', async () => {
     await oeffnen('/kontakte?q=mueller');
     await antworten(liste(0));
+    const router = TestBed.inject(Router);
+    let letzteNavigation: Promise<boolean> | undefined;
+    const navigate = router.navigate.bind(router);
+    vi.spyOn(router, 'navigate').mockImplementation((commands, extras) => {
+      letzteNavigation = navigate(commands, extras);
+      return letzteNavigation;
+    });
     const feld = () => element.querySelector<HTMLInputElement>('[data-test=suche]')!;
     const tippen = async (text: string) => {
-      feld().value = text;
-      feld().dispatchEvent(new Event('input'));
-      await warten(350);
-      await harness.fixture.whenStable();
+      vi.useFakeTimers();
+      try {
+        feld().value = text;
+        feld().dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(300);
+      } finally {
+        vi.useRealTimers();
+      }
+      if (letzteNavigation) await letzteNavigation;
+      harness.detectChanges();
     };
     await tippen('');
     expect(url()).toBe('/kontakte');

@@ -16,7 +16,11 @@ export function hilfeKontext(
     url,
     eintraege.flatMap((eintrag) => eintrag.pfade ?? []),
   );
-  const eintrag = eintraege.find((kandidat) => kandidat.pfade?.includes(pfad ?? ''));
+  const [pfadOhneQuery, query = ''] = url.split('#', 1)[0].split('?');
+  const startseiteAnpassen = pfadOhneQuery === '/' && new URLSearchParams(query).has('anpassen');
+  const eintrag = startseiteAnpassen
+    ? eintraege.find((kandidat) => kandidat.anker === 'startseite')
+    : eintraege.find((kandidat) => kandidat.pfade?.includes(pfad ?? ''));
   if (!eintrag) return null;
   const sichtbar = sichtbareAnker(sichtbareAbschnitte(katalog, rolle, wissen));
   if (abgemeldetOffline && eintrag.anker === 'erfassen' && sichtbar.has('erfassen-offline')) {

@@ -12,6 +12,7 @@ import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.verarbeitung.AuftragTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
+import ch.urinet.archiv.verarbeitung.application.EmbeddingSpeichern;
 import io.agroal.api.AgroalDataSource;
 import io.cucumber.java.After;
 import io.cucumber.java.de.Angenommen;
@@ -23,6 +24,7 @@ import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectLockRetentionMode;
 import software.amazon.awssdk.services.s3.model.ObjectVersion;
@@ -54,6 +56,7 @@ import java.util.UUID;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 3.4 (Req 2.13, 2.15, 2.16, 2.22, 5.9, 6.3, 6.4, 6.6–6.8, 6.13, 8.2, 8.3, 8.5, 8.8–8.10, 9.8)
@@ -100,30 +103,39 @@ public class BestaetigenSchritte {
     private final Map<String, Instant> gemerkteSperren = new HashMap<>();
     private final Map<UUID, byte[]> vorschauen = new HashMap<>();
     private Response antwort;
+    private long laufenderEmbeddingAuftrag;
 
     @After
-    public void aufraeumen() throws Exception {
-        for (Ort ort : dokumente.values()) {
-            auftraege.ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + ort.id() + "'");
-            if (!"ARCHIVIERT".equals(spalte(ort, "status"))) {
-                ablage.loeschenEingang(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id());
-            }
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        for (Ort ort : dokumente.values()) {
-            if (vorschauen.containsKey(ort.id())) {
-                ablage.abgeleiteteBereinigen(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR, ort.id(),
-                        List.of());
-            }
-        }
-        for (Ort kontakt : kontakte.values()) {
-            auftraege.ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = '" + kontakt.id()
-                    + "'");
-        }
+        assertAll("Bestätigung zurücksetzen",
+                () -> assertAll("Aufträge und Eingänge entfernen", dokumente.values().stream().<Executable>map(ort -> () ->
+                        assertAll("Dokument zurücksetzen",
+                                () -> auftraege.ausfuehren(
+                                        "delete from public.auftrag where nutzlast ->> 'dokumentId' = '" + ort.id() + "'"),
+                                () -> {
+                                    if (!"ARCHIVIERT".equals(spalte(ort, "status"))) {
+                                        ablage.loeschenEingang(new MandantCode(ort.mandant()),
+                                                VerarbeitungTestHilfe.JAHR, ort.id());
+                                    }
+                                }))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> assertAll("Seitenvermerke entfernen",
+                                        eintrag.getValue().stream().<Executable>map(id -> () ->
+                                                ausfuehren("delete from " + schema(eintrag.getKey())
+                                                        + ".dokument_seite_vermerk where dokument_id = ?", id))),
+                                () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue())))),
+                () -> assertAll("Vorschauen entfernen", dokumente.values().stream().<Executable>map(ort -> () -> {
+                    if (vorschauen.containsKey(ort.id())) {
+                        ablage.abgeleiteteBereinigen(new MandantCode(ort.mandant()), VerarbeitungTestHilfe.JAHR,
+                                ort.id(), List.of());
+                    }
+                })),
+                () -> assertAll("Kontakte entfernen", kontakte.values().stream().<Executable>map(kontakt -> () ->
+                        auftraege.ausfuehren("delete from " + schema(kontakt.mandant())
+                                + ".kontakt where id = '" + kontakt.id() + "'"))));
         dokumente.clear();
         kontakte.clear();
         echtePruefsumme.clear();
@@ -240,6 +252,22 @@ public class BestaetigenSchritte {
             Files.deleteIfExists(datei);
         }
         vorschauen.put(ort.id(), bild);
+    }
+
+    @Angenommen("für das Dokument «{word}» ist Seite {int} wegen geringer Auflösung markiert")
+    public void scanvermerk(String name, int seite) throws SQLException {
+        Ort ort = ort(name);
+        ausfuehren("insert into " + schema(ort.mandant())
+                + ".dokument_seite_vermerk (dokument_id, seite, grund, wert) values (?, ?, 'AUFLOESUNG', 150)",
+                ort.id(), seite);
+    }
+
+    @Dann("zeigt der Eingangskorb beim Dokument «{word}» den Scanvermerk für Seite {int}")
+    public void scanvermerkImEingangskorb(String name, int seite) {
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
+        String pfad = "eintraege.find { it.id == '" + ort(name).id() + "' }.seitenvermerke";
+        assertThat(antwort.jsonPath().<Integer>getList(pfad + ".seite")).containsExactly(seite);
+        assertThat(antwort.jsonPath().<String>getList(pfad + ".grund")).containsExactly("AUFLOESUNG");
     }
 
     @Angenommen("die gespeicherte Prüfsumme des Originals von «{word}» ist verfälscht")
@@ -523,6 +551,11 @@ public class BestaetigenSchritte {
                 .when().get("/api/v1/eingangskorb");
     }
 
+    @Dann("hat der Eingangskorb die Gesamtzahl {int}")
+    public void eingangskorbGesamtzahl(int gesamt) {
+        assertThat(antwort.jsonPath().getLong("gesamt")).isEqualTo(gesamt);
+    }
+
     @Wenn("«{word}» die Vorschau der Seite {int} von «{word}» abruft")
     public void vorschau(String benutzer, int seite, String name) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("seite", seite)
@@ -674,6 +707,21 @@ public class BestaetigenSchritte {
     @Dann("ist für das Dokument «{word}» kein Auftrag «{word}» eingereiht")
     public void nichtEingereiht(String name, String typ) throws SQLException {
         assertThat(offeneAuftraege(name, typ)).isZero();
+    }
+
+    @Angenommen("für das Dokument «{word}» läuft bereits ein synthetischer Auftrag «EMBEDDING»")
+    public void embeddingLaeuft(String name) throws SQLException {
+        Ort ort = ort(name);
+        laufenderEmbeddingAuftrag = auftraege.rohEinreihen(ort.mandant(), EmbeddingSpeichern.EMBEDDING,
+                "{\"dokumentId\":\"" + ort.id() + "\"}");
+        auftraege.aendern(laufenderEmbeddingAuftrag, "status = 'LAEUFT', gestartet = now(), lebenszeichen = now()");
+    }
+
+    @Dann("läuft der bestehende Embedding-Auftrag für «{word}» weiter")
+    public void laufenderEmbeddingBleibt(String name) throws SQLException {
+        assertThat(auftraege.zeile(laufenderEmbeddingAuftrag).status()).isEqualTo("LAEUFT");
+        assertThat(auftraege.wert(laufenderEmbeddingAuftrag, "nutzlast ->> 'dokumentId'"))
+                .isEqualTo(ort(name).id().toString());
     }
 
     private long offeneAuftraege(String name, String typ) throws SQLException {

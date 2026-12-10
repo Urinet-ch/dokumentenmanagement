@@ -1,0 +1,158 @@
+<!-- Der Schlüssel erneuert die Eingabefelder beim Wechsel zwischen Dokumenten desselben Nachlaufs. -->
+@for (id of [dokumentId()]; track id) {
+  @if (daten().id === id && daten().status === 'fehler') {
+    <div class="hinweis gefahr" role="alert" data-test="steuer-vorschlaege-fehler">
+      {{ texte.steuerNachlaufVorschlaegeFehler }}
+      <button mat-button type="button" (click)="neuLaden()">{{ korb.neuLaden }}</button>
+    </div>
+  }
+  @if (
+    daten().id === id &&
+    daten().status === 'ok' &&
+    (daten().ergebnisse.length || daten().markierungen.length)
+  ) {
+    <section
+      class="karte steuerbereich"
+      aria-labelledby="steuer-vorschlaege-titel"
+      data-test="steuer-nachlauf-vorschlaege"
+    >
+      <h2 id="steuer-vorschlaege-titel">{{ texte.steuerNachlaufVorschlaege }}</h2>
+      <p>{{ korb.steuerVorschlagNichtBestaetigt }}</p>
+      @if (meldung(); as text) {
+        <p role="status">{{ text }}</p>
+      }
+      @if (fehler(); as text) {
+        <p class="hinweis gefahr" role="alert">{{ text }}</p>
+      }
+      @for (ergebnis of daten().ergebnisse; track ergebnis.auftragId) {
+        @if (ergebnis.auftragId !== undefined) {
+          @for (stand of ergebnis.vorschlaege ?? []; track stand.position) {
+            <div class="steuerposition" data-test="steuer-unvollstaendig">
+              <p>
+                {{ stand.vorschlag?.steuerjahr ?? korb.steuerjahrFehlt }} ·
+                {{ stand.vorschlag?.kategorieCode ?? korb.steuerkategorieFehlt }} ·
+                {{
+                  stand.vorschlag?.betrag == null
+                    ? korb.steuerbetragFehlt
+                    : betrag(
+                        stand.vorschlag?.betrag,
+                        stand.vorschlag?.waehrung || texte.steuerNachlaufWaehrungFehlt
+                      )
+                }}
+                <span class="pille warnung">{{ korb.bittePruefen }}</span>
+              </p>
+              @if (stand.markierungId) {
+                <p>{{ texte.steuerNachlaufKorrigiert }}</p>
+              } @else {
+                <fieldset>
+                  <legend>{{ korb.steuerKorrekturTitel }}</legend>
+                  <label
+                    >{{ korb.steuerjahr }}
+                    <input
+                      type="number"
+                      min="1"
+                      max="9999"
+                      [value]="korrektur(ergebnis.auftragId, stand).steuerjahr"
+                      (input)="aendern(ergebnis.auftragId, stand, 'steuerjahr', $event)"
+                    />
+                  </label>
+                  <label
+                    >{{ korb.steuerkategorie }}
+                    <input
+                      type="text"
+                      maxlength="100"
+                      [value]="korrektur(ergebnis.auftragId, stand).kategorieCode"
+                      (input)="aendern(ergebnis.auftragId, stand, 'kategorieCode', $event)"
+                    />
+                  </label>
+                  <label
+                    >{{ korb.steuerbetrag }}
+                    <input
+                      type="text"
+                      inputmode="decimal"
+                      [value]="korrektur(ergebnis.auftragId, stand).betrag"
+                      (input)="aendern(ergebnis.auftragId, stand, 'betrag', $event)"
+                    />
+                  </label>
+                  <label
+                    >{{ korb.steuerwaehrung }}
+                    <input
+                      type="text"
+                      maxlength="3"
+                      [value]="korrektur(ergebnis.auftragId, stand).waehrung"
+                      (input)="aendern(ergebnis.auftragId, stand, 'waehrung', $event)"
+                    />
+                  </label>
+                  <label
+                    >{{ korb.steuerBegruendung }}
+                    <input
+                      type="text"
+                      maxlength="1000"
+                      [value]="korrektur(ergebnis.auftragId, stand).begruendung"
+                      (input)="aendern(ergebnis.auftragId, stand, 'begruendung', $event)"
+                    />
+                  </label>
+                  <button
+                    mat-button
+                    type="button"
+                    [disabled]="!gueltig(ergebnis.auftragId, stand) || laeuft()"
+                    (click)="speichern(ergebnis.auftragId, stand)"
+                  >
+                    {{ korb.steuerKorrekturSpeichern }}
+                  </button>
+                </fieldset>
+              }
+            </div>
+          }
+        }
+      }
+      @for (markierung of daten().markierungen; track markierung.id) {
+        <div class="steuerposition" data-test="steuer-markierung">
+          <p>
+            {{ markierung.steuerjahr }} ·
+            {{ markierung.kategorieName ?? markierung.kategorieCode }} ·
+            {{ betrag(markierung.betrag, markierung.waehrung) }} · {{ markierung.status }}
+          </p>
+          @if (
+            markierung.status === 'VORGESCHLAGEN' &&
+            darfPruefen() &&
+            markierung.id &&
+            markierung.version !== undefined
+          ) {
+            <button
+              mat-stroked-button
+              type="button"
+              [disabled]="laeuft()"
+              (click)="statusSetzen(markierung, 'bestaetigen')"
+            >
+              {{ texte.steuerNachlaufBestaetigen }}
+            </button>
+            @if (ablehnung() === markierung.id) {
+              <span>{{ texte.steuerNachlaufAblehnenFrage }}</span>
+              <button
+                mat-button
+                type="button"
+                [disabled]="laeuft()"
+                (click)="statusSetzen(markierung, 'ablehnen')"
+              >
+                {{ texte.steuerNachlaufAblehnen }}
+              </button>
+              <button mat-button type="button" [disabled]="laeuft()" (click)="ablehnung.set(null)">
+                {{ texte.steuerNachlaufAbbrechen }}
+              </button>
+            } @else {
+              <button
+                mat-button
+                type="button"
+                [disabled]="laeuft()"
+                (click)="ablehnung.set(markierung.id)"
+              >
+                {{ texte.steuerNachlaufAblehnen }}
+              </button>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+}

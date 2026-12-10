@@ -3,6 +3,14 @@
 Stand: Abgleich der versionierten Konfiguration am 27.11.2026;
 kein Zugriff auf den Zielhost. Deploys laufen über die Pipeline.
 
+## Image-Build bei Updates prüfen
+
+Der Build gibt für die API-, Datenbank-, Keycloak- und SFTP-Images die installierten Paketnamen (Datenbank: Debian, übrige: Ubuntu) und
+Versionen im Build-Log aus. Bei einem Image-Build mit Betriebssystem-Updates die Paketliste im jeweiligen
+Build-Schritt prüfen und sicherstellen, dass die erwarteten aktualisierten Versionen enthalten sind. Die Ausgabe
+ist ein Log-Nachweis des gebauten Image-Inhalts, kein separater Inventar-Export. Images werden weiterhin über die
+CI- und Deploy-Pipeline gebaut und ausgerollt.
+
 ## Wirkung und Grenzen
 
 Der Rollback verwendet die **aktuelle** Compose-Datei. Er setzt das Hauptimage
@@ -22,6 +30,43 @@ Die tatsächliche Rollback-Dauer ist **nicht geprüft**. Das Skript begrenzt
 `compose up` auf 600 Sekunden; das ist keine Zusage für die gesamte Dauer:
 Sperrwartezeit und weitere Schritte kommen hinzu, und ein Timeout bedeutet
 keinen erfolgreichen Rollback.
+
+## Deploy an der Migration gescheitert
+
+Im Deploy-Workflow auf die Fehlermeldung zum Dienst `migration` achten. Die API
+startet erst, wenn der Migrationscontainer erfolgreich beendet wurde. Vor
+jedem weiteren Deploy- oder Rollback-Versuch die Logs des Migrationscontainers
+sichern:
+
+```sh
+docker ps -a --filter label=com.docker.compose.service=migration
+docker logs <migrationscontainer-id> > <sicherer-pfad>/migration.log 2>&1
+```
+
+Ein weiterer Lauf kann den Container ersetzen und damit diese Diagnose
+überschreiben. Logs ausserhalb des öffentlichen Repos sicher aufbewahren und
+nicht unverändert in einen PR oder Kommentar kopieren.
+
+Der Server-Rollback setzt nur Images zurück, nicht die `compose.yml`. Nach
+einer Compose-Änderung kann die aktuelle Datei deshalb weiterhin einen Befehl
+oder Dienst verlangen, den das alte Image nicht kennt; dann scheitert auch
+der Server-Rollback. In diesem Fall den letzten erfolgreichen Deploy-Lauf
+auf `main` ermitteln, dessen Commit und Ergebnis prüfen und genau diesen Lauf
+erneut ausführen. So werden Image und Compose-Datei desselben erfolgreichen
+Stands wiederverwendet:
+
+```sh
+gh run list --workflow infomaniak-deploy.yml --branch main --status success --limit 5
+gh run view <lauf-id>
+gh run rerun <lauf-id>
+```
+
+Das ist kein Datenbank-Rollback. Hat der fehlgeschlagene Lauf die Datenbank
+bereits verändert oder eine Migration teilweise ausgeführt, zuerst den
+tatsächlichen Datenbankstand und die Rückwärtskompatibilität der alten
+Anwendung beurteilen. Bei nicht rückwärtskompatiblen oder irreversiblen
+Schema- oder Datenänderungen den alten Deploy-Lauf nicht blind erneut
+ausführen; eine Wiederherstellung der Datenbank ist ein separates Verfahren.
 
 ### Schema neuer als Image
 Nach einem Rückfall läuft das ältere Image auf dem neueren Schema; Liquibase
@@ -110,3 +155,9 @@ beim Start auf Keycloak über `archiv-auth`. Dadurch entstand ein Deadlock und
 beide Routen antworteten mit 404. Router und ihre Middlewares werden daher am
 selben Dienst definiert, damit die Route nicht von der Gesundheit eines
 anderen Dienstes abhängt. Die statische Compose-Prüfung deckt diese Zuordnung ab.
+
+## Rückfall vor der Härtung des Mandantenregisters (Changeset `047`)
+Der Rollback lässt den Check-Constraint `mandant_schema_name_ck` stehen. Er ist mit älteren Images verträglich, weil
+auch sie den Schemanamen immer aus dem Mandant-Code bilden. Ein älteres Image vergibt beim Start die früheren Rechte
+der App-Rolle auf `public.mandant` wieder (alle Spalten); das nächste Deploy ab Changeset `047` nimmt sie beim Start
+wieder zurück. Kein Eingriff in der Datenbank nötig.

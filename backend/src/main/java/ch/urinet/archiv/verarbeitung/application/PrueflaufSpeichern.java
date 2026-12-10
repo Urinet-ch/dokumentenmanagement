@@ -11,9 +11,11 @@ import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Lauf;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Phase;
 import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Zaehler;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import jakarta.inject.Inject;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -32,11 +34,15 @@ public class PrueflaufSpeichern {
     private final PrueflaufRegister register;
     private final DokumentPrueflaufPort dokumente;
     private final AuftragService auftraege;
+    private final ProtokollBlattVergleich protokoll;
 
-    public PrueflaufSpeichern(PrueflaufRegister register, DokumentPrueflaufPort dokumente, AuftragService auftraege) {
+    @Inject
+    public PrueflaufSpeichern(PrueflaufRegister register, DokumentPrueflaufPort dokumente, AuftragService auftraege,
+                             ProtokollBlattVergleich protokoll) {
         this.register = register;
         this.dokumente = dokumente;
         this.auftraege = auftraege;
+        this.protokoll = protokoll;
     }
 
     /** Legt den Lauf an und reiht Teil 1 ein; leer, wenn für den Monat schon ein Lauf besteht. */
@@ -63,6 +69,11 @@ public class PrueflaufSpeichern {
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Set<String> inArchivierung(Collection<String> schluessel) {
+        return dokumente.inArchivierung(schluessel);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Map<UUID, DokumentStatus> status(Collection<UUID> ids) {
         return dokumente.status(ids);
     }
@@ -70,6 +81,27 @@ public class PrueflaufSpeichern {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public List<Abweichung> abweichungen(UUID id, int anzahl) {
         return register.abweichungen(id, anzahl);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<ManifestVergleich.Fenster> naechstesProtokollfenster(Optional<LocalDate> nach) {
+        return protokoll.naechstes(nach);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Optional<ManifestVergleich.Fenster> protokollfenster(LocalDate datum) {
+        return protokoll.fenster(datum);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollfenster(ManifestVergleich.Fenster fenster,
+            Map<String, ManifestVergleich.ProtokollWurzel> protokollWurzeln) {
+        return protokoll.pruefen(fenster, protokollWurzeln);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ProtokollBlattVergleich.Abweichung> pruefeProtokollkette(ManifestVergleich.Fenster fenster) {
+        return protokoll.pruefeKette(fenster);
     }
 
     /**

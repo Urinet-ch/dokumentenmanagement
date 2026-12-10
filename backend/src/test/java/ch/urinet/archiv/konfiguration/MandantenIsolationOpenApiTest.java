@@ -89,6 +89,10 @@ class MandantenIsolationOpenApiTest {
                 "PATCH /api/v1/quellen/{code}", "PUT /api/v1/quellen/{code}/geheimnis",
                 "POST /api/v1/quellen/{code}/laeufe", "GET /api/v1/quellen/{code}/laeufe",
                 "POST /api/v1/quellen/laeufe/{laufId}/abschliessen");
+        belege(nachweise, "ch.urinet.archiv.vollstaendigkeit.adapter.in.rest.VollstaendigkeitResourceTest",
+                "rechtePersistenzUndProtokollierung",
+                "PUT /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}",
+                "DELETE /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}");
         belege(nachweise, "ch.urinet.archiv.dokument.GeneratorSchritte",
                 "fremdeDublettenUndAliasseNichtErreichbar",
                 "DELETE /api/v1/dokumente/belegnummer-aliase/{art}/{alias}",
@@ -97,6 +101,8 @@ class MandantenIsolationOpenApiTest {
                 "DELETE /api/v1/chat/nachrichten/{id}/bewertung",
                 "GET /api/v1/chat/nachrichten/{id}/bewertung",
                 "PUT /api/v1/chat/nachrichten/{id}/bewertung");
+        belege(nachweise, "ch.urinet.archiv.ki.chat.ChatSchritte", "steuerBewertungFremderMandant",
+                "PUT /api/v1/chat/laeufe/{laufId}/bewertung");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "konfigurationsRessourcenSindWieUnbekannteIDsIsoliert",
                 "GET /api/v1/dokumentarten/{art}/klassifikationen",
@@ -126,7 +132,8 @@ class MandantenIsolationOpenApiTest {
                 "POST /api/v1/dokumente/{id}/wissensquelle",
                 "DELETE /api/v1/dokumente/{id}/wissensquelle");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
-                "jahresexportIdsSindMandantengetrennt", "GET /api/v1/exporte/{id}");
+                "jahresexportIdsSindMandantengetrennt", "GET /api/v1/exporte/{id}",
+                "GET /api/v1/exporte/{id}/datei");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "importUndWissensRessourcenSindMandantengetrennt",
                 "GET /api/v1/importe/{id}",
@@ -149,6 +156,9 @@ class MandantenIsolationOpenApiTest {
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "austrittEinerFremdenBenutzerkennungIstWieEineUnbekannteKennung",
                 "POST /api/v1/protokoll/benutzer/{benutzer}/austritt");
+        belege(nachweise, "ch.urinet.archiv.steuerunterlagen.SteuerJahresfreigabeSchritte",
+                "mandantenschemaPruefen",
+                "POST /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen");
         belege(nachweise, "ch.urinet.archiv.konfiguration.MandantenIsolationIT",
                 "wissensseitenBleibenBeimMandantenAusDerAnmeldung",
                 "GET /api/v1/wissensseiten/{id}",
@@ -159,6 +169,36 @@ class MandantenIsolationOpenApiTest {
                 "GET /api/v1/wissensseiten/{id}/versionen/{nummer}",
                 "POST /api/v1/wissensseiten/{id}/webseitenfreigabe",
                 "GET /api/v1/wissensseiten/{id}/webseitenfreigabe");
+        belege(nachweise, "ch.urinet.archiv.stapel.StapelWebSchritte", "fremderStapelNichtAuffindbar",
+                "GET /api/v1/stapel/{id}",
+                "GET /api/v1/stapel/{id}/seiten/{nummer}/vorschau",
+                "POST /api/v1/stapel/{id}/neu-analysieren",
+                "POST /api/v1/stapel/{id}/als-ein-dokument");
+        belege(nachweise, "ch.urinet.archiv.ki.SteuerNachlaufIsolationTest",
+                "vorschlaegeUndNachlaufSindMandantengetrenntUndNurFuerBerechtigte",
+                "GET /api/v1/steuer-nachlaeufe/{auftragId}",
+                "POST /api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen",
+                "GET /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege",
+                "POST /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren");
+        belege(nachweise, "ch.urinet.archiv.steuer.SteuerUebersichtSchritte", "mandantenIsolation",
+                "GET /api/v1/steuer/uebersicht/{jahr}",
+                "PATCH /api/v1/steuer/uebersicht/{jahr}/mehrfach",
+                "GET /api/v1/dokumente/{id}/steuer-markierungen",
+                "POST /api/v1/dokumente/{id}/steuer-markierungen",
+                "PATCH /api/v1/dokumente/{id}/steuer-markierungen/mehrfach",
+                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
+                "PATCH /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}",
+                "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen",
+                "POST /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen",
+                "GET /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie",
+                "GET /api/v1/steuerjahre/{jahr}/export/csv",
+                "GET /api/v1/steuerjahre/{jahr}/export/xlsx");
+        belege(nachweise, "ch.urinet.archiv.steuer.application.SteuerMappeSchritte", "mappeMandantAusToken",
+                "POST /api/v1/steuerjahre/{jahr}/mappen");
+        belege(nachweise, "ch.urinet.archiv.steuer.application.SteuerMappeSchritte", "mappeVerborgen",
+                "GET /api/v1/steuerjahre/{jahr}/mappen/{id}",
+                "GET /api/v1/steuer-mappen/{id}",
+                "GET /api/v1/steuerjahre/{jahr}/mappen/{id}/download");
         return Map.copyOf(nachweise);
     }
 

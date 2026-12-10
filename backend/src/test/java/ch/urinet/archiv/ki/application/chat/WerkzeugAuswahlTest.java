@@ -25,6 +25,34 @@ class WerkzeugAuswahlTest {
     private static final MandantCode URINET = new MandantCode("urinet");
 
     @Test
+    void steuerwerkzeugNurMitSteuerrechtUndAktiverFunktion() {
+        WerkzeugAuswahl aktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> true);
+        WerkzeugAuswahl inaktiv = new WerkzeugAuswahl(m -> false, m -> false, m -> false);
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.INHABER), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("INHABER").isTrue();
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.TREUHAENDER), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("TREUHAENDER").isFalse();
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.MITARBEITER), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("MITARBEITER").isFalse();
+        assertThat(aktiv.erlaubt(WerkzeugKontext.fuer(URINET, new Benutzer("b", Rolle.GESCHAEFTSSTELLE), null),
+                WerkzeugAuswahl.STEUER_UEBERSICHT)).as("GESCHAEFTSSTELLE").isFalse();
+        for (Rolle rolle : Rolle.values()) {
+            WerkzeugKontext kontext = WerkzeugKontext.fuer(URINET, new Benutzer("b", rolle), null);
+            assertThat(inaktiv.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isFalse();
+        }
+    }
+
+    @Test
+    void steuerwerkzeugFuerTreuhandNurMitAktuellerFreigabe() {
+        var kontext = WerkzeugKontext.fuer(URINET, new Benutzer("treuhand", Rolle.TREUHAENDER), null);
+        WerkzeugAuswahl freigegeben = new WerkzeugAuswahl(m -> false, m -> false, m -> true,
+                k -> k.mandant().equals(URINET) && k.benutzer().id().equals("treuhand"));
+        WerkzeugAuswahl gesperrt = new WerkzeugAuswahl(m -> false, m -> false, m -> true, k -> false);
+        assertThat(freigegeben.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isTrue();
+        assertThat(gesperrt.erlaubt(kontext, WerkzeugAuswahl.STEUER_UEBERSICHT)).isFalse();
+    }
+
+    @Test
     void vollstaendigkeitFehltFuerRollenOhneA3UndA4() {
         WerkzeugAuswahl auswahl = new WerkzeugAuswahl(m -> false, m -> true);
         for (Rolle rolle : Rolle.values()) {

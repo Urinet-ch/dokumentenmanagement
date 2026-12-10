@@ -15,6 +15,7 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.sql.Connection;
@@ -26,6 +27,7 @@ import java.util.List;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Req 16.7, Vorab-Korrektur 3 aus dem Review von PR #35: Fehler der Datenbank und abgelehnte Tokens hinterlassen keine
@@ -126,18 +128,18 @@ public class LogSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (mitschnitt != null) {
-            mitschnitt.close();
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (String[] art : angelegteArten) {
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
+    public void aufraeumen() {
+        assertAll("Log-Szenario zurücksetzen",
+                () -> {
+                    if (mitschnitt != null) mitschnitt.close();
+                },
+                () -> assertAll("Dokumentarten entfernen", angelegteArten.stream().<Executable>map(art -> () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
                         "delete from " + art[0] + ".dokumentart where code = ?")) {
-                    loeschen.setString(1, art[1]);
-                    loeschen.executeUpdate();
-                }
-            }
-        }
+                        loeschen.setString(1, art[1]);
+                        loeschen.executeUpdate();
+                    }
+                })));
     }
 }

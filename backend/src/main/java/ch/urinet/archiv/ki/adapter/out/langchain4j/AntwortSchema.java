@@ -8,7 +8,15 @@ import com.networknt.schema.InputFormat;
 import com.networknt.schema.Schema;
 import com.networknt.schema.SchemaRegistry;
 import com.networknt.schema.SpecificationVersion;
-import dev.langchain4j.internal.JsonSchemaElementUtils;
+import dev.langchain4j.model.chat.request.json.JsonArraySchema;
+import dev.langchain4j.model.chat.request.json.JsonBooleanSchema;
+import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
+import dev.langchain4j.model.chat.request.json.JsonIntegerSchema;
+import dev.langchain4j.model.chat.request.json.JsonNumberSchema;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
+import dev.langchain4j.model.chat.request.json.JsonReferenceSchema;
+import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
+import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import dev.langchain4j.service.output.JsonSchemas;
 
 import java.util.Collections;
@@ -19,7 +27,8 @@ import java.util.Map;
 /**
  * Prüft die Rohantwort des Modells gegen das strikte Antwortschema, wie es im {@code response_format} hinausgeht (Req
  * 7.3): alle Felder {@code required}, {@code additionalProperties: false}, Typen und Enums. LangChain4j selbst füllt
- * fehlende Felder mit {@code null}; eine solche Antwort ist hier ein Schemafehler und löst die eine Nachfrage aus.
+ * fehlende Felder mit {@code null}; eine solche Antwort ist ausser bei Steuerwerten ein Schemafehler und löst die
+ * eine Nachfrage aus. Ungültige einzelne Steuerwerte werden vor der Prüfung als fehlend behandelt.
  */
 public final class AntwortSchema {
 
@@ -47,11 +56,53 @@ public final class AntwortSchema {
 
     static String json(Class<?> antworttyp) {
         try {
-            return new ObjectMapper().writeValueAsString(JsonSchemaElementUtils.toMap(
+            return new ObjectMapper().writeValueAsString(striktesSchema(
                     JsonSchemas.jsonSchemaFrom(antworttyp).orElseThrow().rootElement(), true));
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Antwortschema nicht serialisierbar", e);
         }
+    }
+
+    private static Map<String, Object> striktesSchema(JsonSchemaElement element, boolean pflicht) {
+        Map<String, Object> schema = new LinkedHashMap<>();
+        if (element instanceof JsonReferenceSchema referenz) {
+            if (referenz.reference() != null) {
+                schema.put("$ref", "#/$defs/" + referenz.reference());
+            }
+            return schema;
+        }
+        String typ = switch (element) {
+            case JsonObjectSchema ignoriert -> "object";
+            case JsonArraySchema ignoriert -> "array";
+            case JsonEnumSchema ignoriert -> "string";
+            case JsonStringSchema ignoriert -> "string";
+            case JsonIntegerSchema ignoriert -> "integer";
+            case JsonNumberSchema ignoriert -> "number";
+            case JsonBooleanSchema ignoriert -> "boolean";
+            default -> throw new IllegalArgumentException("Unbekannter JSON-Schematyp: " + element.getClass().getName());
+        };
+        schema.put("type", pflicht ? typ : List.of(typ, "null"));
+        if (element.description() != null) {
+            schema.put("description", element.description());
+        }
+        if (element instanceof JsonObjectSchema objekt) {
+            Map<String, Object> eigenschaften = new LinkedHashMap<>();
+            objekt.properties().forEach((name, wert) ->
+                    eigenschaften.put(name, striktesSchema(wert, objekt.required().contains(name))));
+            schema.put("properties", eigenschaften);
+            schema.put("required", List.copyOf(objekt.properties().keySet()));
+            schema.put("additionalProperties", false);
+            if (!objekt.definitions().isEmpty()) {
+                Map<String, Object> definitionen = new LinkedHashMap<>();
+                objekt.definitions().forEach((name, wert) -> definitionen.put(name, striktesSchema(wert, true)));
+                schema.put("$defs", definitionen);
+            }
+        } else if (element instanceof JsonArraySchema array) {
+            schema.put("items", array.items() == null ? Map.of() : striktesSchema(array.items(), true));
+        } else if (element instanceof JsonEnumSchema auswahl) {
+            schema.put("enum", auswahl.enumValues());
+        }
+        return schema;
     }
 
     /** {@code true}, wenn der Text gültiges JSON nach dem strikten Schema ist; leerer Text oder {@code null} nie. */

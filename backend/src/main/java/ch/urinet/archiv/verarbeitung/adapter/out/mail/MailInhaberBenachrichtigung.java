@@ -230,6 +230,10 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
         return switch (befund.quelle()) {
             case DOKUMENT -> Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
                     ? "UriNet Archiv: Dublettenprüfung für Dokument " + befund.gegenstand() + " fehlgeschlagen"
+                    : Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
+                    ? "UriNet Archiv: Entscheid für Stapel " + befund.gegenstand() + " ungültig"
+                    : Befund.STAPEL_ABSCHLUSS_OFFEN.equals(befund.status())
+                    ? "UriNet Archiv: Stapel " + befund.gegenstand() + " nicht abgeschlossen"
                     : "UriNet Archiv: Dokument " + befund.gegenstand() + " hängt in " + befund.status();
             case MANIFEST -> "UriNet Archiv: Manifest " + befund.gegenstand() + " für " + mandant.wert() + " "
                     + befund.status();
@@ -237,6 +241,7 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
             case VERWALTUNG -> "UriNet Archiv: Verwaltungsvorgang " + befund.gegenstand() + " ungeklärt";
             case ABGLEICH -> "UriNet Archiv: Abweichung in der Benutzerverwaltung";
             case VERWALTUNGSALARM -> "UriNet Archiv: Alarm der Benutzerverwaltung";
+            case SCAN -> "UriNet Archiv: Scan-Eingang " + befund.gegenstand() + " fehlgeschlagen";
         };
     }
 
@@ -253,6 +258,15 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                             + "gesperrt; Betreiber benachrichtigen."
                         : "Die Dublettenprüfung für Dokument " + befund.gegenstand() + " ist fehlgeschlagen und wird "
                             + "erneut eingereiht. Bis zur erfolgreichen Prüfung ist die Bestätigung gesperrt."
+                    : Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status())
+                    ? "Der Entscheid für den abgeschlossenen Stapel " + befund.gegenstand()
+                        + " ist unerwartet. Die Stapelsperre wurde nicht nachgeführt. "
+                        + "Im Log nach der Stapel-ID suchen und Betreiber benachrichtigen."
+                    : Befund.STAPEL_ABSCHLUSS_OFFEN.equals(befund.status())
+                    ? "Alle Dokumente des Stapels " + befund.gegenstand() + " sind entschieden, aber das Stapel-Original "
+                        + "ist länger als die eingestellte Grenze (archiv.ueberwachung.grenze) nicht abgeschlossen. Es "
+                        + "liegt ungesperrt unter eingang/.\n\nIm Stapelprotokoll und im Log nach der Stapel-ID suchen "
+                        + "(Auftrag STAPEL_ABSCHLUSS) und Betreiber benachrichtigen."
                     : "Das Dokument " + befund.gegenstand() + " steht länger als die eingestellte Grenze (archiv.ueberwachung.grenze) im "
                         + "Status " + befund.status() + ".\n\nIm Eingangskorb prüfen und «Wiederholen» wählen; steht es in "
                         + "VERARBEITUNG, im Log nach der Dokument-ID suchen.";
@@ -276,9 +290,12 @@ public class MailInhaberBenachrichtigung implements InhaberBenachrichtigung {
                     + java.util.Objects.requireNonNull(befund.erstmals(), "Zeit des Verwaltungsalarms fehlt")
                     + "\nVorgang: " + befund.gegenstand()
                     + "\n\nDen Betreiber zur Klärung benachrichtigen.";
+            case SCAN -> "Der Scan " + befund.gegenstand() + " konnte nicht übernommen werden ("
+                    + befund.status() + "). Die Datei im Fehlerverzeichnis prüfen und erneut scannen.";
         };
         return "Mandant: " + mandant.wert() + "\n" + was
-                + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status()) ? "\n"
+                + (Befund.DUBLETTENPRUEFUNG_FEHLER.equals(befund.status())
+                || Befund.STAPEL_ENTSCHEID_UNGUELTIG.equals(befund.status()) ? "\n"
                 : "\n\nZu diesem Befund kommt keine weitere Mail, bis er behoben ist.\n");
     }
 

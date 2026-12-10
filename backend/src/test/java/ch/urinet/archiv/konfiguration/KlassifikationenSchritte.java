@@ -16,6 +16,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -28,6 +29,7 @@ import java.util.UUID;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class KlassifikationenSchritte {
 
@@ -393,31 +395,30 @@ public class KlassifikationenSchritte {
     }
 
     @After(order = 0)
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
         Map<String, List<UUID>> idsJeMandant = new LinkedHashMap<>();
         dokumente.values().forEach(dokument -> idsJeMandant.computeIfAbsent(dokument.mandant(), ignored ->
                 new ArrayList<>()).add(dokument.id()));
-        idsJeMandant.forEach((mandant, ids) -> {
-            try {
-                Testdokumente.loeschen(datenbank.get(), mandant, ids);
-            } catch (SQLException e) {
-                throw new IllegalStateException("Testdokumente konnten nicht entfernt werden", e);
-            }
-        });
-        for (Zuordnung zuordnung : eigeneZuordnungen.reversed()) {
-            Response loeschen = mitVersion("inhaber-" + zuordnung.mandant())
-                    .delete("/api/v1/dokumentarten/" + zuordnung.art() + "/klassifikationen/"
-                            + zuordnung.klassifikation());
-            assertThat(loeschen.statusCode()).as(loeschen.asString()).isIn(204, 404);
-        }
-        for (Eigene eigene : eigeneKlassifikationen.reversed()) {
-            Response loeschen = mitVersion("inhaber-" + eigene.mandant())
-                    .delete("/api/v1/klassifikationen/" + eigene.code());
-            assertThat(loeschen.statusCode()).as(loeschen.asString()).isIn(204, 404);
-        }
-        dokumente.clear();
-        eigeneKlassifikationen.clear();
-        eigeneZuordnungen.clear();
+        assertAll("Klassifikationen zurücksetzen",
+                () -> assertAll("Dokumente entfernen", idsJeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> assertAll("Zuordnungen entfernen", eigeneZuordnungen.reversed().stream().<Executable>map(zuordnung -> () -> {
+                    Response loeschen = mitVersion("inhaber-" + zuordnung.mandant())
+                            .delete("/api/v1/dokumentarten/" + zuordnung.art() + "/klassifikationen/"
+                                    + zuordnung.klassifikation());
+                    assertThat(loeschen.statusCode()).as(loeschen.asString()).isIn(204, 404);
+                })),
+                () -> assertAll("Klassifikationen entfernen", eigeneKlassifikationen.reversed().stream()
+                        .<Executable>map(eigene -> () -> {
+                            Response loeschen = mitVersion("inhaber-" + eigene.mandant())
+                                    .delete("/api/v1/klassifikationen/" + eigene.code());
+                            assertThat(loeschen.statusCode()).as(loeschen.asString()).isIn(204, 404);
+                        })),
+                () -> {
+                    dokumente.clear();
+                    eigeneKlassifikationen.clear();
+                    eigeneZuordnungen.clear();
+                });
     }
 
     private io.restassured.specification.RequestSpecification mitVersion(String benutzer) {

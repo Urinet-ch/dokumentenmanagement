@@ -1,6 +1,7 @@
 package ch.urinet.archiv.integration.adapter.out.imap;
 
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Anhang;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import jakarta.activation.DataHandler;
 import jakarta.mail.Part;
 import jakarta.mail.Session;
@@ -17,12 +18,15 @@ import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 /**
  * Auswahl der Anhänge und des Textes (Spec 02, Req 1.2, 1.3): eingebettete Bilder sind kein Anhang, angehängte
@@ -57,6 +61,186 @@ class MailTeileTest {
         assertThat(MailTeile.ohneMarkup("<html><head><style>p{}</style></head><body><p>Guten Tag</p>"
                 + "<script>alert(1)</script>Rechnung&nbsp;&amp;&nbsp;Offerte<br>Gruss</body></html>"))
                 .isEqualTo("Guten Tag\nRechnung & Offerte\nGruss");
+    }
+
+    @Test
+    void absenderbestaetigungVerlangtErgebnisDesKonfiguriertenEmpfangsservers() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+        MimeMessage bestaetigt = neuGelesen(nachricht);
+
+        assertThat(MailTeile.absenderBestaetigt(bestaetigt, "mail-auth")).isTrue();
+        assertThat(MailTeile.absenderBestaetigt(bestaetigt, "")).isFalse();
+
+        bestaetigt.setHeader("Authentication-Results",
+                "\"mail-auth\" 1; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(bestaetigt), "mail-auth")).isTrue();
+
+        bestaetigt.setHeader("Authentication-Results", "anderer-auth; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(bestaetigt, "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderpruefungGibtNurBegrenzteProtokolldatenZurueck() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+
+        assertThat(MailTeile.absenderpruefung(neuGelesen(nachricht), "mail-auth"))
+                .isEqualTo(new Absenderpruefung(true, Absenderpruefung.Grund.BESTAETIGT,
+                        Optional.of("mail-auth"), Absenderpruefung.DmarcErgebnis.PASS));
+
+        nachricht.setHeader("Authentication-Results", "fremd-auth; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderpruefung(neuGelesen(nachricht), "mail-auth"))
+                .isEqualTo(new Absenderpruefung(false, Absenderpruefung.Grund.AUTHSERV_ID_ABWEICHEND,
+                        Optional.of("fremd-auth"), Absenderpruefung.DmarcErgebnis.PASS));
+    }
+
+    @Test
+    void absenderbestaetigungBeachtetKommentareUndQuotedStrings() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth (synthetic receiver); dmarc / 1 = pass (aligned) reason=\"synthetic; marker\" "
+                        + "header (synthetic) . from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isTrue();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass reason=\"synthetic header\" header.from=another.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungAkzeptiertNurPassendenDmarcTrefferImOberstenKopf() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=fail header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results", "mail-auth; dkim=pass header.d=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.addHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungLehntUnvollstaendigeErgebnisseAb() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass (synthetic");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungLehntMehrereDmarcErgebnisseAb() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; dmarc=fail header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungPrueftAuchDenRestDesKopfs() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; note (synthetic) remainder");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; dmarc=pass header.from=example.invalid; note=\"synthetic");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungWertetKeineErgebnisseAusKommentarenOderZitaten() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; spf=pass (synthetic dmarc=pass header.from=example.invalid)");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; spf=pass reason=\"synthetic dmarc=pass header.from=example.invalid\"");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void absenderbestaetigungErkenntGleichheitszeichenImWert() throws Exception {
+        MimeMessage nachricht = nachrichtFuerAbsenderpruefung();
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; smtp=pass smtp.mailfrom=SRS0=TOKEN=sender@example.invalid; "
+                        + "dmarc=pass header.from=example.invalid");
+
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isTrue();
+
+        nachricht.setHeader("Authentication-Results",
+                "mail-auth; smtp=pass smtp.mailfrom=synthetic=value; dmarc=pass header.from=example.invalid");
+        assertThat(MailTeile.absenderBestaetigt(neuGelesen(nachricht), "mail-auth")).isFalse();
+    }
+
+    @Test
+    void mimeTiefeAnDerGrenzeUndDarueber() throws Exception {
+        MimeMessage nachricht = neuGelesen(nachricht(verschachtelt(3)));
+        assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 3, Duration.ofSeconds(5)).text())
+                .isEqualTo("Synthetischer Text");
+        assertThatThrownBy(() -> MailTeile.lesen(neuGelesen(nachricht(verschachtelt(4))), verzeichnis,
+                SCHWELLE, false, 3, Duration.ofSeconds(5)))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+        assertThatThrownBy(() -> MailTeile.lesen(neuGelesen(nachricht(verschachtelt(4))), verzeichnis,
+                SCHWELLE, true, 3, Duration.ofSeconds(5)))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+    }
+
+    @Test
+    void zeitgrenzeUndGrosserHtmlText() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("<p>" + "x".repeat(MailTeile.MAX_TEXT) + "</p>", "html"));
+        MimeMessage nachricht = neuGelesen(nachricht(inhalt));
+        assertThatThrownBy(() -> MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 32, Duration.ofNanos(1)))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+        assertTimeoutPreemptively(Duration.ofSeconds(3), () ->
+                assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE).text()).isNotEmpty());
+    }
+
+    @Test
+    void zeitgrenzeGiltAuchBeiDerHtmlBereinigung() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("<p>" + "x".repeat(20_000) + "</p>", "html"));
+        MimeMessage nachricht = neuGelesen(nachricht(inhalt));
+        AtomicLong uhr = new AtomicLong();
+        assertThatThrownBy(() -> MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 32,
+                Duration.ofNanos(500), Duration.ofNanos(20), uhr::getAndIncrement))
+                .isInstanceOf(MailTeile.GrenzeUeberschritten.class);
+        uhr.set(0);
+        assertThat(MailTeile.lesen(nachricht, verzeichnis, SCHWELLE, false, 32, Duration.ofNanos(500),
+                Duration.ofNanos(500), uhr::getAndIncrement).text()).hasSize(20_000);
+    }
+
+    @Test
+    void normaleNachrichtMitAnhangBleibtUnveraendert() throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("Synthetischer Text", "plain"));
+        inhalt.addBodyPart(datei(PDF, "application/pdf", "beilage.pdf", Part.ATTACHMENT, null));
+        MailTeile teile = lesen(inhalt);
+        assertThat(teile.text()).isEqualTo("Synthetischer Text");
+        assertThat(namen(teile)).containsExactly("beilage.pdf");
+        assertThat(Files.readAllBytes(teile.anhaenge().getFirst().datei())).isEqualTo(PDF);
+    }
+
+    private static MimeMultipart verschachtelt(int tiefe) throws Exception {
+        MimeMultipart inhalt = new MimeMultipart("mixed");
+        inhalt.addBodyPart(text("Synthetischer Text", "plain"));
+        for (int i = 1; i < tiefe; i++) {
+            MimeBodyPart teil = new MimeBodyPart();
+            teil.setContent(inhalt);
+            MimeMultipart aussen = new MimeMultipart("mixed");
+            aussen.addBodyPart(teil);
+            inhalt = aussen;
+        }
+        return inhalt;
     }
 
     @Test
@@ -161,6 +345,13 @@ class MailTeileTest {
         nachricht.setSubject("Test");
         nachricht.setContent(inhalt);
         nachricht.saveChanges();
+        return nachricht;
+    }
+
+    private static MimeMessage nachrichtFuerAbsenderpruefung() throws Exception {
+        MimeMessage nachricht = new MimeMessage(SITZUNG);
+        nachricht.setFrom("sender@example.invalid");
+        nachricht.setText("synthetisch");
         return nachricht;
     }
 

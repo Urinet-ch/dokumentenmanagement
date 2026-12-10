@@ -10,7 +10,9 @@ import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,12 +32,25 @@ public class VerarbeitungSpeichern {
     private final DokumentVerarbeitungPort dokumente;
     private final AuftragService auftraege;
     private final KonfigurationLesen konfiguration;
+    private final int kontingentSchwelle;
+    private final Duration kontingentZeitfenster;
 
     public VerarbeitungSpeichern(DokumentVerarbeitungPort dokumente, AuftragService auftraege,
-                                 KonfigurationLesen konfiguration) {
+                                 KonfigurationLesen konfiguration,
+                                 @ConfigProperty(name = "archiv.ocr.kontingent.schwelle", defaultValue = "3")
+                                 int kontingentSchwelle,
+                                 @ConfigProperty(name = "archiv.ocr.kontingent.zeitfenster", defaultValue = "PT15M")
+                                 Duration kontingentZeitfenster) {
+        if (kontingentSchwelle < 1 || kontingentSchwelle > 1000
+                || kontingentZeitfenster.compareTo(Duration.ofSeconds(1)) < 0
+                || kontingentZeitfenster.compareTo(Duration.ofDays(1)) > 0) {
+            throw new IllegalArgumentException("Ungültige OCR-Kontingentgrenze");
+        }
         this.dokumente = dokumente;
         this.auftraege = auftraege;
         this.konfiguration = konfiguration;
+        this.kontingentSchwelle = kontingentSchwelle;
+        this.kontingentZeitfenster = kontingentZeitfenster;
     }
 
     @Transactional(Transactional.TxType.REQUIRES_NEW)
@@ -54,6 +69,16 @@ public class VerarbeitungSpeichern {
     public boolean beginnen(Auftrag auftrag, UUID id) {
         auftraege.anspruchSichern(auftrag);
         return dokumente.verarbeitungBeginnen(id);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public Start starten(Auftrag auftrag, UUID id) {
+        auftraege.anspruchSichern(auftrag);
+        if (dokumente.verarbeitungskontingentErreicht(id, kontingentSchwelle, kontingentZeitfenster)) {
+            return dokumente.verarbeitungskontingentUeberspringen(id, kontingentText())
+                    ? Start.KONTINGENT : Start.NICHT_GESTARTET;
+        }
+        return dokumente.verarbeitungBeginnen(id) ? Start.GESTARTET : Start.NICHT_GESTARTET;
     }
 
     /**
@@ -114,5 +139,21 @@ public class VerarbeitungSpeichern {
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public boolean fehlerSetzen(UUID id, String fehlertext) {
         return dokumente.fehlerSetzen(id, fehlertext);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public boolean grenzfehlerSetzen(long auftragId, UUID id, String fehlertext) {
+        dokumente.verarbeitungsgrenzeFesthalten(auftragId, id, kontingentZeitfenster);
+        return dokumente.fehlerSetzen(id, fehlertext);
+    }
+
+    private static String kontingentText() {
+        return "Die Umwandlung wurde nicht gestartet. Das Original ist unverändert. Bitte später erneut versuchen.";
+    }
+
+    public enum Start {
+        GESTARTET,
+        KONTINGENT,
+        NICHT_GESTARTET
     }
 }

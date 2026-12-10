@@ -1,5 +1,5 @@
 import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
@@ -12,7 +12,12 @@ import { Aktion, Rolle, darf } from '../gemeinsam/anmeldung/rechte';
 import { ONLINE } from '../gemeinsam/online';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { UMGEBUNG } from '../../umgebung/umgebung';
-import { VERMERK_SCHLUESSEL, vermerkAblegen, vermerkKennung, vermerkeLesen } from '../hilfe/einfuehrung-vermerk-speicher';
+import {
+  VERMERK_SCHLUESSEL,
+  vermerkAblegen,
+  vermerkKennung,
+  vermerkeLesen,
+} from '../hilfe/einfuehrung-vermerk-speicher';
 import { Abmeldung } from './abmeldung';
 import { KontoSeite } from './konto-seite';
 
@@ -36,7 +41,11 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
   let eintraege: ReturnType<typeof signal<Eintrag[]>>;
   let abmelden: ReturnType<typeof vi.fn>;
 
-  function als(rolle: Rolle | null, mandant: string | null = 'urinet', mehr: Partial<Benutzer> = {}) {
+  function als(
+    rolle: Rolle | null,
+    mandant: string | null = 'urinet',
+    mehr: Partial<Benutzer> = {},
+  ) {
     anmeldung.benutzer.set({ id: SUB, name: 'Muster Hans', mandant, rolle, ...mehr });
   }
 
@@ -67,7 +76,7 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
         { provide: ONLINE, useValue: online },
         // Nur die Anzeige; die Seite ruft an der Warteschlange nichts auf (nie löschen, Spec 01, Req 4.11)
         { provide: WarteschlangeService, useValue: { eintraege } },
-        { provide: Abmeldung, useValue: { abmelden } },
+        { provide: Abmeldung, useValue: { anfragen: abmelden } },
       ],
     });
   });
@@ -82,7 +91,14 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     als('mitarbeiter', 'urinet', { benutzername: 'hmuster', email: 'hans@example.invalid' });
     const element = await zeigen();
     const person = text(element, 'konto-person');
-    for (const teil of ['Muster Hans', 'hmuster', 'hans@example.invalid', 'Mitarbeiter', 'urinet', T.person.hinweis]) {
+    for (const teil of [
+      'Muster Hans',
+      'hmuster',
+      'hans@example.invalid',
+      'Mitarbeiter',
+      'urinet',
+      T.person.hinweis,
+    ]) {
       expect(person).toContain(teil);
     }
     expect(element.textContent).not.toContain(SUB);
@@ -92,9 +108,9 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
   it('lässt fehlende Angaben weg (Req 11.3, 11.11)', async () => {
     als(null, null);
     const element = await zeigen();
-    expect([...element.querySelectorAll('[data-test=konto-person] dt')].map((dt) => dt.textContent)).toEqual([
-      T.person.name,
-    ]);
+    expect(
+      [...element.querySelectorAll('[data-test=konto-person] dt')].map((dt) => dt.textContent),
+    ).toEqual([T.person.name]);
     expect(element.querySelector('[data-test=konto-hilfe]')).toBeNull();
     for (const test of ['konto-sicherheit', 'konto-darstellung', 'konto-abmelden']) {
       expect(element.querySelector(`[data-test=${test}]`), test).not.toBeNull();
@@ -126,9 +142,13 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     online.set(false);
     const element = await zeigen();
     expect(element.querySelector('[data-test=konto-sicherheit] a')).toBeNull();
-    const knoepfe = [...element.querySelectorAll<HTMLButtonElement>('[data-test=konto-sicherheit] button')];
+    const knoepfe = [
+      ...element.querySelectorAll<HTMLButtonElement>('[data-test=konto-sicherheit] button'),
+    ];
     expect(knoepfe).toHaveLength(4);
-    expect(knoepfe.every((k) => k.disabled && k.getAttribute('aria-describedby') === 'konto-offline')).toBe(true);
+    expect(
+      knoepfe.every((k) => k.disabled && k.getAttribute('aria-describedby') === 'konto-offline'),
+    ).toBe(true);
     expect(text(element, 'konto-offline')).toContain(T.sicherheit.offline);
   });
 
@@ -136,7 +156,8 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     als('mitarbeiter');
     localStorage.setItem('archiv.farbschema', 'dunkel');
     const element = await zeigen();
-    const knopf = (wert: string) => element.querySelector<HTMLButtonElement>(`[data-test=farbschema-${wert}]`)!;
+    const knopf = (wert: string) =>
+      element.querySelector<HTMLButtonElement>(`[data-test=farbschema-${wert}]`)!;
     expect(knopf('dunkel').getAttribute('aria-pressed')).toBe('true');
     knopf('hell').click();
     TestBed.tick();
@@ -151,6 +172,9 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
   it('bietet mit Rolle «Einführung erneut zeigen» und die Anleitung (Req 11.7)', async () => {
     als('treuhaender');
     const element = await zeigen();
+    expect(element.querySelector('[data-test=konto-darstellung] a')?.getAttribute('href')).toBe(
+      '/?anpassen=',
+    );
     const links = [...element.querySelectorAll<HTMLAnchorElement>('[data-test=konto-hilfe] a')];
     expect(links.map((a) => [a.textContent?.trim(), a.getAttribute('href')])).toEqual([
       [TEXTE.einfuehrung.erneut, '/?einfuehrung='],
@@ -163,15 +187,23 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     eintraege.set([{ id: '1' }, { id: '2' }] as Eintrag[]);
     const element = await zeigen();
     expect(text(element, 'konto-aufnahmen')).toBe(T.geraet.aufnahmen(2));
-    expect(element.querySelector('[data-test=konto-geraet] a')?.getAttribute('href')).toBe('/erfassen');
+    expect(element.querySelector('[data-test=konto-geraet] a')?.getAttribute('href')).toBe(
+      '/erfassen',
+    );
   });
 
   it('zeigt ohne Recht A1 oder ohne Mandant weder Zähler noch Link (Req 11.8)', async () => {
     eintraege.set([{ id: '1' }] as Eintrag[]);
-    for (const [rolle, mandant] of [['treuhaender', 'urinet'], ['mitarbeiter', null]] as [Rolle, string | null][]) {
+    for (const [rolle, mandant] of [
+      ['treuhaender', 'urinet'],
+      ['mitarbeiter', null],
+    ] as [Rolle, string | null][]) {
       als(rolle, mandant);
       const element = await zeigen();
-      expect(element.querySelector('[data-test=konto-aufnahmen]'), `${rolle}/${mandant}`).toBeNull();
+      expect(
+        element.querySelector('[data-test=konto-aufnahmen]'),
+        `${rolle}/${mandant}`,
+      ).toBeNull();
       expect(element.querySelector('[data-test=konto-geraet] a')).toBeNull();
       expect(element.querySelector('[data-test=konto-entfernen]')).not.toBeNull();
     }
@@ -187,7 +219,9 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen]')!.click();
     TestBed.tick();
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen-ja]')!.click();
-    await vi.waitFor(() => expect(element.querySelector('[data-test=konto-entfernen-fehler]')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(element.querySelector('[data-test=konto-entfernen-fehler]')).not.toBeNull(),
+    );
     expect(text(element, 'konto-entfernen-fehler')).toBe(T.geraet.fehler);
     expect(element.querySelector('[data-test=konto-entfernt]')).toBeNull();
     vi.restoreAllMocks();
@@ -215,7 +249,9 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen]')!.click();
     fixture.detectChanges();
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen-ja]')!.click();
-    await vi.waitFor(() => expect(element.querySelector('[data-test=konto-entfernt]')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(element.querySelector('[data-test=konto-entfernt]')).not.toBeNull(),
+    );
     expect(sessionStorage.getItem(`archiv.eingangskorb.entwurf.v1:${SUB}:d1`)).toBeNull();
   });
 
@@ -235,9 +271,12 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen]')!.click();
     TestBed.tick();
     expect(text(element, 'konto-entfernen-frage')).toBe(T.geraet.frage);
+    expect(text(element, 'konto-entfernen-frage')).not.toMatch(/Startseite/i);
     expect(localStorage.getItem('archiv.farbschema')).toBe('dunkel');
     element.querySelector<HTMLButtonElement>('[data-test=konto-entfernen-ja]')!.click();
-    await vi.waitFor(() => expect(element.querySelector('[data-test=konto-entfernt]')).not.toBeNull());
+    await vi.waitFor(() =>
+      expect(element.querySelector('[data-test=konto-entfernt]')).not.toBeNull(),
+    );
 
     expect(localStorage.getItem('archiv.farbschema')).toBeNull();
     expect(localStorage.getItem(`archiv.branding.${location.hostname}`)).toBeNull();
@@ -248,6 +287,9 @@ describe('Mein Konto (Spec 06, Req 11)', () => {
     expect(localStorage.getItem(VERMERK_SCHLUESSEL)).not.toBeNull();
     expect(anmeldung.angemeldet()).toBe(true);
     expect(abmelden).not.toHaveBeenCalled();
+    TestBed.inject(HttpTestingController).expectNone((anfrage) =>
+      anfrage.url.endsWith('/api/v1/ich/startseite'),
+    );
   });
 
   it('«Abbrechen» lässt alles stehen (Req 11.9)', async () => {

@@ -1,0 +1,63 @@
+# Restore-Probe: Diagnose
+
+Dieses Runbook ergänzt die [Wiederherstellungsanleitung](../wiederherstellung.md). Es behandelt Fehlerbilder aus den
+ersten echten Läufen; für den vollständigen Restore-Ablauf gilt weiterhin die Wiederherstellungsanleitung.
+
+## Ablauf der Probe
+
+1. Das Lauf-Manifest des jüngsten vollständigen Sicherungslaufs auswählen und seine Prüfsummen im Register abgleichen.
+2. Alle benötigten Chiffrate aus der Zweitkopie holen und einzeln beim Probe-Gate mit ihrer SHA-256 registrieren.
+3. Die Probe erst starten, wenn das Gate alle erwarteten Artefakte angenommen hat.
+4. Datenbanken und Realm wiederherstellen und die Anmeldung testen; anschliessend bereinigt `restore` vor der
+   Prüfung des Probe-Buckets abgelaufene und ungesperrte Versionen ohne Legal Hold sowie Löschmarken, stellt die
+   Bucket-Kette wieder her und prüft die Sperren.
+5. Den Prüflauf ausführen; Ergebnis und Alarm enthalten nur IDs und Zähler.
+
+## Lokal vor dem VPS-Lauf
+
+`bash tools/probe-lokal.sh` erzeugt synthetische Dumps, einen Probe-Realm, Inventare und Bucket-Teile über den
+lokalen Sicherungslauf und startet danach die unveränderte `deploy/probe/compose.yml` mit
+`tools/probe-lokal.override.yml`. Docker, Java 25, Maven, `age`, `age-keygen`, OpenSSL, Python 3, `curl` und `tar`
+müssen lokal verfügbar sein. Vor dem Lauf `origin/main` und den Nur-Lese-Ref `pr-897` aktualisieren
+(`git fetch origin` und `git fetch origin pull/897/head:pr-897`). Der Lauf baut bei Bedarf die lokalen Images und
+benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung. Er vergleicht die aktuell geholten Stände;
+wenn der untersuchte PR bereits in `origin/main` enthalten ist, ist `origin/main` kein Vorher-Stand mehr.
+
+Der Lauf zeigt Exit-Codes, OOM-Status, Startdauer und die höchste `docker stats`-Stichprobe pro Dienst. Die
+Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben dabei unverändert; gemessen wird insbesondere,
+ob die API unter dem Restore-Anmelde- und Prüflauf mit `MaxDirectMemorySize=16m` durchläuft. Der lokale Lauf belegt
+weder die Leistung noch das Egress-Verhalten der VPS, ersetzt keine Prüfung mit echten Sicherungsartefakten und
+misst Spitzen nur im Takt der `docker stats`-Abfrage. Wegwerf-Secrets werden zur Laufzeit erzeugt und nach dem Lauf
+entfernt. Er ist ein Vorabtest mit vollständig synthetischen Daten.
+
+Der öffentliche Manifest-Schlüssel für `restore` wird aus dem Wegwerf-Schlüssel der synthetischen Sammlung
+abgeleitet; die gebauten Images enthalten daneben den regulären öffentlichen Schlüssel aus `docs/`. MinIO bildet
+Object Lock im Modus COMPLIANCE nicht nach; der lokale Lauf belegt diesen Schutz nicht.
+Der Export-Modus von `deploy/backup/restore-uebung-lokal.sh` taggt seine lokalen Images als `archiv:current` und
+`archiv:kc-current` um. `tools/probe-lokal.sh` sichert diese Tags vor dem Lauf und stellt sie danach wieder her.
+
+## Fehlerbilder
+
+Die Zeile `Restore-Probe S3` zeigt den HTTP-Status und den geprüften S3-Fehlercode; fehlt der Code, steht «ohne», bei ungültigem Code «unbekannt».
+
+In der Phase «Probe-Bucket bereinigen» meldet `Restore-Probe Bereinigung: <n> Versionen gesperrt bis <ISO-Datum>`
+noch laufende Sperren. Die Probe bricht ab; nach Ablauf der spätesten Sperre erneut starten. Ein aktiver Legal Hold
+hat kein Ablaufdatum und führt ebenfalls zum Abbruch; seine Ursache muss getrennt geklärt werden. Die App umgeht
+keine Sperren. Unvollständige Versionslisten und fehlende Berechtigungen brechen die Bereinigung ebenfalls ab.
+Die Bereinigung in der App beruht auf dem Entscheid von Fabian vom 04.12.2026.
+Die maintenance-Allowlist für Phase und Diagnosezeile ist in maintenance#31 nachgeführt.
+
+| Fehlerbild | Ort | Befehl oder Filter | Bekannte Ursache und Verweis |
+| --- | --- | --- | --- |
+| «SHA-256 steht nicht im Sicherungsregister» | Workflow-Log mit `Probe-Gate:`; Journal des Hash-Schreibers und Sicherungsregister | `sudo journalctl -u archiv-probe-hash-schreiber.service` und `sudo wc -l /srv/etc/archiv-probe-spiegel/hashes` | Der Hash-Schreiber las den Inhalt von `FERTIG` als ASCII und brach am UTF-8-Marker ab. Seit Urinet-ch/infomaniak-vps#25 gilt `FERTIG` nur als Marker: Schutz und Grösse werden geprüft, der Inhalt nicht gelesen; der Marker ist jetzt ASCII. Die Zeilenzahl des Registers muss mindestens der Anzahl Artefakte entsprechen; das Sicherungsverzeichnis steht in `probe-hash-schreiber.conf`. |
+| `realm-import` endet mit Exit 137 | Workflow-Log mit `Probe-Restore: Dienst «…» …`; Kernel- und Docker-Journal | `sudo journalctl -k --since "<Zeit> UTC" \| grep oom-kill` und `sudo journalctl -u docker --since "<Zeit> UTC"` | Der Container-cgroup beendete den Import wegen Speichermangels: `kc.sh`-Vorgaben ohne passende `JAVA_OPTS` sowie zu knappes Metaspace-Limit. Anpassung: #884. |
+| Probe-`api` startet nicht; S3-Zugang ist anonym | Workflow-Log mit `Probe-Restore: Dienst «…» …`; Container-Log im Journal | `sudo journalctl -t archiv-probe-logs --since "<Zeit> UTC"` | `credentials.type=static` war gesetzt, aber S3-Zugangsdaten fehlten; auf `anonymous` umgestellt (#885). |
+| Probe-`api` wird erst spät gesund | Workflow-Log mit `Probe-Restore: Dienst «…» …`; Container-Log im Journal | `sudo journalctl -t archiv-probe-logs --since "<Zeit> UTC"` | Mit `cpus: 0.1` dauerte der Start lokal rund 208 s und auf der VPS mehr als 180 s; der Healthcheck gab nach 120 s + 4 × 15 s auf. #887 verlängert die Healthcheck-Schonfrist (`start_period`) auf 600 s, ohne die CPU anzuheben; das Budget nach Aufgabe 31.13 und Req 16.30 bleibt bestehen. |
+| S3/Egress: «S3-Konfiguration oder Wegwerf-Secrets sind ungültig» oder «Egress-Filter …» | Workflow-Log mit `Probe-Gate:`; Secret-Prüfung und Egress-Konfiguration | `sudo /usr/local/sbin/probe-secrets check` und `/srv/etc/probe-egress-targets` prüfen | S3-Konfiguration und Wegwerf-Secrets sowie die Ziele des Egress-Filters prüfen. |
+
+Die Workflow-Logs nach den genannten Markern filtern. Das Journal mit dem Laufzeitpunkt in UTC eingrenzen; bei Exit 137
+zusätzlich das Kernel-Journal prüfen. `sudo journalctl -u docker` zeigt nur Container-Zeitpunkte wie Start, Neustart und
+ExitCode. Auf der VPS Docker-Befehle ausschliesslich mit `sudo` ausführen. Die Ausgabe von `docker compose run` enthält
+keine Ausgabe der `depends_on`-Dienste; im Workflow-Log steht nur die Compose-Zeile «Probe-Restore: Dienst «…» endete
+mit Exit-Code …» beziehungsweise «Probe-Restore: Dienst «…» ist nicht gesund». Die Ausgabe der Dienste selbst steht seit
+Urinet-ch/infomaniak-vps#27 im Journal `archiv-probe-logs`.

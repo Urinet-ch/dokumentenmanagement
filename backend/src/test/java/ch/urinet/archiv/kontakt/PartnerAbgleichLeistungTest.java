@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -40,6 +41,8 @@ class PartnerAbgleichLeistungTest {
 
     private static final int KONTAKTE = 10_000;
     private static final int ABGLEICHE = 100;
+    // Zwölf bzw. dreizehn Aufrufe je Abfrageform für JIT und Verbindungen, getrennt von der Messung.
+    private static final int AUFWAERMEN = 50;
     private static final String MANDANT = "urinet";
     private static final String[] TEIL_A = {"Alpen", "Berg", "See", "Tal", "Wald", "Fluss", "Stern", "Sonnen", "Mond",
             "Brunnen", "Linden", "Eichen", "Rosen", "Falken", "Adler", "Hirsch", "Stein", "Gold", "Silber", "Feld"};
@@ -119,12 +122,29 @@ class PartnerAbgleichLeistungTest {
                 default -> new PartnerAngaben(name, "unbekannt" + i + "@beispiel.test", "CHE-000.000.000", null);
             });
         }
+        Set<String> messNamen = anfragen.stream().map(PartnerAngaben::name).collect(java.util.stream.Collectors.toSet());
+        List<String> aufwaermNamen = namen.stream()
+                .filter(name -> !messNamen.contains(name)
+                        && !messNamen.contains(name.substring(0, name.length() - 2)))
+                .limit(AUFWAERMEN).toList();
+        assertThat(aufwaermNamen).hasSize(AUFWAERMEN);
+        List<PartnerAngaben> aufwaermAnfragen = new ArrayList<>();
+        for (int i = 0; i < AUFWAERMEN; i++) {
+            String name = aufwaermNamen.get(i);
+            aufwaermAnfragen.add(switch (i % 4) {
+                case 0 -> new PartnerAngaben(name, null, null, null);
+                case 1 -> new PartnerAngaben(name.substring(0, name.length() - 2), null, null, null);
+                case 2 -> new PartnerAngaben("Unbekannt Aufwaermung " + i, null, null, null);
+                default -> new PartnerAngaben(name, "aufwaermung" + i + "@beispiel.test", "CHE-000.000.000", null);
+            });
+        }
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
         ExecutorService worker = Executors.newSingleThreadExecutor();
         long[] dauer = new long[ABGLEICHE];
         try {
             // Aufwärmen (JIT, Verbindungen), nicht gemessen
-            for (int i = 0; i < 10; i++) {
-                abgleichen(worker, anfragen.get(i));
+            for (int i = 0; i < AUFWAERMEN; i++) {
+                abgleichen(worker, aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < ABGLEICHE; i++) {
                 long start = System.nanoTime();

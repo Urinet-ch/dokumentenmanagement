@@ -1,0 +1,90 @@
+<div class="seitenkopf">
+  <p class="vorzeile">{{ gruppe }}</p>
+  <h1>{{ texte.titel }}</h1>
+  <p>{{ texte.einleitung }}</p>
+</div>
+<section class="karte auswahl">
+  <label for="geschaeftsjahr">{{ texte.jahr }}</label>
+  <input id="geschaeftsjahr" type="number" min="2000" [value]="jahr()" [disabled]="aktionLaeuft()"
+    (input)="jahrAendern($event)">
+  <button mat-flat-button type="button" [disabled]="aktionLaeuft()" (click)="laden()">{{ texte.anzeigen }}</button>
+</section>
+@if (meldung(); as text) {
+  <p role="status" aria-live="polite">{{ text }}</p>
+}
+@if (fehler(); as text) {
+  <div class="hinweis gefahr" role="alert"><p>{{ text }}</p></div>
+}
+@if (laedt()) {
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laden"></mat-progress-bar>
+}
+@if (bericht(); as stand) {
+  <section class="karte">
+    <h2>{{ stand.vollstaendig ? texte.vollstaendig : texte.unvollstaendig }}</h2>
+    @if (stand.nichtVollstaendigGeprueft) {
+      <p class="hinweis warnung">{{ texte.unvollstaendigGeprueft }}</p>
+    }
+    <dl class="bestand">
+      <div><dt>{{ texte.quellen }}</dt><dd>{{ stand.bestand.quellenOffen }}</dd></div>
+      <div><dt>{{ texte.eingang }}</dt><dd>{{ stand.bestand.eingangskorbSichtbar }}</dd></div>
+      <div><dt>{{ texte.stapel }}</dt><dd>{{ stand.bestand.stapelAngehalten }}</dd></div>
+    </dl>
+    @if (!stand.bestand.eingangskorbVollstaendigEinsehbar) {
+      <p class="hinweis warnung">{{ texte.eingangNichtEinsehbar }}</p>
+    }
+  </section>
+  @if (stand.kategorien.length === 0) {
+    <p class="leer">{{ texte.keineRegeln }}</p>
+  }
+  @for (kategorie of stand.kategorien; track kategorie.regel + ':' + kategorie.art) {
+    <section class="karte">
+      <h2>{{ kategorie.regel }} · {{ kategorie.art }}</h2>
+      @if (kategorie.luecken.length === 0) {
+        <p>{{ texte.keineLuecken }}</p>
+      }
+      @for (luecke of kategorie.luecken; track luecke.schluessel) {
+        <div class="luecke">
+          <div>
+            <strong class="mono">{{ luecke.wert }}</strong>
+            @if (luecke.gruppe) {
+              <span> · {{ texte.gruppe }} <span class="mono">{{ luecke.gruppe }}</span></span>
+            }
+            <span class="pille" [class.ok]="!!luecke.begruendung" [class.warnung]="!luecke.begruendung">
+              {{ luecke.begruendung ? texte.begruendet : texte.offen }}
+            </span>
+          </div>
+          @if (luecke.begruendung; as grund) {
+            <p>{{ grund.text }}</p>
+            <p>{{ grund.benutzer }} · {{ zeitpunkt(grund.zeit) }}</p>
+            @if (darfBegruenden()) {
+              @if (rueckfrage() === luecke.schluessel) {
+                <p>{{ texte.zurueckziehenFrage }}</p>
+                <div class="aktionen">
+                  <button mat-button type="button" [disabled]="aktionLaeuft()"
+                    (click)="zurueckziehen(kategorie.regel, luecke.schluessel)">{{ texte.bestaetigen }}</button>
+                  <button mat-button type="button" [disabled]="aktionLaeuft()" (click)="abbrechen()">{{ texte.abbrechen }}</button>
+                </div>
+              } @else {
+                <button mat-button type="button" [disabled]="aktionLaeuft()"
+                  (click)="fragen(luecke.schluessel)">{{ texte.zurueckziehen }}</button>
+              }
+            }
+          } @else if (darfBegruenden()) {
+            @if (bearbeitung()?.schluessel === luecke.schluessel) {
+              <label [for]="'grund-' + luecke.schluessel">{{ texte.grund }}</label>
+              <textarea [id]="'grund-' + luecke.schluessel" [value]="bearbeitung()!.text"
+                [disabled]="aktionLaeuft()" (input)="textAendern($event)"></textarea>
+              <div class="aktionen">
+                <button mat-flat-button type="button" [disabled]="aktionLaeuft()" (click)="speichern()">{{ texte.speichern }}</button>
+                <button mat-button type="button" [disabled]="aktionLaeuft()" (click)="abbrechen()">{{ texte.abbrechen }}</button>
+              </div>
+            } @else {
+              <button mat-button type="button" [disabled]="aktionLaeuft()"
+                (click)="bearbeiten(kategorie.regel, luecke)">{{ texte.begruenden }}</button>
+            }
+          }
+        </div>
+      }
+    </section>
+  }
+}

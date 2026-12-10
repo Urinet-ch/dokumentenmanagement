@@ -7,6 +7,7 @@
  * https://openapi-generator.tech
  * Do not edit the class manually.
  */
+import { SteuerAuswahl } from './steuer-auswahl';
 
 
 /**
@@ -60,6 +61,10 @@ export interface Bestaetigung {
      * Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req 9.8)
      */
     fristAbgelaufenAkzeptiert?: boolean;
+    /**
+     * Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version; nur mit A31 und A7
+     */
+    steuerMarkierungen?: Array<SteuerAuswahl> | null;
 }
 export namespace Bestaetigung {
     export const VertraulichkeitEnum = {

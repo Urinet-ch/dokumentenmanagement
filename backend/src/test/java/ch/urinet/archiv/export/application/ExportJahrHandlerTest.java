@@ -9,9 +9,15 @@ import ch.urinet.archiv.export.domain.ExportFehlerart;
 import ch.urinet.archiv.export.domain.ExportStatus;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.domain.Geschaeftsjahresende;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
 import org.junit.jupiter.api.Test;
@@ -22,11 +28,13 @@ import java.io.OutputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -179,12 +187,76 @@ class ExportJahrHandlerTest {
         }
     }
 
+    @Test
+    void filtertNurTreuhanderExporteImPrivatmandantenNachSichtregel() throws Exception {
+        for (Rolle rolle : List.of(Rolle.INHABER, Rolle.TREUHAENDER)) {
+            for (SteuerMandantenart art : List.of(SteuerMandantenart.FIRMA, SteuerMandantenart.PRIVAT)) {
+                AtomicReference<Optional<Sichtregel>> sicht = new AtomicReference<>();
+                ExportBelege belege = new ExportBelege() {
+                    @Override
+                    public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl) {
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl,
+                                             Optional<Sichtregel> filter) {
+                        sicht.set(filter);
+                        return List.of();
+                    }
+
+                    @Override
+                    public List<Manifestdatei> manifeste(java.time.LocalDate von, java.time.LocalDate bis) {
+                        return List.of();
+                    }
+                };
+                Konfiguration steuerKonfiguration = new Konfiguration(1, null, List.of(), List.of(), List.of(),
+                        Konfiguration.KiTexte.LEER, List.of(), new SteuerKonfiguration(art, false, List.of()));
+                ExportJahrHandler handler = new ExportJahrHandler(new SpeichernStub(Optional.of(export(
+                        ExportStatus.OFFEN, rolle))), belege, ziel(new ExportzielStub(false)).port,
+                        mandant -> new MandantEinstellungen.Werte(Geschaeftsjahresende.STANDARD, Set.of()),
+                        () -> steuerKonfiguration,
+                        (mandant, id) -> { },
+                        (mandant, export) -> new ExportVollstaendigkeit.Dateien(out -> out.write(1),
+                                out -> out.write(2)),
+                        Optional.of(Stufe.B.name()));
+
+                handler.ausfuehren(auftrag(nutzlast(EXPORT_ID)));
+
+                assertThat(sicht.get()).isEqualTo(rolle == Rolle.TREUHAENDER
+                        && art == SteuerMandantenart.PRIVAT
+                        ? Optional.of(Sichtregel.fuer(new Benutzer("SYNTHETISCHER_BENUTZER", rolle)))
+                        : Optional.empty());
+            }
+        }
+    }
+
+    @Test
+    void steuerjahrIstKalenderjahrAndereExporteFolgenGeschaeftsjahresende() {
+        ExportJahrHandler handler = new ExportJahrHandler(new SpeichernStub(Optional.empty()), leereBelege(),
+                ziel(new ExportzielStub(false)).port,
+                mandant -> new MandantEinstellungen.Werte(new Geschaeftsjahresende("06-30"), Set.of()),
+                () -> new Konfiguration(1, null, List.of()), (mandant, id) -> { },
+                (mandant, export) -> new ExportVollstaendigkeit.Dateien(out -> out.write(1), out -> out.write(2)),
+                Optional.of(Stufe.B.name()));
+
+        var steuerjahr = handler.exportjahr(export(ExportStatus.OFFEN), MANDANT, true);
+        assertThat(steuerjahr.ersterTag()).isEqualTo(LocalDate.of(2025, 1, 1));
+        assertThat(steuerjahr.letzterTag()).isEqualTo(LocalDate.of(2025, 12, 31));
+        var geschaeftsjahr = handler.exportjahr(export(ExportStatus.OFFEN), MANDANT, false);
+        assertThat(geschaeftsjahr.ersterTag()).isEqualTo(LocalDate.of(2024, 7, 1));
+        assertThat(geschaeftsjahr.letzterTag()).isEqualTo(LocalDate.of(2025, 6, 30));
+    }
+
     private static ExportJahrHandler handler(SpeichernStub speichern, AblagePort ablage, Stufe stufe,
                                                AtomicInteger mails) {
         String konfigurierteStufe = stufe == Stufe.P ? Stufe.B.name() : stufe.name();
         ExportJahrHandler handler = new ExportJahrHandler(speichern, leereBelege(), ablage,
                 mandant -> new MandantEinstellungen.Werte(Geschaeftsjahresende.STANDARD, Set.of()),
-                (mandant, id) -> mails.incrementAndGet(), Optional.of(konfigurierteStufe));
+                () -> new Konfiguration(1, null, List.of()),
+                (mandant, id) -> mails.incrementAndGet(),
+                (mandant, export) -> new ExportVollstaendigkeit.Dateien(out -> out.write(1), out -> out.write(2)),
+                Optional.of(konfigurierteStufe));
         if (stufe == Stufe.P) {
             // Stufe P wird bis zur separaten Freigabe durch die Startkonfiguration abgewiesen.
             try {
@@ -239,8 +311,12 @@ class ExportJahrHandlerTest {
     }
 
     private static Export export(ExportStatus status) {
+        return export(status, Rolle.INHABER);
+    }
+
+    private static Export export(ExportStatus status, Rolle rolle) {
         return new Export(EXPORT_ID, 2025, status, Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.empty(), Optional.empty(), "SYNTHETISCHER_BENUTZER", "INHABER",
+                Optional.empty(), Optional.empty(), "SYNTHETISCHER_BENUTZER", rolle.name(),
                 Instant.parse("2025-01-01T00:00:00Z"), Optional.empty(), Optional.empty(), Optional.empty());
     }
 

@@ -22,6 +22,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
@@ -52,6 +53,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.offset;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Abschnitten und Embeddings (Spec 02, Aufgabe 6.3; Req 2.1, 2.4). Das Embedding-Modell ist der WireMock
@@ -108,25 +110,27 @@ public class EmbeddingSchritte {
     private long lebenszeichenAusMs;
 
     @After
-    public void aufraeumen() throws Exception {
+    public void aufraeumen() {
         if (!aktiv) {
             return;
         }
         aktiv = false;
-        port.setzen(null);
-        if (!dokumente.isEmpty()) {
-            auftraege.ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' in ("
-                    + dokumente.values().stream().map(o -> "'" + o.id() + "'").collect(Collectors.joining(", ")) + ")");
-        }
-        auftraege.ausfuehren("delete from public.auftrag where typ in ('EMBEDDING', 'EMBEDDING_ALLE')");
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        dokumente.clear();
-        gemerkt.clear();
-        KiWireMock.zuruecksetzen();
+        assertAll("Embedding zurücksetzen",
+                () -> port.setzen(null),
+                () -> {
+                    if (!dokumente.isEmpty()) {
+                        auftraege.ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' in ("
+                                + dokumente.values().stream().map(o -> "'" + o.id() + "'")
+                                        .collect(Collectors.joining(", ")) + ")");
+                    }
+                },
+                () -> auftraege.ausfuehren("delete from public.auftrag where typ in ('EMBEDDING', 'EMBEDDING_ALLE')"),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> { dokumente.clear(); gemerkt.clear(); },
+                KiWireMock::zuruecksetzen);
     }
 
     @Angenommen("das Embedding-Modell ist bereit")

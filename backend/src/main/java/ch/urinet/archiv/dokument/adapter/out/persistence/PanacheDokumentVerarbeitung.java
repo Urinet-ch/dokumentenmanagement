@@ -2,6 +2,7 @@ package ch.urinet.archiv.dokument.adapter.out.persistence;
 
 import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.dokument.application.DokumentVerarbeitungPort;
+import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.konfiguration.application.DateinamenTreffer;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -14,6 +15,7 @@ import org.hibernate.query.NativeQuery;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -41,6 +43,24 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
     };
 
     private static final String OFFEN = "status in ('NEU', 'VERARBEITUNG')";
+    private static final String KONTINGENT_HERKUNFT = """
+            select case when q.id is null then 'typ:' || d.quelle else 'id:' || q.id::text end as quelle_schluessel,
+                encode(sha256(convert_to(lower(btrim(coalesce(nullif(m.absender, ''), d.erstellt_von))), 'UTF8')),
+                    'hex') as absender_hash
+            from dokument d
+            left join quelle_lauf l on l.id = d.quelle_lauf_id
+            left join quelle q on q.id = l.quelle_id
+            left join lateral (
+                select absender from mail_eingang where d.id = any(dokument_ids) limit 1
+            ) m on true
+            where d.id = :id
+            """;
+
+    private final Seitenvermerke seitenvermerke;
+
+    public PanacheDokumentVerarbeitung(Seitenvermerke seitenvermerke) {
+        this.seitenvermerke = seitenvermerke;
+    }
 
     @Override
     public Optional<Verarbeitungsstand> laden(UUID id) {
@@ -98,7 +118,11 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
                 .setParameter("status", neuerStatus.name())
                 .setParameter("id", id)
                 .getResultList();
-        return zeilen.isEmpty() ? OptionalInt.empty() : OptionalInt.of(((Number) zeilen.getFirst()).intValue());
+        if (zeilen.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        seitenvermerke.speichern(id, ergebnis.volltext());
+        return OptionalInt.of(((Number) zeilen.getFirst()).intValue());
     }
 
     @Override
@@ -107,6 +131,65 @@ public class PanacheDokumentVerarbeitung implements DokumentVerarbeitungPort {
         return em().createNativeQuery("update dokument set status = 'FEHLER', fehler = :fehler, "
                         + "version = version + 1, geaendert = clock_timestamp() where id = :id and " + OFFEN)
                 .setParameter("fehler", fehlertext).setParameter("id", id).executeUpdate() == 1;
+    }
+
+    @Override
+    public boolean verarbeitungskontingentErreicht(UUID id, int schwelle, Duration zeitfenster) {
+        zeitgrenze();
+        @SuppressWarnings("unchecked")
+        List<Boolean> zeilen = em().createNativeQuery("""
+                        with herkunft as (%s)
+                        select exists (
+                            select 1 from verarbeitung_grenzereignis e, herkunft h
+                            where e.quelle_schluessel = h.quelle_schluessel
+                                and e.ereignet >= clock_timestamp() - make_interval(secs => cast(:sekunden as double precision))
+                            group by e.quelle_schluessel having count(*) >= :schwelle
+                        ) or exists (
+                            select 1 from verarbeitung_grenzereignis e, herkunft h
+                            where e.absender_hash = h.absender_hash
+                                and e.ereignet >= clock_timestamp() - make_interval(secs => cast(:sekunden as double precision))
+                            group by e.absender_hash having count(*) >= :schwelle
+                        )
+                        from herkunft
+                        """.formatted(KONTINGENT_HERKUNFT))
+                .setParameter("id", id)
+                .setParameter("sekunden", zeitfenster.toMillis() / 1000.0)
+                .setParameter("schwelle", schwelle)
+                .getResultList();
+        return !zeilen.isEmpty() && zeilen.getFirst();
+    }
+
+    @Override
+    public boolean verarbeitungskontingentUeberspringen(UUID id, String fehlertext) {
+        zeitgrenze();
+        return em().createNativeQuery("update dokument set status = 'EINGANGSKORB', pdfa_fehlt = true, "
+                        + "fehler = :fehler, volltext = '', version = version + 1, geaendert = clock_timestamp() "
+                        + "where id = :id and " + OFFEN + " and s3_version_pdfa is null and not pdfa_fehlt")
+                .setParameter("fehler", fehlertext)
+                .setParameter("id", id)
+                .executeUpdate() == 1;
+    }
+
+    @Override
+    public void verarbeitungsgrenzeFesthalten(long auftragId, UUID dokumentId, Duration zeitfenster) {
+        zeitgrenze();
+        double sekunden = zeitfenster.toMillis() / 1000.0;
+        em().createNativeQuery("""
+                        delete from verarbeitung_grenzereignis
+                        where ereignet < clock_timestamp() - make_interval(secs => cast(:sekunden as double precision))
+                        """)
+                .setParameter("sekunden", sekunden)
+                .executeUpdate();
+        em().createNativeQuery("""
+                        with herkunft as (%s)
+                        insert into verarbeitung_grenzereignis (auftrag_id, dokument_id, quelle_schluessel,
+                            absender_hash)
+                        select :auftragId, :id, quelle_schluessel, absender_hash from herkunft
+                        on conflict (auftrag_id) do nothing
+                        """.formatted(KONTINGENT_HERKUNFT))
+                .setParameter("auftragId", auftragId)
+                .setParameter("id", dokumentId)
+                .executeUpdate();
     }
 
     @Override

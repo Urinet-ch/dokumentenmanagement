@@ -9,12 +9,14 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.VerarbeitungTestHilfe.Quelle;
 import ch.urinet.archiv.verarbeitung.adapter.out.ocr.OcrTestdateien;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
 import ch.urinet.archiv.verarbeitung.application.ArchivierenHandler;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragService;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitenHandler;
 import ch.urinet.archiv.verarbeitung.application.VerarbeitungSpeichern;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +47,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Generator-Dokumente ohne KI weiter zur Archivierung (Aufgabe 4.7, Req 11.2).
  */
 @QuarkusTest
+@QuarkusTestResource(value = WerkzeugImageTestRessource.class, restrictToAnnotatedClass = true)
 class VerarbeitenHandlerTest {
 
     private static final String URINET = "urinet";
@@ -176,8 +179,10 @@ class VerarbeitenHandlerTest {
         hilfe.abarbeiten();
 
         assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FERTIG");
-        assertThat(hilfe.dokument(URINET, id)).containsEntry("status", "EINGANGSKORB")
+        Map<String, Object> dokument = hilfe.dokument(URINET, id);
+        assertThat(dokument).containsEntry("status", "EINGANGSKORB")
                 .containsEntry("pdfa_fehlt", true).containsEntry("s3_pdfa", null);
+        assertThat((String) dokument.get("fehler")).contains("verschlüsselt");
         assertThat(hilfe.auftraege(ArchivierenHandler.TYP.wert(), id)).isEmpty();
         assertThat(hilfe.auftraege("KI_VORSCHLAG", id)).isEmpty();
     }

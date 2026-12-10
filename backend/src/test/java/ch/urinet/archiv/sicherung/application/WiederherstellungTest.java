@@ -84,6 +84,89 @@ class WiederherstellungTest {
     }
 
     @Test
+    void inventarsperrenWerdenZielversionenAuchBeiKappungZugeordnet(@TempDir Path temp) throws Exception {
+        Path datei = temp.resolve("strom");
+        Files.write(datei, concat(frame("archiv/a", "v1", "eins".getBytes(StandardCharsets.UTF_8), JETZT),
+                frame("archiv/a", "v2", "zwei".getBytes(StandardCharsets.UTF_8), JETZT),
+                frame("manifest/a", "v3", "drei".getBytes(StandardCharsets.UTF_8), JETZT)));
+        List<InventarZeile> inventar = List.of(
+                zeile("archiv/a", "v1", false, 4, JETZT.toString(), "GOVERNANCE", "2036-11-15T12:00:00Z"),
+                zeile("archiv/a", "v2", false, 4, JETZT.toString(), null, null),
+                zeile("manifest/a", "v3", false, 4, JETZT.toString(), "COMPLIANCE", "2027-11-15T12:00:00Z"));
+        OriginalSperren originalSperren = new OriginalSperren();
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+        var ergebnis = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ, Optional.of(originalSperren))
+                .wiederherstellen(MANDANT, inventar, datei, true);
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().gekappt()).isEqualTo(2);
+        assertThat(ziel.sperren.get("ziel-v1").bis()).isEqualTo(JETZT.plusSeconds(86400));
+        assertThat(originalSperren.lesen("archiv/a", "ziel-v1"))
+                .contains(new SicherungsSperre("GOVERNANCE", Instant.parse("2036-11-15T12:00:00Z")));
+        assertThat(originalSperren.lesen("archiv/a", "ziel-v2")).isEmpty();
+        assertThat(originalSperren.lesen("manifest/a", "ziel-v3"))
+                .contains(new SicherungsSperre("COMPLIANCE", Instant.parse("2027-11-15T12:00:00Z")));
+    }
+
+    @Test
+    void stelltGetrennteBucketStroemeMitDoppelterVersionWiederHer(@TempDir Path temp) throws Exception {
+        Path voll = temp.resolve("voll");
+        Path zuwachs = temp.resolve("zuwachs");
+        byte[] erste = frame("archiv/a", "v1", "eins".getBytes(StandardCharsets.UTF_8), JETZT);
+        Files.write(voll, erste);
+        Files.write(zuwachs, concat(erste, frame("archiv/b", "v2", "zwei".getBytes(StandardCharsets.UTF_8), JETZT)));
+        List<InventarZeile> inventar = List.of(
+                zeile("archiv/a", "v1", false, 4, JETZT.toString(), null, null),
+                zeile("archiv/b", "v2", false, 4, JETZT.toString(), null, null));
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ)
+                .wiederherstellen(MANDANT, inventar, List.of(voll, zuwachs), true);
+
+        assertThat(ergebnis.exitCode()).isZero();
+        assertThat(ergebnis.zaehler().versionen()).isEqualTo(2);
+        assertThat(ziel.inhalt.get("ziel-v1")).containsExactly("eins".getBytes(StandardCharsets.UTF_8));
+        assertThat(ziel.inhalt.get("ziel-v2")).containsExactly("zwei".getBytes(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void fehlenderOderBeschaedigterZuwachsVerhindertDasSchreiben(@TempDir Path temp) throws Exception {
+        Path voll = temp.resolve("voll");
+        Path kaputt = temp.resolve("kaputt");
+        Files.write(voll, frame("archiv/a", "v1", "eins".getBytes(StandardCharsets.UTF_8), JETZT));
+        Files.writeString(kaputt, "kein Bucket-Export");
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+        Wiederherstellung wiederherstellung = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ);
+        List<InventarZeile> inventar = List.of(zeile("archiv/a", "v1", false, 4, JETZT.toString(), null, null));
+
+        assertThat(wiederherstellung.wiederherstellen(MANDANT, inventar, List.of(), true).exitCode()).isEqualTo(2);
+        assertThat(ziel.leerAufrufe).isZero();
+        assertThat(wiederherstellung.wiederherstellen(MANDANT, inventar, List.of(voll, kaputt), true).exitCode())
+                .isEqualTo(3);
+        assertThat(wiederherstellung.wiederherstellen(MANDANT, inventar, List.of(voll, temp.resolve("fehlt")), true)
+                .exitCode()).isEqualTo(3);
+        assertThat(ziel.reihenfolge).isEmpty();
+    }
+
+    @Test
+    void beschaedigteDoppelteVersionImAnderenStromWirdVerworfen(@TempDir Path temp) throws Exception {
+        Path voll = temp.resolve("voll");
+        Path zuwachs = temp.resolve("zuwachs");
+        byte[] daten = frame("archiv/a", "v1", "eins".getBytes(StandardCharsets.UTF_8), JETZT);
+        Files.write(voll, daten);
+        daten[daten.length - 37] ^= 1;
+        Files.write(zuwachs, daten);
+        InMemoryZiel ziel = new InMemoryZiel("urinet-archiv-p-", true);
+
+        Wiederherstellung.Ergebnis ergebnis = new Wiederherstellung(ziel, UHR, KEINE_REFERENZ)
+                .wiederherstellen(MANDANT, List.of(zeile("archiv/a", "v1", false, 4, JETZT.toString(), null, null)),
+                        List.of(voll, zuwachs), true);
+
+        assertThat(ergebnis.exitCode()).isEqualTo(3);
+        assertThat(ziel.verworfen).isEqualTo(1);
+        assertThat(ziel.sperren).isEmpty();
+    }
+
+    @Test
     void aktualisiertDokumentDateireferenzenAberKeineManifestReferenzen(@TempDir Path temp) throws Exception {
         Path datei = temp.resolve("referenzen.bin");
         Files.write(datei, concat(

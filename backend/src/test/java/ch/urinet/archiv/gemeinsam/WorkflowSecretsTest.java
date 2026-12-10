@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,6 +19,8 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Negativtests zur Secret-Prüfung der Workflows (Req 16.7, Nachbesserung PR #42). */
+@Tag("spec-01")
+@Tag("req-16.7")
 class WorkflowSecretsTest {
 
     private static final Set<String> ERLAUBT = Set.of("ARCHIV_DB_APP");
@@ -134,7 +137,8 @@ class WorkflowSecretsTest {
         for (String name : List.of("SSH_KEY", "KNOWN_HOSTS", "ANDERE_APPS", "ARCHIV_DB_POSTGRES",
                 "ARCHIV_DB_OWNER", "ARCHIV_DB_APP", "KEYCLOAK_DB", "KEYCLOAK_ADMIN", "S3_APP_ZUGANG_ID",
                 "S3_APP_ZUGANG_GEHEIMNIS", "INFOMANIAK_AI_TOKEN", "KEYCLOAK_VERWALTUNG_SECRET",
-                "KEYCLOAK_SMTP_PASSWORT")) {
+                "KEYCLOAK_SMTP_PASSWORT", "ARCHIV_SFTP_HOSTKEY", "ARCHIV_SFTP_SCHLUESSEL",
+                "ARCHIV_API_TOKEN_PEPPER")) {
             umgebung.put(name, "attrappe");
         }
         umgebung.put("NAMENSSPERRE_SALZ", salz);

@@ -45,6 +45,7 @@ import org.jboss.resteasy.reactive.server.ServerExceptionMapper;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.Function;
@@ -60,7 +61,8 @@ public class MandantEinstellungenResource {
     @Schema(name = "EinstellungskatalogEintrag")
     public record KatalogEintragDto(String schluessel, Einstellungskatalog.Gruppe gruppe, String name,
                                     String beschreibung, Einstellungskatalog.Typ typ, String einheit,
-                                    Integer minimum, Integer maximum, String formregel, Object standard,
+                                    Integer minimum, Integer maximum, BigDecimal minimumDezimal,
+                                    BigDecimal maximumDezimal, String formregel, Object standard,
                                     Object aktuellerWert, boolean eigenerWert, boolean riskant,
                                     String wirksamAb, String hinweis) {
     }

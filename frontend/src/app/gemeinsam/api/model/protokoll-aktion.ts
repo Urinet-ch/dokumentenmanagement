@@ -42,6 +42,19 @@ export const ProtokollAktion = {
     ChatBewertungExport: 'CHAT_BEWERTUNG_EXPORT',
     WissenFreigeschaltet: 'WISSEN_FREIGESCHALTET',
     WissenAbgeschaltet: 'WISSEN_ABGESCHALTET',
+    StapelEmpfangen: 'STAPEL_EMPFANGEN',
+    StapelDublette: 'STAPEL_DUBLETTE',
+    SteuerNachlaufStarten: 'STEUER_NACHLAUF_STARTEN',
+    SteuerNachlaufFortsetzen: 'STEUER_NACHLAUF_FORTSETZEN',
+    SteuerMarkierungAnlegen: 'STEUER_MARKIERUNG_ANLEGEN',
+    SteuerMarkierungAendern: 'STEUER_MARKIERUNG_AENDERN',
+    SteuerMarkierungBestaetigen: 'STEUER_MARKIERUNG_BESTAETIGEN',
+    SteuerMarkierungAblehnen: 'STEUER_MARKIERUNG_ABLEHNEN',
+    SchluesselAnlegen: 'SCHLUESSEL_ANLEGEN',
+    SchluesselAendern: 'SCHLUESSEL_AENDERN',
+    SchluesselWiderruf: 'SCHLUESSEL_WIDERRUF',
+    SchluesselRotation: 'SCHLUESSEL_ROTATION',
+    SchluesselPruefungFehlgeschlagen: 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];
 

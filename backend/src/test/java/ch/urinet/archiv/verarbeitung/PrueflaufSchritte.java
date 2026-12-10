@@ -22,6 +22,7 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.ObjectLockMode;
@@ -55,6 +56,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum monatlichen Prüflauf (Aufgabe 5.3; Req 6.9, 15.5, 15.9, 15.10). Legt archivierte Dokumente direkt in
@@ -119,14 +121,18 @@ public class PrueflaufSchritte {
     private Instant manifestSperre;
 
     @After
-    public void aufraeumen() throws SQLException {
-        Testdokumente.loeschen(datenbank.get(), MANDANT, dokumente.values().stream().map(Archiviert::id).toList());
-        for (UUID lauf : laeufe) {
-            auftraege.ausfuehren("delete from " + schema() + ".prueflauf_abweichung where lauf_id = '" + lauf + "'");
-            auftraege.ausfuehren("delete from " + schema() + ".prueflauf where id = '" + lauf + "'");
-        }
-        auftraege.ausfuehren("delete from public.auftrag where typ = 'PRUEFLAUF'");
-        threads.shutdownNow();
+    public void aufraeumen() {
+        assertAll("Prüflauf zurücksetzen",
+                () -> Testdokumente.loeschen(datenbank.get(), MANDANT,
+                        dokumente.values().stream().map(Archiviert::id).toList()),
+                () -> assertAll("Läufe entfernen", laeufe.stream().<Executable>map(lauf -> () ->
+                        assertAll("Lauf zurücksetzen",
+                                () -> auftraege.ausfuehren("delete from " + schema()
+                                        + ".prueflauf_abweichung where lauf_id = '" + lauf + "'"),
+                                () -> auftraege.ausfuehren("delete from " + schema()
+                                        + ".prueflauf where id = '" + lauf + "'")))),
+                () -> auftraege.ausfuehren("delete from public.auftrag where typ = 'PRUEFLAUF'"),
+                () -> threads.shutdownNow());
     }
 
     @Angenommen("der Prüflauf ist bereit")

@@ -37,6 +37,7 @@ import org.bouncycastle.tsp.TimeStampRequest;
 import org.bouncycastle.tsp.TimeStampResponse;
 import org.bouncycastle.tsp.TimeStampToken;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.model.ObjectLockRetention;
 
 import java.io.ByteArrayOutputStream;
@@ -82,6 +83,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Schritte zum Tages-Manifest (Aufgabe 5.2, features/protokoll/manifest.feature); nur synthetische Daten. */
 public class ManifestSchritte {
@@ -139,11 +141,12 @@ public class ManifestSchritte {
     private List<String> versionenVorher = List.of();
     private String ausgabe = "";
 
-    @After("@spec-01 and (@req-15.1 or @req-15.4 or @req-15.6 or @req-15.7 or @req-15.8 or @req-15.11 or @req-16.7)")
+    @After("@infra-manifest-testaufraeumen")
     public void aufraeumen() {
         if (!stoerungen.isEmpty()) {
             WireMock admin = new WireMock("localhost", tsaPort.orElseThrow());
-            stoerungen.forEach(admin::removeStubMapping);
+            assertAll("TSA-Störungen entfernen", stoerungen.stream().<Executable>map(stoerung -> () ->
+                    admin.removeStubMapping(stoerung)));
             stoerungen.clear();
         }
     }
@@ -450,8 +453,8 @@ public class ManifestSchritte {
                 return register.erstellt(c);
             }
         };
-        ManifestPlaner planer = new ManifestPlaner(new ManifestPlanen(nurDieser, kontext, einreihen), "worker", false,
-                "B");
+        ManifestPlaner planer = new ManifestPlaner(new ManifestPlanen(nurDieser, kontext, einreihen, null), "worker",
+                false, "B");
         planerGestern = ManifestFenster.tag(Instant.now()).minusDays(1);
         SchedulerTakt.ausloesen(scheduler, anmeldung, "manifest-planer", () -> ManifestPlanerAusloesen.planen(planer));
     }

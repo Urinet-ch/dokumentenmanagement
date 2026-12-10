@@ -28,7 +28,7 @@ export type ChatEreignis =
   | { typ: 'werkzeug'; name: string }
   | { typ: 'text'; delta: string }
   | { typ: 'quellen'; quellen: Quelle[] }
-  | { typ: 'fertig'; gespraechId: string; nachrichtId?: string }
+  | { typ: 'fertig'; gespraechId: string; nachrichtId?: string; laufId?: string }
   | { typ: 'fehler'; meldung: string; gespraechId?: string };
 
 export type ChatModus = 'ARCHIV' | 'WISSEN';

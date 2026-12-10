@@ -34,6 +34,8 @@ public class JdbcExportRepository implements ExportRepository {
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final String SPALTEN = "id, geschaeftsjahr, status, s3_schluessel, s3_version, sha256, groesse, "
             + "anzahl, benutzer, rolle, erstellt, fertig, fehler_id, fehler_art";
+    private static final String SPALTEN_EXPORT = "e.id, e.geschaeftsjahr, e.status, e.s3_schluessel, e.s3_version, "
+            + "e.sha256, e.groesse, e.anzahl, e.benutzer, e.rolle, e.erstellt, e.fertig, e.fehler_id, e.fehler_art";
 
     private final Instance<AgroalDataSource> datenquelle;
     private final MandantAufloesung aufloesung;
@@ -59,6 +61,17 @@ public class JdbcExportRepository implements ExportRepository {
     @Override
     public List<Export> neueste(int anzahl) {
         return lesen("select " + SPALTEN + " from " + schema() + ".export order by erstellt desc, id limit ?", anzahl);
+    }
+
+    @Override
+    public List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle) {
+        String s = schema();
+        return lesen("select " + SPALTEN_EXPORT + " from " + s + ".export e "
+                        + "join lateral (select f.widerrufen_am from " + s + ".steuer_jahresfreigabe f "
+                        + "where f.jahr = e.geschaeftsjahr and f.treuhaender_id = e.benutzer "
+                        + "order by f.id desc limit 1) freigabe on freigabe.widerrufen_am is null "
+                        + "where e.benutzer = ? and e.rolle = ? order by e.erstellt desc, e.id limit ?",
+                benutzer, rolle, anzahl);
     }
 
     @Override

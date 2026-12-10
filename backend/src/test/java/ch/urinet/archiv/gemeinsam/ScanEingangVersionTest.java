@@ -11,9 +11,9 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Die Szenarien des Scan-Eingangs übersetzen die Quellen aus {@code deploy/infomaniak/sftp} im Backend (Aufgabe 27.3);
- * beide Maven-Projekte müssen darum dieselbe Version von Apache MINA SSHD nennen. Dependabot aktualisiert sie getrennt,
- * dieser Test bricht ab, bis der zweite PR nachzieht.
+ * Die Szenarien des Scan-Eingangs übersetzen die Quellen aus {@code deploy/infomaniak/sftp} im Backend; beide Maven-
+ * Projekte müssen darum dieselbe Version von Apache MINA SSHD nennen. Dependabot aktualisiert sie getrennt, dieser
+ * Test bricht ab, bis der zweite PR nachzieht.
  */
 class ScanEingangVersionTest {
 

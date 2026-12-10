@@ -165,11 +165,13 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
 | `erste-schritte`           | Erste Schritte                     | –                | allgemein         | `/`                         | ja         |
 | `erste-schritte-passkey`   | Mit Passkey anmelden               | `erste-schritte` | allgemein         | –                           | –          |
 | `erste-schritte-konto`     | Mein Konto                         | `erste-schritte` | allgemein         | `/konto`                    | –          |
+| `startseite`               | Startseite anpassen                | –                | alle Rollen       | `/`                         | –          |
 | `erfassen`                 | Erfassen                           | –                | A1                | `/erfassen`                 | –          |
 | `erfassen-handy`           | Mit dem Handy fotografieren        | `erfassen`       | A1                | –                           | –          |
 | `erfassen-dateien`         | Dateien hochladen                  | `erfassen`       | A1                | –                           | –          |
 | `erfassen-offline`         | Ohne Netz erfassen                 | `erfassen`       | A1                | –                           | ja         |
 | `eingangskorb`             | Eingangskorb                       | –                | A5                | `/eingangskorb`             | –          |
+| `eingangskorb-scanqualitaet` | Scanqualität prüfen               | `eingangskorb`   | A5                | –                           | –          |
 | `eingangskorb-bestaetigen` | Prüfen, korrigieren und bestätigen | `eingangskorb`   | A7                | –                           | –          |
 | `eingangskorb-eigene`      | Ihre erfassten Dokumente verfolgen | `eingangskorb`   | A1 ohne A7        | –                           | –          |
 | `suche`                    | Suche                              | –                | A2                | `/suche`                    | –          |
@@ -183,6 +185,7 @@ Verhalten (z. B. «bestätigen») müssen der umgesetzten App entsprechen (Requi
 | `wissen`                   | Wissen                             | –                | A15               | `/wissen`                   | –          |
 | `wissen-entwuerfe`         | Wissensentwürfe                    | `wissen`         | A17               | `/wissen/entwuerfe`         | –          |
 | `importe`                  | Importe                            | –                | A12               | `/importe`                  | –          |
+| `vollstaendigkeit`         | Vollständigkeit                    | –                | volle Berichtssicht | `/vollstaendigkeit`       | –          |
 | `jahresexport`             | Jahresexport                       | –                | `EXPORT`          | `/export`                   | –          |
 | `verwaltung`               | Verwaltung                         | –                | A11, A13 oder A14 | –                           | –          |
 | `verwaltung-dokumentarten` | Dokumentarten                      | `verwaltung`     | A11               | `/verwaltung/dokumentarten` | –          |

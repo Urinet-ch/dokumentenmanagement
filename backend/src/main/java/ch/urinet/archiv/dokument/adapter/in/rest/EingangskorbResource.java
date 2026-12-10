@@ -4,6 +4,7 @@ import ch.urinet.archiv.dokument.adapter.in.rest.DokumentResource.DokumentDto;
 import ch.urinet.archiv.dokument.application.DokumentLesen;
 import ch.urinet.archiv.dokument.application.DokumentKlassifikationenPort;
 import ch.urinet.archiv.dokument.application.Seite;
+import ch.urinet.archiv.dokument.application.Seitenvermerke;
 import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.konfiguration.application.KlassifikationVerwaltung;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
@@ -41,16 +42,18 @@ public class EingangskorbResource {
     private final ObjectMapper json;
     private final DokumentKlassifikationenPort klassifikationen;
     private final KlassifikationVerwaltung klassifikationVerwaltung;
+    private final Seitenvermerke seitenvermerke;
 
     public EingangskorbResource(DokumentLesen lesen, MandantAufloesung aufloesung, SecurityIdentity identitaet,
                                 ObjectMapper json, DokumentKlassifikationenPort klassifikationen,
-                                KlassifikationVerwaltung klassifikationVerwaltung) {
+                                KlassifikationVerwaltung klassifikationVerwaltung, Seitenvermerke seitenvermerke) {
         this.lesen = lesen;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
         this.json = json;
         this.klassifikationen = klassifikationen;
         this.klassifikationVerwaltung = klassifikationVerwaltung;
+        this.seitenvermerke = seitenvermerke;
     }
 
     @Schema(name = "EingangskorbSeite")
@@ -72,12 +75,13 @@ public class EingangskorbResource {
         Benutzer benutzer = DokumentResource.benutzer(identitaet);
         Seite<Dokument> treffer = lesen.eingangskorb(benutzer, seite, groesse);
         var regeln = lesen.regeln();
+        var vermerke = seitenvermerke.laden(treffer.eintraege().stream().map(Dokument::id).toList());
         return new EingangskorbDto(treffer.eintraege().stream().map(d -> {
             var werte = klassifikationen.laden(d.id());
-            return DokumentResource.dto(d, json, lesen.warnungen(benutzer, d, werte, regeln), lesen.schwelle(),
-                    List.of(), werte,
+            return DokumentResource.dtoImEingangskorb(d, benutzer, json, lesen.warnungen(benutzer, d, werte, regeln),
+                    lesen.schwelle(), werte,
                     klassifikationVerwaltung.markierteDokumentKlassifikationen(d.art(), werte,
-                            d.bestaetigt() != null));
+                            d.bestaetigt() != null), vermerke.getOrDefault(d.id(), List.of()));
         }).toList(),
                 treffer.gesamt(), seite, groesse);
     }

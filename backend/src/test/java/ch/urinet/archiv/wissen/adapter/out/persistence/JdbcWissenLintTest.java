@@ -60,9 +60,14 @@ class JdbcWissenLintTest {
                 () -> QuarkusTransaction.requiringNew().run(() -> {
             UUID id = lint.anlegen("process:wissen-lint", "synthetisch");
             var lauf = lint.laden(id).orElseThrow();
-            UUID a = UUID.fromString("00000000-0000-0000-0000-000000000001");
-            UUID b = UUID.fromString("00000000-0000-0000-0000-000000000002");
+            List<UUID> ids = List.of(UUID.randomUUID(), UUID.randomUUID()).stream().sorted().toList();
+            UUID a = ids.get(0);
+            UUID b = ids.get(1);
             var paar = new WissensLint.PaarId(a, b);
+            // Vorhandene Testseiten desselben Mandanten dürfen die Paarbegrenzung nicht beeinflussen.
+            entityManager.get().createNativeQuery("update wissensseite set tags = array[]::text[], inhalt = ''")
+                    .executeUpdate();
+            entityManager.get().createNativeQuery("delete from wissensseite_quelle").executeUpdate();
             for (UUID seite : List.of(a, b)) {
                 entityManager.get().createNativeQuery("""
                         insert into wissensseite

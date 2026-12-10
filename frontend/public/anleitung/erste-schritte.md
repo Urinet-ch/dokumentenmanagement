@@ -11,6 +11,8 @@ Wenn Sie diesen Browser erstmals mit Ihrem Zugang nutzen, erscheint auf der Star
 Mit «Weiter» und «Zurück» gehen Sie durch die Schritte; «In der Anleitung lesen» öffnet die Hilfe zum aktuellen Schritt,
 ohne die Startseite zu verlassen. Mit «Fertig» schliessen Sie die Einführung ab, mit «Überspringen» schliessen Sie sie
 vorzeitig. Unter «Hilfe» und «Ganze Anleitung öffnen» oder auf «Mein Konto» können Sie sie mit «Einführung erneut zeigen» wieder aufrufen.
+Während «Startseite anpassen» geöffnet ist, wird die Einführung ausgeblendet. Nach dem Verlassen des Bearbeitungsmodus
+erscheint sie wieder, falls Sie sie noch nicht abgeschlossen oder übersprungen haben.
 
 Statt Passwort und Code können Sie sich mit einem Passkey anmelden, wenn Sie einen eingerichtet haben; siehe «Mit Passkey anmelden».
 

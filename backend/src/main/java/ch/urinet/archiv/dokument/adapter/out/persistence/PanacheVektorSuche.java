@@ -66,7 +66,7 @@ public class PanacheVektorSuche implements VektorSuchePort {
         String abstand = "c.embedding operator(public.<=>) cast(:vektor as public.halfvec)";
         String sql = """
                 with naechste as materialized (
-                    select c.dokument_id, c.nr, c.seite_von, c.seite_bis, c.text, %s as abstand
+                    select c.dokument_id, c.nr, c.seite_von, c.seite_bis, c.text, %s as abstand, %s as familie
                     from chunk c
                     join dokument d on d.id = c.dokument_id
                     left join dokument_finanz f on f.dokument_id = d.id
@@ -75,17 +75,17 @@ public class PanacheVektorSuche implements VektorSuchePort {
                     order by %s
                     limit :anzahl
                 ), bester as (
-                    select distinct on (n.dokument_id) n.*
+                    select distinct on (n.familie) n.*
                     from naechste n
-                    order by n.dokument_id, n.abstand, n.nr
+                    order by n.familie, n.abstand, n.nr
                 )
                 select b.dokument_id, b.nr, b.seite_von, b.seite_bis, b.text, b.abstand, d.titel, a.name,
-                    d.partner_name
+                    d.partner_name, b.familie
                 from bester b
                 join dokument d on d.id = b.dokument_id
                 left join dokumentart a on a.code = d.art
-                order by b.abstand, b.dokument_id""".formatted(abstand, String.join("\n      and ", bedingungen),
-                abstand);
+                order by b.abstand, b.dokument_id""".formatted(abstand, SuchFilter.familie(regel),
+                String.join("\n      and ", bedingungen), abstand);
         EntityManager em = vorbereiten();
         em.createNativeQuery("select set_config('hnsw.ef_search', :wert, true)")
                 .setParameter("wert", Integer.toString(EF_SEARCH)).getSingleResult();
@@ -99,7 +99,7 @@ public class PanacheVektorSuche implements VektorSuchePort {
             String text = (String) z[4];
             String kopf = Kopfzeile.von((String) z[6], (String) z[7], (String) z[8]);
             treffer.add(new Abschnitttreffer((UUID) z[0], ((Number) z[1]).intValue(), zahl(z[2]), zahl(z[3]),
-                    ((Number) z[5]).doubleValue(), text, Kopfzeile.inhalt(text, kopf)));
+                    ((Number) z[5]).doubleValue(), text, Kopfzeile.inhalt(text, kopf), (UUID) z[9]));
         }
         return List.copyOf(treffer);
     }
@@ -149,11 +149,12 @@ public class PanacheVektorSuche implements VektorSuchePort {
                     case when d.bestaetigt is null then 'PERSONAL' else d.vertraulichkeit end as vertraulichkeit,
                     cast(array_to_json(d.tags) as text) as tags, d.geschaeftsjahr, d.partner_id, d.partner_name,
                     f.belegnummer, f.betrag, cast(f.waehrung as text) as waehrung, f.richtung, %s as auszug,
-                    %s as dateiname
+                    %s as dateiname, %s as familie
                 from jsonb_to_recordset(cast(:abschnitte as jsonb)) as x(id uuid, inhalt text)
                 join dokument d on d.id = x.id
                 left join dokument_finanz f on f.dokument_id = d.id
                 where %s""".formatted(auszug, mitDateiname ? "d.dateiname" : "cast(null as text)",
+                SuchFilter.familie(regel),
                 String.join("\n  and ", bedingungen));
         List<Suchtreffer> treffer = new ArrayList<>();
         for (Object[] z : zeilen(vorbereiten(), sql, parameter)) {

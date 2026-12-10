@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="158-stapel-seite-knapp-leer" author="copilot">
+        <sql>
+            alter table stapel_seite
+                add column tinte_anteil_genau numeric(13, 12)
+                    constraint stapel_seite_tinte_genau_ck check (tinte_anteil_genau between 0 and 1),
+                add column knapp_leer boolean not null default false;
+            update stapel_seite
+                set tinte_anteil_genau = tinte_anteil,
+                    knapp_leer = (typ = 'LEER' and coalesce(tinte_anteil > 0, false));
+            alter table stapel_seite
+                add constraint stapel_seite_knapp_leer_ck
+                    check (not knapp_leer or (typ = 'LEER' and tinte_anteil_genau is not null and tinte_anteil_genau > 0));
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from stapel_seite where tinte_anteil_genau is distinct from tinte_anteil) then
+                        raise exception 'Rollback 158-stapel-seite-knapp-leer würde Messwerte verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                alter table stapel_seite drop constraint stapel_seite_knapp_leer_ck,
+                    drop column knapp_leer, drop column tinte_anteil_genau;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

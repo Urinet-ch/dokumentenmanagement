@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 
 Given('synthetische Wissensentwürfe sind für die Oberfläche verfügbar', async function () {
   this.wissensEntscheide = [];
@@ -83,7 +83,7 @@ Then('sehe ich Diffzeichen, Befunde, Kontext und nicht zugeordnete Kernaussagen'
   await seite.getByText('Widerspruch wird aufgelöst', { exact: true }).waitFor();
 });
 
-Then('die Entwurfsansicht hat keinen horizontalen Überlauf und keinen axe-Befund', async function () {
+Then('die Entwurfsansicht hat keinen horizontalen Überlauf und keinen Sichtbefund', async function () {
   const alt = await this.seite.locator('.diff .alt').first().boundingBox();
   const neu = await this.seite.locator('.diff .neu').first().boundingBox();
   assert.ok(alt && neu);
@@ -92,15 +92,11 @@ Then('die Entwurfsansicht hat keinen horizontalen Überlauf und keinen axe-Befun
   } else {
     assert.ok(neu.x >= alt.x + alt.width, 'Diff steht am Desktop nicht nebeneinander');
   }
-  await this.seite.addScriptTag({ content: axe.source });
   const breite = await this.seite.evaluate(() => ({
     inhalt: document.documentElement.scrollWidth, fenster: document.documentElement.clientWidth,
   }));
   assert.ok(breite.inhalt <= breite.fenster, `Horizontaler Überlauf: ${JSON.stringify(breite)}`);
-  const pruefung = await this.seite.evaluate(() => window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-  }));
-  assert.deepEqual(pruefung.violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })), []);
+  assert.deepEqual(await axeBefunde(this.seite), []);
 });
 
 When('ich nur diese Wissensänderung mit Bestätigung annehme', async function () {

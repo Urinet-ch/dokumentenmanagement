@@ -79,7 +79,7 @@ public class PanacheRegelDaten implements RegelDatenPort, RegelVerletzungsZaehle
         String sql = "select exists (select 1 from dokument d "
                 + "left join dokument_finanz f on f.dokument_id = d.id "
                 + "left join dokument_vertrag v on v.dokument_id = d.id "
-                + "where d.bestaetigt is not null "
+                + "where d.hauptfassung = true and d.bestaetigt is not null "
                 + "and (d.status in ('ARCHIVIERUNG', 'ARCHIVIERUNG_FEHLER', 'ARCHIVIERT') "
                 + "or d.quelle = 'GENERATOR' and d.status in ('NEU', 'VERARBEITUNG', 'FEHLER')) "
                 + (ueberAlleArten ? "" : "and d.art = :art ")
@@ -152,7 +152,7 @@ public class PanacheRegelDaten implements RegelDatenPort, RegelVerletzungsZaehle
         // Vergleichsmenge wie RegelPruefung: alle Arten ohne Art oder mit ueberAlleArten; gezählt nur Dokumente der Art.
         String vergleichFilter = regel.art() == null || eindeutig.ueberAlleArten() ? "" : " and d.art = :art";
         String sql = "with basis as (select d.art, jsonb_build_array(" + String.join(", ", ausdruecke)
-                + ") as schluessel " + dokumenteVonRegel(regel, vergleichFilter) + " and "
+                + ") as schluessel " + dokumenteVonRegel(regel, vergleichFilter) + " and d.hauptfassung = true and "
                 + String.join(" and ", vorhanden) + "), doppelt as (select schluessel from basis "
                 + "group by schluessel having count(*) > 1) "
                 + "select count(*) from basis b join doppelt g on g.schluessel = b.schluessel"

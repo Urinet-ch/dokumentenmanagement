@@ -26,7 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/** Stellt einen konkatenierbaren Bucket-Export in einem leeren Ziel wieder her. */
+/** Stellt eine Kette konkatenierbarer Bucket-Exporte in einem leeren Ziel wieder her. */
 public final class Wiederherstellung {
 
     private static final long MAX_GROESSE = 1L << 40;
@@ -36,16 +36,28 @@ public final class Wiederherstellung {
     private final WiederherstellungsZiel ziel;
     private final WiederherstellungsReferenz referenz;
     private final Clock uhr;
+    private final Optional<OriginalSperren> originalSperren;
 
     public Wiederherstellung(WiederherstellungsZiel ziel, Clock uhr, WiederherstellungsReferenz referenz) {
+        this(ziel, uhr, referenz, Optional.empty());
+    }
+
+    public Wiederherstellung(WiederherstellungsZiel ziel, Clock uhr, WiederherstellungsReferenz referenz,
+                             Optional<OriginalSperren> originalSperren) {
         this.ziel = java.util.Objects.requireNonNull(ziel, "ziel");
         this.referenz = java.util.Objects.requireNonNull(referenz, "referenz");
         this.uhr = java.util.Objects.requireNonNull(uhr, "uhr");
+        this.originalSperren = java.util.Objects.requireNonNull(originalSperren, "originalSperren");
     }
 
     public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, Path strom, boolean kappen) {
+        return wiederherstellen(mandant, inventar, List.of(strom), kappen);
+    }
+
+    public Ergebnis wiederherstellen(MandantCode mandant, List<InventarZeile> inventar, List<Path> stroeme,
+                                     boolean kappen) {
         Zaehler leer = Zaehler.leer();
-        if (kappen && !Stufenregel.PRAEFIX_STUFE_P.equals(ziel.praefix())) {
+        if (stroeme.isEmpty() || kappen && !Stufenregel.PRAEFIX_STUFE_P.equals(ziel.praefix())) {
             return new Ergebnis(2, leer);
         }
         if (!ziel.leer(mandant)) {
@@ -68,15 +80,20 @@ public final class Wiederherstellung {
         }
 
         Map<Objektschluessel, List<Frame>> index = new HashMap<>();
-        try (var quelle = Files.newInputStream(strom)) {
-            BucketExportLeser leser = new BucketExportLeser(quelle);
-            Optional<Objekt> naechstes;
-            while ((naechstes = leser.naechstes()).isPresent()) {
-                Objekt objekt = naechstes.get();
-                String trailerHash = objekt.trailerHashLesen();
-                Objektschluessel schluessel = new Objektschluessel(objekt.schluessel(), objekt.versionId());
-                index.computeIfAbsent(schluessel, ignoriert -> new ArrayList<>())
-                        .add(new Frame(objekt.position(), objekt.groesse(), objekt.lastModified(), trailerHash));
+        try {
+            for (Path strom : stroeme) {
+                try (var quelle = Files.newInputStream(strom)) {
+                    BucketExportLeser leser = new BucketExportLeser(quelle);
+                    Optional<Objekt> naechstes;
+                    while ((naechstes = leser.naechstes()).isPresent()) {
+                        Objekt objekt = naechstes.get();
+                        String trailerHash = objekt.trailerHashLesen();
+                        Objektschluessel schluessel = new Objektschluessel(objekt.schluessel(), objekt.versionId());
+                        index.computeIfAbsent(schluessel, ignoriert -> new ArrayList<>())
+                                .add(new Frame(strom, objekt.position(), objekt.groesse(), objekt.lastModified(),
+                                        trailerHash));
+                    }
+                }
             }
         } catch (IOException | SicherungExportFehler e) {
             return new Ergebnis(3, leer);
@@ -114,56 +131,64 @@ public final class Wiederherstellung {
         Instant jetzt = uhr.instant();
         Quittung ungesperrt = null;
         long abweichend = 0;
-        try (FileChannel kanal = FileChannel.open(strom, StandardOpenOption.READ)) {
+        try {
             for (InventarZeile zeile : sortiert) {
                 if (zeile.loeschmarke()) {
                     continue;
                 }
                 Frame frame = index.get(new Objektschluessel(zeile.schluessel(), zeile.versionId())).getFirst();
-                kanal.position(frame.position());
-                BucketExportLeser leser = BucketExportLeser.einzelnesObjekt(Channels.newInputStream(kanal));
-                Objekt objekt = leser.naechstes().orElseThrow();
-                if (!objekt.schluessel().equals(zeile.schluessel())
-                        || !objekt.versionId().equals(zeile.versionId())
-                        || objekt.groesse() != zeile.groesse()
-                        || !objekt.lastModified().equals(lastModified(zeile))) {
-                    return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
-                }
-                Quittung quittung = ungesperrt = ziel.schreiben(objekt.schluessel(), objekt.versionId(), objekt.lastModified(),
-                        objekt.inhalt(), objekt.groesse());
-                Pruefung pruefung = objekt.pruefsummePruefen();
-                if (!pruefung.bestaetigt() || !pruefung.sha256().equals(quittung.sha256())
-                        || !zeile.sha256().isEmpty() && !pruefung.sha256().equals(zeile.sha256())) {
-                    ziel.verwerfen(quittung);
-                    ungesperrt = null;
-                    return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
-                }
-                List<Frame> weitereKopien = index.get(new Objektschluessel(zeile.schluessel(), zeile.versionId()));
-                for (int i = 1; i < weitereKopien.size(); i++) {
-                    Frame weitereKopie = weitereKopien.get(i);
-                    kanal.position(weitereKopie.position());
-                    BucketExportLeser duplikatLeser =
-                            BucketExportLeser.einzelnesObjekt(Channels.newInputStream(kanal));
-                    Pruefung duplikatPruefung = duplikatLeser.naechstes().orElseThrow().pruefsummePruefen();
-                    if (!duplikatPruefung.bestaetigt() || !duplikatPruefung.sha256().equals(pruefung.sha256())) {
+                try (FileChannel kanal = FileChannel.open(frame.strom(), StandardOpenOption.READ)) {
+                    kanal.position(frame.position());
+                    BucketExportLeser leser = BucketExportLeser.einzelnesObjekt(Channels.newInputStream(kanal));
+                    Objekt objekt = leser.naechstes().orElseThrow();
+                    if (!objekt.schluessel().equals(zeile.schluessel())
+                            || !objekt.versionId().equals(zeile.versionId())
+                            || objekt.groesse() != zeile.groesse()
+                            || !objekt.lastModified().equals(lastModified(zeile))) {
+                        return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
+                    }
+                    Quittung quittung = ungesperrt = ziel.schreiben(objekt.schluessel(), objekt.versionId(),
+                            objekt.lastModified(), objekt.inhalt(), objekt.groesse());
+                    Pruefung pruefung = objekt.pruefsummePruefen();
+                    if (!pruefung.bestaetigt() || !pruefung.sha256().equals(quittung.sha256())
+                            || !zeile.sha256().isEmpty() && !pruefung.sha256().equals(zeile.sha256())) {
                         ziel.verwerfen(quittung);
                         ungesperrt = null;
                         return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
                     }
-                }
-                Sperrplan plan = Sperrplan.berechnen(sperre(zeile), kappen, jetzt);
-                if (plan.modus().isPresent()) {
-                    ziel.sperren(quittung, plan.modus().orElseThrow(), plan.bis().orElseThrow());
-                    if (plan.gekappt()) {
-                        gekappt++;
+                    List<Frame> weitereKopien = index.get(new Objektschluessel(zeile.schluessel(), zeile.versionId()));
+                    for (int i = 1; i < weitereKopien.size(); i++) {
+                        Frame weitereKopie = weitereKopien.get(i);
+                        try (FileChannel duplikatKanal = FileChannel.open(weitereKopie.strom(), StandardOpenOption.READ)) {
+                            duplikatKanal.position(weitereKopie.position());
+                            BucketExportLeser duplikatLeser =
+                                    BucketExportLeser.einzelnesObjekt(Channels.newInputStream(duplikatKanal));
+                            Pruefung duplikatPruefung = duplikatLeser.naechstes().orElseThrow().pruefsummePruefen();
+                            if (!duplikatPruefung.bestaetigt()
+                                    || !duplikatPruefung.sha256().equals(pruefung.sha256())) {
+                                ziel.verwerfen(quittung);
+                                ungesperrt = null;
+                                return new Ergebnis(3, new Zaehler(versionen, ohneSperre, gekappt, 1, 0, 0));
+                            }
+                        }
                     }
-                } else {
-                    ohneSperre++;
-                }
-                ungesperrt = null;
-                versionen++;
-                if (zeile.schluessel().startsWith("archiv/") || zeile.schluessel().startsWith("eingang/")) {
-                    referenz.versionErsetzt(mandant, zeile.schluessel(), zeile.versionId(), quittung.versionId());
+                    Optional<SicherungsSperre> original = sperre(zeile);
+                    Sperrplan plan = Sperrplan.berechnen(original, kappen, jetzt);
+                    if (plan.modus().isPresent()) {
+                        ziel.sperren(quittung, plan.modus().orElseThrow(), plan.bis().orElseThrow());
+                        if (plan.gekappt()) {
+                            gekappt++;
+                        }
+                    } else {
+                        ohneSperre++;
+                    }
+                    ungesperrt = null;
+                    versionen++;
+                    originalSperren.ifPresent(sperren ->
+                            sperren.erfassen(zeile.schluessel(), quittung.versionId(), original));
+                    if (zeile.schluessel().startsWith("archiv/") || zeile.schluessel().startsWith("eingang/")) {
+                        referenz.versionErsetzt(mandant, zeile.schluessel(), zeile.versionId(), quittung.versionId());
+                    }
                 }
             }
         } catch (IOException | RuntimeException e) {
@@ -213,7 +238,7 @@ public final class Wiederherstellung {
     private record Objektschluessel(String schluessel, String versionId) {
     }
 
-    private record Frame(long position, long groesse, Instant lastModified, String sha256) {
+    private record Frame(Path strom, long position, long groesse, Instant lastModified, String sha256) {
     }
 
     public record Zaehler(long versionen, long ohneSperre, long gekappt, long abweichend,

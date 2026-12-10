@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.SicherungBucketExport;
 import ch.urinet.archiv.sicherung.application.SicherungExportFehler;
 import ch.urinet.archiv.sicherung.application.SicherungExportVerwaltung;
+import ch.urinet.archiv.sicherung.application.OriginalSperren;
 import ch.urinet.archiv.sicherung.application.Wiederherstellung;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsReferenz;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
@@ -42,7 +43,7 @@ public class SicherungKommando {
 
     public static final String AUFRUF = "Aufruf: archiv sicherung inventar --mandant <code> | "
             + "zuwachs --mandant <code> [--inventar-vorher <datei|->] | "
-            + "wiederherstellen --mandant <code> --inventar <datei> --strom <datei> [--kappen] | "
+            + "wiederherstellen --mandant <code> --inventar <datei> --strom <datei> [--strom <datei> ...] [--kappen] | "
             + "festhalten --art <db|keycloak|realm|schluessel|bucket|inventar> [--mandant <code>] --sha256 <hex> | "
             + "sperren-pruefen --mandant <code> [--stichprobe <0..50>]";
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-fA-F]{64}$");
@@ -112,7 +113,7 @@ public class SicherungKommando {
     }
 
     public record Aufruf(Befehl befehl, Optional<MandantCode> mandant, Optional<String> inventarVorher,
-                         Optional<String> inventar, Optional<String> strom, boolean kappen,
+                         Optional<String> inventar, List<Path> stroeme, boolean kappen,
                          Optional<SicherungsArt> art, String sha256) {
     }
 
@@ -133,7 +134,7 @@ public class SicherungKommando {
         Optional<MandantCode> mandant = Optional.empty();
         Optional<String> inventarVorher = Optional.empty();
         Optional<String> inventar = Optional.empty();
-        Optional<String> strom = Optional.empty();
+        List<Path> stroeme = new ArrayList<>();
         boolean kappen = false;
         Optional<SicherungsArt> art = Optional.empty();
         String sha256 = null;
@@ -175,11 +176,10 @@ public class SicherungKommando {
                         inventar = Optional.of(wert);
                     }
                     case "--strom" -> {
-                        if (befehl != Befehl.WIEDERHERSTELLEN || strom.isPresent() || wert.isBlank()) {
+                        if (befehl != Befehl.WIEDERHERSTELLEN || wert.isBlank()) {
                             return Optional.empty();
                         }
-                        Path.of(wert);
-                        strom = Optional.of(wert);
+                        stroeme.add(Path.of(wert));
                     }
                     case "--art" -> {
                         if (befehl != Befehl.FESTHALTEN || art.isPresent()) {
@@ -208,18 +208,24 @@ public class SicherungKommando {
                 || befehl == Befehl.WIEDERHERSTELLEN) && mandant.isEmpty()) {
             return Optional.empty();
         }
-        if (befehl == Befehl.WIEDERHERSTELLEN && (inventar.isEmpty() || strom.isEmpty())
-                || befehl != Befehl.WIEDERHERSTELLEN && (inventar.isPresent() || strom.isPresent() || kappen)) {
+        if (befehl == Befehl.WIEDERHERSTELLEN && (inventar.isEmpty() || stroeme.isEmpty())
+                || befehl != Befehl.WIEDERHERSTELLEN && (inventar.isPresent() || !stroeme.isEmpty() || kappen)) {
             return Optional.empty();
         }
         if (befehl == Befehl.FESTHALTEN && (art.isEmpty() || sha256 == null
                 || art.get().mandantPflicht() != mandant.isPresent())) {
             return Optional.empty();
         }
-        return Optional.of(new Aufruf(befehl, mandant, inventarVorher, inventar, strom, kappen, art, sha256));
+        return Optional.of(new Aufruf(befehl, mandant, inventarVorher, inventar, List.copyOf(stroeme), kappen,
+                art, sha256));
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        return ausfuehren(argumente, aus, fehler, Optional.empty());
+    }
+
+    int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                   Optional<OriginalSperren> originalSperren) {
         Optional<Aufruf> gelesen = lesen(argumente);
         if (gelesen.isEmpty()) {
             fehler.println(AUFRUF);
@@ -241,7 +247,7 @@ public class SicherungKommando {
                 });
                 case ZUWACHS -> zuwachs(aufruf, aus);
                 case WIEDERHERSTELLEN -> {
-                    return wiederherstellen(aufruf, aus, fehler);
+                    return wiederherstellen(aufruf, aus, fehler, originalSperren);
                 }
                 case FESTHALTEN -> {
                     verwaltung.festhalten(aufruf.art().orElseThrow(), aufruf.mandant(), aufruf.sha256());
@@ -264,7 +270,32 @@ public class SicherungKommando {
         }
     }
 
-    private int wiederherstellen(Aufruf aufruf, PrintStream aus, PrintStream fehler) {
+    public void probeZieleLeer(List<MandantCode> mandanten) {
+        if (ablageStub) {
+            throw new IllegalStateException("Restore-Probe ist im Ablage-Stub nicht möglich.");
+        }
+        WiederherstellungsZiel ziel = wiederherstellungsZiel.get()
+                .orElseThrow(() -> new IllegalStateException("Wiederherstellungsziel ist nicht angebunden."));
+        for (MandantCode mandant : mandanten) {
+            if (!ziel.leer(mandant)) {
+                throw new IllegalStateException("Probe-Bucket ist nicht leer.");
+            }
+        }
+    }
+
+    void probeZieleBereinigen(List<MandantCode> mandanten) {
+        if (ablageStub) {
+            throw new IllegalStateException("Restore-Probe ist im Ablage-Stub nicht möglich.");
+        }
+        WiederherstellungsZiel ziel = wiederherstellungsZiel.get()
+                .orElseThrow(() -> new IllegalStateException("Wiederherstellungsziel ist nicht angebunden."));
+        for (MandantCode mandant : mandanten) {
+            ziel.probeBereinigen(mandant);
+        }
+    }
+
+    private int wiederherstellen(Aufruf aufruf, PrintStream aus, PrintStream fehler,
+                                 Optional<OriginalSperren> originalSperren) {
         Ergebnis ergebnis;
         if (ablageStub) {
             ergebnis = new Ergebnis(2, new Zaehler(0, 0, 0, 0, 0, 0));
@@ -278,9 +309,8 @@ public class SicherungKommando {
                     ergebnis = new Ergebnis(3, new Zaehler(0, 0, 0, 0, 0, 0));
                     fehler.println("Wiederherstellungsziel ist nicht angebunden.");
                 } else {
-                    ergebnis = new Wiederherstellung(ziel.get(), uhr, wiederherstellungsReferenz).wiederherstellen(
-                            aufruf.mandant().orElseThrow(), zeilen, Path.of(aufruf.strom().orElseThrow()),
-                            aufruf.kappen());
+                    ergebnis = new Wiederherstellung(ziel.get(), uhr, wiederherstellungsReferenz, originalSperren).wiederherstellen(
+                            aufruf.mandant().orElseThrow(), zeilen, aufruf.stroeme(), aufruf.kappen());
                     if (ergebnis.exitCode() != 0) {
                         fehler.println(schlechteWiederherstellung(ergebnis.exitCode()));
                     }

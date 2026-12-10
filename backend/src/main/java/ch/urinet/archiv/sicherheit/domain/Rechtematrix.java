@@ -11,6 +11,7 @@ import static ch.urinet.archiv.sicherheit.domain.Ergebnis.ERLAUBT;
 import static ch.urinet.archiv.sicherheit.domain.Ergebnis.NICHT_SICHTBAR;
 import static ch.urinet.archiv.sicherheit.domain.Ergebnis.NUR_EIGENE;
 import static ch.urinet.archiv.sicherheit.domain.Ergebnis.NUR_LESEND;
+import static ch.urinet.archiv.sicherheit.domain.Ergebnis.NUR_MIT_JAHRESFREIGABE;
 import static ch.urinet.archiv.sicherheit.domain.Ergebnis.NUR_SELBST_ERFASSTE;
 import static ch.urinet.archiv.sicherheit.domain.Ergebnis.VERBOTEN;
 
@@ -55,6 +56,15 @@ public final class Rechtematrix {
         zeile(Aktion.A27, ERLAUBT, VERBOTEN, NUR_LESEND, ERLAUBT);
         zeile(Aktion.A28, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         zeile(Aktion.A29, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
+        // OD-5: A32–A35 erfordern für Treuhänder die Prüfung des konkreten Jahres.
+        zeile(Aktion.A30, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
+        zeile(Aktion.A31, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
+        zeile(Aktion.A32, ERLAUBT, VERBOTEN, NUR_MIT_JAHRESFREIGABE, VERBOTEN);
+        zeile(Aktion.A33, ERLAUBT, VERBOTEN, NUR_MIT_JAHRESFREIGABE, VERBOTEN);
+        zeile(Aktion.A34, ERLAUBT, VERBOTEN, NUR_MIT_JAHRESFREIGABE, VERBOTEN);
+        zeile(Aktion.A35, ERLAUBT, VERBOTEN, NUR_MIT_JAHRESFREIGABE, VERBOTEN);
+        zeile(Aktion.A36, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
+        zeile(Aktion.A37, ERLAUBT, VERBOTEN, VERBOTEN, VERBOTEN);
         if (ZEILEN.size() != Aktion.values().length) {
             throw new IllegalStateException("Rechtematrix unvollständig");
         }
@@ -96,7 +106,7 @@ public final class Rechtematrix {
     }
 
     /**
-     * Rollen, für die die Aktion nicht 403 ist; genau diese gehören in {@code @RolesAllowed} von Aktionen ohne
+     * Rollen mit ohne Jahreskontext zugänglicher Aktion; genau diese gehören in {@code @RolesAllowed} von Aktionen ohne
      * Dokumentbezug (dokumentbezogene Aktionen: alle Rollen, siehe {@link Aktion#dokumentbezogen()}).
      */
     public static Set<Rolle> zugelassen(Aktion aktion) {

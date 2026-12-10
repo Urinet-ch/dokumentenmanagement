@@ -22,6 +22,8 @@ import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
+import ch.urinet.archiv.ablage.domain.StapelSchluessel;
 import ch.urinet.archiv.ablage.domain.Sperrfrist;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.ablage.domain.Versionsseite;
@@ -232,10 +234,31 @@ public class S3Ablage implements AblagePort {
         Optional<Instant> bis = Sperrfrist.retainUntil(vorgabe, uhr.instant(), einstellungen.archivHoechstfrist());
         List<AbgelegteDatei> abgelegt = new ArrayList<>();
         for (ZuArchivieren datei : dateien) {
-            AbgelegteDatei kopie = kopieUebernehmen(bucket, datei).orElseGet(() -> kopieren(bucket, datei));
-            abgelegt.add(bis.map(b -> sperren(bucket, kopie, b)).orElse(kopie));
+            abgelegt.add(archivieren(bucket, new Kopierauftrag(datei.schluessel().pfad(Ablageort.EINGANG),
+                    datei.schluessel().pfad(Ablageort.ARCHIV), datei.eingangVersionId(), datei.sha256()), bis));
         }
         return ArchiviertesDokument.aus(abgelegt);
+    }
+
+    @Override
+    public AbgelegteDatei archivierenStapel(MandantCode mandant, StapelSchluessel schluessel, String eingangVersionId,
+                                            String sha256, Sperrvorgabe vorgabe) {
+        if (ohneVersion(eingangVersionId) || sha256 == null || !sha256.matches("^[0-9a-f]{64}$")) {
+            throw new IllegalArgumentException("Stapel-Original nur mit Versions-ID und SHA-256 archivieren");
+        }
+        Optional<Instant> bis = Sperrfrist.retainUntil(vorgabe, uhr.instant(), einstellungen.archivHoechstfrist());
+        return archivieren(bucket(mandant), new Kopierauftrag(schluessel.eingang(), schluessel.archiv(),
+                eingangVersionId, sha256), bis);
+    }
+
+    /** Eine Datei nach {@code archiv/}: vorhandene korrekte Kopie übernehmen oder kopieren, dann nach Vorgabe sperren. */
+    private AbgelegteDatei archivieren(String bucket, Kopierauftrag datei, Optional<Instant> bis) {
+        AbgelegteDatei kopie = kopieUebernehmen(bucket, datei).orElseGet(() -> kopieren(bucket, datei));
+        return bis.map(b -> sperren(bucket, kopie, b)).orElse(kopie);
+    }
+
+    /** Quelle unter {@code eingang/} mit Versions-ID ({@code null} = neueste) und SHA-256, Ziel unter {@code archiv/}. */
+    private record Kopierauftrag(String quelle, String ziel, String eingangVersionId, String sha256) {
     }
 
     @Override
@@ -270,6 +293,36 @@ public class S3Ablage implements AblagePort {
             s3.deleteObject(b -> b.bucket(bucket).key(version[0]).versionId(version[1]));
         }
         LOG.debugf("Eingang gelöscht: %s (%d Versionen)", ordner, versionen.size());
+    }
+
+    @Override
+    public AbgelegteDatei ablegenStapelEingang(MandantCode mandant, UUID stapelId, Path datei) {
+        String key = StapelSchluessel.eingang(stapelId);
+        String sha256 = pruefsumme(datei, key);
+        long groesse;
+        try {
+            groesse = Files.size(datei);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Datei konnte nicht gelesen werden: " + key, e);
+        }
+        String versionId = hochladen(bucket(mandant), key, datei);
+        LOG.debugf("Stapel-Original abgelegt: %s (Version %s)", key, versionId);
+        return new AbgelegteDatei(key, versionId, sha256, groesse, Optional.empty());
+    }
+
+    @Override
+    public void loeschenStapelEingang(MandantCode mandant, UUID stapelId) {
+        String bucket = bucket(mandant);
+        String key = StapelSchluessel.eingang(stapelId);
+        List<String> versionen = new ArrayList<>();
+        for (var seite : s3.listObjectVersionsPaginator(b -> b.bucket(bucket).prefix(key))) {
+            seite.versions().stream().filter(v -> v.key().equals(key)).forEach(v -> versionen.add(v.versionId()));
+            seite.deleteMarkers().stream().filter(m -> m.key().equals(key)).forEach(m -> versionen.add(m.versionId()));
+        }
+        for (String versionId : versionen) {
+            versionLoeschen(bucket, key, versionId);
+        }
+        LOG.debugf("Stapel-Original im Eingang gelöscht: %s (%d Versionen)", key, versionen.size());
     }
 
     @Override
@@ -465,8 +518,8 @@ public class S3Ablage implements AblagePort {
      * längsten Sperre (sonst die neueste); weitere korrekte, ungesperrte Kopien werden entfernt, gesperrte bleiben.
      * Die übernommene Kopie trägt ihre bestehende Sperre.
      */
-    private Optional<AbgelegteDatei> kopieUebernehmen(String bucket, ZuArchivieren datei) {
-        String ziel = datei.schluessel().pfad(Ablageort.ARCHIV);
+    private Optional<AbgelegteDatei> kopieUebernehmen(String bucket, Kopierauftrag datei) {
+        String ziel = datei.ziel();
         List<String> loeschmarken = new ArrayList<>();
         for (var seite : s3.listObjectVersionsPaginator(b -> b.bucket(bucket).prefix(ziel))) {
             seite.deleteMarkers().stream().filter(m -> m.key().equals(ziel)).forEach(m -> loeschmarken.add(m.versionId()));
@@ -513,9 +566,9 @@ public class S3Ablage implements AblagePort {
     }
 
     /** Liest die Quelle über ihre Versions-ID; fehlt sie oder weicht ihre SHA-256 ab, bricht die Archivierung ab. */
-    private void quellePruefen(String bucket, ZuArchivieren datei) {
-        String quelle = datei.schluessel().pfad(Ablageort.EINGANG);
-        String ziel = datei.schluessel().pfad(Ablageort.ARCHIV);
+    private void quellePruefen(String bucket, Kopierauftrag datei) {
+        String quelle = datei.quelle();
+        String ziel = datei.ziel();
         Lesung lesung;
         try {
             lesung = lesen(bucket, quelle, datei.eingangVersionId());
@@ -536,9 +589,9 @@ public class S3Ablage implements AblagePort {
         return new ArchivierungAbgebrochen(ArchivierungAbgebrochen.Grund.PRUEFSUMME, ziel, e);
     }
 
-    private AbgelegteDatei kopieren(String bucket, ZuArchivieren datei) {
-        String quelle = datei.schluessel().pfad(Ablageort.EINGANG);
-        String ziel = datei.schluessel().pfad(Ablageort.ARCHIV);
+    private AbgelegteDatei kopieren(String bucket, Kopierauftrag datei) {
+        String quelle = datei.quelle();
+        String ziel = datei.ziel();
         CopyObjectResponse antwort;
         try {
             antwort = s3.copyObject(b -> b.sourceBucket(bucket).sourceKey(quelle)
@@ -950,6 +1003,42 @@ public class S3Ablage implements AblagePort {
     }
 
     @Override
+    public long dateigroesse(MandantCode mandant, String schluessel, String versionId) {
+        bereichPruefen(schluessel, versionId);
+        HeadObjectResponse kopf = pruefzugriff(schluessel, () -> s3.headObject(b -> b.bucket(bucket(mandant))
+                .key(schluessel).versionId(versionId)));
+        if (kopf.contentLength() == null || kopf.contentLength() < 0) {
+            throw new IllegalStateException("Dateigrösse fehlt: " + schluessel);
+        }
+        return kopf.contentLength();
+    }
+
+    @Override
+    public AbgelegteDatei steuerMappeAblegen(MandantCode mandant, UUID id, Path datei) {
+        String schluessel = SteuerMappeDatei.schluessel(id);
+        if (!Files.isRegularFile(datei, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+            throw new IllegalArgumentException("PDF-Mappe fehlt: " + schluessel);
+        }
+        MessageDigest digest = Pruefsumme.sha256();
+        long groesse;
+        try (InputStream ein = new DigestInputStream(Files.newInputStream(datei), digest)) {
+            groesse = ein.transferTo(OutputStream.nullOutputStream());
+        } catch (IOException e) {
+            throw new UncheckedIOException("PDF-Mappe konnte nicht gelesen werden: " + schluessel, e);
+        }
+        String versionId = hochladen(bucket(mandant), schluessel, datei);
+        return new AbgelegteDatei(schluessel, versionId, Pruefsumme.hex(digest), groesse, Optional.empty());
+    }
+
+    @Override
+    public Kopie steuerMappeKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
+        if (!SteuerMappeDatei.erlaubt(schluessel) || ohneVersion(versionId)) {
+            throw new IllegalArgumentException("Nur Versionen unter steuer-mappen/: " + schluessel);
+        }
+        return kopieLesen(mandant, schluessel, versionId, ziel);
+    }
+
+    @Override
     public Kopie sicherungsKopie(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
         sicherungsBereichPruefen(schluessel, versionId);
         return kopieLesen(mandant, schluessel, versionId, ziel);
@@ -1033,6 +1122,14 @@ public class S3Ablage implements AblagePort {
         } catch (URISyntaxException e) {
             throw new IllegalStateException("Vorsignierte URL ungültig: " + schluessel, e);
         }
+    }
+
+    @Override
+    public Kopie exportKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel) {
+        if (schluessel == null || !schluessel.startsWith(Exportdatei.PRAEFIX) || ohneVersion(versionId)) {
+            throw new IllegalArgumentException("Nur Versionen unter exporte/: " + schluessel);
+        }
+        return kopieLesen(mandant, schluessel, versionId, ziel);
     }
 
     /** Prüft, dass der Export unter {@code exporte/} noch die aktuelle Version mit genau dieser Grösse ist. */

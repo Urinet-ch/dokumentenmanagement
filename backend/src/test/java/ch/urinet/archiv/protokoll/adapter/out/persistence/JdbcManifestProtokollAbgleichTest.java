@@ -1,0 +1,325 @@
+package ch.urinet.archiv.protokoll.adapter.out.persistence;
+
+import ch.urinet.archiv.mandant.application.MandantKontext;
+import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.application.ManifestDaten.Blatt;
+import ch.urinet.archiv.protokoll.domain.ProtokollHash;
+import ch.urinet.archiv.verarbeitung.application.ManifestVergleich;
+import ch.urinet.archiv.verarbeitung.application.PrueflaufRegister.Art;
+import ch.urinet.archiv.verarbeitung.application.ProtokollBlattVergleich.Abweichung;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.agroal.api.AgroalDataSource;
+import io.quarkus.test.junit.QuarkusTest;
+import jakarta.enterprise.inject.Instance;
+import jakarta.inject.Inject;
+import jakarta.transaction.UserTransaction;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.HexFormat;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Supplier;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Rechnet Protokollblätter über den echten JDBC-Pfad gegen die Test-DB nach (Req 10.3, 15.5). */
+@QuarkusTest
+@Tag("spec-01")
+class JdbcManifestProtokollAbgleichTest {
+
+    private record Ergebnisse(long geaenderteZeile, long eingefuegteZeile, List<Abweichung> geaendert,
+                              List<Abweichung> geloescht, List<Abweichung> eingefuegt) {
+    }
+
+    private static final MandantCode MANDANT = new MandantCode("urinet");
+    private static final String SCHEMA = MANDANT.schema();
+    private static final LocalDate DATUM = LocalDate.of(2001, 1, 1);
+    private static final Instant VON = Instant.parse("2001-01-01T00:00:00Z");
+    private static final Instant BIS = Instant.parse("2001-01-02T00:00:00Z");
+    private static final String SHA = "a".repeat(64);
+    private static final List<String> TABELLEN = List.of(ProtokollHash.ZUGRIFF_PROTOKOLL,
+            ProtokollHash.DOKUMENT_VERSION, ProtokollHash.WISSENSSEITE_VERSION, ProtokollHash.WISSENS_LOG);
+
+    @Inject
+    JdbcManifestDaten daten;
+
+    @Inject
+    MandantKontext kontext;
+
+    @Inject
+    UserTransaction transaktion;
+
+    @Inject
+    Instance<AgroalDataSource> datenbank;
+
+    @Inject
+    ObjectMapper json;
+
+    @Inject
+    MandantProvisionierung provisionierung;
+
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+
+    @BeforeEach
+    void mandant() throws SQLException {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("select 1 from public.mandant where code = ?")) {
+            p.setString(1, MANDANT.wert());
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) {
+                    provisionierung.anlegen(MANDANT.wert(), null, null);
+                }
+            }
+        }
+    }
+
+    @AfterEach
+    void beenden() {
+        worker.shutdown();
+    }
+
+    @Test
+    @Tag("req-10.3")
+    @Tag("req-15.5")
+    void jdbcPrueftUnveraendertGeaendertGeloeschtUndNachtraeglichEingefuegt() {
+        Ergebnisse ergebnisse = zurueckgerollt(() -> {
+            long zeile = protokollzeile("ANZEIGEN");
+            Map<String, ProtokollHash> wurzeln = wurzelnImFenster();
+            manifestFesthalten(wurzeln);
+
+            ManifestVergleich.Fenster fenster = daten.naechstes(Optional.empty()).orElseThrow();
+            assertThat(fenster.datum()).isEqualTo(DATUM);
+            assertThat(daten.pruefen(fenster, manifestWurzeln(wurzeln))).isEmpty();
+
+            triggernAusschalten();
+            aendern(zeile);
+            triggernEinschalten();
+            List<Abweichung> geaendert = daten.pruefen(fenster, manifestWurzeln(wurzeln));
+
+            triggernAusschalten();
+            loeschen(zeile);
+            triggernEinschalten();
+            List<Abweichung> geloescht = daten.pruefen(fenster, manifestWurzeln(wurzeln));
+
+            long eingefuegteZeile = protokollzeile("ERFASSEN");
+            List<Abweichung> eingefuegteAbweichungen = daten.pruefen(fenster, manifestWurzeln(wurzeln));
+            return new Ergebnisse(zeile, eingefuegteZeile, geaendert, geloescht, eingefuegteAbweichungen);
+        });
+
+        pruefeAbweichungMitBlattUndWurzel(ergebnisse.geaendert(), ergebnisse.geaenderteZeile(),
+                "MANIFEST_PRUEFSUMME");
+        pruefeAbweichungMitBlattUndWurzel(ergebnisse.geloescht(), ergebnisse.geaenderteZeile(),
+                "MANIFEST_EINTRAG_FEHLT");
+        pruefeAbweichungMitBlattUndWurzel(ergebnisse.eingefuegt(), ergebnisse.eingefuegteZeile(),
+                "MANIFEST_EINTRAG_FEHLT");
+    }
+
+    @Test
+    @Tag("req-15.5")
+    void manifestketteVergleichtFensterUndHashverweis() {
+        List<List<Abweichung>> ergebnisse = zurueckgerollt(() -> {
+            LocalDate erstesDatum = LocalDate.of(2040, 6, 1);
+            Instant ersterBis = Instant.parse("2040-06-02T00:00:00Z");
+            Instant zweiterBis = Instant.parse("2040-06-03T00:00:00Z");
+            String ersterHash = "b".repeat(64);
+            String zweiterHash = "c".repeat(64);
+            manifestzeile(erstesDatum, Optional.empty(), ersterBis, ersterHash, null);
+            manifestzeile(erstesDatum.plusDays(1), Optional.of(ersterBis), zweiterBis, zweiterHash, ersterHash);
+            var geschlossen = daten.pruefeKette(daten.fenster(erstesDatum.plusDays(1)).orElseThrow());
+
+            LocalDate lueckenDatum = LocalDate.of(2041, 6, 1);
+            Instant lueckenBis = Instant.parse("2041-06-02T00:00:00Z");
+            manifestzeile(lueckenDatum, Optional.empty(), lueckenBis, ersterHash, null);
+            manifestzeile(lueckenDatum.plusDays(1), Optional.of(lueckenBis.plusSeconds(1)),
+                    lueckenBis.plusSeconds(86_400),
+                    zweiterHash, ersterHash);
+            var luecke = daten.pruefeKette(daten.fenster(lueckenDatum.plusDays(1)).orElseThrow());
+            return List.of(geschlossen, luecke);
+        });
+
+        assertThat(ergebnisse.getFirst()).isEmpty();
+        assertThat(ergebnisse.get(1)).containsExactly(new Abweichung(Art.MANIFEST_PRUEFSUMME,
+                "protokoll/manifest-kette"));
+    }
+
+    private static void pruefeAbweichungMitBlattUndWurzel(List<Abweichung> abweichungen, long zeileId,
+                                                           String blattArt) {
+        assertThat(abweichungen).extracting(Abweichung::art)
+                .contains(Art.valueOf(blattArt), Art.MANIFEST_PRUEFSUMME);
+        assertThat(abweichungen).extracting(Abweichung::schluessel)
+                .contains("protokoll/zugriff_protokoll/" + zeileId)
+                .contains("protokoll/zugriff_protokoll");
+    }
+
+    private Map<String, ProtokollHash> wurzelnImFenster() {
+        Map<String, ProtokollHash> ergebnis = new LinkedHashMap<>();
+        for (String tabelle : TABELLEN) {
+            List<Blatt> blaetter = daten.blaetter(tabelle, VON, BIS);
+            byte[] verbunden = new byte[blaetter.size() * 32];
+            for (int i = 0; i < blaetter.size(); i++) {
+                byte[] hash = HexFormat.of().parseHex(blaetter.get(i).sha256());
+                System.arraycopy(hash, 0, verbunden, i * 32, hash.length);
+            }
+            ergebnis.put(tabelle, ProtokollHash.aus(verbunden));
+        }
+        return Map.copyOf(ergebnis);
+    }
+
+    private Map<String, ManifestVergleich.ProtokollWurzel> manifestWurzeln(Map<String, ProtokollHash> wurzeln) {
+        Map<String, ManifestVergleich.ProtokollWurzel> ergebnis = new LinkedHashMap<>();
+        wurzeln.forEach((tabelle, wurzel) ->
+                ergebnis.put(tabelle, new ManifestVergleich.ProtokollWurzel(wurzel.anzahl(), wurzel.sha256())));
+        return Map.copyOf(ergebnis);
+    }
+
+    private void manifestFesthalten(Map<String, ProtokollHash> wurzeln) {
+        Map<String, Map<String, Object>> gespeicherteWurzeln = new LinkedHashMap<>();
+        wurzeln.forEach((tabelle, wurzel) ->
+                gespeicherteWurzeln.put(tabelle, Map.of("anzahl", wurzel.anzahl(), "sha256", wurzel.sha256())));
+        String protokolle;
+        try {
+            protokolle = json.writeValueAsString(gespeicherteWurzeln);
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Synthetische Manifestwurzeln nicht serialisiert", e);
+        }
+        ausfuehren("insert into " + SCHEMA + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
+                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version) "
+                + "values (?, ?, ?, ?, ?, 0, cast(? as jsonb), ?, 'v1', ?, 's1')", p -> {
+            p.setObject(1, DATUM);
+            p.setObject(2, VON.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(3, BIS.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(4, SHA);
+            p.setString(5, SHA);
+            p.setString(6, protokolle);
+            p.setString(7, "manifest/" + DATUM + ".json");
+            p.setString(8, SHA);
+        });
+
+        for (String tabelle : TABELLEN) {
+            for (Blatt blatt : daten.blaetter(tabelle, VON, BIS)) {
+                ausfuehren("insert into " + SCHEMA
+                        + ".protokoll_blatt (tabelle, zeile_id, manifest_datum, sha256) values (?, ?, ?, ?)", p -> {
+                    p.setString(1, tabelle);
+                    p.setLong(2, blatt.zeileId());
+                    p.setObject(3, DATUM);
+                    p.setString(4, blatt.sha256());
+                });
+            }
+        }
+    }
+
+    private void manifestzeile(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                               String vorherSha256) {
+        ausfuehren("insert into " + SCHEMA + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
+                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version) "
+                + "values (?, ?, ?, ?, ?, 0, '{}'::jsonb, ?, 'v1', ?, 's1')", p -> {
+            p.setObject(1, datum);
+            p.setObject(2, von.map(t -> t.atOffset(ZoneOffset.UTC)).orElse(null), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(3, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(4, sha256);
+            p.setString(5, vorherSha256);
+            p.setString(6, "manifest/" + datum + ".json");
+            p.setString(7, sha256);
+        });
+    }
+
+    private long protokollzeile(String aktion) {
+        try (Connection v = datenbank.get().getConnection();
+             PreparedStatement p = v.prepareStatement("insert into " + SCHEMA
+                     + ".zugriff_protokoll (zeit, benutzer, rolle, aktion, details) "
+                     + "values (?, 'synthetic-probe', 'INHABER', ?, '{}'::jsonb) returning id")) {
+            p.setObject(1, OffsetDateTime.ofInstant(VON.plusSeconds(60), ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(2, aktion);
+            try (ResultSet r = p.executeQuery()) {
+                if (!r.next()) {
+                    throw new IllegalStateException("Synthetische Protokollzeile fehlt");
+                }
+                return r.getLong(1);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Synthetische Protokollzeile nicht angelegt", e);
+        }
+    }
+
+    private void aendern(long id) {
+        ausfuehren("update " + SCHEMA + ".zugriff_protokoll set aktion = 'AENDERN' where id = ?", p -> p.setLong(1, id));
+    }
+
+    private void loeschen(long id) {
+        ausfuehren("delete from " + SCHEMA + ".zugriff_protokoll where id = ?", p -> p.setLong(1, id));
+    }
+
+    private void triggernAusschalten() {
+        ddl("alter table " + SCHEMA + ".zugriff_protokoll disable trigger zugriff_protokoll_nur_einfuegen");
+    }
+
+    private void triggernEinschalten() {
+        ddl("alter table " + SCHEMA + ".zugriff_protokoll enable trigger zugriff_protokoll_nur_einfuegen");
+    }
+
+    private void ddl(String sql) {
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(sql)) {
+            p.execute();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Testfixture nicht angepasst", e);
+        }
+    }
+
+    private interface Parameter {
+        void setzen(PreparedStatement p) throws SQLException;
+    }
+
+    private void ausfuehren(String sql, Parameter parameter) {
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(sql)) {
+            parameter.setzen(p);
+            p.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Testfixture nicht angelegt", e);
+        }
+    }
+
+    private <T> T zurueckgerollt(Supplier<T> arbeit) {
+        try {
+            return CompletableFuture.supplyAsync(() -> kontext.mit(MANDANT, () -> {
+                try {
+                    transaktion.begin();
+                    try {
+                        return arbeit.get();
+                    } finally {
+                        transaktion.rollback();
+                    }
+                } catch (RuntimeException e) {
+                    throw e;
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }), worker).get(1, TimeUnit.MINUTES);
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException laufzeit ? laufzeit : new IllegalStateException(e.getCause());
+        } catch (InterruptedException | TimeoutException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

@@ -1,0 +1,22 @@
+{
+  "steuer": {
+    "mandantenart": "PRIVAT",
+    "funktionAktiv": false,
+    "kategorien": [
+      { "code": "LOHNAUSWEIS", "name": "Lohnausweis", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "PERSONAL", "besondersSchuetzenswert": false, "reihenfolge": 10, "dokumentarten": [] },
+      { "code": "BANKAUSZUG_SALDO", "name": "Bankauszug Saldo per 31.12.", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 20, "dokumentarten": [] },
+      { "code": "BANKZINSERTRAG", "name": "Bankzinsertrag", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 30, "dokumentarten": [] },
+      { "code": "WERTSCHRIFTEN", "name": "Wertschriften", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 40, "dokumentarten": [] },
+      { "code": "SAEULE_3A", "name": "Säule 3a", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 50, "dokumentarten": [] },
+      { "code": "VERSICHERUNGSPRAEMIEN", "name": "Versicherungsprämien", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 60, "dokumentarten": [] },
+      { "code": "KRANKHEITSKOSTEN", "name": "Krankheitskosten", "beschreibung": "", "bereich": "PRIVAT", "status": "GESPERRT_SCHUTZ_33_3", "mindestVertraulichkeit": "PERSONAL", "besondersSchuetzenswert": true, "reihenfolge": 70, "dokumentarten": [] },
+      { "code": "ZAHNARZTKOSTEN", "name": "Zahnarztkosten", "beschreibung": "", "bereich": "PRIVAT", "status": "GESPERRT_SCHUTZ_33_3", "mindestVertraulichkeit": "PERSONAL", "besondersSchuetzenswert": true, "reihenfolge": 80, "dokumentarten": [] },
+      { "code": "BERUFSAUSLAGEN", "name": "Berufsauslagen", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 90, "dokumentarten": [] },
+      { "code": "WEITERBILDUNG", "name": "Weiterbildung", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 100, "dokumentarten": [] },
+      { "code": "SPENDEN", "name": "Spenden", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 110, "dokumentarten": [] },
+      { "code": "LIEGENSCHAFT_UNTERHALT", "name": "Liegenschaft und Unterhalt", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 120, "dokumentarten": [] },
+      { "code": "SCHULDZINSEN", "name": "Schuldzinsen", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 130, "dokumentarten": [] },
+      { "code": "KINDERBETREUUNG", "name": "Kinderbetreuung", "beschreibung": "", "bereich": "PRIVAT", "status": "AKTIV", "mindestVertraulichkeit": "INTERN", "besondersSchuetzenswert": false, "reihenfolge": 140, "dokumentarten": [] }
+    ]
+  }
+}

@@ -14,6 +14,8 @@ import ch.urinet.archiv.ablage.domain.MandantAblageAbbau;
 import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
+import ch.urinet.archiv.ablage.domain.StapelSchluessel;
 import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
 import ch.urinet.archiv.ablage.domain.VorsignierteUrl;
@@ -82,6 +84,27 @@ public interface AblagePort {
 
     /** Löscht alle Versionen und Löschmarken unter {@code eingang/<jahr>/<docId>/}; nichts ausserhalb von {@code eingang/}. */
     void loeschenEingang(MandantCode mandant, int jahr, UUID docId);
+
+    /**
+     * Legt ein Stapel-Original unter {@code eingang/stapel/<stapelId>.pdf} ohne Sperre ab (Spec 09, Req 5.3) und liefert
+     * Versions-ID und SHA-256.
+     */
+    AbgelegteDatei ablegenStapelEingang(MandantCode mandant, UUID stapelId, Path datei);
+
+    /**
+     * Stapel-Original nach {@code archiv/} (Spec 09, Req 5.4, 5.8): kopiert genau die Version {@code eingangVersionId}
+     * von {@link StapelSchluessel#eingang()} nach {@link StapelSchluessel#archiv()}, vergleicht die SHA-256 und sperrt
+     * nur bei gesetzlicher Pflicht in GOVERNANCE, mit denselben Regeln wie {@link #archivieren} (Übernahme einer
+     * korrekten Kopie bei einem neuen Versuch, keine Änderung einer gesperrten Version). Löscht {@code eingang/} nicht.
+     *
+     * @throws ch.urinet.archiv.ablage.domain.ArchivierungAbgebrochen bei abweichender Prüfsumme oder nicht gesetzter
+     *                                                              Sperre
+     */
+    AbgelegteDatei archivierenStapel(MandantCode mandant, StapelSchluessel schluessel, String eingangVersionId,
+                                     String sha256, Sperrvorgabe vorgabe);
+
+    /** Löscht alle Versionen und Löschmarken genau unter {@code eingang/stapel/<stapelId>.pdf}; sonst nichts. */
+    void loeschenStapelEingang(MandantCode mandant, UUID stapelId);
 
     /**
      * Adresse nur für GET auf genau diese Versions-ID, höchstens 5 Minuten gültig (Req 14.6). {@code VORSCHAU} setzt
@@ -209,6 +232,15 @@ public interface AblagePort {
      */
     Kopie kopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel);
 
+    /** Grösse einer bestimmten archivierten Version, ohne deren Inhalt zu lesen. */
+    long dateigroesse(MandantCode mandant, String schluessel, String versionId);
+
+    /** Legt eine PDF-Mappe unter {@code steuer-mappen/<id>.pdf} ab, ohne sie zu sperren oder zu löschen. */
+    AbgelegteDatei steuerMappeAblegen(MandantCode mandant, UUID id, Path datei);
+
+    /** Streamt genau eine Version aus {@code steuer-mappen/} in die API-Antwort. */
+    Kopie steuerMappeKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel);
+
     /**
      * Sicherungsexport: liest eine Version unter {@code archiv/}, {@code manifest/} oder {@code eingang/} stromweise.
      */
@@ -234,6 +266,9 @@ public interface AblagePort {
      */
     VorsignierteUrl exportUrl(MandantCode mandant, String schluessel, String versionId, Instant gueltigBis,
                               String dateiname);
+
+    /** Streamt genau diese ZIP-Version aus {@code exporte/} in die API-Antwort. */
+    Kopie exportKopieren(MandantCode mandant, String schluessel, String versionId, OutputStream ziel);
 
     /**
      * Prüft, dass {@code schluessel} unter {@code exporte/} im Bucket noch die aktuelle Version {@code versionId} mit

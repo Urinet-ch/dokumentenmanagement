@@ -3,13 +3,15 @@ package ch.urinet.archiv.gemeinsam.adapter.in.start;
 import io.quarkus.runtime.StartupEvent;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
+import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -22,14 +24,18 @@ import java.util.Deque;
 /**
  * Arbeitsverzeichnis beim Start (design.md «Betrieb auf der VPS», «Arbeitsverzeichnis und Plattenplatz»): legt
  * {@code archiv.arbeit.verzeichnis} an und bricht den Start ab, wenn es nicht anlegbar oder nicht beschreibbar ist.
- * Danach löscht es Reste abgebrochener Läufe (Uploads, OCR, Zwischenkopien der Ablage), die älter als
- * {@code archiv.arbeit.rest-alter} sind. Jüngere Einträge bleiben, weil ein anderer Prozess (z. B. der Vorgänger beim
- * Deploy) sie noch nutzen kann. Das Log nennt nur Anzahlen, nie Namen.
+ * Danach löscht es Reste abgebrochener Läufe (Uploads, OCR, Zwischenkopien der Ablage und Steuermappen), die älter als
+ * {@code archiv.arbeit.rest-alter} sind. Mappenreste werden auch in einer separaten Zwischenablage bereinigt. Jüngere
+ * Einträge bleiben, weil ein anderer Prozess sie noch nutzen kann. Das Log nennt nur Anzahlen, nie Namen.
  */
 @ApplicationScoped
 public class ArbeitsverzeichnisAufraeumen {
 
     private static final Logger LOG = Logger.getLogger(ArbeitsverzeichnisAufraeumen.class);
+
+    @Inject
+    @ConfigProperty(name = "archiv.arbeit.rest-alter")
+    Duration restAlter;
 
     /** Ergebnis eines Laufs: gelöschte Einträge und solche, die nicht löschbar waren. */
     record Ergebnis(int geloescht, int fehler) {
@@ -37,15 +43,18 @@ public class ArbeitsverzeichnisAufraeumen {
 
     void beimStart(@Observes StartupEvent ereignis,
                    @ConfigProperty(name = "archiv.arbeit.verzeichnis") Path verzeichnis,
+                   @ConfigProperty(name = "archiv.ablage.zwischenablage") Path zwischenablage,
                    @ConfigProperty(name = "archiv.arbeit.rest-alter") Duration restAlter) {
         if (restAlter.isNegative() || restAlter.isZero()) {
             throw new IllegalStateException("archiv.arbeit.rest-alter muss positiv sein");
         }
         bereitstellen(verzeichnis);
-        Ergebnis ergebnis = aufraeumen(verzeichnis, Clock.systemUTC().instant().minus(restAlter));
-        if (ergebnis.geloescht() > 0 || ergebnis.fehler() > 0) {
-            LOG.infof("Arbeitsverzeichnis aufgeräumt: %d Reste gelöscht, %d nicht löschbar", ergebnis.geloescht(),
-                    ergebnis.fehler());
+        Instant grenze = Clock.systemUTC().instant().minus(restAlter);
+        Ergebnis mappen = mappenAufraeumen(zwischenablage, grenze);
+        Ergebnis ergebnis = aufraeumen(verzeichnis, grenze);
+        if (ergebnis.geloescht() + mappen.geloescht() > 0 || ergebnis.fehler() + mappen.fehler() > 0) {
+            LOG.infof("Arbeitsverzeichnis aufgeräumt: %d Reste gelöscht, %d nicht löschbar",
+                    ergebnis.geloescht() + mappen.geloescht(), ergebnis.fehler() + mappen.fehler());
         }
     }
 
@@ -67,6 +76,10 @@ public class ArbeitsverzeichnisAufraeumen {
      * sondern selbst als Eintrag behandelt.
      */
     static Ergebnis aufraeumen(Path wurzel, Instant grenze) {
+        return aufraeumen(wurzel, grenze, 2);
+    }
+
+    private static Ergebnis aufraeumen(Path wurzel, Instant grenze, int mindesttiefe) {
         int[] zaehler = new int[2];
         // Änderungszeit vor dem Besuch: Das Löschen der Einträge setzt sie auf jetzt
         Deque<Boolean> alt = new ArrayDeque<>();
@@ -88,7 +101,7 @@ public class ArbeitsverzeichnisAufraeumen {
 
                 @Override
                 public FileVisitResult visitFileFailed(Path datei, IOException fehler) {
-                    zaehler[1]++;
+                    zaehleFehler(fehler, zaehler);
                     return FileVisitResult.CONTINUE;
                 }
 
@@ -96,32 +109,101 @@ public class ArbeitsverzeichnisAufraeumen {
                 public FileVisitResult postVisitDirectory(Path ordner, IOException fehler) {
                     boolean warAlt = alt.pop();
                     if (fehler != null) {
-                        zaehler[1]++;
-                    } else if (warAlt && wurzel.relativize(ordner).getNameCount() >= 2 && leer(ordner)) {
+                        zaehleFehler(fehler, zaehler);
+                    } else if (warAlt && !ordner.equals(wurzel)
+                            && wurzel.relativize(ordner).getNameCount() >= mindesttiefe
+                            && leer(ordner, zaehler)) {
                         loeschen(ordner, zaehler);
                     }
                     return FileVisitResult.CONTINUE;
                 }
             });
         } catch (IOException e) {
-            throw new UncheckedIOException("Arbeitsverzeichnis nicht lesbar", e);
+            zaehleFehler(e, zaehler);
         }
         return new Ergebnis(zaehler[0], zaehler[1]);
     }
 
-    private static boolean leer(Path ordner) {
+    static Ergebnis mappenAufraeumen(Path zwischenablage, Instant grenze) {
+        if (Files.notExists(zwischenablage)) {
+            return new Ergebnis(0, 0);
+        }
+        int[] zaehler = new int[2];
+        try (var ordner = Files.newDirectoryStream(zwischenablage, "steuer-mappe-*")) {
+            for (Path mappe : ordner) {
+                BasicFileAttributes attribute;
+                try {
+                    attribute = Files.readAttributes(mappe, BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS);
+                } catch (IOException e) {
+                    zaehleFehler(e, zaehler);
+                    continue;
+                }
+                if (!attribute.isDirectory()) {
+                    continue;
+                }
+                boolean alt = attribute.lastModifiedTime().toInstant().isBefore(grenze);
+                Ergebnis ergebnis = aufraeumen(mappe, grenze, 1);
+                zaehler[0] += ergebnis.geloescht();
+                zaehler[1] += ergebnis.fehler();
+                if (alt && leer(mappe, zaehler)) {
+                    loeschen(mappe, zaehler);
+                }
+            }
+        } catch (IOException e) {
+            zaehleFehler(e, zaehler);
+        }
+        return new Ergebnis(zaehler[0], zaehler[1]);
+    }
+
+    /** Entfernt nur alte Dateien im Multipart-Staging und lässt Verzeichnisse sowie jüngere Uploads unangetastet. */
+    static Ergebnis uploadResteAufraeumen(Path uploadVerzeichnis, Instant grenze) {
+        if (Files.notExists(uploadVerzeichnis)) {
+            return new Ergebnis(0, 0);
+        }
+        int[] zaehler = new int[2];
+        try {
+            Files.walkFileTree(uploadVerzeichnis, new SimpleFileVisitor<>() {
+                @Override
+                public FileVisitResult visitFile(Path datei, BasicFileAttributes attribute) {
+                    if (attribute.lastModifiedTime().toInstant().isBefore(grenze)) {
+                        loeschen(datei, zaehler);
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(Path datei, IOException fehler) {
+                    zaehleFehler(fehler, zaehler);
+                    return FileVisitResult.CONTINUE;
+                }
+            });
+        } catch (IOException e) {
+            zaehleFehler(e, zaehler);
+        }
+        return new Ergebnis(zaehler[0], zaehler[1]);
+    }
+
+    private static boolean leer(Path ordner, int[] zaehler) {
         try (var eintraege = Files.list(ordner)) {
             return eintraege.findAny().isEmpty();
         } catch (IOException e) {
+            zaehleFehler(e, zaehler);
             return false;
         }
     }
 
     private static void loeschen(Path eintrag, int[] zaehler) {
         try {
-            Files.deleteIfExists(eintrag);
-            zaehler[0]++;
+            if (Files.deleteIfExists(eintrag)) {
+                zaehler[0]++;
+            }
         } catch (IOException e) {
+            zaehleFehler(e, zaehler);
+        }
+    }
+
+    static void zaehleFehler(IOException fehler, int[] zaehler) {
+        if (!(fehler instanceof NoSuchFileException)) {
             zaehler[1]++;
         }
     }

@@ -23,3 +23,15 @@ revoke create on schema public from public;
 create extension if not exists vector;
 create extension if not exists pg_trgm;
 SQL
+
+if [[ ${ARCHIV_PROBE_RESTORE:-false} == true ]]; then
+  psql -v ON_ERROR_STOP=1 --no-psqlrc --username "$POSTGRES_USER" --dbname postgres <<'SQL'
+create database archiv_restore owner archiv_owner;
+create database keycloak_restore owner keycloak;
+SQL
+  psql -v ON_ERROR_STOP=1 --no-psqlrc --username "$POSTGRES_USER" --dbname archiv_restore <<'SQL'
+alter schema public owner to archiv_owner;
+create extension if not exists vector;
+create extension if not exists pg_trgm;
+SQL
+fi

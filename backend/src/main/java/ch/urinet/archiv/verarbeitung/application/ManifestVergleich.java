@@ -4,6 +4,7 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,7 +13,8 @@ import java.util.UUID;
 /**
  * Driven Port: Inhalt der Tages-Manifeste für den Vergleich im monatlichen Prüflauf (Req 15.5; Aufgabe 5.3, design.md
  * «Prüflauf», «Umsetzung (Manifest-Vergleich, Req 15.5)»). Die Umsetzung bringt das Manifest (Modul {@code protokoll}).
- * Nur lesend; Signatur, Kette und Zeitstempel prüft das Prüfwerkzeug {@code archiv manifest pruefen} (Req 15.12).
+ * Nur lesend; Signatur, Erneuerungskette und Zeitstempel prüft das Prüfwerkzeug {@code archiv manifest pruefen}
+ * (Req 15.12). Der Prüflauf gleicht zusätzlich die Fenster und Hash-Verweise der Manifeste ab.
  */
 public interface ManifestVergleich {
 
@@ -24,6 +26,9 @@ public interface ManifestVergleich {
      */
     Optional<Fenster> zustaendig(MandantCode mandant, Instant archiviert);
 
+    /** Eine Seite der festgehaltenen Manifeste nach Datum, aufsteigend. */
+    List<Fenster> fenster(MandantCode mandant, Optional<LocalDate> nach, int anzahl);
+
     /**
      * Liest die Einträge des Manifests aus der Ablage (älteste Version von {@code manifest/<datum>.json}). Ein Manifest,
      * dessen Einträge sich nicht verlässlich lesen lassen, ist {@link Unbrauchbar}. Ist der Object Storage vorübergehend
@@ -31,14 +36,30 @@ public interface ManifestVergleich {
      */
     Manifest lesen(MandantCode mandant, Fenster fenster);
 
-    /** Datum, Fenster {@code [von, bis)} und SHA-256 eines festgehaltenen Manifests (Tabelle {@code manifest}). */
-    record Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256) {
+    /**
+     * Liest Dokument, Variante, Nummer und Prüfsumme des aktuellen Bestandsfensters ausschliesslich aus der Datenbank;
+     * der Object Storage wird hier nicht gelesen.
+     */
+    Map<Eintrag, String> bestand(MandantCode mandant, Fenster fenster);
+
+    /** Erstes fälliges Datum nach dem letzten Fortschritt, falls das neueste Manifest aussteht. */
+    Optional<LocalDate> fehlendesNeuestes(MandantCode mandant, Instant jetzt);
+
+    /** Datum, Fenster und Hash-Verweis eines festgehaltenen Manifests (Tabelle {@code manifest}). */
+    record Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                   Optional<String> vorherSha256, boolean ketteIntakt) {
 
         public Fenster {
             Objects.requireNonNull(datum, "datum");
             Objects.requireNonNull(von, "von");
             Objects.requireNonNull(bis, "bis");
             Objects.requireNonNull(sha256, "sha256");
+            Objects.requireNonNull(vorherSha256, "vorherSha256");
+        }
+
+        public Fenster(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                       Optional<String> vorherSha256) {
+            this(datum, von, bis, sha256, vorherSha256, true);
         }
 
         public boolean enthaelt(Instant zeitpunkt) {
@@ -52,11 +73,26 @@ public interface ManifestVergleich {
     }
 
     /** Einträge des Manifests: Dokument, Variante und Nr. → SHA-256. */
-    record Eintraege(LocalDate datum, Map<Eintrag, String> sha256) implements Manifest {
+    record Eintraege(LocalDate datum, Map<Eintrag, String> sha256,
+                     Map<String, ProtokollWurzel> protokollWurzeln) implements Manifest {
 
         public Eintraege {
             Objects.requireNonNull(datum, "datum");
             sha256 = Map.copyOf(sha256);
+            protokollWurzeln = Map.copyOf(protokollWurzeln);
+        }
+
+        public Eintraege(LocalDate datum, Map<Eintrag, String> sha256) {
+            this(datum, sha256, Map.of());
+        }
+    }
+
+    record ProtokollWurzel(long anzahl, String sha256) {
+        public ProtokollWurzel {
+            if (anzahl < 0) {
+                throw new IllegalArgumentException("anzahl ist negativ");
+            }
+            Objects.requireNonNull(sha256, "sha256");
         }
     }
 

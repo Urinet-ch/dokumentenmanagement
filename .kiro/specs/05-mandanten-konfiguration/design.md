@@ -134,7 +134,7 @@ keine Konfiguration kann die Rechtematrix, den öffentlichen Filter oder eine be
 | GET, POST, PATCH, DELETE | `/dokumentarten/{art}/klassifikationen[/{code}]` | Klassifikationen einer Art zuordnen mit `pflicht` und `standardWert` (Req 3.4); GET alle Rollen, Schreiben A11 (`inhaber`); `If-Match` Pflicht; 404 `NICHT_GEFUNDEN`, 422 `KONFIGURATION_UNGUELTIG` (u. a. inaktive Klassifikation als Pflicht oder mit Standardwert), 412, 428 | alle Rollen (GET), A11 |
 | GET | `/regeln` | aktive und inaktive Regeln des Mandanten; `ETag` = Konfigurationsversion (Req 7.2: Regeln nur mit A11) | A11 |
 | POST, PATCH | `/regeln`, `/regeln/{code}` | anlegen, ändern, aktivieren oder deaktivieren; `If-Match` Pflicht; Schreibrecht A11; POST und relevante PATCH-Antworten melden `betroffeneDokumente` (Req 5.6); 412, 428 | A11 |
-| DELETE | `/regeln/{code}` | löschen (Req 7.1) in einer neuen Konfigurationsversion (Quelle APP, Protokoll `KONFIGURATION_AENDERN`), Dokumente bleiben unverändert; `If-Match` Pflicht; 204 mit neuem `ETag`, 404, 412, 428; umgesetzt in Aufgabe 17.7b | A11 |
+| DELETE | `/regeln/{code}` | löschen (Req 7.1) in einer neuen Konfigurationsversion (Quelle APP, Protokoll `KONFIGURATION_AENDERN`), Dokumente bleiben unverändert; `If-Match` Pflicht; 204 mit neuem `ETag`, 404, 412, 428; umgesetzt in Aufgabe 17.7, Teil b | A11 |
 | GET, PATCH | `/konfiguration/ki-texte` | Rolle, Feldregeln, `ki_freigegeben` (nur lesen; setzt das Admin-Kommando) | A11 |
 | GET | `/konfiguration` | Export der aktuellen Konfiguration als Konfigurationsdatei; `ETag` = Version | A11 |
 | GET | `/konfiguration/versionen`, `/konfiguration/versionen/{n}` | Liste (Version, Zeit, Wer, Quelle, SHA-256) bzw. Abbild | A11 |
@@ -257,6 +257,11 @@ Beispiel (nur das Format; die Werte für `vhf-gsk` legt Spec 03 fest):
   Zusatz-Schemas).
 - Zusatz-Schemas und Pflichtfelder wie Spec 01, 9.5 (`ZusatzSchemaPruefer`), Muster nach Req 2.4, reservierte Felder
   nach Req 2.7, `WISSENSQUELLE` nach Req 2.6, Parameternamen nach Req 8.6.
+- Die Zusatzfeldnamen `herkunft` und `bittePruefen` sind für KI-Vorschlagsmetadaten reserviert und dürfen nicht als
+  Zusatzfelder einer Dokumentart definiert werden. Die Prüfung umfasst auch an der Wurzel wirkende Kombinatoren,
+  Verweise und passende `patternProperties`; Felder innerhalb verschachtelter Objekte sind nicht betroffen.
+  Verwaltung und Konfigurationsdatei lehnen die reservierten Namen mit HTTP 422 `KONFIGURATION_UNGUELTIG` ab
+  (geändert 30.11.2026, Entscheid Fabian).
 - Mit Bestand: Gruppen einer Art und `mehrfach` einer Klassifikation sind nicht mehr änderbar, wenn das bestehende
   Werte ungültig machen würde (z. B. `mehrfach` → einfach bei Dokumenten mit zwei Werten). Ein geändertes
   Zusatz-Schema SOLL bestehende Werte (archiviert und im Eingangskorb) gültig lassen; sonst Ablehnung mit Pfad und
@@ -307,7 +312,7 @@ von `archiv.dokumentart.muster-zeitgrenze`; Belegnummern über 64 Zeichen gelten
 
 `nurMonat` schliesst Dokumente aus, deren Zusatzfeld nicht dem Format `JJJJ-MM` entspricht. Ohne `gruppe` gibt es eine
 Monatsreihe je Dokumentart; mit `gruppe` eine Reihe je Partner bzw. je Wert des Zusatzfelds (Gross-/Kleinschreibung und
-Leerzeichen am Rand gleich), jede ab ihrem ersten Dokument, wie in Spec 02 design.md (Aufgabe 7.1c) für den Übergang
+Leerzeichen am Rand gleich), jede ab ihrem ersten Dokument, wie in Spec 02 design.md (Aufgabe 7.1, Teil c) für den Übergang
 festgelegt (Umsetzung 17.6, Nachbesserung Review PR #304: ohne `gruppe` gingen Lücken einer Person oder eines Kontos
 unter, sobald eine andere den Monat abdeckte). Den Bericht sehen nur Rollen, die A3 und A4 voll sehen (Req 5.4).
 `ab` setzt den Beginn auch dann, wenn schon frühere Dokumente vorliegen. `je: JAHR` ordnet die Dokumente nach dem Tag

@@ -363,11 +363,17 @@ describe('Kontakte: Detail (Req 17.3, 17.4, 17.6)', () => {
       await laden(DETAIL);
       await klick('zusammenfuehren');
       const suche = element.querySelector<HTMLInputElement>('[data-test=ziel-suche]')!;
-      suche.value = 'Ziel';
-      suche.dispatchEvent(new Event('input'));
-      await new Promise((fertig) => setTimeout(fertig, 350));
+      vi.useFakeTimers();
+      try {
+        suche.value = 'Ziel';
+        suche.dispatchEvent(new Event('input'));
+        await vi.advanceTimersByTimeAsync(300);
+      } finally {
+        vi.useRealTimers();
+      }
       harness.detectChanges();
-      await klick('ziel-vorschlag');
+      element.querySelector<HTMLButtonElement>('[data-test=ziel-vorschlag]')!.click();
+      harness.detectChanges();
       const grund = element.querySelector<HTMLTextAreaElement>(
         '[data-test=zusammenfuehren-grund]',
       )!;

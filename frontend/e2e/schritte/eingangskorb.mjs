@@ -5,7 +5,7 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { basisUrl, benutzer, keycloakAttrappe } from '../hilfen/keycloak-attrappe.mjs';
 import { dokumentAus } from '../hilfen/archiv-attrappe.mjs';
 import { echteDokumente } from '../hilfen/echtes-backend.mjs';
@@ -21,9 +21,8 @@ Then(/^erklärt der Eingangskorb dem Treuhänder den leeren, gefilterten Zustand
 });
 
 Then(
-  /^ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata barrierefrei$/,
+  /^ist der leere Eingangskorb bei 375 und 1280 px in beiden Farbschemata ohne Layoutfehler$/,
   async function () {
-    await this.seite.addScriptTag({ content: axe.source });
     const bildordner = process.env.EINGANGSKORB_BILDER;
     if (bildordner) await mkdir(bildordner, { recursive: true });
 
@@ -42,21 +41,14 @@ Then(
         ['dunkel', 'dark'],
       ]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
-        const ergebnis = await this.seite.evaluate(async () => ({
-          ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')].some(
+        const ueberlauf = await this.seite.evaluate(() =>
+          [document.documentElement, document.querySelector('mat-sidenav-content')].some(
             (element) => element.scrollWidth > element.clientWidth,
           ),
-          befunde: (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
-            id,
-            targets: nodes.map((node) => node.target),
-          })),
-        }));
-        assert.equal(ergebnis.ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
-        assert.deepEqual(
-          ergebnis.befunde,
-          [],
-          `${schema}, ${breite}px: ${JSON.stringify(ergebnis.befunde)}`,
         );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
         if (bildordner) {
           await this.seite.screenshot({
             path: join(bildordner, `eingangskorb-treuhaender-${breite}-${schema}.png`),
@@ -104,6 +96,71 @@ Given(/^der Eingangskorb enthält (\d+) Dokumente$/, function (anzahl) {
     dokumentAus({ titel: `Beleg ${i + 1}` }, i),
   );
 });
+
+Given(/^der Steuer-Vorschlag enthält fehlende Werte$/, function () {
+  this.archiv.eintraege[0].vorschlag.steuerVorschlaege = [
+    { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+  ];
+});
+
+Given(/^der Steuer-Vorschlag enthält Jahr, Kategorie und Betrag$/, function () {
+  this.archiv.eintraege[0].vorschlag.steuerVorschlaege = [
+    { steuerjahr: '2026', kategorieCode: 'AUFWAND', betrag: 12.35, bittePruefen: false, waehrung: 'CHF' },
+  ];
+});
+
+Then(/^zeigt der Eingangskorb den unbestätigten Steuer-Vorschlag mit Jahr, Kategorie und Betrag$/, async function () {
+  const hinweis = this.seite.locator('[data-test=steuer-vorschlaege]');
+  await hinweis.waitFor();
+  const text = await hinweis.innerText();
+  for (const wert of ['2026', 'AUFWAND', '12.35', 'nicht automatisch bestätigt']) {
+    assert.ok(text.includes(wert), `Fehlender Vorschlagswert: ${wert}`);
+  }
+});
+
+Then(/^sind die fehlenden Steuerwerte bei 375 und 1280 px in beiden Farbschemata sichtbar und ohne Layoutfehler$/,
+  { timeout: 120_000 },
+  async function () {
+    const hinweis = this.seite.locator('[data-test=steuer-vorschlaege]');
+    await hinweis.waitFor();
+    const text = await hinweis.innerText();
+    for (const wert of ['Steuerjahr fehlt', 'Kategorie fehlt', 'Betrag fehlt', 'bitte prüfen']) {
+      assert.ok(text.includes(wert), `Fehlender Hinweis: ${wert}`);
+    }
+    assert.equal(await this.seite.locator('[data-test=vorschlag-vollstaendig]').count(), 0);
+    const bildordner = process.env.EINGANGSKORB_BILDER;
+    if (bildordner) await mkdir(bildordner, { recursive: true });
+    for (const breite of [375, 1280]) {
+      await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
+      await this.seite.waitForFunction((viewport) => {
+        const navigation = document.querySelector('mat-sidenav');
+        const modus = viewport < 960 ? 'mat-drawer-over' : 'mat-drawer-side';
+        return (
+          navigation &&
+          navigation.classList.contains(modus) &&
+          !navigation.classList.contains('mat-drawer-animating')
+        );
+      }, breite);
+      for (const [schema, farbschema] of [['hell', 'light'], ['dunkel', 'dark']]) {
+        await this.seite.emulateMedia({ colorScheme: farbschema });
+        await this.seite.locator('.seitenkopf').getByRole('heading', {
+          name: 'Eingangskorb', level: 1, exact: true,
+        }).waitFor({ state: 'visible' });
+        const ueberlauf = await this.seite.evaluate(() =>
+          document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        const befunde = await axeBefunde(this.seite, null);
+        assert.equal(ueberlauf, false, `${schema}, ${breite}px: waagrechter Bildlauf`);
+        assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
+        if (bildordner) {
+          await this.seite.screenshot({
+            path: join(bildordner, `steuer-vorschlag-${breite}-${schema}.png`), fullPage: true,
+          });
+        }
+      }
+    }
+  },
+);
 
 Given(/^das Archiv kennt den Kontakt «([^»]+)» in «([^»]+)»$/, function (name, ort) {
   this.archiv.kontakte.push({
@@ -161,7 +218,7 @@ When(
   },
 );
 
-Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis barrierefrei$/, async function (titel) {
+Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis ohne Layoutfehler$/, async function (titel) {
   const karte = eintrag(this, titel);
   const feld = karte.getByLabel('Partner suchen', { exact: true });
   const info = karte.getByRole('button', { name: 'Hinweis zu «Partner suchen»', exact: true });
@@ -172,7 +229,6 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis barrieref
   assert.equal(await blase.isVisible(), false);
   await info.click();
   assert.equal(await blase.innerText(), 'Mindestens 2 Zeichen; höchstens 20 Treffer.');
-  await this.seite.addScriptTag({ content: axe.source });
   const bildordner = process.env.EINGANGSKORB_BILDER;
   if (bildordner) await mkdir(bildordner, { recursive: true });
   for (const breite of [375, 1280]) {
@@ -184,11 +240,7 @@ Then(/^ist die Partnersuche beim Eintrag «([^»]+)» mit Info-Hinweis barrieref
         await info.focus();
       }
       assert.equal(await blase.isVisible(), true);
-      const befunde = await this.seite.evaluate(async () =>
-        (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
-          id, targets: nodes.map((node) => node.target),
-        })),
-      );
+      const befunde = await axeBefunde(this.seite, null);
       assert.deepEqual(befunde, [], `${schema}, ${breite}px: ${JSON.stringify(befunde)}`);
       if (bildordner) {
         await this.seite.screenshot({ path: join(bildordner, `partnersuche-${breite}-${schema}.png`), fullPage: true });

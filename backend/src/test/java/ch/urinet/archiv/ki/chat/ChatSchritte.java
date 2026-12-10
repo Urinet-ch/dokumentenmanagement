@@ -1,11 +1,14 @@
 package ch.urinet.archiv.ki.chat;
 
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.gemeinsam.adapter.in.job.TaktThread;
 import ch.urinet.archiv.ki.adapter.in.job.ChatAufraeumer;
+import ch.urinet.archiv.ki.adapter.out.langchain4j.FinanzWerkzeugTesthilfe;
 import ch.urinet.archiv.ki.application.chat.ChatFragen;
 import ch.urinet.archiv.ki.application.chat.ChatGrenzen;
+import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
 import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.ki.domain.chat.ChatRolle;
 import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
@@ -23,6 +26,7 @@ import io.cucumber.java.de.Wenn;
 import io.restassured.RestAssured;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -40,6 +44,8 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -53,6 +59,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 7.3 (Req 3.8, 4.1, 5.4, 5.5): {@code POST /api/v1/chat} als Server-Sent Events gegen
@@ -92,10 +99,13 @@ public class ChatSchritte {
     private final HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(10)).build();
     private final Map<String, UUID> dokumente = new HashMap<>();
+    private final Map<String, String> testDokumentMandanten = new HashMap<>();
     private final Map<String, UUID> gespraeche = new LinkedHashMap<>();
     private final Map<String, String[]> gespraechOrt = new HashMap<>();
     private final Map<String, UUID> letztesGespraech = new HashMap<>();
+    private final List<UUID> steuerLaeufe = new ArrayList<>();
     private Antwort antwort;
+    private io.restassured.response.Response steuerBewertungAntwort;
     private String letzterKoerper;
     private String letzterBenutzer;
     private String letzteFrage;
@@ -103,27 +113,70 @@ public class ChatSchritte {
     private LogMitschnitt mitschnitt;
     private JsonNode abgerufen;
     private boolean benutzt;
+    private long antwortVorSteuer;
+    private Instant steuerBewertungZeit;
+    private String steuerBewertungXmin;
+    private List<Map<String, Object>> echteBewertungsversuche;
+    private Instant versucheSeit;
+    private String testVersuchBenutzer;
+    private UUID alterSteuerlauf;
+    private UUID steuerlaufZeitzone;
+    private UUID frischerSteuerlauf;
+    private UUID alterNormalerLauf;
+    private UUID frischerNormalerLauf;
+    private long wissensentwuerfeVorher;
+    private io.restassured.response.Response analyseAntwort;
 
     @Before
     public void vorbereiten() {
         agent.zuruecksetzen();
+        dokumente.clear();
+        testDokumentMandanten.clear();
+        steuerLaeufe.clear();
+        steuerBewertungAntwort = null;
+        testVersuchBenutzer = null;
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        agent.freigeben();
-        if (offen != null) {
-            offen.cancel(true);
-        }
-        if (mitschnitt != null) {
-            mitschnitt.close();
-        }
-        if (benutzt) {
-            for (String mandant : MANDANTEN) {
-                ausfuehren("delete from " + schema(mandant) + ".chat_gespraech");
-            }
-        }
-        agent.zuruecksetzen();
+    public void aufraeumen() {
+        assertAll("Chat zurücksetzen",
+                () -> agent.freigeben(),
+                () -> {
+                    if (offen != null) offen.cancel(true);
+                },
+                () -> {
+                    if (mitschnitt != null) mitschnitt.close();
+                },
+                () -> {
+                    if (benutzt && testVersuchBenutzer != null) {
+                        ausfuehren("delete from m_urinet.chat_bewertung_versuch where benutzer = ?", testVersuchBenutzer);
+                    }
+                },
+                () -> {
+                    if (benutzt) {
+                        assertAll("Steuerläufe entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                assertAll("Mandant zurücksetzen", steuerLaeufe.stream().<Executable>map(lauf -> () ->
+                                        assertAll("Lauf zurücksetzen",
+                                                () -> ausfuehren("delete from " + schema(mandant)
+                                                        + ".chat_steuer_bewertung where lauf_id = ?", lauf),
+                                                () -> ausfuehren("delete from " + schema(mandant)
+                                                        + ".chat_frage_limit where lauf_id = ?", lauf))))));
+                    }
+                },
+                () -> {
+                    if (benutzt) {
+                        assertAll("Gespräche entfernen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                ausfuehren("delete from " + schema(mandant) + ".chat_gespraech")));
+                    }
+                },
+                () -> {
+                    for (Map.Entry<String, String> eintrag : testDokumentMandanten.entrySet()) {
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getValue(),
+                                List.of(dokumente.get(eintrag.getKey())));
+                    }
+                    testDokumentMandanten.clear();
+                },
+                () -> agent.zuruecksetzen());
     }
 
     // ---- Testagent
@@ -179,6 +232,63 @@ public class ChatSchritte {
         agent.folge(folge);
     }
 
+    @Angenommen("im Mandanten «{word}» liegt das für «{word}» sichtbare Chat-Dokument «{word}»")
+    public void sichtbaresChatDokument(String mandant, String benutzer, String name) throws SQLException {
+        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(mandant, "KORRESPONDENZ",
+                "NORMAL", true, Testanmeldung.sub(benutzer), null, "ARCHIVIERT"));
+        dokumente.put(name, id);
+        testDokumentMandanten.put(name, mandant);
+    }
+
+    @Angenommen("das Chat-Dokument «{word}» ist eine synthetische Ausgangsrechnung")
+    public void rechnung(String name) throws SQLException {
+        String schema = schema(testDokumentMandanten.get(name));
+        ausfuehren("update " + schema + ".dokument set art = 'AUSGANGSRECHNUNG', datum = date '2026-11-01' "
+                + "where id = ?", dokumente.get(name));
+        ausfuehren("insert into " + schema + ".dokument_finanz "
+                + "(dokument_id, belegnummer, richtung, betrag, waehrung, faelligkeit, zahlstatus) "
+                + "values (?, '2026-001', 'EINNAHME', 100.00, 'CHF', date '2026-11-14', 'UNBEKANNT')",
+                dokumente.get(name));
+    }
+
+    @Wenn("das Chat-Dokument «{word}» auf INTERN umgestuft wird")
+    public void dokumentIntern(String name) throws SQLException {
+        String mandant = testDokumentMandanten.get(name);
+        ausfuehren("update " + schema(mandant) + ".dokument set vertraulichkeit = 'INTERN' where id = ?",
+                dokumente.get(name));
+    }
+
+    @Angenommen("der Testagent liefert das echte Abbild des Werkzeugs «{word}» für Chat-Dokument «{word}»")
+    public void finanzWerkzeug(String werkzeug, String name) throws Exception {
+        agent.folge(List.of(new ChatEreignis.WerkzeugStart(werkzeug),
+                FinanzWerkzeugTesthilfe.ergebnis(werkzeug, dokumente.get(name)),
+                new ChatEreignis.Text("Antwort zwei"), new ChatEreignis.Ende(10, 2)));
+    }
+
+    @Angenommen("der Testagent liefert eine Wissensseite mit den Chat-Dokumenten «{word}» und «{word}»")
+    public void wissensseite(String erstes, String zweites) {
+        var dokumenteDerSeite = List.of(new ChatEreignis.QuellDokument(dokumente.get(erstes), "Titel " + erstes),
+                new ChatEreignis.QuellDokument(dokumente.get(zweites), "Titel " + zweites));
+        var quelle = new ChatEreignis.QuellWissen("konzepte/test", "Testseite", Instant.parse("2026-11-14T08:00:00Z"),
+                dokumenteDerSeite);
+        agent.folge(List.of(new ChatEreignis.WerkzeugStart("wissen_seite_zeigen"),
+                new ChatEreignis.WerkzeugErgebnis("wissen_seite_zeigen", Map.of(), List.of(), Optional.empty(),
+                        Optional.of(quelle)), new ChatEreignis.Text("Wissensantwort"), new ChatEreignis.Ende(10, 2)));
+    }
+
+    @Dann("zeigt der Verlauf die Wissensquelle nur mit dem sichtbaren Chat-Dokument «{word}»")
+    public void wissensquelleTeilweiseSichtbar(String name) {
+        JsonNode nachricht = abgerufen.path("nachrichten").get(1);
+        assertThat(nachricht.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        JsonNode quelle = nachricht.path("quellen").get(0);
+        assertThat(quelle.path("wissen").hasNonNull("titel")).isFalse();
+        assertThat(quelle.path("wissen").hasNonNull("link")).isFalse();
+        assertThat(quelle.path("dokumente")).hasSize(1);
+        assertThat(quelle.path("dokumente").get(0).path("titel").asText()).isEqualTo("Titel " + name);
+        assertThat(quelle.path("dokumente").get(0).path("link").asText())
+                .isEqualTo("/dokument/" + dokumente.get(name));
+    }
+
     // ---- Fragen
 
     @Wenn("«{word}» die Frage «{}» stellt")
@@ -189,6 +299,340 @@ public class ChatSchritte {
     @Wenn("«{word}» im eigenen Gespräch die Frage «{}» stellt")
     public void imEigenen(String benutzer, String frage) throws Exception {
         antwort = fragenMit(benutzer, koerper(frage, letztesGespraech.get(benutzer)));
+    }
+
+    @Angenommen("die letzte normale Chatantwort wird für den Analysevorschlag vorgemerkt")
+    public void normaleAntwortVormerken() {
+        antwortVorSteuer = Long.parseLong(ereignis("fertig").daten().path("nachrichtId").asText());
+    }
+
+    @Angenommen("die Zahl der Wissensentwürfe im Mandanten wird festgehalten")
+    public void wissensentwuerfeFesthalten() throws SQLException {
+        wissensentwuerfeVorher = zahl("select count(*) from m_urinet.wissens_entwurf");
+    }
+
+    @Angenommen("der Inhaber bewertet die normale Antwort")
+    public void normaleAntwortBewerten() {
+        io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType("application/json").body(Map.of("sterne", 4))
+                .when().put("/api/v1/chat/nachrichten/" + antwortVorSteuer + "/bewertung")
+                .then().statusCode(200);
+    }
+
+    @Wenn("«{word}» bewertet die nicht persistierte Steuerantwort mit dem Körper «{}»")
+    public void steuerAntwortBewerten(String benutzer, String body) throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        String sub = Testanmeldung.sub(benutzer);
+        String versuche = "select (select count(*) from m_urinet.chat_bewertung_versuch where benutzer = ?) + "
+                + "(select count(*) from m_vhf_gsk.chat_bewertung_versuch where benutzer = ?)";
+        long versucheVorher = zahl(versuche, sub, sub);
+        steuerBewertungAntwort = io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token(benutzer))
+                .contentType("application/json").body(body)
+                .when().put("/api/v1/chat/laeufe/" + lauf + "/bewertung");
+        if (steuerBewertungAntwort.statusCode() == 400 || steuerBewertungAntwort.statusCode() == 413) {
+            assertThat(zahl(versuche, sub, sub)).isEqualTo(versucheVorher);
+        }
+    }
+
+    @Wenn("«{word}» bewertet die nicht persistierte Steuerantwort mit einem Körper von 8 KiB plus 1 Byte")
+    public void steuerAntwortBewertenZuGross(String benutzer) throws SQLException {
+        steuerAntwortBewerten(benutzer, "{\"sterne\":2}" + " ".repeat(8193 - "{\"sterne\":2}".length()));
+    }
+
+    @Dann("ist die Steuerbewertungsanfrage mit Status {int} beantwortet")
+    public void steuerBewertungStatus(int status) {
+        assertThat(steuerBewertungAntwort.statusCode()).isEqualTo(status);
+    }
+
+    @Dann("ist nur die Steuerbewertung ohne Chat-Inhalte gespeichert")
+    public void steuerBewertungOhneInhalte() throws SQLException {
+        JsonNode fertig = ereignis("fertig").daten();
+        assertThat(fertig.has("nachrichtId")).isFalse();
+        assertThat(fertig.path("laufId").asText()).isNotBlank();
+        UUID lauf = UUID.fromString(fertig.path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isEqualTo(1);
+        assertThat(zeilen("select rolle, kennzeichen, sterne, freitext from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", lauf)).singleElement().satisfies(zeile -> {
+            assertThat(zeile).containsEntry("rolle", "INHABER").containsEntry("kennzeichen", "STEUERANTWORT")
+                    .containsEntry("freitext", null);
+            assertThat(zeile.get("sterne")).isInstanceOf(Number.class);
+            assertThat(((Number) zeile.get("sterne")).intValue()).isEqualTo(2);
+        });
+        assertThat(texte("select column_name from information_schema.columns where table_schema = 'm_urinet' "
+                + "and table_name = 'chat_steuer_bewertung'")).containsExactlyInAnyOrder(
+                "lauf_id", "rolle", "kennzeichen", "sterne", "grund", "freitext", "zeit");
+        assertThat(zahl("select count(*) from m_urinet.chat_nachricht where inhalt like '%SYNTH-STEUER%'")).isZero();
+    }
+
+    @Angenommen("der ursprüngliche Bewertungszeitpunkt wird festgehalten")
+    public void steuerBewertungZeitFesthalten() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        steuerBewertungZeit = ((Timestamp) zeilen("select zeit from m_urinet.chat_steuer_bewertung where lauf_id = ?",
+                lauf).getFirst().get("zeit")).toInstant();
+        ZoneId zone = ZoneId.of("Europe/Zurich");
+        assertThat(steuerBewertungZeit).isEqualTo(
+                steuerBewertungZeit.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant());
+    }
+
+    @Angenommen("die bestehende Bewertung stammt vom vorigen Tag")
+    public void steuerBewertungVortag() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        ZoneId zone = ZoneId.of("Europe/Zurich");
+        steuerBewertungZeit = Instant.now().atZone(zone).toLocalDate().minusDays(1).atStartOfDay(zone).toInstant();
+        ausfuehren("update m_urinet.chat_steuer_bewertung set zeit = ? where lauf_id = ?",
+                Timestamp.from(steuerBewertungZeit), lauf);
+    }
+
+    @Dann("ist genau eine Steuerbewertung mit {int} Sternen ohne Freitext gespeichert")
+    public void steuerBewertungUpsert(int sterne) throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isEqualTo(1);
+        assertThat(zeilen("select sterne, freitext from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf))
+                .singleElement().satisfies(zeile -> assertThat(zeile).containsEntry("sterne", sterne)
+                        .containsEntry("freitext", null));
+    }
+
+    @Dann("ist keine Steuerbewertung gespeichert")
+    public void keineSteuerbewertung() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isZero();
+    }
+
+    @Dann("enthält die Steuerbewertungsanfrage den Fehlercode «{word}»")
+    public void steuerBewertungFehlercode(String fehlercode) {
+        assertThat(steuerBewertungAntwort.jsonPath().getString("fehlercode")).isEqualTo(fehlercode);
+    }
+
+    @Dann("ist der ursprüngliche Bewertungszeitpunkt erhalten")
+    public void steuerBewertungZeitErhalten() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zeilen("select zeit from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf))
+                .singleElement().satisfies(zeile ->
+                        assertThat(zeile).containsEntry("zeit", Timestamp.from(steuerBewertungZeit)));
+    }
+
+    @Wenn("die Steuerlaufkennung älter als eine Stunde wird")
+    public void steuerlaufLimitAblaufen() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        ausfuehren("update m_urinet.chat_frage_limit set zeit = ? where lauf_id = ?",
+                Timestamp.from(Instant.now().minus(61, ChronoUnit.MINUTES)), lauf);
+        TaktThread.ausfuehren("chat-steuerlauf-limits-aufraeumen-test", aufraeumer::alleSteuerlaufLimitsAufraeumen);
+    }
+
+    @Angenommen("weitere alte und frische Limitzeilen sowie eine alte präzise Steuerbewertung existieren")
+    public void weitereLimitzeilen() throws SQLException {
+        UUID bewerteterLauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        steuerBewertungXmin = (String) zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", bewerteterLauf).getFirst().get("version");
+        testVersuchBenutzer = "SYNTH-" + UUID.randomUUID();
+        Instant jetzt = Instant.now();
+        versucheSeit = jetzt.minus(55, ChronoUnit.MINUTES);
+        echteBewertungsversuche = zeilen("select zeit from m_urinet.chat_bewertung_versuch "
+                + "where benutzer = ? and zeit > ? order by id",
+                Testanmeldung.sub("inhaber-urinet"), Timestamp.from(versucheSeit));
+        assertThat(echteBewertungsversuche.size()).isGreaterThanOrEqualTo(2);
+        Instant alt = jetzt.minus(61, ChronoUnit.MINUTES);
+        alterSteuerlauf = UUID.randomUUID();
+        steuerlaufZeitzone = UUID.randomUUID();
+        frischerSteuerlauf = UUID.randomUUID();
+        alterNormalerLauf = UUID.randomUUID();
+        frischerNormalerLauf = UUID.randomUUID();
+        steuerLaeufe.addAll(List.of(alterSteuerlauf, steuerlaufZeitzone, frischerSteuerlauf, alterNormalerLauf,
+                frischerNormalerLauf));
+        for (UUID lauf : List.of(alterSteuerlauf, frischerSteuerlauf, alterNormalerLauf, frischerNormalerLauf)) {
+            boolean steuer = lauf.equals(alterSteuerlauf) || lauf.equals(frischerSteuerlauf);
+            boolean abgelaufen = lauf.equals(alterSteuerlauf) || lauf.equals(alterNormalerLauf);
+            ausfuehren("insert into m_urinet.chat_frage_limit (lauf_id, benutzer, zeit, steuerantwort) "
+                    + "values (?, ?, ?, ?)", lauf, testVersuchBenutzer, Timestamp.from(abgelaufen ? alt : jetzt), steuer);
+        }
+        ausfuehren("insert into m_urinet.chat_bewertung_versuch (benutzer, zeit) values (?, ?), (?, ?)",
+                testVersuchBenutzer, Timestamp.from(alt), testVersuchBenutzer, Timestamp.from(jetzt));
+        ausfuehren("insert into m_urinet.chat_steuer_bewertung "
+                + "(lauf_id, rolle, kennzeichen, sterne, zeit) values (?, 'INHABER', 'STEUERANTWORT', 3, ?)",
+                alterSteuerlauf, Timestamp.from(jetzt));
+        ausfuehren("insert into m_urinet.chat_steuer_bewertung "
+                + "(lauf_id, rolle, kennzeichen, sterne, zeit) values (?, 'INHABER', 'STEUERANTWORT', 3, ?)",
+                steuerlaufZeitzone, Timestamp.from(Instant.parse("2026-07-01T22:30:45Z")));
+    }
+
+    @Wenn("der kurzlebige Chat-Aufräumer läuft")
+    public void kurzlebigeLimitsAufraeumen() {
+        TaktThread.ausfuehren("chat-steuerlauf-limits-aufraeumen-test", aufraeumer::alleSteuerlaufLimitsAufraeumen);
+    }
+
+    @Dann("bleiben nur die zulässigen Limitzeilen und die Steuerbewertungen sind zeitlich entkoppelt")
+    public void limitsUndEntkopplung() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_frage_limit where lauf_id = ?", alterSteuerlauf)).isZero();
+        for (UUID erhalten : List.of(frischerSteuerlauf, alterNormalerLauf, frischerNormalerLauf)) {
+            assertThat(zahl("select count(*) from m_urinet.chat_frage_limit where lauf_id = ?", erhalten)).isEqualTo(1);
+        }
+        assertThat(zahl("select count(*) from m_urinet.chat_bewertung_versuch where benutzer = ?",
+                testVersuchBenutzer)).isEqualTo(1);
+        assertThat(zeilen("select zeit from m_urinet.chat_bewertung_versuch "
+                        + "where benutzer = ? and zeit > ? order by id",
+                Testanmeldung.sub("inhaber-urinet"), Timestamp.from(versucheSeit)))
+                .isEqualTo(echteBewertungsversuche);
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung b "
+                + "join m_urinet.chat_frage_limit l on b.lauf_id = l.lauf_id where b.lauf_id = ?", lauf)).isZero();
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung b "
+                + "join m_urinet.chat_bewertung_versuch v on b.zeit = v.zeit where b.lauf_id in (?, ?)",
+                lauf, alterSteuerlauf)).isZero();
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ? and zeit = date_trunc('day', zeit, 'Europe/Zurich')",
+                alterSteuerlauf)).isEqualTo(1);
+        assertThat(zeilen("select zeit from m_urinet.chat_steuer_bewertung where lauf_id = ?", steuerlaufZeitzone))
+                .singleElement().satisfies(zeile ->
+                        assertThat(zeile).containsEntry("zeit", Timestamp.from(Instant.parse("2026-07-01T22:00:00Z"))));
+        assertThat(zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf))
+                .singleElement().satisfies(zeile -> assertThat(zeile).containsEntry("version", steuerBewertungXmin));
+        var bereinigteVersion = zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", steuerlaufZeitzone);
+        kurzlebigeLimitsAufraeumen();
+        assertThat(zeilen("select xmin::text as version from m_urinet.chat_steuer_bewertung "
+                + "where lauf_id = ?", steuerlaufZeitzone)).isEqualTo(bereinigteVersion);
+    }
+
+    @Dann("zählt der frische Steuerlauf bis zum Ende des Stundenfensters für das Fragenlimit")
+    public void steuerlaufZaehlt() throws Exception {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        fragenGestellt("inhaber-urinet", "urinet", 99, 59);
+        kurzlebigeLimitsAufraeumen();
+        Antwort begrenzt = fragenMit("inhaber-urinet", koerper("SYNTH-GRENZE", null));
+        assertThat(begrenzt.status()).isEqualTo(429);
+        ausfuehren("update m_urinet.chat_frage_limit set zeit = ? where lauf_id = ?",
+                Timestamp.from(Instant.now().minus(61, ChronoUnit.MINUTES)), lauf);
+        kurzlebigeLimitsAufraeumen();
+        Antwort zugelassen = fragenMit("inhaber-urinet", koerper("SYNTH-NACH-ABLAUF", null));
+        assertThat(zugelassen.status()).isEqualTo(200);
+        assertThat(zugelassen.ereignisse()).extracting(Ereignis::name).contains("fertig");
+    }
+
+    @Dann("bleibt die taggenaue Steuerbewertung bis zum Ablauf der Aufbewahrung erhalten")
+    public void steuerBewertungAufbewahrungGrenze() throws SQLException {
+        benutzt = true;
+        ZoneId zone = ZoneId.of("Europe/Zurich");
+        var grenzTag = Instant.now().atOffset(ZoneOffset.UTC).minusMonths(12).atZoneSameInstant(zone).toLocalDate();
+        UUID amGrenzTag = UUID.randomUUID();
+        UUID davor = UUID.randomUUID();
+        steuerLaeufe.addAll(List.of(amGrenzTag, davor));
+        for (UUID lauf : List.of(amGrenzTag, davor)) {
+            Instant zeit = (lauf.equals(davor) ? grenzTag.minusDays(1) : grenzTag).atStartOfDay(zone).toInstant();
+            ausfuehren("insert into m_urinet.chat_steuer_bewertung "
+                    + "(lauf_id, rolle, kennzeichen, sterne, zeit) values (?, 'INHABER', 'STEUERANTWORT', 3, ?)",
+                    lauf, Timestamp.from(zeit));
+        }
+        TaktThread.ausfuehren("chat-steuer-bewertung-aufraeumen-test", aufraeumer::alleAufraeumen);
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", amGrenzTag))
+                .isEqualTo(1);
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", davor)).isZero();
+    }
+
+    @Dann("ist die Steuerlaufkennung entfernt, die Bewertung bleibt gespeichert")
+    public void steuerlaufLimitEntfernt() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_frage_limit where lauf_id = ?", lauf)).isZero();
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isEqualTo(1);
+    }
+
+    @Dann("ist die Steuerantwort-Bewertung im anderen Mandanten nicht erreichbar")
+    public void steuerBewertungFremderMandant() {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        var fremd = io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
+                .contentType("application/json").body("{\"sterne\":1}")
+                .when().put("/api/v1/chat/laeufe/" + lauf + "/bewertung");
+        assertThat(fremd.statusCode()).isEqualTo(404);
+    }
+
+    @Angenommen("eine nicht-steuerliche Laufkennung für eine persistierte Antwort existiert")
+    public void normaleLaufkennung() throws SQLException {
+        benutzt = true;
+        UUID lauf = UUID.randomUUID();
+        steuerLaeufe.add(lauf);
+        ausfuehren("insert into m_urinet.chat_frage_limit (lauf_id, benutzer, zeit, steuerantwort) "
+                        + "values (?, ?, ?, false)",
+                lauf, Testanmeldung.sub("inhaber-urinet"), Timestamp.from(Instant.now()));
+    }
+
+    @Wenn("«{word}» die Laufkennung der nicht-steuerlichen Antwort bewertet")
+    public void nichtSteuerlaufBewerten(String benutzer) {
+        UUID lauf = steuerLaeufe.getLast();
+        steuerBewertungAntwort = RestAssured.given().auth().oauth2(Testanmeldung.token(benutzer))
+                .contentType("application/json").body("{\"sterne\":1}")
+                .when().put("/api/v1/chat/laeufe/" + lauf + "/bewertung");
+    }
+
+    @Dann("hat die persistierte normale Antwort keine Laufkennung")
+    public void normaleAntwortOhneLaufkennung() {
+        JsonNode fertig = ereignis("fertig").daten();
+        assertThat(fertig.hasNonNull("nachrichtId")).isTrue();
+        assertThat(fertig.has("laufId")).isFalse();
+    }
+
+    @Wenn("die Steuerbewertung älter als 12 Monate wird")
+    public void steuerBewertungAblaufen() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        ausfuehren("update m_urinet.chat_steuer_bewertung set zeit = ? where lauf_id = ?",
+                Timestamp.from(Instant.now().minus(400, ChronoUnit.DAYS)), lauf);
+        TaktThread.ausfuehren("chat-steuer-bewertung-aufraeumen-test", aufraeumer::alleAufraeumen);
+    }
+
+    @Dann("ist die Steuerbewertung nicht mehr gespeichert")
+    public void steuerBewertungAbgelaufen() throws SQLException {
+        UUID lauf = UUID.fromString(ereignis("fertig").daten().path("laufId").asText());
+        assertThat(zahl("select count(*) from m_urinet.chat_steuer_bewertung where lauf_id = ?", lauf)).isZero();
+    }
+
+    @Dann("ist der Steuerdurchgang weder gespeichert noch bewertbar")
+    public void steuerNichtGespeichert() throws SQLException {
+        UUID id = gespraechAusDb();
+        assertThat(ereignis("fertig").daten().has("nachrichtId")).isFalse();
+        assertThat(zahl("select count(*) from m_urinet.chat_nachricht where gespraech_id = ?", id)).isEqualTo(2);
+        assertThat(texte("select inhalt from m_urinet.chat_nachricht where gespraech_id = ? order by id", id))
+                .doesNotContain("SYNTH-STEUERFRAGE-34", "SYNTH-STEUERANTWORT-34");
+        assertThat(texte("select titel from m_urinet.chat_gespraech where id = ?", id))
+                .containsExactly("Normale Frage");
+    }
+
+    @Dann("bleibt das neue Steuergespräch ohne Titelinhalt und Nachrichten")
+    public void neuesSteuergespraechLeer() throws SQLException {
+        UUID id = gespraechAusDb();
+        assertThat(ereignis("fertig").daten().has("nachrichtId")).isFalse();
+        assertThat(zahl("select count(*) from m_urinet.chat_nachricht where gespraech_id = ?", id)).isZero();
+        assertThat(zahl("select count(*) from m_urinet.chat_gespraech "
+                + "where id = ? and not verlauf_vollstaendig", id)).isEqualTo(1);
+        assertThat(texte("select titel from m_urinet.chat_gespraech where id = ?", id))
+                .containsExactly("Neues Gespräch");
+    }
+
+    @Dann("enthält der Verlauf weder Steuerfrage noch Steuerantwort")
+    public void steuerVerlaufLeer() {
+        assertThat(antwort.status()).isEqualTo(200);
+        assertThat(abgerufen.path("titel").asText()).isEqualTo("Neues Gespräch");
+        assertThat(abgerufen.path("nachrichten").isArray()).isTrue();
+        assertThat(abgerufen.path("nachrichten")).isEmpty();
+        assertThat(abgerufen.toString()).doesNotContain("SYNTH-STEUERFRAGE-34", "SYNTH-STEUERANTWORT-34");
+    }
+
+    @Wenn("der Inhaber die vorherige Antwort als Analyse vorschlägt")
+    public void vorherigeAntwortVorschlagen() {
+        analyseAntwort = io.restassured.RestAssured.given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .contentType("application/json").body(Map.of("nachrichtId", Long.toString(antwortVorSteuer)))
+                .when().post("/api/v1/wissensentwuerfe/analyse");
+    }
+
+    @Dann("wird der frühere Analysevorschlag mit 422 ANALYSE_NICHT_MOEGLICH abgelehnt")
+    public void steuerAnalyseAbgelehnt() {
+        assertThat(analyseAntwort.statusCode()).isEqualTo(422);
+        assertThat(analyseAntwort.jsonPath().getString("fehlercode")).isEqualTo("ANALYSE_NICHT_MOEGLICH");
+    }
+
+    @Dann("enthält der Analysefehler keine Steuerdaten und entsteht kein Wissensentwurf")
+    public void steuerDatenAusFehlerUndEntwurf() throws SQLException {
+        assertThat(analyseAntwort.jsonPath().getString("detail"))
+                .isEqualTo("Aus diesem Gespräch kann kein Analyse-Vorschlag entstehen.")
+                .doesNotContain("SYNTH-STEUER", "steuer_uebersicht");
+        assertThat(zahl("select count(*) from m_urinet.wissens_entwurf")).isEqualTo(wissensentwuerfeVorher);
     }
 
     @Wenn("«{word}» im Gespräch von «{word}» die Frage «{}» stellt")
@@ -301,6 +745,7 @@ public class ChatSchritte {
         assertThat(dokumenteDa).singleElement().satisfies(q -> {
             assertThat(q.path("id").asText()).isEqualTo(dokument(dok).toString());
             assertThat(q.path("titel").asText()).isEqualTo("Titel " + dok);
+            assertThat(q.path("link").asText()).isEqualTo("/dokument/" + dokument(dok));
         });
         assertThat(staende).singleElement().satisfies(q -> {
             assertThat(q.path("werkzeug").asText()).isEqualTo(werkzeug);
@@ -607,6 +1052,52 @@ public class ChatSchritte {
         assertThat(agent.laeufe().getLast().anfrage().verlauf()).containsExactlyElementsOf(erwartet);
     }
 
+    @Dann("hat der letzte Agentenlauf keine unsichtbaren Dokument-IDs zur Auswahl")
+    public void agentOhneUnsichtbareDokumentIds() {
+        assertThat(agent.laeufe().getLast().anfrage().geseheneDokumente()).isEmpty();
+        assertThat(agent.laeufe().getLast().anfrage().nummerierteTreffer()).isEmpty();
+    }
+
+    @Dann("blendet der Verlauf Antworten und Quellen aus")
+    public void verlaufBlendetAus() {
+        List<JsonNode> antworten = new ArrayList<>();
+        abgerufen.path("nachrichten").forEach(n -> {
+            if ("ASSISTENT".equals(n.path("rolle").asText())) {
+                antworten.add(n);
+            }
+        });
+        assertThat(antworten).hasSize(3);
+        for (JsonNode n : antworten.subList(0, 2)) {
+            assertThat(n.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        }
+        JsonNode quelle = antworten.get(0).path("quellen").get(0);
+        assertThat(quelle.hasNonNull("id")).isFalse();
+        assertThat(quelle.path("titel").asText("")).isEmpty();
+        assertThat(quelle.path("link").asText("")).isEmpty();
+        assertThat(antworten.get(1).path("quellen")).isEmpty();
+        assertThat(antworten.get(2).path("inhalt").asText()).isEqualTo("Antwort drei");
+    }
+
+    @Dann("ist die zweite Antwort im Verlauf noch sichtbar")
+    public void zweiteAntwortSichtbar() {
+        assertThat(abgerufen.path("nachrichten").get(3).path("inhalt").asText()).isEqualTo("Antwort zwei");
+    }
+
+    @Dann("ist die erste Antwort im Verlauf noch sichtbar")
+    public void ersteAntwortSichtbar() {
+        assertThat(abgerufen.path("nachrichten").get(1).path("inhalt").asText()).isEqualTo("Antwort eins");
+    }
+
+    @Dann("ist die erste Antwort im Verlauf samt Dokumentquelle ausgeblendet")
+    public void ersteAntwortAusgeblendet() {
+        JsonNode nachricht = abgerufen.path("nachrichten").get(1);
+        assertThat(nachricht.path("inhalt").asText()).isEqualTo(ChatVerlauf.ANTWORT_AUSGEBLENDET);
+        JsonNode quelle = nachricht.path("quellen").get(0);
+        assertThat(quelle.hasNonNull("id")).isFalse();
+        assertThat(quelle.hasNonNull("titel")).isFalse();
+        assertThat(quelle.hasNonNull("link")).isFalse();
+    }
+
     // ---- Mandanten und Threads
 
     @Dann("lief der Testagent für «{word}» im Mandanten-Kontext «{word}» mit dessen Schema, ohne Transaktion, auf einem Chat-Thread")
@@ -694,6 +1185,9 @@ public class ChatSchritte {
                         }
                         if ("fertig".equals(name) || "fehler".equals(name)) {
                             erinnern(benutzer, e);
+                            if (e.daten().hasNonNull("laufId")) {
+                                steuerLaeufe.add(UUID.fromString(e.daten().path("laufId").asText()));
+                            }
                         }
                         if (!weiter.test(e)) {
                             break;

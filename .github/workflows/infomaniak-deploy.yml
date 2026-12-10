@@ -26,8 +26,8 @@ env:
   HOST_AUTH: archiv-auth.apps.urinet.ch
   # Speicherbudget Stufe A aus tech.md (1150 MiB, geändert 21.11.2026, Entscheid Fabian: Keycloak 550m; davor 1000 MiB seit 13.11.2026, 900 MiB); liegt compose.yml darüber,
   # gilt Req 16.18 (kein Deploy auf Stufe A)
-  BUDGET_MEM_MIB: '2048'
-  BUDGET_CPUS: '1.5'
+  BUDGET_MEM_MIB: '2144'
+  BUDGET_CPUS: '1.6'
   # Eingeführt, als Push auf main ohne CI lief (Entscheid Fabian 11.11.2026, PR #50; seit PR #58 läuft ci.yml wieder auf
   # Push nach main, und Regel 3 des Nachweises braucht diesen Lauf): Bis zum Vortag dieses Datums gilt auch die grüne
   # PR-CI des Squash-Merges mit gleichem Stand; ab dann nur noch ein Lauf auf dem Commit (Review PR #42, S1)
@@ -56,6 +56,8 @@ jobs:
           fi
 
       - name: Speicherbudget Stufe A (Req 16.18)
+        env:
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
         run: |
           docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
             | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
@@ -83,6 +85,9 @@ jobs:
           S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
           INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
+          ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
+          ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
           KEYCLOAK_VERWALTUNG_SECRET: ${{ secrets.KEYCLOAK_VERWALTUNG_SECRET }}
           KEYCLOAK_SMTP_PASSWORT: ${{ secrets.KEYCLOAK_SMTP_PASSWORT }}
@@ -101,6 +106,9 @@ jobs:
           pruefe S3_APP_ZUGANG_GEHEIMNIS "$S3_APP_ZUGANG_GEHEIMNIS"
           pruefe INFOMANIAK_AI_TOKEN "$INFOMANIAK_AI_TOKEN"
           pruefe ARCHIV_MANIFEST_KEY "$ARCHIV_MANIFEST_KEY"
+          pruefe ARCHIV_API_TOKEN_PEPPER "$ARCHIV_API_TOKEN_PEPPER"
+          pruefe ARCHIV_SFTP_HOSTKEY "$ARCHIV_SFTP_HOSTKEY"
+          pruefe ARCHIV_SFTP_SCHLUESSEL "$ARCHIV_SFTP_SCHLUESSEL"
           pruefe NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
           pruefe KEYCLOAK_VERWALTUNG_SECRET "$KEYCLOAK_VERWALTUNG_SECRET"
           pruefe KEYCLOAK_SMTP_PASSWORT "$KEYCLOAK_SMTP_PASSWORT"
@@ -115,7 +123,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: maven
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           cache: npm
@@ -125,7 +133,22 @@ jobs:
         run: |
           (cd frontend && npm ci)
           # Tests liefen in der CI für diesen Stand (Schritt oben)
-          mvn -B -ntp -f backend/pom.xml package -DskipTests
+          # Maven Central weist Downloads sporadisch mit HTTP 429 ab: bis zu 3 Versuche mit Pause
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f backend/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
+
+      - name: Scan-Eingang SFTP bauen
+        run: |
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
 
       - name: Images bauen
         id: images
@@ -134,10 +157,12 @@ jobs:
           version() { sed -n 's/^FROM [^:]*:\([^@ ]*\)@sha256:.*/\1/p' "$1" | head -n1; }
           db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
           kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
+          sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
           docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
           docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
           docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
-          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag" >> "$GITHUB_OUTPUT"
+          docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
+          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag" >> "$GITHUB_OUTPUT"
 
       - name: Bundle schnüren
         env:
@@ -151,6 +176,9 @@ jobs:
           S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
           INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
+          ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
+          ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           # Datenschlüssel für Zugangsdaten in der DB (Spec 02, Mail-Eingang); optional: ohne ihn ist die Datei leer
           # und der Mail-Eingang ruht
           ARCHIV_DATA_KEY: ${{ secrets.ARCHIV_DATA_KEY }}
@@ -168,6 +196,7 @@ jobs:
           # Empfänger der Benachrichtigungen je Mandant (kein Geheimnis, GitHub-Variable); optional, leer heisst nur Log
           ARCHIV_ALARM_EMPFAENGER_URINET: ${{ vars.ARCHIV_ALARM_EMPFAENGER_URINET }}
           ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
         run: |
           umask 077
           mkdir -p bundle/secrets
@@ -186,6 +215,9 @@ jobs:
           schreibe s3_app_zugang_geheimnis "$S3_APP_ZUGANG_GEHEIMNIS"
           schreibe infomaniak_ai_token "$INFOMANIAK_AI_TOKEN"
           schreibe archiv_manifest_key "$ARCHIV_MANIFEST_KEY"
+          schreibe archiv_api_token_pepper "$ARCHIV_API_TOKEN_PEPPER"
+          schreibe archiv_sftp_hostkey "$ARCHIV_SFTP_HOSTKEY"
+          schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
           schreibe archiv_data_key "$ARCHIV_DATA_KEY"
           schreibe archiv_smtp_passwort "$ARCHIV_SMTP_PASSWORT"
           schreibe namenssperre_salz "$NAMENSSPERRE_SALZ"
@@ -195,7 +227,11 @@ jobs:
           schreibe google_client_secret "$GOOGLE_CLIENT_SECRET"
           # .env für die Interpolation in compose.yml (deploy-app.sh übernimmt sie): nur eine einzelne Adresse, sonst
           # bricht das Skript ab (kein Deploy)
+          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
+            echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
+          fi
           bash .github/scripts/schreibe-env.sh bundle/.env
+          printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
           # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen
           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
             python3 .github/scripts/scram-verifier.py "$rolle" < "bundle/secrets/$rolle" > "bundle/secrets/${rolle}_scram"

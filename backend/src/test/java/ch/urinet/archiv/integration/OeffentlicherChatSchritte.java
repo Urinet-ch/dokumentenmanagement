@@ -25,6 +25,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.eclipse.microprofile.config.ConfigProvider;
 
 import java.io.BufferedReader;
@@ -65,6 +66,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zum öffentlichen Chatbot (Spec 03, Aufgabe 11.3, Req 6.1–6.5) gegen {@code POST /public/v1/chat}. Das
@@ -129,6 +131,9 @@ public class OeffentlicherChatSchritte {
     private long wissenVerbrauchVorher;
     private boolean wissenVerbrauchBereinigen;
     private Long wissenBudgetProbe;
+    private String originEigenschaft;
+    private String eigenerLink;
+    private String fremderLink;
 
     private record Dokument(String mandant, UUID id, String titel) {
     }
@@ -137,58 +142,90 @@ public class OeffentlicherChatSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (budgetFehlerTrigger != null) {
-            ausfuehren("drop trigger if exists " + budgetFehlerTrigger + " on public.mandant_budget");
-            ausfuehren("drop function if exists public." + budgetFehlerFunktion + "()");
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
-        }
-        if (wissenSeite != null) {
-            ausfuehren("delete from m_urinet.wissensseite_quelle where seite_id = ?", wissenSeite);
-            ausfuehren("delete from m_urinet.wissensseite_dokument where seite_id = ?", wissenSeite);
-            ausfuehren("delete from m_urinet.wissensseite where id = ?", wissenSeite);
-        }
-        if (wissenVerbrauchBereinigen) {
-            ausfuehren("delete from m_urinet.ki_verbrauch where zweck = 'WISSEN_CHAT' and id > ?",
-                    wissenVerbrauchVorher);
-        }
-        if (wissenBudgetProbe != null) {
-            ausfuehren("delete from m_urinet.ki_verbrauch where id = ?", wissenBudgetProbe);
-        }
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(d -> jeMandant.computeIfAbsent(d.mandant(), m -> new ArrayList<>()).add(d.id()));
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
-        for (Map.Entry<String, Set<String>> e : reihen.entrySet()) {
-            for (String code : e.getValue()) {
-                ausfuehren("delete from " + schema(e.getKey()) + ".dokumentart where code = ?", code);
-            }
-        }
-        for (String mandant : budgetMandanten) {
-            ausfuehren("delete from public.mandant_budget where mandant = ?", mandant);
-        }
-        for (String mandant : frageMandanten) {
-            ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage");
-            ausfuehren("delete from " + schema(mandant) + ".ki_verbrauch where zweck = 'CHAT'");
-        }
-        dokumente.clear();
-        reihen.clear();
-        tokenIds.clear();
-        schluessel.clear();
-        schluesselMandant.clear();
-        budgetMandanten.clear();
-        frageMandanten.clear();
-        ip = null;
-        gespraech = null;
-        netzStrom = null;
-        netzStatus = 0;
-        paralleleAntworten = List.of();
+        assertAll("Öffentlichen Chat zurücksetzen",
+                () -> { if (originEigenschaft != null) System.clearProperty(originEigenschaft); },
+                () -> {
+                    if (budgetFehlerTrigger != null) {
+                        assertAll("Budget-Auslöser entfernen",
+                                () -> ausfuehren("drop trigger if exists " + budgetFehlerTrigger + " on public.mandant_budget"),
+                                () -> ausfuehren("drop function if exists public." + budgetFehlerFunktion + "()"));
+                    }
+                },
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))),
+                () -> {
+                    if (wissenSeite != null) {
+                        assertAll("Wissensseite entfernen",
+                                () -> ausfuehren("delete from m_urinet.wissensseite_quelle where seite_id = ?", wissenSeite),
+                                () -> ausfuehren("delete from m_urinet.wissensseite_dokument where seite_id = ?", wissenSeite),
+                                () -> ausfuehren("delete from m_urinet.wissensseite where id = ?", wissenSeite));
+                    }
+                },
+                () -> {
+                    if (wissenVerbrauchBereinigen) {
+                        ausfuehren("delete from m_urinet.ki_verbrauch where zweck = 'WISSEN_CHAT' and id > ?",
+                                wissenVerbrauchVorher);
+                    }
+                },
+                () -> {
+                    if (wissenBudgetProbe != null) {
+                        ausfuehren("delete from m_urinet.ki_verbrauch where id = ?", wissenBudgetProbe);
+                    }
+                },
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue()))),
+                () -> assertAll("Reihen entfernen", reihen.entrySet().stream().<Executable>map(e -> () ->
+                        assertAll("Mandant zurücksetzen", e.getValue().stream().<Executable>map(code -> () ->
+                                ausfuehren("delete from " + schema(e.getKey()) + ".dokumentart where code = ?", code))))),
+                () -> assertAll("Budgets entfernen", budgetMandanten.stream().<Executable>map(mandant -> () ->
+                        ausfuehren("delete from public.mandant_budget where mandant = ?", mandant))),
+                () -> assertAll("Fragen entfernen", frageMandanten.stream().<Executable>map(mandant -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> ausfuehren("delete from " + schema(mandant) + ".oeffentliche_frage"),
+                                () -> ausfuehren("delete from " + schema(mandant)
+                                        + ".ki_verbrauch where zweck = 'CHAT'")))),
+                () -> {
+                    dokumente.clear();
+                    reihen.clear();
+                    tokenIds.clear();
+                    schluessel.clear();
+                    schluesselMandant.clear();
+                    budgetMandanten.clear();
+                    frageMandanten.clear();
+                    ip = null;
+                    gespraech = null;
+                    netzStrom = null;
+                    netzStatus = 0;
+                    paralleleAntworten = List.of();
+                });
     }
 
     // ---- Vorbereitung
+
+    @Angenommen("der Chatbot hat einen eigenen Origin und das Modell liefert eigene und fremde Links")
+    public void originUndModellantwort() {
+        String origin = "https://" + UUID.randomUUID() + ".invalid";
+        originEigenschaft = "archiv.mandant.urinet.webseite.probe-chat-" + lauf + ".chat-origin";
+        System.setProperty(originEigenschaft, origin);
+        eigenerLink = origin + "/publikation";
+        fremderLink = "https://" + UUID.randomUUID() + ".invalid/fremd";
+        KiWireMock.chatFolge(List.of(
+                KiWireMock.ChatAntwort.werkzeuge(10, 1,
+                        new KiWireMock.ChatAufruf("dokumente_suchen", "{\"frage\":\"Seilbahnrevision\"}")),
+                KiWireMock.ChatAntwort.text("Die Konfiguration der Seilbahn steht im Jahresbericht.pdf. "
+                        + "Eigene Quelle: " + eigenerLink + " Fremde Quelle: " + fremderLink, 20, 2)));
+    }
+
+    @Angenommen("das simulierte Sprachmodell sucht mit {int} Zeichen")
+    public void sprachmodellSuchtMitZeichen(int anzahl) {
+        String argumente = "{\"frage\":\"" + "X".repeat(anzahl) + "\"}";
+        KiWireMock.chatFolge(List.of(
+                KiWireMock.ChatAntwort.werkzeuge(10, 1, new KiWireMock.ChatAufruf("dokumente_suchen", argumente)),
+                KiWireMock.ChatAntwort.text("Keine Ergebnisse.", 20, 2)));
+    }
 
     @Angenommen("eine freigegebene öffentliche Wissensseite belegt das Chatbot-Dokument «{word}»")
     public void oeffentlicheWissensseite(String name) throws SQLException {
@@ -230,6 +267,12 @@ public class OeffentlicherChatSchritte {
         KiWireMock.chatFolge(wissenAntworten());
     }
 
+    @Angenommen("das simulierte Sprachmodell liest die öffentliche Wissensseite und antwortet «{}»")
+    public void wissenModellMitAntwort(String antwort) {
+        KiWireMock.zuruecksetzen();
+        KiWireMock.chatFolge(wissenAntworten(antwort));
+    }
+
     @Angenommen("das simulierte Sprachmodell beantwortet die Fortsetzung")
     public void wissenFortsetzungModell() {
         KiWireMock.zuruecksetzen();
@@ -252,13 +295,17 @@ public class OeffentlicherChatSchritte {
     }
 
     private List<KiWireMock.ChatAntwort> wissenAntworten() {
+        return wissenAntworten("Belegte synthetische Antwort.");
+    }
+
+    private List<KiWireMock.ChatAntwort> wissenAntworten(String antwort) {
         return List.of(
                 KiWireMock.ChatAntwort.werkzeuge(100, 10,
                         new KiWireMock.ChatAufruf("wissen_index_oeffentlich", "{\"frage\":\"Synthetische\"}")),
                 KiWireMock.ChatAntwort.werkzeuge(120, 10,
                         new KiWireMock.ChatAufruf("wissen_seite_zeigen_oeffentlich",
                                 "{\"pfad\":" + quote(wissenPfad) + "}")),
-                KiWireMock.ChatAntwort.text("Belegte synthetische Antwort.", 130, 20));
+                KiWireMock.ChatAntwort.text(antwort, 130, 20));
     }
 
     @Angenommen("das Wissensbudget von «urinet» ist durch synthetischen Verbrauch erschöpft")
@@ -924,6 +971,34 @@ public class OeffentlicherChatSchritte {
         assertThat(namen.stream().filter("quellen"::equals).count()).isEqualTo(1);
     }
 
+    @Dann("zeigt der Stream des Chatbots {int} Werkzeugaufrufe")
+    public void werkzeugaufrufe(int anzahl) {
+        assertThat(ereignisse.stream().filter(e -> "werkzeug".equals(e.name())).count()).isEqualTo(anzahl);
+    }
+
+    @Dann("enthält die Chatbot-Antwort keine IDs der Dokumente «{}»")
+    public void keineDokumentIds(String namen) {
+        for (String name : namen.split(",")) {
+            assertThat(antwort.asString()).doesNotContain(dokumente.get(name.strip()).id().toString());
+        }
+    }
+
+    @Dann("enthalten die Werkzeugergebnisse der Anfrage {int} keine IDs der Dokumente «{}»")
+    public void werkzeugergebnisseOhneDokumentIds(int nummer, String namen) throws IOException {
+        JsonNode nachrichten = JSON.readTree(KiWireMock.chatAnfragen().get(nummer - 1)).path("messages");
+        List<String> ergebnisse = new ArrayList<>();
+        nachrichten.forEach(n -> {
+            if ("tool".equals(n.path("role").asText())) {
+                ergebnisse.add(n.path("content").asText());
+            }
+        });
+        assertThat(ergebnisse).isNotEmpty();
+        for (String name : namen.split(",")) {
+            String id = dokumente.get(name.strip()).id().toString();
+            assertThat(ergebnisse).noneMatch(e -> e.contains(id));
+        }
+    }
+
     @Dann("meldet der Stream des Chatbots «fehler» «{}» und weder «quellen» noch «fertig»")
     public void streamFehler(String meldung) {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
@@ -953,6 +1028,13 @@ public class OeffentlicherChatSchritte {
         return sb.toString();
     }
 
+    @Dann("bleibt nur der eigene Link im Chatbot-Text und der Fachtext unverändert")
+    public void eigenerLinkUndFachtext() {
+        assertThat(gestreamterText()).isEqualTo("Die Konfiguration der Seilbahn steht im Jahresbericht.pdf. "
+                + "Eigene Quelle: " + eigenerLink + " Fremde Quelle: ");
+        assertThat(gestreamterText()).doesNotContain(fremderLink);
+    }
+
     @Dann("nennen die Quellen des Chatbots genau die Dokumente «{}»")
     public void quellen(String namen) {
         List<String> erwartet = Arrays.stream(namen.split(",")).map(String::strip).filter(n -> !n.isEmpty())
@@ -963,6 +1045,15 @@ public class OeffentlicherChatSchritte {
     @Dann("sind die Quellen des Chatbots leer")
     public void quellenLeer() {
         assertThat(quellenKnoten()).isEmpty();
+    }
+
+    @Dann("enthält der Wissenschat die belegte öffentliche Wissensseite")
+    public void wissenschatQuelle() {
+        assertThat(quellenKnoten()).singleElement().satisfies(q -> {
+            assertThat(q.path("pfad").asText()).isEqualTo(wissenPfad);
+            assertThat(q.path("belege").get(0).path("dokumentId").asText())
+                    .isEqualTo(dokumente.get("A").id().toString());
+        });
     }
 
     @Dann("hat jede Quelle des Chatbots genau die Felder «{}»")
@@ -994,6 +1085,15 @@ public class OeffentlicherChatSchritte {
         assertThat(quelle.path("ausgabe").asText()).isEqualTo(ausgabe);
         assertThat(quelle.path("jahr").asInt()).isEqualTo(jahr);
         assertThat(quelle.path("fundstelle").path("seite").asText()).isEqualTo(seite);
+    }
+
+    @Dann("nennt die Quelle «{word}» die echte ID und die Reihe «{word}»")
+    public void quelleIdUndReihe(String name, String reiheCode) {
+        Dokument dokument = dokumente.get(name);
+        JsonNode quelle = quellenKnoten().stream().filter(q -> q.path("titel").asText().equals(dokument.titel()))
+                .findFirst().orElseThrow();
+        assertThat(quelle.path("dokumentId").asText()).isEqualTo(dokument.id().toString());
+        assertThat(quelle.path("reihe").path("code").asText()).isEqualTo(reiheCode);
     }
 
     private List<JsonNode> quellenKnoten() {
@@ -1086,6 +1186,12 @@ public class OeffentlicherChatSchritte {
         budgetMandanten.add(mandant);
         assertThat(zahl("select coalesce(sum(tokens_verbraucht), 0) from public.mandant_budget where mandant = ?",
                 mandant)).isEqualTo(tokens);
+    }
+
+    @Dann("ist der Verbrauch im Monatsbudget von «{word}» mindestens {long} Tokens")
+    public void verbrauchMindestens(String mandant, long tokens) throws SQLException {
+        assertThat(zahl("select coalesce(sum(tokens_verbraucht), 0) from public.mandant_budget where mandant = ?",
+                mandant)).isGreaterThanOrEqualTo(tokens);
     }
 
     @Dann("ist die Frage-Reservierung des Chatbots für «{word}» frei")

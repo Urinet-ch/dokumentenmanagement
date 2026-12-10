@@ -193,6 +193,21 @@ class MacEingangTest {
     }
 
     @Test
+    void verschiebt401OhneFehlercodeNachFehler() throws Exception {
+        Path datei = datei("Rechnungen", "NichtAngemeldet.pdf");
+        antwort(401, "");
+
+        scannen(dienst(1, Map.of()), datei);
+
+        Path verschoben = wurzel.resolve("Rechnungen/fehler/NichtAngemeldet.pdf");
+        assertThat(verschoben).exists();
+        assertThat(verschoben.resolveSibling("NichtAngemeldet.pdf.grund.txt"))
+                .hasContent("Archiv lehnt das Token ab (401); bitte ein gültiges Token mit Scope «import» ablegen"
+                        + System.lineSeparator());
+        archiv.verify(1, postRequestedFor(urlPathEqualTo("/api/v1/dokumente")));
+    }
+
+    @Test
     void laesst429UndAlleServerfehlerImEingangsordner() throws Exception {
         for (int status : List.of(429, 500)) {
             archiv.resetAll();
@@ -231,7 +246,6 @@ class MacEingangTest {
                 new Antwort(200, "{kaputt"),
                 new Antwort(200, "{\"ergebnisse\":[{\"status\":\"UNBEKANNT\"}]}"),
                 new Antwort(422, "{}"),
-                new Antwort(401, ""),
                 new Antwort(302, ""));
         for (int i = 0; i < antworten.size(); i++) {
             archiv.resetAll();

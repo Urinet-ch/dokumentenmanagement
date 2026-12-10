@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 
 Given('ein synthetischer Wissenspaketimport mit Ergebnis {string} ist verfügbar', async function (ergebnis) {
   this.importPosts = [];
@@ -113,13 +113,9 @@ Then('ist der Wissenspaketimport weder verlinkt noch über die Route erreichbar'
 });
 
 async function importBarrierefreiheit(seite) {
-  await seite.addScriptTag({ content: axe.source });
-  const ergebnis = await seite.evaluate(async () => ({
-    ueberlauf: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    befunde: (await window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map((n) => n.target) })),
-  }));
-  assert.equal(ergebnis.ueberlauf, false);
-  assert.deepEqual(ergebnis.befunde, []);
+  const ueberlauf = await seite.evaluate(() =>
+    document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  assert.equal(ueberlauf, false);
+  assert.deepEqual(await axeBefunde(seite), []);
 }

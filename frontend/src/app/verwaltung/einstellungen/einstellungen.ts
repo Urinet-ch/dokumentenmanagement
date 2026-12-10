@@ -14,6 +14,7 @@ import { EinstellungenVerlauf } from './einstellungen-verlauf';
 import { EinstellungenEingabeFehler, einstellungenPatch } from './einstellungen-patch';
 import { EinstellungenBestaetigung } from './einstellungen-bestaetigung';
 import { EinstellungenFortsetzen, EinstellungsFortsetzungFehler } from './einstellungen-fortsetzung';
+import { SteuerkategorienEditor } from './steuerkategorien-editor';
 
 interface Einstellungsgruppe {
   code: string;
@@ -47,7 +48,8 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
     }
     if (wert == null) {
       eingaben[eintrag.schluessel] = null;
-    } else if (typeof wert === 'string' || (typeof wert === 'number' && Number.isSafeInteger(wert))) {
+    } else if (typeof wert === 'string' || (typeof wert === 'number'
+        && (eintrag.typ === 'DEZIMALZAHL' ? Number.isFinite(wert) : Number.isSafeInteger(wert)))) {
       eingaben[eintrag.schluessel] = String(wert);
     } else if (Array.isArray(wert) && wert.every((element) => typeof element === 'string')) {
       eingaben[eintrag.schluessel] = wert.join('\n');
@@ -60,7 +62,7 @@ function eingabenAusVersion(antwort: unknown, katalog: readonly Einstellungskata
 
 @Component({
   selector: 'app-einstellungen',
-  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf, Info],
+  imports: [MatButtonModule, MatDialogModule, EinstellungenVerlauf, Info, SteuerkategorienEditor],
   templateUrl: './einstellungen.html',
   styleUrl: './einstellungen.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -78,8 +80,10 @@ export class EinstellungenSeite implements OnInit {
   private fortsetzungGeprueft = false;
 
   protected readonly texte = TEXTE.einstellungen;
+  protected readonly steuerTexte = TEXTE.steuerkategorien;
   protected readonly bereich = TEXTE.menueGruppen.verwaltung;
-  protected readonly ansicht = signal<'einstellungen' | 'verlauf'>('einstellungen');
+  protected readonly darfSteuerkonfiguration = computed(() => this.anmeldung.darf('A11'));
+  protected readonly ansicht = signal<'einstellungen' | 'verlauf' | 'steuerkategorien'>('einstellungen');
   protected readonly gruppen = signal<Einstellungsgruppe[] | null>(null);
   /** Die Gruppe der Wissensbasis nur bei freigeschaltetem Wissen (Spec 04, Req 22.5; Spec 06); bis geladen verborgen. */
   protected readonly sichtbareGruppen = computed(() => {

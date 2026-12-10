@@ -6,23 +6,31 @@
 
 @switch (laden()) {
   @case ('laedt') {
-    <div class="seitenkopf"><h1>{{ texte.titel }}</h1></div>
+    <div class="seitenkopf">
+      <h1>{{ texte.titel }}</h1>
+    </div>
     <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laeuft" />
     <p class="nur-screenreader" aria-live="polite">{{ texte.laeuft }}</p>
   }
   @case ('fehlt') {
-    <div class="seitenkopf"><h1>{{ texte.titel }}</h1></div>
+    <div class="seitenkopf">
+      <h1>{{ texte.titel }}</h1>
+    </div>
     <p role="alert" class="fehler" data-test="fehler">{{ texte.nichtGefunden }}</p>
   }
   @case ('verbindung') {
-    <div class="seitenkopf"><h1>{{ texte.titel }}</h1></div>
+    <div class="seitenkopf">
+      <h1>{{ texte.titel }}</h1>
+    </div>
     <p role="alert" class="fehler" data-test="fehler">{{ texte.fehlerVerbindung }}</p>
     <button mat-button type="button" data-test="erneut-laden" (click)="neuLaden()">
       {{ neuLadenText }}
     </button>
   }
   @case ('fehler') {
-    <div class="seitenkopf"><h1>{{ texte.titel }}</h1></div>
+    <div class="seitenkopf">
+      <h1>{{ texte.titel }}</h1>
+    </div>
     <p role="alert" class="fehler" data-test="fehler">{{ texte.fehlerAllgemein }}</p>
     <button mat-button type="button" data-test="erneut-laden" (click)="neuLaden()">
       {{ neuLadenText }}
@@ -79,8 +87,16 @@
           }
           <!-- Menü «Weitere» (Entscheid Fabian 29.11.2026, Spec 04, 20.1): die Aktion zur Wissensquelle. Die Liste bleibt
                im DOM (hidden), damit Prüfungen auf «keine Aktion» nicht an einem zugeklappten Menü vorbei gehen. -->
-          @if (darfWissensquelle() && wissensquellenLadezustand() === 'ok' && (istWissensquelle() || d.status === 'ARCHIVIERT')) {
-            <div class="weitere-menue" (focusout)="weitereVerlassen($event)" (keydown.escape)="weitereSchliessen(weitereKnopf)">
+          @if (
+            darfWissensquelle() &&
+            wissensquellenLadezustand() === 'ok' &&
+            (istWissensquelle() || d.status === 'ARCHIVIERT')
+          ) {
+            <div
+              class="weitere-menue"
+              (focusout)="weitereVerlassen($event)"
+              (keydown.escape)="weitereSchliessen(weitereKnopf)"
+            >
               <button
                 #weitereKnopf
                 mat-stroked-button
@@ -101,7 +117,11 @@
                       [disabled]="wissensquelleAktionLaeuft()"
                       (click)="wissensquelleEntfernen(); weitereSchliessen(weitereKnopf)"
                     >
-                      {{ wissensquelleAktionLaeuft() ? texte.wissensquelleAktionLaeuft : texte.wissensquelleEntfernen }}
+                      {{
+                        wissensquelleAktionLaeuft()
+                          ? texte.wissensquelleAktionLaeuft
+                          : texte.wissensquelleEntfernen
+                      }}
                     </button>
                   } @else {
                     <button
@@ -110,15 +130,78 @@
                       [disabled]="wissensquelleAktionLaeuft()"
                       (click)="wissensquelleMarkieren(); weitereSchliessen(weitereKnopf)"
                     >
-                      {{ wissensquelleAktionLaeuft() ? texte.wissensquelleAktionLaeuft : texte.alsWissensquelleMarkieren }}
+                      {{
+                        wissensquelleAktionLaeuft()
+                          ? texte.wissensquelleAktionLaeuft
+                          : texte.alsWissensquelleMarkieren
+                      }}
                     </button>
                   }
                 </li>
               </ul>
             </div>
           }
+          @if (darfSteuerNachlauf()) {
+            <button
+              mat-stroked-button
+              type="button"
+              data-test="steuer-nachlauf"
+              [disabled]="steuerNachlaufLaeuft() || steuerNachlaufAktiv()"
+              (click)="steuerNachlaufStarten()"
+            >
+              {{
+                steuerNachlaufLaeuft() ? texte.steuerNachlaufLaeuft : texte.steuerNachlaufStarten
+              }}
+            </button>
+          }
         </div>
       </div>
+      @if (darfSteuerNachlaufStatus() && steuerNachlaufStatus(); as stand) {
+        <section
+          class="hinweis info"
+          data-test="steuer-nachlauf-status"
+          [attr.aria-label]="texte.steuerNachlaufStatusBereich"
+        >
+          <p role="status" aria-live="polite">{{ steuerNachlaufStatusText(stand) }}</p>
+          @if (stand.abgeschlossen !== undefined && stand.gesamt !== undefined) {
+            <p>{{ texte.steuerNachlaufFortschritt(stand.abgeschlossen, stand.gesamt) }}</p>
+          }
+          @if (steuerNachlaufStatusFehler()) {
+            <p role="alert">{{ texte.steuerNachlaufStatusFehler }}</p>
+            <button mat-button type="button" (click)="steuerNachlaufErneutAbfragen()">
+              {{ texte.steuerNachlaufStatusErneutLaden }}
+            </button>
+          }
+          @if (stand.status === 'BUDGET_ERSCHOEPFT' && stand.fortsetzbar && darfSteuerNachlauf()) {
+            <p>{{ texte.steuerNachlaufBudgetStatusHinweis }}</p>
+            <button
+              mat-stroked-button
+              type="button"
+              data-test="steuer-nachlauf-fortsetzen"
+              [disabled]="steuerNachlaufFortsetzenLaeuft()"
+              (click)="steuerNachlaufFortsetzen()"
+            >
+              {{
+                steuerNachlaufFortsetzenLaeuft()
+                  ? texte.steuerNachlaufFortsetzenLaeuft
+                  : texte.steuerNachlaufFortsetzen
+              }}
+            </button>
+          }
+        </section>
+      }
+      @if (darfSteuerNachlaufStatus() && steuerNachlaufStatusFehler() && !steuerNachlaufStatus()) {
+        <p class="hinweis gefahr" role="alert" data-test="steuer-nachlauf-status-fehler">
+          {{ texte.steuerNachlaufStatusFehler }}
+          <button mat-button type="button" (click)="steuerNachlaufErneutAbfragen()">
+            {{ texte.steuerNachlaufStatusErneutLaden }}
+          </button>
+        </p>
+      }
+      @if (darfSteuerNachlauf()) {
+        <app-steuer-nachlauf-vorschlaege [dokumentId]="d.id"
+          [fortschritt]="steuerNachlaufStatus()?.abgeschlossen ?? 0" />
+      }
       @if (wissensquelleMeldung(); as meldung) {
         <p class="meldung" role="status" data-test="wissensquelle-meldung">{{ meldung }}</p>
       }
@@ -126,7 +209,9 @@
         <p class="hinweis gefahr" role="alert" data-test="wissensquelle-fehler">{{ meldung }}</p>
       }
       @if (d.fristAbgelaufen) {
-        <p class="hinweis warnung"><app-symbol name="uhr" /><span>{{ texte.fristAbgelaufen }}</span></p>
+        <p class="hinweis warnung">
+          <app-symbol name="uhr" /><span>{{ texte.fristAbgelaufen }}</span>
+        </p>
       }
       @for (warnung of regelWarnungen(); track $index) {
         <p class="hinweis warnung" data-test="regelwarnung">
@@ -143,8 +228,16 @@
             }
             @case ('ok') {
               @if (!breit() && bildUrl(); as url) {
-                <img class="bild" data-test="bild" [src]="url"
-                  [alt]="gewuenschteSeite() ? texte.bildSeite(titel(), gewuenschteSeite()!) : texte.bild(titel())" />
+                <img
+                  class="bild"
+                  data-test="bild"
+                  [src]="url"
+                  [alt]="
+                    gewuenschteSeite()
+                      ? texte.bildSeite(titel(), gewuenschteSeite()!)
+                      : texte.bild(titel())
+                  "
+                />
               } @else {
                 <a
                   class="pdf"
@@ -173,8 +266,16 @@
             }
             @case ('fehlt') {
               @if (bildUrl(); as url) {
-                <img class="bild" data-test="bild" [src]="url"
-                  [alt]="gewuenschteSeite() ? texte.bildSeite(titel(), gewuenschteSeite()!) : texte.bild(titel())" />
+                <img
+                  class="bild"
+                  data-test="bild"
+                  [src]="url"
+                  [alt]="
+                    gewuenschteSeite()
+                      ? texte.bildSeite(titel(), gewuenschteSeite()!)
+                      : texte.bild(titel())
+                  "
+                />
               }
               <p data-test="vorschau-fehlt">{{ texte.vorschauFehlt }}</p>
               <div class="aktionen">
@@ -205,6 +306,7 @@
                 target="_blank"
                 rel="noopener noreferrer"
                 [href]="url"
+                [download]="geholterDateiname()"
                 (click)="geholtKlick($event)"
                 >{{ texte.jetztOeffnen }}</a
               >
@@ -287,6 +389,22 @@
                   <dt>{{ texte.dateiname }}</dt>
                   <dd class="mono" data-test="dateiname">
                     <bdi>{{ d.dateiname }}</bdi>
+                  </dd>
+                }
+                @if (
+                  d.stapelId &&
+                  d.stapelVon !== null &&
+                  d.stapelVon !== undefined &&
+                  d.stapelBis !== null &&
+                  d.stapelBis !== undefined &&
+                  darfStapelSehen()
+                ) {
+                  <dt>{{ texte.ausStapel }}</dt>
+                  <dd>
+                    <a [routerLink]="['/stapel', d.stapelId]" data-test="stapel-verweis">
+                      <span class="mono">{{ d.stapelId }}</span>, {{ texte.seiten }}
+                      {{ d.stapelVon }} bis {{ d.stapelBis }}
+                    </a>
                   </dd>
                 }
                 <dt>{{ texte.quelle }}</dt>
@@ -385,7 +503,8 @@
                   <li data-test="version">
                     <span class="version">{{ texte.version(v.version) }}</span>
                     <span class="wann"
-                      >{{ zeitpunkt(v.zeit) }}, {{ texte.geaendertVon }} {{ wer(v.geaendertVon) }}</span
+                      >{{ zeitpunkt(v.zeit) }}, {{ texte.geaendertVon }}
+                      {{ wer(v.geaendertVon) }}</span
                     >
                     <span class="grund">{{ v.grund || texte.ohneGrund }}</span>
                   </li>

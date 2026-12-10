@@ -12,7 +12,7 @@ import { wissenGuard } from './gemeinsam/anmeldung/wissen.guard';
 import { WISSENSROUTE } from './gemeinsam/mandant-funktionen';
 import { TEXTE } from './gemeinsam/texte.de-CH';
 import { Rueckruf } from './start/rueckruf';
-import { Start } from './start/start';
+import { Start, startseiteAenderungGuard } from './start/start';
 import { HttpSucheService } from './suche/http-suche.service';
 import { SuchePort } from './suche/suche-port';
 import { verwaltungGuard } from './verwaltung/dokumentarten/verwaltung.guard';
@@ -20,7 +20,14 @@ import { verwaltungGuard } from './verwaltung/dokumentarten/verwaltung.guard';
 const titel = (seite: string) => `${seite} · ${TEXTE.appTitel}`;
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', component: Start, title: TEXTE.appTitel },
+  {
+    path: '',
+    pathMatch: 'full',
+    component: Start,
+    canDeactivate: [startseiteAenderungGuard],
+    runGuardsAndResolvers: 'paramsOrQueryParamsChange',
+    title: TEXTE.appTitel,
+  },
   {
     path: 'nicht-gefunden',
     loadComponent: () => import('./start/nicht-gefunden').then((m) => m.NichtGefunden),
@@ -60,6 +67,18 @@ export const routes: Routes = [
     title: titel(TEXTE.menue.eingangskorb),
   },
   {
+    path: 'stapel',
+    loadComponent: () => import('./stapel/stapel').then((m) => m.Stapel),
+    canActivate: [rechtGuard('A25')],
+    title: titel(TEXTE.stapel.titel),
+  },
+  {
+    path: 'stapel/:id',
+    loadComponent: () => import('./stapel/stapel').then((m) => m.Stapel),
+    canActivate: [rechtGuard('A25')],
+    title: titel(TEXTE.stapel.titel),
+  },
+  {
     path: 'suche',
     loadComponent: () => import('./suche/suche').then((m) => m.Suche),
     canActivate: [rechtGuard('A2')],
@@ -68,7 +87,8 @@ export const routes: Routes = [
   },
   {
     path: 'wissensbasis/einstellungen',
-    loadComponent: () => import('./wissen/wissen-einstellungen').then((m) => m.WissenEinstellungenSeite),
+    loadComponent: () =>
+      import('./wissen/wissen-einstellungen').then((m) => m.WissenEinstellungenSeite),
     canActivate: [wissenGuard('A19')],
     data: { [WISSENSROUTE]: true },
     title: titel(TEXTE.wissenEinstellungen.titel),
@@ -164,6 +184,19 @@ export const routes: Routes = [
     title: titel(TEXTE.menue.quellen),
   },
   {
+    path: 'steuer',
+    loadComponent: () => import('./steuer/steuer-uebersicht').then((m) => m.SteuerUebersicht),
+    canActivate: [rechtGuard('A32', '/nicht-gefunden')],
+    title: titel(TEXTE.steuer.titel),
+  },
+  {
+    path: 'vollstaendigkeit',
+    loadComponent: () =>
+      import('./vollstaendigkeit/vollstaendigkeit').then((m) => m.VollstaendigkeitSeite),
+    canActivate: [rechtGuard('VOLLSTAENDIGKEIT')],
+    title: titel(TEXTE.menue.vollstaendigkeit),
+  },
+  {
     path: 'importe',
     loadComponent: () => import('./importe/importe').then((m) => m.Importe),
     canActivate: [rechtGuard('A12')],
@@ -177,19 +210,22 @@ export const routes: Routes = [
   },
   {
     path: 'verwaltung/einstellungen',
-    loadComponent: () => import('./verwaltung/einstellungen/einstellungen').then((m) => m.EinstellungenSeite),
+    loadComponent: () =>
+      import('./verwaltung/einstellungen/einstellungen').then((m) => m.EinstellungenSeite),
     canActivate: [rechtGuard('A20', '/nicht-gefunden')],
     title: titel(TEXTE.menue.einstellungen),
   },
   {
     path: 'verwaltung/benutzer',
-    loadComponent: () => import('./verwaltung/benutzer/benutzer-liste').then((m) => m.BenutzerListe),
+    loadComponent: () =>
+      import('./verwaltung/benutzer/benutzer-liste').then((m) => m.BenutzerListe),
     canActivate: [rechtGuard('A21', '/nicht-gefunden')],
     title: titel(TEXTE.menue.benutzer),
   },
   {
     path: 'verwaltung/benutzer/:id',
-    loadComponent: () => import('./verwaltung/benutzer/benutzer-detail').then((m) => m.BenutzerDetail),
+    loadComponent: () =>
+      import('./verwaltung/benutzer/benutzer-detail').then((m) => m.BenutzerDetail),
     canActivate: [rechtGuard('A21', '/nicht-gefunden')],
     title: titel(TEXTE.menue.benutzer),
   },

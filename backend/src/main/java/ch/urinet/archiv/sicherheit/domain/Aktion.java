@@ -2,7 +2,7 @@ package ch.urinet.archiv.sicherheit.domain;
 
 /**
  * Zeilen der Rechtematrix (Req 2.6). Die Nummer entspricht der Spalte «Nr.» in requirements.md; Spec 04 ergänzt A15–A19,
- * Spec 06 A20–A23, Spec 02 A24 und Spec 09 A25–A29 (Requirement 15.1).
+ * Spec 06 A20–A23, Spec 02 A24, Spec 09 A25–A29 (Requirement 15.1) und Spec 11 A30–A37.
  */
 public enum Aktion {
     A1("Dokumente erfassen (Upload, Handy)"),
@@ -34,7 +34,15 @@ public enum Aktion {
     A26("Angehaltenen Stapel neu analysieren oder als ein Dokument übernehmen"),
     A27("Quellenregister und Quellläufe ansehen"),
     A28("Quellen pflegen (Status, Bemerkung, Konfiguration, Geheimnis, Lauf starten)"),
-    A29("Lücken begründen und Begründung zurückziehen");
+    A29("Lücken begründen und Begründung zurückziehen"),
+    A30("Steuermarkierungen anlegen, ändern und freigegebenen KI-Nachlauf auslösen"),
+    A31("Steuermarkierungen bestätigen oder ablehnen"),
+    A32("Steuerübersicht und Summen lesen"),
+    A33("Steuer-Tabellenexport anfordern und herunterladen"),
+    A34("Steuermappe anfordern, Status lesen und herunterladen"),
+    A35("Steuerwerkzeug im Chat nutzen"),
+    A36("Steuerkategorien konfigurieren"),
+    A37("Jahresfreigabe erteilen oder widerrufen");
 
     private final String bezeichnung;
 

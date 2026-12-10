@@ -85,6 +85,17 @@ describe('Benutzerübersicht (Spec 06, Req 8.1, 8.3, 8.7)', () => {
       ?.querySelectorAll('td')[0].textContent).toContain('Nicht erlaubt');
   });
 
+  it('zeigt die Jahresfreigabe als Bedingung für Steuerrechte', async () => {
+    await starten(() => service.apiV1RollenGet.mockReturnValue(of([{
+      ...ROLLE,
+      rechte: [{ aktion: 'A32', bezeichnung: 'Steuerübersicht lesen',
+        ergebnis: 'NUR_MIT_JAHRESFREIGABE', fussnoten: [] }],
+    }])));
+    const zeile = [...element.querySelectorAll('app-benutzer-rechte tbody tr')]
+      .find((eintrag) => eintrag.querySelector('th')?.textContent?.includes('Steuerübersicht lesen'));
+    expect(zeile?.querySelector('td')?.textContent).toContain('Nur mit Jahresfreigabe');
+  });
+
   it('zeigt je Benutzer «Passkey eingerichtet» mit Anzahl, aber keine Gerätedaten (Req 10.6)', async () => {
     await starten(() => service.apiV1BenutzerGet.mockReturnValue(of([
       { ...PERSON, id: 'a', passkey: true, passkeyAnzahl: 2 },

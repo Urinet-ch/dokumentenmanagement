@@ -42,6 +42,7 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.function.Executable;
 
 import java.io.IOException;
 import java.net.URI;
@@ -66,6 +67,7 @@ import java.util.concurrent.TimeUnit;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class BenutzerVerwaltungSchritte {
     private static final String PFAD = "/api/v1/benutzer";
@@ -87,6 +89,7 @@ public class BenutzerVerwaltungSchritte {
     private final List<Map.Entry<String, String>> benutzer = new ArrayList<>();
     private final List<Response> antworten = new ArrayList<>();
     private final List<ApiToken> verwaltungsSchluessel = new ArrayList<>();
+    private final List<String> keycloakBenutzernamen = new ArrayList<>();
     private StepUp urspruenglichesStepUp;
     private IdentitaetsDienst urspruenglicheIdentitaet;
     private BenutzerMitteilung urspruenglicheMitteilung;
@@ -97,6 +100,7 @@ public class BenutzerVerwaltungSchritte {
     private LogMitschnitt log;
     private String name;
     private String spaetererBestandsname;
+    private String abgebauterMandant;
     private String eigeneId;
     private String fremdeId;
     private String admin;
@@ -111,11 +115,12 @@ public class BenutzerVerwaltungSchritte {
     private UUID loeschDokument;
     private String altesToken;
     private String erneuerungsToken;
+    private boolean startseitenProbe;
     private final Map<String, Rolle> gleichzeitigeRollen = new ConcurrentHashMap<>();
 
-    @Before("@benutzer-verwaltung")
+    @Before("@infra-benutzer-verwaltung-testdaten")
     public void mandantenVorbereiten() throws SQLException {
-        for (String code : List.of(MANDANT, "vhf-gsk")) {
+        for (String code : List.of(MANDANT, "urinet", "vhf-gsk")) {
             try (Connection verbindung = datenbank.get().getConnection();
                  PreparedStatement abfrage = verbindung.prepareStatement(
                          "select 1 from public.mandant where code = ? and aktiv")) {
@@ -143,6 +148,7 @@ public class BenutzerVerwaltungSchritte {
             }
         }
         name = "probe." + UUID.randomUUID().toString().substring(0, 8);
+        abgebauterMandant = null;
         String realmUrl = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
         URI realm = URI.create(realmUrl);
         if (!"http".equals(realm.getScheme()) || !List.of("localhost", "127.0.0.1").contains(realm.getHost())) {
@@ -163,6 +169,7 @@ public class BenutzerVerwaltungSchritte {
     }
 
     private String keycloakBenutzerAnlegen(String mandant, String benutzername, String rollenname) {
+        keycloakBenutzernamen.add(benutzername);
         Map<String, Object> passwort = Map.of("type", "password", "value", Testanmeldung.PASSWORT, "temporary", false);
         Map<String, Object> otp = Map.of("type", "otp", "userLabel", "Probe",
                 "secretData", "{\"value\":\"" + Testanmeldung.OTP_SECRET + "\"}",
@@ -184,48 +191,85 @@ public class BenutzerVerwaltungSchritte {
         return id;
     }
 
-    @After("@benutzer-verwaltung")
-    public void aufraeumen() throws SQLException {
-        if (log != null) {
-            log.close();
+    @After("@infra-benutzer-verwaltung-testdaten")
+    public void aufraeumen() {
+        assertAll("Benutzerverwaltung zurücksetzen", this::keycloakBenutzerEntfernen,
+                this::restlicheAufraeumarbeiten);
+    }
+
+    private void keycloakBenutzerEntfernen() {
+        try {
+            assertAll("Keycloak-Testbenutzer entfernen", keycloakBenutzernamen.stream()
+                    .<Executable>map(benutzername -> () -> {
+                        List<String> ids = given().auth().oauth2(admin)
+                                .queryParam("username", benutzername).queryParam("exact", true)
+                                .get(adminPfad + "/users")
+                                .then().statusCode(200).extract().jsonPath().getList("id");
+                        assertAll("Keycloak-Testbenutzer «" + benutzername + "» entfernen", ids.stream()
+                                .<Executable>map(id -> () -> {
+                                    Response geloescht = given().auth().oauth2(admin)
+                                            .delete(adminPfad + "/users/" + id);
+                                    assertThat(geloescht.statusCode()).as("Testbenutzer entfernen")
+                                            .isIn(204, 404);
+                                }));
+                    }));
+        } finally {
+            keycloakBenutzernamen.clear();
         }
-        if (urspruenglichesStepUp != null) {
-            QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
-        }
-        if (loeschungMitKeycloak && eigeneId != null) {
-            int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + eigeneId).statusCode();
-            assertThat(status).isIn(204, 404);
-        }
-        if (loeschungMitKeycloak && fremdeId != null) {
-            given().auth().oauth2(admin).delete(adminPfad + "/users/" + fremdeId).then().statusCode(204);
-        }
-        if (urspruenglicheIdentitaet != null) {
-            QuarkusMock.installMockForType(urspruenglicheIdentitaet, IdentitaetsDienst.class);
-        }
-        if (urspruenglicheMitteilung != null) {
-            QuarkusMock.installMockForType(urspruenglicheMitteilung, BenutzerMitteilung.class);
-        }
-        for (var eintrag : benutzer) {
-            identitaet.loeschen(eintrag.getKey(), eintrag.getValue());
-            tokenWiderrufZeileLoeschen(eintrag.getValue());
-        }
-        if (loeschDokument != null) {
-            Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(loeschDokument));
-        }
-        if (eigeneId != null) {
-            tokenWiderrufZeileLoeschen(eigeneId);
-        }
-        for (ApiToken token : verwaltungsSchluessel) {
-            apiTokens.widerrufen(new MandantCode("urinet"), token.id(), Optional.empty());
-        }
-        if (akteurId != null) {
-            tokenWiderrufZeileLoeschen(akteurId);
-            given().auth().oauth2(admin).delete(adminPfad + "/users/" + akteurId).then().statusCode(204);
-        }
-        if (zweiterAkteurId != null) {
-            tokenWiderrufZeileLoeschen(zweiterAkteurId);
-            given().auth().oauth2(admin).delete(adminPfad + "/users/" + zweiterAkteurId).then().statusCode(204);
-        }
+    }
+
+    private void restlicheAufraeumarbeiten() {
+        assertAll("Restliche Aufräumarbeiten",
+                () -> {
+                    if (startseitenProbe && eigeneId != null) {
+                        try (Connection verbindung = datenbank.get().getConnection();
+                             PreparedStatement loeschen = verbindung.prepareStatement(
+                                     "delete from m_" + SCHEMA + ".startseite_anpassung where benutzer = ?")) {
+                            loeschen.setString(1, eigeneId);
+                            loeschen.executeUpdate();
+                        }
+                    }
+                },
+                () -> { if (log != null) log.close(); },
+                () -> {
+                    if (urspruenglichesStepUp != null) {
+                        QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
+                    }
+                },
+                () -> {
+                    if (urspruenglicheIdentitaet != null) {
+                        QuarkusMock.installMockForType(urspruenglicheIdentitaet, IdentitaetsDienst.class);
+                    }
+                },
+                () -> {
+                    if (urspruenglicheMitteilung != null) {
+                        QuarkusMock.installMockForType(urspruenglicheMitteilung, BenutzerMitteilung.class);
+                    }
+                },
+                () -> { if (loeschungMitKeycloak && eigeneId != null) keycloakBenutzerLoeschen(eigeneId); },
+                () -> { if (loeschungMitKeycloak && fremdeId != null) keycloakBenutzerLoeschen(fremdeId); },
+                () -> assertAll("Benutzer entfernen", benutzer.stream().<Executable>map(eintrag ->
+                        () -> assertAll("Benutzer und Widerruf entfernen",
+                                () -> identitaet.loeschen(eintrag.getKey(), eintrag.getValue()),
+                                () -> tokenWiderrufZeileLoeschen(eintrag.getValue())))),
+                () -> {
+                    if (loeschDokument != null) {
+                        Testdokumente.loeschen(datenbank.get(), MANDANT, List.of(loeschDokument));
+                    }
+                },
+                () -> { if (eigeneId != null) tokenWiderrufZeileLoeschen(eigeneId); },
+                () -> assertAll("Verwaltungsschlüssel widerrufen", verwaltungsSchluessel.stream()
+                        .<Executable>map(token -> () ->
+                                apiTokens.widerrufen(new MandantCode("urinet"), token.id(), Optional.empty()))),
+                () -> { if (akteurId != null) tokenWiderrufZeileLoeschen(akteurId); },
+                () -> { if (akteurId != null) keycloakBenutzerLoeschen(akteurId); },
+                () -> { if (zweiterAkteurId != null) tokenWiderrufZeileLoeschen(zweiterAkteurId); },
+                () -> { if (zweiterAkteurId != null) keycloakBenutzerLoeschen(zweiterAkteurId); });
+    }
+
+    private void keycloakBenutzerLoeschen(String id) {
+        int status = given().auth().oauth2(admin).delete(adminPfad + "/users/" + id).statusCode();
+        assertThat(status).isIn(204, 404);
     }
 
     private void tokenWiderrufZeileLoeschen(String id) throws SQLException {
@@ -453,21 +497,15 @@ public class BenutzerVerwaltungSchritte {
         zweiteId = anlegen(MANDANT, name + "-zwei");
     }
 
-    @Wenn("der Inhaber den Zugang des Mitarbeiters mit der Option Passkeys zurücksetzt")
+    @Wenn("der Inhaber den Zugang des Mitarbeiters zurücksetzt und alle Zugangsdaten entfernt")
     public void zugangMitPasskeysZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body(Map.of("passkeys", true))
-                .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
-    }
-
-    @Wenn("der Inhaber den Zugang des Mitarbeiters ohne die Option Passkeys zurücksetzt")
-    public void zugangOhnePasskeysZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body(Map.of("passkeys", false))
+        antworten.add(anfrage().contentType("application/json").body(Map.of())
                 .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
     }
 
     @Wenn("der Inhaber den Zugang des Mitarbeiters mit einem ungültigen Körper zurücksetzt")
     public void zugangMitUngueltigemKoerperZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body("{\"passkeys\":\"ja\",\"geraet\":\"x\"}")
+        antworten.add(anfrage().contentType("application/json").body("{\"unbekannt\":true}")
                 .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
     }
 
@@ -478,12 +516,6 @@ public class BenutzerVerwaltungSchritte {
         assertThat(b.passkeys()).isZero();
         assertThat(b.aktionen()).contains(IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
                 IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP);
-    }
-
-    @Dann("hat der Mitarbeiter weiterhin {int} Passkeys")
-    public void weiterhinPasskeys(int anzahl) {
-        assertThat(antworten.getLast().statusCode()).isEqualTo(204);
-        assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).passkeys()).isEqualTo(anzahl);
     }
 
     @Dann("das Protokoll nennt nur die Zahl {int} der gelöschten Passkeys")
@@ -511,14 +543,14 @@ public class BenutzerVerwaltungSchritte {
         }
     }
 
-    @Dann("wird die Aktion wegen fehlendem Step-up abgewiesen und die Passkeys bleiben")
+    @Dann("wird die Aktion wegen fehlendem Step-up abgewiesen und Zugangsdaten bleiben unverändert")
     public void aktionOhneStepUpAbgewiesen() {
         assertThat(antworten.getLast().statusCode()).isEqualTo(401);
         assertThat(antworten.getLast().jsonPath().getString("fehlercode")).isEqualTo("STEP_UP_NOETIG");
         assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).passkeys()).isEqualTo(2);
     }
 
-    @Dann("wird die Anfrage mit 400 abgewiesen und die Passkeys bleiben")
+    @Dann("wird die Anfrage mit 400 abgewiesen und Zugangsdaten bleiben unverändert")
     public void anfrageAbgewiesen() {
         assertThat(antworten.getLast().statusCode()).isEqualTo(400);
         assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).passkeys()).isEqualTo(2);
@@ -996,6 +1028,66 @@ public class BenutzerVerwaltungSchritte {
         anfrage().get(PFAD + "/" + eigeneId).then().statusCode(200).body("status", org.hamcrest.Matchers.is("AKTIV"));
     }
 
+    @Angenommen("der Mitarbeiter hat eine gespeicherte Startseitenanpassung")
+    public void startseitenanpassungAnlegen() throws SQLException {
+        startseitenProbe = true;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement anpassung = verbindung.prepareStatement(
+                     "insert into m_" + SCHEMA + ".startseite_anpassung (benutzer, version) values (?, 1)");
+             PreparedStatement element = verbindung.prepareStatement(
+                     "insert into m_" + SCHEMA + ".startseite_element (benutzer, element, zustand, position) "
+                             + "values (?, 'suche', 'FAVORIT', 1)")) {
+            anpassung.setString(1, eigeneId);
+            anpassung.executeUpdate();
+            element.setString(1, eigeneId);
+            element.executeUpdate();
+        }
+    }
+
+    @Wenn("der Inhaber den Mitarbeiter deaktiviert und wieder reaktiviert und die Anpassung prüft")
+    public void deaktivierenReaktivierenMitStartseite() throws SQLException {
+        anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
+                .post(PFAD + "/" + eigeneId + "/deaktivieren").then().statusCode(204);
+        assertThat(startseitenZeilen("startseite_anpassung")).isEqualTo(1);
+        assertThat(startseitenZeilen("startseite_element")).isEqualTo(1);
+        anfrage().contentType("application/json").post(PFAD + "/" + eigeneId + "/reaktivieren")
+                .then().statusCode(204);
+    }
+
+    @Dann("bleibt die Startseitenanpassung erhalten")
+    public void startseitenanpassungErhalten() throws SQLException {
+        assertThat(startseitenZeilen("startseite_anpassung")).isEqualTo(1);
+        assertThat(startseitenZeilen("startseite_element")).isEqualTo(1);
+    }
+
+    @Wenn("der Inhaber den Mitarbeiter nach Deaktivierung und Ablauf der Frist löscht")
+    public void mitarbeiterNachFristLoeschen() throws SQLException {
+        anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
+                .post(PFAD + "/" + eigeneId + "/deaktivieren").then().statusCode(204);
+        loeschfristAbgelaufen();
+        anfrage().contentType("application/json").body(Map.of("grund", "AUSTRITT"))
+                .post(PFAD + "/" + eigeneId + "/loeschen").then().statusCode(204);
+        benutzer.remove(Map.entry(MANDANT, eigeneId));
+    }
+
+    @Dann("sind die Startseitenanpassung und ihre Elemente gelöscht")
+    public void startseitenanpassungGeloescht() throws SQLException {
+        assertThat(startseitenZeilen("startseite_anpassung")).isZero();
+        assertThat(startseitenZeilen("startseite_element")).isZero();
+    }
+
+    private int startseitenZeilen(String tabelle) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select count(*) from m_" + SCHEMA + "." + tabelle + " where benutzer = ?")) {
+            abfrage.setString(1, eigeneId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                return zeile.getInt(1);
+            }
+        }
+    }
+
     @Wenn("der Inhaber den Mitarbeiter deaktiviert und reaktiviert")
     public void deaktivierenUndReaktivieren() {
         antworten.add(anfrage().contentType("application/json").body("{\"grund\":\"AUSTRITT\"}")
@@ -1248,6 +1340,7 @@ public class BenutzerVerwaltungSchritte {
     @Angenommen("ein Benutzername wurde in einem vollständig abgebauten Testmandanten vergeben")
     public void nameAusAbgebautemMandanten() throws SQLException {
         String quelle = "b19-" + UUID.randomUUID().toString().substring(0, 8);
+        abgebauterMandant = quelle;
         KonfigurationSeed original = ClientProxy.unwrap(seed);
         QuarkusMock.installMockForType(new KlassenpfadKonfigurationSeed(codec) {
             @Override
@@ -1303,14 +1396,17 @@ public class BenutzerVerwaltungSchritte {
     public void wiedervergabeAbgewiesen() {
         assertThat(antworten.getLast().statusCode()).isEqualTo(409);
         assertThat(antworten.getLast().jsonPath().<String>get("fehlercode")).isEqualTo("BENUTZER_EXISTIERT");
-        assertThat(antworten.getLast().asString()).doesNotContain(name, "@example.invalid", "b19-");
+        assertThat(antworten.getLast().asString())
+                .doesNotContain(name, name + "@example.invalid", abgebauterMandant);
         Response bestand = anfrage().contentType("application/json").body(Map.of(
                 "benutzername", spaetererBestandsname, "email", spaetererBestandsname + "@example.invalid",
                 "vorname", "Test", "nachname", "Person", "rolle", "mitarbeiter")).post(PFAD);
         assertThat(bestand.statusCode()).isEqualTo(409);
         assertThat(bestand.jsonPath().<String>get("fehlercode")).isEqualTo("BENUTZER_EXISTIERT");
-        assertThat(bestand.asString()).doesNotContain(spaetererBestandsname);
+        assertThat(bestand.asString())
+                .doesNotContain(spaetererBestandsname, spaetererBestandsname + "@example.invalid");
     }
+
 
     @Angenommen("der Mandant hat {int} deaktivierte synthetische Benutzer")
     public void deaktivierteBenutzer(int anzahl) {

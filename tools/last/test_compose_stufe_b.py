@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 @unittest.skipUnless(shutil.which("docker"), "Docker-CLI nicht installiert")
 class ComposeTest(unittest.TestCase):
-    def test_isolation_limits_und_stubs(self):
+    def test_isolation_limits_und_startschutz_mit_ki_aus(self):
         with tempfile.TemporaryDirectory() as ordner:
             env = {**os.environ, "LAST_SECRETS": ordner, "LAST_S3_ENDPOINT": "https://s3.example.invalid",
                    "LAST_S3_REGION": "messregion", "LAST_API_IMAGE": "example.invalid/archiv:test",
@@ -39,8 +39,9 @@ class ComposeTest(unittest.TestCase):
                 self.assertFalse(netz.get("external", False))
             self.assertEqual(set(dienste["db"]["networks"]), {"intern"})
             self.assertEqual(set(dienste["kc"]["networks"]), {"intern"})
-            self.assertEqual(dienste["api"]["environment"]["ARCHIV_KI_STUB"], "true")
+            self.assertEqual(dienste["api"]["environment"]["ARCHIV_KI_STUB"], "false")
             self.assertEqual(dienste["api"]["environment"]["ARCHIV_OCR_STUB"], "false")
+            self.assertEqual(dienste["api"]["environment"]["ARCHIV_ABLAGE_STUB"], "false")
             self.assertEqual(dienste["api"]["environment"]["ARCHIV_STUFE"], "A")
             self.assertEqual(dienste["api"]["environment"]["ARCHIV_ABLAGE_BUCKET_PRAEFIX"] + "last",
                              "urinet-archiv-a-last")
@@ -48,6 +49,10 @@ class ComposeTest(unittest.TestCase):
                              {"archiv_last_daten", "archiv_last_arbeit"})
             for secret in config["secrets"].values():
                 self.assertTrue(Path(secret["file"]).is_relative_to(ordner))
+            seed = json.loads((REPO / "backend/src/main/resources/seed/last/konfiguration.json")
+                              .read_text(encoding="utf-8"))
+            self.assertFalse(seed["kiTexte"]["kiFreigegeben"])
+            self.assertTrue(all(not art["kiVorschlag"] for art in seed["arten"]))
 
 
 if __name__ == "__main__":

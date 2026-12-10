@@ -4,6 +4,8 @@ import ch.urinet.archiv.sicherheit.domain.Aktion;
 import ch.urinet.archiv.sicherheit.domain.Ergebnis;
 import ch.urinet.archiv.sicherheit.domain.Rechtematrix;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.startseite.application.StandardFavoriten;
+import ch.urinet.archiv.startseite.domain.StartseitenElement;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -22,11 +24,23 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Die Rechtematrix der Domain stimmt Zelle für Zelle mit den Tabellen der Specs überein: Spec 01, Req 2.6 (A1–A14,
- * A24), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23) und Spec 09, Req 15.1 (A25–A29); die
- * {@code requirements.md} dieser Specs sind die einzigen Quellen. Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
+ * A24, A30–A37), Spec 04, Req 12.1 (A15–A19), Spec 06, Req 4.1 (A20–A23), Spec 09, Req 15.1 (A25–A29) und Spec 11,
+ * design.md (A32–A33). Unbekannter Zellentext, eine fehlende oder eine zusätzliche Zeile, eine Zeile ohne Nummer
  * {@code A<n>} (z. B. {@code | B1 |} oder {@code |A15|}) und eine abweichende Aktion machen den Test rot.
  */
 class RechtematrixSpecTest {
+
+    @Test
+    void startseitenStandardFavoritenEntsprechenDemDesign() throws IOException {
+        String design = Files.readString(Path.of("../.kiro/specs/12-startseite-personalisierung/design.md"));
+        String tabelle = design.split("### Standard-Favoriten", 2)[1].split("## Darstellung", 2)[0];
+        for (Rolle rolle : Rolle.values()) {
+            String favoriten = StandardFavoriten.fuer(rolle).stream()
+                    .map(StartseitenElement::id).map(id -> "`" + id + "`")
+                    .collect(java.util.stream.Collectors.joining(", "));
+            assertThat(tabelle).contains("| `" + rolle.code() + "` | " + favoriten + " |");
+        }
+    }
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Path REQUIREMENTS = Path.of("../.kiro/specs/01-archiv-kern/requirements.md");
@@ -36,6 +50,7 @@ class RechtematrixSpecTest {
     /** Spec 09, Requirement 15.1: A25 bis A29 (Stapel, Quellen, Begründungen von Lücken; Aufgabe 27.2). */
     private static final Path PRODUKTIVIMPORT_REQUIREMENTS =
             Path.of("../.kiro/specs/09-produktivimport/requirements.md");
+    private static final Path STEUER_DESIGN = Path.of("../.kiro/specs/11-steuerunterlagen/design.md");
     private static final Path MASCHINENLESBARE_MATRIX = Path.of("src/test/resources/rechtematrix.json");
     private static final Pattern ZEILE = Pattern.compile("^\\| (A\\d+) \\|.*");
     private static final Pattern TRENNZEILE = Pattern.compile("^\\|( --- \\|)+$");
@@ -49,6 +64,7 @@ class RechtematrixSpecTest {
         Map<Aktion, Map<Rolle, Ergebnis>> wissen = lesen(Files.readAllLines(WISSEN_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> verwaltung = lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS));
         Map<Aktion, Map<Rolle, Ergebnis>> produktivimport = lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS));
+        Map<Aktion, Map<Rolle, Ergebnis>> steuer = steueraktionen(Files.readString(STEUER_DESIGN));
         List<Map<Aktion, Map<Rolle, Ergebnis>>> quellen = List.of(spec, wissen, verwaltung, produktivimport);
         for (int i = 0; i < quellen.size(); i++) {
             for (int j = i + 1; j < quellen.size(); j++) {
@@ -60,10 +76,29 @@ class RechtematrixSpecTest {
         spec.putAll(wissen);
         spec.putAll(verwaltung);
         spec.putAll(produktivimport);
+        steuer.forEach((aktion, rollen) -> assertThat(spec.get(aktion)).as(aktion.toString()).isEqualTo(rollen));
 
         assertThat(spec.keySet()).containsExactlyInAnyOrder(Aktion.values());
         spec.forEach((aktion, zeile) -> zeile.forEach((rolle, ergebnis) ->
                 assertThat(Rechtematrix.ergebnis(rolle, aktion)).as(aktion + " " + rolle.code()).isEqualTo(ergebnis)));
+    }
+
+    @Test
+    void steueruebersichtUndExportEntsprechenDemDesign() throws IOException {
+        String design = Files.readString(Path.of("../.kiro/specs/11-steuerunterlagen/design.md"));
+        assertThat(design)
+                .contains("| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |")
+                .contains("| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |")
+                .contains("`treuhaender` erhält A32–A35 ausschliesslich für ein freigegebenes,");
+    }
+
+    @Test
+    void steuerrechteDesTreuhaendersBleibenOhneJahrespruefungGesperrt() {
+        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33, Aktion.A34, Aktion.A35)) {
+            Ergebnis ergebnis = Rechtematrix.ergebnis(Rolle.TREUHAENDER, aktion);
+            assertThat(ergebnis).isEqualTo(Ergebnis.NUR_MIT_JAHRESFREIGABE);
+            assertThat(ergebnis.zugaenglich()).isFalse();
+        }
     }
 
     @Test
@@ -76,6 +111,8 @@ class RechtematrixSpecTest {
         spec.putAll(lesen(Files.readAllLines(WISSEN_REQUIREMENTS)));
         spec.putAll(lesen(Files.readAllLines(VERWALTUNG_REQUIREMENTS)));
         spec.putAll(lesen(Files.readAllLines(PRODUKTIVIMPORT_REQUIREMENTS)));
+        steueraktionen(Files.readString(STEUER_DESIGN))
+                .forEach((aktion, rollen) -> assertThat(spec.get(aktion)).as(aktion.toString()).isEqualTo(rollen));
 
         Map<Aktion, JsonNode> dateizeilen = new java.util.LinkedHashMap<>();
         json.path("aktionen").forEach(zeile -> {
@@ -130,7 +167,8 @@ class RechtematrixSpecTest {
     }
 
     /**
-     * Liest die Zeilen der ersten Tabelle mit dem gemeinsamen Tabellenkopf der vier Quellen ({@code | Nr. | Aktion |}
+     * Liest die Zeilen der ersten Tabelle mit dem gemeinsamen Tabellenkopf der Berechtigungsquellen
+     * ({@code | Nr. | Aktion |}
      * und die Rollen wie in Spec 01, Req 2.6) in einer {@code requirements.md}; spätere Tabellen derselben Datei nicht.
      * Jede der vier Quellen hat genau eine solche Tabelle.
      */
@@ -167,6 +205,25 @@ class RechtematrixSpecTest {
         return matrix;
     }
 
+    private static Map<Aktion, Map<Rolle, Ergebnis>> steueraktionen(String design) {
+        assertThat(design).contains(
+                "`treuhaender` erhält A32–A35 ausschliesslich für ein freigegebenes,",
+                "`mitarbeiter` und `geschaeftsstelle` erhalten keine Steuerrechte.");
+        assertThat(design).contains(
+                "| A32 | Steuerübersicht und Summen lesen; zusätzlich A2–A4 und volle Sicht nach 4.3 |",
+                "| A33 | CSV/XLSX anfordern und herunterladen; zusätzlich A32 |");
+        Map<Rolle, Ergebnis> mitJahresfreigabe = Map.of(
+                Rolle.INHABER, Ergebnis.ERLAUBT,
+                Rolle.MITARBEITER, Ergebnis.VERBOTEN,
+                Rolle.TREUHAENDER, Ergebnis.NUR_MIT_JAHRESFREIGABE,
+                Rolle.GESCHAEFTSSTELLE, Ergebnis.VERBOTEN);
+        Map<Aktion, Map<Rolle, Ergebnis>> steuer = new java.util.LinkedHashMap<>();
+        for (Aktion aktion : List.of(Aktion.A32, Aktion.A33)) {
+            steuer.put(aktion, mitJahresfreigabe);
+        }
+        return steuer;
+    }
+
     private static List<String> zellen(String zeile) {
         String innen = zeile.strip().substring(1, zeile.strip().length() - 1);
         return Arrays.stream(innen.split("\\|")).map(String::strip).toList();
@@ -194,6 +251,7 @@ class RechtematrixSpecTest {
             case VERBOTEN -> List.of("403");
             case NICHT_SICHTBAR -> List.of("404");
             case NUR_EIGENE -> List.of("2XX", "404");
+            case NUR_MIT_JAHRESFREIGABE -> List.of("2XX", "403");
         };
     }
 }

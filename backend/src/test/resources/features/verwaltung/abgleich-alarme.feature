@@ -1,5 +1,5 @@
 # language: de
-@spec-06 @verwaltung-abgleich
+@spec-06 @verwaltung-abgleich @infra-verwaltung-abgleich-testdaten
 Funktionalität: Abgleich der Benutzerverwaltung und Alarmzustellung
 
   @req-6.5 @req-6.7

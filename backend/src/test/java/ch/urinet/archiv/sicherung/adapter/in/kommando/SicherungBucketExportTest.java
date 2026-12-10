@@ -47,7 +47,8 @@ class SicherungBucketExportTest {
                 eintrag("eingang/b", "b1", false, "eingang", null),
                 eintrag("manifest/c.json", "c1", false, "manifest", "COMPLIANCE"),
                 eintrag("vorschau/d.png", "d1", false, "vorschau", null),
-                eintrag("importe/e.csv", "e1", false, "import", null));
+                eintrag("importe/e.csv", "e1", false, "import", null),
+                eintrag("steuer-mappen/f.pdf", "f1", false, "mappe", null));
         SicherungBucketExport export = new SicherungBucketExport(ablage(eintraege));
         List<InventarZeile> inventar = new ArrayList<>();
 
@@ -65,6 +66,9 @@ class SicherungBucketExportTest {
             assertThat(z.format()).isEqualTo(SicherungBucketExport.INVENTAR_FORMAT);
             assertThat(z.sha256()).isEmpty();
         });
+        ByteArrayOutputStream ausgabe = new ByteArrayOutputStream();
+        export.zuwachs(MANDANT, version -> true, ausgabe);
+        assertThat(leseObjekte(ausgabe.toByteArray())).noneMatch(s -> s.startsWith("steuer-mappen/"));
     }
 
     @Test

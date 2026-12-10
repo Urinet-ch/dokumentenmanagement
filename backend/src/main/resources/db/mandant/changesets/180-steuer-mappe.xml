@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="180-steuer-mappe" author="copilot">
+        <sql>
+            create table steuer_mappe (
+                id uuid not null constraint steuer_mappe_pk primary key,
+                steuerjahr int not null constraint steuer_mappe_jahr_ck check (steuerjahr between 1 and 9999),
+                status text not null constraint steuer_mappe_status_ck check (status in ('OFFEN', 'FERTIG', 'FEHLER')),
+                benutzer text not null,
+                rolle text not null,
+                fortschritt_dokumente int not null default 0
+                    constraint steuer_mappe_fortschritt_ck check (fortschritt_dokumente >= 0),
+                anzahl_dokumente int not null default 0 constraint steuer_mappe_anzahl_ck check (anzahl_dokumente >= 0),
+                seiten int not null default 0 constraint steuer_mappe_seiten_ck check (seiten >= 0),
+                erstellt timestamptz not null default clock_timestamp(),
+                fertig timestamptz,
+                gueltig_bis timestamptz,
+                s3_schluessel text,
+                s3_version text,
+                sha256 text constraint steuer_mappe_sha256_ck check (sha256 is null or sha256 ~ '^[0-9a-f]{64}$'),
+                groesse bigint constraint steuer_mappe_groesse_ck check (groesse is null or groesse >= 0),
+                fehlermeldung text,
+                constraint steuer_mappe_fortschritt_gesamt_ck check (fortschritt_dokumente &lt;= anzahl_dokumente),
+                constraint steuer_mappe_ergebnis_ck check (
+                    (status = 'FERTIG' and fertig is not null and gueltig_bis is not null
+                        and s3_schluessel is not null and s3_version is not null and sha256 is not null
+                        and groesse is not null and fehlermeldung is null)
+                    or (status = 'FEHLER' and fehlermeldung is not null)
+                    or (status = 'OFFEN' and fertig is null and gueltig_bis is null and s3_schluessel is null
+                        and s3_version is null and sha256 is null and groesse is null and fehlermeldung is null)
+                )
+            );
+            create index steuer_mappe_erstellt_ix on steuer_mappe (erstellt desc, id);
+            create unique index steuer_mappe_offen_ux on steuer_mappe ((true)) where status = 'OFFEN';
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from steuer_mappe) then
+                        raise exception 'Rollback 180-steuer-mappe würde Mappenmetadaten verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>drop table steuer_mappe;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

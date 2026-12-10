@@ -17,7 +17,7 @@ public class LastHistogramme {
             @Override
             public DistributionStatisticConfig configure(Meter.Id id, DistributionStatisticConfig config) {
                 if (!aktiv || !id.getName().equals("http.server.requests")
-                        || !"/api/v1/dokumente".equals(id.getTag("uri"))) {
+                        || !"/dokumente".equals(id.getTag("uri"))) {
                     return config;
                 }
                 return DistributionStatisticConfig.builder()

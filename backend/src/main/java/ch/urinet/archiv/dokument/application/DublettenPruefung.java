@@ -39,35 +39,37 @@ public class DublettenPruefung {
         if (!PRUEFBARE_STATUS.contains(aktuell.status())) {
             return;
         }
-        OptionalLong hash = SimHash64.berechnen(aktuell.volltext());
-        hash.ifPresent(wert -> repository.textSimhashSetzen(aktuell.id(), wert));
+        OptionalLong hash = textHash(aktuell);
 
         for (Dokument kandidat : repository.kandidaten(dokumentId)) {
-            DublettenTreffer treffer = vergleichen(aktuell, kandidat, hash);
+            OptionalLong kandidatHash = textHash(kandidat);
+            DublettenTreffer treffer = vergleichen(aktuell, kandidat, hash, kandidatHash);
             if (treffer != null) {
                 repository.dubletteAnlegen(aktuell.id(), kandidat.id(), treffer.stufe(), treffer.regel());
             }
         }
     }
 
-    private DublettenTreffer vergleichen(Dokument aktuell, Dokument kandidat, OptionalLong aktuellerHash) {
+    private OptionalLong textHash(Dokument dokument) {
+        if (dokument.textSimhash() != null) {
+            return OptionalLong.of(dokument.textSimhash());
+        }
+        OptionalLong hash = SimHash64.berechnen(dokument.volltext());
+        hash.ifPresent(wert -> repository.textSimhashSetzen(dokument.id(), wert));
+        return hash;
+    }
+
+    private DublettenTreffer vergleichen(Dokument aktuell, Dokument kandidat, OptionalLong aktuellerHash,
+                                         OptionalLong kandidatHash) {
         if (gleicheArtUndNummer(aktuell, kandidat)) {
             return new DublettenTreffer(DubletteStufe.SICHER, "ART_BELEGNUMMER_PARTNER");
         }
         if (gleicherFinanzbeleg(aktuell, kandidat)) {
             return new DublettenTreffer(DubletteStufe.WAHRSCHEINLICH, "PARTNER_DATUM_BETRAG");
         }
-        if (gleicheArtOderPartner(aktuell, kandidat) && aktuellerHash.isPresent()) {
-            OptionalLong kandidatHash = kandidat.textSimhash() == null
-                    ? SimHash64.berechnen(kandidat.volltext()) : OptionalLong.of(kandidat.textSimhash());
-            if (kandidatHash.isPresent()) {
-                if (kandidat.textSimhash() == null) {
-                    repository.textSimhashSetzen(kandidat.id(), kandidatHash.getAsLong());
-                }
-                if (SimHash64.abstand(aktuellerHash.getAsLong(), kandidatHash.getAsLong()) <= SIMHASH_MAX_ABSTAND) {
-                    return new DublettenTreffer(DubletteStufe.MOEGLICH, "SIMHASH_5WORT_SHINGLE");
-                }
-            }
+        if (gleicheArtOderPartner(aktuell, kandidat) && aktuellerHash.isPresent() && kandidatHash.isPresent()
+                && SimHash64.abstand(aktuellerHash.getAsLong(), kandidatHash.getAsLong()) <= SIMHASH_MAX_ABSTAND) {
+            return new DublettenTreffer(DubletteStufe.MOEGLICH, "SIMHASH_5WORT_SHINGLE");
         }
         return null;
     }

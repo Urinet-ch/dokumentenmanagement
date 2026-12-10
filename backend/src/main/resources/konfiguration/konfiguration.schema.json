@@ -27,7 +27,8 @@
       "type": "array",
       "maxItems": 100,
       "items": { "$ref": "#/$defs/dateinamenRegel" }
-    }
+    },
+    "steuer": { "$ref": "#/$defs/steuer" }
   },
   "patternProperties": {
     "^_": { "$ref": "#/$defs/kommentar" }
@@ -37,6 +38,46 @@
     "kommentar": {
       "type": "string",
       "maxLength": 1000
+    },
+    "steuer": {
+      "type": "object",
+      "required": ["mandantenart", "funktionAktiv", "kategorien"],
+      "properties": {
+        "mandantenart": { "enum": ["PRIVAT", "FIRMA"] },
+        "funktionAktiv": { "type": "boolean" },
+        "kategorien": {
+          "type": "array",
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/steuerkategorie" }
+        }
+      },
+      "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
+      "additionalProperties": false
+    },
+    "steuerkategorie": {
+      "type": "object",
+      "required": [
+        "code", "name", "beschreibung", "bereich", "status", "mindestVertraulichkeit",
+        "besondersSchuetzenswert", "reihenfolge"
+      ],
+      "properties": {
+        "code": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]{1,39}$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "beschreibung": { "type": ["string", "null"], "maxLength": 1000 },
+        "bereich": { "enum": ["PRIVAT", "FIRMA"] },
+        "status": { "enum": ["AKTIV", "INAKTIV", "GESPERRT_SCHUTZ_33_3"] },
+        "mindestVertraulichkeit": { "enum": ["NORMAL", "INTERN", "PERSONAL"] },
+        "besondersSchuetzenswert": { "type": "boolean" },
+        "reihenfolge": { "type": "integer" },
+        "dokumentarten": {
+          "type": "array",
+          "uniqueItems": true,
+          "maxItems": 200,
+          "items": { "$ref": "#/$defs/codeArt" }
+        }
+      },
+      "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
+      "additionalProperties": false
     },
     "codeArt": {
       "type": "string",
@@ -85,7 +126,8 @@
         "branding": { "$ref": "#/$defs/einstellungenBranding" },
         "chat": { "$ref": "#/$defs/chatEinstellungen" },
         "webseitenChat": { "$ref": "#/$defs/webseitenChatEinstellungen" },
-        "wissen": { "$ref": "#/$defs/wissenEinstellungen" }
+        "wissen": { "$ref": "#/$defs/wissenEinstellungen" },
+        "stapel": { "$ref": "#/$defs/stapelEinstellungen" }
       },
       "patternProperties": {
         "^_": { "$ref": "#/$defs/kommentar" }
@@ -132,6 +174,14 @@
       "type": ["object", "null"],
       "properties": {
         "aufbewahrungTage": { "type": ["integer", "null"], "minimum": 1, "maximum": 365 }
+      },
+      "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
+      "additionalProperties": false
+    },
+    "stapelEinstellungen": {
+      "type": ["object", "null"],
+      "properties": {
+        "leerSchwelleProzent": { "type": ["number", "null"], "minimum": 0.1, "maximum": 3.0 }
       },
       "patternProperties": { "^_": { "$ref": "#/$defs/kommentar" } },
       "additionalProperties": false

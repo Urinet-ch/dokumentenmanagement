@@ -25,6 +25,7 @@ import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -47,6 +48,7 @@ import java.util.stream.IntStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Quellenregister, Quellläufen und Prüfsummen-Abfrage (Spec 09, Requirement 10 und 15.2; Aufgabe 27.6).
@@ -98,35 +100,41 @@ public class QuellenSchritte {
         stand.put(mandant, zahl("select coalesce(max(id), 0) from " + schema(mandant) + ".zugriff_protokoll"));
     }
 
-    @After("@quellenregister")
-    public void aufraeumen() throws SQLException {
-        if (lauf != null) {
-            ausfuehren("delete from public.auftrag where typ = 'QUELLLAUF_GMAIL' "
-                    + "and nutzlast->>'laufId' = ?", lauf.toString());
-        }
-        for (Map.Entry<String, UUID> eintrag : stapelOriginale.entrySet()) {
-            ausfuehren("delete from " + stapelMandanten.get(eintrag.getKey()) + ".stapel where id = ?",
-                    eintrag.getValue());
-        }
-        for (Map.Entry<String, List<UUID>> eintrag : hochgeladen.entrySet()) {
-            ausfuehren("delete from public.auftrag where typ = 'VERARBEITEN' "
-                    + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
-                    String.join(",", eintrag.getValue().stream().map(UUID::toString).toList()));
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-            Set<String> ordner = new HashSet<>(eintrag.getValue().stream().map(id -> "/" + id + "/").toList());
-            TestAblage.loeschen(eintrag.getKey(), "eingang/", s -> ordner.stream().anyMatch(s::contains));
-        }
-        for (String mandant : MANDANTEN) {
-            String schema = schema(mandant);
-            ausfuehren("update " + schema + ".dokument set quelle_lauf_id = null where quelle_lauf_id is not null");
-            ausfuehren("update " + schema + ".quelle set letzter_lauf = null");
-            ausfuehren("delete from " + schema + ".quelle_lauf");
-            ausfuehren("update " + schema + ".quelle set status = 'OFFEN', bemerkung = null, geheimnis = null, "
-                    + "konfiguration = case when code = 'gmail' then '{}'::jsonb else konfiguration end");
-        }
-        for (AngelegteQuelle quelle : angelegt) {
-            ausfuehren("delete from " + schema(quelle.mandant()) + ".quelle where code = ?", quelle.code());
-        }
+    @After("@infra-quellenregister-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Quellenregister zurücksetzen",
+                () -> {
+                    if (lauf != null) {
+                        ausfuehren("delete from public.auftrag where typ = 'QUELLLAUF_GMAIL' "
+                                + "and nutzlast->>'laufId' = ?", lauf.toString());
+                    }
+                },
+                () -> assertAll("Stapel entfernen", stapelOriginale.entrySet().stream().<Executable>map(eintrag -> () ->
+                        ausfuehren("delete from " + stapelMandanten.get(eintrag.getKey()) + ".stapel where id = ?",
+                                eintrag.getValue()))),
+                () -> assertAll("Uploads entfernen", hochgeladen.entrySet().stream().<Executable>map(eintrag -> () -> {
+                    Set<String> ordner = new HashSet<>(eintrag.getValue().stream().map(id -> "/" + id + "/").toList());
+                    assertAll("Mandant zurücksetzen",
+                            () -> ausfuehren("delete from public.auftrag where typ = 'VERARBEITEN' "
+                                            + "and nutzlast->>'dokumentId' = any (string_to_array(?, ','))",
+                                    String.join(",", eintrag.getValue().stream().map(UUID::toString).toList())),
+                            () -> Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()),
+                            () -> TestAblage.loeschen(eintrag.getKey(), "eingang/",
+                                    s -> ordner.stream().anyMatch(s::contains)));
+                })),
+                () -> assertAll("Quellläufe zurücksetzen", MANDANTEN.stream().<Executable>map(mandant -> () -> {
+                    String schema = schema(mandant);
+                    assertAll("Mandant zurücksetzen",
+                            () -> ausfuehren("update " + schema
+                                    + ".dokument set quelle_lauf_id = null where quelle_lauf_id is not null"),
+                            () -> ausfuehren("update " + schema + ".quelle set letzter_lauf = null"),
+                            () -> ausfuehren("delete from " + schema + ".quelle_lauf"),
+                            () -> ausfuehren("update " + schema
+                                    + ".quelle set status = 'OFFEN', bemerkung = null, geheimnis = null, "
+                                    + "konfiguration = case when code = 'gmail' then '{}'::jsonb else konfiguration end"));
+                })),
+                () -> assertAll("Testquellen entfernen", angelegt.stream().<Executable>map(quelle -> () ->
+                        ausfuehren("delete from " + schema(quelle.mandant()) + ".quelle where code = ?", quelle.code()))));
     }
 
     // --- Benutzer --------------------------------------------------------------------------------------------------
@@ -172,6 +180,15 @@ public class QuellenSchritte {
         Map<String, Object> konfiguration = Map.of("host", "imap.gmail.com", "port", 993,
                 "benutzer", "synthetisch@example.invalid", "label", "Synthetisches Label", "seit", "2020-01-01",
                 "ohneAnhang", false, "maxJeLauf", 25);
+        antwort = aendern(alsBenutzer(benutzer), code, version(benutzer, code),
+                Map.of("konfiguration", konfiguration));
+    }
+
+    @Wenn("«{word}» die Gmail-Quelle «{word}» mit geänderter Serverkonfiguration setzt")
+    public void gmailServerkonfigurationAendern(String benutzer, String code) throws SQLException {
+        Map<String, Object> konfiguration = Map.of("host", "imap.gmail.com", "port", 993,
+                "benutzer", "synthetisch-neu@example.invalid", "label", "Synthetisches Label",
+                "seit", "2020-01-01", "ohneAnhang", false, "maxJeLauf", 25);
         antwort = aendern(alsBenutzer(benutzer), code, version(benutzer, code),
                 Map.of("konfiguration", konfiguration));
     }
@@ -237,7 +254,7 @@ public class QuellenSchritte {
                 });
         assertThat(gelesen).hasSize(1).containsAnyOf(gmailMessageIds.toArray(String[]::new));
         gmailDatumAbruf = postfach.abrufenNurLesend(zugang, gmailPostfach.passwort(), gmailLabel,
-                LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1), 10, nachricht -> {
+                LocalDate.now(java.time.ZoneOffset.UTC).plusDays(2), 10, nachricht -> {
                     throw new AssertionError("Die Nachricht liegt vor dem Startdatum");
                 });
     }

@@ -30,6 +30,7 @@ public final class EinstellungsInventar {
     private static final Map<String, String> AUSNAHMEN = Map.of(
             "archiv.apps.urinet.ch", "Öffentlicher Hostname, kein Konfigurationsschlüssel.",
             "archiv.dump", "Dateiname eines Datenbank-Dumps.",
+            "archiv.endpunkt-inventar.generieren", "Nur JUnit-Flag zum Erzeugen des Endpunktinventars.",
             "archiv.einfuehrung", "Schlüssel im Browser-localStorage, keine Backend-Einstellung.",
             "archiv.example.invalid", "Platzhalter-Hostname in Beispielen der Webseiten-Schnittstelle.",
             "archiv.ki.token-datei", "Einstellung der separaten Mini-App im Infomaniak-Spike, nicht des Backends.",
@@ -37,6 +38,10 @@ public final class EinstellungsInventar {
             "archiv.tsa.url", "Historischer, durch archiv.tsa.dienste ersetzter Konfigurationsschlüssel.");
 
     private EinstellungsInventar() {
+    }
+
+    static Character klasseImInventar(String schluessel) throws IOException {
+        return klasse(schluessel, inventar(Files.readAllLines(DESIGN)));
     }
 
     public static List<String> luecken() throws IOException {

@@ -5,6 +5,8 @@ import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 
+import java.util.Collection;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -23,5 +25,10 @@ public class DokumentSichtbarkeit implements Sichtbarkeit {
     @Override
     public boolean sichtbar(Benutzer benutzer, UUID dokumentId) {
         return repository.sichtbar(dokumentId, Sichtregel.fuer(benutzer));
+    }
+
+    @Override
+    public Set<UUID> sichtbareDokumentIds(Benutzer benutzer, Collection<UUID> dokumentIds) {
+        return repository.sichtbareIds(dokumentIds, Sichtregel.fuer(benutzer));
     }
 }

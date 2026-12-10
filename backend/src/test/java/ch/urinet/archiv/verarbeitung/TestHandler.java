@@ -7,6 +7,7 @@ import ch.urinet.archiv.protokoll.application.ZeitstempelPort;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.application.AuftragHandler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -23,6 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Handler nur für Tests (Typen {@code TEST_*}, Zeitgrenzen in {@code src/test/resources/META-INF}): halten fest, was
@@ -58,6 +60,8 @@ public final class TestHandler {
     /** Lässt den nächsten Aufruf des Hooks scheitern (Absturz oder Fehler nach dem Speichern von FEHLER). */
     public static final AtomicBoolean HOOK_SCHEITERT = new AtomicBoolean();
     public static final AtomicBoolean TSA_FEHLER = new AtomicBoolean();
+    public static final AtomicBoolean KI_AUSFALL = new AtomicBoolean();
+    public static final AtomicReference<OcrFehlgeschlagen.Art> OCR_GRENZE_ART = new AtomicReference<>();
     public static final Set<Long> UNTERBROCHEN = ConcurrentHashMap.newKeySet();
     /** Auftrags-ID → was der Handler in der Datenbank gesehen hat. */
     public static final Map<Long, Sicht> SICHTEN = new ConcurrentHashMap<>();
@@ -87,6 +91,8 @@ public final class TestHandler {
         NACH_LETZTEM_AUFRUFE.set(0);
         HOOK_SCHEITERT.set(false);
         TSA_FEHLER.set(false);
+        KI_AUSFALL.set(false);
+        OCR_GRENZE_ART.set(null);
         UNTERBROCHEN.clear();
         SICHTEN.clear();
         STUR_JETZT.clear();
@@ -145,9 +151,16 @@ public final class TestHandler {
 
         @Override
         public void ausfuehren(Auftrag auftrag) throws Exception {
+            if (KI_AUSFALL.getAndSet(false)) {
+                throw new ch.urinet.archiv.ki.application.KiAusfall(UUID.randomUUID(), "HTTP-Status 429");
+            }
             if (TSA_FEHLER.getAndSet(false)) {
                 throw new ZeitstempelPort.ZeitstempelFehler("Zeitstempeldienst nicht erreichbar",
                         new IOException("https://tsa.invalid/endpoint 0123456789abcdef antwortinhalt"));
+            }
+            OcrFehlgeschlagen.Art grenze = OCR_GRENZE_ART.getAndSet(null);
+            if (grenze != null) {
+                throw new OcrFehlgeschlagen(grenze, "Synthetische Verarbeitungsgrenze");
             }
             throw new Exception("Beleg " + GEHEIM + " nicht lesbar");
         }

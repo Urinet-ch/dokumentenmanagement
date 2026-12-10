@@ -37,6 +37,7 @@ public class PanacheDokumentPrueflauf implements DokumentPrueflaufPort {
 
     private static final String ARCHIV = "archiv/%";
     private static final String PDFA = "pdfa";
+    private static final String STAPEL = "stapel";
     /** Kleinste UUID in der Ordnung von PostgreSQL (bytweise); Dokument-IDs sind zufällig, nie diese. */
     private static final UUID KLEINSTE = new UUID(0L, 0L);
 
@@ -46,11 +47,16 @@ public class PanacheDokumentPrueflauf implements DokumentPrueflaufPort {
         var abfrage = em().createNativeQuery("""
                         select d.id, d.status, coalesce(a.gesetzliche_pflicht, true), d.aufbewahren_bis,
                             coalesce(d.frist_abgelaufen, false), d.s3_pdfa, d.s3_version_pdfa, d.sha256_pdfa,
-                            d.archiviert
+                            d.archiviert, false, d.sperre_bis
                         from dokument d left join dokumentart a on a.code = d.art
                         where d.id > :nach and (d.s3_pdfa like :archiv or exists (select 1 from dokument_datei f
                             where f.dokument_id = d.id and f.s3_schluessel like :archiv))
-                        order by d.id limit :anzahl""")
+                        union all
+                        select t.id, 'ARCHIVIERT', t.gesetzliche_pflicht, t.aufbewahren_bis, false,
+                            t.archiv_schluessel, t.archiv_version, t.sha256, t.abgeschlossen, true, t.sperre_bis
+                        from stapel t
+                        where t.id > :nach and t.status = 'ABGESCHLOSSEN' and t.archiv_schluessel like :archiv
+                        order by 1 limit :anzahl""")
                 .setParameter("nach", nach.orElse(KLEINSTE))
                 .setParameter("archiv", ARCHIV).setParameter("anzahl", anzahl);
         @SuppressWarnings("unchecked")
@@ -60,25 +66,32 @@ public class PanacheDokumentPrueflauf implements DokumentPrueflaufPort {
         }
         Map<UUID, List<Datei>> dateien = new LinkedHashMap<>();
         zeilen.forEach(z -> dateien.put((UUID) z[0], new ArrayList<>()));
-        @SuppressWarnings("unchecked")
-        List<Object[]> dateiZeilen = em().createNativeQuery("""
-                        select dokument_id, s3_schluessel, s3_version, sha256, lower(rolle), nr, status = 'AKTIV'
-                        from dokument_datei
-                        where dokument_id in (:ids) and s3_schluessel like :archiv
-                        order by dokument_id, rolle, nr""")
-                .setParameter("ids", dateien.keySet()).setParameter("archiv", ARCHIV).getResultList();
-        dateiZeilen.forEach(z -> dateien.get((UUID) z[0]).add(datei(z[1], z[2], z[3], (String) z[4],
-                ((Number) z[5]).intValue(), (Boolean) z[6])));
+        Set<UUID> dokumentIds = new HashSet<>();
+        zeilen.stream().filter(z -> !(Boolean) z[9]).forEach(z -> dokumentIds.add((UUID) z[0]));
+        if (!dokumentIds.isEmpty()) {
+            @SuppressWarnings("unchecked")
+            List<Object[]> dateiZeilen = em().createNativeQuery("""
+                            select dokument_id, s3_schluessel, s3_version, sha256, lower(rolle), nr, status = 'AKTIV'
+                            from dokument_datei
+                            where dokument_id in (:ids) and s3_schluessel like :archiv
+                            order by dokument_id, rolle, nr""")
+                    .setParameter("ids", dokumentIds).setParameter("archiv", ARCHIV).getResultList();
+            dateiZeilen.forEach(z -> dateien.get((UUID) z[0]).add(datei(z[1], z[2], z[3], (String) z[4],
+                    ((Number) z[5]).intValue(), (Boolean) z[6])));
+        }
         List<Pruefdokument> ergebnis = new ArrayList<>();
         for (Object[] z : zeilen) {
             UUID id = (UUID) z[0];
             List<Datei> liste = dateien.get(id);
-            if (z[5] instanceof String pdfa && pdfa.startsWith("archiv/")) {
+            if ((Boolean) z[9]) {
+                // archiviertes Stapel-Original (Spec 09, Req 5.6): eine Datei, im Manifest als Variante «stapel»
+                liste.add(datei(z[5], z[6], z[7], STAPEL, 1, true));
+            } else if (z[5] instanceof String pdfa && pdfa.startsWith("archiv/")) {
                 liste.add(datei(z[5], z[6], z[7], PDFA, 1, z[7] != null));
             }
             ergebnis.add(new Pruefdokument(id, DokumentStatus.valueOf((String) z[1]),
                     new Sperrvorgabe((Boolean) z[2], datum(z[3]), (Boolean) z[4]),
-                    Optional.ofNullable(zeitpunkt(z[8])), liste));
+                    Optional.ofNullable(zeitpunkt(z[8])), Optional.ofNullable(datum(z[10])), liste));
         }
         return ergebnis;
     }
@@ -95,11 +108,28 @@ public class PanacheDokumentPrueflauf implements DokumentPrueflaufPort {
                         where s3_schluessel in (:k) and s3_version is not null
                         union all
                         select s3_pdfa, s3_version_pdfa from dokument
-                        where s3_pdfa in (:k) and s3_version_pdfa is not null""")
+                        where s3_pdfa in (:k) and s3_version_pdfa is not null
+                        union all
+                        select archiv_schluessel, archiv_version from stapel
+                        where archiv_schluessel in (:k) and archiv_version is not null""")
                 .setParameter("k", new HashSet<>(schluessel)).getResultList();
         Set<Bekannt> bekannt = new HashSet<>();
         zeilen.forEach(z -> bekannt.add(new Bekannt((String) z[0], (String) z[1])));
         return bekannt;
+    }
+
+    @Override
+    public Set<String> inArchivierung(Collection<String> schluessel) {
+        if (schluessel.isEmpty()) {
+            return Set.of();
+        }
+        zeitgrenze();
+        @SuppressWarnings("unchecked")
+        List<String> zeilen = em().createNativeQuery("""
+                        select archiv_schluessel from stapel
+                        where archiv_schluessel in (:k) and archiv_version is null and status = 'GETRENNT'""")
+                .setParameter("k", new HashSet<>(schluessel)).getResultList();
+        return new HashSet<>(zeilen);
     }
 
     @Override

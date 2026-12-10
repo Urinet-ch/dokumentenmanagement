@@ -1,5 +1,6 @@
 package ch.urinet.archiv.dokument.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.ki.application.chat.WerkzeugDaten;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -33,8 +34,10 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
     private static final String ISO = "'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'";
     private static final String DATUM = "'^[0-9]{4}-(0[1-9]|1[0-2])-[0-9]{2}$'";
     private static final String MONAT = "'^[0-9]{4}-(0[1-9]|1[0-2])$'";
-    private static final String BESTAETIGT = "d.status = 'ARCHIVIERT' and d.bestaetigt is not null";
-    private static final String REGEL_BESTAETIGT = "d.status in ('ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT') "
+    private static final String BESTAETIGT = "d.hauptfassung = true and d.status = 'ARCHIVIERT' "
+            + "and d.bestaetigt is not null";
+    private static final String REGEL_BESTAETIGT = "d.hauptfassung = true "
+            + "and d.status in ('ARCHIVIERUNG','ARCHIVIERUNG_FEHLER','ARCHIVIERT') "
             + "and d.bestaetigt is not null";
     private static final String ZUSATZ = "zusatz.";
     private static final java.util.regex.Pattern FELD = java.util.regex.Pattern.compile("^[a-z][a-z0-9_]{0,62}$");
@@ -52,7 +55,8 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         }
         @SuppressWarnings("unchecked")
         List<UUID> zeilen = em().createNativeQuery("select d.id from dokument d where d.id in (:ids) "
-                + "and d.bestaetigt is not null").setParameter("ids", List.copyOf(ids)).getResultList();
+                + "and d.hauptfassung = true and d.bestaetigt is not null")
+                .setParameter("ids", List.copyOf(ids)).getResultList();
         return new HashSet<>(zeilen);
     }
 
@@ -71,7 +75,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
 
     @Override
     public Optional<String> inhalt(UUID id, Sichtregel regel, int zeichen) {
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Query abfrage = em().createNativeQuery("select left(d.volltext, :zeichen) from dokument d where d.id = :id and "
                 + sicht.bedingung());
         sicht.parameter().forEach(abfrage::setParameter);
@@ -83,7 +87,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
 
     @Override
     public List<String> belegnummern(String art, int geschaeftsjahr, Sichtregel regel) {
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Query abfrage = em().createNativeQuery("select f.belegnummer from dokument d "
                 + "join dokument_finanz f on f.dokument_id = d.id where " + BESTAETIGT + " and d.art = :art "
                 + "and d.geschaeftsjahr = :gj and f.belegnummer is not null and " + sicht.bedingung());
@@ -98,7 +102,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         if (hoechstens < 1) {
             throw new IllegalArgumentException("Folgenlimit ungültig");
         }
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());
         parameter.put("art", quelle.art());
         String wert;
@@ -147,7 +151,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
 
     @Override
     public List<Monatszeile> monate(Monatsquelle quelle, Sichtregel regel) {
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());
         parameter.put("art", quelle.art());
         String monat;
@@ -196,7 +200,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         if (quelle.gruppe() != null) {
             throw new IllegalArgumentException("Jahresreihen ohne Gruppe");
         }
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());
         parameter.put("art", quelle.art());
         parameter.put("ende", String.format("%02d-%02d", ende.getMonthValue(), ende.getDayOfMonth()));
@@ -229,7 +233,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
         if (arten.isEmpty()) {
             return 0;
         }
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Query abfrage = em().createNativeQuery("select count(*) from dokument d where " + REGEL_BESTAETIGT
                 + " and d.art in (:arten) and " + sicht.bedingung());
         sicht.parameter().forEach(abfrage::setParameter);
@@ -247,12 +251,12 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
     @Override
     public Fristseite fristen(LocalDate von, LocalDate bis, Sichtregel regel, List<Zusatzfrist> zusatz,
                               int hoechstens) {
-        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        VertraulichkeitFilter sicht = sicht(regel);
         Map<String, Object> parameter = new HashMap<>(sicht.parameter());
         parameter.put("von", von);
         parameter.put("bis", bis);
         parameter.put("hoechstens", hoechstens);
-        String basis = "d.status = 'ARCHIVIERT' and " + sicht.bedingung();
+        String basis = "d.hauptfassung = true and d.status = 'ARCHIVIERT' and " + sicht.bedingung();
         List<String> teile = new ArrayList<>(List.of(
                 quelle("v.naechste_frist", Quelle.KUENDIGUNGSFRIST, "join dokument_vertrag v on v.dokument_id = d.id",
                         basis),
@@ -305,6 +309,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
 
     @Override
     public KennzahlSeite kennzahl(KennzahlAnfrage anfrage, Sichtregel regel) {
+        ohneJitFuerSichtfilter();
         KennzahlSql sql = KennzahlSql.kennzahl(anfrage, regel);
         List<Object[]> gruppen = abfragen(sql.zeilen(), sql.parameter());
         List<KennzahlZeile> zeilen = new ArrayList<>();
@@ -323,6 +328,7 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
     @Override
     public OffenePostenSeite offenePosten(Richtung richtung, List<ArtRegel> arten, LocalDate von, LocalDate bis,
                                           Sichtregel regel, int hoechstens) {
+        ohneJitFuerSichtfilter();
         KennzahlSql sql = KennzahlSql.offenePosten(richtung, arten, von, bis, regel);
         Map<String, Object> parameter = new HashMap<>(sql.parameter());
         parameter.put("hoechstens", hoechstens);
@@ -355,5 +361,14 @@ public class PanacheWerkzeugDaten implements WerkzeugDaten {
 
     private static EntityManager em() {
         return DokumentEintrag.getEntityManager();
+    }
+
+    private static VertraulichkeitFilter sicht(Sichtregel regel) {
+        ohneJitFuerSichtfilter();
+        return VertraulichkeitFilter.sql(regel, "d");
+    }
+
+    private static void ohneJitFuerSichtfilter() {
+        KurzeAbfrage.ohneJit(em());
     }
 }

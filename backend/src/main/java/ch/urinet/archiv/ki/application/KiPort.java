@@ -3,6 +3,7 @@ package ch.urinet.archiv.ki.application;
 import ch.urinet.archiv.ki.domain.Rohvorschlag;
 import ch.urinet.archiv.ki.domain.ArtEintrag;
 import ch.urinet.archiv.ki.domain.KiKlassifikation;
+import ch.urinet.archiv.steuer.domain.SteuerKategorie;
 
 import java.util.List;
 import java.util.Objects;
@@ -47,12 +48,14 @@ public interface KiPort {
      * @param qr           Zeile zum Swiss QR Code ({@code ErfassungPrompt.qr})
      * @param text         gekürzter Volltext; leer auf dem Bildweg
      * @param bildJpeg     Seitenbild als JPEG auf dem Bildweg (Req 7.1), sonst leer
+     * @param bildSeiten   Anzahl gerenderter Seiten im zusammengesetzten Bild, sonst 0
      * @param fehler       bei der Nachfrage der Grund der ungültigen ersten Antwort (Req 7.3)
      * @param beispiele    Korrekturbeispiele ({@code ErfassungPrompt.beispiele}, Req 7.9); leer heisst ohne, dann
      *                     bleibt die Nachricht die des Gate-Laufs
      */
-    record Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg, Optional<String> fehler,
-                   String beispiele, List<ArtEintrag> arten, List<KiKlassifikation> klassifikationen) {
+    record Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg, int bildSeiten,
+                   Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                   List<KiKlassifikation> klassifikationen, List<SteuerKategorie> steuerKategorien) {
         public Anfrage {
             Objects.requireNonNull(systemPrompt, "systemPrompt");
             Objects.requireNonNull(qr, "qr");
@@ -62,21 +65,47 @@ public interface KiPort {
             Objects.requireNonNull(beispiele, "beispiele");
             arten = List.copyOf(arten);
             klassifikationen = List.copyOf(klassifikationen);
+            steuerKategorien = List.copyOf(steuerKategorien);
+            if (bildSeiten < 0 || bildJpeg.isEmpty() && bildSeiten != 0) {
+                throw new IllegalArgumentException("Ungültige Bildseitenzahl");
+            }
+        }
+
+        public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
+                       Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                       List<KiKlassifikation> klassifikationen) {
+            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, beispiele, arten,
+                    klassifikationen, List.of());
+        }
+
+        public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg, int bildSeiten,
+                       Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                       List<KiKlassifikation> klassifikationen) {
+            this(systemPrompt, qr, text, bildJpeg, bildSeiten, fehler, beispiele, arten, klassifikationen, List.of());
+        }
+
+        public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
+                       Optional<String> fehler, String beispiele, List<ArtEintrag> arten,
+                       List<KiKlassifikation> klassifikationen, List<SteuerKategorie> steuerKategorien) {
+            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, beispiele, arten,
+                    klassifikationen, steuerKategorien);
         }
 
         public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
                        Optional<String> fehler, String beispiele) {
-            this(systemPrompt, qr, text, bildJpeg, fehler, beispiele, List.of(), List.of());
+            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, beispiele, List.of(),
+                    List.of(), List.of());
         }
 
         public Anfrage(String systemPrompt, String qr, String text, Optional<byte[]> bildJpeg,
                        Optional<String> fehler) {
-            this(systemPrompt, qr, text, bildJpeg, fehler, "", List.of(), List.of());
+            this(systemPrompt, qr, text, bildJpeg, bildJpeg.isPresent() ? 1 : 0, fehler, "", List.of(), List.of(),
+                    List.of());
         }
 
         public Anfrage nachfrage(String grund) {
-            return new Anfrage(systemPrompt, qr, text, bildJpeg, Optional.of(grund), beispiele, arten,
-                    klassifikationen);
+            return new Anfrage(systemPrompt, qr, text, bildJpeg, bildSeiten, Optional.of(grund), beispiele, arten,
+                    klassifikationen, steuerKategorien);
         }
     }
 
@@ -89,13 +118,13 @@ public interface KiPort {
     record Gueltig(Rohvorschlag vorschlag, Verbrauch verbrauch) implements Antwort {
     }
 
-    /** Antwort, die nicht dem Schema entspricht; {@code grund} nennt nur Klassennamen, nie Inhalte. */
+    /** Antwort, die nicht dem Schema entspricht; {@code grund} ist eine sichere Kategorie, nie Inhalt. */
     record Schemafehler(String grund, Verbrauch verbrauch) implements Antwort {
     }
 
     /**
-     * Keine Antwort (Zeitüberschreitung, Verbindung, HTTP-Fehler); {@code grund} nennt nur Klassennamen. Zählt als
-     * Fehlversuch des Auftrags (Req 5.4).
+     * Keine Antwort (Zeitüberschreitung, Verbindung, HTTP-Fehler); {@code grund} ist eine sichere Kategorie, nie Inhalt.
+     * Zählt als Fehlversuch des Auftrags (Req 5.4).
      */
     record Ausfall(String grund, Verbrauch verbrauch) implements Antwort {
     }

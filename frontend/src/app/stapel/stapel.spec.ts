@@ -1,0 +1,173 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { provideApi } from '../gemeinsam/api';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { Rolle, darf } from '../gemeinsam/anmeldung/rechte';
+import { Stapel } from './stapel';
+
+describe('Stapel', () => {
+  let fixture: ComponentFixture<Stapel>;
+  let element: HTMLElement;
+  let http: HttpTestingController;
+  let rolle: Rolle;
+
+  beforeEach(() => {
+    rolle = 'treuhaender';
+    TestBed.configureTestingModule({
+      imports: [Stapel],
+      providers: [
+        provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideApi(''),
+        {
+          provide: AnmeldungService,
+          useValue: { darf: (aktion: Parameters<typeof darf>[1]) => darf(rolle, aktion) },
+        },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    http.verify();
+  });
+
+  async function detailLaden(): Promise<void> {
+    fixture = TestBed.createComponent(Stapel);
+    fixture.componentRef.setInput('id', 'stapel-1');
+    fixture.detectChanges();
+    element = fixture.nativeElement as HTMLElement;
+    http.expectOne('/api/v1/stapel').flush([]);
+    http.expectOne('/api/v1/stapel/stapel-1').flush({
+      stapel: { id: 'stapel-1', status: 'ANGEHALTEN', seiten: 2, dokumente: 1 },
+      seiten: [
+        { nummer: 1, typ: 'INHALT', knappLeer: true },
+        { nummer: 2, typ: 'LEER', knappLeer: false },
+      ],
+      meldungen: [{ code: 'SEITE_KNAPP_LEER', seite: 1 }],
+      dokumente: [{ id: 'dokument-1', von: 1, bis: 2 }],
+    });
+    const urlApi = URL as typeof URL & { createObjectURL: (obj: Blob) => string };
+    vi.spyOn(urlApi, 'createObjectURL').mockReturnValue('blob:stapel-vorschau');
+    http.expectOne('/api/v1/stapel/stapel-1/seiten/1/vorschau').flush(new Blob(['bild']));
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
+
+  it('markiert knapp leere Seiten und zeigt die Vorschau, ohne Bearbeitungsaktionen für Treuhänder', async () => {
+    await detailLaden();
+    expect(element.querySelector('[data-test=stapel-meldungen]')?.textContent).toContain('Seite 1');
+    expect(element.querySelectorAll('.pille.warnung').length).toBeGreaterThan(0);
+    expect(element.querySelector('[data-test=seitenvorschau]')?.getAttribute('src')).toBe(
+      'blob:stapel-vorschau',
+    );
+    expect(element.querySelector('[data-test=neu-analysieren]')).toBeNull();
+    expect(element.querySelector('[data-test=als-ein-dokument]')).toBeNull();
+  });
+
+  it('lädt Protokoll und Vorschau neu, wenn sich die Stapel-ID ändert', async () => {
+    await detailLaden();
+
+    fixture.componentRef.setInput('id', 'stapel-2');
+    fixture.detectChanges();
+
+    http.expectOne('/api/v1/stapel').flush([]);
+    http.expectOne('/api/v1/stapel/stapel-2').flush({
+      stapel: { id: 'stapel-2', status: 'ANGEHALTEN', seiten: 1, dokumente: 1 },
+      seiten: [{ nummer: 1, typ: 'INHALT', knappLeer: false }],
+      meldungen: [],
+      dokumente: [{ id: 'dokument-2', von: 1, bis: 1 }],
+    });
+    http.expectOne('/api/v1/stapel/stapel-2/seiten/1/vorschau').flush(new Blob(['neues bild']));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('.dokumente')?.textContent).toContain('dokument-2');
+  });
+
+  it('erlaubt das Überspringen einer fehlerhaften Vorschauseite', async () => {
+    await detailLaden();
+    element.querySelector<HTMLButtonElement>('.seitensteuerung button:last-child')!.click();
+    http
+      .expectOne('/api/v1/stapel/stapel-1/seiten/2/vorschau')
+      .error(new ProgressEvent('error'));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const vorherigeSeite = element.querySelector<HTMLButtonElement>(
+      '.seitensteuerung button:first-child',
+    )!;
+    expect(vorherigeSeite.getAttribute('aria-disabled')).toBe('false');
+    vorherigeSeite.click();
+    http.expectOne('/api/v1/stapel/stapel-1/seiten/1/vorschau').flush(new Blob(['erste Seite']));
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-test=seitenvorschau]')?.getAttribute('alt')).toBe(
+      'Vorschau von Seite 1',
+    );
+  });
+
+  it('behält den Tastaturfokus auf aria-deaktivierter Vorschau-Navigation', async () => {
+    await detailLaden();
+    const vorherigeSeite = element.querySelector<HTMLButtonElement>(
+      '.seitensteuerung button:first-child',
+    )!;
+    expect(vorherigeSeite.getAttribute('aria-disabled')).toBe('true');
+    expect(vorherigeSeite.disabled).toBe(false);
+    vorherigeSeite.focus();
+    vorherigeSeite.click();
+    http.expectNone('/api/v1/stapel/stapel-1/seiten/0/vorschau');
+    expect(document.activeElement).toBe(vorherigeSeite);
+  });
+
+  it('stellt die A26-Aktionen dem Inhaber für angehaltene Stapel bereit', async () => {
+    rolle = 'inhaber';
+    await detailLaden();
+    const aktion = element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')!;
+    aktion.click();
+    http
+      .expectOne({
+        method: 'POST',
+        url: '/api/v1/stapel/stapel-1/als-ein-dokument',
+      })
+      .flush(null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=status]')?.textContent).toContain('Auftrag');
+    expect(aktion.disabled).toBe(true);
+  });
+
+  it('verwirft eine verspätete Aktionsantwort nach einem Stapel-ID-Wechsel', async () => {
+    rolle = 'inhaber';
+    await detailLaden();
+    element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')!.click();
+    const aktion = http.expectOne({
+      method: 'POST',
+      url: '/api/v1/stapel/stapel-1/als-ein-dokument',
+    });
+
+    fixture.componentRef.setInput('id', 'stapel-2');
+    fixture.detectChanges();
+    http.expectOne('/api/v1/stapel').flush([]);
+    http.expectOne('/api/v1/stapel/stapel-2').flush({
+      stapel: { id: 'stapel-2', status: 'ANGEHALTEN', seiten: 1, dokumente: 1 },
+      seiten: [{ nummer: 1, typ: 'INHALT', knappLeer: false }],
+      meldungen: [],
+      dokumente: [{ id: 'dokument-2', von: 1, bis: 1 }],
+    });
+    http.expectOne('/api/v1/stapel/stapel-2/seiten/1/vorschau').flush(new Blob(['neues Bild']));
+    aktion.flush(null);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role=status]')?.textContent).toBe('');
+    expect(element.querySelector<HTMLButtonElement>('[data-test=als-ein-dokument]')?.disabled).toBe(
+      false,
+    );
+  });
+});

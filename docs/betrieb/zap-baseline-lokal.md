@@ -29,7 +29,9 @@ kanonischen Pfad und weist auch Symlinks ins Repository zurück. Das Ziel darf n
 sein übergeordnetes Verzeichnis muss bereits existieren. Berichte werden nicht im
 Repository abgelegt.
 
-Das Skript lädt das nach Plattform per Digest gepinnte OWASP-ZAP-Image bei Bedarf.
+Das Skript lädt das für die OpenAPI-Scans nach Plattform per Digest gepinnte
+OWASP-ZAP-Image bei Bedarf sowie `ghcr.io/zaproxy/zaproxy:stable` für den
+zusätzlichen `zap-baseline.py`-Lauf.
 Temurin-JRE, Temurin-JDK und pgvector sind ebenfalls unveränderlich per
 Multi-Arch-Digest gebunden.
 Es startet PostgreSQL, ein Quarkus-Testprofil mit Ablage-, Fake-Keycloak- und
@@ -37,10 +39,15 @@ KI-Attrappen und ZAP in einem gemeinsamen Docker-Netzraum ohne externes Netzwerk
 Der Testserver lauscht ausschliesslich auf `127.0.0.1`; das Scan-Ziel wird nicht vom
 Benutzer übernommen. ZAP importiert nacheinander die lokale App-OpenAPI-Beschreibung
 und den separaten Webseiten-Vertrag `docs/schnittstelle/public-v1.yaml` und führt mit
-`-S` nur den Baseline- beziehungsweise passiven Scan aus.
+`-S` nur den passiven API-Scan aus. Anschliessend führt `zap-baseline.py`
+einen passiven Baseline-Lauf gegen die lokal gestartete Anwendung aus.
 
-Zusätzlich zum unangemeldeten Scan prüft ZAP `/api/v1/*` mit einem kurzlebigen,
-synthetisch signierten Fake-Keycloak-Token mit den Rollen `inhaber` und `mitarbeiter`.
+Zusätzlich zum unangemeldeten Scan prüft ZAP `/api/v1/*` getrennt mit je einem
+synthetisch signierten Fake-Keycloak-Token für `inhaber`, `mitarbeiter`, `treuhaender`
+und `geschaeftsstelle`. Jeder Testbenutzer trägt genau eine Rolle; der Testserver prüft
+vor dem Scan sowohl den Zugang zu einer gemeinsamen Route als auch die Beschränkung
+einer Inhaberroute. Die Testtokens gelten höchstens 45 Minuten, der Testserver beendet
+sich spätestens nach 40 Minuten.
 Der Webseiten-Vertrag wird zusätzlich je einmal mit einem neu erzeugten Lese-Schlüssel
 der Stufen `oeffentlich`, `mitglieder` und `vorstand` geprüft. Die Tokens und Schlüssel werden nur im wegwerfbaren Teststack erstellt, in einem temporären
 Arbeitsverzeichnis ausserhalb des Repositories gespeichert und vor der Ausgabe der ZAP-Berichte
@@ -65,15 +72,23 @@ Fabians Staging-Prüfung nach Spec 03, Aufgabe 12.3.
 
 | Regelnummer | Schweregrad | Anzahl |
 | --- | --- | ---: |
-| 100000 | Informational | 320 |
+| 100000 | Informational | 397 |
 | 10024 | Informational | 2 |
+
+Der zusätzliche `zap-baseline.py`-Lauf nach Integration von #944 am 05.12.2026
+endete mit Status 2: Regel 10055, Medium, 3 Instanzen. Die CSP erlaubt `'unsafe-inline'` für Styles
+wegen der Angular-Komponentenstile. Dieser Befund ist nicht als Fehlalarm
+eingestuft und wird nicht unterdrückt; siehe
+[`docs/abnahme/03-12.3-sicherheit.md`](../abnahme/03-12.3-sicherheit.md).
 
 ## Grenzen
 
 `testserver.log` steht im Ausgabeverzeichnis. Die Unterverzeichnisse `app`,
-`webseite`, `app-authentisiert`, `webseite-oeffentlich`,
+`webseite`, `app-inhaber`, `app-mitarbeiter`, `app-treuhaender`,
+`app-geschaeftsstelle`, `webseite-oeffentlich`,
 `webseite-mitglieder` und `webseite-vorstand` enthalten jeweils `bericht.json`,
-`bericht.md`, `bericht.html`, `zap.log` und `zap.out`. Berichte können synthetische
+`bericht.md`, `bericht.html`, `zap.log` und `zap.out`. Das Unterverzeichnis
+`baseline-lokal` enthält die entsprechenden Baseline-Berichte. Berichte können synthetische
 Anfrage- und Antwortdaten enthalten und gehören nicht ins Repo. Ergebnisse ausserhalb
 der Berichte nur aggregiert festhalten: ZAP-Regelnummer, Schweregrad und Anzahl der
 Befunde, ohne URLs mit IDs, Request-/Response-Inhalte, Zugangsdaten oder andere
@@ -87,6 +102,7 @@ Der unangemeldete Scan prüft geschützte Funktionen nicht vollständig. Die
 authentisierten passiven Scans erfassen nur die Vertragsrouten, die in den importierten
 OpenAPI-Beschreibungen stehen; sie führen keine aktiven Angriffe oder vollständige
 fachliche Rechteprüfung aus. Der lokale Teststack ersetzt weder die Staging-Baseline
-noch die Szenarien zur Isolation. Bekannte Fehlalarme stehen mit Regelnummer und Begründung in
-`tools/sicherheit/zap-ausnahmen.conf`. Die zugehörigen Regeln bleiben aktiv, damit
-andere Befunde derselben Regeln nicht pauschal ausgeblendet werden.
+noch die Szenarien zur Isolation. Die bestehenden API-Scan-Ausnahmen stehen in
+`tools/sicherheit/zap-ausnahmen.conf`; sie blenden keine Baseline-Regeln aus.
+Fehlalarme aus einer Baseline werden mit Regelnummer und Begründung in
+`docs/abnahme/zap-regeln.tsv` dokumentiert und nur nach Prüfung behandelt.

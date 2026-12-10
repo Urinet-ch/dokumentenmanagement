@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="177-steuermarkierung" author="copilot">
+        <sql>
+            alter table zugriff_protokoll drop constraint zugriff_protokoll_aktion_ck;
+            alter table zugriff_protokoll add constraint zugriff_protokoll_aktion_ck
+                check (aktion in ('ERFASSEN', 'ANZEIGEN', 'HERUNTERLADEN', 'AENDERN', 'BESTAETIGEN',
+                    'VERWERFEN', 'WIEDERHOLEN', 'EXPORTIEREN', 'VERWEIGERT', 'SPERRE_KONFLIKT',
+                    'REGEL_AENDERN', 'KONFIGURATION_AENDERN', 'WISSEN_ANZEIGEN', 'WISSEN_ANNEHMEN',
+                    'WISSEN_VERWERFEN', 'WISSEN_INGEST', 'WISSEN_LINT', 'WISSEN_IMPORT',
+                    'WISSENSQUELLE_MARKIERT', 'WISSENSQUELLE_ENTFERNT',
+                    'KONTAKT_ZUSAMMENFUEHREN', 'KONTAKT_INAKTIV', 'KONTAKT_AKTIV',
+                    'BENUTZER_ANLEGEN', 'BENUTZER_AENDERN', 'BENUTZER_LOESCHEN',
+                    'ROLLE_ZUWEISEN', 'BENUTZER_ANTRAG', 'BENUTZER_ABWEICHUNG', 'CHAT_BEWERTUNG_EXPORT',
+                    'WISSEN_FREIGESCHALTET', 'WISSEN_ABGESCHALTET', 'STAPEL_EMPFANGEN', 'STAPEL_DUBLETTE',
+                    'STEUER_MARKIERUNG_ANLEGEN', 'STEUER_MARKIERUNG_AENDERN',
+                    'STEUER_MARKIERUNG_BESTAETIGEN', 'STEUER_MARKIERUNG_ABLEHNEN'));
+            create table steuer_markierung (
+                id uuid not null constraint steuer_markierung_pk primary key,
+                dokument_id uuid not null constraint steuer_markierung_dokument_fk references dokument (id),
+                erstellt_von text not null,
+                erstellt_am timestamptz not null
+            );
+            create index steuer_markierung_dokument_ix on steuer_markierung (dokument_id, erstellt_am, id);
+
+            create table steuer_markierung_version (
+                markierung_id uuid not null constraint steuer_markierung_version_markierung_fk
+                    references steuer_markierung (id),
+                version int not null check (version > 0),
+                steuerjahr int not null check (steuerjahr between 1 and 9999),
+                kategorie_code text not null,
+                kategorie_name text not null,
+                kategorie_bereich text not null check (kategorie_bereich in ('PRIVAT', 'FIRMA')),
+                status text not null check (status in ('VORGESCHLAGEN', 'BESTAETIGT', 'ABGELEHNT')),
+                status_vorher text check (status_vorher in ('VORGESCHLAGEN', 'BESTAETIGT', 'ABGELEHNT')),
+                betrag_uebernommen numeric(12, 2) not null,
+                waehrung char(3) not null check (waehrung ~ '^[A-Z]{3}$'),
+                betrag_quelle text not null check (betrag_quelle in ('DOKUMENT', 'MANUELL', 'KI_VORSCHLAG')),
+                teilbetrag boolean not null,
+                begruendung text,
+                konfigurationsversion text not null,
+                geaendert_von text not null,
+                zeit_utc timestamptz not null,
+                constraint steuer_markierung_version_pk primary key (markierung_id, version),
+                constraint steuer_markierung_version_status_vorher_ck check (
+                    (version = 1 and status_vorher is null) or (version > 1 and status_vorher is not null)),
+                constraint steuer_markierung_version_begruendung_ck check (
+                    (betrag_quelle &lt;&gt; 'MANUELL' and not teilbetrag) or
+                    (begruendung is not null and length(trim(begruendung)) > 0))
+            );
+            create index steuer_markierung_version_jahr_status_ix
+                on steuer_markierung_version (steuerjahr, status, markierung_id, version desc);
+        </sql>
+        <sql splitStatements="false"><![CDATA[
+            create function steuer_markierung_immutable() returns trigger language plpgsql as $$
+            begin
+                raise exception 'Steuermarkierungen und ihre Historie sind append-only';
+            end
+            $$
+        ]]></sql>
+        <sql>
+            create trigger steuer_markierung_immutable_trg
+                before update or delete on steuer_markierung
+                for each row execute function steuer_markierung_immutable();
+            create trigger steuer_markierung_version_immutable_trg
+                before update or delete on steuer_markierung_version
+                for each row execute function steuer_markierung_immutable();
+            create trigger steuer_markierung_truncate_immutable_trg
+                before truncate on steuer_markierung
+                for each statement execute function steuer_markierung_immutable();
+            create trigger steuer_markierung_version_truncate_immutable_trg
+                before truncate on steuer_markierung_version
+                for each statement execute function steuer_markierung_immutable();
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from steuer_markierung) then
+                        raise exception 'Rollback 177-steuermarkierung würde Markierungen verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                drop trigger steuer_markierung_version_immutable_trg on steuer_markierung_version;
+                drop trigger steuer_markierung_truncate_immutable_trg on steuer_markierung;
+                drop trigger steuer_markierung_version_truncate_immutable_trg on steuer_markierung_version;
+                drop trigger steuer_markierung_immutable_trg on steuer_markierung;
+                drop function steuer_markierung_immutable();
+                drop table steuer_markierung_version;
+                drop table steuer_markierung;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

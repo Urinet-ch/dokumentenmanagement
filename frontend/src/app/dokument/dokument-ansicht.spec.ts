@@ -9,14 +9,18 @@ import {
   DokumentAenderung,
   Dokumentart,
   DownloadAdresse,
+  FortschrittAntwort,
   Kontakt,
   Quelle,
+  SteuerNachlaufResourceService,
+  SteuerunterlagenService,
   WissensbasisService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { Aktion, Rolle, WISSEN_AKTIONEN, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { DokumentAnsicht, sichereAdresse } from './dokument-ansicht';
+import { SteuerFunktion } from '../steuer/steuer-funktion';
 import { Ansicht, DokumentPort, Variante } from './dokument-port';
 import {
   DokumentKlassifikationen,
@@ -45,6 +49,7 @@ const DOKUMENT: Dokument = {
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
 };
 
 const ART: Dokumentart = {
@@ -121,9 +126,18 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   const rolle = signal<Rolle>('inhaber');
   // Testdaten: Wissen ist freigeschaltet (Spec 04, Req 22.5); einzelne Tests schalten es aus
   const wissen = signal(true);
+  const steuerAktiv = signal(true);
   let klassifikationen: DokumentKlassifikationen;
   let quellen: Quelle[];
   let markierungAntwort: Observable<unknown>;
+  let nachlaufStartAntwort: Observable<{ auftraege?: number[] }>;
+  let nachlaufStatusAntwort: Observable<FortschrittAntwort>;
+  let steuerNachlauf: {
+    apiV1SteuerNachlaeufePost: ReturnType<typeof vi.fn>;
+    apiV1SteuerNachlaeufeAuftragIdGet: ReturnType<typeof vi.fn>;
+    apiV1SteuerNachlaeufeAuftragIdFortsetzenPost: ReturnType<typeof vi.fn>;
+    apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet: ReturnType<typeof vi.fn>;
+  };
   let wissensbasis: {
     apiV1WissenQuellenGet: () => Observable<Quelle[]>;
     apiV1DokumenteIdWissensquellePost: ReturnType<typeof vi.fn>;
@@ -135,16 +149,32 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     klassifikationen = LEERE_DOKUMENT_KLASSIFIKATIONEN;
     quellen = [];
     markierungAntwort = of({});
+    nachlaufStartAntwort = of({ auftraege: [42] });
+    nachlaufStatusAntwort = of({
+      auftragId: 42,
+      status: 'FERTIG',
+      abgeschlossen: 1,
+      gesamt: 1,
+      fortsetzbar: false,
+    });
+    steuerNachlauf = {
+      apiV1SteuerNachlaeufePost: vi.fn(() => nachlaufStartAntwort),
+      apiV1SteuerNachlaeufeAuftragIdGet: vi.fn(() => nachlaufStatusAntwort),
+      apiV1SteuerNachlaeufeAuftragIdFortsetzenPost: vi.fn(() => of(null)),
+      apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet: vi.fn(() => of([])),
+    };
     wissensbasis = {
       apiV1WissenQuellenGet: vi.fn(() => of(quellen)),
       apiV1DokumenteIdWissensquellePost: vi.fn(() => {
-        quellen = [{
-          dokumentId: 'd1',
-          titel: 'Rechnung 2026-003',
-          art: 'AUSGANGSRECHNUNG',
-          markiertAm: '2026-11-23T09:00:00Z',
-          ingestStatus: 'IN_ARBEIT',
-        }];
+        quellen = [
+          {
+            dokumentId: 'd1',
+            titel: 'Rechnung 2026-003',
+            art: 'AUSGANGSRECHNUNG',
+            markiertAm: '2026-11-23T09:00:00Z',
+            ingestStatus: 'IN_ARBEIT',
+          },
+        ];
         return markierungAntwort;
       }),
       apiV1DokumenteIdWissensquelleDelete: vi.fn(() => {
@@ -154,6 +184,7 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     };
     rolle.set('inhaber');
     wissen.set(true);
+    steuerAktiv.set(true);
     TestBed.configureTestingModule({
       imports: [DokumentAnsicht],
       providers: [
@@ -162,6 +193,9 @@ describe('DokumentAnsicht (Req 14.6)', () => {
         provideHttpClientTesting(),
         { provide: DokumentPort, useValue: port },
         { provide: WissensbasisService, useValue: wissensbasis },
+        { provide: SteuerNachlaufResourceService, useValue: steuerNachlauf },
+        { provide: SteuerunterlagenService, useValue: { apiV1DokumenteIdSteuerMarkierungenGet: () => of([]) } },
+        { provide: SteuerFunktion, useValue: { verfuegbar: steuerAktiv } },
         {
           provide: DokumentKlassifikationenService,
           useValue: { fuerArt: () => of(klassifikationen) },
@@ -198,6 +232,116 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     [...element.querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === text,
     )!;
+
+  it('@req-2.6 reiht für einen ausdrücklich ausgewählten archivierten Beleg einen Vorschlagsauftrag ein', async () => {
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).not.toBeNull();
+
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    await fixture.whenStable();
+
+    expect(steuerNachlauf.apiV1SteuerNachlaeufePost).toHaveBeenCalledWith({ dokumente: ['d1'] });
+    expect(steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdGet).toHaveBeenCalledWith(42);
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufEingereiht);
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFertig);
+  });
+
+  it('zeigt Budgetstatus an und setzt denselben Nachlauf ausdrücklich fort', async () => {
+    nachlaufStartAntwort = of({ auftraege: [73] });
+    nachlaufStatusAntwort = of({
+      auftragId: 73,
+      status: 'BUDGET_ERSCHOEPFT',
+      abgeschlossen: 1,
+      gesamt: 2,
+      fortsetzbar: true,
+    });
+    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(() => {
+      nachlaufStatusAntwort = of({
+        auftragId: 73,
+        status: 'FERTIG',
+        abgeschlossen: 2,
+        gesamt: 2,
+        fortsetzbar: false,
+      });
+      return of(null);
+    });
+    await oeffnen();
+
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufBudgetStatus);
+    expect(element.querySelector('[data-test=steuer-nachlauf-fortsetzen]')).not.toBeNull();
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFortschritt(1, 2));
+
+    knopf(TEXTE.dokument.steuerNachlaufFortsetzen).click();
+    await fixture.whenStable();
+
+    expect(steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost).toHaveBeenCalledWith(73);
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFertig);
+  });
+
+  it('zeigt einen wegen deaktivierter Steuerfunktion beendeten Nachlauf an', async () => {
+    nachlaufStatusAntwort = of({
+      auftragId: 42, status: 'DEAKTIVIERT', abgeschlossen: 0, gesamt: 1, fortsetzbar: false,
+    });
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    steuerAktiv.set(false);
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufDeaktiviert);
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+    expect(element.querySelector('[data-test=steuer-nachlauf-fortsetzen]')).toBeNull();
+  });
+
+  it('bietet bei deaktivierter Steuerfunktion keine Fortsetzung an', async () => {
+    nachlaufStatusAntwort = of({
+      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+    });
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    steuerAktiv.set(false);
+    await fixture.whenStable();
+
+    expect(element.querySelector('[data-test=steuer-nachlauf-status]')).not.toBeNull();
+    expect(element.querySelector('[data-test=steuer-nachlauf-fortsetzen]')).toBeNull();
+  });
+
+  it('erklärt eine verweigerte Fortsetzung bei geänderter Freischaltung', async () => {
+    nachlaufStatusAntwort = of({
+      auftragId: 42, status: 'BUDGET_ERSCHOEPFT', abgeschlossen: 0, gesamt: 1, fortsetzbar: true,
+    });
+    steuerNachlauf.apiV1SteuerNachlaeufeAuftragIdFortsetzenPost = vi.fn(
+      () => throwError(() => new HttpErrorResponse({ status: 403 })),
+    );
+    await oeffnen();
+    knopf(TEXTE.dokument.steuerNachlaufStarten).click();
+    await fixture.whenStable();
+    knopf(TEXTE.dokument.steuerNachlaufFortsetzen).click();
+    await fixture.whenStable();
+
+    expect(element.textContent).toContain(TEXTE.dokument.steuerNachlaufFortsetzenVerweigert);
+  });
+
+  it('bietet den KI-Nachlauf nicht für nicht archivierte Dokumente an', async () => {
+    port.dokument = of({ ...DOKUMENT, status: 'EINGANGSKORB' });
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+  });
+
+  it('bietet den KI-Nachlauf ohne A30 nicht an', async () => {
+    rolle.set('mitarbeiter');
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+  });
+
+  it('bietet den KI-Nachlauf bei ausgeschalteter Steuerfunktion nicht an', async () => {
+    steuerAktiv.set(false);
+    await oeffnen();
+    expect(element.querySelector('[data-test=steuer-nachlauf]')).toBeNull();
+    expect(steuerNachlauf.apiV1SteuerNachlaeufeDokumenteIdVorschlaegeGet).not.toHaveBeenCalled();
+  });
 
   it('zeigt Listenwerte mit Anzeigetext aus x-labels, ohne Beschriftung den Rohwert', async () => {
     const schema = (labels: object) => ({
@@ -302,6 +446,29 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(port.ansichten).toEqual(['vorschau']);
   });
 
+  it.each([
+    ['inhaber', true],
+    ['treuhaender', true],
+    ['geschaeftsstelle', true],
+    ['mitarbeiter', false],
+  ] as const)('zeigt den Stapelverweis für %s nur mit A25', async (benutzerrolle, sichtbar) => {
+    rolle.set(benutzerrolle);
+    port.dokument = of({
+      ...DOKUMENT,
+      stapelId: 'stapel-1',
+      stapelVon: 3,
+      stapelBis: 5,
+    });
+    await oeffnen();
+    const verweis = element.querySelector<HTMLAnchorElement>('[data-test=stapel-verweis]');
+    if (sichtbar) {
+      expect(verweis?.getAttribute('href')).toBe('/stapel/stapel-1');
+      expect(verweis?.textContent).toContain('3 bis 5');
+    } else {
+      expect(verweis).toBeNull();
+    }
+  });
+
   it('lädt beim Klick auf Herunterladen eine eigene Download-Adresse (attachment), nicht die der Vorschau', async () => {
     await oeffnen();
     const offen = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -317,6 +484,37 @@ describe('DokumentAnsicht (Req 14.6)', () => {
       expect.anything(),
       expect.anything(),
     );
+  });
+
+  it('verwendet beim geschützten Download den Dateinamen aus der Antwort', async () => {
+    port.pdfaDownload = () => ({
+      url: `blob:${location.origin}/datei`,
+      gueltigBis: zukunft(),
+      dateiname: 'rechnung-ä.pdf',
+    });
+    await oeffnen();
+    const klicken = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('rechnung-ä.pdf');
+    });
+    element.querySelector<HTMLButtonElement>('[data-test=download]')!.click();
+    expect(klicken).toHaveBeenCalledOnce();
+  });
+
+  it('behält ohne Dateinamen den bisherigen Downloadnamen bei', async () => {
+    port.pdfaDownload = () => ({
+      url: `blob:${location.origin}/datei`,
+      gueltigBis: zukunft(),
+    });
+    await oeffnen();
+    const klicken = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('d1-pdfa');
+    });
+    element.querySelector<HTMLButtonElement>('[data-test=download]')!.click();
+    expect(klicken).toHaveBeenCalledOnce();
   });
 
   it('verlinkt den Partner nur mit A6 auf die Kontaktseite (Req 17.1)', async () => {
@@ -345,43 +543,53 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     expect(weitere.getAttribute('aria-controls')).toBe('dokument-weitere');
     expect(liste.hidden).toBe(true);
     expect(liste.contains(element.querySelector('[data-test=wissensquelle-markieren]'))).toBe(true);
-    expect(weitere.closest('.weitere-menue')!.previousElementSibling?.getAttribute('data-test')).toBe('bearbeiten');
+    expect(
+      weitere.closest('.weitere-menue')!.previousElementSibling?.getAttribute('data-test'),
+    ).toBe('bearbeiten');
 
     weitere.click();
     fixture.detectChanges();
     expect(weitere.getAttribute('aria-expanded')).toBe('true');
     expect(liste.hidden).toBe(false);
-    element.querySelector('.weitere-menue')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    element
+      .querySelector('.weitere-menue')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     fixture.detectChanges();
     expect(liste.hidden).toBe(true);
   });
 
   it('zeigt Markierung, Status und Aktionen der Wissensquelle nach A16', async () => {
     await oeffnen();
-    expect(element.querySelector('[data-test=wissensquelle-markieren]')?.textContent?.trim())
-      .toBe('Als Wissensquelle verwenden');
+    expect(element.querySelector('[data-test=wissensquelle-markieren]')?.textContent?.trim()).toBe(
+      'Als Wissensquelle verwenden',
+    );
     element.querySelector<HTMLButtonElement>('[data-test=wissensquelle-markieren]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(wissensbasis.apiV1DokumenteIdWissensquellePost).toHaveBeenCalledWith('d1');
-    expect(element.querySelector('[data-test=wissensquelle-kennzeichen]')?.textContent?.trim())
-      .toBe(TEXTE.dokument.wissensquelleKennzeichen);
-    expect(element.querySelector('[data-test=wissensquelle-entfernen]')?.textContent?.trim())
-      .toBe(TEXTE.dokument.wissensquelleEntfernen);
-    expect(element.querySelector('[data-test=wissensquelle-meldung]')?.textContent?.trim())
-      .toBe(TEXTE.dokument.wissensquelleMarkiert);
+    expect(
+      element.querySelector('[data-test=wissensquelle-kennzeichen]')?.textContent?.trim(),
+    ).toBe(TEXTE.dokument.wissensquelleKennzeichen);
+    expect(element.querySelector('[data-test=wissensquelle-entfernen]')?.textContent?.trim()).toBe(
+      TEXTE.dokument.wissensquelleEntfernen,
+    );
+    expect(element.querySelector('[data-test=wissensquelle-meldung]')?.textContent?.trim()).toBe(
+      TEXTE.dokument.wissensquelleMarkiert,
+    );
   });
 
   it('zeigt ohne freigeschaltetes Wissen weder Wissensquelle noch Wissensseiten und fragt nicht ab (Spec 04, Req 22.5)', async () => {
     wissen.set(false);
-    quellen = [{
-      dokumentId: 'd1',
-      titel: 'Rechnung 2026-003',
-      art: 'AUSGANGSRECHNUNG',
-      markiertAm: '2026-11-23T09:00:00Z',
-      ingestStatus: 'IN_ARBEIT',
-    }];
+    quellen = [
+      {
+        dokumentId: 'd1',
+        titel: 'Rechnung 2026-003',
+        art: 'AUSGANGSRECHNUNG',
+        markiertAm: '2026-11-23T09:00:00Z',
+        ingestStatus: 'IN_ARBEIT',
+      },
+    ];
     await oeffnen();
 
     expect(wissensbasis.apiV1WissenQuellenGet).not.toHaveBeenCalled();
@@ -398,28 +606,34 @@ describe('DokumentAnsicht (Req 14.6)', () => {
   });
 
   it('zeigt den Grund einer abgelehnten Markierung', async () => {
-    markierungAntwort = throwError(() => new HttpErrorResponse({
-      status: 422,
-      error: { fehlercode: 'KEINE_WISSENSQUELLE', grund: 'PERSONAL' },
-    }));
+    markierungAntwort = throwError(
+      () =>
+        new HttpErrorResponse({
+          status: 422,
+          error: { fehlercode: 'KEINE_WISSENSQUELLE', grund: 'PERSONAL' },
+        }),
+    );
     await oeffnen();
     element.querySelector<HTMLButtonElement>('[data-test=wissensquelle-markieren]')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(element.querySelector('[data-test=wissensquelle-fehler]')?.textContent?.trim())
-      .toBe(TEXTE.dokument.wissensquelleGruende['PERSONAL']);
+    expect(element.querySelector('[data-test=wissensquelle-fehler]')?.textContent?.trim()).toBe(
+      TEXTE.dokument.wissensquelleGruende['PERSONAL'],
+    );
   });
 
   it('blendet A16-Aktionen für Treuhänder aus und zeigt dennoch das Kennzeichen', async () => {
     rolle.set('treuhaender');
-    quellen = [{
-      dokumentId: 'd1',
-      titel: 'Rechnung 2026-003',
-      art: 'AUSGANGSRECHNUNG',
-      markiertAm: '2026-11-23T09:00:00Z',
-      ingestStatus: 'IN_ARBEIT',
-    }];
+    quellen = [
+      {
+        dokumentId: 'd1',
+        titel: 'Rechnung 2026-003',
+        art: 'AUSGANGSRECHNUNG',
+        markiertAm: '2026-11-23T09:00:00Z',
+        ingestStatus: 'IN_ARBEIT',
+      },
+    ];
     await oeffnen();
 
     expect(element.querySelector('[data-test=wissensquelle-kennzeichen]')).not.toBeNull();
@@ -579,7 +793,8 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     port.pdfa = of({ url: 'https://s3.example/pdfa?sig=neu', gueltigBis: zukunft() });
     const fenster = { opener: null, location: { href: '' }, close: vi.fn() };
     vi.spyOn(window, 'open').mockReturnValue(fenster as unknown as Window);
-    element.querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!
+    element
+      .querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!
       .dispatchEvent(new MouseEvent('click', { cancelable: true, bubbles: true }));
     await fixture.whenStable();
     expect(fenster.location.href).toBe('https://s3.example/pdfa?sig=neu#page=2');
@@ -908,8 +1123,9 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
     expect(port.bilder).toEqual([2]);
-    expect(element.querySelector<HTMLImageElement>('[data-test=bild]')!.alt)
-      .toBe(TEXTE.dokument.bildSeite('Rechnung 2026-003', 2));
+    expect(element.querySelector<HTMLImageElement>('[data-test=bild]')!.alt).toBe(
+      TEXTE.dokument.bildSeite('Rechnung 2026-003', 2),
+    );
     fixture.componentRef.setInput('seite', '3');
     await fixture.whenStable();
     expect(port.bilder).toEqual([2, 3]);
@@ -921,8 +1137,9 @@ describe('DokumentAnsicht (Req 14.6)', () => {
     fixture.componentRef.setInput('seite', '2');
     element = fixture.nativeElement as HTMLElement;
     await fixture.whenStable();
-    expect(element.querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!.href)
-      .toBe('https://s3.example/pdfa?sig=1#page=2');
+    expect(element.querySelector<HTMLAnchorElement>('[data-test=pdf-laden]')!.href).toBe(
+      'https://s3.example/pdfa?sig=1#page=2',
+    );
   });
 
   it('bestellt den Abruf des Vorschaubilds beim Verlassen ab und legt keine Object-URL mehr an', async () => {

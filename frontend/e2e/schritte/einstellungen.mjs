@@ -1,7 +1,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 
 const PFAD = '/api/v1/mandant/einstellungen';
 const KATALOG = [{
@@ -42,18 +42,14 @@ Given('die Einstellungen liefern synthetische Daten', async function () {
   });
 });
 
-Then('sind die Einstellungen ohne Überlauf und axe-Befund sichtbar', async function () {
+Then('sind die Einstellungen ohne Überlauf und Sichtbefund sichtbar', async function () {
   await this.seite.getByRole('heading', { name: 'Chat-Aufbewahrung' }).waitFor();
-  await this.seite.addScriptTag({ content: axe.source });
-  const ergebnis = await this.seite.evaluate(async () => ({
-    ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
+  const ueberlauf = await this.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
-    befunde: (await window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })),
-  }));
-  assert.equal(ergebnis.ueberlauf, false);
-  assert.deepEqual(ergebnis.befunde, []);
+  );
+  assert.equal(ueberlauf, false);
+  assert.deepEqual(await axeBefunde(this.seite), []);
   if (process.env.EINSTELLUNGEN_BILDER) {
     const breite = this.seite.viewportSize().width;
     const schema = await this.seite.evaluate(() => matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell');

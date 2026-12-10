@@ -2,26 +2,22 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { AUSSTELLER, basisUrl } from '../hilfen/keycloak-attrappe.mjs';
 
 const KONTO = /^Mein Konto/;
 const seiteKonto = (welt) => welt.seite.locator('app-konto-seite');
 const abschnitt = (welt, titel) => seiteKonto(welt).locator('section.karte').filter({ has: welt.seite.getByRole('heading', { name: titel, exact: true }) });
 
-/** Kein waagrechtes Scrollen und kein axe-Befund (WCAG 2.1 A/AA); mit `verzeichnis` zusätzlich ein Bildschirmfoto. */
+/** Kein waagrechtes Scrollen und kein Sichtbefund (WCAG 2.1 A/AA); mit `verzeichnis` zusätzlich ein Bildschirmfoto. */
 export async function ohneUeberlaufUndAxe(welt, name, verzeichnis = process.env.KONTO_BILDER) {
   await welt.seite.waitForTimeout(250);
-  await welt.seite.addScriptTag({ content: axe.source });
-  const ergebnis = await welt.seite.evaluate(async () => ({
-    ueberlauf: [document.documentElement, document.querySelector('mat-sidenav-content')]
+  const ueberlauf = await welt.seite.evaluate(() =>
+    [document.documentElement, document.querySelector('mat-sidenav-content')]
       .filter(Boolean).some((element) => element.scrollWidth > element.clientWidth),
-    befunde: (await window.axe.run(document, {
-      runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-    })).violations.map(({ id, nodes }) => ({ id, targets: nodes.map((node) => node.target) })),
-  }));
-  assert.equal(ergebnis.ueberlauf, false, 'horizontaler Überlauf');
-  assert.deepEqual(ergebnis.befunde, []);
+  );
+  assert.equal(ueberlauf, false, 'horizontaler Überlauf');
+  assert.deepEqual(await axeBefunde(welt.seite), []);
   if (verzeichnis) {
     const breite = welt.seite.viewportSize().width;
     const schema = await welt.seite.evaluate(() => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dunkel' : 'hell'));
@@ -86,6 +82,29 @@ When('ich mich unter «Mein Konto» abmelde', async function () {
   await seiteKonto(this).getByRole('button', { name: 'Abmelden', exact: true }).click();
 });
 
+When('ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle', async function () {
+  if (new URL(this.seite.url()).pathname !== '/konto') {
+    await this.seite.locator('header.kopf').getByRole('link', { name: KONTO }).click();
+    await this.seite.waitForURL((url) => url.pathname === '/konto');
+  }
+  await seiteKonto(this).getByRole('button', { name: 'Abmelden', exact: true }).click();
+  await this.seite.getByRole('button', { name: 'Behalten und abmelden', exact: true }).click();
+});
+
+Then('fragt die App vor dem Abmelden nach den eigenen Aufnahmen', async function () {
+  const frage = this.seite.locator('[data-test=abmelde-frage]');
+  await frage.waitFor();
+  assert.match(await frage.innerText(), /eigene Erfassung.*noch nicht hochgeladen/);
+});
+
+When('ich meine Aufnahmen «Behalten und abmelden» wähle', async function () {
+  await this.seite.getByRole('button', { name: 'Behalten und abmelden', exact: true }).click();
+});
+
+When('ich meine Aufnahmen «Löschen und abmelden» wähle', async function () {
+  await this.seite.getByRole('button', { name: 'Löschen und abmelden', exact: true }).click();
+});
+
 Then(/^zeigt die Kopfzeile rechts nur «(.+)» und «(.+)»$/, async function (erstes, zweites) {
   assert.deepEqual(await rechtsInDerKopfzeile(this), [erstes, zweites]);
 });
@@ -115,7 +134,7 @@ Then('ist das Benutzerelement als aktuelle Seite markiert', async function () {
   assert.equal(await this.seite.locator('header.kopf [data-test=benutzer]').getAttribute('aria-current'), 'page');
 });
 
-Then(/^ist «Mein Konto» ohne Überlauf und axe-Befund$/, async function () {
+Then(/^ist «Mein Konto» ohne Überlauf und Sichtbefund$/, async function () {
   await ohneUeberlaufUndAxe(this, 'mein-konto');
 });
 
@@ -287,6 +306,7 @@ When('das Gerät sofort offline geht', async function () {
   // Die Keycloak-Attrappe antwortet über eine Route auch offline; wie im echten Netz scheitert die Erneuerung hier
   await this.kontext.route(`${AUSSTELLER}/**`, (route) => route.abort('internetdisconnected'));
   await this.kontext.setOffline(true);
+  await this.seite.waitForFunction(() => !navigator.onLine);
 });
 
 Then(/^ist die Seite «\/konto» als Ziel nach der Anmeldung gemerkt$/, async function () {

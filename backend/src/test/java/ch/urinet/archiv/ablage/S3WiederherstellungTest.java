@@ -4,6 +4,7 @@ import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.adapter.out.s3.S3Wiederherstellung;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
+import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel.Quittung;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
@@ -29,6 +30,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -69,6 +71,8 @@ class S3WiederherstellungTest {
     void akzeptiertNurLeeresBucketOhneVersionenOderLoeschmarken() {
         S3Wiederherstellung ziel = ziel();
 
+        assertThat(verwaltung.getObjectLockConfiguration(r -> r.bucket(TestBucket.bucket(mandant)))
+                .objectLockConfiguration().rule()).isNull();
         assertThat(ziel.leer(mandant)).isTrue();
 
         verwaltung.putObject(r -> r.bucket(TestBucket.bucket(mandant)).key("archiv/test.pdf"),
@@ -182,6 +186,39 @@ class S3WiederherstellungTest {
         assertThat(verwaltung.listObjectVersions(r -> r.bucket(bucket)).versions())
                 .extracting(v -> v.key() + "@" + v.versionId())
                 .containsExactly("archiv/behalten.bin@" + erhalteneVersion);
+    }
+
+    @Test
+    void bereinigtVieleVersionenUndLoeschmarkenOhneAndereBucketsZuBeruehren() {
+        MandantCode probe = new MandantCode("t" + UUID.randomUUID().toString().replace("-", "").substring(0, 12));
+        String bucket = probe.bucket(Stufenregel.PRAEFIX_STUFE_P);
+        String andererBucket = TestBucket.bucket(mandant);
+        verwaltung.createBucket(b -> b.bucket(bucket).objectLockEnabledForBucket(true));
+        try {
+            verwaltung.putBucketVersioning(b -> b.bucket(bucket)
+                    .versioningConfiguration(v -> v.status(BucketVersioningStatus.ENABLED)));
+            verwaltung.putObject(b -> b.bucket(andererBucket).key("erhalten"), RequestBody.fromString("test"));
+            for (int i = 0; i < 105; i++) {
+                verwaltung.putObject(b -> b.bucket(bucket).key("objekt"), RequestBody.fromString("test"));
+            }
+            verwaltung.deleteObject(b -> b.bucket(bucket).key("objekt"));
+            var einstellungen = new AblageEinstellungen(Stufenregel.PRAEFIX_STUFE_P, Optional.empty(),
+                    Sperrmodus.COMPLIANCE, Optional.empty(), Duration.ofMinutes(5), Path.of("target"));
+            var ziel = new S3Wiederherstellung(s3, einstellungen, Optional.of("P"));
+
+            ziel.probeBereinigen(probe);
+
+            assertThat(ziel.leer(probe)).isTrue();
+            assertThat(verwaltung.listObjectVersions(b -> b.bucket(andererBucket)).versions()).hasSize(1);
+        } finally {
+            for (var seite : verwaltung.listObjectVersionsPaginator(b -> b.bucket(bucket))) {
+                seite.versions().forEach(v -> verwaltung.deleteObject(
+                        b -> b.bucket(bucket).key(v.key()).versionId(v.versionId())));
+                seite.deleteMarkers().forEach(m -> verwaltung.deleteObject(
+                        b -> b.bucket(bucket).key(m.key()).versionId(m.versionId())));
+            }
+            verwaltung.deleteBucket(b -> b.bucket(bucket));
+        }
     }
 
     private S3Wiederherstellung ziel() {

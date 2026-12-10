@@ -24,6 +24,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -51,6 +52,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zur Hybridsuche (Spec 02, Aufgabe 6.4; Req 2.2, 2.3, 2.5–2.8): synthetische Dokumente per JDBC, ihre
@@ -93,21 +95,20 @@ public class HybridSchritte {
     private long dauerMs;
 
     @After
-    public void aufraeumen() throws SQLException {
+    public void aufraeumen() {
         if (!aktiv) {
             return;
         }
         aktiv = false;
-        embedding.setzen(null);
-        reranker.setzen(null);
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         dokumente.values().forEach(o -> jeMandant.computeIfAbsent(o.mandant(), m -> new ArrayList<>()).add(o.id()));
-        for (Map.Entry<String, List<UUID>> eintrag : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
-        }
-        dokumente.clear();
-        namen.clear();
-        KiWireMock.zuruecksetzen();
+        assertAll("Hybridsuche zurücksetzen",
+                () -> embedding.setzen(null),
+                () -> reranker.setzen(null),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(eintrag -> () ->
+                        Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue()))),
+                () -> { dokumente.clear(); namen.clear(); },
+                KiWireMock::zuruecksetzen);
     }
 
     @Angenommen("die Hybridsuche ist bereit")

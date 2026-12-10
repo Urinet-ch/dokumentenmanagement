@@ -12,8 +12,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
@@ -21,9 +19,10 @@ import java.util.regex.PatternSyntaxException;
 public class DateinamenErkennung {
 
     private static final Logger LOG = Logger.getLogger(DateinamenErkennung.class);
+    private static final int CACHE_GRENZE = 1000;
     private final KonfigurationLesen konfiguration;
     private final Duration zeitgrenze;
-    private final ConcurrentMap<Schluessel, Optional<KompiliertesMuster>> musterCache = new ConcurrentHashMap<>();
+    private final Map<DateinamenRegel, Optional<KompiliertesMuster>> musterCache = new LinkedHashMap<>();
 
     public DateinamenErkennung(KonfigurationLesen konfiguration,
                                @ConfigProperty(name = "archiv.dokumentart.muster-zeitgrenze") Duration zeitgrenze) {
@@ -41,8 +40,17 @@ public class DateinamenErkennung {
             if (aktuell.arten().stream().noneMatch(art -> art.aktiv() && art.code().equals(regel.art()))) {
                 continue;
             }
-            Optional<KompiliertesMuster> kompiliert = musterCache.computeIfAbsent(
-                    new Schluessel(aktuell.version(), regel), ignored -> kompilieren(regel));
+            Optional<KompiliertesMuster> kompiliert;
+            synchronized (musterCache) {
+                kompiliert = musterCache.get(regel);
+                if (kompiliert == null) {
+                    if (musterCache.size() >= CACHE_GRENZE) {
+                        musterCache.clear();
+                    }
+                    kompiliert = kompilieren(regel);
+                    musterCache.put(regel, kompiliert);
+                }
+            }
             if (kompiliert.isEmpty()) {
                 continue;
             }
@@ -71,6 +79,12 @@ public class DateinamenErkennung {
         return Optional.empty();
     }
 
+    int cacheGroesse() {
+        synchronized (musterCache) {
+            return musterCache.size();
+        }
+    }
+
     private static Optional<KompiliertesMuster> kompilieren(DateinamenRegel regel) {
         try {
             Pattern pattern = Pattern.compile(regel.muster(), Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
@@ -84,9 +98,6 @@ public class DateinamenErkennung {
 
     private static String nameNormalisieren(String name) {
         return name.replace('_', ' ').replace('-', ' ').replaceAll("\\s+", " ").strip();
-    }
-
-    private record Schluessel(int version, DateinamenRegel regel) {
     }
 
     private record KompiliertesMuster(Pattern pattern, List<String> gruppen) {

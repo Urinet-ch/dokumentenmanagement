@@ -1,5 +1,7 @@
 import { Aktion, Rolle, WISSEN_AKTIONEN, darf } from '../gemeinsam/anmeldung/rechte';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { HILFE_KATALOG } from './hilfe-katalog';
+import { sichtbareAnker, sichtbareAbschnitte } from './hilfe-sichtbar';
 import { einfuehrungSchritte } from './einfuehrung-schritte';
 
 describe('Einführung nach Rechten', () => {
@@ -29,6 +31,19 @@ describe('Einführung nach Rechten', () => {
   );
 
   it.each<Rolle>(['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'])(
+    'verweist bei %s nur auf vorhandene und sichtbare Hilfe-Anker',
+    (rolle) => {
+      const anker = sichtbareAnker(sichtbareAbschnitte(HILFE_KATALOG, rolle));
+      const schritte = einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle);
+
+      for (const schritt of schritte) {
+        expect(HILFE_KATALOG.some((eintrag) => eintrag.anker === schritt.anker), schritt.anker).toBe(true);
+        expect(anker.has(schritt.anker), `${rolle}: ${schritt.anker}`).toBe(true);
+      }
+    },
+  );
+
+  it.each<Rolle>(['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'])(
     'nennt bei %s ohne freigeschaltetes Wissen die Wissensbasis nicht (Spec 04, Req 22.5)',
     (rolle) => {
       const ohne = einfuehrungSchritte((aktion) => darf(rolle, aktion) && !WISSEN_AKTIONEN.has(aktion), 'Archiv', rolle);
@@ -45,5 +60,63 @@ describe('Einführung nach Rechten', () => {
     expect(schritt?.text).toBe(
       'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
     );
+  });
+
+  it('zeigt die Steuerübersicht nur bei Verfügbarkeit und Recht A32', () => {
+    const bereiche = (rolle: Rolle, aktiv: boolean) =>
+      einfuehrungSchritte((aktion) => darf(rolle, aktion), 'Archiv', rolle, aktiv)
+        .flatMap((schritt) => schritt.bereiche?.map((bereich) => bereich.text) ?? []);
+    expect(bereiche('inhaber', true)).toContain('Steuerübersicht');
+    expect(bereiche('inhaber', false)).not.toContain('Steuerübersicht');
+    expect(bereiche('treuhaender', true)).not.toContain('Steuerübersicht');
+    expect(bereiche('mitarbeiter', true)).not.toContain('Steuerübersicht');
+    expect(bereiche('geschaeftsstelle', true)).not.toContain('Steuerübersicht');
+  });
+
+  it('erwähnt Steuerfragen in der Einführung nur bei aktiver Steuerfunktion', () => {
+    const finden = (aktiv: boolean) =>
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion), 'Archiv', 'Inhaber', aktiv)
+        .find(({ titel }) => titel === 'Finden')?.text ?? '';
+
+    expect(finden(false)).not.toContain('Steuerunterlagen');
+    expect(finden(true)).toContain('nach bestätigten Steuerunterlagen fragen');
+    expect(finden(true)).toContain('wird der Durchgang nicht gespeichert');
+  });
+
+  it('erwähnt Steuervorschläge nur mit aktiver Funktion und Rechten zur Auswahl', () => {
+    const pruefen = (aktiv: boolean, fehlendesRecht?: Aktion) =>
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion) && aktion !== fehlendesRecht, 'Archiv', 'Inhaber', aktiv)
+        .find(({ titel }) => titel === 'Prüfen und bestätigen')?.text ?? '';
+
+    expect(pruefen(true)).toContain('Ohne Auswahl bestätigt das Dokument keinen Steuervorschlag');
+    expect(pruefen(false)).not.toContain('Steuervorschlag');
+    expect(pruefen(true, 'A31')).not.toContain('Steuervorschlag');
+    expect(pruefen(true, 'A32')).not.toContain('Steuervorschlag');
+  });
+
+  it('nennt die Steuermappe in der Einführung nur Inhabern mit A34 bei aktiver Steuerfunktion', () => {
+    const beschreibung = (aktiv: boolean, mappe: boolean) =>
+      einfuehrungSchritte((aktion) => darf('inhaber', aktion) && (aktion !== 'A34' || mappe), 'Archiv', 'Inhaber', aktiv, true)
+        .flatMap((schritt) => schritt.bereiche ?? [])
+        .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
+
+    expect(beschreibung(true, true)).toContain('PDF-Steuermappe anfordern und herunterladen');
+    expect(beschreibung(true, false)).not.toContain('PDF-Steuermappe');
+    expect(beschreibung(false, true)).toBeUndefined();
+    const andereRolle = einfuehrungSchritte(() => true, 'Archiv', 'Treuhänder', true, false)
+      .flatMap((schritt) => schritt.bereiche ?? [])
+      .find((bereich) => bereich.text === 'Steuerübersicht')?.beschreibung;
+    expect(andereRolle).not.toContain('PDF-Steuermappe');
+  });
+
+  it('beschreibt für Treuhänder den Jahresexport mit Jahresfreigabe und Sichtfilter', () => {
+    const jahresexport = einfuehrungSchritte((aktion) => darf('treuhaender', aktion), 'Archiv', 'Treuhänder')
+      .flatMap((schritt) => schritt.bereiche ?? [])
+      .find((bereich) => bereich.text === 'Jahresexport')?.beschreibung;
+
+    expect(jahresexport).toContain('eigene Jahresexporte nur für Jahre mit aktiver Freigabe');
+    expect(jahresexport).toContain('nur Dokumente, die Sie sehen dürfen');
+    expect(jahresexport).toContain('nur der Inhaber');
+    expect(jahresexport).toContain('eine Bedienfläche dafür gibt es derzeit nicht');
   });
 });

@@ -22,10 +22,19 @@ Auf der Seite klappen Sie die Übersicht unter «Inhalt des ZIP» auf. Das ZIP e
 
 - `belege/`: die PDF/A-Fassung jedes archivierten Belegs des Jahres, sonst das Original. Die Dateinamen folgen dem Muster Datum, Art, Belegnummer und Partner.
 - `belegliste.csv`: eine Zeile je Beleg mit ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256 und Dateiname, zum Öffnen in Excel.
+- `vollstaendigkeit.json` und `vollstaendigkeit.pdf`: der Vollständigkeitsbericht des Geschäftsjahres mit Lücken und Begründungen.
 - `pruefsummen.sha256`: die SHA-256 jeder Datei im ZIP.
 - `manifeste/`: die Tages-Manifeste des Jahres mit Signatur und Zeitstempel.
 
+Der Vollständigkeitsbericht bezieht sich immer auf das Geschäftsjahr des Mandanten. Im Privatmandanten kann das vom Steuerjahr-Export abweichen: Endet das Geschäftsjahr zum Beispiel am 30.06., umfasst der Bericht für das Geschäftsjahr 2025 den Zeitraum vom 01.07.2024 bis 30.06.2025, während der Treuhänder Belege mit bestätigter Steuermarkierung vom 01.01. bis 31.12.2025 exportiert.
+
 Der Export enthält nur Belege, die bereits archiviert sind. Noch nicht bestätigte Dokumente und Wissensquellen gehören nicht dazu.
+
+## Treuhänder im Privatmandanten
+
+Im Privatmandanten wählt ein Treuhänder beim Jahresexport das Steuerjahr (01.01. bis 31.12.). Das ZIP enthält nur Dokumente, die der Treuhänder auch sonst sehen darf, die archiviert sind und eine bestätigte Steuermarkierung für dieses Jahr tragen, unabhängig vom Geschäftsjahr des Belegs. Sind mehrere Steuerjahre bestätigt, müssen alle freigegeben sein. Der Treuhänder kann nur eigene Jahresexporte mit aktiver Jahresfreigabe sehen und herunterladen. Das Archiv prüft die Freigabe beim Anfordern, bei jeder Statusabfrage und beim Download erneut. Wird sie widerrufen, ist auch ein bereits erstellter Export nicht mehr zugänglich. Für Inhaber und Firmenmandanten gilt weiterhin das Geschäftsjahr.
+
+Die Liste enthält für Treuhänder keine Exporte anderer Personen. Eine Jahresfreigabe können nur Inhaberinnen und Inhaber erteilen oder widerrufen; eine Bedienfläche dafür gibt es derzeit nicht. Mehr zum Steuerzugriff steht unter «Steuerzugriff für Treuhänder».
 
 ## Häufige Meldungen
 - «Es läuft bereits ein Export. Bitte warten Sie, bis er fertig ist.»: Warten Sie, bis der laufende Export «Bereit» oder «Fehlgeschlagen» zeigt.

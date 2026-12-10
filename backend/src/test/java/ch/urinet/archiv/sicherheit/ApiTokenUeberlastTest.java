@@ -33,15 +33,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Ohne Anmeldung lässt sich der Heap nicht über Argon2 erschöpfen (Req 2.5, Review PR #37, Muss 1): Höchstens
- * {@code archiv.api-token.parallele-pruefungen} (2) Vergleiche laufen gleichzeitig, auch für unbekannte IDs; wer keinen
- * Platz erhält, bekommt sofort 503 {@code UEBERLASTET} mit {@code Retry-After}, unter {@code /public/} zusätzlich mit
- * {@code Cache-Control: no-store} (Spec 03, Req 15.2 und 15.4). Health-Check und OIDC bleiben erreichbar.
- * Den Höchststand zählt {@link ZaehlenderHasher}. Die synthetische Quelladresse ist pro Anfrage eindeutig, damit die
- * Rate-Limiter-Buckets anderer Szenarien die Prüfung nicht beeinflussen.
+ * Prüft parallele Token-Prüfungen und die Verfügbarkeit unabhängiger Funktionen (Req 2.5, Spec 03, Req 15.2 und 15.4).
+ * Den Höchststand zählt {@link ZaehlenderHasher}.
  */
 @QuarkusTest
 @Tag("start-2")
+@Tag("spec-01")
+@Tag("req-2.5")
 @TestProfile(ApiTokenUeberlastTest.LasttestProfil.class)
 class ApiTokenUeberlastTest {
 
@@ -107,7 +105,7 @@ class ApiTokenUeberlastTest {
             List<Integer> status = antworten.stream().map(a -> a.join().statusCode()).toList();
             assertThat(status).as("kein 500, nur abgelehnt oder ausgelastet").isNotEmpty().allMatch(
                     s -> s == 401 || s == 503);
-            assertThat(ZaehlenderHasher.HOECHSTENS.get()).as("gleichzeitige Argon2-Vergleiche")
+            assertThat(ZaehlenderHasher.HOECHSTENS.get()).as("gleichzeitige Token-Prüfungen")
                     .isBetween(1, PARALLELE_PRUEFUNGEN);
             assertThat(benutzer.statusCode()).isEqualTo(200);
             assertThat(dauer).as("OIDC-Aufruf daneben").isLessThan(SCHNELL);
@@ -118,18 +116,15 @@ class ApiTokenUeberlastTest {
     }
 
     @Test
-    void ohneFreienPlatzSofort503MitRetryAfterUndOhneArgon2() throws Exception {
+    void ohneFreienPlatzSofort503MitRetryAfterUndOhnePruefwert() throws Exception {
         String oidc = Testanmeldung.token("inhaber-urinet");
-        ZaehlenderHasher.anhalten();
+        ZaehlenderHasher.anhalten(PARALLELE_PRUEFUNGEN);
         List<CompletableFuture<HttpResponse<String>>> belegt = new ArrayList<>();
         for (int i = 0; i < PARALLELE_PRUEFUNGEN; i++) {
             belegt.add(client.sendAsync(anfrage("/api/v1/dokumente", ApiToken.neu(zufall).text())
                     .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()));
         }
-        long frist = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (ZaehlenderHasher.LAUFEND.get() < PARALLELE_PRUEFUNGEN && System.nanoTime() < frist) {
-            Thread.sleep(10);
-        }
+        assertThat(ZaehlenderHasher.wartenBisEingetreten(10, TimeUnit.SECONDS)).isTrue();
         assertThat(ZaehlenderHasher.LAUFEND.get()).isEqualTo(PARALLELE_PRUEFUNGEN);
 
         long beginn = System.nanoTime();
@@ -146,7 +141,7 @@ class ApiTokenUeberlastTest {
         assertThat(abgewiesen.headers().firstValue("Content-Type")).contains("application/problem+json");
         assertThat(abgewiesen.body()).contains("\"fehlercode\":\"UEBERLASTET\"");
         assertThat(dauer).isLessThan(SCHNELL);
-        assertThat(ZaehlenderHasher.LAUFEND.get()).as("kein weiterer Argon2-Vergleich")
+        assertThat(ZaehlenderHasher.LAUFEND.get()).as("keine zusätzliche Token-Prüfung")
                 .isEqualTo(PARALLELE_PRUEFUNGEN);
         assertThat(gesundheitMitToken.statusCode()).isEqualTo(503);
         assertThat(gesundheitMitToken.headers().firstValue("Retry-After")).contains("1");

@@ -13,6 +13,7 @@ import io.cucumber.java.de.Dann;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
@@ -27,6 +28,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Ende-zu-Ende-Lint mit synthetischen Dokumenten und WireMock. */
 public class WissenLintKiSchritte {
@@ -347,17 +349,22 @@ public class WissenLintKiSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        TestWissenLint.loeschen(datenbank(), lintId);
-        for (UUID seite : seiten) {
-            sql("delete from m_urinet.wissensseite where id = ?", seite);
-        }
-        Testdokumente.loeschen(datenbank(), "urinet", dokumente);
-        if (praefix != null) {
-            TestAblage.loeschen("urinet", praefix, key -> key.startsWith(praefix));
-        }
-        if (budgetGeaendert) {
-            sql("update m_urinet.wissens_einstellung set lint_budget_tokens = ? where id = 1", vorherigesLintBudget);
-        }
+    public void aufraeumen() {
+        assertAll("Wissens-Lint zurücksetzen",
+                () -> TestWissenLint.loeschen(datenbank(), lintId),
+                () -> assertAll("Seiten entfernen", seiten.stream().<Executable>map(seite -> () ->
+                        sql("delete from m_urinet.wissensseite where id = ?", seite))),
+                () -> Testdokumente.loeschen(datenbank(), "urinet", dokumente),
+                () -> {
+                    if (praefix != null) {
+                        TestAblage.loeschen("urinet", praefix, key -> key.startsWith(praefix));
+                    }
+                },
+                () -> {
+                    if (budgetGeaendert) {
+                        sql("update m_urinet.wissens_einstellung set lint_budget_tokens = ? where id = 1",
+                                vorherigesLintBudget);
+                    }
+                });
     }
 }

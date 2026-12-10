@@ -20,6 +20,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
 import io.quarkus.arc.properties.IfBuildProperty;
 import io.quarkus.security.Authenticated;
 import jakarta.annotation.security.PermitAll;
@@ -84,7 +85,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Sicherheitsannotationen werden an der Implementierung gelesen (dort liest sie der Filter). Eine Methode mit
  * {@code @Path}, aber ohne HTTP-Verb (Sub-Resource-Locator), ist ein Verstoss.
  */
-class EndpunktWaechterTest {
+public class EndpunktWaechterTest {
 
     private static final List<Class<? extends Annotation>> HTTP =
             List.of(GET.class, POST.class, PUT.class, PATCH.class, DELETE.class, HEAD.class, OPTIONS.class);
@@ -115,6 +116,90 @@ class EndpunktWaechterTest {
             "/quellen/{code}/laeufe", Aktion.A28,
             "/quellen/laeufe/{laufId}/abschliessen", Aktion.A28);
 
+    public record InventarEndpunkt(String methode, String pfad, String ressource, String rechte,
+            String mandantenbezug) {
+    }
+
+    /**
+     * Ermittelt die Inventarzeilen aus konkreten JAX-RS-Ressourcen. Der Wächter prüft diese Ressourcen separat mit
+     * denselben Methoden-Erkennungshilfen.
+     */
+    public static List<InventarEndpunkt> inventarEndpunkte() {
+        List<InventarEndpunkt> endpunkte = new ArrayList<>();
+        new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("ch.urinet.archiv").stream()
+                .filter(k -> !k.getName().contains("EndpunktWaechterTest") && !k.isInterface()
+                        && !k.getModifiers().contains(JavaModifier.ABSTRACT) && hatPfad(k))
+                .map(JavaClass::reflect)
+                .forEach(ressource -> {
+                    String klassenPfad = hierarchie(ressource).stream().map(k -> k.getAnnotation(Path.class))
+                            .filter(Objects::nonNull).map(Path::value).findFirst().orElse("");
+                    endpunktMethoden(ressource).values().forEach(deklarationen -> {
+                        Optional<Method> methode = umsetzung(ressource, deklarationen.getFirst());
+                        Optional<Method> verb = deklarationen.stream()
+                                .filter(m -> HTTP.stream().anyMatch(m::isAnnotationPresent)).findFirst();
+                        if (methode.isEmpty() || verb.isEmpty()) {
+                            throw new IllegalStateException("JAX-RS-Methode ohne Umsetzung oder HTTP-Verb: "
+                                    + ressource.getName() + "." + deklarationen.getFirst().getName());
+                        }
+                        String methodenPfad = deklarationen.stream().map(m -> m.getAnnotation(Path.class))
+                                .filter(Objects::nonNull).map(Path::value).findFirst().orElse("");
+                        String pfad = normalisiert(klassenPfad + "/" + methodenPfad);
+                        boolean unterPublic = pfad.equals("/public") || pfad.startsWith("/public/");
+                        if (unterPublic) {
+                            if (!pfad.matches("/public/v\\d+(?:/.*)?")) {
+                                throw new IllegalStateException("Öffentlicher Endpunkt ausserhalb /public/v<n>: "
+                                        + pfad);
+                            }
+                        } else {
+                            pfad = normalisiert("/api/v1" + pfad);
+                        }
+                        String httpMethode = HTTP.stream().filter(verb.get()::isAnnotationPresent)
+                                .findFirst().orElseThrow().getSimpleName();
+                        ErfordertAktion aktion = methode.get().getAnnotation(ErfordertAktion.class);
+                        ErlaubtScope scope = methode.get().getAnnotation(ErlaubtScope.class);
+                        WebseitenZugang webseitenZugang = methode.get().getAnnotation(WebseitenZugang.class);
+                        String rechte = rechte(methode.get(), aktion, scope, webseitenZugang);
+                        String mandantenbezug = webseitenZugang != null
+                                ? "Mandant aus Webseiten-Schlüssel"
+                                : scope != null ? "Mandant aus API-Token"
+                                : methode.get().isAnnotationPresent(Oeffentlich.class)
+                                ? "Kein Mandantenbezug (öffentlich)"
+                                : "Mandant aus verifiziertem Token-Claim";
+                        endpunkte.add(new InventarEndpunkt(httpMethode, pfad, ressource.getSimpleName(), rechte,
+                                mandantenbezug));
+                    });
+                });
+        return endpunkte.stream().sorted(java.util.Comparator.comparing(InventarEndpunkt::pfad)
+                .thenComparing(InventarEndpunkt::methode)).toList();
+    }
+
+    private static String rechte(Method methode, ErfordertAktion aktion, ErlaubtScope scope,
+            WebseitenZugang webseitenZugang) {
+        List<String> teile = new ArrayList<>();
+        if (webseitenZugang != null) {
+            teile.add("@WebseitenZugang(" + webseitenZugang.value() + ")");
+        } else if (aktion != null) {
+            teile.add(aktion.value().name() + " (@ErfordertAktion)");
+            if (aktion.zusaetzlich().length > 0) {
+                teile.add("zusätzlich " + Arrays.stream(aktion.zusaetzlich()).map(Enum::name)
+                        .collect(Collectors.joining(", ")));
+            }
+        } else if (methode.isAnnotationPresent(AlleArchivRollen.class)) {
+            teile.add("@AlleArchivRollen");
+        } else if (methode.isAnnotationPresent(Oeffentlich.class)) {
+            teile.add("@Oeffentlich");
+        }
+        if (scope != null) {
+            teile.add("Scope " + scope.value().name().toLowerCase(java.util.Locale.ROOT));
+        }
+        RolesAllowed rollen = methode.getAnnotation(RolesAllowed.class);
+        if (rollen != null) {
+            teile.add("Rollen: " + Arrays.stream(rollen.value()).sorted().collect(Collectors.joining(", ")));
+        }
+        return String.join("; ", teile);
+    }
+
     @Test
     void jederEndpunktFragtDieRegelAb() {
         List<Class<?>> ressourcen = new ClassFileImporter().importPackages("ch.urinet.archiv").stream()
@@ -124,6 +209,16 @@ class EndpunktWaechterTest {
 
         assertThat(ressourcen).as("mindestens die Probe-Ressource").isNotEmpty();
         assertThat(ressourcen.stream().flatMap(k -> verstoesse(k).stream())).isEmpty();
+    }
+
+    @Test
+    void steuerNachlaufErfordertA30UndA6() throws NoSuchMethodException {
+        ErfordertAktion aktionen = ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.class
+                .getMethod("starten", ch.urinet.archiv.ki.adapter.in.rest.SteuerNachlaufResource.Anfrage.class)
+                .getAnnotation(ErfordertAktion.class);
+
+        assertThat(aktionen.value()).isEqualTo(Aktion.A30);
+        assertThat(aktionen.zusaetzlich()).containsExactly(Aktion.A6);
     }
 
     @Test
@@ -466,6 +561,25 @@ class EndpunktWaechterTest {
                 ? ohneDoppelte.substring(0, ohneDoppelte.length() - 1) : ohneDoppelte;
     }
 
+    @Test
+    void steuerNachlaufStartWirdAlsAuftragsstartProtokolliert() {
+        assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe", false))
+                .contains(ProtokollAktion.STEUER_NACHLAUF_STARTEN);
+        assertThat(erwartetesProtokoll(Aktion.A30, "/steuer-nachlaeufe/{auftragId}/fortsetzen", false))
+                .contains(ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN);
+        assertThat(erwartetesProtokoll(Aktion.A30, "/dokumente/{id}/steuer-markierungen/{markierungId}", false))
+                .contains(ProtokollAktion.STEUER_MARKIERUNG_AENDERN);
+        assertThat(erwartetesProtokoll(Aktion.A30,
+                "/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren", false))
+                .contains(ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN);
+    }
+
+    @Test
+    void stapelVorschauWirdAlsAnzeigeProtokolliert() {
+        assertThat(erwartetesProtokoll(Aktion.A25, "/stapel/{id}/seiten/{nummer}/vorschau", true))
+                .contains(ProtokollAktion.ANZEIGEN);
+    }
+
     /**
      * Protokoll-Aktion nach der Tabelle in design.md «Protokoll und Manifest»; leer, wo nicht einzeln protokolliert
      * (Listen und Suchen ohne Dokumentbezug, auch {@code GET} ohne {@code {id}} bei A6/A8).
@@ -484,8 +598,22 @@ class EndpunktWaechterTest {
             case A7 -> ProtokollAktion.BESTAETIGEN;
             case A9 -> ProtokollAktion.VERWERFEN;
             case A10 -> ProtokollAktion.WIEDERHOLEN;
-            case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A25, A26, A27, A28, A29 ->
-                    null;
+            case A30 -> lesend ? null
+                    : normalisiert(pfad).equals("/steuer-nachlaeufe") ? ProtokollAktion.STEUER_NACHLAUF_STARTEN
+                    : normalisiert(pfad).endsWith("/fortsetzen") ? ProtokollAktion.STEUER_NACHLAUF_FORTSETZEN
+                    : normalisiert(pfad).endsWith("/steuer-markierungen")
+                    || (normalisiert(pfad).startsWith("/steuer-nachlaeufe/dokumente/")
+                    && normalisiert(pfad).endsWith("/korrigieren"))
+                    ? ProtokollAktion.STEUER_MARKIERUNG_ANLEGEN : ProtokollAktion.STEUER_MARKIERUNG_AENDERN;
+            case A31 -> normalisiert(pfad).endsWith("/bestaetigen")
+                    ? ProtokollAktion.STEUER_MARKIERUNG_BESTAETIGEN : ProtokollAktion.STEUER_MARKIERUNG_ABLEHNEN;
+            case A32 -> mitId ? ProtokollAktion.ANZEIGEN : null;
+            case A34 -> normalisiert(pfad).endsWith("/download") ? ProtokollAktion.HERUNTERLADEN
+                    : !lesend ? ProtokollAktion.EXPORTIEREN : null;
+            case A25 -> normalisiert(pfad).equals("/stapel/{id}/seiten/{nummer}/vorschau")
+                    ? ProtokollAktion.ANZEIGEN : null;
+            case A5, A11, A12, A13, A14, A15, A16, A17, A18, A19, A20, A21, A22, A23, A24, A26, A27, A28, A29,
+                    A33, A35, A36, A37 -> null;
         });
     }
 

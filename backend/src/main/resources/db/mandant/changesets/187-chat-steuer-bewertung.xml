@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="187-chat-steuer-bewertung" author="copilot">
+        <sql>
+            alter table chat_frage_limit
+                add column steuerantwort boolean not null default false;
+
+            create table chat_steuer_bewertung (
+                lauf_id uuid not null constraint chat_steuer_bewertung_lauf_pk primary key,
+                rolle text not null constraint chat_steuer_bewertung_rolle_ck
+                    check (rolle in ('INHABER', 'MITARBEITER', 'TREUHAENDER', 'GESCHAEFTSSTELLE')),
+                kennzeichen text not null constraint chat_steuer_bewertung_kennzeichen_ck
+                    check (kennzeichen = 'STEUERANTWORT'),
+                sterne smallint not null constraint chat_steuer_bewertung_sterne_ck check (sterne between 1 and 5),
+                grund text constraint chat_steuer_bewertung_grund_ck
+                    check (grund in ('NICHT_BEANTWORTET', 'FALSCH', 'UNVOLLSTAENDIG', 'QUELLE', 'ZU_LANGSAM', 'ANDERES')),
+                freitext text constraint chat_steuer_bewertung_freitext_ck check (char_length(freitext) &lt;= 500),
+                zeit timestamptz not null
+            );
+            create index chat_steuer_bewertung_zeit_ix on chat_steuer_bewertung (zeit);
+        </sql>
+        <rollback>
+            <sql>
+                drop table chat_steuer_bewertung;
+                alter table chat_frage_limit drop column steuerantwort;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

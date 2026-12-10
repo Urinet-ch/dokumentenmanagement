@@ -2,6 +2,7 @@ package ch.urinet.archiv.konfiguration.domain;
 
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 
@@ -9,6 +10,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class KonfigurationTest {
+
+    @Test
+    void leerseitenSchwelleVerwendetStandardUndPrueftBeideGrenzen() {
+        assertThat(new Konfiguration.StapelEinstellungen(null).leerSchwelle())
+                .isEqualByComparingTo("0.005");
+        for (String wert : List.of("0.1", "0.5", "3")) {
+            var einstellungen = new Konfiguration.Einstellungen("12-31", null, null, null, null, null,
+                    new Konfiguration.StapelEinstellungen(new BigDecimal(wert)));
+            assertThat(new Konfiguration(1, einstellungen, List.of()).pruefen()).as(wert).isEmpty();
+            assertThat(einstellungen.stapel().leerSchwelle())
+                    .isEqualByComparingTo(new BigDecimal(wert).movePointLeft(2));
+        }
+        for (String wert : List.of("0.0999", "3.0001")) {
+            var einstellungen = new Konfiguration.Einstellungen("12-31", null, null, null, null, null,
+                    new Konfiguration.StapelEinstellungen(new BigDecimal(wert)));
+            assertThat(new Konfiguration(1, einstellungen, List.of()).pruefen())
+                    .as(wert).extracting(Konfiguration.Befund::pfad)
+                    .contains("einstellungen.stapel.leerSchwelleProzent");
+        }
+    }
 
     @Test
     void pruefenLiefertAlleDerzeitMoeglichenBefunde() {

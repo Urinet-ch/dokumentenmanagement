@@ -22,6 +22,7 @@ import jakarta.inject.Inject;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVRecord;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.model.LifecycleRule;
 
 import java.io.ByteArrayInputStream;
@@ -58,6 +59,7 @@ import java.util.zip.ZipInputStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Aufgabe 6.5 (Req 7.1–7.6): synthetische Belege mit Dateien unter {@code archiv/} in MinIO, wie
@@ -88,47 +90,320 @@ public class ExportSchritte {
     private final Map<String, Beleg> belege = new LinkedHashMap<>();
     private final List<String[]> manifeste = new ArrayList<>();
     private final Map<String, Long> protokollStand = new HashMap<>();
+    private final Map<String, List<UUID>> steuerMarkierungen = new HashMap<>();
+    private final Map<String, String> vorherigeKonfigurationen = new HashMap<>();
     private Response antwort;
     private UUID exportId;
     private Map<String, byte[]> zip;
+    private Integer freigegebenesJahr;
+    private String downloadAdresse;
 
-    @After("@spec-02")
-    public void aufraeumen() throws SQLException {
+    @After("@infra-export-mail-testaufraeumen")
+    public void aufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
         for (Beleg b : belege.values()) {
             jeMandant.computeIfAbsent(b.mandant(), m -> new ArrayList<>()).add(b.id());
-            TestAblage.loeschen(b.mandant(), "archiv/" + b.jahr() + "/" + b.id() + "/", k -> true);
         }
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
-        for (String[] m : manifeste) {
-            manifestLoeschen(m[0], LocalDate.parse(m[1]));
-            TestAblage.loeschen(m[0], "manifest/" + m[1] + ".", k -> true);
-        }
-        for (String mandant : List.of("urinet", "vhf-gsk")) {
-            if (vorhanden(mandant)) {
-                ausfuehren("delete from " + schema(mandant) + ".export");
-                TestAblage.loeschen(mandant, "exporte/", k -> true);
-            }
-        }
-        ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR'");
+        assertAll("Jahresexport zurücksetzen",
+                () -> {
+                    if (freigegebenesJahr != null) jahresfreigabeWiderrufen(freigegebenesJahr);
+                },
+                this::steuerMarkierungenLoeschen,
+                this::konfigurationenWiederherstellen,
+                () -> assertAll("Archivdateien entfernen", belege.values().stream().<Executable>map(b -> () ->
+                        TestAblage.loeschen(b.mandant(), "archiv/" + b.jahr() + "/" + b.id() + "/", k -> true))),
+                () -> assertAll("Dokumente entfernen", jeMandant.entrySet().stream().<Executable>map(e -> () ->
+                        assertAll("Mandant zurücksetzen",
+                                () -> beziehungenLoeschen(e.getKey(), e.getValue()),
+                                () -> Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue())))),
+                () -> assertAll("Manifeste entfernen", manifeste.stream().<Executable>map(m -> () ->
+                        assertAll("Manifest zurücksetzen",
+                                () -> manifestLoeschen(m[0], LocalDate.parse(m[1])),
+                                () -> TestAblage.loeschen(m[0], "manifest/" + m[1] + ".", k -> true)))),
+                () -> assertAll("Exporte entfernen", List.of("urinet", "vhf-gsk").stream().<Executable>map(mandant -> () -> {
+                    if (vorhanden(mandant)) {
+                        assertAll("Mandant zurücksetzen",
+                                () -> ausfuehren("delete from " + schema(mandant) + ".export"),
+                                () -> TestAblage.loeschen(mandant, "exporte/", k -> true));
+                    }
+                })),
+                () -> ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR'"));
         belege.clear();
         manifeste.clear();
         protokollStand.clear();
+        steuerMarkierungen.clear();
+        vorherigeKonfigurationen.clear();
         exportId = null;
         zip = null;
+        freigegebenesJahr = null;
+        downloadAdresse = null;
     }
 
-    @After("@spec-04 and @req-1.6")
+    private void beziehungenLoeschen(String mandant, List<UUID> ids) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement loeschen = verbindung.prepareStatement("delete from " + schema(mandant)
+                        + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)")) {
+                    loeschen.setArray(1, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.setArray(2, verbindung.createArrayOf("uuid", ids.toArray()));
+                    loeschen.executeUpdate();
+                }
+                verbindung.commit();
+            } catch (SQLException fehler) {
+                verbindung.rollback();
+                throw fehler;
+            }
+        }
+    }
+
+    @After("@infra-export-wissensquelle-testaufraeumen")
     public void wissensquelleAufraeumen() throws SQLException {
         aufraeumen();
+    }
+
+    @After("@infra-jahresfreigabe-widerruf-export-testaufraeumen")
+    public void widerrufExportAufraeumen() {
+        assertAll("Widerrufsexport zurücksetzen",
+                this::konfigurationenWiederherstellen,
+                this::einzelnenExportLoeschen);
+        vorherigeKonfigurationen.clear();
+        exportId = null;
+    }
+
+    private void einzelnenExportLoeschen() throws SQLException {
+        if (exportId != null) {
+            try (Connection verbindung = datenbank.get().getConnection()) {
+                verbindung.setAutoCommit(false);
+                try {
+                    try (PreparedStatement auftragLoeschen = verbindung.prepareStatement(
+                            "delete from public.auftrag where mandant = 'urinet' and typ = 'EXPORT_JAHR' "
+                                    + "and nutzlast ->> 'exportId' = ?")) {
+                        auftragLoeschen.setString(1, exportId.toString());
+                        auftragLoeschen.executeUpdate();
+                    }
+                    try (PreparedStatement exportLoeschen = verbindung.prepareStatement(
+                            "delete from " + schema("urinet") + ".export where id = ?")) {
+                        exportLoeschen.setObject(1, exportId, Types.OTHER);
+                        exportLoeschen.executeUpdate();
+                    }
+                    verbindung.commit();
+                } catch (SQLException e) {
+                    verbindung.rollback();
+                    throw e;
+                } finally {
+                    verbindung.setAutoCommit(true);
+                }
+            }
+        }
     }
 
     @Angenommen("im Mandanten «{word}» gibt es keinen offenen Export")
     public void keinOffenerExport(String mandant) throws SQLException {
         ausfuehren("delete from " + schema(mandant) + ".export");
         ausfuehren("delete from public.auftrag where typ = 'EXPORT_JAHR'");
+    }
+
+    @Angenommen("der Mandant «{word}» ist privat konfiguriert")
+    public void privatKonfigurieren(String mandant) throws SQLException {
+        String s = schema(mandant);
+        String konfiguration;
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(
+                     "select inhalt::text from " + s + ".konfiguration_version order by version desc limit 1");
+             ResultSet ergebnis = abfrage.executeQuery()) {
+            assertThat(ergebnis.next()).as("Konfiguration von " + mandant).isTrue();
+            konfiguration = ergebnis.getString(1);
+        }
+        vorherigeKonfigurationen.putIfAbsent(mandant, konfiguration);
+        String sql = """
+                with naechste as (
+                    select coalesce(max(version), 0) + 1 as nummer from %s.konfiguration_version
+                ), neu as (
+                    select nummer, jsonb_set(
+                        jsonb_set(?::jsonb, '{steuer,mandantenart}', '"PRIVAT"'::jsonb, true),
+                        '{version}', to_jsonb(nummer), true) as inhalt
+                    from naechste
+                )
+                insert into %s.konfiguration_version (version, wer, quelle, inhalt, sha256)
+                select nummer, 'synthetischer-test', 'DATEI', inhalt,
+                    encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                from neu
+                """.formatted(s, s);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
+            einfuegen.setString(1, konfiguration);
+            assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+        }
+    }
+
+    @Angenommen("«{word}» hat eine bestätigte private Steuermarkierung für das Jahr {int}")
+    public void steuerMarkierungAnlegen(String name, int jahr) throws SQLException {
+        steuerMarkierungAnlegen(name, jahr, "BESTAETIGT");
+    }
+
+    @Angenommen("«{word}» hat eine private Steuermarkierung im Status «{word}» für das Jahr {int}")
+    public void steuerMarkierungAnlegen(String name, String status, int jahr) throws SQLException {
+        if (!List.of("VORGESCHLAGEN", "ABGELEHNT").contains(status)) {
+            throw new IllegalArgumentException("Unzulässiger Teststatus: " + status);
+        }
+        steuerMarkierungAnlegen(name, jahr, status);
+    }
+
+    @Angenommen("«{word}» hat eine bestätigte private Steuermarkierung für das Jahr {int} mit einer später abgelehnten Version")
+    public void steuerMarkierungSpaeterAbgelehnt(String name, int jahr) throws SQLException {
+        UUID id = steuerMarkierungAnlegen(name, jahr, "BESTAETIGT");
+        String s = schema(belege.get(name).mandant());
+        ausfuehren("""
+                insert into %s.steuer_markierung_version
+                    (markierung_id, version, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, status,
+                     status_vorher, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, begruendung,
+                     konfigurationsversion, geaendert_von, zeit_utc)
+                select markierung_id, 2, steuerjahr, kategorie_code, kategorie_name, kategorie_bereich, 'ABGELEHNT',
+                       status, betrag_uebernommen, waehrung, betrag_quelle, teilbetrag, begruendung,
+                       konfigurationsversion, ?, now()
+                from %s.steuer_markierung_version where markierung_id = ? and version = 1
+                """.formatted(s, s), Testanmeldung.sub("inhaber-urinet"), id);
+    }
+
+    private UUID steuerMarkierungAnlegen(String name, int jahr, String status) throws SQLException {
+        Beleg beleg = belege.get(name);
+        UUID id = UUID.randomUUID();
+        String s = schema(beleg.mandant());
+        ausfuehren("insert into " + s + ".steuer_markierung (id, dokument_id, erstellt_von, erstellt_am) "
+                        + "values (?, ?, ?, now())",
+                id, beleg.id(), Testanmeldung.sub("inhaber-urinet"));
+        ausfuehren("insert into " + s + ".steuer_markierung_version "
+                        + "(markierung_id, version, steuerjahr, kategorie_code, kategorie_name, "
+                        + "kategorie_bereich, status, status_vorher, betrag_uebernommen, waehrung, "
+                        + "betrag_quelle, teilbetrag, begruendung, konfigurationsversion, geaendert_von, zeit_utc) "
+                        + "values (?, 1, ?, 'PRIVAT_A', 'Privat A', 'PRIVAT', ?, null, "
+                        + "0, 'CHF', 'DOKUMENT', false, null, 'synthetischer-test', ?, now())",
+                id, jahr, status, Testanmeldung.sub("inhaber-urinet"));
+        steuerMarkierungen.computeIfAbsent(beleg.mandant(), ignoriert -> new ArrayList<>()).add(id);
+        return id;
+    }
+
+    @Angenommen("der Inhaber hat dem Treuhänder die Jahresfreigabe für {int} erteilt")
+    public void jahresfreigabeErteilen(int jahr) {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet")).contentType("application/json")
+                .body(Map.of("jahr", jahr, "treuhaenderId", Testanmeldung.sub("treuhaender-urinet")))
+                .post("/api/v1/steuer/jahresfreigaben").then().statusCode(204);
+        freigegebenesJahr = jahr;
+    }
+
+    @Wenn("der Inhaber die Jahresfreigabe für {int} widerruft")
+    public void jahresfreigabeWiderrufen(int jahr) {
+        freigabeWiderrufen(jahr);
+        freigegebenesJahr = null;
+    }
+
+    @Wenn("«{word}» die zuvor ausgegebene Download-Adresse abruft")
+    public void downloadAdresseAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get(downloadAdresse);
+    }
+
+    @Dann("die Adresse verweist auf den geschützten API-Download")
+    public void geschuetzterApiDownload() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        downloadAdresse = antwort.jsonPath().getString("url");
+        assertThat(downloadAdresse).isEqualTo("/api/v1/exporte/" + exportId + "/datei");
+    }
+
+    @Dann("der Privatmandanten-Download liefert das ZIP")
+    public void privatDownload() {
+        Response abruf = given().auth().oauth2(Testanmeldung.token("treuhaender-urinet"))
+                .when().get(downloadAdresse);
+        assertThat(abruf.statusCode()).isEqualTo(200);
+        assertThat(Pruefsumme.von(abruf.asByteArray())).isEqualTo(antwort.jsonPath().getString("sha256"));
+    }
+
+    @Dann("die Antwort verrät keine Export- oder Dokumentdaten")
+    public void keineDatenLecken() {
+        assertThat(antwort.statusCode()).isIn(403, 404);
+        assertThat(antwort.asString()).doesNotContain(exportId.toString(), "B_RECHNUNG", "B_LOHN", "B_ORIGINAL",
+                "belegliste.csv", "sha256", "X-Amz");
+    }
+
+    @Dann("das ZIP enthält nur die sichtbaren Belege «{word}» und «{word}», nicht aber «{word}»")
+    public void sichtbareBelege(String sichtbar1, String sichtbar2, String unsichtbar) throws Exception {
+        List<String> dateinamen = zip().keySet().stream().filter(n -> n.startsWith("belege/")).toList();
+        assertThat(dateinamen).hasSize(2);
+        assertThat(dateinamen).contains(
+                "belege/2025-03-14_AUSGANGSRECHNUNG_2025-007_Mueller-Soehne-AG.pdf",
+                "belege/2025-06-30_LOHNABRECHNUNG_" + belege.get(sichtbar2).id() + "_ohne-partner.pdf");
+        assertThat(dateinamen).noneMatch(n -> n.contains("2025-09-01_LIEFERANTENBELEG_F0003"));
+        String belegliste = new String(zip().get("belegliste.csv"), StandardCharsets.UTF_8);
+        assertThat(belegliste).contains(belege.get(sichtbar1).id().toString(), belege.get(sichtbar2).id().toString())
+                .doesNotContain(belege.get(unsichtbar).id().toString());
+    }
+
+    @Dann("das ZIP enthält keine Tages-Manifeste und keine Verweise darauf in den Prüfsummen")
+    public void keineTagesManifeste() throws Exception {
+        Map<String, byte[]> inhalt = zip();
+        assertThat(inhalt.keySet()).noneMatch(name -> name.startsWith("manifeste/"));
+        assertThat(new String(inhalt.get("pruefsummen.sha256"), StandardCharsets.US_ASCII))
+                .doesNotContain("manifeste/");
+    }
+
+    private void freigabeWiderrufen(int jahr) {
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().post("/api/v1/steuer/jahresfreigaben/" + jahr + "/"
+                        + Testanmeldung.sub("treuhaender-urinet") + "/widerrufen")
+                .then().statusCode(204);
+    }
+
+    private void steuerMarkierungenLoeschen() {
+        assertAll("Steuermarkierungen entfernen", steuerMarkierungen.entrySet().stream().<Executable>map(eintrag -> () -> {
+            try (Connection verbindung = datenbank.get().getConnection()) {
+                verbindung.setAutoCommit(false);
+                try {
+                    try (Statement befehl = verbindung.createStatement()) {
+                        befehl.execute("set local session_replication_role = replica");
+                    }
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + schema(eintrag.getKey())
+                                    + ".steuer_markierung_version where markierung_id = any (?)")) {
+                        loeschen.setArray(1, verbindung.createArrayOf("uuid", eintrag.getValue().toArray()));
+                        loeschen.executeUpdate();
+                    }
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + schema(eintrag.getKey()) + ".steuer_markierung where id = any (?)")) {
+                        loeschen.setArray(1, verbindung.createArrayOf("uuid", eintrag.getValue().toArray()));
+                        loeschen.executeUpdate();
+                    }
+                    verbindung.commit();
+                } catch (SQLException fehler) {
+                    verbindung.rollback();
+                    throw fehler;
+                }
+            }
+        }));
+    }
+
+    private void konfigurationenWiederherstellen() {
+        assertAll("Konfigurationen wiederherstellen", vorherigeKonfigurationen.entrySet().stream()
+                .<Executable>map(eintrag -> () -> {
+                    String s = schema(eintrag.getKey());
+                    String sql = """
+                            with naechste as (
+                                select coalesce(max(version), 0) + 1 as nummer from %s.konfiguration_version
+                            ), neu as (
+                                select nummer, jsonb_set(?::jsonb, '{version}', to_jsonb(nummer), true) as inhalt
+                                from naechste
+                            )
+                            insert into %s.konfiguration_version (version, wer, quelle, inhalt, sha256)
+                            select nummer, 'synthetischer-test', 'DATEI', inhalt,
+                                encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                            from neu
+                            """.formatted(s, s);
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement einfuegen = verbindung.prepareStatement(sql)) {
+                        einfuegen.setString(1, eintrag.getValue());
+                        assertThat(einfuegen.executeUpdate()).isEqualTo(1);
+                    }
+                }));
     }
 
     @Angenommen("im Mandanten «{word}» liegen diese Belege:")
@@ -169,6 +444,51 @@ public class ExportSchritte {
     public void belegMarkieren(String name) throws SQLException {
         Beleg beleg = belege.get(name);
         Testdokumente.alsWissensquelleMarkieren(datenbank.get(), beleg.mandant(), beleg.id());
+    }
+
+    @Angenommen("«{word}» ist die unbestätigte Hauptfassung von «{word}» mit Geschäftsjahr {int}")
+    public void hauptfassungImEingang(String neu, String alt, int jahr) throws SQLException {
+        Beleg haupt = belege.get(neu);
+        Beleg fassung = belege.get(alt);
+        String s = schema(haupt.mandant());
+        ausfuehren("update " + s + ".dokument set hauptfassung = false where id = ?", fassung.id());
+        ausfuehren("update " + s + ".dokument set bestaetigt = null, geschaeftsjahr = ? where id = ?",
+                jahr == 0 ? null : jahr, haupt.id());
+        ausfuehren("insert into " + s + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                        + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
+                UUID.randomUUID(), fassung.id(), haupt.id());
+    }
+
+    @Angenommen("«{word}» ist Hauptfassung von «{word}»")
+    public void hauptfassungVon(String hauptName, String beilageName) throws SQLException {
+        Beleg haupt = belege.get(hauptName);
+        Beleg beilage = belege.get(beilageName);
+        String s = schema(haupt.mandant());
+        ausfuehren("update " + s + ".dokument set hauptfassung = false where id = ?", beilage.id());
+        ausfuehren("insert into " + s + ".dokument_beziehung (id, von_id, zu_id, typ, erstellt_von) "
+                       + "values (?, ?, ?, 'FASSUNG', 'synthetischer-test')",
+                UUID.randomUUID(), beilage.id(), haupt.id());
+    }
+
+    @Dann("das ZIP verrät nichts über das Dokument «{word}»")
+    public void dokumentNichtImZip(String name) throws Exception {
+        String id = belege.get(name).id().toString();
+        for (Map.Entry<String, byte[]> datei : zip().entrySet()) {
+            assertThat(datei.getKey()).doesNotContain(id);
+            assertThat(new String(datei.getValue(), StandardCharsets.UTF_8)).doesNotContain(id);
+        }
+    }
+
+    @Dann("die Belegliste enthält das Dokument «{word}» nicht")
+    public void dokumentNichtInBelegliste(String name) throws Exception {
+        assertThat(new String(zip().get("belegliste.csv"), StandardCharsets.UTF_8))
+                .doesNotContain(belege.get(name).id().toString());
+    }
+
+    @Dann("die Belegliste enthält das Dokument «{word}»")
+    public void dokumentInBelegliste(String name) throws Exception {
+        assertThat(new String(zip().get("belegliste.csv"), StandardCharsets.UTF_8))
+                .contains(belege.get(name).id().toString());
     }
 
     @Angenommen("im Mandanten «{word}» liegen die Manifeste vom {word} und vom {word} mit Zeitstempel «{word}»")
@@ -221,6 +541,12 @@ public class ExportSchritte {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/exporte/" + id);
     }
 
+    @Wenn("«{word}» den geschützten Download des Exports abruft")
+    public void geschuetztenDownloadAbrufen(String benutzer) {
+        antwort = given().auth().oauth2(Testanmeldung.token(benutzer))
+                .when().get("/api/v1/exporte/" + exportId + "/datei");
+    }
+
     @Wenn("«{word}» den Jahresexport {int} anfordert")
     public void anfordern(String benutzer, int jahr) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).contentType("application/json")
@@ -233,6 +559,33 @@ public class ExportSchritte {
     @Wenn("«{word}» die Liste der Exporte abruft")
     public void liste(String benutzer) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/exporte");
+    }
+
+    @Dann("die Exportliste enthält den aktuellen Export nicht")
+    public void exportNichtSichtbar() {
+        assertThat(antwort.statusCode()).isEqualTo(200);
+        assertThat(antwort.asString()).doesNotContain(exportId.toString());
+    }
+
+    @Dann("die Exportliste hat keinen Protokolleintrag erzeugt")
+    public void listeOhneProtokolleintrag() throws SQLException {
+        long stand = protokollStandGemerkt("urinet");
+        try (Connection v = datenbank.get().getConnection(); PreparedStatement p = v.prepareStatement(
+                "select count(*) from " + schema("urinet") + ".zugriff_protokoll where id > ?")) {
+            p.setLong(1, stand);
+            try (ResultSet z = p.executeQuery()) {
+                assertThat(z.next()).isTrue();
+                assertThat(z.getLong(1)).isZero();
+            }
+        }
+    }
+
+    @Angenommen("ein Export eines anderen Treuhänders für Jahr {int}")
+    public void exportAndererTreuhander(int jahr) throws SQLException {
+        exportId = UUID.randomUUID();
+        ausfuehren("insert into " + schema("urinet")
+                        + ".export (id, geschaeftsjahr, status, benutzer, rolle) values (?, ?, 'FEHLER', ?, 'TREUHAENDER')",
+                exportId, jahr, "synthetischer-anderer-treuhaender");
     }
 
     @Dann("antwortet das Archiv auf die Anforderung mit 202 und Status «{word}»")

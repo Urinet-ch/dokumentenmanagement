@@ -82,6 +82,23 @@ Funktionalität: Konfigurationsdatei
     Und nennt der letzte Eintrag «KONFIGURATION_AENDERN» im Protokoll von «urinet» den Text «kiTexte.rolle»
 
   @req-6.3
+  Szenariogrundriss: Die Konfigurationsdatei darf keine Namen der KI-Vorschlagsmetadaten als Zusatzfelder definieren
+    Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
+    Und in der Datei die Art «TEST_DATEI_RESERVIERT» ergänzt wird
+    Und die Art «TEST_DATEI_RESERVIERT» in der Datei das Zusatzfeld «<feld>» enthält
+    Und «inhaber-urinet» die geänderte Konfigurationsdatei prüft
+    Dann ist die Konfigurationsdatei ungültig
+    Und nennt die Antwort den Befund "arten.TEST_DATEI_RESERVIERT.zusatzSchema" mit dem Code «KONFIGURATION_UNGUELTIG»
+    Wenn «inhaber-urinet» die geänderte Konfigurationsdatei einspielt
+    Dann antwortet die Konfigurationsverwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
+    Und ist die Konfigurationsversion unverändert
+
+    Beispiele:
+      | feld         |
+      | herkunft     |
+      | bittePruefen |
+
+  @req-6.3
   Szenario: Eine Konfiguration mit entfallener Dokumentart wird vor dem Schreiben abgelehnt
     Wenn «inhaber-urinet» die Konfigurationsdatei exportiert
     Und «inhaber-urinet» die Konfigurationsdatei mit ungültiger WISSENSQUELLE einspielt

@@ -236,7 +236,7 @@ Spec 04, 19.5 ergänzt (ohne neue Zeile, Aktionstext der Tabelle unverändert): 
 4. WENN ein Benutzer mit Recht A18 eine Chat-Antwort als Analyse vorschlägt, DANN SOLL das Archiv ohne KI-Aufruf einen Entwurf mit Anlass `ANALYSE` anlegen (Seite vom Typ `Analyse`, Inhalt aus der Antwort) und nach Requirement 6 freigeben lassen. Dabei gilt:
    - Quelleneinträge SOLLEN nur aus Dokumentquellen und Seitenquellen der Antwort entstehen, ohne PDF-Seite (2.5), nie aus Datenständen.
    - Der Entwurf SOLL erst annehmbar sein, wenn ein Mensch mit A17 Fussnoten und PDF-Seiten von Hand ergänzt hat (geändert annehmen, 6.4); bis dahin trägt er die Befunde nach 2.6 und 2.7.
-   - FALLS im Gespräch bis zu dieser Nachricht ein anderes Werkzeug als `dokumente_suchen`, `dokument_zeigen`, `wissen_index` oder `wissen_seite_zeigen` aufgerufen wurde (z. B. `kennzahl`), DANN SOLL das Archiv mit HTTP 422 `ANALYSE_NICHT_MOEGLICH` antworten und die App die Aktion nicht anbieten; Kennzahlen gehören nicht in Wissensseiten (8.4).
+   - FALLS im Gespräch bis zu dieser Nachricht ein anderes Werkzeug als `dokumente_suchen`, `dokument_zeigen`, `wissen_index` oder `wissen_seite_zeigen` aufgerufen wurde (z. B. `kennzahl` oder ein Steuerwerkzeug), DANN SOLL das Archiv mit HTTP 422 `ANALYSE_NICHT_MOEGLICH` antworten und die App die Aktion nicht anbieten; Kennzahlen und Steuerantworten gehören nicht in Wissensseiten (8.4). Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11). Technische Klärung: Vor Weitergabe des ersten Ereignisses von `steuer_uebersicht` setzt der Server das Gespräch dauerhaft auf `verlauf_vollstaendig = false`. So werden auch frühere Nachrichten abgelehnt, ohne Steuerinhalte als Nachricht zu persistieren (siehe design.md, «Umsetzung 38.1»).
    - Die Kontextstufe (11.7) SOLL aus allen Dokumenten bestimmt werden, die Werkzeuge im Gespräch bis zu dieser Nachricht geliefert haben, nicht nur aus den angezeigten Quellen.
 
 ### Requirement 13: KI-Betrieb, Kosten und grosse Dokumente (ohne Konzept-ID, nicht funktional)
@@ -287,7 +287,7 @@ damit Pflege und Nutzung ohne Umweg gelingen.
 3. Die Entwurfsansicht SOLL je Änderung Diff, Befunde, Hinweise, Widersprüche, entfernte Aussagen, Begründung, Kontextstufe und die Aktionen nach 6.4 zeigen, bei einem Ingest-Entwurf zudem die Kernaussagen nach 6.1 und bei einem Import-Entwurf Herkunft und Prüfung der Quellen nach 19.28; entfernte und neue Zeilen SOLLEN nicht nur durch Farbe, sondern auch durch Zeichen (`−`, `+`) unterscheidbar sein.
 4. Alle Seiten der Wissensbasis SOLLEN bei 375 px Breite ohne horizontales Scrollen bedienbar sein; der Diff SOLL am Handy untereinander statt nebeneinander erscheinen.
 5. Die App SOLL eine Ansicht des Logs bieten (Requirement 3.4).
-6. Spec 04 ergänzt die Chat-Seite (Spec 02, Requirement 6): Quellen-Chips SOLLEN Seiten und Dokumente unterscheidbar zeigen, und an jeder Antwort SOLL für Benutzer mit Recht A18 die Aktion «Als Analyse vorschlagen» stehen.
+6. Spec 04 ergänzt die Chat-Seite (Spec 02, Requirement 6): Quellen-Chips SOLLEN Seiten und Dokumente unterscheidbar zeigen, und an jeder Antwort SOLL für Benutzer mit Recht A18 die Aktion «Als Analyse vorschlagen» stehen, ausser wenn im Gespräch ein Steuerwerkzeug verwendet wurde (Folgeänderung aus Spec 11, Entscheid Fabian 04.12.2026 (OD-11)).
 7. Die Oberfläche SOLL nur Deutsch (Schweiz) aus `texte.de-CH.ts` verwenden und WCAG 2.1 AA erfüllen (tech.md).
 
 ### Requirement 17: Export im Open Knowledge Format (ohne Konzept-ID)

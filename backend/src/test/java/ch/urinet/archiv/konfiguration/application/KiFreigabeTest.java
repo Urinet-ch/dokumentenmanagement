@@ -5,6 +5,8 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration.KiTexte;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import org.junit.jupiter.api.Test;
 
+import java.util.Set;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -15,7 +17,7 @@ class KiFreigabeTest {
         TestKiTexteRepository texte = new TestKiTexteRepository();
         TestKonfigurationVerwaltung konfiguration = new TestKonfigurationVerwaltung();
         KonfigurationsdateiVerwaltung verwaltung = new KonfigurationsdateiVerwaltung(null, konfiguration,
-                null, null, null, null, null, texte, null, null, null, null);
+                null, null, null, null, null, texte, null, null, null, null, Set::of);
 
         assertThat(verwaltung.kiFreigeben("betreiber:Fabian", "auswertung-2026-11")).isEqualTo(8);
         assertThat(texte.texte.kiFreigegeben()).isTrue();
@@ -34,7 +36,7 @@ class KiFreigabeTest {
         TestKiTexteRepository texte = new TestKiTexteRepository();
         TestKonfigurationVerwaltung konfiguration = new TestKonfigurationVerwaltung();
         KonfigurationsdateiVerwaltung verwaltung = new KonfigurationsdateiVerwaltung(null, konfiguration,
-                null, null, null, null, null, texte, null, null, null, null);
+                null, null, null, null, null, texte, null, null, null, null, Set::of);
 
         assertThatThrownBy(() -> verwaltung.kiFreigeben("betreiber:Fabian", " "))
                 .isInstanceOf(KonfigurationUngueltig.class);

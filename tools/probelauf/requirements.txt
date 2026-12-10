@@ -1,0 +1,15 @@
+attrs==26.1.0
+charset-normalizer==3.5.2
+iniconfig==2.3.1
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+packaging==26.4
+pillow==13.0.0
+pluggy==1.7.0
+Pygments==2.21.0
+pytest==9.2.0
+qrcode==8.2
+referencing==0.37.0
+reportlab==5.1.0
+rpds-py==2026.9.1
+typing_extensions==4.16.0

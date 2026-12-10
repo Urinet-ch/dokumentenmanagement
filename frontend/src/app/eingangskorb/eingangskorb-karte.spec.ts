@@ -39,6 +39,7 @@ function dokument(angaben: Partial<Dokument> = {}): Dokument {
     versionen: [],
     klassifikationen: {},
     klassifikationenUngueltig: [],
+    seitenvermerke: [],
     ...angaben,
   };
 }
@@ -338,6 +339,168 @@ describe('EingangskorbKarte (Req 8.1, 8.5, 8.7, 8.10)', () => {
     expect(anfrage.body).not.toHaveProperty('vertraulichkeit');
     expect(anfrage.body).not.toHaveProperty('ohnePdfa');
     expect(erledigt).toEqual([T.erfolgBestaetigt('Rechnung Muster AG')]);
+  });
+
+  it('@req-2.4 zeigt Steuerwerte ausdrücklich als Vorschläge und nicht als bestätigte Markierung', async () => {
+    await zeigen(
+      dokument({
+        finanz: { betrag: 88.4, waehrung: 'CHF' },
+        vorschlag: {
+          steuerVorschlaege: [
+            {
+              steuerjahr: '2026',
+              kategorieCode: 'BANKZINS',
+              betrag: 12.35,
+              waehrung: 'CHF',
+              bittePruefen: true,
+            },
+          ],
+        },
+      }),
+    );
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('2026');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('BANKZINS');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain('CHF 12.35');
+    expect(element.querySelector('[data-test=steuer-vorschlaege]')?.textContent).toContain(
+      T.steuerVorschlagNichtBestaetigt,
+    );
+    expect(knoepfe()).not.toContain('Steuermarkierung bestätigen');
+  });
+
+  it('zeigt fehlende Steuerwerte als prüfbedürftig', async () => {
+    await zeigen(
+      dokument({
+        vorschlag: {
+          steuerVorschlaege: [
+            { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+          ],
+        },
+      }),
+    );
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const text = element.querySelector('[data-test=steuer-vorschlaege]')?.textContent;
+    expect(text).toContain(T.steuerjahrFehlt);
+    expect(text).toContain(T.steuerkategorieFehlt);
+    expect(text).toContain(T.steuerbetragFehlt);
+    expect(text).toContain(T.bittePruefen);
+    expect(element.querySelector('[data-test=vorschlag-vollstaendig]')).toBeNull();
+  });
+
+  it('zeigt eine fehlende Währung auch bei älteren sicheren Vorschlägen zur Korrektur', async () => {
+    await zeigen(dokument({
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: '2025', kategorieCode: 'BANKZINS', betrag: 12.35, bittePruefen: false, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const text = element.querySelector('[data-test=steuer-vorschlaege]')?.textContent;
+    expect(text).toContain(T.steuerwaehrungFehlt);
+    expect(text).toContain(T.bittePruefen);
+    expect(text).not.toContain('CHF');
+    const waehrung = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-korrektur-0] input')[3];
+    expect(waehrung.value).toBe('');
+  });
+
+  it('speichert eine berechtigte Korrektur als manuellen Vorschlag', async () => {
+    await zeigen(dokument({
+      ...MIT_VORSCHLAG,
+      vorschlag: {
+        ...MIT_VORSCHLAG.vorschlag,
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    for (const [index, wert] of ['2026', 'BANKZINS', '12.35', 'CHF', 'Korrektur geprüft'].entries()) {
+      eingaben[index].value = wert;
+      eingaben[index].dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+
+    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
+      id: 'm1',
+      version: 1,
+      status: 'VORGESCHLAGEN',
+      betragQuelle: 'MANUELL',
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+    }, 201, 'Created');
+    expect(anfrage.method).toBe('POST');
+    expect(anfrage.body).toEqual({
+      steuerjahr: 2026,
+      kategorieCode: 'BANKZINS',
+      betrag: 12.35,
+      waehrung: 'CHF',
+      betragQuelle: 'MANUELL',
+      teilbetrag: false,
+      begruendung: 'Korrektur geprüft',
+    });
+    expect(element.querySelectorAll('[data-test=steuer-vorschlaege] input[type=checkbox]')).toHaveLength(1);
+    expect(erledigt).toEqual([T.steuerKorrekturGespeichert]);
+    element.querySelector<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]')!.click();
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    const bestaetigung = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(bestaetigung.body.steuerMarkierungen).toEqual([{ id: 'm1', version: 1 }]);
+  });
+
+  it.each(['0', '-12.35'])('erlaubt die Korrektur mit Betrag %s', async (betrag) => {
+    await zeigen(dokument({
+      vorschlag: {
+        steuerVorschlaege: [
+          { steuerjahr: null, kategorieCode: null, betrag: null, bittePruefen: true, waehrung: null },
+        ],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([]);
+    const form = element.querySelector<HTMLElement>('[data-test=steuer-korrektur-0]')!;
+    const eingaben = form.querySelectorAll<HTMLInputElement>('input');
+    for (const [index, wert] of ['2026', 'BANKZINS', betrag, 'CHF', 'Korrektur geprüft'].entries()) {
+      eingaben[index].value = wert;
+      eingaben[index].dispatchEvent(new Event('input'));
+    }
+    await fixture.whenStable();
+    await klicken(T.steuerKorrekturSpeichern);
+    const anfrage = await antworten('/api/v1/dokumente/d1/steuer-markierungen', {
+      id: 'm1', version: 1, status: 'VORGESCHLAGEN', betragQuelle: 'MANUELL',
+      steuerjahr: 2026, kategorieCode: 'BANKZINS', betrag: Number(betrag), waehrung: 'CHF',
+    }, 201, 'Created');
+    expect(anfrage.body.betrag).toBe(Number(betrag));
+  });
+
+  it('bestätigt nur ausdrücklich ausgewählte Steuerpositionen mit ihrer Version', async () => {
+    await zeigen(dokument({
+      ...MIT_VORSCHLAG,
+      vorschlag: {
+        ...MIT_VORSCHLAG.vorschlag,
+        steuerVorschlaege: [{ steuerjahr: '2026', kategorieCode: 'TEST', betrag: 12.35, bittePruefen: true }],
+      },
+    }));
+    http.expectOne('/api/v1/dokumente/d1/steuer-markierungen').flush([
+      { id: 'm1', version: 2, status: 'VORGESCHLAGEN', betragQuelle: 'KI_VORSCHLAG',
+        steuerjahr: 2026, kategorieCode: 'TEST', betrag: 12.35, waehrung: 'CHF' },
+      { id: 'm2', version: 1, status: 'VORGESCHLAGEN', betragQuelle: 'KI_VORSCHLAG',
+        steuerjahr: 2026, kategorieCode: 'TEST', betrag: 8, waehrung: 'CHF' },
+    ]);
+    await fixture.whenStable();
+    const auswahl = element.querySelectorAll<HTMLInputElement>('[data-test=steuer-vorschlaege] input[type=checkbox]');
+    expect(auswahl).toHaveLength(2);
+    expect(auswahl[0].checked).toBe(false);
+    auswahl[0].click();
+    await fixture.whenStable();
+    await klicken(T.bestaetigen);
+    const anfrage = await antworten('/api/v1/dokumente/d1/bestaetigen', null, 202, 'Accepted');
+    expect(anfrage.body.steuerMarkierungen).toEqual([{ id: 'm1', version: 2 }]);
   });
 
   it('zählt die unsicheren Felder in einer Pille, nicht nur über die Farbe (Req 8.1)', async () => {

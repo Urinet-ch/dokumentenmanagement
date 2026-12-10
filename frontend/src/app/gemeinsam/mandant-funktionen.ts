@@ -54,6 +54,10 @@ export class MandantFunktionen {
 
   readonly stand = this.standIntern.asReadonly();
   readonly wissenVerfuegbar = computed(() => this.standIntern() === 'geladen' && this.werte()?.wissenVerfuegbar === true);
+  readonly steuerVerfuegbar = computed(() => this.standIntern() === 'geladen' && this.werte()?.steuerVerfuegbar === true);
+  readonly steuerjahrExportVerfuegbar = computed(
+    () => this.standIntern() === 'geladen' && this.werte()?.steuerjahrExportVerfuegbar === true,
+  );
 
   /**
    * Der Router wird erst hier geholt, nicht im Konstruktor: Den Dienst erzeugen auch Anfragen aus dem Aufbau des Routers

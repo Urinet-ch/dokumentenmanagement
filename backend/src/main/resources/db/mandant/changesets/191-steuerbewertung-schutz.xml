@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="191-steuerbewertung-schutz" author="copilot">
+        <sql>
+            alter table chat_steuer_bewertung add constraint chat_steuer_bewertung_ohne_freitext_ck
+                check (freitext is null);
+            create index chat_steuer_bewertung_praezise_ix on chat_steuer_bewertung (lauf_id)
+                where zeit &lt;&gt; (date_trunc('day', zeit at time zone 'Europe/Zurich') at time zone 'Europe/Zurich');
+        </sql>
+        <rollback>
+            <sql>
+                drop index chat_steuer_bewertung_praezise_ix;
+                alter table chat_steuer_bewertung drop constraint chat_steuer_bewertung_ohne_freitext_ck;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

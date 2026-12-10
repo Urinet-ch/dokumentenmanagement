@@ -6,6 +6,7 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.Kennungen;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationsVersion;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
 import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
@@ -91,6 +92,11 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
         return repository.alle();
     }
 
+    public List<KonfigurationVersionsRepository.SteuerkategorieHistorie> steuerkategorienHistorisch() {
+        basisSicherstellen();
+        return repository.steuerkategorienHistorisch();
+    }
+
     public KonfigurationsVersion version(int nummer) {
         basisSicherstellen();
         return repository.version(nummer).orElseThrow(() -> new FachFehler(Fehlercode.NICHT_GEFUNDEN));
@@ -119,10 +125,15 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
 
     int aenderungSpeichern(String wer, String grund, KonfigurationQuelle quelle, Konfiguration vorher,
                           Konfiguration.Einstellungen einstellungenNeu) {
+        return aenderungSpeichern(wer, grund, quelle, vorher, einstellungenNeu, vorher.steuer());
+    }
+
+    int aenderungSpeichern(String wer, String grund, KonfigurationQuelle quelle, Konfiguration vorher,
+                          Konfiguration.Einstellungen einstellungenNeu, SteuerKonfiguration steuerNeu) {
         if (basisSicherstellen().version() != vorher.version()) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
-        Konfiguration neu = abbild(vorher.version() + 1, einstellungenNeu);
+        Konfiguration neu = abbild(vorher.version() + 1, einstellungenNeu, steuerNeu);
         if (vorher.gleicherInhalt(neu)) {
             return vorher.version();
         }
@@ -177,20 +188,27 @@ public class KonfigurationVerwaltung implements KonfigurationVersionsPort, Konfi
         Konfiguration ergaenzt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten().stream()
                 .map(art -> art.mitZusatzFeldTypen(zusatzSchema.feldTypen(art.zusatzSchema()))).toList(),
                 inhalt.klassifikationen(), inhalt.regeln(),
-                inhalt.ohneKiTexte() ? kiTexteRepository.lesen() : inhalt.kiTexte(), inhalt.dateinamenRegeln());
+                inhalt.ohneKiTexte() ? kiTexteRepository.lesen() : inhalt.kiTexte(), inhalt.dateinamenRegeln(),
+                inhalt.steuer());
         return new KonfigurationsVersion(stand.version(), stand.zeit(), stand.wer(), stand.grund(), stand.quelle(),
                 ergaenzt, stand.sha256());
     }
 
     private Konfiguration abbild(int version, Konfiguration.Einstellungen bisher) {
+        return abbild(version, bisher, SteuerKonfiguration.LEER);
+    }
+
+    private Konfiguration abbild(int version, Konfiguration.Einstellungen bisher,
+                                 SteuerKonfiguration steuer) {
         MandantEinstellungen.Werte werte = einstellungen.lesen(mandantAktuell());
         return new Konfiguration(version, new Konfiguration.Einstellungen(werte.geschaeftsjahresende().wert(),
                 new Kennungen(werte.uid().isBlank() ? null : werte.uid(), werte.ibans()),
                 bisher == null ? null : bisher.branding(), bisher == null ? null : bisher.chat(),
-                bisher == null ? null : bisher.webseitenChat(), bisher == null ? null : bisher.wissen()),
+                bisher == null ? null : bisher.webseitenChat(), bisher == null ? null : bisher.wissen(),
+                bisher == null ? null : bisher.stapel()),
                 dokumentarten.alle().stream()
                 .map(this::art).toList(), klassifikationen.alle(), regeln.alle(), kiTexteRepository.lesen(),
-                dateinamenRegeln == null ? List.of() : dateinamenRegeln.alle());
+                dateinamenRegeln == null ? List.of() : dateinamenRegeln.alle(), steuer);
     }
 
     public void dateinamenRegelnErsetzen(List<Konfiguration.DateinamenRegel> neueRegeln) {

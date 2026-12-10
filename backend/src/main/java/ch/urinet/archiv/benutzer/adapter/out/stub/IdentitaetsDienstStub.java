@@ -10,6 +10,7 @@ import jakarta.enterprise.inject.Typed;
 import io.quarkus.arc.profile.UnlessBuildProfile;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -44,6 +45,17 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
     @Override
     public synchronized Benutzer benutzerLesen(String mandant, String id) {
         return finden(mandant, id).wert;
+    }
+
+    /** Setzt einen bekannten Benutzer für Testfälle mit Identitäten aus dem Test-Realm. */
+    public synchronized void testBenutzerSetzen(String mandant, Benutzer benutzer) {
+        Objects.requireNonNull(mandant);
+        Objects.requireNonNull(benutzer);
+        Eintrag vorhanden = this.benutzer.get(benutzer.id());
+        if (vorhanden != null && !vorhanden.mandant.equals(mandant)) {
+            throw new IllegalArgumentException("Benutzer ist bereits einem anderen Mandanten zugeordnet");
+        }
+        this.benutzer.put(benutzer.id(), new Eintrag(mandant, benutzer));
     }
 
     @Override
@@ -133,6 +145,30 @@ public class IdentitaetsDienstStub implements IdentitaetsDienst, AbgleichIdentit
         Benutzer b = e.wert;
         e.wert = kopie(b, b.aktiv(), b.rollen(), aktionen, b.totp(), b.google());
         e.einladungen++;
+    }
+
+    @Override
+    public synchronized Zugangserneuerung zugangErneuern(String mandant, String id, Set<ErforderlicheAktion> aktionen,
+                                                          Duration gueltigkeit) {
+        try {
+            aktivieren(mandant, id, false);
+            sitzungenBeenden(mandant, id);
+            googleLoesen(mandant, id);
+            otpEntfernen(mandant, id);
+            int entferntePasskeys = passkeysEntfernen(mandant, id);
+            aktionenHinzufuegen(mandant, id, aktionen);
+            aktivieren(mandant, id, true);
+            Instant einladungSeit = Instant.now();
+            einladen(mandant, id, aktionen, gueltigkeit);
+            return new Zugangserneuerung(entferntePasskeys, einladungSeit);
+        } catch (RuntimeException fehler) {
+            try {
+                aktivieren(mandant, id, false);
+            } catch (RuntimeException sperrfehler) {
+                fehler.addSuppressed(sperrfehler);
+            }
+            throw fehler;
+        }
     }
 
     @Override

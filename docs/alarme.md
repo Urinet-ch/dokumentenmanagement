@@ -93,6 +93,7 @@ kann dieselbe Stufe also noch einmal gemeldet werden. Springt der Wert gleich au
 | `Prüflauf <id> mit <n> Abweichungen` bzw. `abgebrochen` | Ergebnis des Prüflaufs; je Lauf eine Mail, ohne Eintrag in `alarm` (ob der Prüflauf eine Quelle des Alarmmodells wird, lässt `design.md` offen) |
 | `Mail-Eingang für <mandant> gestört` | Abruf des Postfachs scheitert mehrfach in Folge |
 | `Jahresexport <id> bereit` | Export fertig (nicht in Stufe P) |
+| `Steuer-Mappe <id> bereit` | Steuermappe fertig (nicht in Stufe P); enthält Export-ID und Link zur Anmeldung und Statusansicht, keine Belegdaten. Fehlt der Empfänger oder scheitert der Versand, steht eine Warnung im Log; die fertige Mappe bleibt in der Steuerübersicht abrufbar, die Mail wird nicht erneut versucht. |
 
 ## Kennzahlen unter `/q/metrics`
 

@@ -11,6 +11,7 @@ Funktionalität: Handy-Erfassung
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Wenn ich im Menü «Erfassen» wähle
+    Dann hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Dann hat die App die Rückkamera geöffnet
     Wenn ich 2 Seiten aufnehme
     Dann zeigt Seite 1 «Kanten erkannt, zugeschnitten und entzerrt.»
@@ -76,6 +77,54 @@ Funktionalität: Handy-Erfassung
     Dann zeigt der Zähler «Wartet auf Upload: 1»
     Wenn ich die Seite neu lade
     Dann zeigt der Zähler «Wartet auf Upload: 1»
+
+  @req-4.4
+  Szenario: Beim Abmelden entscheide ich bewusst über meine nicht hochgeladene Aufnahme
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Und enthält der lokale Speicher 1 wartende und 0 fehlerhafte eigene Aufnahmen sowie 0 fremde Aufnahmen
+    Wenn ich mich unter «Mein Konto» abmelde
+    Dann fragt die App vor dem Abmelden nach den eigenen Aufnahmen
+    Wenn ich meine Aufnahmen «Behalten und abmelden» wähle
+    Dann hat Keycloak die Abmeldung erhalten
+    Und liegen 1 Erfassung im lokalen Speicher
+    Und sind die gemerkten eigenen und fremden Aufnahmen mit ihren Blobs unverändert
+
+  @req-4.4
+  Szenario: Beim Abmelden lösche ich meine wartenden und fehlerhaften Aufnahmen, nicht aber fremde
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
+    Dann hat Keycloak die Abmeldung erhalten
+    Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
+    Wenn ich mich anmelde
+    Und ich im Menü «Erfassen» wähle
+    Und ich auf «Behalten» klicke
+    Und das Archiv lehnt den nächsten Upload mit Status 400 und der Meldung «Die Anfrage ist ungültig.» ab
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann sehe ich die Erfassung unter «Nicht hochgeladen» mit der Meldung «Die Anfrage ist ungültig.»
+    Wenn das Archiv antwortet auf den nächsten Upload mit Status 503
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv 3 Upload-Versuche erhalten
+    Und enthält der lokale Speicher 1 wartende und 1 fehlerhafte eigene Aufnahmen sowie 1 fremde Aufnahmen
+    Wenn ich mich unter «Mein Konto» abmelde
+    Dann fragt die App vor dem Abmelden nach den eigenen Aufnahmen
+    Wenn ich meine Aufnahmen «Löschen und abmelden» wähle
+    Dann hat Keycloak 2 Abmeldungen erhalten
+    Und liegen 1 Erfassung im lokalen Speicher
+    Und sind die gemerkten eigenen Aufnahmen samt Blobs gelöscht und die fremden unverändert
 
   @req-4.4 @req-4.5 @req-4.7 @req-4.9
   Szenario: Offline erfasste Seiten lädt die App hoch, sobald die Verbindung besteht
@@ -171,6 +220,24 @@ Funktionalität: Handy-Erfassung
   # Aufgabe 3.9 (Req 4.10, 4.11): Das Gerät behält die Aufnahme eines anderen Inhabers (Archiv antwortet 503, sie wartet),
   # bis der neue Benutzer entscheidet. Die Prüfung der Aufnahmen liest IndexedDB direkt (Anzahl, nie Inhalte).
   @req-4.10
+  Szenario: Eine wartende Aufnahme wird beim Wechsel in einen anderen Mandanten nicht übertragen
+    Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
+    Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
+    Und das Archiv antwortet auf den nächsten Upload mit Status 503
+    Wenn ich im Menü «Erfassen» wähle
+    Und ich 1 Seite aufnehme
+    Und ich die Erfassung abschliesse
+    Dann hat das Archiv einen Upload-Versuch erhalten
+    Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
+    Dann hat Keycloak die Abmeldung erhalten
+    Angenommen Keycloak kennt mich als «geschaeftsstelle» im Mandanten «vhf-gsk»
+    Wenn ich mich anmelde
+    Und ich im Menü «Erfassen» wähle
+    Dann zeigt der Zähler «Wartet auf Upload: 0»
+    Und liegen 1 Erfassung im lokalen Speicher
+    Und hat das Archiv einen Upload-Versuch erhalten
+
+  @req-4.10
   Szenario: Beim Wechsel des Benutzers fragt die App nach den Aufnahmen des Vorgängers; «Behalten» ändert nichts
     Angenommen ein Handy, dessen Rückkamera «ein Blatt» filmt
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
@@ -180,7 +247,7 @@ Funktionalität: Handy-Erfassung
     Und ich die Erfassung abschliesse
     Dann hat das Archiv einen Upload-Versuch erhalten
     Und zeigt der Zähler «Wartet auf Upload: 1»
-    Wenn ich mich unter «Mein Konto» abmelde
+    Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
     Dann hat Keycloak die Abmeldung erhalten
     Und liegen 1 Erfassung im lokalen Speicher
     Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
@@ -202,7 +269,7 @@ Funktionalität: Handy-Erfassung
     Und ich 1 Seite aufnehme
     Und ich die Erfassung abschliesse
     Dann hat das Archiv einen Upload-Versuch erhalten
-    Wenn ich mich unter «Mein Konto» abmelde
+    Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
     Dann hat Keycloak die Abmeldung erhalten
     Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
     Wenn ich mich anmelde
@@ -228,7 +295,7 @@ Funktionalität: Handy-Erfassung
     Und ich 1 Seite aufnehme
     Und ich die Erfassung abschliesse
     Dann sehe ich die Erfassung unter «Nicht hochgeladen» mit der Meldung «Die Anfrage ist ungültig.»
-    Wenn ich mich unter «Mein Konto» abmelde
+    Wenn ich mich unter «Mein Konto» abmelde und «Behalten und abmelden» wähle
     Dann hat Keycloak die Abmeldung erhalten
     Angenommen Keycloak kennt mich als «mitarbeiter» im Mandanten «urinet»
     Wenn ich mich anmelde

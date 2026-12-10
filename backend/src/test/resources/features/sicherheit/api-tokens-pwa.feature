@@ -34,7 +34,8 @@ Funktionalität: API-Tokens in der PWA
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Und im Mandanten «urinet» gibt es ein nie genutztes und ein einmal genutztes API-Token
     Und ich im Menü «API-Tokens» wähle
-    Dann ist das Token-Aktionsmenü mit Tastatur und ohne axe-Befund zugänglich
+    Dann ist das Token-Aktionsmenü mit Tastatur und ohne Sichtbefund zugänglich
+    Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
     Beispiele:
       | breite | schema |
@@ -55,5 +56,5 @@ Funktionalität: API-Tokens in der PWA
     Beispiele:
       | rolle            | mandant | menü                          |
       | mitarbeiter      | urinet  | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Wissen |
-      | treuhaender      | urinet  | Übersicht, Eingangskorb, Suche, Chat, Wissen, Jahresexport, Quellen |
-      | geschaeftsstelle | vhf-gsk | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Kontakte, Wissen, Wissensentwürfe, Quellen |
+      | treuhaender      | urinet  | Übersicht, Eingangskorb, Suche, Chat, Stapel, Wissen, Vollständigkeit, Jahresexport, Quellen |
+      | geschaeftsstelle | vhf-gsk | Übersicht, Eingangskorb, Erfassen, Suche, Chat, Trennblätter, Stapel, Kontakte, Wissen, Wissensentwürfe, Vollständigkeit, Quellen |

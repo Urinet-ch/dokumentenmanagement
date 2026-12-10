@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * Startet ein Werkzeug per {@link ProcessBuilder} mit fester Argumentliste, ohne Shell (design.md «Verarbeitung»).
@@ -32,10 +33,14 @@ class Werkzeugstarter {
 
     private static final Logger LOG = Logger.getLogger(Werkzeugstarter.class);
     private static final Duration BEENDEN_FRIST = Duration.ofSeconds(10);
-    private static final int MAX_AUSGABE = 16 * 1024;
+    private static final int MAX_AUSGABE = 1024 * 1024;
 
     /** Exit-Code und Ende der Ausgabe (nur zur Einordnung, nie loggen). */
-    record Lauf(int exitCode, String ausgabe) {
+    record Lauf(int exitCode, String ausgabe, boolean ausgabeAbgeschnitten) {
+
+        Lauf(int exitCode, String ausgabe) {
+            this(exitCode, ausgabe, false);
+        }
 
         boolean erfolgreich() {
             return exitCode == 0;
@@ -44,10 +49,16 @@ class Werkzeugstarter {
 
     private final OcrEinstellungen einstellungen;
     private final Clock uhr;
+    private final Supplier<String> containerNamen;
 
     Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr) {
+        this(einstellungen, uhr, () -> "archiv-ocr-" + UUID.randomUUID());
+    }
+
+    Werkzeugstarter(OcrEinstellungen einstellungen, Clock uhr, Supplier<String> containerNamen) {
         this.einstellungen = einstellungen;
         this.uhr = uhr;
+        this.containerNamen = containerNamen;
     }
 
     Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) throws InterruptedException {
@@ -55,7 +66,7 @@ class Werkzeugstarter {
         if (rest.isNegative() || rest.isZero()) {
             throw zeitueberschreitung(befehl);
         }
-        String container = "archiv-ocr-" + UUID.randomUUID();
+        String container = containerNamen.get();
         Path ausgabe;
         Process prozess;
         try {
@@ -83,7 +94,7 @@ class Werkzeugstarter {
             beenden(prozess, container);
             throw zeitueberschreitung(befehl);
         }
-        return new Lauf(prozess.exitValue(), ende(ausgabe));
+        return new Lauf(prozess.exitValue(), ende(ausgabe), ausgabeAbgeschnitten(ausgabe));
     }
 
     /** Vollständige Befehlszeile; im Container-Modus mit {@code docker run} ohne Netz und ohne Rechte. */
@@ -97,6 +108,10 @@ class Werkzeugstarter {
                     "-e", "HOME=/tmp", "-e", "TMPDIR=" + verzeichnis, "-e", "LANG=C.UTF-8", "-e", "OMP_THREAD_LIMIT=1",
                     "-v", verzeichnis + ":" + verzeichnis, "-w", verzeichnis, image));
         });
+        if (einstellungen.containerImage().isPresent() || System.getProperty("os.name").startsWith("Linux")) {
+            String grenze = Long.toString(einstellungen.maxSpeicherBytes());
+            zeile.addAll(List.of("/usr/bin/prlimit", "--as=" + grenze, "--data=" + grenze, "--"));
+        }
         zeile.add(befehl.programm());
         zeile.addAll(befehl.argumente());
         return zeile;
@@ -170,6 +185,14 @@ class Werkzeugstarter {
             return new String(ein.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             return "";
+        }
+    }
+
+    private static boolean ausgabeAbgeschnitten(Path ausgabe) {
+        try {
+            return Files.size(ausgabe) > MAX_AUSGABE;
+        } catch (IOException e) {
+            throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.EIN_AUSGABE, "Werkzeugausgabe nicht lesbar", e);
         }
     }
 

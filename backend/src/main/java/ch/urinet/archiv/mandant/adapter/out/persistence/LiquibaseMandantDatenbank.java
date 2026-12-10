@@ -2,7 +2,9 @@ package ch.urinet.archiv.mandant.adapter.out.persistence;
 
 import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.domain.DokumentartVorlage;
+import io.agroal.api.AgroalDataSource;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import liquibase.Scope;
 import liquibase.command.CommandScope;
 import liquibase.command.core.UpdateCommandStep;
@@ -22,6 +24,7 @@ import java.sql.Statement;
 import java.sql.Types;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
@@ -40,20 +43,34 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
      * Tabellen, in die die App-Rolle nur einfügt und aus denen sie nur liest (Req 10.3, 10.10). Zusätzlich verhindert je
      * ein Trigger UPDATE, DELETE und TRUNCATE, auch für den Eigentümer.
      */
+    // Triggergeschützte Steuer-Tabellen mit Sperren bleiben ausserhalb dieser ACL-Liste, damit UPDATE verfügbar ist.
     static final List<String> NUR_EINFUEGEN = List.of("zugriff_protokoll", "dokument_version", "benutzer_verzeichnis",
             "manifest", "manifest_zeitstempel", "protokoll_blatt", "konfiguration_version", "wissensseite_version",
-            "wissensseite_version_dokument", "wissens_log");
+            "wissensseite_version_dokument", "wissens_log", "steuer_nachlauf_vorschlag",
+            "steuer_nachlauf_korrektur", "dokument_beziehung");
+    /** Steuer-Tabellen mit Sperren behalten UPDATE, erlauben der App-Rolle aber weder DELETE noch TRUNCATE. */
+    static final List<String> KEIN_DELETE_TRUNCATE = List.of("steuer_jahresfreigabe", "steuer_markierung",
+            "steuer_markierung_version");
+    static final List<String> NUR_EINFUEGEN_PUBLIC = List.of("benutzername_sperre", "sicherung_export");
+    /** Spalten von {@code public.mandant}, die die App-Rolle ändern darf (Changeset 047): nur Einstellungen. */
+    static final List<String> REGISTER_SPALTEN_APP = List.of("geschaeftsjahr_ende", "kennungen", "wissen_freigeschaltet");
 
     private final EigentuemerVerbindung eigentuemer;
+    private final Instance<AgroalDataSource> laufzeitDatenquelle;
     private final String appRolle;
+    private final String liquibaseKontexte;
 
     public LiquibaseMandantDatenbank(EigentuemerVerbindung eigentuemer,
-                                     @ConfigProperty(name = "archiv.db.app-rolle") String appRolle) {
+                                     Instance<AgroalDataSource> laufzeitDatenquelle,
+                                     @ConfigProperty(name = "archiv.db.app-rolle") String appRolle,
+                                     @ConfigProperty(name = "quarkus.liquibase.contexts") Optional<String> liquibaseKontexte) {
         if (!ROLLE.matcher(appRolle).matches()) {
             throw new IllegalArgumentException("Ungültige App-Rolle: " + appRolle);
         }
         this.eigentuemer = eigentuemer;
+        this.laufzeitDatenquelle = laufzeitDatenquelle;
         this.appRolle = appRolle;
+        this.liquibaseKontexte = liquibaseKontexte.orElse("");
     }
 
     @Override
@@ -294,6 +311,12 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
         }
     }
 
+    /**
+     * Rechte der App-Rolle im Schema {@code public}, bei jedem Start erneut (auch nach einem Restore ohne ACLs). Im
+     * Mandantenregister liest sie und ändert nur die Einstellungen, die sie selbst pflegt (Changeset 047); Eintragen,
+     * Aktivieren und Abbau schreibt {@link PanacheMandantRegister} über die Eigentümer-Verbindung. Das REVOKE nimmt auch
+     * ein früher vergebenes Tabellenrecht zurück; alles in einer Transaktion, damit kein Zwischenstand sichtbar wird.
+     */
     @Override
     public void gemeinsamesSchemaBerechtigen() {
         try (Connection verbindung = eigentuemer.oeffnen(); Statement befehl = verbindung.createStatement()) {
@@ -301,14 +324,54 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
             if (!rolleVorhanden(verbindung)) {
                 return;
             }
-            befehl.execute("grant usage on schema public to " + appRolle);
-            befehl.execute("grant select, insert, update, delete on public.mandant, public.auftrag, public.api_client, "
-                    + "public.verwaltung_vorgang to "
-                    + appRolle);
-            befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
+
+            verbindung.setAutoCommit(false);
+            try {
+                gemeinsameRechte(befehl);
+                verbindung.commit();
+            } catch (SQLException | RuntimeException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
         } catch (SQLException e) {
             throw new IllegalStateException("Rechte im Schema public nicht vergeben", e);
         }
+    }
+
+    @Override
+    public void migrationenPruefen(String schema) {
+        String changelog = schema.equals("public") ? "db/public/changelog.xml" : CHANGELOG;
+        if (!schema.equals("public")) {
+            pruefen(schema);
+        }
+        try (Connection verbindung = laufzeitDatenquelle.get().getConnection()) {
+            LiquibaseChangelogPruefung.pruefen(verbindung, schema, changelog, liquibaseKontexte);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Liquibase-Stand im Schema " + schema
+                    + " kann mit der Laufzeitrolle nicht geprüft werden; SELECT-Rechte auf databasechangelog prüfen", e);
+        }
+    }
+
+    private void gemeinsameRechte(Statement befehl) throws SQLException {
+        befehl.execute("grant usage on schema public to " + appRolle);
+        befehl.execute("grant select on public.databasechangelog to " + appRolle);
+        befehl.execute("revoke all on public.databasechangeloglock from " + appRolle);
+        befehl.execute("revoke all on public.mandant from " + appRolle);
+        befehl.execute("grant select on public.mandant to " + appRolle);
+        befehl.execute("grant update (" + String.join(", ", REGISTER_SPALTEN_APP) + ") on public.mandant to "
+                + appRolle);
+        befehl.execute("grant select, insert, update, delete on public.auftrag, public.api_client, "
+                + "public.verwaltung_vorgang to "
+                + appRolle);
+        befehl.execute("grant select, insert, update on public.mandant_budget to " + appRolle);
+        for (String tabelle : NUR_EINFUEGEN_PUBLIC) {
+            befehl.execute("grant select, insert on public." + tabelle + " to " + appRolle);
+        }
+        befehl.execute("grant select on public.benutzername_sperre_status to " + appRolle);
+        befehl.execute("grant select, insert, update, delete on public.token_widerruf to " + appRolle);
+        befehl.execute("grant usage, select on all sequences in schema public to " + appRolle);
     }
 
     private void migrieren(Connection verbindung, String schema) {
@@ -324,6 +387,7 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                     new CommandScope(UpdateCommandStep.COMMAND_NAME)
                             .addArgumentValue(DbUrlConnectionArgumentsCommandStep.DATABASE_ARG, datenbank)
                             .addArgumentValue(UpdateCommandStep.CHANGELOG_FILE_ARG, CHANGELOG)
+                            .addArgumentValue(UpdateCommandStep.CONTEXTS_ARG, liquibaseKontexte)
                             .execute());
         } catch (Exception e) {
             throw new IllegalStateException("Liquibase db/mandant für " + schema + " fehlgeschlagen", e);
@@ -350,7 +414,8 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
     /**
      * Die App-Rolle liest und schreibt, legt aber keine Tabellen an; ohne die Rolle (Dev Services) entfällt das. Auf den
      * Tabellen aus {@link #NUR_EINFUEGEN} entzieht sie UPDATE, DELETE und TRUNCATE wieder, in derselben Transaktion wie
-     * das GRANT (auch über die Default Privileges vergebene Rechte).
+     * das GRANT (auch über die Default Privileges vergebene Rechte). Für {@link #KEIN_DELETE_TRUNCATE} bleiben
+     * UPDATE-Rechte für die Tabellen-Sperren bestehen.
      */
     private void berechtigen(Statement befehl, String schema) throws SQLException {
         if (!rolleVorhanden(befehl.getConnection())) {
@@ -363,9 +428,15 @@ public class LiquibaseMandantDatenbank implements MandantDatenbank {
                 + " grant select, insert, update, delete on tables to " + appRolle);
         befehl.execute("alter default privileges in schema " + schema + " grant usage, select on sequences to " + appRolle);
         befehl.execute("revoke all on " + schema + ".databasechangelog, " + schema + ".databasechangeloglock from " + appRolle);
+        befehl.execute("grant select on " + schema + ".databasechangelog to " + appRolle);
         for (String tabelle : NUR_EINFUEGEN) {
             if (tabelleVorhanden(befehl.getConnection(), schema, tabelle)) {
                 befehl.execute("revoke update, delete, truncate on " + schema + "." + tabelle + " from " + appRolle);
+            }
+        }
+        for (String tabelle : KEIN_DELETE_TRUNCATE) {
+            if (tabelleVorhanden(befehl.getConnection(), schema, tabelle)) {
+                befehl.execute("revoke delete, truncate on " + schema + "." + tabelle + " from " + appRolle);
             }
         }
     }

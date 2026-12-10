@@ -2,6 +2,30 @@
 
 Quarkus-Modul für API und Worker. Allgemeiner Einstieg und Start im Profil `dev`: [README im Wurzelverzeichnis](../README.md).
 
+## Szenarien lokal ausführen
+
+Für den Backend-Shard 1 (Spec 01) aus dem Repository-Hauptverzeichnis:
+
+```bash
+mvn -ntp -f backend/pom.xml test -Dtest=SzenarienTest \
+  -Dquarkus.http.test-port=0 -Dquarkus.quinoa=false
+```
+
+Docker muss für die Dev Services verfügbar sein. Der Szenario-Runner startet die KI-WireMock-Ressource selbst; externe
+KI-Dienste oder Zugangsdaten sind nicht nötig.
+
+Für einzelne Features und Tags den lokalen Runner ohne fest vorgegebene Cucumber-Optionen verwenden:
+
+```bash
+mvn -ntp -f backend/pom.xml test -Dtest=LokaleSzenarienIT -Dquarkus.http.test-port=0 \
+  -Dcucumber.glue=ch.urinet.archiv \
+  -Dcucumber.features=classpath:features/steuerunterlagen/ki-erfassung.feature \
+  '-Dcucumber.filter.tags=@spec-11 and not @browser'
+```
+
+Mehrere Feature-Pfade werden durch Kommas getrennt. Bei `SzenarienTest` und `SzenarienRestTest` überschreiben die
+festen Runner-Optionen diese Filter; für einen vollständigen Shard dort den jeweiligen Runner ohne Filter starten.
+
 ## Lokales Modell (LM Studio)
 
 Das Profil `lokal` (ADR-012, Req 16.20–16.22, design.md «KI», Abschnitt «Profil `lokal`») ist **nur für den

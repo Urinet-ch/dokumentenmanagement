@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="165-vollstaendigkeit-identitaetsschluessel" author="archiv">
+        <sql>
+            insert into vollstaendigkeit_identitaet_schluessel (id, geheimnis)
+            values (1, decode(replace(gen_random_uuid()::text, '-', '') ||
+                              replace(gen_random_uuid()::text, '-', ''), 'hex'))
+            on conflict (id) do nothing
+        </sql>
+        <rollback>
+            <sql>select 1</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

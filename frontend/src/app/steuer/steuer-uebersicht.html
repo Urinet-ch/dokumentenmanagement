@@ -1,0 +1,135 @@
+<div class="seitenkopf">
+  <p class="vorzeile">{{ gruppe }}</p>
+  <h1>{{ texte.titel }}</h1>
+  <p>{{ texte.einleitung }}</p>
+</div>
+<section class="karte">
+  <div class="felder">
+    <label class="feld" for="steuerjahr">
+      <span>{{ texte.jahr }}</span>
+      <input id="steuerjahr" type="number" min="1" max="9999" [value]="jahr()" [disabled]="laedt()"
+        (input)="jahrAendern($event)">
+    </label>
+  </div>
+  <div><button mat-flat-button type="button" [disabled]="laedt()" (click)="laden()">{{ texte.anzeigen }}</button></div>
+</section>
+@if (darfMappe()) {
+  <section class="karte">
+    <h2>{{ texte.mappeTitel }}</h2>
+    <p>{{ texte.mappeHinweis }}</p>
+    <button mat-flat-button type="button" [disabled]="mappeLaedt()" (click)="mappeAnfordern()">{{ texte.mappeAnfordern }}</button>
+    @if (mappeFehler(); as text) {
+      <p class="hinweis gefahr" role="alert">{{ text }}</p>
+    }
+    @if (mappeId && !mappe() && mappeFehler()) {
+      <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeAktualisieren()">{{ texte.mappeAktualisieren }}</button>
+    }
+    @if (mappe(); as stand) {
+      <p role="status">{{ texte.mappeStatus(stand.steuerjahr, stand.status) }}</p>
+      @if (stand.status === 'OFFEN') {
+        <p>{{ texte.mappeFortschritt(stand.fortschrittDokumente, stand.anzahlDokumente) }}</p>
+      }
+      @if (stand.status === 'ABGELAUFEN') {
+        <p>{{ texte.mappeAbgelaufen }}</p>
+      }
+      @if (stand.status === 'FEHLER' && stand.fehlermeldung) {
+        <p>{{ stand.fehlermeldung }}</p>
+      }
+      @if (mappePollingBeendet()) {
+        <p>{{ texte.mappePollingBeendet }}</p>
+      }
+      <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeAktualisieren()">{{ texte.mappeAktualisieren }}</button>
+      @if (stand.status === 'FERTIG') {
+        <button mat-stroked-button type="button" [disabled]="mappeLaedt()" (click)="mappeHerunterladen()">{{ texte.mappeDownload }}</button>
+      }
+    }
+  </section>
+}
+@if (fehler(); as text) {
+  <div class="hinweis gefahr" role="alert"><p>{{ text }}</p></div>
+}
+@if (meldung(); as text) {
+  <p role="status">{{ text }}</p>
+}
+@if (laedt()) {
+  <mat-progress-bar mode="indeterminate" [attr.aria-label]="texte.laden"></mat-progress-bar>
+}
+@if (zeilen(); as stand) {
+  @if (stand.length === 0 && seite() === 0) {
+    <p class="leer">{{ texte.leer }}</p>
+  } @else {
+    @if (darfGemeinsamAendern()) {
+      <section class="karte">
+        <h2>{{ texte.mehrfach }}</h2>
+        <div class="felder">
+          <label class="feld" for="neues-steuerjahr">
+            <span>{{ texte.neuesJahr }}</span>
+            <input id="neues-steuerjahr" type="number" min="1" max="9999" [value]="neuesJahr()"
+              [disabled]="laedt()" (input)="feldAendern('jahr', $event)">
+          </label>
+          <label class="feld" for="neue-steuerkategorie">
+            <span>{{ texte.neueKategorie }}</span>
+            <input id="neue-steuerkategorie" type="text" maxlength="100" [value]="neueKategorie()"
+              [disabled]="laedt()" (input)="feldAendern('kategorie', $event)">
+          </label>
+          <label class="feld" for="steuer-begruendung">
+            <span>{{ texte.begruendung }}</span>
+            <input id="steuer-begruendung" type="text" maxlength="1000" [value]="begruendung()"
+              [disabled]="laedt()" (input)="feldAendern('begruendung', $event)">
+          </label>
+        </div>
+        <div><button mat-flat-button type="button" [disabled]="laedt() || ausgewaehlt().size === 0"
+          (click)="gemeinsamAendern()">{{ texte.gemeinsamAendern }}</button></div>
+      </section>
+    }
+    <section class="karte">
+      <h2>{{ texte.jahressumme }}</h2>
+      @for (summe of jahressummen(); track summe[0]) {
+        <p>{{ betrag(summe[1], summe[0]) }}</p>
+      }
+    </section>
+    <section class="karte">
+      <p role="status">{{ texte.seitenhinweis(seite() + 1) }}</p>
+      <button mat-stroked-button type="button" [disabled]="laedt() || seite() === 0"
+        (click)="laden(seite() - 1)">{{ texte.vorherigeSeite }}</button>
+      <button mat-stroked-button type="button" [disabled]="laedt() || !weitere()"
+        (click)="laden(seite() + 1)">{{ texte.naechsteSeite }}</button>
+    </section>
+    @for (gruppe of kategorien(); track gruppe.summe.kategorieCode + ':' + gruppe.summe.waehrung) {
+      <section class="karte">
+        <h2>{{ gruppe.summe.kategorieName }}</h2>
+        <p>{{ texte.kategoriesumme }}: {{ betrag(gruppe.summe.kategorieSumme, gruppe.summe.waehrung) }}</p>
+        @if (gruppe.zeilen.length === 0) {
+          <p>{{ texte.keineZeilenAufSeite }}</p>
+        } @else {
+          <div class="tabelle-rahmen">
+            <table class="tabelle">
+              <thead><tr>
+                @if (darfGemeinsamAendern()) {
+                  <th>{{ texte.auswahl }}</th>
+                }
+                <th>{{ texte.datum }}</th><th>{{ texte.partner }}</th><th>{{ texte.betrag }}</th><th>{{ texte.status }}</th><th>{{ texte.quelle }}</th>
+              </tr></thead>
+              <tbody>
+                @for (zeile of gruppe.zeilen; track zeile.markierungId) {
+                  <tr>
+                    @if (darfGemeinsamAendern()) {
+                      <td><input type="checkbox" [checked]="ausgewaehlt().has(zeile.markierungId)"
+                        [disabled]="laedt()" [attr.aria-label]="texte.auswaehlen(zeile.kategorieName, datum(zeile.datum), zeile.partner)"
+                        (change)="auswahlAendern(zeile, $event)"></td>
+                    }
+                    <td>{{ datum(zeile.datum) }}</td>
+                    <td>{{ zeile.partner }}</td>
+                    <td class="zahl">{{ betrag(zeile.betrag, zeile.waehrung) }}</td>
+                    <td>{{ texte.bestaetigt }}</td>
+                    <td><a [routerLink]="['/dokument', zeile.dokumentId]">{{ texte.dokumentOeffnen }}</a></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+}

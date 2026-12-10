@@ -40,6 +40,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -48,18 +49,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Laufzeit der Volltextsuche mit 10'000 synthetischen Dokumenten (Aufgabe 4.5, Req 14.3): gemessen wird der
- * Anwendungsfall mit Sichtregel, Rang, Auszug und Zähler, ohne HTTP. Jedes Dokument trägt einen synthetischen
- * Dateinamen, ein Teil der Suchbegriffe steht nur dort (Aufgabe 4.10, Req 14.8). Die Grenze ist locker (Stufe A und lokale Rechner
- * sind klein, tech.md: Leistungsziele erst auf Stufe B mit 50'000 Dokumenten, Aufgabe 5.11); der Messwert steht in
- * der Ausgabe und in design.md. Die Variante ohne Dateinamen (Werkzeuge anderer Sprachmodelle, Spec 01, Req 3.13) misst
- * dieselben Suchen über den {@link SuchePort} und belegt mit {@code EXPLAIN}, dass der Ausdrucksindex aus Changeset 028
- * greift (Spec 02, Aufgabe 7.1a).
+ * Anwendungsfall mit Sichtregel, Rang, Auszug und Zähler, ohne HTTP. Die Zeitnahme beginnt im Worker direkt vor dem
+ * Anwendungsfall, nicht vor der Übergabe an den Worker. Jedes Dokument trägt einen synthetischen Dateinamen, ein Teil der
+ * Suchbegriffe steht nur dort (Aufgabe 4.10, Req 14.8). Die Grenze ist locker (Stufe A und lokale Rechner sind klein,
+ * tech.md: Leistungsziele erst auf Stufe B mit 50'000 Dokumenten, Aufgabe 5.11); der Messwert steht in der Ausgabe und
+ * in design.md. Die Variante ohne Dateinamen (Werkzeuge anderer Sprachmodelle, Spec 01, Req 3.13) misst dieselben Suchen
+ * über den {@link SuchePort} und belegt mit {@code EXPLAIN}, dass der Ausdrucksindex aus Changeset 028 greift
+ * (Spec 02, Aufgabe 7.1a).
  */
 @QuarkusTest
 class SucheLeistungTest {
 
+    private record Messung<T>(T ergebnis, long dauerNanos) {
+    }
+
     private static final int DOKUMENTE = 10_000;
-    private static final int SUCHEN = 100;
+    private static final int SUCHEN = 200;
+    // Zehn Aufrufe je Abfrageform für JIT und Verbindungen, ohne die gemessenen Anfragen vorwegzunehmen.
+    private static final int AUFWAERMEN = 50;
     private static final String MANDANT = "urinet";
     private static final String[] ARTEN = {"AUSGANGSRECHNUNG", "LIEFERANTENBELEG", "OFFERTE", "QUITTUNG", "VERTRAG",
             "KORRESPONDENZ", "LOHNABRECHNUNG", "VERSICHERUNG"};
@@ -72,6 +79,8 @@ class SucheLeistungTest {
     private static final String[] DATEIWOERTER = {"Scan", "Kassenzettel", "Fotobeleg", "Ablage", "Einzahlung"};
     private static final String[] PARTNER = {"Probe Sport AG", "Muster Bau GmbH", "Beispiel Technik", "Test Verein",
             "Feld Garage", "Stern Druck AG", "Wald Holz GmbH", "Linden Treuhand"};
+    private static final String[] AUFWAERM_WOERTER = {"Sport", "Bau", "Technik", "Garage", "Druck", "Holz",
+            "Treuhand"};
     private static final String[] VERTRAULICHKEIT = {"NORMAL", "NORMAL", "NORMAL", "INTERN", "PERSONAL"};
 
     @Inject
@@ -95,9 +104,11 @@ class SucheLeistungTest {
     private final Random zufall = new Random(45);
     private final List<UUID> ids = new ArrayList<>();
     private final String lauf = "lauf" + Long.toHexString(new Random().nextLong());
+    private Integer privatKonfigurationVersion;
 
     @BeforeEach
     void dokumenteAnlegen() throws SQLException {
+        privatKonfigurationVersion = null;
         String schema = new MandantCode(MANDANT).schema();
         try (Connection verbindung = datenbank.get().getConnection()) {
             try (PreparedStatement abfrage = verbindung.prepareStatement("select 1 from public.mandant where code = ?")) {
@@ -167,6 +178,7 @@ class SucheLeistungTest {
 
     @AfterEach
     void aufraeumen() throws SQLException {
+        privatKonfigurationZuruecksetzen();
         Testdokumente.loeschen(datenbank.get(), MANDANT, ids);
     }
 
@@ -175,18 +187,23 @@ class SucheLeistungTest {
         List<Benutzer> benutzer = List.of(new Benutzer("fabian", Rolle.INHABER), new Benutzer("joel", Rolle.MITARBEITER),
                 new Benutzer("treuhand", Rolle.TREUHAENDER));
         List<Suchanfrage> anfragen = anfragen();
+        List<Suchanfrage> aufwaermAnfragen = aufwaermAnfragen();
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
         ExecutorService worker = Executors.newSingleThreadExecutor();
         long[] dauer = new long[SUCHEN];
         long treffer = 0;
         try {
             // Aufwärmen (JIT, Verbindungen, Cache), nicht gemessen
-            for (int i = 0; i < 10; i++) {
-                suchen(worker, benutzer.get(i % benutzer.size()), anfragen.get(i));
+            for (int i = 0; i < AUFWAERMEN; i++) {
+                suchen(worker, benutzer.get(i % benutzer.size()), aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
-                long start = System.nanoTime();
-                treffer += suchen(worker, benutzer.get(i % benutzer.size()), anfragen.get(i)).gesamt();
-                dauer[i] = System.nanoTime() - start;
+                Benutzer benutzerFuerSuche = benutzer.get(i % benutzer.size());
+                Suchanfrage anfrage = anfragen.get(i);
+                Messung<Suchergebnis> messung = messen(worker, () -> kontext.mit(new MandantCode(MANDANT),
+                        () -> suche.suchen(benutzerFuerSuche, anfrage)));
+                treffer += messung.ergebnis().gesamt();
+                dauer[i] = messung.dauerNanos();
             }
         } finally {
             worker.shutdown();
@@ -206,18 +223,24 @@ class SucheLeistungTest {
         List<Benutzer> benutzer = List.of(new Benutzer("fabian", Rolle.INHABER), new Benutzer("joel", Rolle.MITARBEITER),
                 new Benutzer("treuhand", Rolle.TREUHAENDER));
         List<Suchanfrage> anfragen = anfragen();
+        List<Suchanfrage> aufwaermAnfragen = aufwaermAnfragen();
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
         ExecutorService worker = Executors.newSingleThreadExecutor();
         long[] dauer = new long[SUCHEN];
         long treffer = 0;
         String plan;
         try {
-            for (int i = 0; i < 10; i++) {
-                ohneDateiname(worker, benutzer.get(i % benutzer.size()), anfragen.get(i));
+            for (int i = 0; i < AUFWAERMEN; i++) {
+                ohneDateiname(worker, benutzer.get(i % benutzer.size()), aufwaermAnfragen.get(i));
             }
             for (int i = 0; i < SUCHEN; i++) {
-                long start = System.nanoTime();
-                treffer += ohneDateiname(worker, benutzer.get(i % benutzer.size()), anfragen.get(i)).gesamt();
-                dauer[i] = System.nanoTime() - start;
+                Benutzer benutzerFuerSuche = benutzer.get(i % benutzer.size());
+                Suchanfrage anfrage = anfragen.get(i);
+                Messung<Suchergebnis> messung = messen(worker, () -> kontext.mit(new MandantCode(MANDANT),
+                        () -> QuarkusTransaction.requiringNew()
+                                .call(() -> port.suchen(anfrage, Sichtregel.fuer(benutzerFuerSuche), false))));
+                treffer += messung.ergebnis().gesamt();
+                dauer[i] = messung.dauerNanos();
             }
             // ein seltener Begriff (Nummer im Titel genau eines Dokuments), damit der Planer den Index wählen kann
             plan = plan(worker, benutzer.get(1), anfrage("4711", null, null, null, null));
@@ -233,6 +256,87 @@ class SucheLeistungTest {
         assertThat(plan).as("EXPLAIN der Suche ohne Dateinamen").contains("dokument_volltext_ohne_dateiname_ix");
         assertThat(treffer).as("die Suchen finden Dokumente").isPositive();
         assertThat(p95).as("p95 in ms").isLessThan(1_000);
+    }
+
+    @Test
+    void suchePrivatmandantMitZehntausendDokumenten() throws Exception {
+        privatKonfigurationVersion = privatKonfigurationAnlegen();
+        Benutzer treuhaender = new Benutzer("treuhand", Rolle.TREUHAENDER);
+        List<Suchanfrage> anfragen = anfragen();
+        List<Suchanfrage> aufwaermAnfragen = aufwaermAnfragen();
+        assertThat(aufwaermAnfragen).doesNotContainAnyElementsOf(anfragen);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        long[] dauer = new long[SUCHEN];
+        long treffer = 0;
+        try {
+            for (int i = 0; i < AUFWAERMEN; i++) {
+                suchen(worker, treuhaender, aufwaermAnfragen.get(i));
+            }
+            for (int i = 0; i < SUCHEN; i++) {
+                Suchanfrage anfrage = anfragen.get(i);
+                Messung<Suchergebnis> messung = messen(worker, () -> kontext.mit(new MandantCode(MANDANT),
+                        () -> suche.suchen(treuhaender, anfrage)));
+                treffer += messung.ergebnis().gesamt();
+                dauer[i] = messung.dauerNanos();
+            }
+        } finally {
+            worker.shutdown();
+        }
+        Arrays.sort(dauer);
+        long median = dauer[SUCHEN / 2] / 1_000_000;
+        long p95 = dauer[SUCHEN * 95 / 100] / 1_000_000;
+        long max = dauer[SUCHEN - 1] / 1_000_000;
+        System.out.printf("Privatmandant-Suche mit %d Dokumenten: Median %d ms, p95 %d ms, Max %d ms "
+                + "(%d Suchen, keine freigegebenen Jahre)%n", DOKUMENTE, median, p95, max, SUCHEN);
+        assertThat(treffer).as("ohne Jahresfreigabe bleiben die Suchtreffer verborgen").isZero();
+        assertThat(p95).as("p95 in ms").isLessThan(1_000);
+    }
+
+    private int privatKonfigurationAnlegen() throws SQLException {
+        String schema = new MandantCode(MANDANT).schema();
+        String sql = """
+                with aktuell as (
+                    select quelle, inhalt from %s.konfiguration_version order by version desc limit 1
+                ), geaendert as (
+                    select quelle, jsonb_set(inhalt, '{steuer,mandantenart}', '"PRIVAT"'::jsonb, true) as inhalt
+                    from aktuell
+                )
+                insert into %s.konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
+                select (select max(version) + 1 from %s.konfiguration_version), 'synthetischer-test',
+                       'Leistungsmessung Privatmandant', quelle, inhalt,
+                       encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
+                from geaendert
+                returning version
+                """.formatted(schema, schema, schema);
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement(sql);
+             ResultSet zeile = abfrage.executeQuery()) {
+            assertThat(zeile.next()).isTrue();
+            return zeile.getInt(1);
+        }
+    }
+
+    private void privatKonfigurationZuruecksetzen() throws SQLException {
+        if (privatKonfigurationVersion == null) {
+            return;
+        }
+        String schema = new MandantCode(MANDANT).schema();
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement();
+                 PreparedStatement loeschen = verbindung.prepareStatement(
+                         "delete from " + schema + ".konfiguration_version where version = ?")) {
+                befehl.execute("set local session_replication_role = replica");
+                loeschen.setInt(1, privatKonfigurationVersion);
+                loeschen.executeUpdate();
+                verbindung.commit();
+            } catch (SQLException e) {
+                verbindung.rollback();
+                throw e;
+            } finally {
+                verbindung.setAutoCommit(true);
+            }
+        }
     }
 
     private Suchergebnis ohneDateiname(ExecutorService worker, Benutzer benutzer, Suchanfrage anfrage)
@@ -255,7 +359,7 @@ class SucheLeistungTest {
                 }))).get(30, TimeUnit.SECONDS);
     }
 
-    /** Dieselben 100 Suchen je Lauf; jede zehnte nach einem Wort, das nur in Dateinamen steht. */
+    /** Dieselben 200 Suchen je Lauf; jede zehnte nach einem Wort, das nur in Dateinamen steht. */
     private List<Suchanfrage> anfragen() {
         List<Suchanfrage> anfragen = new ArrayList<>();
         for (int i = 0; i < SUCHEN; i++) {
@@ -272,6 +376,24 @@ class SucheLeistungTest {
         return anfragen;
     }
 
+    private List<Suchanfrage> aufwaermAnfragen() {
+        List<Suchanfrage> anfragen = new ArrayList<>();
+        for (int i = 0; i < AUFWAERMEN; i++) {
+            String begriff = AUFWAERM_WOERTER[i % AUFWAERM_WOERTER.length];
+            String zweitesWort = AUFWAERM_WOERTER[(i + 1) % AUFWAERM_WOERTER.length];
+            String ausgeschlossen = AUFWAERM_WOERTER[(i + 2) % AUFWAERM_WOERTER.length];
+            anfragen.add(switch (i % 5) {
+                case 0 -> anfrage(begriff, null, null, null, null);
+                case 1 -> anfrage(begriff + " " + zweitesWort, null, null, null, null);
+                case 2 -> anfrage(begriff, ARTEN[i % ARTEN.length], LocalDate.of(2024, 1, 1), Richtung.EINNAHME, null);
+                case 3 -> anfrage("\"" + begriff + " " + zweitesWort + "\" -" + ausgeschlossen, null, null, null, null);
+                default -> anfrage(null, ARTEN[i % ARTEN.length], LocalDate.of(2023, 1, 1), null,
+                        String.format("%d-%03d", 2023 + i % 3, i * 3 + 1));
+            });
+        }
+        return anfragen;
+    }
+
     private static Suchanfrage anfrage(String begriff, String art, LocalDate datumVon, Richtung richtung,
                                        String belegnummer) {
         return new Suchanfrage(begriff, art, null, datumVon, null, null, null, richtung, null, null, null, belegnummer,
@@ -281,6 +403,14 @@ class SucheLeistungTest {
     private Suchergebnis suchen(ExecutorService worker, Benutzer benutzer, Suchanfrage anfrage) throws Exception {
         return worker.submit(() -> kontext.mit(new MandantCode(MANDANT), () -> suche.suchen(benutzer, anfrage)))
                 .get(30, TimeUnit.SECONDS);
+    }
+
+    private <T> Messung<T> messen(ExecutorService worker, Callable<T> arbeit) throws Exception {
+        return worker.submit(() -> {
+            long start = System.nanoTime();
+            T ergebnis = arbeit.call();
+            return new Messung<>(ergebnis, System.nanoTime() - start);
+        }).get(30, TimeUnit.SECONDS);
     }
 
     private String wort() {

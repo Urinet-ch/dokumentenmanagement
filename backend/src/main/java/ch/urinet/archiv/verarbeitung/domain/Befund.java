@@ -13,12 +13,15 @@ import java.util.regex.Pattern;
 public record Befund(Quelle quelle, String gegenstand, String status, Instant erstmals) {
 
     public static final String DUBLETTENPRUEFUNG_FEHLER = "DUBLETTENPRUEFUNG_FEHLER";
+    /** Stapel in {@code GETRENNT}, alle Dokumente entschieden, Abschluss länger als die Grenze offen (Spec 09, 28.9). */
+    public static final String STAPEL_ABSCHLUSS_OFFEN = "STAPEL_ABSCHLUSS_OFFEN";
+    public static final String STAPEL_ENTSCHEID_UNGUELTIG = "STAPEL_ENTSCHEID_UNGUELTIG";
 
     private static final Pattern GEGENSTAND = Pattern.compile("[A-Za-z0-9-]{1,64}");
     private static final Pattern STATUS = Pattern.compile("[A-Z_]{1,40}");
 
     public enum Quelle {
-        DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM;
+        DOKUMENT, MANIFEST, SICHERUNG, VERWALTUNG, ABGLEICH, VERWALTUNGSALARM, SCAN;
 
         /** Präfix der Schlüssel dieser Quelle in der Tabelle {@code alarm}. */
         public String praefix() {

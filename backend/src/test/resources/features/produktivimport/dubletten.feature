@@ -31,3 +31,34 @@ Funktionalität: Fachliche Dubletten und Hauptfassung
     Und das Sprachmodell ist bereit
     Wenn zwei synthetische Belege mit gleichem Partner und unterschiedlichen Nummern KI-Vorschläge erhalten
     Dann erkennt das Archiv die unbestätigten Belege als wahrscheinliche Dubletten
+
+  @req-11.6 @req-11.7
+  Szenariogrundriss: Verknüpfungen werden versioniert und nur einmal entschieden
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Und ein verwerfbarer synthetischer Dublettentreffer liegt vor
+    Wenn der Inhaber den Dublettentreffer als «<aktion>» entscheidet
+    Dann ist die Verknüpfung «<aktion>» mit Grund und Nebenfassung gespeichert
+    Und ein zweiter Dublettenentscheid ergibt DUBLETTE_STATUS
+
+    Beispiele:
+      | aktion        |
+      | FASSUNG       |
+      | UNTERSCHRIEBEN |
+      | ANHANG        |
+
+  @req-11.6
+  Szenario: Ein Inhaber verwirft eine fachliche Dublette
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Und ein verwerfbarer synthetischer Dublettentreffer liegt vor
+    Wenn der Inhaber den Dublettentreffer als «VERWERFEN» entscheidet
+    Dann ist das Dokument mit Grund verworfen und die Dublettenbeziehung gespeichert
+    Und ein zweiter Dublettenentscheid ergibt DUBLETTE_STATUS
+
+  @req-11.3
+  Szenario: Aliasse bilden keine Ketten
+    Angenommen der Generator ist bereit
+    Und der Generator von «urinet» hat ein API-Token
+    Und der Dublettentest hat einen Alias zu einer synthetischen Rechnungsnummer
+    Dann lehnt das Archiv einen Alias vom bisherigen Ziel zu einer weiteren Nummer ab

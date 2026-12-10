@@ -23,6 +23,14 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
     }
   });
 
+  it('ordnet die Anleitung zur Startseitenanpassung der Startseite ohne Rollenbedingung zu', () => {
+    const eintrag = HILFE_KATALOG.find(({ anker }) => anker === 'startseite');
+    expect(eintrag?.titel).toBe('Startseite anpassen');
+    expect(eintrag?.datei).toBe('/anleitung/startseite.md');
+    expect(eintrag?.pfade).toEqual(['/']);
+    expect(eintrag?.bedingung).toBeUndefined();
+  });
+
   it('jede Datei im Ordner steht im Katalog', () => {
     const dateien = fs.readdirSync(ORDNER).sort();
     expect(dateien).toEqual(HILFE_KATALOG.map((eintrag) => `${eintrag.anker}.md`).sort());
@@ -74,8 +82,8 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
 
   it('führt die Abschnitte in der Reihenfolge von Req 6.1 und Unterabschnitte nur unter ihrem Abschnitt', () => {
     // Req 6.1; die Abschnitte kommen mit 22.5 bis 22.7, darum genügt hier die Reihenfolge der vorhandenen.
-    const reihenfolge = ['erste-schritte', 'erfassen', 'eingangskorb', 'suche', 'chat', 'dokument', 'kontakte', 'wissen',
-      'importe', 'quellen', 'jahresexport', 'verwaltung', 'probleme'];
+    const reihenfolge = ['erste-schritte', 'startseite', 'erfassen', 'eingangskorb', 'stapel', 'suche', 'chat', 'dokument', 'kontakte', 'wissen',
+      'importe', 'quellen', 'vollstaendigkeit', 'steuer', 'jahresexport', 'verwaltung', 'probleme'];
     const abschnitte = HILFE_KATALOG.filter((e) => !e.eltern).map((e) => e.anker);
     expect(abschnitte.every((a) => reihenfolge.includes(a)), abschnitte.join(', ')).toBe(true);
     expect(abschnitte).toEqual(reihenfolge.filter((a) => abschnitte.includes(a)));
@@ -87,15 +95,31 @@ describe('Hilfe-Katalog (Spec 07, Req 7.2)', () => {
     });
   });
 
+  it('zeigt die Stapel-Anleitung nur mit A25 und ordnet sie der Stapelseite zu', () => {
+    const eintrag = HILFE_KATALOG.find((e) => e.anker === 'stapel');
+    expect(eintrag?.bedingung).toEqual({ eine: ['A25'] });
+    expect(eintrag?.pfade).toEqual(['/stapel']);
+    expect(ROLLEN.filter((rolle) => bedingungErfuellt(eintrag?.bedingung, rolle))).toEqual([
+      'inhaber',
+      'geschaeftsstelle',
+      'treuhaender',
+    ]);
+  });
+
   it('Bestand und Verwaltung nach design.md «Hilfe-Katalog» (Aufgabe 22.7)', () => {
     const erwartet: Record<string, { eine: string[]; eltern?: string; pfade?: string[] }> = {
       importe: { eine: ['A12'], pfade: ['/importe'] },
       quellen: { eine: ['A27'], pfade: ['/quellen'] },
+      vollstaendigkeit: { eine: ['VOLLSTAENDIGKEIT'], pfade: ['/vollstaendigkeit'] },
+      steuer: { eine: ['A32'], pfade: ['/steuer'] },
       jahresexport: { eine: ['EXPORT'], pfade: ['/export'] },
       verwaltung: { eine: ['A11', 'A13', 'A14'], pfade: ['/verwaltung/benutzer', '/verwaltung/einstellungen'] },
       'verwaltung-dokumentarten': { eine: ['A11'], eltern: 'verwaltung', pfade: ['/verwaltung/dokumentarten'] },
       'verwaltung-protokoll': { eine: ['A13'], eltern: 'verwaltung', pfade: ['/verwaltung/protokoll'] },
       'verwaltung-api-tokens': { eine: ['A14'], eltern: 'verwaltung', pfade: ['/verwaltung/api-tokens'] },
+      'verwaltung-steuer': { eine: ['A11'], eltern: 'verwaltung' },
+      'jahresexport-steuer': { eine: ['EXPORT'], eltern: 'jahresexport' },
+      'chat-steuer': { eine: ['A2'], eltern: 'chat' },
     };
     for (const [anker, soll] of Object.entries(erwartet)) {
       const eintrag = HILFE_KATALOG.find((e) => e.anker === anker);

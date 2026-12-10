@@ -3,15 +3,20 @@ package ch.urinet.archiv.ablage.adapter.out.s3;
 import ch.urinet.archiv.ablage.adapter.out.AblageEinstellungen;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.Sperrmodus;
+import ch.urinet.archiv.ablage.domain.Stufenregel;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherung.application.RestoreBucketNochGesperrt;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZiel;
+import ch.urinet.archiv.sicherung.application.WiederherstellungsZielKeinZugriff;
 import ch.urinet.archiv.sicherung.application.WiederherstellungsZielNichtGeeignet;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
 import software.amazon.awssdk.services.s3.model.ObjectLockEnabled;
+import software.amazon.awssdk.services.s3.model.ObjectLockLegalHoldStatus;
 import software.amazon.awssdk.services.s3.model.ObjectLockRetention;
 import software.amazon.awssdk.services.s3.model.ObjectLockRetentionMode;
 import software.amazon.awssdk.services.s3.model.S3Exception;
@@ -20,26 +25,38 @@ import java.io.EOFException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /** S3-Ziel für eine Wiederherstellung; lädt zuerst ungesperrt und setzt die geprüfte Sperre danach. */
 @ApplicationScoped
 public class S3Wiederherstellung implements WiederherstellungsZiel {
 
     private static final String OBJEKT_TYP = "application/octet-stream";
+    private static final int SEITENGROESSE = 100;
+    private static final int MAX_SEITEN = 1000;
+    private static final Duration PROBE_SICHERHEITSABSTAND = Duration.ofMinutes(5);
 
     private final S3Client s3;
     private final AblageEinstellungen einstellungen;
+    private final boolean stufeP;
     private final ThreadLocal<Zielzustand> zustand = new ThreadLocal<>();
 
-    @Inject
     public S3Wiederherstellung(S3Client s3, AblageEinstellungen einstellungen) {
+        this(s3, einstellungen, Optional.empty());
+    }
+
+    @Inject
+    public S3Wiederherstellung(S3Client s3, AblageEinstellungen einstellungen,
+                               @ConfigProperty(name = "archiv.stufe") Optional<String> stufe) {
         this.s3 = BypassVerbot.pruefen(Objects.requireNonNull(s3, "s3"));
         this.einstellungen = Objects.requireNonNull(einstellungen, "einstellungen");
+        this.stufeP = stufe.filter("P"::equals).isPresent();
     }
 
     @Override
@@ -133,21 +150,134 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
     }
 
     @Override
-    public boolean leer(MandantCode mandant) {
+    public void probeBereinigen(MandantCode mandant) {
+        zustand.remove();
+        if (!stufeP || !Stufenregel.PRAEFIX_STUFE_P.equals(einstellungen.bucketPraefix())) {
+            throw new IllegalStateException("Probe-Bereinigung nur mit Probe-Präfix in Stufe P zulässig");
+        }
         String bucket = mandant.bucket(einstellungen.bucketPraefix());
+        String keyMarker = null;
+        String versionMarker = null;
+        int gesperrt = 0;
+        Instant spaetesteSperre = null;
+        Instant jetzt = Instant.now();
+        Instant sicherBis = jetzt.minus(PROBE_SICHERHEITSABSTAND);
         try {
-            s3.headBucket(b -> b.bucket(bucket));
-            if (s3.getBucketVersioning(b -> b.bucket(bucket)).status() != BucketVersioningStatus.ENABLED) {
+            for (int seite = 0; seite < MAX_SEITEN; seite++) {
+                String keyAb = keyMarker;
+                String versionAb = versionMarker;
+                var antwort = s3Aufruf(() -> s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(SEITENGROESSE)
+                        .keyMarker(keyAb).versionIdMarker(versionAb)));
+                if (antwort.isTruncated() == null) {
+                    throw new IllegalStateException("Unvollständige Versionsliste");
+                }
+                for (var version : antwort.versions()) {
+                    pruefeObjekt(version.key(), version.versionId());
+                    Instant bis = probeRetention(bucket, version.key(), version.versionId());
+                    boolean legalHold = probeLegalHold(bucket, version.key(), version.versionId());
+                    if (legalHold) {
+                        throw new IllegalStateException("Probe-Bucket enthält Version mit Legal Hold");
+                    }
+                    if (bis != null && !bis.isBefore(sicherBis)) {
+                        gesperrt++;
+                        if (spaetesteSperre == null || bis.isAfter(spaetesteSperre)) {
+                            spaetesteSperre = bis;
+                        }
+                    } else {
+                        probeLoeschen(bucket, version.key(), version.versionId());
+                    }
+                }
+                for (var marke : antwort.deleteMarkers()) {
+                    pruefeObjekt(marke.key(), marke.versionId());
+                    probeLoeschen(bucket, marke.key(), marke.versionId());
+                }
+                if (!antwort.isTruncated()) {
+                    if (gesperrt > 0) {
+                        throw new RestoreBucketNochGesperrt(gesperrt, spaetesteSperre);
+                    }
+                    return;
+                }
+                keyMarker = antwort.nextKeyMarker();
+                versionMarker = antwort.nextVersionIdMarker();
+                if (keyMarker == null || keyMarker.isBlank() || versionMarker == null || versionMarker.isBlank()
+                        || (keyMarker.equals(keyAb) && versionMarker.equals(versionAb))) {
+                    throw new IllegalStateException("Versionsliste ohne gültige Fortsetzung");
+                }
+            }
+            throw new IllegalStateException("Versionsliste überschreitet die Seitengrenze");
+        } catch (S3Exception e) {
+            if (bucketFehlt(e)) {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
-            var konfiguration = s3.getObjectLockConfiguration(b -> b.bucket(bucket)).objectLockConfiguration();
+            throw e;
+        }
+    }
+
+    private Instant probeRetention(String bucket, String key, String version) {
+        try {
+            var retention = s3Aufruf(() -> s3.getObjectRetention(b -> b.bucket(bucket).key(key)
+                    .versionId(version))).retention();
+            if (retention == null || retention.retainUntilDate() == null || retention.mode() == null
+                    || retention.mode() == ObjectLockRetentionMode.UNKNOWN_TO_SDK_VERSION) {
+                throw new IllegalStateException("Aufbewahrung einer Objektversion nicht prüfbar");
+            }
+            return retention.retainUntilDate();
+        } catch (S3Exception e) {
+            if (objectLockFehlt(e)) {
+                return null;
+            }
+            throw e;
+        }
+    }
+
+    private boolean probeLegalHold(String bucket, String key, String version) {
+        try {
+            var hold = s3Aufruf(() -> s3.getObjectLegalHold(b -> b.bucket(bucket).key(key)
+                    .versionId(version))).legalHold();
+            if (hold == null || (hold.status() != ObjectLockLegalHoldStatus.ON
+                    && hold.status() != ObjectLockLegalHoldStatus.OFF)) {
+                throw new IllegalStateException("Legal Hold einer Objektversion nicht prüfbar");
+            }
+            return hold.status() == ObjectLockLegalHoldStatus.ON;
+        } catch (S3Exception e) {
+            if (objectLockFehlt(e)) {
+                return false;
+            }
+            throw e;
+        }
+    }
+
+    private void probeLoeschen(String bucket, String key, String version) {
+        s3Aufruf(() -> s3.deleteObject(b -> b.bucket(bucket).key(key).versionId(version)));
+    }
+
+    private static void pruefeObjekt(String key, String version) {
+        if (key == null || key.isBlank() || version == null || version.isBlank()) {
+            throw new IllegalStateException("Ungültiger Eintrag in der Versionsliste");
+        }
+    }
+
+    @Override
+    public boolean leer(MandantCode mandant) {
+        zustand.remove();
+        String bucket = mandant.bucket(einstellungen.bucketPraefix());
+        try {
+            s3Aufruf(() -> s3.headBucket(b -> b.bucket(bucket)));
+            if (s3Aufruf(() -> s3.getBucketVersioning(b -> b.bucket(bucket))).status()
+                    != BucketVersioningStatus.ENABLED) {
+                throw new WiederherstellungsZielNichtGeeignet(mandant);
+            }
+            var konfiguration = s3Aufruf(() -> s3.getObjectLockConfiguration(b -> b.bucket(bucket)))
+                    .objectLockConfiguration();
             if (konfiguration == null || konfiguration.objectLockEnabled() != ObjectLockEnabled.ENABLED) {
                 throw new WiederherstellungsZielNichtGeeignet(mandant);
             }
-            zustand.remove();
-            var objekte = s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(1));
+            var objekte = s3Aufruf(() -> s3.listObjectVersions(b -> b.bucket(bucket).maxKeys(1)));
             boolean leer = objekte.versions().isEmpty() && objekte.deleteMarkers().isEmpty();
             if (leer) {
+                if (!Boolean.FALSE.equals(objekte.isTruncated())) {
+                    throw new WiederherstellungsZielNichtGeeignet(mandant);
+                }
                 zustand.set(new Zielzustand(bucket));
             }
             return leer;
@@ -161,13 +291,24 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
         }
     }
 
+    private static <T> T s3Aufruf(Supplier<T> aufruf) {
+        try {
+            return aufruf.get();
+        } catch (S3Exception e) {
+            if (e.statusCode() == 403 || "AccessDenied".equals(fehlercode(e))) {
+                throw new WiederherstellungsZielKeinZugriff(e);
+            }
+            throw e;
+        }
+    }
+
     private static boolean bucketFehlt(S3Exception e) {
         return e.statusCode() == 404 || "NoSuchBucket".equals(fehlercode(e));
     }
 
     private static boolean objectLockFehlt(S3Exception e) {
-        return S3Ablage.KEINE_SPERRE.contains(fehlercode(e))
-                || "ObjectLockConfigurationNotFoundError".equals(fehlercode(e));
+        String code = fehlercode(e);
+        return code != null && S3Ablage.KEINE_SPERRE.contains(code);
     }
 
     private static String fehlercode(S3Exception e) {
@@ -179,7 +320,7 @@ public class S3Wiederherstellung implements WiederherstellungsZiel {
             return Optional.ofNullable(s3.getObjectRetention(b -> b.bucket(bucket).key(schluessel)
                     .versionId(quittung.versionId())).retention()).filter(r -> r.retainUntilDate() != null);
         } catch (S3Exception e) {
-            if (S3Ablage.KEINE_SPERRE.contains(fehlercode(e))) {
+            if (objectLockFehlt(e)) {
                 return Optional.empty();
             }
             throw e;

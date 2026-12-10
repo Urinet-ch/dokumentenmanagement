@@ -32,7 +32,8 @@ public final class Testdokumente {
     private static final List<String> TABELLEN = List.of("chunk", "dokument_version", "dokument_datei",
             "dokument_finanz", "dokument_vertrag", "belegnummer_eigen", "ki_beispiel", "alte_url",
             "webseite_referenz", "webseite_aenderung", "dokument_klassifikation", "wissens_entwurf",
-            "wissensquelle_markierung", "dokument");
+            "steuer_nachlauf_korrektur", "steuer_markierung_version", "steuer_markierung", "steuer_nachlauf_vorschlag",
+            "wissensquelle_markierung", "verarbeitung_grenzereignis", "dokument");
 
     /** Angaben eines Testdokuments; {@code bestaetigt = false} heisst Art unbestätigt. */
     public record Angaben(String mandant, String art, String vertraulichkeit, boolean bestaetigt, String erstelltVon,
@@ -81,6 +82,16 @@ public final class Testdokumente {
             try (Statement befehl = verbindung.createStatement()) {
                 befehl.execute("set local session_replication_role = replica");
                 for (String tabelle : TABELLEN) {
+                    if ("steuer_markierung_version".equals(tabelle)) {
+                        try (PreparedStatement loeschen = verbindung.prepareStatement(
+                                "delete from " + schema + ".steuer_markierung_version where markierung_id in "
+                                        + "(select id from " + schema
+                                        + ".steuer_markierung where dokument_id = any (?))")) {
+                            loeschen.setArray(1, verbindung.createArrayOf("uuid", ids.toArray()));
+                            loeschen.executeUpdate();
+                        }
+                        continue;
+                    }
                     String spalte = "dokument".equals(tabelle) ? "id" : "dokument_id";
                     try (PreparedStatement loeschen = verbindung.prepareStatement(
                             "delete from " + schema + "." + tabelle + " where " + spalte + " = any (?)")) {

@@ -9,14 +9,33 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import dev.langchain4j.agent.tool.ToolExecutionRequest;
+import dev.langchain4j.agent.tool.ToolSpecification;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
+import dev.langchain4j.data.message.ImageContent;
+import dev.langchain4j.data.message.SystemMessage;
+import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.json.JsonArraySchema;
+import dev.langchain4j.model.chat.request.json.JsonBooleanSchema;
+import dev.langchain4j.model.chat.request.json.JsonEnumSchema;
+import dev.langchain4j.model.chat.request.json.JsonIntegerSchema;
+import dev.langchain4j.model.chat.request.json.JsonNumberSchema;
+import dev.langchain4j.model.chat.request.json.JsonObjectSchema;
+import dev.langchain4j.model.chat.request.json.JsonRawSchema;
+import dev.langchain4j.model.chat.request.json.JsonReferenceSchema;
+import dev.langchain4j.model.chat.request.json.JsonSchemaElement;
+import dev.langchain4j.model.chat.request.json.JsonStringSchema;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -108,6 +127,136 @@ class AgentLaufTest {
         assertThat(lauf.rundeBeginnt()).isEqualTo(2);
         assertThat(lauf.runde()).isEqualTo(2);
         assertThat(lauf.tokens()).containsExactly(0, 0);
+    }
+
+    @Test
+    void werkzeugAnfragenZaehlenUeberRundenUndLehnenEineZuGrosseAntwortAb() {
+        AgentLauf lauf = lauf(List.of(), 10);
+        assertThat(lauf.werkzeugAnfragenZulassen(3, 5)).isTrue();
+        assertThat(lauf.werkzeugAnfragenZulassen(3, 5)).isFalse();
+        assertThat(lauf.werkzeugAnfragenZulassen(2, 5)).isTrue();
+        assertThat(lauf.werkzeugAnfragenZulassen(1, 5)).isFalse();
+    }
+
+    @Test
+    void eingabeschaetzungUmfasstAuchVerlaufUndWerkzeugbeschreibungen() {
+        String text = "Zeig mir bitte die letzte passende Offerte für den Kunden «Muster AG».";
+        String beschreibung = "Durchsucht veröffentlichte Dokumente anhand von Suchbegriffen und liefert passende Quellen."
+                .repeat(4);
+        String schemaBeschreibung = "Suchbegriffe und Kontext".repeat(4);
+        var schema = JsonObjectSchema.builder()
+                .addProperty("frage", JsonStringSchema.builder().description(schemaBeschreibung).build())
+                .build();
+        var werkzeug = ToolSpecification.builder().name("dokumente_suchen").description(beschreibung)
+                .parameters(schema).build();
+        var nachrichten = List.<ChatMessage>of(SystemMessage.from("Beantworte Fragen zu veröffentlichten Dokumenten mit Quellen."),
+                UserMessage.from(text), AiMessage.from("Ich suche in den freigegebenen Dokumenten."));
+        var anfrageOhneWerkzeug = ChatRequest.builder().messages(nachrichten).build();
+        var anfrage = ChatRequest.builder().messages(nachrichten)
+                .toolSpecifications(List.of(werkzeug)).build();
+        long bisherigeSchaetzung = 1024L + 2L * anfrage.toString().getBytes(StandardCharsets.UTF_8).length;
+        AgentLauf mitWerkzeug = lauf(List.of(), 10);
+        AgentLauf ohneWerkzeug = lauf(List.of(), 10);
+        mitWerkzeug.oeffentlicheAbrechnungAktivieren();
+        ohneWerkzeug.oeffentlicheAbrechnungAktivieren();
+
+        assertThat(mitWerkzeug.modellGestartet(anfrage)).isTrue();
+        assertThat(ohneWerkzeug.modellGestartet(anfrageOhneWerkzeug)).isTrue();
+        assertThat(mitWerkzeug.ausstehendeEingabe()).isGreaterThanOrEqualTo(bisherigeSchaetzung);
+        assertThat(mitWerkzeug.ausstehendeEingabe() - ohneWerkzeug.ausstehendeEingabe())
+                .isGreaterThan(utf8Bytes(werkzeug.name()) + utf8Bytes(beschreibung) + utf8Bytes(schemaBeschreibung));
+    }
+
+    @Test
+    void vieleNachrichtenMitWerkzeugaufrufenUnterschaetzenDieFruehereBerechnungNicht() {
+        List<ChatMessage> nachrichten = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            var aufruf = ToolExecutionRequest.builder().id("kennung-" + i).name("suchen")
+                    .arguments("{\"frage\":\"Änderung " + i + "\"}").build();
+            nachrichten.add(UserMessage.from("Frage " + i));
+            nachrichten.add(AiMessage.from(List.of(aufruf)));
+            nachrichten.add(ToolExecutionResultMessage.from(aufruf, "Ergebnis " + i));
+        }
+        var anfrage = ChatRequest.builder().messages(nachrichten).build();
+        long bisher = 1024L + 2L * utf8Bytes(anfrage.toString());
+
+        assertThat(schaetzung(anfrage)).isGreaterThanOrEqualTo(bisher);
+    }
+
+    @Test
+    void schemaZaehltVerschachtelteTypenBeschreibungenWerteUndReferenzen() {
+        String text = "Änderung".repeat(200);
+        var schema = JsonObjectSchema.builder()
+                .description(text)
+                .addProperty("text", JsonStringSchema.builder().description(text).build())
+                .addProperty("zahl", JsonNumberSchema.builder().description(text).build())
+                .addProperty("ganz", JsonIntegerSchema.builder().description(text).build())
+                .addProperty("wahr", JsonBooleanSchema.builder().description(text).build())
+                .addProperty("wahl", JsonEnumSchema.builder().enumValues(text).build())
+                .addProperty("liste", JsonArraySchema.builder().items(
+                        JsonReferenceSchema.builder().reference(text).build()).build())
+                .definitions(Map.of(text, JsonStringSchema.builder().description(text).build()))
+                .required("text")
+                .additionalProperties(false)
+                .build();
+        var werkzeug = ToolSpecification.builder().name("suche").parameters(schema).build();
+        var ohne = ChatRequest.builder().messages(UserMessage.from("Frage")).build();
+        var mit = ChatRequest.builder().messages(UserMessage.from("Frage"))
+                .toolSpecifications(List.of(werkzeug)).build();
+
+        assertThat(schaetzung(mit) - schaetzung(ohne)).isGreaterThanOrEqualTo(2L * 8 * utf8Bytes(text));
+    }
+
+    @Test
+    void jedesUnterstuetzteSchemaZaehltSeinenInhalt() {
+        String text = "Beschreibung «ä»".repeat(300);
+        List<JsonSchemaElement> elemente = List.of(
+                JsonStringSchema.builder().description(text).build(),
+                JsonNumberSchema.builder().description(text).build(),
+                JsonIntegerSchema.builder().description(text).build(),
+                JsonBooleanSchema.builder().description(text).build(),
+                JsonEnumSchema.builder().enumValues(text).build(),
+                JsonArraySchema.builder().items(JsonStringSchema.builder().description(text).build()).build(),
+                JsonReferenceSchema.builder().reference(text).build(),
+                JsonObjectSchema.builder().definitions(Map.of(text, new JsonStringSchema())).build());
+        var ohne = ChatRequest.builder().messages(UserMessage.from("Frage")).build();
+        long baseline = schaetzung(ohne);
+        for (JsonSchemaElement element : elemente) {
+            var schema = JsonObjectSchema.builder().addProperty("feld", element).build();
+            var werkzeug = ToolSpecification.builder().name("suche").parameters(schema).build();
+            var mit = ChatRequest.builder().messages(UserMessage.from("Frage"))
+                    .toolSpecifications(List.of(werkzeug)).build();
+            assertThat(schaetzung(mit) - baseline).as(element.getClass().getSimpleName())
+                    .isGreaterThanOrEqualTo(2L * utf8Bytes(text));
+        }
+    }
+
+    @Test
+    void unbekanntesSchemaUndNichtTextInhalteErhaltenEinePauschale() {
+        var bild = ImageContent.from("cHJvYmU=", "image/png");
+        var text = TextContent.from("Frage");
+        var nurText = ChatRequest.builder().messages(UserMessage.from(text)).build();
+        var mitBildern = ChatRequest.builder().messages(
+                UserMessage.from(text, bild),
+                ToolExecutionResultMessage.builder().id("id").toolName("suche").contents(text, bild).build()).build();
+        var schema = JsonObjectSchema.builder().addProperty("unbekannt", JsonRawSchema.from("{}")).build();
+        var werkzeug = ToolSpecification.builder().name("suche").parameters(schema).build();
+        var mitSchema = ChatRequest.builder().messages(UserMessage.from(text))
+                .toolSpecifications(List.of(werkzeug)).build();
+
+        assertThat(schaetzung(mitBildern) - schaetzung(nurText)).isGreaterThanOrEqualTo(2L * 2 * 4096);
+        assertThat(schaetzung(mitSchema) - schaetzung(nurText)).isGreaterThanOrEqualTo(2L * 4096);
+    }
+
+    private long schaetzung(ChatRequest anfrage) {
+        AgentLauf lauf = lauf(List.of(), 10);
+        lauf.oeffentlicheAbrechnungAktivieren();
+        assertThat(lauf.modellGestartet(anfrage)).isTrue();
+        return lauf.ausstehendeEingabe();
+    }
+
+    private static int utf8Bytes(String text) {
+        return text.getBytes(StandardCharsets.UTF_8).length;
     }
 
     @Test

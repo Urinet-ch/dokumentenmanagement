@@ -80,6 +80,30 @@ class DateinamenErkennungTest {
     }
 
     @Test
+    void cacheVerwendetRegelStattVersionUndBleibtBegrenzt() {
+        var aktiv = art("AKTIV", true);
+        var regel = new Konfiguration.DateinamenRegel(1, "^(?<nr>probe)$", aktiv.code(), Map.of("belegnummer", "nr"));
+        var aktuell = new AtomicReference<>(konfiguration(List.of(aktiv), List.of(regel)));
+        var erkennung = new DateinamenErkennung(aktuell::get, Duration.ofMillis(100));
+        assertThat(erkennung.erkennen("probe")).isPresent();
+        aktuell.set(new Konfiguration(2, aktuell.get().einstellungen(), List.of(aktiv), List.of(), List.of(),
+                Konfiguration.KiTexte.LEER, List.of(regel)));
+        assertThat(erkennung.erkennen("probe")).isPresent();
+        assertThat(erkennung.cacheGroesse()).isEqualTo(1);
+
+        for (int i = 0; i < 1000; i++) {
+            var neueRegel = new Konfiguration.DateinamenRegel(1, "^(?<nr>probe" + i + ")$", aktiv.code(),
+                    Map.of("belegnummer", "nr"));
+            aktuell.set(konfiguration(List.of(aktiv), List.of(neueRegel)));
+            assertThat(erkennung.erkennen("probe" + i)).isPresent();
+            assertThat(erkennung.cacheGroesse()).isLessThanOrEqualTo(1000);
+        }
+        assertThat(erkennung.cacheGroesse()).isEqualTo(1);
+        aktuell.set(konfiguration(List.of(aktiv), List.of(regel)));
+        assertThat(erkennung.erkennen("probe")).isPresent();
+    }
+
+    @Test
     void validiertLohnperiodeUndNormalisiertPersonWiePartner() {
         var lohn = art("LOHNABRECHNUNG", true);
         var regel = new Konfiguration.DateinamenRegel(3,

@@ -2,7 +2,10 @@ package ch.urinet.archiv.export.adapter.out.persistence;
 
 import ch.urinet.archiv.ablage.domain.ManifestTeil;
 import ch.urinet.archiv.export.application.ExportBelege;
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.mandant.application.MandantAufloesung;
+import ch.urinet.archiv.sicherheit.application.SichtregelSql;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,13 +28,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Inhalt eines Jahresexports aus {@code m_<code>} (Spec 02, Req 7.1): Dokumente im Status {@code ARCHIVIERT} mit
- * {@code geschaeftsjahr}, ihre PDF/A-Fassung oder bei {@code pdfa_fehlt} (bzw. ohne PDF/A) die aktiven Originale, sowie
- * die Dateien der Tages-Manifeste. Nur Dateien unter {@code archiv/} bzw. {@code manifest/} mit Versions-ID; jede
- * Anweisung mit eigener Zeitgrenze.
+ * Inhalt eines Jahresexports aus {@code m_<code>} (Spec 02, Req 7.1): archivierte Dokumente des Geschäftsjahres mit
+ * PDF/A oder aktiven Originalen sowie die Dateien der Tages-Manifeste. Nebenfassungen ohne eigenes Geschäftsjahr
+ * folgen einer bestätigten archivierten Hauptfassung; andere folgen ihrem eigenen Jahr. Nur Dateien unter
+ * {@code archiv/} bzw. {@code manifest/} mit Versions-ID; jede Anweisung mit eigener Zeitgrenze.
  */
 @ApplicationScoped
 public class JdbcExportBelege implements ExportBelege {
@@ -39,6 +43,7 @@ public class JdbcExportBelege implements ExportBelege {
     private static final Pattern SCHEMA = Pattern.compile("^m_[a-z0-9_]+$");
     private static final UUID VOR_ALLEN = new UUID(0L, 0L);
     private static final ObjectMapper JSON = new ObjectMapper();
+    private static final Pattern BENANNTER_PARAMETER = Pattern.compile(":([a-zA-Z][a-zA-Z0-9_]*)");
     private static final TypeReference<List<Map<String, String>>> PRUEFDATEN = new TypeReference<>() {
     };
 
@@ -52,32 +57,99 @@ public class JdbcExportBelege implements ExportBelege {
 
     private record Kopf(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
                         String belegnummer, String richtung, BigDecimal betrag, String waehrung,
-                        boolean pdfaFehlt, String pdfa, String pdfaVersion, String pdfaSha256) {
+                        boolean pdfaFehlt, String pdfa, String pdfaVersion, String pdfaSha256,
+                        boolean hauptfassung, UUID beilageZu) {
     }
 
     @Override
     public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl) {
+        return seite(geschaeftsjahr, nach, anzahl, Optional.empty());
+    }
+
+    @Override
+    public List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl, Optional<Sichtregel> sicht) {
         String s = schema();
+        SichtregelSql.Ausdruck filter = sicht.map(regel -> SichtregelSql.dokument(regel, "d", s))
+                .orElse(new SichtregelSql.Ausdruck("", Map.of()));
+        SichtregelSql.Ausdruck hauptFilter = sicht.map(regel -> SichtregelSql.dokument(regel, "n", s))
+                .orElse(new SichtregelSql.Ausdruck("", Map.of()));
+        boolean steuerjahr = sicht.map(Sichtregel::jahresfreigabeDokumente).orElse(false);
+        String hauptJahr = steuerjahr ? steuerjahr(s, "n", "hauptJahr") : "n.geschaeftsjahr = :hauptJahr";
+        String exportJahr = steuerjahr ? steuerjahr(s, "d", "exportJahr")
+                : "(d.geschaeftsjahr = :exportJahr or (d.geschaeftsjahr is null and h.id is not null))";
         try (Connection v = datenquelle.get().getConnection()) {
+            v.setAutoCommit(false);
+            KurzeAbfrage.ohneJit(v);
             List<Kopf> koepfe = new ArrayList<>();
             // UUID-Ordnung von PostgreSQL ist bytweise; dieselbe Ordnung nutzt «id > ?»
-            try (PreparedStatement p = v.prepareStatement("select d.id, d.art, d.datum, d.eingang, d.archiviert, "
-                    + "d.partner_name, f.belegnummer, f.richtung, f.betrag, f.waehrung, d.pdfa_fehlt, d.s3_pdfa, "
-                    + "d.s3_version_pdfa, d.sha256_pdfa from " + s + ".dokument d left join " + s
-                    + ".dokument_finanz f on f.dokument_id = d.id where d.status = 'ARCHIVIERT' "
-                    + "and d.geschaeftsjahr = ? and d.id > ? order by d.id limit ?")) {
+            String sql = """
+                    select d.id, d.art, d.datum, d.eingang, d.archiviert, d.partner_name, f.belegnummer,
+                        f.richtung, f.betrag, f.waehrung, d.pdfa_fehlt, d.s3_pdfa, d.s3_version_pdfa,
+                        d.sha256_pdfa, d.hauptfassung, h.id
+                    from %s.dokument d
+                    left join %s.dokument_finanz f on f.dokument_id = d.id
+                    left join lateral (
+                        with recursive familie(id) as (
+                            select d.id
+                            union
+                            select n.id
+                            from familie x
+                            join %s.dokument_beziehung b on b.von_id = x.id or b.zu_id = x.id
+                            join %s.dokument n on n.id = case when b.von_id = x.id then b.zu_id else b.von_id end
+                            where b.typ in ('FASSUNG', 'UNTERSCHRIEBEN', 'ANHANG')
+                              and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
+                              %s
+                        )
+                        select n.id from familie x join %s.dokument n on n.id = x.id
+                        where n.hauptfassung and n.status = 'ARCHIVIERT' and n.bestaetigt is not null
+                          and %s
+                          %s
+                        order by n.id
+                        limit 1
+                    ) h on not d.hauptfassung
+                    where d.status = 'ARCHIVIERT'
+                      and %s
+                      and d.id > :nachId
+                      %s
+                    order by d.id limit :anzahl
+                    """.formatted(s, s, s, s,
+                    hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
+                    s, hauptJahr,
+                    hauptFilter.bedingung().isBlank() ? "" : "and " + hauptFilter.bedingung(),
+                    exportJahr,
+                    filter.bedingung().isBlank() ? "" : "and " + filter.bedingung());
+            Map<String, Object> parameter = new java.util.HashMap<>(filter.parameter());
+            hauptFilter.parameter().forEach((name, wert) -> {
+                Object vorhanden = parameter.putIfAbsent(name, wert);
+                if (vorhanden != null && !vorhanden.equals(wert)) {
+                    throw new IllegalStateException("Sichtfilter mit widersprüchlichem SQL-Parameter: " + name);
+                }
+            });
+            parameter.put("hauptJahr", geschaeftsjahr);
+            parameter.put("exportJahr", geschaeftsjahr);
+            parameter.put("nachId", nach.orElse(VOR_ALLEN));
+            parameter.put("anzahl", anzahl);
+            PreparedSql vorbereitet = benannteParameterBinden(sql, parameter);
+            try (PreparedStatement p = v.prepareStatement(vorbereitet.sql())) {
                 p.setQueryTimeout(JdbcExportRepository.ZEITGRENZE_S);
-                p.setInt(1, geschaeftsjahr);
-                p.setObject(2, nach.orElse(VOR_ALLEN), Types.OTHER);
-                p.setInt(3, anzahl);
+                int index = 1;
+                for (Object wert : vorbereitet.werte()) {
+                    if (wert instanceof UUID id) {
+                        p.setObject(index++, id, Types.OTHER);
+                    } else {
+                        p.setObject(index++, wert);
+                    }
+                }
                 try (ResultSet z = p.executeQuery()) {
                     while (z.next()) {
                         koepfe.add(new Kopf(z.getObject(1, UUID.class), z.getString(2),
                                 z.getObject(3, LocalDate.class), zeit(z.getTimestamp(4)), zeit(z.getTimestamp(5)),
                                 z.getString(6), z.getString(7), z.getString(8), z.getBigDecimal(9), z.getString(10),
-                                z.getBoolean(11), z.getString(12), z.getString(13), z.getString(14)));
+                                z.getBoolean(11), z.getString(12), z.getString(13), z.getString(14),
+                                z.getBoolean(15), z.getObject(16, UUID.class)));
                     }
                 }
+
             }
             Map<UUID, List<Datei>> originale = originale(v, s, koepfe.stream()
                     .filter(k -> k.pdfaFehlt() || k.pdfa() == null).map(Kopf::id).toList());
@@ -87,12 +159,47 @@ public class JdbcExportBelege implements ExportBelege {
                         ? List.of(new Datei(k.pdfa(), version(k.pdfaVersion(), k.pdfa()), k.pdfaSha256(), "pdf"))
                         : originale.getOrDefault(k.id(), List.of());
                 belege.add(new Beleg(k.id(), k.art(), k.datum(), k.eingang(), k.archiviert(), k.partner(),
-                        k.belegnummer(), k.richtung(), k.betrag(), k.waehrung(), dateien));
+                        k.belegnummer(), k.richtung(), k.betrag(), k.waehrung(), dateien, List.of(),
+                        k.hauptfassung(), k.beilageZu()));
             }
+            v.commit();
             return belege;
         } catch (SQLException e) {
             throw new IllegalStateException("Belege des Exports nicht gelesen", e);
         }
+    }
+
+    private static String steuerjahr(String schema, String alias, String parameter) {
+        return """
+                exists (
+                    select 1 from %1$s.steuer_markierung m
+                    join lateral (
+                        select v.steuerjahr, v.status from %1$s.steuer_markierung_version v
+                        where v.markierung_id = m.id order by v.version desc limit 1
+                    ) stand on true
+                    where m.dokument_id = %2$s.id and stand.steuerjahr = :%3$s
+                      and stand.status = 'BESTAETIGT'
+                )
+                """.formatted(schema, alias, parameter);
+    }
+
+    private record PreparedSql(String sql, List<Object> werte) {
+    }
+
+    private static PreparedSql benannteParameterBinden(String sql, Map<String, Object> parameter) {
+        Matcher matcher = BENANNTER_PARAMETER.matcher(sql);
+        StringBuffer gebunden = new StringBuffer();
+        List<Object> werte = new ArrayList<>();
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if (!parameter.containsKey(name)) {
+                throw new IllegalStateException("Sichtfilter ohne SQL-Parameter: " + name);
+            }
+            werte.add(parameter.get(name));
+            matcher.appendReplacement(gebunden, "?");
+        }
+        matcher.appendTail(gebunden);
+        return new PreparedSql(gebunden.toString(), List.copyOf(werte));
     }
 
     private static Map<UUID, List<Datei>> originale(Connection v, String s, List<UUID> ids) throws SQLException {

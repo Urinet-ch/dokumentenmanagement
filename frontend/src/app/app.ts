@@ -35,6 +35,7 @@ import { HilfeLeisteAnsicht } from './hilfe/hilfe-leiste';
 import { HilfeLeiste } from './hilfe/hilfe-leiste.service';
 import { Abmeldung } from './konto/abmeldung';
 import { hilfeKontext } from './hilfe/hilfe-kontext';
+import { SteuerFunktion } from './steuer/steuer-funktion';
 
 export const SEITE_NEU_LADEN = new InjectionToken<() => void>('SEITE_NEU_LADEN', {
   providedIn: 'root',
@@ -64,6 +65,8 @@ export class App {
   protected readonly wissensentwurfZaehler = inject(WissenEntwurfZaehler);
   protected readonly hilfe = inject(HilfeLeiste);
   private readonly entwurfSpeicher = inject(EingangskorbEntwurfSpeicher);
+  private readonly injector = inject(Injector);
+  protected readonly abmeldung = inject(Abmeldung);
   protected readonly online = inject(ONLINE);
   protected readonly updateBereit = signal(false);
   protected readonly updateFehler = signal(false);
@@ -72,6 +75,7 @@ export class App {
   private readonly seiteNeuLaden = inject(SEITE_NEU_LADEN);
   private readonly hilfeKatalog = inject(HILFE_EINTRAEGE);
   private readonly funktionen = inject(MandantFunktionen);
+  private readonly steuer = inject(SteuerFunktion);
 
   protected readonly mobil = toSignal(
     inject(BreakpointObserver)
@@ -79,7 +83,8 @@ export class App {
       .pipe(map((zustand) => zustand.matches)),
     { initialValue: true },
   );
-  protected readonly menue = computed(() => MENUE.filter((punkt) => this.anmeldung.darf(punkt.aktion)));
+  protected readonly menue = computed(() => MENUE.filter((punkt) =>
+    this.anmeldung.darf(punkt.aktion) && (punkt.pfad !== '/steuer' || this.steuer.verfuegbar())));
   private readonly url = toSignal(
     this.router.events.pipe(
       filter((ereignis) => ereignis instanceof NavigationEnd),
@@ -96,7 +101,6 @@ export class App {
       this.funktionen.wissenVerfuegbar()),
   );
   protected readonly farbschema = inject(FarbschemaService);
-  private readonly abmeldung = inject(Abmeldung);
   /** Das Benutzerelement führt zu «Mein Konto» und ist dort die aktuelle Seite (Spec 06, Req 11.1). */
   protected readonly aufKonto = computed(() => aktiverPfad(this.url(), ['/konto']) === '/konto');
   protected readonly stand = { ...BUILD_INFO, gebaut: gebautAm(BUILD_INFO.gebaut) };
@@ -132,9 +136,8 @@ export class App {
 
     // Die Warteschlange der Handy-Erfassung lädt ab dem Start der App hoch, nicht erst auf «Erfassen» (Req 4.5);
     // nachgeladen, damit IndexedDB und Upload nicht im ersten Bundle liegen
-    const injector = inject(Injector);
     afterNextRender(() =>
-      void import('./erfassen/handy/warteschlange/warteschlange.service').then((m) => injector.get(m.WarteschlangeService)),
+      void import('./erfassen/handy/warteschlange/warteschlange.service').then((m) => this.injector.get(m.WarteschlangeService)),
     );
     // Abgelaufene Sitzung: zurück zur Startseite, dort stehen der Hinweis und «Anmelden»; die Seite bleibt als Ziel.
     // «Erfassen» zeigt beides selbst und sichert vor der Anmeldung die aufgenommenen Seiten (Req 4.4).
@@ -181,8 +184,9 @@ export class App {
   }
 
   /** Nur noch ohne gültige Sitzung in der Kopfzeile (abgelaufen); angemeldet auf «Mein Konto» (Req 11.2, 11.10). */
-  protected abmelden(): void {
-    this.abmeldung.abmelden();
+  protected async abmelden(): Promise<void> {
+    const warteschlange = await import('./erfassen/handy/warteschlange/warteschlange.service');
+    await this.abmeldung.anfragen(this.injector.get(warteschlange.WarteschlangeService));
   }
 
   protected async aktualisieren(): Promise<void> {

@@ -11,9 +11,9 @@ import java.util.regex.Pattern;
  */
 public record AuftragFehler(String art, UUID fehlerId, String ursache) {
 
-    private static final Pattern ART = Pattern.compile("^[a-z]{1,30}$");
+    private static final Pattern ART = Pattern.compile("^[a-z_]{1,30}$");
     private static final Pattern TEXT = Pattern.compile(
-            "^([a-z]{1,30}) fehler-id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
+            "^([a-z_]{1,30}) fehler-id=([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})"
                     + "(?: ursache=(.{1,2048}))?$");
 
     public AuftragFehler {

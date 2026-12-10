@@ -3,7 +3,7 @@
 // Abfrage scheitern. Navigiert wird innerhalb der App, weil ein Neuladen die Anmeldung verlöre (Tokens im Speicher).
 import { Given, Then } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 import { archivAttrappe } from '../hilfen/archiv-attrappe.mjs';
 import { DOKUMENTE } from '../hilfen/suche-attrappe.mjs';
 import { weitereOeffnen } from './wissen.mjs';
@@ -127,24 +127,21 @@ Then('weist die App nirgends auf Wissen als Zusatzleistung hin', async function 
   assert.doesNotMatch(text, /freischalt|Zusatzleistung|Wissen befragen/i);
 });
 
-Then('sind Dokumentansicht und Chat ohne Wissen bei 375 und 1280 Pixeln in hell und dunkel ohne axe-Befund',
+Then('sind Dokumentansicht und Chat ohne Wissen bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund',
   { timeout: 90_000 }, async function () {
     for (const pfad of [DOKUMENT, '/chat']) {
       await inApp(this.seite, pfad);
       await this.seite.getByRole('heading', { level: 1 }).first().waitFor();
-      await this.seite.addScriptTag({ content: axe.source });
       for (const breite of [375, 1280]) {
         await this.seite.setViewportSize({ width: breite, height: 900 });
         for (const schema of ['light', 'dark']) {
           await this.seite.emulateMedia({ colorScheme: schema });
-          const ergebnis = await this.seite.evaluate(async () => ({
-            ueberlauf: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-            befunde: (await window.axe.run(document)).violations.map(({ id, nodes }) => ({
-              id, targets: nodes.map((node) => node.target),
-            })),
-          }));
-          assert.equal(ergebnis.ueberlauf, false, `${pfad}, ${breite}px, ${schema}: horizontaler Überlauf`);
-          assert.deepEqual(ergebnis.befunde, [], `${pfad}, ${breite}px, ${schema}: ${JSON.stringify(ergebnis.befunde)}`);
+          const ueberlauf = await this.seite.evaluate(() =>
+            document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          );
+          const befunde = await axeBefunde(this.seite, null);
+          assert.equal(ueberlauf, false, `${pfad}, ${breite}px, ${schema}: horizontaler Überlauf`);
+          assert.deepEqual(befunde, [], `${pfad}, ${breite}px, ${schema}: ${JSON.stringify(befunde)}`);
         }
       }
     }

@@ -45,20 +45,24 @@
                 <button
                   mat-button
                   type="button"
+                  class="datei-verschieben"
                   [disabled]="laeuft() || erste"
                   [attr.aria-label]="texte.nachOben(zeile.datei.name)"
+                  [attr.title]="texte.nachOben(zeile.datei.name)"
                   (click)="verschieben(i, -1)"
                 >
-                  ↑
+                  <app-symbol name="pfeilHoch" />
                 </button>
                 <button
                   mat-button
                   type="button"
+                  class="datei-verschieben"
                   [disabled]="laeuft() || letzte"
                   [attr.aria-label]="texte.nachUnten(zeile.datei.name)"
+                  [attr.title]="texte.nachUnten(zeile.datei.name)"
                   (click)="verschieben(i, 1)"
                 >
-                  ↓
+                  <app-symbol name="pfeilRunter" />
                 </button>
                 <button
                   mat-button

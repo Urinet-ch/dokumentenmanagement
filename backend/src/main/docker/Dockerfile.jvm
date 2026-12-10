@@ -5,16 +5,20 @@
 
 # Stufe «werkzeuge»: JRE und OCR-Werkzeuge ohne Anwendung. Tests und das Profil lokal rufen die Werkzeuge darin auf
 # (archiv.ocr.container-image): docker build --target werkzeuge -t urinet-archiv-werkzeuge:lokal - < backend/src/main/docker/Dockerfile.jvm
-FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5 AS werkzeuge
+FROM eclipse-temurin:25.0.5.1_2-jre-noble@sha256:22979b66470fe2b26bfe2716793388ddcc131cc6965772f1d0383c8154138fdd AS werkzeuge
 
 # OCRmyPDF mit Tesseract (deu, eng, osd für --rotate-pages), Ghostscript (PDF/A), img2pdf, libheif mit HEVC-Decoder
 # (heif-convert), poppler-utils (pdftotext, pdftoppm) und tini; die Versionsabfragen brechen den Build ab, falls eines fehlt
 # Der Paketmirror ist auf den GitHub-Runnern gelegentlich sehr langsam (26.11.2026: 70 kB/s, Download 16 Minuten); in der
 # Zwischenzeit löscht er veraltete Sicherheits-Pakete (404 auf libtiff6), und der Build bricht ab. Darum die Schleife:
 # Paketlisten und Installation bis zu dreimal neu (Acquire::Retries wiederholt nur einzelne Downloads)
+# Danach die Sicherheitsupdates von Ubuntu (Spec 13, Req 4.5): Das Temurin-Image wird seltener gebaut, als Ubuntu
+# Korrekturen liefert. Java stammt im Basis-Image nicht aus apt und bleibt auf der Version des Digests. Der Deploy baut
+# ohne Cache, neue Korrekturen kommen also mit jedem Deploy; die CI nutzt den Cache dieser Stufe.
 RUN set -eu; \
     for versuch in 1 2 3; do \
         apt-get -o Acquire::Retries=5 update \
+        && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 upgrade -y --no-install-recommends \
         && apt-get -o Acquire::Retries=5 install -y --no-install-recommends \
             ocrmypdf tesseract-ocr tesseract-ocr-deu tesseract-ocr-eng tesseract-ocr-osd \
             ghostscript img2pdf libheif-examples libheif-plugin-libde265 poppler-utils tini \
@@ -22,9 +26,10 @@ RUN set -eu; \
         [ "$versuch" -lt 3 ] || exit 1; \
         sleep 15; \
     done \
+    && dpkg-query -W -f='${db:Status-Abbrev} ${binary:Package}\t${Version}\n' | awk '$1 == "ii" {print $2 "\t" $3}' >&2 \
     && rm -rf /var/lib/apt/lists/* \
     && tini --version && ocrmypdf --version && img2pdf --version && gs --version && pdftotext -v && pdftoppm -v \
-    && command -v heif-convert \
+    && command -v heif-convert && test -x /usr/bin/prlimit \
     && tesseract --list-langs | grep -qx deu && tesseract --list-langs | grep -qx eng \
     && tesseract --list-langs | grep -qx osd
 

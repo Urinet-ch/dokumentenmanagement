@@ -12,6 +12,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
 
@@ -46,6 +47,15 @@ public class ChatAufraeumer {
         }
     }
 
+    @Scheduled(identity = "chat-steuerlauf-limits-aufraeumen", every = "1m",
+            concurrentExecution = Scheduled.ConcurrentExecution.SKIP,
+            skipExecutionIf = VorMigrationUeberspringen.class)
+    void steuerlaufLimitsTakt() {
+        if (worker) {
+            TaktThread.ausfuehren("chat-steuerlauf-limits-aufraeumen", this::alleSteuerlaufLimitsAufraeumen);
+        }
+    }
+
     /** Alle aktiven Mandanten; ein Fehler bei einem hält die übrigen nicht auf. Nicht im Request-Kontext aufrufen. */
     public void alleAufraeumen() {
         Instant jetzt = Instant.now();
@@ -58,6 +68,23 @@ public class ChatAufraeumer {
                 // der nächste tägliche Takt versucht es wieder; Klassennamen, feste Meldungen (Req 16.7)
                 LOG.warnf("Chat-Aufräumen für Mandant %s fehlgeschlagen, ursache=%s", mandant.code().wert(),
                         Ursachen.ketteMitMeldung(e));
+            }
+        }
+    }
+
+    /** Laufverknüpfungen und Bewertungsversuche nur während des jeweiligen rollenden Limits aufbewahren. */
+    public void alleSteuerlaufLimitsAufraeumen() {
+        Instant grenze = Instant.now().minus(Duration.ofHours(1));
+        for (Mandant mandant : mandanten.aktive()) {
+            try {
+                int geloescht = aufraeumen.steuerlaufLimitsAufraeumen(mandant.code(), grenze);
+                if (geloescht > 0) {
+                    LOG.infof("Chat-Steuerlauf-Limits aufgeräumt für Mandant %s: %d Einträge gelöscht",
+                            mandant.code().wert(), geloescht);
+                }
+            } catch (RuntimeException e) {
+                LOG.warnf("Chat-Steuerlauf-Limits für Mandant %s fehlgeschlagen, ursache=%s",
+                        mandant.code().wert(), Ursachen.ketteMitMeldung(e));
             }
         }
     }

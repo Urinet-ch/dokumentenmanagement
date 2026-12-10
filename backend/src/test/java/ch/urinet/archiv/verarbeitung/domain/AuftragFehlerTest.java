@@ -18,6 +18,12 @@ class AuftragFehlerTest {
     }
 
     @Test
+    void budgetfehlerMitUnterstrichWirdHinUndZurueckGelesen() {
+        AuftragFehler fehler = AuftragFehler.neu("budget_erschoepft");
+        assertThat(AuftragFehler.lesen(fehler.text())).contains(fehler);
+    }
+
+    @Test
     void sichereUrsacheWirdMitDemFehlertextHinUndZurueckGelesen() {
         AuftragFehler fehler = AuftragFehler.neu("fehlgeschlagen",
                 "ZeitstempelFehler[meldung=\"Zeitstempeldienst nicht erreichbar\"]");

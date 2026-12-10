@@ -3,7 +3,10 @@ package ch.urinet.archiv.gemeinsam;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Properties;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -26,6 +29,7 @@ class EinstellungsInventarTest {
                 .containsExactlyInAnyOrder(
                         "archiv.apps.urinet.ch",
                         "archiv.dump",
+                        "archiv.endpunkt-inventar.generieren",
                         "archiv.einfuehrung",
                         "archiv.example.invalid",
                         "archiv.ki.token-datei",
@@ -46,6 +50,63 @@ class EinstellungsInventarTest {
                 "### Klasse (b)", "| `archiv.chat.rate` | Betrieb | Grund |"));
         assertThatThrownBy(() -> EinstellungsInventar.klasse("archiv.chat.rate", doppelt))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void stapelTrennungZeitgrenzeIstImInventarUndAlsDauerKonfiguriert() throws IOException {
+        String schluessel = "archiv.stapel.trennung.transaktion-zeitgrenze";
+        assertThat(EinstellungsInventar.klasseImInventar(schluessel)).isEqualTo('b');
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(properties.getProperty(schluessel)).isEqualTo("540s");
+        assertThat(properties).doesNotContainKey("archiv.stapel.trennung-transaktion-zeitgrenze");
+    }
+
+    @Test
+    void verarbeitungsgrenzenSindImInventarUndAlsStartwerteKonfiguriert() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-speicher-bytes")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-pixel")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.ocr.max-seiten")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.ocr.max-speicher-bytes")).isEqualTo("536870912");
+        assertThat(properties.getProperty("archiv.ocr.max-pixel")).isEqualTo("25000000");
+        assertThat(properties.getProperty("archiv.ocr.max-seiten")).isEqualTo("500");
+    }
+
+    @Test
+    void uploadKontingentIstImInventarUndAlsStartwertKonfiguriert() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.upload.grenzen.zeitfenster")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.upload.grenzen.anfragen-je-fenster")).isEqualTo("10");
+        assertThat(properties.getProperty("archiv.upload.grenzen.bytes-je-fenster")).isEqualTo("1024M");
+        assertThat(properties.getProperty("archiv.upload.grenzen.zeitfenster")).isEqualTo("1h");
+    }
+
+    @Test
+    void mailZerlegungHatGrenzenImInventar() throws IOException {
+        Properties properties = new Properties();
+        try (var leser = Files.newBufferedReader(Path.of("src/main/resources/application.properties"))) {
+            properties.load(leser);
+        }
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.mime-max-tiefe")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.zerlegung-zeitgrenze")).isEqualTo('b');
+        assertThat(EinstellungsInventar.klasseImInventar("archiv.mail.html-zeitgrenze")).isEqualTo('b');
+        assertThat(properties.getProperty("archiv.mail.mime-max-tiefe")).isEqualTo("32");
+        assertThat(properties.getProperty("archiv.mail.zerlegung-zeitgrenze")).isEqualTo("5s");
+        assertThat(properties.getProperty("archiv.mail.html-zeitgrenze")).isEqualTo("500ms");
     }
 
     @Test

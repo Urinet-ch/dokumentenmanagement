@@ -21,10 +21,18 @@ public record ChatBewertung(long nachrichtId, int sterne, Grund grund, String fr
         if (nachrichtId < 1 || sterne < 1 || sterne > 5 || erstellt == null || geaendert == null) {
             throw new IllegalArgumentException("Bewertung ungültig");
         }
-        freitext = bereinigen(freitext);
-        if (freitext != null && freitext.codePointCount(0, freitext.length()) > MAX_FREITEXT) {
+        freitext = freitextBereinigen(sterne, freitext);
+    }
+
+    public static String freitextBereinigen(int sterne, String text) {
+        if (sterne < 1 || sterne > 5) {
             throw new IllegalArgumentException("Bewertung ungültig");
         }
+        String bereinigt = bereinigen(text);
+        if (bereinigt != null && bereinigt.codePointCount(0, bereinigt.length()) > MAX_FREITEXT) {
+            throw new IllegalArgumentException("Bewertung ungültig");
+        }
+        return bereinigt;
     }
 
     private static String bereinigen(String text) {

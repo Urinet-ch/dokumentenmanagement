@@ -44,6 +44,9 @@ Beleginhalte und personenbezogene Angaben gehören nicht ins Repository.
    einschliesslich des dort vorgesehenen Umgangs mit alten Daten- und Arbeitsvolumes. Nicht bestehende
    produktive Datenbanken oder Volumes löschen. Das Testschlüsselpaar des Funktionstests verwerfen. Festhalten,
    welche Daten verworfen wurden und dass Zugangsdaten, Daten- und Manifest-Schlüssel erhalten bleiben.
+   Der Scan-Eingang `archiv_eingang` behält seinen Namen: Bei gestoppten Eingängen und Diensten dessen gesamten
+   Inhalt prüfen und ausschliesslich identifizierte Stufe-A-Testdaten entfernen. Unklare oder produktive Daten
+   nicht löschen; Wechsel anhalten, bis der Eingang nachweislich leer ist.
 7. **Fabian:** Vor der Anlage produktiver Benutzer und Schlüssel die leeren Datenbanken und den Realm prüfen:
    pro Mandant keine Dokumente, API-Tokens und Webseiten-Schlüssel aus Stufe A; realmweit keine Testbenutzer
    oder Testrollen, einschliesslich gesperrter und nicht zuordenbarer Benutzer. Dienstkonten und notwendige
@@ -67,6 +70,12 @@ Beleginhalte und personenbezogene Angaben gehören nicht ins Repository.
    grünen CI-Nachweis des zu deployenden Stands prüfen. `archiv.stufe=B`, produktives Bucket-Präfix, keine
    Höchstfristen und COMPLIANCE für Manifeste prüfen. API und Worker bleiben zusammen; Deploy-Ziel und DNS bleiben.
    Scheitern Deploy oder Health, keinen echten Beleg einbringen und den unten beschriebenen Rückweg beachten.
+   **Infra:** Nach der letzten Stufe-A-Probe und vor der ersten Sicherung und Restore-Probe der Stufe B die
+   freigegebene `deploy/probe/compose.yml` aus diesem Stand in die vom Probe-Gate verwendete Kopie im Infra-Repo
+   übernehmen und über dessen freigegebenen Betriebsweg ausrollen. Vor 31.9 dort
+   `ARCHIV_RESTORE_QUELLSTUFE: B` und den Stand der übrigen Probe-Konfiguration prüfen und dokumentieren.
+   Stufe A verwendet bis zum Wechsel weiterhin `A`; für 31.9 muss `B` gelten, damit Sperrabweichungen den Lauf
+   scheitern lassen. Bei fehlender Übereinstimmung die Probe nicht als Nachweis freigeben.
 10. **Fabian:** Produktiven Realm mit TOTP einrichten und Mandant `urinet` im Wegwerf-Container anlegen; den
     freigegebenen Ablauf aus 31.2 verwenden. Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder
     Testschlüssel übernehmen. Die Bestandsprüfung unten ausführen. Netz- und Portprüfung nach 16.28 sowie

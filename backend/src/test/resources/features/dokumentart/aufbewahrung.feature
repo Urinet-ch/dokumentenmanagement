@@ -56,6 +56,7 @@ Funktionalität: Aufbewahrungsfrist der Dokumente
   Szenario: Ein Fristablauf löscht nichts (Teilnachweis bis Dokument und Ablage)
     Wenn die Frist für die Regel «10 Jahre ab GESCHAEFTSJAHR» mit Belegdatum «15.03.2010», Eingang «–», Geschäftsjahr «–», gültig bis «–» und Geschäftsjahresende «12-31» am «10.11.2026» berechnet wird
     Dann ist aufbewahren_bis «31.12.2020» und die Frist abgelaufen
+    # Das Zurücksetzen der Startseite löscht persönliche Einstellungen, keine Archivdateien.
     Und bietet die API DELETE nur für diese Pfade an:
       | /api/v1/api-tokens/{tokenId} |
       | /api/v1/api-tokens/{tokenId}/gueltig-bis |
@@ -65,6 +66,8 @@ Funktionalität: Aufbewahrungsfrist der Dokumente
       | /api/v1/dokumentarten/{art}/klassifikationen/{code} |
       | /api/v1/dokumente/belegnummer-aliase/{art}/{alias} |
       | /api/v1/dokumente/{id}/wissensquelle |
+      | /api/v1/ich/startseite |
       | /api/v1/klassifikationen/{code} |
       | /api/v1/klassifikationen/{code}/werte/{wert} |
       | /api/v1/regeln/{code} |
+      | /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel} |

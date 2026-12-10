@@ -1,6 +1,11 @@
 package ch.urinet.archiv.verarbeitung;
 
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
+import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
+import ch.urinet.archiv.konfiguration.application.KonfigurationVerwaltung;
+import ch.urinet.archiv.konfiguration.domain.Konfiguration;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.ki.application.SteuerNachlaufPort;
 import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
@@ -15,12 +20,14 @@ import ch.urinet.archiv.verarbeitung.application.Verwaist;
 import ch.urinet.archiv.verarbeitung.domain.AuftragFehler;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import io.agroal.api.AgroalDataSource;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -77,6 +84,15 @@ class AuftragArbeiterTest {
 
     @Inject
     AgroalDataSource datenquelle;
+
+    @Inject
+    KonfigurationCache konfigurationCache;
+
+    @Inject
+    KonfigurationVerwaltung konfiguration;
+
+    @Inject
+    SteuerNachlaufPort steuerNachlauf;
 
     private final List<AuftragArbeiter> arbeiter = new ArrayList<>();
     private final List<CompletableFuture<Void>> laeufe = new ArrayList<>();
@@ -239,6 +255,114 @@ class AuftragArbeiterTest {
         String text = hilfe.zeile(id).fehler();
         assertThat(text).matches("fehlgeschlagen " + FEHLER_ID)
                 .doesNotContain("ursache=", "Beleg", "nicht lesbar");
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: Wiederholungsverhalten")
+    void ocrGrenzenBeendenAutomatischeWiederholung() throws Exception {
+        AuftragArbeiter worker = arbeiter(schlange, 1);
+        for (OcrFehlgeschlagen.Art art : List.of(OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG,
+                OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE)) {
+            TestHandler.OCR_GRENZE_ART.set(art);
+            long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+            starten(worker, 1);
+            warten();
+
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(AuftragFehler.lesen(hilfe.zeile(id).fehler()).orElseThrow().art())
+                    .isEqualTo(art == OcrFehlgeschlagen.Art.ZEITUEBERSCHREITUNG
+                            ? "ocr_zeitgrenze" : "ocr_ressourcengrenze");
+            assertThat(worker.abholen()).isEmpty();
+        }
+
+        long gegenprobe = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        starten(worker, 1);
+        warten();
+        assertThat(hilfe.zeile(gegenprobe).status()).isEqualTo("OFFEN");
+        assertThat(hilfe.zeile(gegenprobe).versuche()).isEqualTo(1);
+    }
+
+    @Test
+    void steuerNachlaufMitErschoepftemBudgetEndetAlsFehlerOhneWiederholung() throws Exception {
+        steuerfunktionSetzen(true);
+        long id = hilfe.einreihen("urinet",
+                ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
+        Long budgetZeile = null;
+        try {
+            try (Connection verbindung = datenquelle.getConnection();
+                 var insert = verbindung.prepareStatement("""
+                         insert into m_urinet.ki_verbrauch (zweck, modell, tokens_ein, tokens_aus)
+                         values ('STEUER_NACHLAUF', 'synthetisches-budget', 1000000, 0) returning id
+                         """);
+                 var zeile = insert.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                budgetZeile = zeile.getLong(1);
+            }
+            hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
+            AuftragArbeiter worker = arbeiter(schlange, 1);
+            starten(worker, 1);
+            warten();
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(hilfe.zeile(id).fehler()).contains("Steuer-KI-Nachlaufbudget ausgeschöpft");
+            assertThat(worker.abholen()).isEmpty();
+        } finally {
+            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            hilfe.ausfuehren("delete from public.auftrag where id = " + id);
+            if (budgetZeile != null) {
+                hilfe.ausfuehren("delete from m_urinet.ki_verbrauch where id = " + budgetZeile);
+            }
+        }
+    }
+
+    @Test
+    void deaktivierterSteuerNachlaufEndetOhneWiederholung() throws Exception {
+        steuerfunktionSetzen(false);
+        long id = hilfe.einreihen("urinet",
+                ch.urinet.archiv.verarbeitung.application.SteuerKiNachlaufHandler.TYP);
+        try {
+            hilfe.aendern(id, "nutzlast = '{\"dokument1\":\"" + UUID.randomUUID() + "\"}'::jsonb");
+            AuftragArbeiter worker = arbeiter(schlange, 1);
+            starten(worker, 1);
+            warten();
+            assertThat(hilfe.zeile(id).status()).isEqualTo("FEHLER");
+            assertThat(hilfe.zeile(id).versuche()).isEqualTo(1);
+            assertThat(AuftragFehler.lesen(hilfe.zeile(id).fehler()).orElseThrow().art())
+                    .isEqualTo("steuer_deaktiviert");
+            assertThat(worker.abholen()).isEmpty();
+            var stand = CompletableFuture.supplyAsync(() -> kontext.mit(new MandantCode("urinet"),
+                    () -> steuerNachlauf.fortschritt(id, new MandantCode("urinet")))).join().orElseThrow();
+            assertThat(stand.status()).isEqualTo("DEAKTIVIERT");
+            assertThat(stand.fortsetzbar()).isFalse();
+        } finally {
+            konfigurationCache.invalidieren(new MandantCode("urinet"));
+            hilfe.ausfuehren("delete from public.auftrag where id = " + id);
+        }
+    }
+
+    private void steuerfunktionSetzen(boolean aktiv) {
+        MandantCode mandant = new MandantCode("urinet");
+        Konfiguration vorher = CompletableFuture.supplyAsync(() -> kontext.mit(mandant, konfiguration::aktuell)).join();
+        konfigurationCache.speichern(mandant, new Konfiguration(vorher.version(), vorher.einstellungen(),
+                vorher.arten(), vorher.klassifikationen(), vorher.regeln(), vorher.kiTexte(),
+                vorher.dateinamenRegeln(), new SteuerKonfiguration(vorher.steuer().mandantenart(),
+                aktiv, vorher.steuer().kategorien())));
+    }
+
+    @Test
+    void reichtKiAusfallGrundInAuftragUndLogWeiter() throws Exception {
+        TestHandler.KI_AUSFALL.set(true);
+        long id = hilfe.einreihen("urinet", TestHandler.FEHLER);
+        AuftragArbeiter worker = arbeiter(schlange, 1);
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            starten(worker, 1);
+            warten();
+
+            assertThat(hilfe.zeile(id).fehler()).contains("HTTP-Status 429");
+            assertThat(log.volltext()).contains("HTTP-Status 429").doesNotContain("Beleg");
+        }
     }
 
     @Test
@@ -879,6 +1003,11 @@ class AuftragArbeiterTest {
         @Override
         public boolean offenMit(MandantCode mandant, AuftragTyp typ, String schluessel, String wert) {
             return echt.offenMit(mandant, typ, schluessel, wert);
+        }
+
+        @Override
+        public boolean offenOderLaufendMit(MandantCode mandant, AuftragTyp typ, String schluessel, String wert) {
+            return echt.offenOderLaufendMit(mandant, typ, schluessel, wert);
         }
 
         @Override

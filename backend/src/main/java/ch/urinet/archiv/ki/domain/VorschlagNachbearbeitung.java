@@ -198,7 +198,7 @@ public final class VorschlagNachbearbeitung {
         Vorschlag vorschlag = new Vorschlag(art, leer(v.titel()) ? null : v.titel().strip(), datum, partner,
                 v.partnerUid(), partnerIban, v.partnerEmail(), belegnummer, v.richtung(), betrag, waehrung,
                 faelligkeit, qrReferenz, vertraulichkeit, v.tags(), sicherheit, aussteller, umstufung,
-                dynamischeWerte, dynamischeSicherheit);
+                dynamischeWerte, dynamischeSicherheit, Map.of(), List.of(), v.steuerVorschlaege());
         return new Ergebnis(vorschlag, abgebrochen);
     }
 

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.gemeinsam;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -32,8 +33,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * Härtung des Deploys nach der Compose-Policy der VPS (tech.md «Plattform und Betrieb», Aufgabe 1.9, Review PR #42
  * S1 und S2). Die Policy des Infra-Repos prüft Limits, {@code cap_drop}, {@code no-new-privileges} und die uid nur für
  * Apps auf {@code -api}, nicht für {@code archiv}; darum prüft das Repo sie selbst – auch für die Restore-Probe
- * ({@code deploy/probe/compose.yml}) mit ihrem eigenständigen Dienst {@code worker} (Aufgabe 2.6, Review PR #266, M2).
+ * ({@code deploy/probe/compose.yml}).
  */
+@Tag("spec-01")
+@Tag("req-16.28")
+@Tag("req-16.30")
 class DeployHaertungTest {
 
     private static final Path REPO = GemeinsamSchritte.REPO;
@@ -44,12 +48,6 @@ class DeployHaertungTest {
     private static final Pattern ROUTER_REGEL = Pattern.compile("traefik\\.http\\.routers\\.([^.]+)\\.rule");
     private static final Pattern HOST = Pattern.compile("Host\\(`([^`]*)`\\)");
     private static final Pattern VARIABLE = Pattern.compile("\\$\\{[A-Za-z_][A-Za-z0-9_]*:-([^}]*)}");
-    // Reserve für den noch fehlenden Scan-Eingang, Spec 09 E11.
-    private static final long SFTP_RESERVE_BYTES = 96L * 1024 * 1024;
-    private static final BigDecimal SFTP_RESERVE_CPUS = new BigDecimal("0.1");
-    private static final long BUDGET_BYTES = 2144L * 1024 * 1024;
-    private static final BigDecimal BUDGET_CPUS = new BigDecimal("1.6");
-    /** Schreibt in eine Datei (nicht {@code >&}, nicht {@code /dev/null}). */
     /** Schreibt eine Datei: Umleitung (auch {@code 2>}) ausser nach /dev/null, auf einen Deskriptor oder in die
      *  Dateien von Actions ({@code $GITHUB_OUTPUT} u. a.), oder ein Befehl, der Dateien anlegt. */
     private static final Pattern SCHREIBT = Pattern.compile(
@@ -88,7 +86,7 @@ class DeployHaertungTest {
         assertThat(fehler).isEmpty();
     }
 
-    /** Auch der eigenständige Worker der Restore-Probe läuft nie als root (Aufgabe 2.6, Review PR #266, M2). */
+    /** Ein allfälliger Worker läuft nie als root; die Restore-Probe selbst hat keinen Worker. */
     @ParameterizedTest
     @ValueSource(strings = {"deploy/infomaniak/compose.yml", "deploy/probe/compose.yml"})
     void workerDienstLaeuftMitNumerischerNichtRootUid(String datei) throws IOException {
@@ -96,7 +94,12 @@ class DeployHaertungTest {
                 .filter(e -> hatWorkerRolle(e.getValue()))
                 .toList();
 
-        assertThat(worker).isNotEmpty().allSatisfy(e ->
+        if (datei.equals("deploy/probe/compose.yml")) {
+            assertThat(worker).isEmpty();
+        } else {
+            assertThat(worker).isNotEmpty();
+        }
+        assertThat(worker).allSatisfy(e ->
                 assertThat(String.valueOf(e.getValue().get("user"))).as(e.getKey()).matches(UID));
     }
 
@@ -112,9 +115,6 @@ class DeployHaertungTest {
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("kc: Netze");
         dienste.get("db").put("secrets", List.of("archiv_manifest_key"));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("db: Secrets");
-        dienste.put("sftp", new TreeMap<>(Map.of(
-                "networks", Map.of("intern", Map.of(), "web-archiv", Map.of()),
-                "labels", Map.of("traefik.docker.network", "web-archiv"))));
         assertThat(fehlerNetzeUndSecrets(dienste)).doesNotContain("sftp: Netze");
         dienste.get("sftp").put("networks", Map.of("intern", Map.of(), "web", Map.of()));
         assertThat(fehlerNetzeUndSecrets(dienste)).contains("sftp: Netze");
@@ -180,12 +180,16 @@ class DeployHaertungTest {
 
     private static List<String> fehlerNetzeUndSecrets(Map<String, Map<String, Object>> dienste) {
         Map<String, Set<String>> secrets = Map.of(
-                "api", Set.of("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id",
+                "api", Set.of("archiv_db_app", "archiv_api_token_pepper", "s3_app_zugang_id",
                         "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
                         "archiv_data_key", "archiv_smtp_passwort", "namenssperre_salz", "keycloak_verwaltung_secret"),
+                "migration", Set.of("archiv_db_app", "archiv_db_owner", "s3_app_zugang_id",
+                        "s3_app_zugang_geheimnis", "infomaniak_ai_token", "archiv_manifest_key",
+                        "namenssperre_salz"),
                 "db", Set.of("archiv_db_postgres", "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram"),
                 "kc", Set.of("keycloak_db", "keycloak_admin", "keycloak_smtp_passwort",
-                        "google_client_id", "google_client_secret"));
+                        "google_client_id", "google_client_secret"),
+                "sftp", Set.of("archiv_sftp_hostkey", "archiv_sftp_schluessel"));
         List<String> fehler = new ArrayList<>();
         dienste.forEach((name, dienst) -> {
             Set<String> erwartet = Set.of("api", "kc", "sftp").contains(name)
@@ -203,8 +207,7 @@ class DeployHaertungTest {
                     && !"web-archiv".equals(karte(dienst.get("labels")).get("traefik.docker.network"))) {
                 fehler.add(name + ": Traefik-Netz");
             }
-            if (!Set.copyOf((List<?>) dienst.getOrDefault("secrets", List.of()))
-                    .equals(secrets.getOrDefault(name, Set.of()))) {
+            if (!Set.copyOf(secretNamen(dienst)).equals(secrets.getOrDefault(name, Set.of()))) {
                 fehler.add(name + ": Secrets");
             }
         });
@@ -212,79 +215,197 @@ class DeployHaertungTest {
     }
 
     @Test
-    void probeBleibtImAnteilDerAngehaltenenApi() throws IOException {
-        Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
-        Map<String, Object> api = dienste().get("api");
-        assertThat(probeImApiAnteil(probe, api)).isTrue();
-        probe.get("worker").put("cpus", "0.61");
-        assertThat(probeImApiAnteil(probe, api)).isFalse();
-        probe.get("worker").put("cpus", "0.15");
-        probe.get("worker").put("mem_limit", "1024m");
-        assertThat(probeImApiAnteil(probe, api)).isFalse();
+    void restoreIstEinzigerDienstMitAusgangsnetzUndS3ProbeZugang() throws IOException {
+        Map<String, Object> compose = yaml(REPO.resolve("deploy/probe/compose.yml"));
+        Map<String, Map<String, Object>> services = dienste(REPO.resolve("deploy/probe/compose.yml"));
+        Map<String, Object> restore = services.get("restore");
+        Map<String, Object> api = services.get("api");
+        Map<String, Object> netze = karte(compose.get("networks"));
+        Map<String, Object> restoreUmgebung = karte(restore.get("environment"));
+
+        assertThat(services).containsKey("restore").doesNotContainKey("worker");
+        assertThat(restore.get("restart")).isEqualTo("no");
+        assertThat(restoreUmgebung).containsEntry("ARCHIV_ROLLE", "kommando")
+                .containsEntry("ARCHIV_STUFE", "P")
+                .containsEntry("ARCHIV_RESTORE_QUELLSTUFE", "B");
+        assertThat(karte(netze.get("intern"))).containsEntry("internal", true);
+        assertThat(netze).containsKey("ausgang");
+        assertThat(karte(karte(netze.get("ausgang")).get("driver_opts")))
+                .containsEntry("com.docker.network.bridge.name", "br-archiv-probe");
+        assertThat(restore.get("networks")).isEqualTo(List.of("intern", "ausgang"));
+        assertThat(api.get("networks")).isEqualTo(List.of("intern"));
+        assertThat(restore.get("ports")).isNull();
+        assertThat(restore.get("labels")).isNull();
+        assertThat((List<?>) restore.get("volumes")).anySatisfy(volume ->
+                assertThat(karte(volume)).containsEntry("source", "arbeit")
+                        .containsEntry("target", "/var/lib/archiv/arbeit/ablage"));
+        assertThat(karte(compose.get("volumes"))).containsKey("arbeit");
+
+        List<String> secrets = ((List<?>) restore.get("secrets")).stream()
+                .map(secret -> secret instanceof Map<?, ?> map
+                        ? String.valueOf(map.get("source")) : String.valueOf(secret))
+                .toList();
+        assertThat(secrets).contains("s3_probe_zugang_id", "s3_probe_zugang_geheimnis");
+        assertThat(((List<?>) api.get("secrets")).stream().map(String::valueOf))
+                .noneMatch(secret -> secret.contains("s3_"));
     }
 
-    private static boolean probeImApiAnteil(Map<String, Map<String, Object>> probe, Map<String, Object> api) {
-        long speicher = probe.values().stream().mapToLong(d -> bytes(String.valueOf(d.get("mem_limit")))).sum();
-        BigDecimal cpus = probe.values().stream().map(d -> new BigDecimal(String.valueOf(d.get("cpus"))))
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        return speicher <= bytes(String.valueOf(api.get("mem_limit")))
-                && cpus.compareTo(new BigDecimal(String.valueOf(api.get("cpus")))) <= 0;
+    @Test
+    void amArchivnetzNurApiKeycloakUndSftp() throws IOException {
+        List<String> amWeb = new ArrayList<>();
+        dienste().forEach((name, dienst) -> {
+            if (dienst.get("networks") instanceof Map<?, ?> netze && netze.containsKey("web-archiv")
+                    || dienst.get("networks") instanceof List<?> liste && liste.contains("web-archiv")) {
+                amWeb.add(name);
+            }
+        });
+        assertThat(amWeb).containsExactlyInAnyOrder("api", "kc", "sftp");
+        Map<String, Object> netze = karte(yaml(COMPOSE).get("networks"));
+        assertThat(netze).doesNotContainKeys("web", "traefik_archiv");
+        assertThat(karte(netze.get("intern")).get("internal")).isEqualTo(true);
+        for (String dienst : List.of("api", "kc", "sftp")) {
+            assertThat(karte(dienste().get(dienst).get("labels")))
+                    .containsEntry("traefik.docker.network", "web-archiv");
+        }
+    }
+
+    @Test
+    void sftpIstNurMitArchivNetzenUndDemGemeinsamenEingangsvolumeVerbunden() throws IOException {
+        Map<String, Map<String, Object>> alleDienste = dienste();
+        Map<String, Object> sftp = alleDienste.get("sftp");
+        Map<String, Object> composeNetze = karte(yaml(COMPOSE).get("networks"));
+        Map<String, Object> apiEingang = mount(alleDienste.get("api"), "/srv/eingang");
+        Map<String, Object> sftpEingang = mount(sftp, "/srv/eingang");
+
+        assertThat(karte(sftp.get("networks")).keySet()).containsExactlyInAnyOrder("intern", "web-archiv");
+        assertThat(karte(composeNetze.get("web-archiv")).get("external")).isEqualTo(true);
+        assertThat(karte(sftp.get("labels")))
+                .containsEntry("traefik.enable", "true")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.entrypoints", "sftp")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.rule", "HostSNI(`*`)")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.service", "archiv-sftp")
+                .containsEntry("traefik.tcp.routers.archiv-sftp.middlewares", "archiv-sftp-allow")
+                .containsEntry("traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange",
+                        "${ARCHIV_SFTP_ALLOWED_CIDRS:?ARCHIV_SFTP_ALLOWED_CIDRS fehlt}")
+                .containsEntry("traefik.tcp.services.archiv-sftp.loadbalancer.server.port", "2222");
+        assertThat(apiEingang.get("source")).isEqualTo(sftpEingang.get("source"));
+        assertThat(karte(karte(yaml(COMPOSE).get("volumes")).get(apiEingang.get("source"))).get("name"))
+                .isEqualTo("archiv_eingang");
+
+        List<String> sftpSecrets = secretNamen(sftp);
+        assertThat(sftpSecrets).containsExactlyInAnyOrder("archiv_sftp_hostkey", "archiv_sftp_schluessel");
+        assertThat(secretNamen(alleDienste.get("api")))
+                .doesNotContain("archiv_sftp_hostkey", "archiv_sftp_schluessel");
+        assertThat(karte(yaml(COMPOSE).get("secrets")).keySet())
+                .contains("archiv_sftp_hostkey", "archiv_sftp_schluessel");
+    }
+
+    @Test
+    void scanEingangIstDemMandantenImApiDienstZugeordnet() throws IOException {
+        Map<String, Object> api = dienste().get("api");
+        Map<String, Object> umgebung = karte(api.get("environment"));
+
+        assertThat(umgebung.get("ARCHIV_SCAN_MANDANTEN")).isEqualTo("scan-urinet=urinet");
+    }
+
+    @Test
+    void migrationLaeuftVorApiUndIstEinzigerDienstMitEigentuemerzugang() throws IOException {
+        Map<String, Map<String, Object>> alleDienste = dienste();
+        Map<String, Object> migration = alleDienste.get("migration");
+        Map<String, Object> api = alleDienste.get("api");
+        Map<String, Object> migrationUmgebung = karte(migration.get("environment"));
+        Map<String, Object> abhaengigkeiten = karte(api.get("depends_on"));
+
+        assertThat(migrationUmgebung).containsEntry("ARCHIV_ROLLE", "migration");
+        assertThat(migration.get("image")).isEqualTo(api.get("image"));
+        assertThat(migration.get("restart")).isEqualTo("no");
+        assertThat(migration.get("command")).isEqualTo(List.of(
+                "java", "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
+                "-Xmx384m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=32m",
+                "-Xss512k", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError",
+                "-jar", "/deployments/quarkus-run.jar", "datenbank", "migrieren"));
+        assertThat(karte(abhaengigkeiten.get("migration")))
+                .containsEntry("condition", "service_completed_successfully");
+        assertThat(secretNamen(migration)).contains("archiv_db_owner", "archiv_db_app");
+        assertThat(secretNamen(api)).doesNotContain("archiv_db_owner");
+        alleDienste.forEach((name, dienst) -> {
+            if (!name.equals("migration")) {
+                assertThat(secretNamen(dienst)).as(name).doesNotContain("archiv_db_owner");
+            }
+        });
     }
 
     @Test
     void speicherbudgetDerStufeA() throws IOException {
-        Map<String, Object> env = karte(yaml(WORKFLOW).get("env"));
-        long budgetMib = Long.parseLong(String.valueOf(env.get("BUDGET_MEM_MIB")));
-        BigDecimal budgetCpus = new BigDecimal(String.valueOf(env.get("BUDGET_CPUS")));
-        long summeBytes = 0;
-        BigDecimal summeCpus = BigDecimal.ZERO;
+        long budgetMib = 2144;
+        BigDecimal budgetCpus = new BigDecimal("1.6");
         Map<String, Map<String, Object>> alleDienste = dienste();
-        for (Map<String, Object> dienst : alleDienste.values()) {
-            summeBytes += bytes(String.valueOf(dienst.get("mem_limit")));
-            summeCpus = summeCpus.add(new BigDecimal(String.valueOf(dienst.get("cpus"))));
+        long gemeinsameBytes = 0;
+        BigDecimal gemeinsameCpus = BigDecimal.ZERO;
+        for (Map.Entry<String, Map<String, Object>> eintrag : alleDienste.entrySet()) {
+            if (List.of("api", "migration").contains(eintrag.getKey())) {
+                continue;
+            }
+            gemeinsameBytes += bytes(String.valueOf(eintrag.getValue().get("mem_limit")));
+            gemeinsameCpus = gemeinsameCpus.add(new BigDecimal(String.valueOf(eintrag.getValue().get("cpus"))));
         }
-        Map<String, Object> sftp = alleDienste.get("sftp");
-        if (sftp != null) {
-            summeBytes -= bytes(String.valueOf(sftp.get("mem_limit")));
-            summeCpus = summeCpus.subtract(new BigDecimal(String.valueOf(sftp.get("cpus"))));
-        }
-        assertThat(summeBytes).isLessThanOrEqualTo(budgetMib * 1024 * 1024);
-        assertThat(summeCpus).isLessThanOrEqualTo(budgetCpus);
-        assertThat(imBudget(alleDienste)).isTrue();
+        Map<String, Object> api = alleDienste.get("api");
+        Map<String, Object> migration = alleDienste.get("migration");
+        long spitzenBytes = gemeinsameBytes + Math.max(bytes(String.valueOf(api.get("mem_limit"))),
+                bytes(String.valueOf(migration.get("mem_limit"))));
+        BigDecimal spitzenCpus = gemeinsameCpus.add(new BigDecimal(String.valueOf(api.get("cpus")))
+                .max(new BigDecimal(String.valueOf(migration.get("cpus")))));
+        assertThat(spitzenBytes).isLessThanOrEqualTo(budgetMib * 1024 * 1024);
+        assertThat(spitzenCpus).isLessThanOrEqualTo(budgetCpus);
     }
 
     @Test
-    void budgetMitReserveOderSftp() throws IOException {
-        Map<String, Map<String, Object>> dienste = dienste();
-        dienste.remove("sftp");
-        assertThat(imBudget(dienste)).isTrue();
-        dienste.get("api").put("mem_limit", "1025m");
-        assertThat(imBudget(dienste)).isFalse();
-        dienste.get("api").put("mem_limit", "1024m");
-        dienste.get("api").put("cpus", "0.61");
-        assertThat(imBudget(dienste)).isFalse();
-        dienste.get("api").put("cpus", "0.6");
-        dienste.put("sftp", Map.of("mem_limit", "96m", "cpus", "0.1"));
-        assertThat(imBudget(dienste)).isTrue();
-        dienste.put("sftp", Map.of("mem_limit", "97m", "cpus", "0.1"));
-        assertThat(imBudget(dienste)).isFalse();
-        dienste.put("sftp", Map.of("mem_limit", "96m", "cpus", "0.11"));
-        assertThat(imBudget(dienste)).isFalse();
-    }
+    void probeHaeltBudgetInPhasenDesGeordnetenStartsEin() throws IOException {
+        Map<String, Map<String, Object>> probe = dienste(REPO.resolve("deploy/probe/compose.yml"));
+        Map<String, Object> produktionsApi = dienste().get("api");
+        assertThat(probe.keySet()).containsExactlyInAnyOrder(
+                "db", "restore-db", "realm-import", "kc", "api", "restore-auth", "restore");
+        assertThat(bytes(String.valueOf(probe.get("api").get("mem_limit"))))
+                .isEqualTo(384L * 1024 * 1024);
 
-    private static boolean imBudget(Map<String, Map<String, Object>> dienste) {
-        long summeBytes = dienste.containsKey("sftp") ? 0 : SFTP_RESERVE_BYTES;
-        BigDecimal summeCpus = dienste.containsKey("sftp") ? BigDecimal.ZERO : SFTP_RESERVE_CPUS;
-        for (Map<String, Object> dienst : dienste.values()) {
-            long speicher = bytes(String.valueOf(dienst.get("mem_limit")));
-            BigDecimal cpus = new BigDecimal(String.valueOf(dienst.get("cpus")));
-            if (speicher <= 0 || cpus.signum() <= 0) {
-                return false;
-            }
-            summeBytes += speicher;
-            summeCpus = summeCpus.add(cpus);
+        for (String dienst : List.of("restore-db", "realm-import", "restore-auth", "restore")) {
+            assertThat(probe.get(dienst).get("restart")).as(dienst).isEqualTo("no");
         }
-        return summeBytes <= BUDGET_BYTES && summeCpus.compareTo(BUDGET_CPUS) <= 0;
+        for (List<String> abhaengigkeit : List.of(
+                List.of("realm-import", "restore-db"),
+                List.of("kc", "realm-import"),
+                List.of("api", "restore-db"),
+                List.of("restore", "restore-auth"))) {
+            Map<String, Object> dependsOn = karte(probe.get(abhaengigkeit.get(0)).get("depends_on"));
+            assertThat(karte(dependsOn.get(abhaengigkeit.get(1))))
+                    .as("%s nach %s", abhaengigkeit.get(0), abhaengigkeit.get(1))
+                    .containsEntry("condition", "service_completed_successfully");
+        }
+        for (List<String> abhaengigkeit : List.of(
+                List.of("api", "kc"), List.of("restore-auth", "api"))) {
+            Map<String, Object> dependsOn = karte(probe.get(abhaengigkeit.get(0)).get("depends_on"));
+            assertThat(karte(dependsOn.get(abhaengigkeit.get(1))))
+                    .as("%s nach %s", abhaengigkeit.get(0), abhaengigkeit.get(1))
+                    .containsEntry("condition", "service_healthy");
+        }
+
+        long speicherBudget = 2048L * 1024 * 1024;
+        BigDecimal cpuBudget = new BigDecimal(String.valueOf(produktionsApi.get("cpus")));
+        for (List<String> phase : List.of(
+                List.of("db", "restore-db"),
+                List.of("db", "realm-import"),
+                List.of("db", "kc", "api", "restore-auth"),
+                List.of("db", "kc", "api", "restore"))) {
+            long speicher = 0;
+            BigDecimal cpus = BigDecimal.ZERO;
+            for (String name : phase) {
+                Map<String, Object> dienst = probe.get(name);
+                speicher += bytes(String.valueOf(dienst.get("mem_limit")));
+                cpus = cpus.add(new BigDecimal(String.valueOf(dienst.get("cpus"))));
+            }
+            assertThat(speicher).as("Speicher %s", phase).isLessThanOrEqualTo(speicherBudget);
+            assertThat(cpus).as("CPU %s", phase).isLessThanOrEqualTo(cpuBudget);
+        }
     }
 
     /** Die Compose-Policy der VPS lehnt {@code priority} überall ab (Deploy vom 18.11.2026, PR #299). */
@@ -439,6 +560,24 @@ class DeployHaertungTest {
             labels.put(name, eigene);
         });
         return labels;
+    }
+
+    private static Map<String, Object> mount(Map<String, Object> dienst, String ziel) {
+        List<?> volumes = (List<?>) dienst.get("volumes");
+        return volumes.stream().map(DeployHaertungTest::karte)
+                .filter(eintrag -> ziel.equals(eintrag.get("target")))
+                .findFirst().orElseThrow(() -> new AssertionError("Volume-Mount fehlt: " + ziel));
+    }
+
+    private static List<String> secretNamen(Map<String, Object> dienst) {
+        Object geheimnisse = dienst.get("secrets");
+        if (!(geheimnisse instanceof List<?> liste)) {
+            return List.of();
+        }
+        return liste.stream()
+                .map(eintrag -> eintrag instanceof Map<?, ?> map
+                        ? String.valueOf(map.get("source")) : String.valueOf(eintrag))
+                .toList();
     }
 
     private static Map<String, String> routerRegeln() throws IOException {

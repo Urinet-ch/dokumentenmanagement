@@ -4,11 +4,14 @@ import ch.urinet.archiv.ablage.application.AblagePort;
 import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.Ablageort;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
+import ch.urinet.archiv.export.application.ExportJahrHandler;
 import ch.urinet.archiv.ki.TestEmbeddingPort;
 import ch.urinet.archiv.ki.chat.TestChatAgent;
 import ch.urinet.archiv.ki.TestRerankerPort;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
+import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.verarbeitung.application.AuftragSchlange;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.agroal.api.AgroalDataSource;
@@ -34,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -48,7 +53,8 @@ import java.util.stream.Stream;
  * ({@code {"mandant": …, "dokument": …, "status": "EINGANGSKORB" | "FEHLER"}}) per SQL im Schema des Mandanten aus,
  * wie die Java-Szenarien diese Status herstellen, und quittiert jede mit {@code <uuid>.antwort.json}. Kein eigener
  * HTTP-Endpunkt; das Dokument bleibt ohne Vorschlag und, ausser mit dem optionalen Feld {@code titel} (nur
- * {@code EINGANGSKORB}), ohne Titel.
+ * {@code EINGANGSKORB}), ohne Titel. Eine Exportanfrage holt nur einen Auftrag des Typs {@code EXPORT_JAHR} und
+ * führt ihn mit dem echten Handler aus; andere Auftragstypen bleiben liegen.
  * <p>
  * Chat (Spec 02, Aufgabe 7.4b): Der Test schaltet den Chat auf den echten Agenten ({@code TestChatAgent.Verhalten.ECHT});
  * das Sprachmodell ist der WireMock von {@code KiWireMock}, dessen Adresse als {@code modell} in der Bereit-Datei steht.
@@ -94,6 +100,15 @@ class BrowserBackendTest {
 
     @Inject
     TestChatAgent chat;
+
+    @Inject
+    AuftragSchlange auftraege;
+
+    @Inject
+    ExportJahrHandler export;
+
+    @Inject
+    MandantKontext mandanten;
 
     @Test
     void bereitstellen() throws Exception {
@@ -149,7 +164,12 @@ class BrowserBackendTest {
         for (Path anfrage : anfragen) {
             String antwort;
             try {
-                statusSetzen(json.readTree(anfrage.toFile()));
+                JsonNode daten = json.readTree(anfrage.toFile());
+                if ("EXPORT_ABARBEITEN".equals(daten.path("aktion").asText())) {
+                    exportAbarbeiten(UUID.fromString(daten.path("exportId").asText()));
+                } else {
+                    statusSetzen(daten);
+                }
                 antwort = "{\"ok\":true}";
             } catch (Exception e) {
                 antwort = json.writeValueAsString(Map.of("ok", false, "fehler", e.getClass().getSimpleName() + ": "
@@ -160,6 +180,36 @@ class BrowserBackendTest {
             Files.writeString(entwurf, antwort);
             Files.move(entwurf, ANFRAGEN.resolve(name + ".antwort.json"), StandardCopyOption.ATOMIC_MOVE);
             Files.delete(anfrage);
+        }
+    }
+
+    private void exportAbarbeiten(UUID exportId) throws Exception {
+        var geholt = auftraege.holen(Set.of(ExportJahrHandler.TYP), 1);
+        if (geholt.size() != 1) {
+            throw new IllegalStateException("Erwarteter Exportauftrag nicht verfügbar");
+        }
+        var auftrag = geholt.getFirst();
+        try {
+            if (auftrag.nutzlast().uuid(ExportJahrHandler.EXPORT_ID).filter(exportId::equals).isEmpty()) {
+                throw new IllegalStateException("Ein anderer Exportauftrag wurde geholt");
+            }
+            try (var thread = Executors.newSingleThreadExecutor()) {
+                thread.submit(() -> mandanten.mit(auftrag.mandant(), () -> {
+                    try {
+                        export.ausfuehren(auftrag);
+                    } catch (Exception e) {
+                        throw new IllegalStateException("Exportauftrag fehlgeschlagen", e);
+                    }
+                })).get(30, TimeUnit.SECONDS);
+            }
+        } catch (Exception e) {
+            if (!auftraege.freigeben(auftrag)) {
+                e.addSuppressed(new IllegalStateException("Exportauftrag nicht freigegeben"));
+            }
+            throw e;
+        }
+        if (!auftraege.abschliessen(auftrag)) {
+            throw new IllegalStateException("Exportauftrag nicht abgeschlossen");
         }
     }
 

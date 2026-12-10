@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="182-steuer-mappe-quellen" author="copilot">
+        <sql>
+            create table steuer_mappe_quelle (
+                mappe_id uuid not null references steuer_mappe (id) on delete cascade,
+                dokument_id uuid not null,
+                markierung_id uuid not null,
+                primary key (mappe_id, dokument_id, markierung_id)
+            );
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from steuer_mappe_quelle) then
+                        raise exception 'Rollback 182-steuer-mappe-quellen würde Quellen verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>drop table steuer_mappe_quelle;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

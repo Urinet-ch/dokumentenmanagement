@@ -32,6 +32,9 @@
   </div>
 
   <div class="rumpf">
+    @if (d.seitenvermerke?.length) {
+      <app-scanqualitaet [dokumentId]="d.id" [vermerke]="d.seitenvermerke" />
+    }
     @if (angaben().length > 0) {
       <dl class="vorschlag">
         @for (zeile of angaben(); track zeile.feld) {
@@ -53,6 +56,88 @@
     }
     @if (erkannterPartner(); as name) {
       <p class="nebentext" data-test="partner-vorschlag">{{ texte.partnerVorschlag(name) }}</p>
+    }
+    @if (steuerVorschlaege().length > 0) {
+      <section
+        class="hinweis info"
+        [attr.aria-labelledby]="'steuer-vorschlaege-titel-' + d.id"
+        data-test="steuer-vorschlaege"
+      >
+        <h3 [id]="'steuer-vorschlaege-titel-' + d.id">{{ texte.steuerVorschlaege }}</h3>
+        <ul>
+          @for (steuer of steuerVorschlaege(); track $index; let i = $index) {
+            <li>
+              {{ steuer.steuerjahr ?? texte.steuerjahrFehlt }} ·
+              {{ steuer.kategorieCode ?? texte.steuerkategorieFehlt }} ·
+              {{ steuer.betrag === null ? texte.steuerbetragFehlt :
+                steuer.waehrung ? betragAnzeige('' + steuer.betrag, steuer.waehrung) : steuer.betrag }}
+              @if (!steuer.waehrung) {
+                · {{ texte.steuerwaehrungFehlt }}
+              }
+              @if (steuer.bittePruefen) {
+                <span class="pruefen">{{ texte.bittePruefen }}</span>
+              }
+              @if (steuer.bittePruefen && darfSteuerKorrigieren()) {
+                <fieldset class="steuer-korrektur" [attr.data-test]="'steuer-korrektur-' + i">
+                  <legend>{{ texte.steuerKorrekturTitel }}</legend>
+                  <label>
+                    {{ texte.steuerjahr }}
+                    <input type="number" min="1" max="9999" [value]="steuerKorrektur(i).steuerjahr"
+                      (input)="steuerKorrekturAendern(i, 'steuerjahr', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerkategorie }}
+                    <input type="text" maxlength="100" [value]="steuerKorrektur(i).kategorieCode"
+                      (input)="steuerKorrekturAendern(i, 'kategorieCode', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerbetrag }}
+                    <input type="text" inputmode="decimal" [value]="steuerKorrektur(i).betrag"
+                      (input)="steuerKorrekturAendern(i, 'betrag', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerwaehrung }}
+                    <input type="text" maxlength="3" [value]="steuerKorrektur(i).waehrung"
+                      (input)="steuerKorrekturAendern(i, 'waehrung', $event)" />
+                  </label>
+                  <label>
+                    {{ texte.steuerBegruendung }}
+                    <input type="text" maxlength="1000" [value]="steuerKorrektur(i).begruendung"
+                      (input)="steuerKorrekturAendern(i, 'begruendung', $event)" />
+                  </label>
+                  <button mat-button type="button" [disabled]="!steuerKorrekturGueltig(i)
+                    || steuerKorrekturLaeuft() !== null"
+                    (click)="steuerKorrekturSpeichern(i)">
+                    {{ texte.steuerKorrekturSpeichern }}
+                  </button>
+                </fieldset>
+              }
+            </li>
+          }
+        </ul>
+        <p>{{ texte.steuerVorschlagNichtBestaetigt }}</p>
+        @if (darfSteuerBestaetigen()) {
+          @if (steuerMarkierungen().status === 'fehler') {
+            <p class="hinweis gefahr" role="alert">{{ texte.steuerLadenFehler }}</p>
+          }
+          @if (steuerPruefbar().length > 0) {
+            <p>{{ texte.steuerAuswahlHinweis }}</p>
+            <ul>
+              @for (markierung of steuerPruefbar(); track markierung.id) {
+                <li>
+                  <label>
+                    <input type="checkbox" [checked]="steuerAuswahl().has(markierung.id!)"
+                      (change)="steuerAuswaehlen(markierung.id!, $event)" />
+                    {{ texte.steuerAuswaehlen }}:
+                    {{ markierung.steuerjahr }} · {{ markierung.kategorieName ?? markierung.kategorieCode }} ·
+                    {{ betragAnzeige('' + markierung.betrag, markierung.waehrung ?? 'CHF') }}
+                  </label>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </section>
     }
 
     @if (d.fehler && !imKorb()) {

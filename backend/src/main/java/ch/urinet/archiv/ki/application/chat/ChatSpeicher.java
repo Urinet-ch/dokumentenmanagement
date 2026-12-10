@@ -3,10 +3,11 @@ package ch.urinet.archiv.ki.application.chat;
 import ch.urinet.archiv.ki.domain.chat.Aufgeraeumt;
 import ch.urinet.archiv.ki.domain.chat.ChatAntwort;
 import ch.urinet.archiv.ki.domain.chat.ChatBewertung;
+import ch.urinet.archiv.ki.domain.chat.ChatSteuerBewertung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
-import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
+import ch.urinet.archiv.ki.domain.chat.ChatNachricht;
 
 import java.time.Instant;
 import java.util.List;
@@ -35,6 +36,22 @@ public interface ChatSpeicher {
      */
     Optional<Instant> grenzFrage(String benutzer, Instant seit, int grenze);
 
+    /** Zählt eine angenommene Frage ohne deren Inhalt zu speichern. */
+    void frageRegistrieren(UUID lauf, UUID gespraech, String benutzer, Instant zeit);
+
+    /** Sperrt Analyse-Vorschläge für das gesamte Gespräch vor der Ausführung eines Steuerwerkzeugs. */
+    void steuerwerkzeugVormerken(UUID gespraech, UUID lauf);
+
+    /** Sperrt einen nicht persistierten Steuerlauf nur, wenn er dem Benutzer gehört und als Steuerlauf markiert ist. */
+    boolean steuerlaufBewertungSperren(UUID lauf, String benutzer);
+
+    /** Legt eine Bewertung eines Steuerlaufs an oder ersetzt sie. */
+    void steuerBewertungSpeichern(ChatSteuerBewertung bewertung);
+
+    /** Speichert einen nicht steuerlichen Durchgang atomar und ersetzt dessen Rate-Limit-Eintrag. */
+    long durchgangSpeichern(UUID lauf, UUID gespraech, String frage, Instant frageZeit, ChatAntwort antwort,
+                            Instant antwortZeit);
+
     void gespraechAnlegen(UUID id, String benutzer, String titel, Chatmodus modus, Instant zeit);
 
     /** Gespräch im Modus {@link Chatmodus#ARCHIV}. */
@@ -51,14 +68,8 @@ public interface ChatSpeicher {
     /** Setzt den Titel eines Gesprächs ohne Nachrichten; ein Gespräch mit Nachrichten behält seinen Titel. */
     void titelSetzenWennLeer(UUID gespraech, String titel);
 
-    /** Die letzten {@code anzahl} Fragen und Antworten mit Inhalt, älteste zuerst. */
-    List<VerlaufEintrag> verlauf(UUID gespraech, int anzahl);
-
-    /**
-     * Wie {@link #verlauf}, aber ohne Antworten, die ein Wissenswerkzeug ({@code wissen_…}) aufgerufen haben (Spec 04,
-     * Req 22.7: ohne Freischaltung gehen sie nicht erneut an das Modell).
-     */
-    List<VerlaufEintrag> verlaufOhneWissen(UUID gespraech, int anzahl);
+    /** Die letzten {@code anzahl} Nachrichten mit Quellen, älteste zuerst; Wissen wird bei Bedarf ausgeschlossen. */
+    List<ChatNachricht> verlaufNachrichten(UUID gespraech, int anzahl, boolean wissen);
 
     /** Werkzeugname und Dokument-IDs aus gespeicherten Ergebnissen, in Gesprächsreihenfolge. */
     List<ChatWerkzeugDokument> werkzeugDokumente(UUID gespraech);
@@ -95,4 +106,7 @@ public interface ChatSpeicher {
 
     /** Löscht Nachrichten mit {@code zeit} vor {@code grenze}, danach Gespräche ohne Nachrichten (Requirement 5.4). */
     Aufgeraeumt aufraeumen(Instant grenze);
+
+    /** Bereinigt abgelaufene Steuerlauf-Verknüpfungen und Bewertungsversuche sowie präzise alte Bewertungszeiten. */
+    int steuerlaufLimitsAufraeumen(Instant grenze);
 }

@@ -28,6 +28,7 @@ const dokument = (id: string, titel: string): Dokument => ({
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
   art: 'QUITTUNG',
 });
 
@@ -78,6 +79,9 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
   });
 
   afterEach(() => {
+    http.match((anfrage) => anfrage.url === '/api/v1/stapel').forEach((anfrage) => {
+      if (!anfrage.cancelled) anfrage.flush([]);
+    });
     http.match((anfrage) => anfrage.url === '/api/v1/dubletten').forEach((anfrage) => {
       if (!anfrage.cancelled) anfrage.flush([]);
     });
@@ -118,6 +122,15 @@ describe('Eingangskorb (Req 8.1, 8.6)', () => {
   it('zeigt einen leeren Eingangskorb', async () => {
     await seite(0, [], 0);
     expect(element.querySelector('[data-test=leer]')?.textContent).toContain(T.leer);
+  });
+
+  it('weist berechtigte Rollen auf angehaltene Stapel hin', async () => {
+    await seite(0, [], 0);
+    const anfrage = http.expectOne('/api/v1/stapel?status=ANGEHALTEN');
+    anfrage.flush([{ id: 'stapel-a', status: 'ANGEHALTEN' }]);
+    await fixture.whenStable();
+    expect(element.querySelector('[data-test=stapel-hinweis]')?.textContent).toContain(T.angehalteneStapel(1));
+    expect(element.querySelector('[data-test=stapel-hinweis] a')?.getAttribute('href')).toBe('/stapel');
     expect(element.querySelector('.treuhaender-hinweis')).toBeNull();
   });
 

@@ -1,7 +1,7 @@
 # UriNet Archiv
 
 Repository `Urinet-ch/dokumentenmanagement`. Mandantenfähiges Dokumentenarchiv mit KI-Erfassung und Chat-Suche für Urinet Aschwanden
-(Mandant 1) und den Verband VHF/GSK (Mandant 2). Java/Quarkus, Angular-PWA, PostgreSQL,
+und weitere Mandanten. Java/Quarkus, Angular-PWA, PostgreSQL,
 Infomaniak (Schweiz).
 
 ## Spec-driven Development im Kiro-Stil, umgesetzt mit Claude Code
@@ -12,6 +12,15 @@ Die Specs folgen dem Kiro-Format; umgesetzt wird mit Claude Code, nicht mit dem 
 - `.kiro/specs/01-archiv-kern/` – Phase 0 und 1
 - `.kiro/specs/02-abgleich-chat/` – Phase 2
 - `.kiro/specs/03-zweiter-mandant/` – Phase 3
+- `.kiro/specs/04-wissensbasis/` – Wissensbasis
+- `.kiro/specs/05-mandanten-konfiguration/` – Mandantenkonfiguration
+- `.kiro/specs/06-verwaltung-einstellungen-benutzer/` – Verwaltung und Einstellungen
+- `.kiro/specs/07-einfuehrung-hilfe/` – Einführung und Hilfe
+- `.kiro/specs/08-loeschung-revdsg/` – Löschung nach revDSG (Entwurf)
+- `.kiro/specs/09-produktivimport/` – Produktivimport
+- `.kiro/specs/10-bereitstellung/` – Bereitstellung
+- `.kiro/specs/11-steuerunterlagen/` – Steuerunterlagen je Mandant und Steuerjahr (Entwurf)
+- `.kiro/specs/12-startseite-personalisierung/` – Startseite pro Benutzer gestalten
 - `docs/umsetzungsplan.md` – Wellen, Crew, Gates, Zeitplan, Risiken
 - [Handbuch für Entwickler von Webseiten](docs/schnittstelle/handbuch.md) – serverseitige Anbindung an die Webseiten-Schnittstelle
 
@@ -43,6 +52,10 @@ docker build -f backend/src/main/docker/Dockerfile.jvm -t urinet-archiv backend
 # Bestehende Liquibase-Changesets unverändert gegenüber main
 .github/scripts/pruefe-liquibase.sh origin/main
 ```
+
+Beim Bau der API-, Datenbank-, Keycloak- und SFTP-Images erscheinen die installierten Pakete (Datenbank: Debian, übrige: Ubuntu) mit ihren
+Versionen im jeweiligen Build-Log. Die operative Prüfung dieser Paketlisten bei Updates ist unter
+[Deploy und Rollback](docs/betrieb/deploy-rollback.md) beschrieben.
 
 Die CI (`.github/workflows/ci.yml`) führt dieselben Schritte bei jedem PR aus (ausser bei reinen Spec-Anpassungen, siehe unten), ohne Secrets, ohne echte KI und
 ohne Golden-Lauf. Die Backend-Tests verteilt sie auf fünf parallele Jobs: «Backend-Tests» (alles ohne Gruppe, ohne eigenen
@@ -99,7 +112,7 @@ java -jar quarkus-run.jar mandant anlegen <code> [--name <name>] [--geschaeftsja
 - Das Kommando startet keinen HTTP-Server und keine Start-Migration, braucht aber die Secret-Dateien `archiv_db_app`,
   `archiv_db_owner`, `s3_app_zugang_id`, `s3_app_zugang_geheimnis` und `infomaniak_ai_token` unter `/run/secrets/`; fehlt eine oder ist sie
   leer, bricht der Start ab. Seed: `seed/<code>/konfiguration.json`. Ohne `--geschaeftsjahr-ende` gilt das
-  Geschäftsjahresende aus dem Seed (`einstellungen.geschaeftsjahrEnde`, für `urinet` und `vhf-gsk` `12-31`).
+  Geschäftsjahresende aus dem Seed (`einstellungen.geschaeftsjahrEnde`, in den mitgelieferten Seeds `12-31`).
 - `--rollen` setzt die vergebbaren Verwaltungsrollen als kommagetrennte Liste aus `inhaber`, `mitarbeiter`,
   `treuhaender` und `geschaeftsstelle`; ohne Option gelten die Rollen der Mandantenkonfiguration.
 - Der Mandant wird erst nach Seed, Schema-Prüfung und Bucket aktiv. Bricht ein Lauf ab, bleibt er inaktiv im Register;
@@ -133,12 +146,21 @@ java -jar quarkus-run.jar mandant wissen <code> [ein|aus]
 
 ### Admin-Kommandos auf der VPS
 Nie per `docker exec` im laufenden API- oder Keycloak-Container: Eine zweite JVM sprengt dessen `mem_limit`
-(Keycloak wurde so zweimal beendet, Erkenntnis 12.11.2026). Admin-Kommandos laufen in einem Wegwerf-Container mit den
-Einstellungen der API (Image, Secrets, `JAVA_OPTS_APPEND`, `mem_limit`), ohne abhängige Dienste zu starten und ohne
-Anmeldung bei Traefik (`traefik.enable=false`):
+(Keycloak wurde so zweimal beendet, Erkenntnis 12.11.2026). Datenbankmigrationen laufen im kurzlebigen Dienst
+`migration`; der Dienst verwendet dasselbe Image wie API und Worker und wird beim Compose-Start vor ihnen ausgeführt.
+Der API-Dienst startet erst nach erfolgreichem Abschluss. Für eine separate Migration:
 ```bash
 sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
-  run --rm --no-deps -T -l traefik.enable=false api \
+  run --rm --no-deps -T -l traefik.enable=false migration \
+  sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar datenbank migrieren'
+```
+Weitere Admin-Kommandos mit Eigentümerzugriff laufen ebenfalls kurzlebig im Dienst `migration`; andere Kommandos ohne
+Eigentümerzugriff können den Dienst `api` verwenden. Beide laufen ohne abhängige Dienste und ohne Anmeldung bei Traefik:
+Der Datenbankdienst muss bereit sein. Bei einem separaten Eigentümerkommando die API zuvor im Wartungsfenster anhalten
+und nach erfolgreichem Exit-Code die Migration-/Readiness-Prüfung erneut abwarten.
+```bash
+sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/compose.yml \
+  run --rm --no-deps -T -l traefik.enable=false migration \
   sh -c 'exec java $JAVA_OPTS_APPEND -jar /deployments/quarkus-run.jar <kommando>'
 ```
 - `<kommando>` z. B. `mandant anlegen urinet --name "UriNet Aschwanden"` oder
@@ -154,8 +176,8 @@ sudo docker compose --project-directory /srv/apps/archiv -f /srv/apps/archiv/com
   `vergleichen` und `einspielen` die Datei nur lesend einbinden, z. B. `run … -v "$PWD/konfiguration.json:/arbeit/konfiguration.json:ro" …`
   und `/arbeit/konfiguration.json` als `<datei>` angeben. Gelesen wird höchstens 1 MiB; ein Export in eine Datei
   überschreibt nie und legt sie mit Rechten 600 an.
-- Der Wegwerf-Container belegt für einige Sekunden ein zweites `mem_limit` der API; nicht während einer Messung des
-  Speicherbudgets (Aufgabe 1.10) starten.
+- Der Wegwerf-Container belegt für einige Sekunden Ressourcen zusätzlich zu den laufenden Diensten; nicht während einer
+  Messung des Speicherbudgets (Aufgabe 1.10) starten.
 - Keycloak-Vorlagen mit `kcadm.sh` (Passkey-Realm 24.3, Verwaltungsclient und SMTP 19.3) laufen im selben Muster, aber mit dem
   Dienst `kc` und `--entrypoint bash` (kopierbare Aufrufe, `jq` und die Anmeldung ohne Passwort im Terminal:
   `deploy/infomaniak/keycloak/README.md`, «Passkey-Realm nachrüsten»).
@@ -174,8 +196,8 @@ java -jar quarkus-run.jar embedding nachberechnen <code> [--nur-fehlende]
 
 ## API-Token für Skripte (Generator-Client, Drive-Import)
 Ein API-Token `ua_<id>_<geheimnis>` gilt für genau einen Mandanten und einen Scope (`generator` oder `import`) und
-erreicht nur die Endpunkte dieses Scopes (Req 2.5). Das Archiv speichert nur den Argon2id-Hash; das Token wird nur beim
-Anlegen ein einziges Mal angezeigt. Anlegen, Auflisten und Widerrufen darf nur der `inhaber` (A14, Req 2.20): in der
+erreicht nur die Endpunkte dieses Scopes (Req 2.5). Das Archiv speichert nur einen geschützten Hash; das Token wird nur
+beim Anlegen ein einziges Mal angezeigt. Anlegen, Auflisten und Widerrufen darf nur der `inhaber` (A14, Req 2.20): in der
 Verwaltung (`/api/v1/api-tokens`) oder per Kommando (auf der VPS im Wegwerf-Container wie `mandant anlegen`, siehe
 «Admin-Kommandos auf der VPS»; stdout in eine neue Datei mit Rechten 600 umleiten und erst bei Erfolg an ihren Platz
 schieben, damit ein Fehlschlag kein gültiges Token überschreibt):
@@ -317,7 +339,7 @@ sudo docker run --rm -i --network archiv_intern -m 256m --cpus 0.5 --cap-drop AL
   -v /srv/apps/archiv/secrets/keycloak_admin:/run/secrets/keycloak_admin:ro \
   --entrypoint bash archiv:kc-current <<'EOF'
 set -euo pipefail
-BENUTZER=<benutzer>; MANDANT=<urinet|vhf-gsk>; ROLLE=<inhaber|mitarbeiter|treuhaender|geschaeftsstelle>
+BENUTZER=<benutzer>; MANDANT=<mandant-code>; ROLLE=<inhaber|mitarbeiter|treuhaender|geschaeftsstelle>
 EMAIL=<e-mail>; VORNAME=<vorname>; NACHNAME=<nachname>
 kcadm=/opt/keycloak/bin/kcadm.sh
 $kcadm config credentials --server http://kc:8080 --realm master --user archiv-admin \
@@ -337,8 +359,8 @@ EOF
 - **Mandant:** Das Attribut `mandant` wird zum Token-Claim `mandant` (tech.md Regel 1); es ist Pflicht im
   Benutzerprofil, ohne Attribut weist Keycloak den Benutzer ab (`error-user-attribute-required`). Den Mandanten vorher
   im Archiv anlegen («Mandant anlegen»).
-- **Rolle:** genau eine Realm-Rolle nach der Rechtematrix (Spec 01, Requirement 2); `geschaeftsstelle` nur im Mandanten
-  `vhf-gsk`.
+- **Rolle:** genau eine Realm-Rolle nach der Rechtematrix (Spec 01, Requirement 2); `geschaeftsstelle` nur in Mandanten,
+  deren Seed diese Rolle vorsieht.
 - **Temporäres Passwort:** zufällig erzeugt, erscheint nur einmal im Terminal; nur über einen sicheren Kanal
   (Passwort-Manager) übergeben, nie per E-Mail, Chat oder Ticket. Bei der ersten Anmeldung setzt der Benutzer ein
   eigenes Passwort (`UPDATE_PASSWORD`).

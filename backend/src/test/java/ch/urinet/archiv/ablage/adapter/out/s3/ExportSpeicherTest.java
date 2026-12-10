@@ -154,7 +154,9 @@ class ExportSpeicherTest {
             ZaehlendesS3 s3 = new ZaehlendesS3();
             S3Exportziel ziel = new S3Exportziel(s3, "archiv-test", "exporte/speicher.zip", TEIL);
             ExportSchreiber.Ergebnis ergebnis = new ExportSchreiber(belege, quelle, 5)
-                    .schreiben(new Geschaeftsjahr(2026, MonthDay.of(12, 31)), ziel.strom());
+                    .schreiben(new Geschaeftsjahr(2026, MonthDay.of(12, 31)), ziel.strom(),
+                            new ch.urinet.archiv.export.application.ExportVollstaendigkeit.Dateien(
+                                    out -> out.write(1), out -> out.write(2)));
             AbgelegteDatei zip = ziel.abschliessen();
             if (ergebnis.belege() != DOKUMENTE || zip.groesse() != s3.bytes || zip.groesse() < DOKUMENTE * groesse
                     || s3.teile != ziel.teile() || s3.teile < DOKUMENTE * GROESSE_MIB / 8) {

@@ -29,8 +29,9 @@ class SichtregelTest {
     void treuhaenderLiestAlleBestaetigtenAberKeineUnbestaetigten() {
         Sichtregel regel = Sichtregel.fuer(new Benutzer("t", Rolle.TREUHAENDER));
         assertThat(regel).isEqualTo(new Sichtregel("t", Sichtregel.Unbestaetigt.KEINE, true, true,
-                Sichtregel.Personal.ALLE, false));
+                Sichtregel.Personal.ALLE, false, null, true));
         assertThat(regel.uneingeschraenkt()).isFalse();
+        assertThat(regel.jahresfreigabeDokumente()).isTrue();
     }
 
     @Test
@@ -54,5 +55,14 @@ class SichtregelTest {
     void appSichtHatKeinenFestenFilter() {
         assertThat(new Sichtregel("t", Sichtregel.Unbestaetigt.ALLE, true, true, Sichtregel.Personal.ALLE, false)
                 .webseite()).isNull();
+    }
+
+    @Test
+    void erfassungssichtTraegtDieVerifizierteWebseite() {
+        Sichtregel regel = Sichtregel.fuerWebseitenErfassung("web-a");
+
+        assertThat(regel.erfassung().webseite()).isEqualTo("web-a");
+        assertThat(regel.webseite()).isNull();
+        assertThat(regel.uneingeschraenkt()).isFalse();
     }
 }

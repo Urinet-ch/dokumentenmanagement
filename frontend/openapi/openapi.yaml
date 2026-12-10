@@ -117,6 +117,23 @@ components:
       - A27
       - A28
       - A29
+      - A30
+      - A31
+      - A32
+      - A33
+      - A34
+      - A35
+      - A36
+      - A37
+    Anfrage:
+      type: object
+      properties:
+        dokumente:
+          type: array
+          items:
+            type: string
+            format: uuid
+            pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
     Ansicht:
       type: object
       properties:
@@ -154,7 +171,17 @@ components:
           $ref: "#/components/schemas/Datenstand"
         hinweis:
           type: string
+        bericht:
+          $ref: "#/components/schemas/VollstaendigkeitBerichtDaten"
     Antwort1:
+      type: object
+      properties:
+        auftraege:
+          type: array
+          items:
+            type: integer
+            format: int64
+    Antwort2:
       type: object
       properties:
         entwurfId:
@@ -325,6 +352,15 @@ components:
           type: boolean
         zugeordnet:
           type: boolean
+    AuswahlDto:
+      type: object
+      properties:
+        dokumentId:
+          $ref: "#/components/schemas/UUID"
+        markierungId:
+          $ref: "#/components/schemas/UUID"
+        etag:
+          type: string
     Auswirkung:
       type: object
       properties:
@@ -378,6 +414,20 @@ components:
         code:
           type: string
         meldung:
+          type: string
+    Begruendung:
+      type: object
+      properties:
+        text:
+          type: string
+        benutzer:
+          type: string
+        zeit:
+          $ref: "#/components/schemas/Instant"
+    BegruendungDto:
+      type: object
+      properties:
+        text:
           type: string
     BelegnummerAlias:
       type: object
@@ -628,6 +678,15 @@ components:
           type: boolean
           description: Ablauf der Aufbewahrungsfrist ausdrücklich bestätigen (Req
             9.8)
+        steuerMarkierungen:
+          type:
+          - array
+          - "null"
+          items:
+            $ref: "#/components/schemas/SteuerAuswahl"
+          description: Ausdrücklich geprüfte KI-Steuervorschläge mit aktueller Version;
+            nur mit A31 und A7
+          maxItems: 100
     Beziehung:
       type: object
       properties:
@@ -892,6 +951,20 @@ components:
           - "null"
           items:
             $ref: "#/components/schemas/ChatQuelldokument"
+    ChatSteuerBewertungEingabe:
+      type: object
+      required:
+      - sterne
+      properties:
+        sterne:
+          type: integer
+          format: int32
+          maximum: 5
+          minimum: 1
+        grund:
+          type:
+          - string
+          - "null"
     ChatVerlauf:
       type: object
       required:
@@ -984,6 +1057,7 @@ components:
       - versionen
       - klassifikationen
       - klassifikationenUngueltig
+      - seitenvermerke
       properties:
         id:
           $ref: "#/components/schemas/UUID"
@@ -1175,6 +1249,31 @@ components:
             $ref: "#/components/schemas/DokumentWissensseitenVerweis"
           description: Sichtbare Wissensseiten mit diesem Dokument als Quelle; nur
             beim Einzelabruf
+        stapelId:
+          description: "Stapel-Original, aus dem das Dokument stammt"
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/UUID"
+          - type: "null"
+        stapelVon:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Erste Seite im Stapel-Original
+        stapelBis:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Letzte Seite im Stapel-Original
+        seitenvermerke:
+          type: array
+          items:
+            $ref: "#/components/schemas/DokumentSeitenvermerk"
+          description: Scanqualitätsvermerke; nur im Eingangskorb
     DokumentAenderung:
       description: "Änderung der Metadaten (A6, Aufgabe 3.5). Nur die angegebenen\
         \ Felder ändern sich; null oder ein leerer Text leert ein Feld (tags: null\
@@ -1355,6 +1454,25 @@ components:
           - "null"
       required:
       - waehrung
+    DokumentSeitenvermerk:
+      type: object
+      required:
+      - seite
+      - grund
+      - wert
+      properties:
+        seite:
+          type: integer
+          format: int32
+          description: "Seitennummer im Dokument, ab 1"
+        grund:
+          type: string
+          enum:
+          - AUFLOESUNG
+          - WENIG_ZEICHEN
+        wert:
+          type: number
+          description: Gemessene dpi oder Anzahl erkannter Zeichen
     DokumentVersion:
       type: object
       description: "Gesicherte Fassung der Metadaten (Req 10.1): Nummer, Konfigurationsversion,\
@@ -1740,6 +1858,8 @@ components:
           $ref: "#/components/schemas/WebseitenChatEinstellungen"
         wissen:
           $ref: "#/components/schemas/WissenEinstellungen1"
+        stapel:
+          $ref: "#/components/schemas/StapelEinstellungen"
     EinstellungenBetrieb:
       type: object
       properties:
@@ -1822,6 +1942,10 @@ components:
         maximum:
           type: integer
           format: int32
+        minimumDezimal:
+          type: number
+        maximumDezimal:
+          type: number
         formregel:
           type: string
         standard: {}
@@ -1860,6 +1984,7 @@ components:
       - NUR_EIGENE
       - NUR_LESEND
       - NUR_SELBST_ERFASSTE
+      - NUR_MIT_JAHRESFREIGABE
     Ergebnis1:
       type: object
       properties:
@@ -1931,8 +2056,8 @@ components:
           type:
           - string
           - "null"
-          description: "vorsignierte Adresse des ZIP, nur bei GET /exporte/{id} fü\
-            r einen fertigen, nicht abgelaufenen Export"
+          description: "Download-Adresse des ZIP, nur bei einem fertigen, nicht abgelaufenen\
+            \ Export"
         fehlerId:
           description: "nur bei FEHLER: Fehler-ID des letzten Fehlversuchs, im Log\
             \ des Archivs nachzuschlagen (keine Werte); fehlt bei älteren Fehlern"
@@ -1964,6 +2089,22 @@ components:
           maximum: 2999
           minimum: 1900
           description: "Geschäftsjahr, bezeichnet nach dem Kalenderjahr seines Endes"
+    FortschrittAntwort:
+      type: object
+      properties:
+        auftragId:
+          type: integer
+          format: int64
+        status:
+          type: string
+        abgeschlossen:
+          type: integer
+          format: int32
+        gesamt:
+          type: integer
+          format: int32
+        fortsetzbar:
+          type: boolean
     Fundstelle:
       description: "Bester Abschnitt des Dokuments aus dem Vektor-Teil der Hybridsuche\
         \ (Spec 02, Req 2.2; Spec 03, Req 5.7)"
@@ -2125,6 +2266,7 @@ components:
       - CHAT
       - WEBSEITEN_CHAT
       - WISSEN
+      - STAPEL
     ImportHerkunft:
       type: object
       properties:
@@ -2530,6 +2672,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Reihe"
+    Kategorie1:
+      type: object
+      properties:
+        regel:
+          type: string
+        art:
+          type: string
+        luecken:
+          type: array
+          items:
+            $ref: "#/components/schemas/Luecke"
     Kennungen:
       type: object
       properties:
@@ -3048,6 +3201,25 @@ components:
           type: string
         herkunft:
           $ref: "#/components/schemas/ImportHerkunft"
+    Korrektur:
+      type: object
+      properties:
+        steuerjahr:
+          type: integer
+          format: int32
+        kategorieCode:
+          type: string
+        betrag:
+          type: number
+        waehrung:
+          type: string
+        begruendung:
+          type: string
+    KorrekturAntwort:
+      type: object
+      properties:
+        markierungId:
+          $ref: "#/components/schemas/UUID"
     LetzteAktion:
       type: object
       properties:
@@ -3077,11 +3249,24 @@ components:
         dokumente:
           type: integer
           format: int64
+    Luecke:
+      type: object
+      properties:
+        schluessel:
+          type: string
+        gruppe:
+          $ref: "#/components/schemas/UUID"
+        wert:
+          type: string
+        begruendung:
+          $ref: "#/components/schemas/Begruendung"
     Mandantenfunktionen:
       type: object
       required:
       - finanzVerfuegbar
       - wissenVerfuegbar
+      - steuerVerfuegbar
+      - steuerjahrExportVerfuegbar
       properties:
         finanzVerfuegbar:
           type: boolean
@@ -3091,6 +3276,32 @@ components:
           type: boolean
           description: "Wissen ist für den Mandanten freigeschaltet (Spec 04, Req\
             \ 22.4)"
+        steuerVerfuegbar:
+          type: boolean
+          description: Die Steuerfunktion ist für den Mandanten freigeschaltet und
+            hat aktive Kategorien (Spec 11)
+        steuerjahrExportVerfuegbar:
+          type: boolean
+          description: Der Treuhänder-Jahresexport im Privatmandanten verwendet das
+            Kalenderjahr (OD-13)
+    MehrfachDto:
+      type: object
+      properties:
+        markierungen:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuswahlDto"
+        steuerjahr:
+          type: integer
+          format: int32
+        kategorieCode:
+          type: string
+        begruendung:
+          type: string
+          maxLength: 1000
+          minLength: 1
+      required:
+      - begruendung
     OeffentlichesChatBudget:
       type: object
       properties:
@@ -3155,6 +3366,19 @@ components:
       - CHAT_BEWERTUNG_EXPORT
       - WISSEN_FREIGESCHALTET
       - WISSEN_ABGESCHALTET
+      - STAPEL_EMPFANGEN
+      - STAPEL_DUBLETTE
+      - STEUER_NACHLAUF_STARTEN
+      - STEUER_NACHLAUF_FORTSETZEN
+      - STEUER_MARKIERUNG_ANLEGEN
+      - STEUER_MARKIERUNG_AENDERN
+      - STEUER_MARKIERUNG_BESTAETIGEN
+      - STEUER_MARKIERUNG_ABLEHNEN
+      - SCHLUESSEL_ANLEGEN
+      - SCHLUESSEL_AENDERN
+      - SCHLUESSEL_WIDERRUF
+      - SCHLUESSEL_ROTATION
+      - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)
@@ -3632,6 +3856,218 @@ components:
           type: string
         frage:
           type: string
+    SeiteDto:
+      type: object
+      properties:
+        zeilen:
+          type: array
+          items:
+            $ref: "#/components/schemas/ZeileDto"
+        summen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SummeDto"
+        seite:
+          type: integer
+          format: int32
+        weitere:
+          type: boolean
+    Stand:
+      type: object
+      properties:
+        quellenOffen:
+          type: integer
+          format: int64
+        eingangskorbSichtbar:
+          type: integer
+          format: int64
+        eingangskorbVollstaendigEinsehbar:
+          type: boolean
+        stapelAngehalten:
+          type: integer
+          format: int64
+    StapelDokument:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        von:
+          type: integer
+          format: int32
+        bis:
+          type: integer
+          format: int32
+    StapelEinstellungen:
+      type: object
+      properties:
+        leerSchwelleProzent:
+          type: number
+    StapelMeldung:
+      type: object
+      properties:
+        code:
+          type: string
+        seite:
+          type: integer
+          format: int32
+    StapelProtokoll:
+      type: object
+      properties:
+        stapel:
+          $ref: "#/components/schemas/StapelZusammenfassung"
+        seiten:
+          type: array
+          items:
+            $ref: "#/components/schemas/StapelSeite"
+        dokumente:
+          type: array
+          items:
+            $ref: "#/components/schemas/StapelDokument"
+        meldungen:
+          type: array
+          items:
+            $ref: "#/components/schemas/StapelMeldung"
+    StapelSeite:
+      type: object
+      properties:
+        nummer:
+          type: integer
+          format: int32
+        typ:
+          type: string
+        knappLeer:
+          type: boolean
+        dokumentId:
+          $ref: "#/components/schemas/UUID"
+        seiteImDokument:
+          type: integer
+          format: int32
+    StapelZusammenfassung:
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        profil:
+          type: string
+        status:
+          type: string
+        empfangen:
+          $ref: "#/components/schemas/Instant"
+        sha256:
+          type: string
+        groesse:
+          type: integer
+          format: int64
+        seiten:
+          type: integer
+          format: int32
+        inhalt:
+          type: integer
+          format: int32
+        trenn:
+          type: integer
+          format: int32
+        ordner:
+          type: integer
+          format: int32
+        leer:
+          type: integer
+          format: int32
+        dokumente:
+          type: integer
+          format: int32
+        bilanzOk:
+          type: boolean
+    Startseite:
+      type: object
+      required:
+      - angepasst
+      - geaendertAm
+      - elemente
+      - katalog
+      properties:
+        angepasst:
+          type: boolean
+        geaendertAm:
+          type:
+          - string
+          - "null"
+          anyOf:
+          - $ref: "#/components/schemas/Instant"
+          - type: "null"
+        elemente:
+          type: array
+          items:
+            $ref: "#/components/schemas/StartseitenElement"
+        katalog:
+          type: array
+          items:
+            $ref: "#/components/schemas/StartseitenKatalogelement"
+    StartseiteAenderung:
+      type: object
+      required:
+      - elemente
+      properties:
+        elemente:
+          type: array
+          items:
+            $ref: "#/components/schemas/StartseitenElement"
+          maxItems: 20
+    StartseitenElement:
+      type: object
+      required:
+      - id
+      - zustand
+      properties:
+        id:
+          $ref: "#/components/schemas/StartseitenElementId"
+        zustand:
+          $ref: "#/components/schemas/StartseitenZustand"
+        position:
+          type:
+          - integer
+          - "null"
+          format: int32
+          description: Position nur für Favoriten
+    StartseitenElementId:
+      type: string
+      enum:
+      - eingangskorb
+      - erfassen
+      - suche
+      - chat
+      - trennblaetter
+      - stapel
+      - kontakte
+      - wissen
+      - wissen-entwuerfe
+      - importe
+      - steuer
+      - vollstaendigkeit
+      - jahresexport
+      - verwaltung-einstellungen
+      - verwaltung-benutzer
+      - verwaltung-dokumentarten
+      - verwaltung-protokoll
+      - chat-auswertung
+      - verwaltung-api-tokens
+      - quellen
+    StartseitenKatalogelement:
+      type: object
+      required:
+      - id
+      - eingefuehrt
+      properties:
+        id:
+          $ref: "#/components/schemas/StartseitenElementId"
+        eingefuehrt:
+          type: string
+          $ref: "#/components/schemas/LocalDate"
+    StartseitenZustand:
+      type: string
+      enum:
+      - FAVORIT
+      - AUSGEBLENDET
     StatusAnsicht:
       type: object
       properties:
@@ -3652,6 +4088,164 @@ components:
         anzahl:
           type: integer
           format: int64
+    SteuerAuswahl:
+      type: object
+      required:
+      - id
+      - version
+      properties:
+        id:
+          $ref: "#/components/schemas/UUID"
+        version:
+          type: integer
+          format: int32
+          minimum: 1
+    SteuerJahresfreigabe:
+      type: object
+      properties:
+        jahr:
+          type: integer
+          format: int32
+        treuhaenderId:
+          type: string
+    SteuerMarkierung:
+      type: object
+      properties:
+        id:
+          type: string
+        dokumentId:
+          type: string
+        version:
+          type: integer
+          format: int32
+        steuerjahr:
+          type: integer
+          format: int32
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        bereich:
+          type: string
+        status:
+          type: string
+        statusVorher:
+          type: string
+        betrag:
+          type: number
+        waehrung:
+          type: string
+        betragQuelle:
+          type: string
+        teilbetrag:
+          type: boolean
+        begruendung:
+          type: string
+        konfigurationsversion:
+          type: string
+        geaendertVon:
+          type: string
+        zeitUtc:
+          $ref: "#/components/schemas/Instant"
+    SteuerMarkierungAngaben:
+      description: "Vollständiger Stand für Anlegen oder Ändern. Manuelle Beträge,\
+        \ Teilbeträge und Korrekturen benötigen eine Begründung; Status wird separat\
+        \ bestätigt oder abgelehnt."
+      type: object
+      required:
+      - steuerjahr
+      - kategorieCode
+      - betrag
+      - waehrung
+      - betragQuelle
+      - teilbetrag
+      properties:
+        steuerjahr:
+          type: integer
+          format: int32
+          maximum: 9999
+          minimum: 1
+        kategorieCode:
+          type: string
+          maxLength: 100
+          minLength: 1
+        betrag:
+          type: number
+          description: "NUMERIC(12,2), nie als Gleitkommazahl"
+        waehrung:
+          type: string
+          pattern: "^[A-Z]{3}$"
+        betragQuelle:
+          type: string
+          enum:
+          - DOKUMENT
+          - MANUELL
+        teilbetrag:
+          type: boolean
+        begruendung:
+          type:
+          - string
+          - "null"
+          maxLength: 1000
+    SteuerMarkierungMehrfachAendern:
+      type: object
+      required:
+      - markierungen
+      - begruendung
+      properties:
+        markierungen:
+          type: array
+          items:
+            $ref: "#/components/schemas/SteuerMarkierungVersion"
+          maxItems: 100
+          minItems: 1
+        steuerjahr:
+          type:
+          - integer
+          - "null"
+          format: int32
+          maximum: 9999
+          minimum: 1
+        kategorieCode:
+          type:
+          - string
+          - "null"
+          maxLength: 100
+          minLength: 1
+        begruendung:
+          type: string
+          maxLength: 1000
+          minLength: 1
+    SteuerMarkierungVersion:
+      type: object
+      required:
+      - markierungId
+      - etag
+      properties:
+        markierungId:
+          $ref: "#/components/schemas/UUID"
+        etag:
+          type: string
+          description: Starkes ETag des aktuellen Stands
+    SteuerVorschlag:
+      type: object
+      properties:
+        steuerjahr:
+          type: string
+        kategorieCode:
+          type: string
+        betrag:
+          type: number
+        sicherheitSteuerjahr:
+          type: number
+        sicherheitKategorie:
+          type: number
+        sicherheitBetrag:
+          type: number
+        bittePruefen:
+          type: boolean
+        waehrung:
+          type: string
     Suchergebnis:
       type: object
       required:
@@ -3796,6 +4390,19 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Fundstelle"
           - type: "null"
+    SummeDto:
+      type: object
+      properties:
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        waehrung:
+          type: string
+        kategorieSumme:
+          type: string
+        jahresSumme:
+          type: string
     TrennblattAnfrage:
       type: object
       required:
@@ -3848,10 +4455,21 @@ components:
       - FARBE
       - GANZZAHL
       - WOCHENTAG
+      - DEZIMALZAHL
     UUID:
       type: string
       format: uuid
       pattern: "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
+    UnvollstaendigesErgebnis:
+      type: object
+      properties:
+        auftragId:
+          type: integer
+          format: int64
+        vorschlaege:
+          type: array
+          items:
+            $ref: "#/components/schemas/VorschlagStand"
     UploadErgebnis:
       description: "Ergebnis einer Datei (Req 3.2, 3.4, 3.8)"
       type: object
@@ -3899,6 +4517,11 @@ components:
           type: string
         detail:
           type: string
+    VerfuegbarkeitDto:
+      type: object
+      properties:
+        aktiv:
+          type: boolean
     VerwaltungRechteFussnote:
       type: object
       required:
@@ -4023,6 +4646,32 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Abschnittsfehler"
+    VollstaendigkeitBerichtDaten:
+      type: object
+      properties:
+        geschaeftsjahr:
+          type: integer
+          format: int32
+        bestand:
+          $ref: "#/components/schemas/Stand"
+        vollstaendig:
+          type: boolean
+        nichtVollstaendigGeprueft:
+          type: boolean
+        kategorien:
+          type: array
+          items:
+            $ref: "#/components/schemas/Kategorie1"
+    VorschlagStand:
+      type: object
+      properties:
+        position:
+          type: integer
+          format: int32
+        vorschlag:
+          $ref: "#/components/schemas/SteuerVorschlag"
+        markierungId:
+          $ref: "#/components/schemas/UUID"
     Warnung:
       type: object
       description: "Hinweis, der die Bestätigung nicht verhindert (Req 8.10)"
@@ -4444,11 +5093,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Wissensversion"
-    ZugangOptionen:
+    ZeileDto:
       type: object
       properties:
-        passkeys:
-          type: boolean
+        markierungId:
+          $ref: "#/components/schemas/UUID"
+        dokumentId:
+          $ref: "#/components/schemas/UUID"
+        version:
+          type: integer
+          format: int32
+        datum:
+          $ref: "#/components/schemas/LocalDate"
+        partner:
+          type: string
+        kategorieCode:
+          type: string
+        kategorieName:
+          type: string
+        dokumentPfad:
+          type: string
+        betrag:
+          type: string
+        waehrung:
+          type: string
+        kategorieSumme:
+          type: string
+        jahresSumme:
+          type: string
   securitySchemes:
     SecurityScheme:
       type: openIdConnect
@@ -4468,9 +5140,13 @@ tags:
 - name: Importe
 - name: Konfiguration
 - name: Kontakte
+- name: Mein Konto
 - name: Protokoll
 - name: Quellen
+- name: Stapel
+- name: Steuerunterlagen
 - name: Trennblaetter
+- name: Vollständigkeit
 - name: Wissensbasis
 paths:
   /api/v1/api-tokens:
@@ -5205,7 +5881,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ZugangOptionen"
+              type: object
         required: true
       responses:
         "204":
@@ -5280,13 +5956,14 @@ paths:
         \ in data: «werkzeug» {name} je Werkzeugaufruf, «text» {delta}, genau ein\
         \ «quellen» [{id, titel, link} | {werkzeug, datenstand, belege} | {wissen:\
         \ {titel, link, stand}, dokumente: [{titel, link, seiten}]}] vor «fertig»\
-        \ {gespraechId, nachrichtId, tokens: {ein, aus}}; «fehler» {meldung, gespraechId}\
-        \ beendet den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG,\
-        \ 404 NICHT_GEFUNDEN (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN\
-        \ mit Retry-After und dem Feld grund der Problem Details (STUNDENLIMIT: mehr\
-        \ als 100 Fragen in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After\
-        \ höchstens 5 s). Nur beschreibend: der generierte Client liest den Stream\
-        \ nicht."
+        \ {gespraechId, nachrichtId?, laufId?, tokens: {ein, aus}}; bei einem Steuerwerkzeug\
+        \ fehlt die nachrichtId und wird stattdessen die laufId ausgegeben, da der\
+        \ Durchgang nicht gespeichert wird. «fehler» {meldung, gespraechId} beendet\
+        \ den Stream ohne «fertig». Vor dem Stream: 400 ANFRAGE_UNGUELTIG, 404 NICHT_GEFUNDEN\
+        \ (fremdes oder unbekanntes Gespräch), 429 ZU_VIELE_ANFRAGEN mit Retry-After\
+        \ und dem Feld grund der Problem Details (STUNDENLIMIT: mehr als 100 Fragen\
+        \ in 60 Minuten; LAEUFT: schon eine laufende Frage, Retry-After höchstens\
+        \ 5 s). Nur beschreibend: der generierte Client liest den Stream nicht."
       tags:
       - Chat
       requestBody:
@@ -5471,6 +6148,52 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ChatVerlauf"
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/chat/laeufe/{laufId}/bewertung:
+    put:
+      summary: Nicht persistierte Steuerantwort bewerten
+      description: "Speichert nur die Bewertung mit Zeit, Rolle, Kennzeichen STEUERANTWORT\
+        \ und der Mandantenzuordnung aus dem Token. Freitext ist nicht zulässig; Frage,\
+        \ Antwort, Quellen und Werkzeugparameter werden nicht gespeichert. Die Lauf-ID\
+        \ stammt aus dem abgeschlossenen Chat-Durchgang."
+      tags:
+      - Chat
+      parameters:
+      - name: laufId
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        description: Bewertung ohne Steuerinhalte
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatSteuerBewertungEingabe"
+        required: true
+      responses:
+        "204":
+          description: Bewertung gespeichert
+        "400":
+          description: Bewertung ungültig
+        "404":
+          description: Steuerlauf nicht gefunden
+        "413":
+          description: Bewertung zu gross
+        "429":
+          description: Bewertungslimit erreicht
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
         "401":
           description: Not Authorized
         "403":
@@ -5936,6 +6659,13 @@ paths:
         "413":
           description: "Anfrage über archiv.upload.max-anfrage oder alle Dateien abgelehnt,\
             \ erste über 50 MB"
+        "429":
+          description: Upload-Kontingent überschritten
+          headers:
+            Retry-After:
+              description: Sekunden bis zum nächsten Versuch
+          content:
+            application/problem+json: {}
         "409":
           description: "STATUS_KONFLIKT: Quelllauf beendet oder Trockenlauf; QUELLE_LAEUFT:\
             \ Quelle im Trockenlauf; nichts wurde angelegt"
@@ -6425,15 +7155,16 @@ paths:
   /api/v1/dokumente/{id}/datei:
     get:
       summary: Datei eines Dokuments herunterladen
-      description: "Antwortet mit 302 auf eine vorsignierte URL für genau die gespeicherte\
-        \ Version, höchstens 5 Minuten gültig (Req 14.6). Verlangt die Anfrage ausdrü\
-        cklich «Accept: application/json» (PWA), kommt dieselbe Adresse stattdessen\
-        \ als JSON mit 200; Prüfung und Protokoll sind gleich. variante pdfa (Standard,\
-        \ ohne nr), original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download\
-        \ (Standard, Content-Disposition attachment mit sicherem Dateinamen) oder\
-        \ vorschau (inline mit dem Typ der Datei, für die Anzeige in der Seite; nur\
-        \ für PDF und Bilder, sonst attachment). Unsichtbare, verworfene oder fehlende\
-        \ Dateien → 404 NICHT_GEFUNDEN."
+      description: "Treuhänder im Privatmandanten erhalten die gespeicherte Version\
+        \ nach Sichtprüfung als geschützten API-Stream; ein direkter Object-Storage-Link\
+        \ wäre nach Widerruf weiter verwendbar. Im Firmenmandanten und für andere\
+        \ Rollen gilt unverändert die vorsignierte URL für höchstens 5 Minuten (Req\
+        \ 14.6). Verlangt die Anfrage ausdrücklich «Accept: application/json» (PWA),\
+        \ kommt diese Adresse als JSON mit 200. variante pdfa (Standard, ohne nr),\
+        \ original oder arbeitsfassung (nr ab 1, Standard 1). ansicht download (Standard,\
+        \ Content-Disposition attachment mit sicherem Dateinamen) oder vorschau (inline\
+        \ mit dem Typ der Datei, für die Anzeige in der Seite; nur für PDF und Bilder,\
+        \ sonst attachment). Unsichtbare, verworfene oder fehlende Dateien → 404 NICHT_GEFUNDEN."
       tags:
       - Dokumente
       parameters:
@@ -6469,11 +7200,12 @@ paths:
         in: query
       responses:
         "200":
-          description: "Vorsignierte URL als JSON (nur mit Accept: application/json)"
+          description: Geschützter Stream oder URL als JSON
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DownloadAdresse"
+            application/octet-stream: {}
         "302":
           description: Weiterleitung auf die vorsignierte URL
           headers:
@@ -6489,6 +7221,349 @@ paths:
         - mitarbeiter
         - treuhaender
         - geschaeftsstelle
+  /api/v1/dokumente/{id}/steuer-markierungen:
+    get:
+      summary: Steuermarkierungen eines archivierten Dokuments lesen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Aktuelle Markierungsstände
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SteuerMarkierung"
+        "404":
+          description: Dokument nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+    post:
+      summary: Steuermarkierung als Vorschlag anlegen
+      description: Manuell angelegte Markierungen beginnen immer mit VORGESCHLAGEN.
+        Im Eingangskorb kann ein unvollständiger KI-Vorschlag korrigiert werden; manuelle
+        Beträge benötigen eine Begründung.
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SteuerMarkierungAngaben"
+        required: true
+      responses:
+        "201":
+          description: Vorschlag angelegt
+          headers:
+            ETag:
+              description: Version für If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
+        "403":
+          description: "NICHT_ERLAUBT: Steuerfunktion nicht freigeschaltet"
+        "404":
+          description: Dokument nicht gefunden
+        "409":
+          description: "STATUS_KONFLIKT: Dokument nicht archiviert"
+        "422":
+          description: Kategorie oder manuelle Begründung ungültig
+        "401":
+          description: Not Authorized
+        "400":
+          description: Bad Request
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/dokumente/{id}/steuer-markierungen/mehrfach:
+    patch:
+      summary: Gemeinsame Steuerfelder mehrerer Markierungen atomar ändern
+      description: Jede Markierung nennt ihre aktuelle ETag-Version. Ein ungültiger
+        Wert oder ein Konflikt bricht die ganze Transaktion ab; jeder neue Stand bleibt
+        als Vorschlag historisiert.
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SteuerMarkierungMehrfachAendern"
+        required: true
+      responses:
+        "200":
+          description: Neue Stände aller geänderten Markierungen
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SteuerMarkierung"
+        "400":
+          description: Anfrage oder ETag ungültig
+        "404":
+          description: Markierung nicht gefunden
+        "409":
+          description: STATUS_KONFLIKT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "422":
+          description: Pflichtfeld oder Kategorie ungültig
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}:
+    get:
+      summary: Aktuelle Steuermarkierung lesen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: markierungId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Aktueller Stand
+          headers:
+            ETag:
+              description: Version für If-Match
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
+        "404":
+          description: Markierung nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+    patch:
+      summary: Steuermarkierung ändern
+      description: Erfordert ein starkes If-Match-ETag. Änderungen an bestätigten
+        oder abgelehnten Markierungen erzeugen einen neuen VORGESCHLAGEN-Stand. Jede
+        Korrektur benötigt eine Begründung.
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: markierungId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - description: Starkes ETag des aktuellen Stands
+        in: header
+        required: true
+        name: If-Match
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SteuerMarkierungAngaben"
+        required: true
+      responses:
+        "200":
+          description: Neuer Vorschlag
+          headers:
+            ETag:
+              description: Neue Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
+        "400":
+          description: Anfrage ungültig
+        "404":
+          description: Markierung nicht gefunden
+        "409":
+          description: STATUS_KONFLIKT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "422":
+          description: Kategorie oder Korrekturbegründung ungültig
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/ablehnen:
+    post:
+      summary: Steuermarkierung ablehnen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: markierungId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - description: Starkes ETag des aktuellen Stands
+        in: header
+        required: true
+        name: If-Match
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Abgelehnt
+          headers:
+            ETag:
+              description: Neue Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
+        "404":
+          description: Markierung nicht gefunden
+        "409":
+          description: STATUS_KONFLIKT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/bestaetigen:
+    post:
+      summary: Steuermarkierung ausdrücklich bestätigen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: markierungId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - description: Starkes ETag des aktuellen Stands
+        in: header
+        required: true
+        name: If-Match
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Bestätigt
+          headers:
+            ETag:
+              description: Neue Version
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SteuerMarkierung"
+        "404":
+          description: Markierung nicht gefunden
+        "409":
+          description: STATUS_KONFLIKT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/dokumente/{id}/steuer-markierungen/{markierungId}/historie:
+    get:
+      summary: Append-only-Historie einer Steuermarkierung lesen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: markierungId
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Versionen in aufsteigender Reihenfolge
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SteuerMarkierung"
+        "404":
+          description: Markierung nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/dokumente/{id}/verwerfen:
     post:
       summary: Dokument verwerfen
@@ -6941,6 +8016,135 @@ paths:
           description: Not Authorized
         "403":
           description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/exporte/{id}/datei:
+    get:
+      summary: Jahresexport herunterladen
+      description: Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und
+        der aktuellen Jahresfreigabe. Widerrufene oder nicht sichtbare Exporte ergeben
+        403; fehlende oder abgelaufene Exporte 404.
+      tags:
+      - Exporte
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: ZIP des Jahresexports
+          content:
+            application/zip:
+              schema:
+                format: binary
+                type: string
+        "403":
+          description: Jahresfreigabe fehlt oder wurde widerrufen
+        "404":
+          description: "Export fehlt, ist abgelaufen oder nicht mehr vorhanden"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/ich/startseite:
+    delete:
+      summary: Persönliche Startseite auf Standard zurücksetzen
+      tags:
+      - Mein Konto
+      parameters:
+      - required: true
+        name: If-Match
+        in: header
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Anpassung und Elementzustände gelöscht
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: MANDANT_FEHLT oder NICHT_ERLAUBT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+    put:
+      summary: Persönliche Startseite speichern
+      description: Ersetzt den sichtbaren Zustand; SICHTBAR wird durch Weglassen ausgedrückt.
+      tags:
+      - Mein Konto
+      parameters:
+      - required: true
+        name: If-Match
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StartseiteAenderung"
+        required: true
+      responses:
+        "200":
+          description: Gespeicherte Startseite
+          headers:
+            ETag:
+              description: Neue starke Anpassungsversion
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Startseite"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: MANDANT_FEHLT oder NICHT_ERLAUBT
+        "412":
+          description: VERSION_KONFLIKT
+        "428":
+          description: VERSION_FEHLT
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+    get:
+      summary: Persönliche Startseite lesen
+      tags:
+      - Mein Konto
+      responses:
+        "200":
+          description: Sichtbare Anpassung und Element-Katalog
+          headers:
+            ETag:
+              description: Starke Anpassungsversion; ohne Anpassung "0"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Startseite"
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: MANDANT_FEHLT oder NICHT_ERLAUBT
       security:
       - SecurityScheme:
         - inhaber
@@ -8750,6 +9954,680 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
+  /api/v1/stapel:
+    get:
+      summary: Stapel nach Status auflisten
+      description: Erfordert Recht A25.
+      tags:
+      - Stapel
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Stapel des angemeldeten Mandanten
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StapelZusammenfassung"
+        "400":
+          description: "ANFRAGE_UNGUELTIG: unbekannter Status"
+        "403":
+          description: "NICHT_ERLAUBT: Recht A25 fehlt"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/stapel/{id}:
+    get:
+      summary: Stapelprotokoll mit Seiten und Dokumentverweisen
+      description: "Dokument-IDs erscheinen nur, wenn der Benutzer das Dokument sehen\
+        \ darf (A25)."
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Stapelprotokoll
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StapelProtokoll"
+        "403":
+          description: "NICHT_ERLAUBT: Recht A25 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel nicht vorhanden"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/stapel/{id}/als-ein-dokument:
+    post:
+      summary: Angehaltenen Stapel als ein Dokument übernehmen
+      description: Erfordert Recht A26.
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "202":
+          description: Übernahmeauftrag eingereiht
+        "403":
+          description: "NICHT_ERLAUBT: Recht A26 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel nicht vorhanden"
+        "409":
+          description: "STAPEL_STATUS: Stapel ist nicht angehalten"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - geschaeftsstelle
+  /api/v1/stapel/{id}/neu-analysieren:
+    post:
+      summary: Angehaltenen Stapel erneut analysieren
+      description: Erfordert Recht A26.
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "202":
+          description: Analyseauftrag eingereiht
+        "403":
+          description: "NICHT_ERLAUBT: Recht A26 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel nicht vorhanden"
+        "409":
+          description: "STAPEL_STATUS: Stapel ist nicht angehalten"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - geschaeftsstelle
+  /api/v1/stapel/{id}/seiten/{nummer}/vorschau:
+    get:
+      summary: Eine Originalseite als PNG mit 72 dpi anzeigen
+      description: Erfordert Recht A25.
+      tags:
+      - Stapel
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: nummer
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: PNG-Seitenvorschau
+          content:
+            image/png:
+              schema:
+                format: binary
+                type: string
+        "403":
+          description: "NICHT_ERLAUBT: Recht A25 fehlt"
+        "404":
+          description: "NICHT_GEFUNDEN: Stapel oder Seite nicht vorhanden"
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuer-mappen/{id}:
+    get:
+      summary: PDF-Steuermappe anhand ihrer ID abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+        "404":
+          description: Mappe nicht gefunden
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuer-nachlaeufe:
+    post:
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Anfrage"
+        required: true
+      responses:
+        "202":
+          description: Nachlaufauftrag angenommen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Antwort1"
+        "400":
+          description: Anfrage ungültig
+        "403":
+          description: Steuerfunktion nicht freigeschaltet
+        "404":
+          description: Dokument nicht gefunden
+        "409":
+          description: Steuer-Nachlauf bereits aktiv
+        "429":
+          description: Steuer-Nachlaufbudget erschöpft
+        "401":
+          description: Not Authorized
+      summary: Starten
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege:
+    get:
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      responses:
+        "200":
+          description: Unvollständige Nachlaufvorschläge
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UnvollstaendigesErgebnis"
+        "404":
+          description: Archiviertes Dokument nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Vorschlaege
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/dokumente/{id}/vorschlaege/{auftragId}/{position}/korrigieren:
+    post:
+      parameters:
+      - name: auftragId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      - name: id
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/UUID"
+      - name: position
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Korrektur"
+        required: true
+      responses:
+        "201":
+          description: Unbestätigte Markierung aus der Korrektur angelegt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KorrekturAntwort"
+        "403":
+          description: Steuerfunktion nicht freigeschaltet oder Recht fehlt
+        "404":
+          description: Nachlaufvorschlag nicht gefunden
+        "409":
+          description: Nachlaufvorschlag bereits korrigiert
+        "422":
+          description: Pflichtfeld oder Korrektur ungültig
+        "401":
+          description: Not Authorized
+        "400":
+          description: Bad Request
+      summary: Korrigieren
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/{auftragId}:
+    get:
+      parameters:
+      - name: auftragId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Nachlaufstatus ohne Dokumentinhalte
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FortschrittAntwort"
+        "404":
+          description: Nachlauf nicht gefunden
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      summary: Fortschritt
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer-nachlaeufe/{auftragId}/fortsetzen:
+    post:
+      parameters:
+      - name: auftragId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "202":
+          description: Budget-Nachlauf wird fortgesetzt
+        "403":
+          description: Steuerfunktion nicht freigeschaltet
+        "404":
+          description: Nachlauf nicht gefunden
+        "409":
+          description: Nachlauf ist nicht wegen Budget erschöpft oder läuft bereits
+        "429":
+          description: Monatsbudget ist weiterhin erschöpft
+        "401":
+          description: Not Authorized
+      summary: Fortsetzen
+      tags:
+      - Steuer Nachlauf Resource
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer/jahresfreigaben:
+    post:
+      tags:
+      - Steuerunterlagen
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SteuerJahresfreigabe"
+        required: true
+      responses:
+        "204":
+          description: Jahresfreigabe erteilt
+        "400":
+          description: "Jahr, Kennung oder Freigabeziel ungültig"
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben erteilen
+        "401":
+          description: Not Authorized
+      summary: Freigeben
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer/jahresfreigaben/{jahr}/{treuhaenderId}/widerrufen:
+    post:
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: treuhaenderId
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Jahresfreigabe widerrufen
+        "400":
+          description: Jahr oder Treuhänder-Kennung ungültig
+        "403":
+          description: Nur der Inhaber darf Jahresfreigaben widerrufen
+        "401":
+          description: Not Authorized
+      summary: Widerrufen
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer/uebersicht/verfuegbar:
+    get:
+      summary: Verfügbarkeit der Steuerfunktion im eigenen Mandanten
+      tags:
+      - Steuerunterlagen
+      responses:
+        "200":
+          description: Mandantenspezifischer Funktionsstand
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerfuegbarkeitDto"
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: Steuerrecht fehlt
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuer/uebersicht/{jahr}:
+    get:
+      summary: Bestätigte Steuerwerte und SQL-Summen je Steuerjahr und Währung
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - description: Seitennummer ab 0
+        name: seite
+        in: query
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Bestätigte Steuerwerte und Summen
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeiteDto"
+        "400":
+          description: Steuerjahr oder Seitennummer ungültig
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: Steuerübersicht nicht freigegeben
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuer/uebersicht/{jahr}/mehrfach:
+    patch:
+      summary: Gemeinsame Steuerfelder über mehrere Dokumente atomar ändern
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MehrfachDto"
+        required: true
+      responses:
+        "204":
+          description: Änderungen gespeichert
+        "400":
+          description: Anfrage ungültig
+        "401":
+          description: Anmeldung erforderlich
+        "403":
+          description: Steuerfunktion nicht freigegeben
+        "412":
+          description: Mindestens ein Stand ist veraltet
+        "422":
+          description: Begründung oder Kategorie ungültig
+        "428":
+          description: ETag fehlt
+      security:
+      - SecurityScheme:
+        - inhaber
+  /api/v1/steuerjahre/{jahr}/export/csv:
+    get:
+      summary: Steuerunterlagen als CSV exportieren
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: kategorie
+        in: query
+        schema:
+          type: string
+      - description: Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
+        name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Direkter CSV-Download
+          content:
+            text/csv: {}
+        "403":
+          description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuerjahre/{jahr}/export/xlsx:
+    get:
+      summary: Steuerunterlagen als XLSX exportieren
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: kategorie
+        in: query
+        schema:
+          type: string
+      - description: Vom Reverse Proxy gesetzte IP-Adresse der Anfrage
+        name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Direkter XLSX-Download
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet: {}
+        "403":
+          description: Steuerzugriff nicht erlaubt
+        "413":
+          description: Gefilterter Export enthält mehr als 5'000 Zeilen
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuerjahre/{jahr}/mappen:
+    post:
+      summary: PDF-Steuermappe anfordern
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "202":
+          description: Asynchroner Mappe-Auftrag eingereiht
+        "401":
+          description: Not Authorized
+        "403":
+          description: Not Allowed
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuerjahre/{jahr}/mappen/{id}:
+    get:
+      summary: Status der PDF-Steuermappe abfragen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Auftragsstatus und Fortschritt
+          content:
+            application/json:
+              schema: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+        "404":
+          description: Mappe nicht gefunden
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/steuerjahre/{jahr}/mappen/{id}/download:
+    get:
+      summary: PDF-Steuermappe herunterladen
+      tags:
+      - Steuerunterlagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: "PDF-Datei, nicht zwischenspeichern"
+          content:
+            application/pdf: {}
+        "403":
+          description: Keine Berechtigung oder eine Quelle nicht sichtbar
+        "404":
+          description: Mappe nicht gefunden oder abgelaufen
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
   /api/v1/trennblaetter:
     post:
       summary: Trennblätter und Ordner-Deckblätter als PDF
@@ -8786,6 +10664,115 @@ paths:
         - inhaber
         - mitarbeiter
         - geschaeftsstelle
+  /api/v1/vollstaendigkeit:
+    get:
+      summary: Vollständigkeitsbericht für ein Geschäftsjahr
+      tags:
+      - Vollständigkeit
+      parameters:
+      - name: geschaeftsjahr
+        in: query
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          description: Vollständigkeitsbericht
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VollstaendigkeitBerichtDaten"
+        "400":
+          description: ANFRAGE_UNGUELTIG
+        "403":
+          description: NICHT_ERLAUBT
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+        - mitarbeiter
+        - treuhaender
+        - geschaeftsstelle
+  /api/v1/vollstaendigkeit/{regel}/{jahr}/luecken/{schluessel}:
+    delete:
+      summary: Begründung zurückziehen
+      tags:
+      - Vollständigkeit
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: regel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: schluessel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      responses:
+        "204":
+          description: Begründung zurückgezogen
+        "403":
+          description: NICHT_ERLAUBT
+        "401":
+          description: Not Authorized
+      security:
+      - SecurityScheme:
+        - inhaber
+    put:
+      summary: Lücke begründen
+      tags:
+      - Vollständigkeit
+      parameters:
+      - name: jahr
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+      - name: regel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: schluessel
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: X-Real-Ip
+        in: header
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BegruendungDto"
+        required: true
+      responses:
+        "204":
+          description: Begründung gespeichert
+        "403":
+          description: NICHT_ERLAUBT
+        "401":
+          description: Not Authorized
+        "400":
+          description: Bad Request
+      security:
+      - SecurityScheme:
+        - inhaber
   /api/v1/wissen/quellen:
     get:
       summary: Sichtbare Wissensquellen auflisten
@@ -9104,7 +11091,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Antwort1"
+                $ref: "#/components/schemas/Antwort2"
         "400":
           description: Teil paket fehlt oder ist mehrfach vorhanden
         "403":
@@ -9374,8 +11361,6 @@ paths:
       security:
       - SecurityScheme:
         - inhaber
-        - mitarbeiter
-        - treuhaender
         - geschaeftsstelle
   /api/v1/wissensseiten:
     get:

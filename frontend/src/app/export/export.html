@@ -34,6 +34,9 @@
         {{ texte.anfordern }}
       </button>
     </div>
+    @if (steuerjahrHinweisAnzeigen()) {
+      <p class="nebentext">{{ texte.steuerjahrHinweis }}</p>
+    }
     <p class="status" role="status" aria-live="polite">{{ meldung() }}</p>
     @if (fehler()) {
       <p class="fehler" role="alert">{{ fehler() }}</p>

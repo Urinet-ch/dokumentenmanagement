@@ -15,4 +15,7 @@ import java.lang.annotation.Target;
 @Target(ElementType.METHOD)
 public @interface ErfordertAktion {
     Aktion value();
+
+    /** Weitere erforderliche Rechte, die zusätzlich zur Hauptaktion geprüft werden. */
+    Aktion[] zusaetzlich() default {};
 }

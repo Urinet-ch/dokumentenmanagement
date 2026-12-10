@@ -1,15 +1,17 @@
 # Anleitung für Inhaber: Einstellungen, Benutzer und Rollen
 
-> **Stand:** Die Abschnitte «Für den Betreiber» (Admin-Kommando, Notweg, Alarme, Geheimnisse) beschreiben den Code auf `main`.
-> Die Benutzeraktionen und Dialoge der App (Aufgabe 20.7, PR #531) sind ebenfalls auf `main`; die folgenden Abschnitte zu Einladen,
-> Rollen, Sperren und Löschen beschreiben deren Bedienung. Nicht in der App-Hilfe enthaltene Betreiberwege bleiben hier dokumentiert.
+> **Stand:** Die Benutzerverwaltung und Einstellungen sind in der App umgesetzt. Die Anleitung in der App ist die aktuelle
+> Bedienhilfe; diese Datei ergänzt sie mit ausführlicheren Erläuterungen und den Themen, die nicht zur Bedienung in der App gehören.
+> Betreiberwege, Notweg, Alarme und Geheimnisse bleiben hier dokumentiert.
 >
-> **Bedienung in der App:** Die Seiten «Dokumentarten», «Zugriffsprotokoll» und «API-Tokens» beschreibt die Anleitung in der App
-> unter «Hilfe», Abschnitt «Verwaltung» (`/hilfe#verwaltung`). Nach Spec 07, Requirement 7.7 gehört die Bedienung von Benutzern
-> und Einstellungen ebenfalls dorthin; diese Datei behält, was nicht in die App gehört (Wege des Betreibers, Notweg nach Spec 06,
-> Requirement 9.3). **[offen:** Übernahme in die Hilfe der App und die Kontaktstellen sind nicht Teil dieser Aufgabe.**]**
-> Die Dokumentation zu Aufgabe 21.5 ist gegen den Code auf `main` geprüft. Die Ausführung und Bestätigung von Rotationen sowie
-> tatsächliche Verwahrorte bleiben Betreiberaufgaben (siehe [Geheimnisse rotieren](geheimnisse-rotieren.md)).
+> **Bedienung in der App:** Mit «Zum Inhalt springen» am Seitenanfang gelangen Sie direkt zum Hauptinhalt. «Hilfe» in der
+> Kopfzeile oder `/hilfe` zeigt die für Ihre Rolle sichtbaren Abschnitte.
+> Benutzer, Rollen, Einstellungen, Dokumentarten, Zugriffsprotokoll und API-Tokens stehen unter `/hilfe#verwaltung`;
+> Ihr Konto und Passkeys unter `/hilfe#erste-schritte-konto` und `/hilfe#erste-schritte-passkey`.
+> Die nur für Inhaber sichtbare «Chat-Auswertung» und «Steuerübersicht» sind unter `/hilfe#chat-auswertung` und
+> `/hilfe#steuer` beschrieben. Für «Stapel» und «Wissen» gelten `/hilfe#stapel` und `/hilfe#wissen` (Wissen nur,
+> wenn es für den Mandanten freigeschaltet ist). Die Ausführung und Bestätigung von Rotationen sowie tatsächliche
+> Verwahrorte bleiben Betreiberaufgaben (siehe [Geheimnisse rotieren](geheimnisse-rotieren.md)).
 
 Die Verwaltung finden Sie nur als **Inhaber** unter «Verwaltung». Alle Änderungen gelten nur für Ihren Mandanten und stehen im
 Zugriffsprotokoll (`/verwaltung/protokoll`), ohne E-Mail-Adressen und Namen.
@@ -90,6 +92,32 @@ Seitenwechsel; fragt die App vorher eine gesperrte Funktion an, sofort.
 Die Kommandos laufen im Wegwerf-Container wie im README unter «Admin-Kommandos auf der VPS» beschrieben, nie in einem laufenden
 Dienst. Jeder Aufruf steht im Protokoll als `betreiber:<name>` (`--wer`). Aufruf und Platzhalter stehen im README unter
 [«Benutzerverwaltung: normaler Weg»](../README.md#benutzerverwaltung-normaler-weg); hier die Bedeutung:
+
+### Datenbankmigration und Eigentümerzugang
+Der Dienst `migration` im Produktions-Compose verwendet dasselbe Artefakt wie API und Worker und führt
+`archiv datenbank migrieren` aus. Er migriert `public` sowie alle aktiven Mandantenschemas. API und Worker hängen von
+seinem erfolgreichen Abschluss ab (`depends_on: service_completed_successfully`); bei Fehler oder Abbruch bleiben beide
+gestoppt. Danach prüfen sie vor ihrer Readiness sämtliche Changesets des Artefakts, führen aber keine Migration aus.
+Der Migrationsdienst und die Laufzeitdienste verwenden je ihre erforderlichen Secret-Dateien; vertrauliche Werte stehen
+nicht in Compose-Umgebungsvariablen.
+
+Für den Deploy-Ablauf: Datenbank gesund abwarten, Migrationsdienst mit dem neuen Artefakt erfolgreich beenden lassen,
+danach API und Worker starten und deren Readiness prüfen. Bei fehlgeschlagener Migration den Deploy abbrechen; API und
+Worker dürfen nicht gestartet werden. Der bisherige API-Container muss vor dem Migrationslauf angehalten sein; sonst
+laufen alter API-Prozess und Migration gleichzeitig. Im laufenden API-Container darf
+`/run/secrets/archiv_db_owner` nicht vorhanden sein. Nach erfolgreicher Migration normalen Anwendungsablauf und
+vollständigen Changeset-Stand des Images prüfen. Vorhandenen Stack beibehalten und keine manuelle Rückmigration ausführen.
+
+Die isolierten Compose-Stacks für Messung, Restore-Test und Restore-Probe setzen ausdrücklich
+`ARCHIV_DB_MIGRATION_SEPARAT=false`: Dort darf die API die jeweilige Test- oder wiederhergestellte Datenbank vor der
+Readiness selbst migrieren. Diese Ausnahme gilt nicht für den Produktions-Stack.
+
+Benötigte GitHub-Secrets: `ARCHIV_DB_OWNER`, `ARCHIV_DB_APP`, `S3_APP_ZUGANG_ID`,
+`S3_APP_ZUGANG_GEHEIMNIS`, `INFOMANIAK_AI_TOKEN` und `ARCHIV_MANIFEST_KEY`; die Compose-Dateien heissen
+`archiv_db_owner`, `archiv_db_app`, `s3_app_zugang_id`, `s3_app_zugang_geheimnis`, `infomaniak_ai_token` und
+`archiv_manifest_key`. Nur der Migrationsdienst erhält `ARCHIV_DB_OWNER` beziehungsweise `archiv_db_owner`; API und
+Worker erhalten als Datenbankzugang nur `archiv_db_app`. Für weitere Betreiberkommandos mit Datenbankzugriff den
+kurzlebigen Migrationsdienst verwenden; nie eine zweite JVM im laufenden API-/Worker-Container starten.
 
 | Kommando | Wirkung |
 | --- | --- |

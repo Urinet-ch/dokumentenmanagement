@@ -21,8 +21,12 @@ import ch.urinet.archiv.konfiguration.domain.Konfiguration.Art;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.Befund;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration.KiTexte;
+import ch.urinet.archiv.konfiguration.domain.SteuerKonfiguration;
+import ch.urinet.archiv.konfiguration.domain.KonfigurationsVersion;
+import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 import ch.urinet.archiv.konfiguration.domain.Regel;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import java.util.ArrayList;
@@ -48,7 +52,9 @@ public class KonfigurationsdateiVerwaltung {
     private final RegelProtokollPort regelProtokoll;
     private final EinstellungsAenderungsPruefung einstellungsPruefung;
     private final VerwaltungGrenzen grenzen;
+    private final SteuerMarkierungsAbfrage steuerMarkierungen;
 
+    @Inject
     public KonfigurationsdateiVerwaltung(KonfigurationsdateiCodec codec, KonfigurationVerwaltung konfiguration,
                                          DokumentartRepository dokumentarten,
                                          DokumentartPruefung dokumentartPruefung,
@@ -58,7 +64,7 @@ public class KonfigurationsdateiVerwaltung {
                                          KonfigurationsEinstellungenSpeichern einstellungenSpeichern,
                                          RegelProtokollPort regelProtokoll,
                                          EinstellungsAenderungsPruefung einstellungsPruefung,
-                                         VerwaltungGrenzen grenzen) {
+                                         VerwaltungGrenzen grenzen, SteuerMarkierungsAbfrage steuerMarkierungen) {
         this.codec = codec;
         this.konfiguration = konfiguration;
         this.dokumentarten = dokumentarten;
@@ -71,6 +77,7 @@ public class KonfigurationsdateiVerwaltung {
         this.regelProtokoll = regelProtokoll;
         this.einstellungsPruefung = einstellungsPruefung;
         this.grenzen = grenzen;
+        this.steuerMarkierungen = steuerMarkierungen;
     }
 
     /** Datei und Version stammen aus demselben Stand, damit der ETag zur {@code basisVersion} passt. */
@@ -146,7 +153,7 @@ public class KonfigurationsdateiVerwaltung {
         }
         speichern(analyse.ziel());
         int version = konfiguration.aenderungSpeichern(wer, grund, KonfigurationQuelle.DATEI, aktuell,
-                analyse.ziel().einstellungen());
+                analyse.ziel().einstellungen(), analyse.ziel().steuer());
         return new Ergebnis(version, analyse.aenderungen());
     }
 
@@ -154,7 +161,7 @@ public class KonfigurationsdateiVerwaltung {
         Konfiguration aktuell = konfiguration.aktuell();
         KiTexte texte = kiTexte.lesen();
         return new Konfiguration(aktuell.version(), aktuell.einstellungen(), aktuell.arten(),
-                aktuell.klassifikationen(), aktuell.regeln(), texte, aktuell.dateinamenRegeln());
+                aktuell.klassifikationen(), aktuell.regeln(), texte, aktuell.dateinamenRegeln(), aktuell.steuer());
     }
 
     /**
@@ -181,7 +188,7 @@ public class KonfigurationsdateiVerwaltung {
         Konfiguration vorher = konfiguration.aktuell();
         speichern(seed);
         return konfiguration.aenderungSpeichern("system:seed", null, KonfigurationQuelle.SEED, vorher,
-                seed.einstellungen());
+                seed.einstellungen(), seed.steuer());
     }
 
     public KiTexte kiTexte() {
@@ -239,8 +246,39 @@ public class KonfigurationsdateiVerwaltung {
     }
 
     private Analyse analysieren(Konfiguration aktuell, KonfigurationsdateiCodec.Datei datei) {
-        Konfiguration ziel = fehlendesAusBestandErhalten(aktuell, datei.inhalt());
-        List<Befund> befunde = new ArrayList<>(ziel.pruefen());
+        Konfiguration inhalt = datei.inhalt();
+        if (!datei.steuerVorhanden()) {
+            inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(),
+                    inhalt.klassifikationen(), inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(),
+                    aktuell.steuer());
+        }
+        var steuerHistorie = konfiguration.steuerkategorienHistorisch();
+        Map<String, SteuerkategorieEinstellung> historischeSteuerkategorien =
+                SteuerkategorienSchutz.historischeKategorien(steuerHistorie, aktuell.steuer());
+        Set<String> markierteKategorien = steuerMarkierungen.kategorienMitMarkierungen();
+        List<Befund> befunde = new ArrayList<>();
+        Set<String> aktiveDokumentarten = inhalt.arten().stream().filter(Art::aktiv).map(Art::code)
+                .collect(java.util.stream.Collectors.toSet());
+        SteuerkategorienSchutz.Erhalten steuerKategorien = SteuerkategorienSchutz.entfernteMitMarkierungenErhalten(
+                aktuell.steuer().kategorien(), inhalt.steuer().kategorien(), historischeSteuerkategorien,
+                markierteKategorien, aktiveDokumentarten);
+        for (String code : steuerKategorien.nichtNachvollziehbar()) {
+            befunde.add(new Befund("steuer.kategorien." + code, "KATEGORIE_NICHT_NACHVOLLZIEHBAR",
+                    "Eine Kategorie mit Markierungen kann nicht aus der Konfigurationshistorie rekonstruiert werden."));
+        }
+        SteuerkategorienSchutz.dokumentartenBefundeHinzufuegen(befunde, steuerKategorien.dokumentartenUngueltig());
+        SteuerKonfiguration steuerZiel = new SteuerKonfiguration(inhalt.steuer().mandantenart(),
+                inhalt.steuer().funktionAktiv(), steuerKategorien.kategorien());
+        inhalt = new Konfiguration(inhalt.version(), inhalt.einstellungen(), inhalt.arten(), inhalt.klassifikationen(),
+                inhalt.regeln(), inhalt.kiTexte(), inhalt.dateinamenRegeln(), steuerZiel);
+        Konfiguration ziel = fehlendesAusBestandErhalten(aktuell, inhalt);
+        befunde.addAll(ziel.pruefen());
+        if (ziel.steuer().mandantenart() != aktuell.steuer().mandantenart()) {
+            befunde.add(new Befund("steuer.mandantenart", "MANDANTENART_UNGUELTIG",
+                    "Die Mandantenart kann nicht über eine Konfigurationsdatei geändert werden."));
+        }
+        SteuerkategorienSchutz.schutzPruefen(befunde,
+                SteuerkategorienSchutz.historischGeschuetzteCodes(steuerHistorie, aktuell.steuer()), ziel.steuer());
         // Massgeblich ist die Tabelle ki_texte, nicht das gespeicherte Abbild (Req 6.6, 8.4).
         if (datei.inhalt().kiTexte().kiFreigegeben() != kiTexte.lesen().kiFreigegeben()) {
             befunde.add(new Befund("kiTexte.kiFreigegeben", "KI_FREIGABE_UNGUELTIG",
@@ -313,7 +351,8 @@ public class KonfigurationsdateiVerwaltung {
                     art.reihenfolge(), zuordnungen, art.zusatzFeldTypen());
         }).toList();
         return new Konfiguration(datei.version(), datei.einstellungen(), artenMitKlassen,
-                klassen.values().stream().toList(), datei.regeln(), datei.kiTexte(), datei.dateinamenRegeln());
+                klassen.values().stream().toList(), datei.regeln(), datei.kiTexte(), datei.dateinamenRegeln(),
+                datei.steuer());
     }
 
     private Klassifikation verwendeteWerteErhalten(Klassifikation alt, Klassifikation neu) {

@@ -5,6 +5,7 @@ import ch.urinet.archiv.mandant.application.MandantRegister;
 import ch.urinet.archiv.mandant.domain.Mandant;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherung.application.Sperrpruefung;
+import ch.urinet.archiv.sicherung.application.OriginalSperren;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -94,6 +95,11 @@ public class SperrpruefungKommando {
     }
 
     public int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler) {
+        return ausfuehren(argumente, aus, fehler, Optional.empty());
+    }
+
+    int ausfuehren(List<String> argumente, PrintStream aus, PrintStream fehler,
+                   Optional<OriginalSperren> originalSperren) {
         Optional<Aufruf> aufruf = lesen(argumente);
         if (aufruf.isEmpty()) {
             fehler.println(AUFRUF);
@@ -116,7 +122,7 @@ public class SperrpruefungKommando {
             return 2;
         }
         try (Sperrpruefung.Ergebnis ergebnis = pruefung.pruefen(mandant.get(), aufruf.get().stichprobe(),
-                arbeitsverzeichnis)) {
+                arbeitsverzeichnis, originalSperren)) {
             json(aus, ergebnis);
             if (aus.checkError()) {
                 throw new IOException("Ausgabestrom nicht schreibbar");

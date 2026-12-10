@@ -22,6 +22,9 @@ public interface ExportRepository {
     /** Die neuesten Exporte, neueste zuerst. */
     List<Export> neueste(int anzahl);
 
+    /** Neueste eigene Exporte mit aktuell aktiver Jahresfreigabe; die Grenze greift erst nach dem Freigabefilter. */
+    List<Export> neuesteEigeneFreigegebene(int anzahl, String benutzer, String rolle);
+
     /** {@code OFFEN} → {@code FERTIG} mit dem abgelegten ZIP; {@code false}, wenn der Export nicht mehr offen ist. */
     boolean fertig(UUID id, AbgelegteDatei zip, int anzahl);
 

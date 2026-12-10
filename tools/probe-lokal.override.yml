@@ -1,0 +1,69 @@
+services:
+  api:
+    environment:
+      QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
+      QUARKUS_S3_AWS_REGION: us-east-1
+    secrets:
+      - archiv_api_token_pepper
+  restore:
+    environment:
+      QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
+      QUARKUS_S3_AWS_REGION: us-east-1
+      ARCHIV_MANIFEST_OEFFENTLICHER_SCHLUESSEL_DATEI: /run/manifest-probe.pub.pem
+    volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/manifest-probe.pub.pem
+        target: /run/manifest-probe.pub.pem
+        read_only: true
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
+        target: /run/restore
+        read_only: true
+    secrets:
+      - archiv_api_token_pepper
+  restore-db:
+    volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
+        target: /run/restore
+        read_only: true
+  realm-import:
+    volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
+        target: /run/restore
+        read_only: true
+  restore-auth:
+    volumes:
+      - type: bind
+        source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
+        target: /run/restore
+        read_only: true
+    secrets:
+      - archiv_api_token_pepper
+
+secrets:
+  archiv_db_app:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_api_token_pepper
+  archiv_db_owner:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_owner
+  s3_probe_zugang_id:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/s3_probe_zugang_id
+  s3_probe_zugang_geheimnis:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/s3_probe_zugang_geheimnis
+  archiv_db_postgres:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_postgres
+  archiv_db_owner_scram:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_owner_scram
+  archiv_db_app_scram:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_app_scram
+  keycloak_db_scram:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_db_scram
+  keycloak_db:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_db
+  keycloak_admin:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_admin
+  namenssperre_salz:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/namenssperre_salz

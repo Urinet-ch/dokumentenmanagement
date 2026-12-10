@@ -9,7 +9,6 @@ import { KontaktZusammenfuehrenDialog, Zusammengefuehrt } from './kontakt-zusamm
 
 const T = TEXTE.kontakte;
 const ZIEL: Kontakt = { id: 'k2', name: 'Ziel AG', plz: '6000', ort: 'Luzern' };
-const warten = (ms: number) => new Promise((fertig) => setTimeout(fertig, ms));
 
 describe('Kontakte: Zusammenführen-Dialog (Req 17.6, 17.7, 17.17)', () => {
   let port: KontakteAttrappe;
@@ -42,16 +41,28 @@ describe('Kontakte: Zusammenführen-Dialog (Req 17.6, 17.7, 17.17)', () => {
     await fixture.whenStable();
   }
   async function eingeben(test: string, wert: string) {
+    eingebenOhneWarten(test, wert);
+    await fixture.whenStable();
+  }
+  function eingebenOhneWarten(test: string, wert: string) {
     const feld = el(test) as HTMLInputElement | HTMLTextAreaElement;
     feld.value = wert;
     feld.dispatchEvent(new Event('input'));
-    await fixture.whenStable();
+  }
+  async function zeitVorschieben(ms: number) {
+    await vi.advanceTimersByTimeAsync(ms);
   }
   async function zielWaehlen() {
-    await eingeben('ziel-suche', 'Ziel');
-    await warten(350);
-    await fixture.whenStable();
-    await klick('ziel-vorschlag');
+    vi.useFakeTimers();
+    try {
+      eingebenOhneWarten('ziel-suche', 'Ziel');
+      await zeitVorschieben(300);
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.detectChanges();
+    el('ziel-vorschlag')!.click();
+    fixture.detectChanges();
   }
 
   it('zeigt Titel mit dem Namen der Quelle und fokussiert den Dialog', () => {
@@ -72,16 +83,21 @@ describe('Kontakte: Zusammenführen-Dialog (Req 17.6, 17.7, 17.17)', () => {
   });
 
   it('sucht das Ziel erst ab 2 Zeichen und 300 ms nach der Eingabe, ohne die Quelle', async () => {
-    await eingeben('ziel-suche', 'Z');
-    await warten(350);
-    expect(port.suchenAnfragen).toEqual([]);
-    await eingeben('ziel-suche', 'Zi');
-    await eingeben('ziel-suche', 'Zie');
-    await warten(100);
-    expect(port.suchenAnfragen).toEqual([]);
-    await warten(300);
-    await fixture.whenStable();
-    expect(port.suchenAnfragen).toEqual(['Zie']);
+    vi.useFakeTimers();
+    try {
+      eingebenOhneWarten('ziel-suche', 'Z');
+      await zeitVorschieben(300);
+      expect(port.suchenAnfragen).toEqual([]);
+      eingebenOhneWarten('ziel-suche', 'Zi');
+      eingebenOhneWarten('ziel-suche', 'Zie');
+      await zeitVorschieben(100);
+      expect(port.suchenAnfragen).toEqual([]);
+      await zeitVorschieben(200);
+      expect(port.suchenAnfragen).toEqual(['Zie']);
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.detectChanges();
     const vorschlaege = [...element.querySelectorAll('[data-test=ziel-vorschlag]')].map((b) =>
       b.textContent!.trim(),
     );
@@ -90,9 +106,14 @@ describe('Kontakte: Zusammenführen-Dialog (Req 17.6, 17.7, 17.17)', () => {
 
   it('sagt, wenn kein aktiver Kontakt gefunden wird', async () => {
     port.suchenTreffer = [];
-    await eingeben('ziel-suche', 'Nichts');
-    await warten(350);
-    await fixture.whenStable();
+    vi.useFakeTimers();
+    try {
+      eingebenOhneWarten('ziel-suche', 'Nichts');
+      await zeitVorschieben(300);
+    } finally {
+      vi.useRealTimers();
+    }
+    fixture.detectChanges();
     expect(text('ziel-keine')).toBe(T.zielKeine);
   });
 

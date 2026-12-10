@@ -43,6 +43,7 @@ final class EinstellungenZuruecksetzen {
             case CHAT -> "chat";
             case WEBSEITEN_CHAT -> "webseitenChat";
             case WISSEN -> "wissen";
+            case STAPEL -> "stapel";
         });
         return patch;
     }

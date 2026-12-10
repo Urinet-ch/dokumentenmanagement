@@ -1,5 +1,65 @@
 // Alle Texte der Oberfläche an einem Ort (tech.md, Konventionen Frontend; Deutsch, Schweiz).
 export const TEXTE = {
+  steuer: {
+    titel: 'Steuerübersicht',
+    einleitung: 'Bestätigte Steuerwerte archivierter Dokumente nach Steuerjahr und Kategorie.',
+    jahr: 'Steuerjahr',
+    anzeigen: 'Anzeigen',
+    laden: 'Steuerübersicht wird geladen',
+    jahrFehler: 'Das Steuerjahr ist ungültig. Bitte geben Sie ein Jahr von 1 bis 9999 ein.',
+    ladeFehler: 'Die Steuerübersicht konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    uebersichtZuGross:
+      "Die Steuerübersicht enthält mehr als 5'000 Zeilen. Bitte wählen Sie eine Kategorie oder schränken Sie die Auswahl ein.",
+    seitenhinweis: (seite: number) =>
+      `Seite ${seite}. Die Summen gelten für das gesamte Steuerjahr; beim Seitenwechsel wird die Auswahl zurückgesetzt.`,
+    vorherigeSeite: 'Vorherige Seite',
+    naechsteSeite: 'Nächste Seite',
+    keineZeilenAufSeite: 'Auf dieser Seite sind keine Zeilen dieser Kategorie.',
+    leer: 'Für dieses Steuerjahr sind keine bestätigten Steuerwerte vorhanden.',
+    jahressumme: 'Summe je Währung',
+    kategoriesumme: 'Kategoriesumme',
+    datum: 'Belegdatum',
+    partner: 'Partner',
+    betrag: 'Betrag',
+    quelle: 'Quelle',
+    status: 'Status',
+    bestaetigt: 'Bestätigt',
+    dokumentOeffnen: 'Dokument öffnen',
+    mehrfach: 'Markierungen gemeinsam ändern',
+    neuesJahr: 'Neues Steuerjahr (optional)',
+    neueKategorie: 'Neuer Kategoriecode (optional)',
+    begruendung: 'Begründung der gemeinsamen Änderung',
+    gemeinsamAendern: 'Auswahl ändern',
+    auswahl: 'Auswahl',
+    auswaehlen: (kategorie: string, datum: string, partner: string | null) =>
+      `${kategorie}, ${datum}${partner ? `, ${partner}` : ''} auswählen`,
+    auswahlFehler:
+      'Wählen Sie bis zu 100 Markierungen und ein gültiges Jahr oder einen Kategoriecode.',
+    begruendungFehlt: 'Bitte geben Sie eine Begründung für die Änderung ein.',
+    aendernFehler:
+      'Die Auswahl konnte nicht geändert werden. Laden Sie die Übersicht neu und prüfen Sie die Angaben.',
+    geaendert: 'Die Markierungen wurden geändert und müssen erneut bestätigt werden.',
+    mappeTitel: 'PDF-Steuermappe',
+    mappeHinweis:
+      'Fordern Sie die Mappe für das gewählte Steuerjahr an. Der Download ist 24 Stunden verfügbar.',
+    mappeAnfordern: 'Mappe anfordern',
+    mappeAktualisieren: 'Status aktualisieren',
+    mappeDownload: 'Mappe herunterladen',
+    mappeStatus: (jahr: number, status: 'OFFEN' | 'FERTIG' | 'ABGELAUFEN' | 'FEHLER') =>
+      `Steuermappe ${jahr}: ${{ OFFEN: 'In Bearbeitung', FERTIG: 'Bereit', ABGELAUFEN: 'Abgelaufen', FEHLER: 'Fehlgeschlagen' }[status]}`,
+    mappeAbgelaufen:
+      'Der Download ist nicht mehr verfügbar. Fordern Sie bei Bedarf eine neue Mappe an.',
+    mappePollingBeendet:
+      'Die automatische Aktualisierung ist beendet. Aktualisieren Sie den Status bei Bedarf manuell.',
+    mappeFortschritt: (fertig: number, gesamt: number) =>
+      `Dokumente verarbeitet: ${fertig} von ${gesamt}`,
+    mappeAnfordernFehler:
+      'Die Mappe konnte nicht angefordert werden. Prüfen Sie das Steuerjahr und versuchen Sie es erneut.',
+    mappeStatusFehler:
+      'Der Mappenstatus konnte nicht geladen werden. Prüfen Sie den Link und versuchen Sie es erneut.',
+    mappeDownloadFehler:
+      'Die Mappe konnte nicht heruntergeladen werden. Aktualisieren Sie den Status oder fordern Sie eine neue Mappe an.',
+  },
   appTitel: 'UriNet Archiv',
   willkommen: 'Willkommen im UriNet Archiv.',
   offlineHinweis:
@@ -61,9 +121,11 @@ export const TEXTE = {
       '/chat': 'Fragen an das Archiv, immer mit Quelle',
       '/kontakte': 'Partner ansehen, bereinigen, zusammenführen',
       '/quellen': 'Importquellen, Läufe und Zähler prüfen',
+      '/vollstaendigkeit': 'Lücken und den Stand der Quellen prüfen',
+      '/steuer': 'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen',
       '/wissen': 'Kuratiertes Wissen aus Wissensquellen',
       '/importe': 'Kontakte aus 21.CRM per CSV übernehmen',
-      '/export': 'Alle Belege eines Geschäftsjahres als ZIP',
+      '/export': 'Jahresexport mit den für Sie sichtbaren archivierten Belegen',
       '/verwaltung/dokumentarten': 'Arten, Zusatzfelder und Aufbewahrung',
       '/verwaltung/protokoll': 'Wer hat wann was im Archiv getan',
       '/verwaltung/api-tokens': 'Zugänge für Generatoren und Importe',
@@ -72,6 +134,48 @@ export const TEXTE = {
     } as Record<string, string>,
     imEingangskorb: (anzahl: number) =>
       anzahl === 1 ? '1 Dokument wartet' : `${anzahl} Dokumente warten`,
+    anpassen: {
+      titel: 'Startseite anpassen',
+      laden: 'Startseite wird geladen …',
+      knopf: 'Startseite anpassen',
+      favoriten: 'Favoriten',
+      ausgeblendet: 'Ausgeblendet',
+      favorit: 'Favorit',
+      favoritSetzen: (element: string) => `${element} als Favorit`,
+      favoritEntfernen: (element: string) => `${element} nicht mehr als Favorit`,
+      ausblenden: (element: string) => `${element} ausblenden`,
+      einblenden: (element: string) => `${element} einblenden`,
+      nachOben: (element: string) => `${element} nach oben`,
+      nachUnten: (element: string) => `${element} nach unten`,
+      leerFavoriten: 'Hier erscheinen Ihre Favoriten.',
+      leerStartseite:
+        'Alle Elemente sind ausgeblendet. Über die Seitenleiste bleiben sie erreichbar.',
+      neu: 'Neu',
+      speichern: 'Speichern',
+      abbrechen: 'Abbrechen',
+      zuruecksetzen: 'Auf Standard zurücksetzen',
+      zuruecksetzenFrage:
+        'Ihre persönliche Startseite wird gelöscht und durch das Standardlayout Ihrer Rolle ersetzt.',
+      zuruecksetzenBestaetigen: 'Auf Standard zurücksetzen',
+      gespeichert: 'Startseite gespeichert.',
+      konflikt:
+        'Ihre Startseite wurde inzwischen auf einem anderen Gerät geändert. Der aktuelle Stand wurde geladen.',
+      ladeFehler:
+        'Die persönliche Startseite konnte nicht geladen werden. Bearbeiten ist vorübergehend nicht möglich.',
+      erneutLaden: 'Erneut versuchen',
+      offline: 'Ohne Verbindung können Sie die Startseite nur ansehen.',
+      zeitueberschritten:
+        'Das Laden dauert länger als erwartet. Wählen Sie «Startseite anpassen», um den Stand erneut zu laden.',
+      speicherFehler:
+        'Die Startseite konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+      rechteFehler: 'Ihre Rechte haben sich geändert. Die Startseite wurde neu geladen.',
+      ungespeichert:
+        'Sie haben ungespeicherte Änderungen. Möchten Sie die Seite wirklich verlassen?',
+      statusFavorit: (element: string, position: number, anzahl: number) =>
+        `${element} ist Favorit ${position} von ${anzahl}.`,
+      statusAusgeblendet: (element: string) => `${element} ist ausgeblendet.`,
+      statusEingeblendet: (element: string) => `${element} ist wieder sichtbar.`,
+    },
   },
   einfuehrung: {
     fortschritt: (schritt: number, anzahl: number) => `Schritt ${schritt} von ${anzahl}`,
@@ -86,13 +190,27 @@ export const TEXTE = {
     willkommen: (name: string) => `Willkommen im ${name}`,
     rolle: (rolle: string) =>
       `Hier legen Sie Dokumente einmal ab und finden sie danach in Sekunden wieder, immer mit Quelle. Sie sind als «${rolle}» angemeldet; die App zeigt Ihnen nur die Bereiche, die Ihre Rolle nutzen darf.`,
-    erfassen: 'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät und wird nach der Anmeldung hochgeladen, sobald wieder eine Verbindung besteht.',
-    pruefen: 'Neue Dokumente kommen in den «Eingangskorb». Das Archiv schlägt Art und Angaben vor; Sie prüfen den Vorschlag, korrigieren ihn wo nötig und bestätigen.',
-    eigene: 'Im «Eingangskorb» sehen Sie die Dokumente, die Sie erfasst haben, mit dem Vorschlag des Archivs. Bestätigt werden sie von einer Person mit diesem Recht.',
-    ansehen: 'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
-    finden: 'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle.',
+    erfassen:
+      'Unter «Erfassen» fotografieren Sie Papier mit dem Handy oder laden Dateien hoch. Ohne Netz wartet die Aufnahme auf dem Gerät und wird nach der Anmeldung hochgeladen, sobald wieder eine Verbindung besteht.',
+    pruefen:
+      'Neue Dokumente kommen in den «Eingangskorb». Das Archiv schlägt Art und Angaben vor; Sie prüfen den Vorschlag, korrigieren ihn wo nötig und bestätigen.',
+    pruefenMitSteuer:
+      'Steuervorschläge prüfen Sie einzeln und wählen sie zur Bestätigung aus. Ohne Auswahl bestätigt das Dokument keinen Steuervorschlag.',
+    eigene:
+      'Im «Eingangskorb» sehen Sie die Dokumente, die Sie erfasst haben, mit dem Vorschlag des Archivs. Bestätigt werden sie von einer Person mit diesem Recht.',
+    ansehen:
+      'Im Eingangskorb sehen Sie die für Sie sichtbaren, bereits bestätigten Dokumente nur zur Ansicht. Unbestätigte Dokumente bleiben ausgeblendet. Prüfen und Bestätigen sind anderen Rollen vorbehalten.',
+    finden:
+      'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle.',
+    findenMitSteuer:
+      'Mit der «Suche» finden Sie Dokumente über Wörter, Belegnummern oder Partner und öffnen ihre Dokumentansicht. Im «Chat» fragen Sie in eigenen Worten; jede Antwort nennt ihre Quelle. Bei aktiver Steuerfunktion können Sie dort auch nach bestätigten Steuerunterlagen fragen. Wird das Steuerwerkzeug verwendet, wird der Durchgang nicht gespeichert.',
+    steuerMitMappe:
+      'Bestätigte Steuerwerte, Quellen und Summen nach Jahr ansehen; PDF-Steuermappe anfordern und herunterladen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
+    jahresexportTreuh:
+      'Im Privatmandanten können Sie eigene Jahresexporte nur für Jahre mit aktiver Freigabe nutzen. Das ZIP enthält nur Dokumente, die Sie sehen dürfen. Jahresfreigaben kann nur der Inhaber erteilen oder widerrufen (A37); eine Bedienfläche dafür gibt es derzeit nicht.',
     wissen: 'Unter «Wissen» finden Sie geprüftes Wissen aus Ihren Unterlagen.',
-    hilfe: 'Über «Hilfe» oben rechts öffnen Sie jederzeit die Anleitung zur Seite, auf der Sie gerade sind. Dort können Sie auch diese Einführung erneut ansehen.',
+    hilfe:
+      'Über «Hilfe» oben rechts öffnen Sie jederzeit die Anleitung zur Seite, auf der Sie gerade sind. Dort können Sie auch diese Einführung erneut ansehen.',
     titel: {
       erfassen: 'Dokumente erfassen',
       pruefen: 'Prüfen und bestätigen',
@@ -116,10 +234,44 @@ export const TEXTE = {
     export: 'Jahresexport',
     kontakte: 'Kontakte',
     quellen: 'Quellen',
+    vollstaendigkeit: 'Vollständigkeit',
     wissen: 'Wissen',
     benutzer: 'Benutzer',
     einstellungen: 'Einstellungen',
     trennblaetter: 'Trennblätter',
+    stapel: 'Stapel',
+  },
+  vollstaendigkeit: {
+    titel: 'Vollständigkeit',
+    einleitung: 'Lücken und Prüfungen für ein Geschäftsjahr.',
+    jahr: 'Geschäftsjahr',
+    anzeigen: 'Bericht anzeigen',
+    laden: 'Bericht wird geladen …',
+    ladeFehler: 'Der Bericht konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    aktionFehler:
+      'Die Änderung konnte nicht gespeichert werden. Bitte laden Sie den Bericht neu und versuchen Sie es erneut.',
+    jahrFehler: 'Bitte geben Sie ein gültiges Geschäftsjahr an.',
+    vollstaendig: 'Vollständig',
+    unvollstaendig: 'Nicht vollständig',
+    unvollstaendigGeprueft: 'Ein Teil der Lücken konnte nicht vollständig geprüft werden.',
+    quellen: 'Offene Quellen',
+    eingang: 'Sichtbare Dokumente im Eingangskorb',
+    eingangNichtEinsehbar: 'Der Eingangskorb ist nicht vollständig einsehbar.',
+    stapel: 'Angehaltene Stapel',
+    keineRegeln: 'Es sind keine Regeln für die Lückenprüfung eingerichtet.',
+    keineLuecken: 'Keine aufgeführten Lücken.',
+    gruppe: 'Gruppe',
+    offen: 'Offen',
+    begruendet: 'Begründet',
+    begruenden: 'Begründen',
+    grund: 'Begründung',
+    speichern: 'Begründung speichern',
+    abbrechen: 'Abbrechen',
+    zurueckziehen: 'Begründung zurückziehen',
+    zurueckziehenFrage: 'Diese Begründung wirklich zurückziehen?',
+    bestaetigen: 'Ja, zurückziehen',
+    grundFehlt: 'Bitte geben Sie eine Begründung ein.',
+    gespeichert: 'Die Änderung wurde gespeichert.',
   },
   einstellungen: {
     titel: 'Einstellungen',
@@ -150,25 +302,34 @@ export const TEXTE = {
     aufStandard: 'Auf Standard setzen',
     gruppeAufStandard: 'Gruppe auf Standard setzen',
     versionVormerken: 'Frühere Version vormerken',
-    versionVorgemerkt: 'Die Einstellungen der gewählten Version sind vorgemerkt. Prüfen Sie die Auswirkungen vor dem Speichern.',
+    versionVorgemerkt:
+      'Die Einstellungen der gewählten Version sind vorgemerkt. Prüfen Sie die Auswirkungen vor dem Speichern.',
     standardVorgemerkt: 'Auf Standard setzen ist vorgemerkt.',
     vorschau: 'Änderungen prüfen',
     vorschauLaeuft: 'Änderungen werden geprüft …',
     vorschauErgebnis: 'Auswirkungen der Änderungen',
     keineAuswirkungen: 'Keine besonderen Auswirkungen gemeldet.',
     eingabeUngueltig: 'Bitte geben Sie einen gültigen Wert ein.',
-    versionGeaendert: 'Die Daten haben sich geändert. Laden Sie sie neu; Ihre Eingaben bleiben erhalten.',
+    versionGeaendert:
+      'Die Daten haben sich geändert. Laden Sie sie neu; Ihre Eingaben bleiben erhalten.',
     speichern: 'Änderungen speichern',
     speichernLaeuft: 'Änderungen werden gespeichert …',
     gespeichert: 'Die Einstellungen wurden gespeichert.',
     bestaetigenTitel: 'Änderung bestätigen',
-    bestaetigenHinweis: 'Die Änderung wird protokolliert. Bereits eingetretene Auswirkungen lassen sich möglicherweise nicht rückgängig machen.',
+    bestaetigenHinweis:
+      'Die Änderung wird protokolliert. Bereits eingetretene Auswirkungen lassen sich möglicherweise nicht rückgängig machen.',
     abbrechen: 'Abbrechen',
     bestaetigen: 'Bestätigen und speichern',
-    erneuteAnmeldungFehler: 'Die Änderung konnte nach der erneuten Anmeldung nicht fortgesetzt werden. Bitte prüfen und erneut versuchen.',
+    erneuteAnmeldungFehler:
+      'Die Änderung konnte nach der erneuten Anmeldung nicht fortgesetzt werden. Bitte prüfen und erneut versuchen.',
     tage: {
-      MONDAY: 'Montag', TUESDAY: 'Dienstag', WEDNESDAY: 'Mittwoch', THURSDAY: 'Donnerstag',
-      FRIDAY: 'Freitag', SATURDAY: 'Samstag', SUNDAY: 'Sonntag',
+      MONDAY: 'Montag',
+      TUESDAY: 'Dienstag',
+      WEDNESDAY: 'Mittwoch',
+      THURSDAY: 'Donnerstag',
+      FRIDAY: 'Freitag',
+      SATURDAY: 'Samstag',
+      SUNDAY: 'Sonntag',
     },
     gruppen: {
       GESCHAEFTSJAHR: 'Geschäftsjahr',
@@ -176,102 +337,223 @@ export const TEXTE = {
       BRANDING: 'Branding',
       CHAT: 'Chat',
       WEBSEITEN_CHAT: 'Webseiten-Chat',
+      STAPEL: 'Stapelverarbeitung',
       WISSEN: 'Wissensbasis',
     } as Record<string, string>,
+  },
+  steuerkategorien: {
+    titel: 'Steuerkategorien',
+    einleitung:
+      'Pflegen Sie die Kategorien und den Steuerschalter dieses Mandanten. Änderungen werden versioniert.',
+    laden: 'Steuerkategorien werden geladen …',
+    erneutLaden: 'Neu laden',
+    ungueltig: 'Die Steuerkonfiguration ist ungültig. Bitte laden Sie den aktuellen Stand erneut.',
+    gespeichert: 'Die Steuerkonfiguration wurde gespeichert.',
+    funktionAktiv: 'Steuerfunktion für diesen Mandanten aktivieren',
+    schalterVoraussetzung:
+      'Zum Aktivieren braucht es mindestens eine freigegebene aktive Kategorie.',
+    schalterOhneKategorie:
+      'Die Steuerfunktion braucht mindestens eine freigegebene aktive Kategorie.',
+    mandantenart: 'Mandantenart',
+    mandantenarten: { PRIVAT: 'Privat', FIRMA: 'Firma' } as Record<'PRIVAT' | 'FIRMA', string>,
+    name: 'Name',
+    beschreibung: 'Beschreibung',
+    bereich: 'Geltungsbereich',
+    bereiche: { PRIVAT: 'Privat', FIRMA: 'Firma' } as Record<'PRIVAT' | 'FIRMA', string>,
+    mindestVertraulichkeit: 'Mindest-Vertraulichkeit',
+    vertraulichkeiten: { NORMAL: 'Normal', INTERN: 'Intern', PERSONAL: 'Personal' } as Record<
+      string,
+      string
+    >,
+    status: 'Status',
+    aktiv: 'Aktiv',
+    inaktiv: 'Inaktiv',
+    besondersSchuetzenswert: 'Besonders schützenswert',
+    gesperrtHinweis:
+      'Diese Kategorie bleibt bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt.',
+    reihenfolge: 'Reihenfolge',
+    keineKategorien: 'Für diesen Mandanten sind noch keine Steuerkategorien eingerichtet.',
+    neueKategorie: 'Kategorie hinzufügen',
+    code: 'Stabiler Code',
+    hinzufuegen: 'Kategorie hinzufügen',
+    neueKategorieUngueltig: 'Bitte geben Sie einen eindeutigen Code und einen Namen ein.',
+    kategorienUngueltig: 'Bitte prüfen Sie Status, Bereich, Vertraulichkeit und eindeutige Codes.',
+    speichern: 'Steuerkonfiguration speichern',
+    speichernLaeuft: 'Steuerkonfiguration wird gespeichert …',
   },
   wissen: {
     webseite: {
       titel: 'Webseitenfreigabe',
       quellenstufe: 'Höchste Zugriffsstufe der Quellen',
-      stufen: { oeffentlich: 'Öffentlich', mitglieder: 'Mitglieder', vorstand: 'Vorstand', unbekannt: 'Unbekannt' } as Record<string, string>,
+      stufen: {
+        oeffentlich: 'Öffentlich',
+        mitglieder: 'Mitglieder',
+        vorstand: 'Vorstand',
+        unbekannt: 'Unbekannt',
+      } as Record<string, string>,
       freigegeben: 'Für die Webseite freigegeben',
       nichtFreigegeben: 'Nicht für die Webseite freigegeben',
-      sperrgrund: 'Eine Freigabe ist nur mit belegten, veröffentlichten öffentlichen Quellen der Vertraulichkeit NORMAL möglich. Analysen sind ausgeschlossen.',
+      sperrgrund:
+        'Eine Freigabe ist nur mit belegten, veröffentlichten öffentlichen Quellen der Vertraulichkeit NORMAL möglich. Analysen sind ausgeschlossen.',
       freigeben: 'Für die Webseite freigeben',
       entziehen: 'Webseitenfreigabe entziehen',
       bestaetigung: 'Webseitenfreigabe bestätigen',
       frageFreigeben: 'Soll diese Wissensseite für die Webseite freigegeben werden?',
       frageEntziehen: 'Soll die Webseitenfreigabe dieser Wissensseite entzogen werden?',
       abbrechen: 'Abbrechen',
-      fehler: 'Die Webseitenfreigabe konnte nicht vollständig geladen werden. Bitte erneut versuchen.',
+      fehler:
+        'Die Webseitenfreigabe konnte nicht vollständig geladen werden. Bitte erneut versuchen.',
     },
     import: {
-      titel: 'Wissenspaket importieren', zurListe: 'Zur Entwurfsliste',
-      einleitung: 'ZIP mit paket.yaml und OKF-Markdown wählen. Das Archiv prüft das Paket ohne KI; '
-        + 'jede Änderung wird erst nach einer Einzelannahme wirksam.',
-      cloudHinweis: 'Cloud-Modelle dürfen nur Quellen der Stufe NORMAL ohne Personendaten sehen, '
-        + 'auf Verantwortung des Inhabers. INTERN, PERSONAL und daraus abgeleitete Inhalte nie an Cloud-Modelle geben. '
-        + 'Die Angaben im Paket sind Selbstauskünfte und belegen die Einhaltung nicht.',
-      datei: 'Wissenspaket (ZIP)', importieren: 'Als Entwurf importieren',
+      titel: 'Wissenspaket importieren',
+      zurListe: 'Zur Entwurfsliste',
+      einleitung:
+        'ZIP mit paket.yaml und OKF-Markdown wählen. Das Archiv prüft das Paket ohne KI; ' +
+        'jede Änderung wird erst nach einer Einzelannahme wirksam.',
+      cloudHinweis:
+        'Cloud-Modelle dürfen nur Quellen der Stufe NORMAL ohne Personendaten sehen, ' +
+        'auf Verantwortung des Inhabers. INTERN, PERSONAL und daraus abgeleitete Inhalte nie an Cloud-Modelle geben. ' +
+        'Die Angaben im Paket sind Selbstauskünfte und belegen die Einhaltung nicht.',
+      datei: 'Wissenspaket (ZIP)',
+      importieren: 'Als Entwurf importieren',
       laedt: 'Paket wird hochgeladen und geprüft …',
       dateiFehlt: 'Bitte zuerst ein Wissenspaket auswählen.',
-      nichtErlaubt: 'Sie dürfen keine Wissenspakete importieren. Bitte mit einem berechtigten Benutzer anmelden.',
-      berichtFehlt: 'Die Antwort enthält keinen vollständigen Prüfbericht. Bitte die Entwurfsliste prüfen, '
-        + 'bevor Sie das Paket erneut importieren.',
-      bericht: 'Prüfbericht', nurEntwurf: 'Nur ein Entwurf wurde angelegt. Keine Seite wurde freigegeben.',
-      neu: 'Neu', aendern: 'Ändern', unveraendert: 'Unverändert', ignoriert: 'Ignorierte Dateien',
-      sha256: 'SHA-256 des ZIP', befunde: 'Sperrende Befunde je Seite', hinweise: 'Hinweise',
+      nichtErlaubt:
+        'Sie dürfen keine Wissenspakete importieren. Bitte mit einem berechtigten Benutzer anmelden.',
+      berichtFehlt:
+        'Die Antwort enthält keinen vollständigen Prüfbericht. Bitte die Entwurfsliste prüfen, ' +
+        'bevor Sie das Paket erneut importieren.',
+      bericht: 'Prüfbericht',
+      nurEntwurf: 'Nur ein Entwurf wurde angelegt. Keine Seite wurde freigegeben.',
+      neu: 'Neu',
+      aendern: 'Ändern',
+      unveraendert: 'Unverändert',
+      ignoriert: 'Ignorierte Dateien',
+      sha256: 'SHA-256 des ZIP',
+      befunde: 'Sperrende Befunde je Seite',
+      hinweise: 'Hinweise',
       keineBefunde: 'Keine sperrenden Befunde im Importbericht.',
-      entwurfOeffnen: 'Entwurf prüfen', vorhandenenOeffnen: 'Vorhandenen Entwurf öffnen',
-      herkunft: 'Importherkunft', erzeugtVon: 'Erzeugt von', erzeugtMit: 'Erzeugt mit',
-      kontextStufe: 'Kontextstufe im Paket (Selbstauskunft)', erzeugtAm: 'Paket erzeugt am',
-      importiertVon: 'Importiert von', importiertAm: 'Importiert am',
+      entwurfOeffnen: 'Entwurf prüfen',
+      vorhandenenOeffnen: 'Vorhandenen Entwurf öffnen',
+      herkunft: 'Importherkunft',
+      erzeugtVon: 'Erzeugt von',
+      erzeugtMit: 'Erzeugt mit',
+      kontextStufe: 'Kontextstufe im Paket (Selbstauskunft)',
+      erzeugtAm: 'Paket erzeugt am',
+      importiertVon: 'Importiert von',
+      importiertAm: 'Importiert am',
       herkunftFehlt: 'Die Importherkunft fehlt. Bitte die Ansicht erneut laden.',
-      quellenPruefung: 'Zuordnung und Auszugsprüfung', zuordnung: 'Quellenzuordnung', auszug: 'Auszugsprüfung',
+      quellenPruefung: 'Zuordnung und Auszugsprüfung',
+      zuordnung: 'Quellenzuordnung',
+      auszug: 'Auszugsprüfung',
       keineDokumentquellen: 'Keine Dokumentquellen zu prüfen.',
       quellenPruefungFehlt: 'Die Quellenprüfung fehlt. Bitte die Prüfung wiederholen.',
       auszugNichtGeprueft: 'Nicht geprüft: Quelle zuerst zuordnen',
-      neuPruefen: 'Prüfung wiederholen', prueft: 'Quellen und Befunde werden ohne KI neu geprüft …',
-      pruefungNichtErlaubt: 'Nur ein offener Importentwurf darf neu geprüft werden. Bitte die Ansicht erneut laden.',
-      bearbeitungBehalten: 'Nicht gespeicherte Bearbeitungen bleiben erhalten. Prüfen Sie ihre Quellen '
-        + 'vor der Einzelannahme gegen den erneuerten Bericht.',
+      neuPruefen: 'Prüfung wiederholen',
+      prueft: 'Quellen und Befunde werden ohne KI neu geprüft …',
+      pruefungNichtErlaubt:
+        'Nur ein offener Importentwurf darf neu geprüft werden. Bitte die Ansicht erneut laden.',
+      bearbeitungBehalten:
+        'Nicht gespeicherte Bearbeitungen bleiben erhalten. Prüfen Sie ihre Quellen ' +
+        'vor der Einzelannahme gegen den erneuerten Bericht.',
       auszugsErgebnisse: {
-        GEFUNDEN: 'Gefunden', NICHT_GEFUNDEN: 'Nicht gefunden', NICHT_PRUEFBAR: 'Nicht prüfbar',
-        SEITE_FEHLT: 'PDF-Seite fehlt', QUELLE_UNGUELTIG: 'Quelle ungültig', FEHLT: 'Auszug fehlt',
+        GEFUNDEN: 'Gefunden',
+        NICHT_GEFUNDEN: 'Nicht gefunden',
+        NICHT_PRUEFBAR: 'Nicht prüfbar',
+        SEITE_FEHLT: 'PDF-Seite fehlt',
+        QUELLE_UNGUELTIG: 'Quelle ungültig',
+        FEHLT: 'Auszug fehlt',
       } as Record<string, string>,
       zuordnungen: {
-        ZUGEORDNET: 'Zugeordnet', QUELLE_UNBEKANNT: 'Quelle unbekannt', QUELLE_PERSONAL: 'Personaldokument',
+        ZUGEORDNET: 'Zugeordnet',
+        QUELLE_UNBEKANNT: 'Quelle unbekannt',
+        QUELLE_PERSONAL: 'Personaldokument',
       } as Record<string, string>,
     },
     entwuerfe: {
-      titel: 'Wissensentwürfe', zurListe: 'Zur Entwurfsliste', keine: 'Keine Entwürfe vorhanden.',
-      status: 'Entwurfsstatus', filtern: 'Filtern', unvollstaendig: 'Entwurf unvollständig',
+      titel: 'Wissensentwürfe',
+      zurListe: 'Zur Entwurfsliste',
+      keine: 'Keine Entwürfe vorhanden.',
+      status: 'Entwurfsstatus',
+      filtern: 'Filtern',
+      unvollstaendig: 'Entwurf unvollständig',
       statuswerte: [
-        { code: '', text: 'Alle' }, { code: 'OFFEN', text: 'Offen' }, { code: 'IN_ARBEIT', text: 'In Arbeit' },
-        { code: 'WARTEND', text: 'Wartend' }, { code: 'ERLEDIGT', text: 'Erledigt' },
-        { code: 'ABGELEHNT', text: 'Abgelehnt' }, { code: 'FEHLER', text: 'Fehler' },
+        { code: '', text: 'Alle' },
+        { code: 'OFFEN', text: 'Offen' },
+        { code: 'IN_ARBEIT', text: 'In Arbeit' },
+        { code: 'WARTEND', text: 'Wartend' },
+        { code: 'ERLEDIGT', text: 'Erledigt' },
+        { code: 'ABGELEHNT', text: 'Abgelehnt' },
+        { code: 'FEHLER', text: 'Fehler' },
       ],
-      kernaussagen: 'Kernaussagen', pdfSeiten: 'PDF-Seiten', belegt: 'Auszug belegt',
-      nichtBelegt: 'Auszug nicht belegt', nichtZugeordnet: 'Keiner Änderung zugeordnet',
+      kernaussagen: 'Kernaussagen',
+      pdfSeiten: 'PDF-Seiten',
+      belegt: 'Auszug belegt',
+      nichtBelegt: 'Auszug nicht belegt',
+      nichtZugeordnet: 'Keiner Änderung zugeordnet',
       abschnittFehlerTitel: 'Fehlerhafte Ingest-Abschnitte',
-      abschnittFehlerMeldung: (nummer: number, seite: number, verworfen: number, behalten: number,
-        antwortUngueltig: boolean) => antwortUngueltig
-        ? `Abschnitt ${nummer}, Seite ${seite}: Die Antwort war ungültig; mindestens eine Aussage ging verloren.`
-        : `Abschnitt ${nummer}, Seite ${seite}: ${verworfen} Aussagen verworfen, ${behalten} übernommen.`,
+      abschnittFehlerMeldung: (
+        nummer: number,
+        seite: number,
+        verworfen: number,
+        behalten: number,
+        antwortUngueltig: boolean,
+      ) =>
+        antwortUngueltig
+          ? `Abschnitt ${nummer}, Seite ${seite}: Die Antwort war ungültig; mindestens eine Aussage ging verloren.`
+          : `Abschnitt ${nummer}, Seite ${seite}: ${verworfen} Aussagen verworfen, ${behalten} übernommen.`,
       abschnittWiederholen: 'Abschnitt neu verarbeiten',
-      abschnittWiederholenInfo: 'Offene Vorschläge werden dabei als veraltet markiert und auf Basis der korrigierten '
-        + 'Kernaussagen neu erstellt.',
-      abschnittWirdVerarbeitet: 'Der Abschnitt wird neu verarbeitet. Aktualisieren Sie den Entwurf nach Abschluss.',
-      abschnittWiederholenFehler: 'Der Abschnitt konnte nicht erneut verarbeitet werden. Bitte aktualisieren Sie den Entwurf.',
+      abschnittWiederholenInfo:
+        'Offene Vorschläge werden dabei als veraltet markiert und auf Basis der korrigierten ' +
+        'Kernaussagen neu erstellt.',
+      abschnittWirdVerarbeitet:
+        'Der Abschnitt wird neu verarbeitet. Aktualisieren Sie den Entwurf nach Abschluss.',
+      abschnittWiederholenFehler:
+        'Der Abschnitt konnte nicht erneut verarbeitet werden. Bitte aktualisieren Sie den Entwurf.',
       ingestHinweiseTitel: 'Ingest-Hinweise',
-      basis: 'Basisversion', kontext: 'Kontextstufe', begruendung: 'Begründung', diff: 'Änderungsvergleich',
-      fassung: 'Vorgeschlagene Fassung', befunde: 'Sperrende Befunde', hinweise: 'Hinweise',
-      widersprueche: 'Widersprüche', aufloesung: 'Widerspruch wird aufgelöst',
-      entfernteAussagen: 'Entfernte Aussagen', grund: 'Grund für den Entscheid',
-      entscheiden: 'Prüfen und entscheiden', bearbeiten: 'Fassung bearbeiten', markdown: 'Inhalt (Markdown)',
-      quellenJson: 'Quelleneinträge (JSON-Liste)', entfernteJson: 'Entfernte Aussagen mit Begründung (JSON-Liste)',
-      jsonUngueltig: 'Die Quelleneinträge und entfernten Aussagen müssen gültige JSON-Listen sein. Bitte korrigieren.',
+      basis: 'Basisversion',
+      kontext: 'Kontextstufe',
+      begruendung: 'Begründung',
+      diff: 'Änderungsvergleich',
+      fassung: 'Vorgeschlagene Fassung',
+      befunde: 'Sperrende Befunde',
+      hinweise: 'Hinweise',
+      widersprueche: 'Widersprüche',
+      aufloesung: 'Widerspruch wird aufgelöst',
+      entfernteAussagen: 'Entfernte Aussagen',
+      grund: 'Grund für den Entscheid',
+      entscheiden: 'Prüfen und entscheiden',
+      bearbeiten: 'Fassung bearbeiten',
+      markdown: 'Inhalt (Markdown)',
+      quellenJson: 'Quelleneinträge (JSON-Liste)',
+      entfernteJson: 'Entfernte Aussagen mit Begründung (JSON-Liste)',
+      jsonUngueltig:
+        'Die Quelleneinträge und entfernten Aussagen müssen gültige JSON-Listen sein. Bitte korrigieren.',
       grundFehlt: 'Bitte einen Grund für das Verwerfen angeben.',
-      stufe: 'Vertraulichkeit nach Annahme', berechnet: 'Vom Archiv berechnen', veraltetAb: 'Veraltet ab',
-      annehmen: 'Einzeln annehmen', geaendertAnnehmen: 'Geändert einzeln annehmen', verwerfen: 'Verwerfen',
-      neuErzeugen: 'Neu erzeugen', bestaetigung: 'Einzelentscheid bestätigen', abbrechen: 'Abbrechen',
-      einzelpruefung: 'Bestätigen Sie nur diese Änderung, nachdem Sie den Vergleich und die Quellen geprüft haben.',
-      feldnamen: { titel: 'Titel', beschreibung: 'Beschreibung', tags: 'Schlagwörter (mit Komma getrennt)', quellen: 'Quelleneinträge' },
+      stufe: 'Vertraulichkeit nach Annahme',
+      berechnet: 'Vom Archiv berechnen',
+      veraltetAb: 'Veraltet ab',
+      annehmen: 'Einzeln annehmen',
+      geaendertAnnehmen: 'Geändert einzeln annehmen',
+      verwerfen: 'Verwerfen',
+      neuErzeugen: 'Neu erzeugen',
+      bestaetigung: 'Einzelentscheid bestätigen',
+      abbrechen: 'Abbrechen',
+      einzelpruefung:
+        'Bestätigen Sie nur diese Änderung, nachdem Sie den Vergleich und die Quellen geprüft haben.',
+      feldnamen: {
+        titel: 'Titel',
+        beschreibung: 'Beschreibung',
+        tags: 'Schlagwörter (mit Komma getrennt)',
+        quellen: 'Quelleneinträge',
+      },
       anzahl: (anzahl: number) => `${anzahl} offene Wissensentwürfe`,
       zaehlerFehler: 'Die Zahl offener Wissensentwürfe konnte nicht geladen werden.',
       einleitung: 'Jede vorgeschlagene Änderung einzeln prüfen: annehmen, ändern oder verwerfen.',
       position: (nr: number, anzahl: number) => `Änderung ${nr} von ${anzahl}`,
-      bisher: 'Bisher', neu: 'Neu', leer: 'Keine',
+      bisher: 'Bisher',
+      neu: 'Neu',
+      leer: 'Keine',
     },
     titel: 'Wissen',
     log: 'Änderungslog',
@@ -302,6 +584,7 @@ export const TEXTE = {
     quellePruefen: 'Quelle prüfen',
     widerspruch: 'Widerspruch offen',
     quellen: 'Quellen',
+    vollstaendigkeit: 'Vollständigkeit',
     eingehend: 'Verweisende Seiten',
     verwendung: 'In der Wissensbasis verwendet',
     versionen: 'Versionen',
@@ -314,8 +597,9 @@ export const TEXTE = {
     seite: (nummer: number) => `Seite ${nummer}`,
     version: (nummer: number) => `Version ${nummer}`,
     vorzeile: 'Kuratiertes Wissen aus Wissensquellen',
-    einleitung: 'Seiten nach dem LLM-Wiki-Muster: jede Aussage mit Fussnote auf ihre Quelle. '
-      + 'Änderungen werden erst nach Freigabe wirksam.',
+    einleitung:
+      'Seiten nach dem LLM-Wiki-Muster: jede Aussage mit Fussnote auf ihre Quelle. ' +
+      'Änderungen werden erst nach Freigabe wirksam.',
     logEinleitung: 'Journal der Wissensbasis, neueste Einträge zuerst.',
     filter: 'Seiten filtern',
     spalteSeite: 'Seite',
@@ -362,14 +646,16 @@ export const TEXTE = {
     budget: 'Tokenbudget je Ingest',
     lintBudget: 'Tokenbudget je Lint-Lauf',
     lintZeitplan: 'Zeitplan für Lint',
-    zeitplanHinweis: 'Ein Wochentag und eine volle Stunde, zum Beispiel «0 0 4 ? * SUN» für Sonntag um 04:00 Uhr.',
+    zeitplanHinweis:
+      'Ein Wochentag und eine volle Stunde, zum Beispiel «0 0 4 ? * SUN» für Sonntag um 04:00 Uhr.',
     monat: 'Monatliches Tokenbudget',
     speichern: 'Einstellungen speichern',
     gespeichert: 'Einstellungen gespeichert.',
     versionFehlt: 'Die Version der Einstellungen fehlt. Bitte laden Sie die Einstellungen erneut.',
     bestaetigungHinweis: 'Diese Änderung hat Auswirkungen. Prüfen und bestätigen Sie die Änderung:',
     bestaetigen: 'Änderung bestätigen',
-    frischAnmeldenHinweis: 'Für diese Änderung ist eine erneute Anmeldung nötig. Nicht gespeicherte Eingaben gehen dabei verloren.',
+    frischAnmeldenHinweis:
+      'Für diese Änderung ist eine erneute Anmeldung nötig. Nicht gespeicherte Eingaben gehen dabei verloren.',
     frischAnmelden: 'Erneut anmelden',
     exportTitel: 'Wissensbasis exportieren',
     exportStart: 'OKF-Export anfordern',
@@ -413,7 +699,8 @@ export const TEXTE = {
       email: 'E-Mail-Adresse',
       rolle: 'Rolle',
       mandant: 'Mandant',
-      hinweis: 'Diese Angaben ändert eine Inhaberin oder ein Inhaber Ihres Mandanten in der Verwaltung.',
+      hinweis:
+        'Diese Angaben ändert eine Inhaberin oder ein Inhaber Ihres Mandanten in der Verwaltung.',
     },
     sicherheit: {
       titel: 'Anmeldung und Sicherheit',
@@ -434,6 +721,7 @@ export const TEXTE = {
       system: 'Wie das Gerät',
       hell: 'Hell',
       dunkel: 'Dunkel',
+      startseiteAnpassen: 'Startseite anpassen',
     },
     hilfe: {
       titel: 'Hilfe und Einführung',
@@ -460,7 +748,19 @@ export const TEXTE = {
         'Die lokalen Einstellungen konnten nicht vollständig entfernt werden, weil der Browser den Speicher nicht freigibt. Bitte versuchen Sie es erneut oder löschen Sie die Website-Daten in den Einstellungen des Browsers.',
     },
     abmelden: {
-      hinweis: 'Melden Sie sich auf einem Gerät, das auch andere benutzen, nach der Arbeit immer ab.',
+      hinweis:
+        'Melden Sie sich auf einem Gerät, das auch andere benutzen, nach der Arbeit immer ab.',
+      titel: 'Aufnahmen vor dem Abmelden',
+      frage: (anzahl: number) =>
+        `Auf diesem Gerät ${anzahl === 1 ? 'liegt 1 eigene Erfassung' : `liegen ${anzahl} eigene Erfassungen`} ` +
+        'noch nicht hochgeladen. «Behalten und abmelden» lässt Originale und Arbeitsfassungen auf diesem Gerät. ' +
+        '«Löschen und abmelden» entfernt sie endgültig vom Gerät.',
+      behalten: 'Behalten und abmelden',
+      loeschen: 'Löschen und abmelden',
+      abbrechen: 'Abbrechen',
+      fehler:
+        'Die Warteschlange konnte nicht geprüft oder gelöscht werden. Sie bleiben angemeldet. Bitte versuchen Sie es erneut.',
+      erneut: 'Erneut versuchen',
     },
   },
   httpFehler: {
@@ -546,9 +846,12 @@ export const TEXTE = {
     ganzesBild: 'Ganzes Bild verwendet.',
     aufbereitenFehler:
       'Die Seite konnte nicht zugeschnitten werden. Bitte verwerfen und neu aufnehmen.',
-    aufnahmeZuVieleSeiten: 'Ein Dokument darf höchstens 20 Seiten haben. Bitte schliessen Sie die Erfassung ab oder verwerfen Sie eine Seite.',
-    aufnahmeZuGross: 'Die Erfassung ist grösser als 10 MiB. Bitte teilen Sie das Dokument auf oder wählen Sie kleinere Bilder.',
-    aufnahmeZuVielePixel: 'Das Bild hat mehr als 12 Megapixel. Bitte wählen Sie ein kleineres Kamerabild.',
+    aufnahmeZuVieleSeiten:
+      'Ein Dokument darf höchstens 20 Seiten haben. Bitte schliessen Sie die Erfassung ab oder verwerfen Sie eine Seite.',
+    aufnahmeZuGross:
+      'Die Erfassung ist grösser als 10 MiB. Bitte teilen Sie das Dokument auf oder wählen Sie kleinere Bilder.',
+    aufnahmeZuVielePixel:
+      'Das Bild hat mehr als 12 Megapixel. Bitte wählen Sie ein kleineres Kamerabild.',
     anpassenFehler: 'Der Zuschnitt konnte nicht angepasst werden. Der bisherige Zuschnitt bleibt.',
     anpassen: (nr: number) => `Zuschnitt Seite ${nr} anpassen`,
     verwerfen: (nr: number) => `Seite ${nr} verwerfen`,
@@ -608,6 +911,8 @@ export const TEXTE = {
       'Jedes Dokument wird einmal erfasst, in PDF/A umgewandelt, per Texterkennung gelesen und landet mit KI-Vorschlag im Eingangskorb.',
     warteschlange: 'Warteschlange',
     warteschlangeHinweis: 'wird auch offline gehalten',
+    bereinigungFehler:
+      'Alte Aufnahmen konnten nicht automatisch entfernt werden. Bitte laden Sie die App neu, bevor Sie weiterarbeiten.',
     aufnahmeBildNichtPruefbar:
       'Die Bildabmessungen konnten nicht geprüft werden. Bitte wählen Sie ein JPEG, PNG, WebP oder HEIC.',
   },
@@ -625,26 +930,46 @@ export const TEXTE = {
     neuLaden: 'Neu laden',
     fehlerLaden:
       'Der Eingangskorb konnte nicht geladen werden. Bitte prüfen Sie die Verbindung und laden Sie neu.',
+    stapelFehler: 'Angehaltene Stapel konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
+    stapelNeuLaden: 'Stapel neu laden',
+    angehalteneStapel: (anzahl: number) =>
+      anzahl === 1
+        ? '1 Stapel wurde angehalten und wartet auf eine Prüfung.'
+        : `${anzahl} Stapel wurden angehalten und warten auf eine Prüfung.`,
+    stapelOeffnen: 'Stapel prüfen',
     dubletten: {
       titel: 'Dublettenvergleich',
       hinweis: (stufe: string) => `Mögliche Dublette (${stufe})`,
-      stufe: { SICHER: 'sicher', WAHRSCHEINLICH: 'wahrscheinlich', MOEGLICH: 'möglich' } as Record<string, string>,
+      stufe: { SICHER: 'sicher', WAHRSCHEINLICH: 'wahrscheinlich', MOEGLICH: 'möglich' } as Record<
+        string,
+        string
+      >,
       unbekannteStufe: 'Stufe unbekannt',
-      unsichtbar: 'Dublette eines Dokuments, das Sie nicht sehen dürfen. Bitte ziehen Sie den Inhaber bei, damit er den Entscheid prüfen kann.',
+      unsichtbar:
+        'Dublette eines Dokuments, das Sie nicht sehen dürfen. Bitte ziehen Sie den Inhaber bei, damit er den Entscheid prüfen kann.',
       aktuellesDokument: 'Dieses Dokument',
       gefundenesDokument: 'Gefundenes Dokument',
       quelle: 'Quelle',
       quellen: {
-        SCAN: 'Scan', UPLOAD: 'Upload', GENERATOR: 'Generator', DRIVE: 'Google Drive',
-        EMAIL: 'E-Mail', GMAIL: 'Gmail', ORDNER: 'Ordner', ABANINJA: 'AbaNinja', WEBSEITE: 'Webseite',
+        SCAN: 'Scan',
+        UPLOAD: 'Upload',
+        GENERATOR: 'Generator',
+        DRIVE: 'Google Drive',
+        EMAIL: 'E-Mail',
+        GMAIL: 'Gmail',
+        ORDNER: 'Ordner',
+        ABANINJA: 'AbaNinja',
+        WEBSEITE: 'Webseite',
       } as Record<string, string>,
       oeffnen: 'Dokument öffnen',
       vorschau: (titel: string) => `Vorschau von «${titel}»`,
       vorschauLaedt: 'Vorschau wird geladen …',
       vorschauFehlt: 'Keine Vorschau verfügbar.',
       vorschauFehler: 'Die Vorschau konnte nicht geladen werden. Bitte öffnen Sie das Dokument.',
-      fehlerLaden: 'Die Dubletten konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
-      fehlerGegenstueck: 'Das andere Dokument konnte nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
+      fehlerLaden:
+        'Die Dubletten konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
+      fehlerGegenstueck:
+        'Das andere Dokument konnte nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
       regel: 'Erkennungsregel',
       vorschlag: 'Vorschlag nach Quellenrang',
       aktion: 'Entscheid',
@@ -657,20 +982,43 @@ export const TEXTE = {
         HAUPTFASSUNG_WECHSELN: 'Hauptfassung wechseln',
         VERWERFEN: 'Verwerfen',
       },
-      ziel: (dokument: string) => `Der Entscheid betrifft «${dokument}»; das andere Dokument ist das Gegenstück.`,
+      ziel: (dokument: string) =>
+        `Der Entscheid betrifft «${dokument}»; das andere Dokument ist das Gegenstück.`,
       grund: 'Grund (ausser bei «Kein Duplikat» erforderlich)',
       grundFehlt: 'Bitte geben Sie einen Grund für diesen Entscheid ein.',
       entscheiden: 'Entscheid speichern',
       verwerfen: 'Endgültig verwerfen',
       verwerfenBestaetigen: (dokument: string) => `«${dokument}» wirklich verwerfen?`,
       abbrechen: 'Abbrechen',
-      entscheidFehler: 'Der Entscheid konnte nicht gespeichert werden. Bitte laden Sie den Eingangskorb neu und versuchen Sie es erneut.',
+      entscheidFehler:
+        'Der Entscheid konnte nicht gespeichert werden. Bitte laden Sie den Eingangskorb neu und versuchen Sie es erneut.',
       erfolg: 'Der Dublettenentscheid wurde gespeichert.',
     },
     vorschau: (titel: string) => `Vorschau der ersten Seite von «${titel}»`,
     ohneVorschau: 'Keine Vorschau',
     ohneTitel: 'Ohne Titel',
     eingang: (datum: string) => `Eingang ${datum}`,
+    steuerVorschlaege: 'Steuer-Vorschläge',
+    steuerjahrFehlt: 'Steuerjahr fehlt',
+    steuerkategorieFehlt: 'Kategorie fehlt',
+    steuerbetragFehlt: 'Betrag fehlt',
+    steuerwaehrungFehlt: 'Währung fehlt',
+    steuerVorschlagNichtBestaetigt:
+      'Diese Angaben sind nur Vorschläge und werden nicht automatisch bestätigt.',
+    steuerAuswahlHinweis:
+      'Prüfen Sie Jahr, Kategorie und Betrag. Nur ausgewählte Positionen werden zusammen mit dem Dokument bestätigt.',
+    steuerAuswaehlen: 'Diese Steuerposition bestätigen',
+    steuerLadenFehler:
+      'Steuerpositionen konnten nicht geladen werden. Bitte laden Sie den Eingangskorb neu.',
+    steuerKorrekturTitel: 'Vorschlag korrigieren',
+    steuerjahr: 'Steuerjahr',
+    steuerkategorie: 'Kategoriecode',
+    steuerbetrag: 'Betrag',
+    steuerwaehrung: 'Währung',
+    steuerBegruendung: 'Begründung',
+    steuerKorrekturSpeichern: 'Korrektur als Vorschlag speichern',
+    steuerKorrekturGespeichert:
+      'Die korrigierte Steuerposition wurde als unbestätigter Vorschlag gespeichert.',
     status: {
       EINGANGSKORB: 'Zu prüfen',
       FEHLER: 'Fehler bei der Verarbeitung',
@@ -719,6 +1067,18 @@ export const TEXTE = {
     partnerVorschlag: (name: string) => `erkannt: «${name}», noch keinem Kontakt zugeordnet`,
     hinweisPdfa:
       'Keine PDF/A-Fassung möglich: Es werden nur Original und Arbeitsfassung archiviert.',
+    scanqualitaet: {
+      titel: 'Scanqualität: Seite prüfen',
+      beschreibung:
+        'Prüfen Sie die markierten Seiten. Sie können das Dokument trotzdem bestätigen.',
+      seitenwahl: 'Markierte Seiten',
+      seite: (nummer: number) => `Seite ${nummer}`,
+      aufloesung: 'Geringe Auflösung.',
+      wenigZeichen: 'Wenige erkannte Zeichen auf einer nicht leeren Seite.',
+      vorschau: (nummer: number) => `Vorschau der markierten Seite ${nummer}`,
+      vorschauFehlt:
+        'Die Vorschau konnte nicht geladen werden. Öffnen Sie das Dokument und versuchen Sie es erneut.',
+    },
     hinweisFrist: 'Frist abgelaufen: Die Aufbewahrungsfrist dieses Dokuments ist schon vorbei.',
     warnungBelegnummer:
       'Ein Dokument mit gleicher Belegnummer, gleichem Partner und gleicher Art ist schon im Archiv.',
@@ -846,7 +1206,8 @@ export const TEXTE = {
     zuruecksetzen: 'Filter zurücksetzen',
     /** Seltene Filter, eingeklappt (Entscheid Fabian 29.11.2026). */
     weitere: 'Weitere Filter',
-    weitereAnzahl: (anzahl: number) => (anzahl === 0 ? 'Weitere Filter' : `Weitere Filter (${anzahl})`),
+    weitereAnzahl: (anzahl: number) =>
+      anzahl === 0 ? 'Weitere Filter' : `Weitere Filter (${anzahl})`,
     art: 'Dokumentart',
     alle: 'Alle',
     partner: 'Partner',
@@ -921,7 +1282,10 @@ export const TEXTE = {
     wiederholen: 'Erneut suchen',
     vorzeile: 'Volltext, Metadaten und Bedeutung',
     vertraulichkeit: 'Vertraulichkeit',
-    vertraulichkeiten: { NORMAL: 'Normal', INTERN: 'Intern', PERSONAL: 'Personal' } as Record<string, string>,
+    vertraulichkeiten: { NORMAL: 'Normal', INTERN: 'Intern', PERSONAL: 'Personal' } as Record<
+      string,
+      string
+    >,
   },
   dokument: {
     beziehungen: {
@@ -929,7 +1293,11 @@ export const TEXTE = {
       laden: 'Verknüpfungen werden geladen …',
       leer: 'Keine verknüpften Fassungen oder Anhänge.',
       fehler: 'Die Verknüpfungen konnten nicht geladen werden. Bitte laden Sie das Dokument neu.',
-      typ: { FASSUNG: 'Fassung von', UNTERSCHRIEBEN: 'unterschriebene Fassung von', ANHANG: 'Anhang zu' } as Record<string, string>,
+      typ: {
+        FASSUNG: 'Fassung von',
+        UNTERSCHRIEBEN: 'unterschriebene Fassung von',
+        ANHANG: 'Anhang zu',
+      } as Record<string, string>,
     },
     titel: 'Dokument',
     zurueck: 'Zurück zur Suche',
@@ -939,6 +1307,8 @@ export const TEXTE = {
     datum: 'Belegdatum',
     eingang: 'Eingang',
     dateiname: 'Dateiname',
+    ausStapel: 'Aus Stapel',
+    seiten: 'Seiten',
     quelle: 'Quelle',
     status: 'Status',
     vertraulichkeit: 'Vertraulichkeit',
@@ -1055,11 +1425,56 @@ export const TEXTE = {
     wissensquelleMarkiert: 'Wissensquelle markiert. Der Ingest wurde eingereiht.',
     wissensquelleEntfernt: 'Markierung entfernt. Bestehende Wissensseiten bleiben erhalten.',
     wissensquelleAktionLaeuft: 'Wird verarbeitet …',
+    steuerNachlaufStarten: 'KI-Steuervorschläge erstellen',
+    steuerNachlaufLaeuft: 'Nachlauf wird eingereiht …',
+    steuerNachlaufEingereiht: 'Nachlauf eingereiht. Ergebnisse bleiben unbestätigte Vorschläge.',
+    steuerNachlaufBudgetErschoepft:
+      'Das KI-Nachlaufbudget ist ausgeschöpft oder nicht freigegeben.',
+    steuerNachlaufBereitsAktiv: 'Für diesen Mandanten läuft bereits ein KI-Nachlauf.',
+    steuerNachlaufAntwortUngueltig:
+      'Der Nachlauf wurde angenommen, aber der Fortschritt kann nicht angezeigt werden. Bitte wenden Sie sich an den Betrieb.',
+    steuerNachlaufWartet: 'Der KI-Nachlauf wartet auf die Verarbeitung.',
+    steuerNachlaufVerarbeitung: 'Der KI-Nachlauf wird verarbeitet.',
+    steuerNachlaufBudgetStatus:
+      'Das Monatsbudget ist erreicht. Der Nachlauf kann später fortgesetzt werden.',
+    steuerNachlaufBudgetStatusHinweis:
+      'Bereits gespeicherte Vorschläge bleiben erhalten; die Fortsetzung verarbeitet nur die übrigen Dokumente.',
+    steuerNachlaufFertig:
+      'Der KI-Nachlauf ist abgeschlossen. Ergebnisse bleiben unbestätigte Vorschläge.',
+    steuerNachlaufDeaktiviert:
+      'Der KI-Nachlauf wurde beendet, weil die Steuerfunktion deaktiviert ist. Schalten Sie sie frei und starten Sie für die übrigen Dokumente einen neuen Nachlauf.',
+    steuerNachlaufFehler: 'Der KI-Nachlauf ist mit einem Fehler beendet worden.',
+    steuerNachlaufStatusBereich: 'Status des KI-Steuernachlaufs',
+    steuerNachlaufFortschritt: (abgeschlossen: number, gesamt: number) =>
+      `${abgeschlossen} von ${gesamt} Dokumenten verarbeitet.`,
+    steuerNachlaufStatusFehler: 'Der Nachlaufstatus konnte nicht geladen werden.',
+    steuerNachlaufStatusErneutLaden: 'Status erneut laden',
+    steuerNachlaufFortsetzen: 'Nachlauf fortsetzen',
+    steuerNachlaufFortsetzenLaeuft: 'Nachlauf wird fortgesetzt …',
+    steuerNachlaufFortsetzenVerweigert:
+      'Der Nachlauf kann nicht fortgesetzt werden: Die Steuerfunktion oder Ihre Berechtigung ist nicht mehr verfügbar. Prüfen Sie die Freischaltung.',
+    steuerNachlaufNichtFortsetzbar:
+      'Der Nachlauf kann nicht mehr fortgesetzt werden. Laden Sie den Status erneut.',
+    steuerNachlaufVorschlaege: 'Steuervorschläge und Markierungen',
+    steuerNachlaufVorschlaegeFehler:
+      'Die Steuervorschläge konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
+    steuerNachlaufKorrigiert: 'Dieser Vorschlag wurde korrigiert und bleibt nachvollziehbar.',
+    steuerNachlaufKorrekturGespeichert:
+      'Die Korrektur ist als unbestätigter Vorschlag gespeichert.',
+    steuerNachlaufBestaetigen: 'Markierung bestätigen',
+    steuerNachlaufWaehrungFehlt: 'Währung fehlt; Betrag',
+    steuerNachlaufAblehnen: 'Markierung ablehnen',
+    steuerNachlaufAblehnenFrage: 'Diese Markierung wirklich ablehnen?',
+    steuerNachlaufAbbrechen: 'Abbrechen',
+    steuerNachlaufGeprueft: 'Die Prüfung wurde gespeichert.',
     wissensquelleGruende: {
       NICHT_ARCHIVIERT: 'Nur archivierte Dokumente können als Wissensquelle verwendet werden.',
-      PERSONAL: 'Dokumente mit Vertraulichkeit «Personal» können nicht als Wissensquelle verwendet werden.',
-      KEIN_VOLLTEXT: 'Das Dokument hat keinen Volltext und kann nicht als Wissensquelle verwendet werden.',
-      KEINE_PDFA: 'Das Dokument hat keine PDF/A-Fassung und kann nicht als Wissensquelle verwendet werden.',
+      PERSONAL:
+        'Dokumente mit Vertraulichkeit «Personal» können nicht als Wissensquelle verwendet werden.',
+      KEIN_VOLLTEXT:
+        'Das Dokument hat keinen Volltext und kann nicht als Wissensquelle verwendet werden.',
+      KEINE_PDFA:
+        'Das Dokument hat keine PDF/A-Fassung und kann nicht als Wissensquelle verwendet werden.',
     } as Record<string, string>,
   },
   quellen: {
@@ -1120,7 +1535,10 @@ export const TEXTE = {
       FERTIG: 'Fertig',
       ABGEBROCHEN: 'Abgebrochen',
     } as Record<string, string>,
-    laufArten: { TROCKEN: 'Trockenlauf', ECHT: 'Echtlauf', AUTOMATISCH: 'Automatisch' } as Record<string, string>,
+    laufArten: { TROCKEN: 'Trockenlauf', ECHT: 'Echtlauf', AUTOMATISCH: 'Automatisch' } as Record<
+      string,
+      string
+    >,
     typen: {
       GENERATOR: 'Generator',
       DRIVE: 'Google Drive',
@@ -1130,7 +1548,8 @@ export const TEXTE = {
       CRM_CSV: 'CRM-CSV',
       SCAN: 'Scan',
     } as Record<string, string>,
-    bearbeitenFehler: 'Die Quelle konnte nicht gespeichert werden. Bitte prüfen Sie die Angaben und versuchen Sie es erneut.',
+    bearbeitenFehler:
+      'Die Quelle konnte nicht gespeichert werden. Bitte prüfen Sie die Angaben und versuchen Sie es erneut.',
     konfigurationUngueltig: 'Die Konfiguration muss ein gültiges JSON-Objekt sein.',
     geheimnisFehlt: 'Bitte geben Sie ein Geheimnis ein.',
     geheimnisGespeichert: 'Das Geheimnis wurde verschlüsselt gespeichert.',
@@ -1139,10 +1558,14 @@ export const TEXTE = {
     fehlerAllgemein: 'Die Aktion ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
     fehlerSitzung: 'Ihre Sitzung ist abgelaufen. Bitte melden Sie sich erneut an.',
     fehlerRecht: 'Für diese Aktion fehlt Ihnen das Recht.',
-    fehlerVerbindung: 'Keine Verbindung zum Archiv. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.',
-    versionKonflikt: 'Die Quelle wurde inzwischen geändert. Bitte laden Sie die Seite neu und prüfen Sie die Angaben.',
-    quelleLaeuft: 'Für diese Quelle läuft bereits ein Quelllauf. Bitte warten Sie, bis er abgeschlossen ist.',
-    quelleExistiert: 'Eine Quelle mit diesem Code gibt es bereits. Bitte wählen Sie einen anderen Code.',
+    fehlerVerbindung:
+      'Keine Verbindung zum Archiv. Bitte prüfen Sie die Verbindung und versuchen Sie es erneut.',
+    versionKonflikt:
+      'Die Quelle wurde inzwischen geändert. Bitte laden Sie die Seite neu und prüfen Sie die Angaben.',
+    quelleLaeuft:
+      'Für diese Quelle läuft bereits ein Quelllauf. Bitte warten Sie, bis er abgeschlossen ist.',
+    quelleExistiert:
+      'Eine Quelle mit diesem Code gibt es bereits. Bitte wählen Sie einen anderen Code.',
     neueQuelle: 'Quelle hinzufügen',
     quelleSchliessen: 'Formular schliessen',
     quelleAnlegen: 'Neue Quelle',
@@ -1154,7 +1577,8 @@ export const TEXTE = {
   },
   importe: {
     titel: 'CSV-Import aus 21.CRM',
-    einleitung: 'CSV (Semikolon oder Komma, UTF-8 oder Windows-1252): Vorschau prüfen und Übernahme bestätigen.',
+    einleitung:
+      'CSV (Semikolon oder Komma, UTF-8 oder Windows-1252): Vorschau prüfen und Übernahme bestätigen.',
     hochladenTitel: 'Datei hochladen',
     art: 'Importart',
     arten: { kontakt: 'Kontakte', verkaufschance: 'Verkaufschancen' } as Record<string, string>,
@@ -1515,10 +1939,13 @@ export const TEXTE = {
   /** Seite «Export» (Spec 02, Aufgabe 6.5; Req 7.1, 7.2, 7.5): nur Inhaber und Treuhänder. */
   export: {
     titel: 'Jahresexport',
-    einleitung: 'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Nach der Fertigstellung erhalten Sie eine E-Mail; der Download ist 24 Stunden lang verfügbar.',
+    einleitung:
+      'Alle Belege eines Geschäftsjahres werden als ZIP bereitgestellt. Nach der Fertigstellung erhalten Sie eine E-Mail; der Download ist 24 Stunden lang verfügbar.',
     anfordernTitel: 'Export anfordern',
     jahr: 'Geschäftsjahr',
     jahrHinweis: 'Das Geschäftsjahr heisst nach dem Kalenderjahr, in dem es endet.',
+    steuerjahrHinweis:
+      'Treuhänder wählen im Privatmandanten das Steuerjahr vom 01.01. bis 31.12. Der Export enthält sichtbare Dokumente mit bestätigter Markierung für dieses Steuerjahr.',
     anfordern: 'Export starten',
     angefordert: 'Der Export ist angefordert. Sie erhalten eine E-Mail, sobald er bereit ist.',
     liste: 'Exporte',
@@ -1574,6 +2001,10 @@ export const TEXTE = {
       belegliste: {
         name: 'belegliste.csv',
         text: 'ID, Art, Datum, Partner, Belegnummer, Richtung, Betrag, Währung, SHA-256, Dateiname',
+      },
+      vollstaendigkeit: {
+        name: 'vollstaendigkeit.json und vollstaendigkeit.pdf',
+        text: 'Vollständigkeitsbericht mit Lücken und Begründungen',
       },
       pruefsummen: { name: 'pruefsummen.sha256', text: 'SHA-256 jeder Datei im ZIP' },
       manifeste: {
@@ -1914,8 +2345,10 @@ export const TEXTE = {
       exportStarten: 'ZIP herunterladen',
       exportLaeuft: 'Export wird erstellt …',
       exportFertig: 'Der ZIP-Export wurde heruntergeladen.',
-      exportZuGross: "Der Export umfasst mehr als 5'000 Bewertungen. Grenzen Sie den Zeitraum oder die Sterne ein.",
-      exportUngueltig: 'Der Export konnte nicht heruntergeladen werden. Bitte versuchen Sie es erneut.',
+      exportZuGross:
+        "Der Export umfasst mehr als 5'000 Bewertungen. Grenzen Sie den Zeitraum oder die Sterne ein.",
+      exportUngueltig:
+        'Der Export konnte nicht heruntergeladen werden. Bitte versuchen Sie es erneut.',
       stepUpHinweis: 'Für den Export ist eine frische Anmeldung erforderlich.',
       stepUpKeineFortsetzung:
         'Die Filter werden aus Datenschutzgründen nicht gespeichert. Geben Sie sie nach der Anmeldung erneut ein.',
@@ -1926,11 +2359,18 @@ export const TEXTE = {
     bewertung: {
       titel: 'Antwort bewerten',
       stern: (n: number) => `Antwort bewerten, ${n} von 5 Sternen`,
-      datenschutz: 'Bewertungen werden mit Frage und Antwort 12 Monate gespeichert und vom Inhaber ausgewertet.',
+      datenschutz:
+        'Bewertungen werden mit Frage und Antwort 12 Monate gespeichert und vom Inhaber ausgewertet. ' +
+        'Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+        'Bewertungsexport übernommen.',
+      steuerDatenschutz:
+        'Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den Bewertungsexport ' +
+        'übernommen. Ihre Bewertung wird ohne Frage und Antwort gespeichert.',
       laden: 'Bewertung wird geladen …',
       ladenFehler: 'Die Bewertung konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
       erneutLaden: 'Bewertung erneut laden',
-      speichernFehler: 'Die Bewertung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+      speichernFehler:
+        'Die Bewertung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
       entfernenFehler: 'Die Bewertung konnte nicht entfernt werden. Bitte versuchen Sie es erneut.',
       grund: 'Grund (freiwillig)',
       keinGrund: 'Kein Grund',
@@ -1979,10 +2419,18 @@ export const TEXTE = {
     analyseGrund: 'Grund',
     analyseZurListe: 'Zur Liste der Analysevorschläge',
     analyseStatus: {
-      OFFEN: 'Offen', ERLEDIGT: 'Erledigt', IN_ARBEIT: 'In Arbeit', WARTEND: 'Wartend', ABGELEHNT: 'Abgelehnt',
-      FEHLER: 'Fehler', ANGENOMMEN: 'Angenommen', VERWORFEN: 'Verworfen', VERALTET: 'Veraltet',
+      OFFEN: 'Offen',
+      ERLEDIGT: 'Erledigt',
+      IN_ARBEIT: 'In Arbeit',
+      WARTEND: 'Wartend',
+      ABGELEHNT: 'Abgelehnt',
+      FEHLER: 'Fehler',
+      ANGENOMMEN: 'Angenommen',
+      VERWORFEN: 'Verworfen',
+      VERALTET: 'Veraltet',
     } as Readonly<Record<string, string>>,
-    analyseStatusFehler: 'Die Eignung für einen Analysevorschlag konnte nicht geprüft werden. Bitte laden Sie das Gespräch neu.',
+    analyseStatusFehler:
+      'Die Eignung für einen Analysevorschlag konnte nicht geprüft werden. Bitte laden Sie das Gespräch neu.',
     /** Hinweis während eines Werkzeugaufrufs (Req 6.2), fest je Werkzeug. */
     werkzeuge: {
       dokumente_suchen: 'suche Dokumente …',
@@ -2077,6 +2525,19 @@ export const TEXTE = {
       CHAT_BEWERTUNG_EXPORT: 'Chat-Bewertungen exportiert',
       WISSEN_FREIGESCHALTET: 'Wissen freigeschaltet (Betreiber)',
       WISSEN_ABGESCHALTET: 'Wissen abgeschaltet (Betreiber)',
+      STAPEL_EMPFANGEN: 'Scan-Stapel empfangen',
+      STAPEL_DUBLETTE: 'Scan-Stapel als Dublette erkannt',
+      STEUER_NACHLAUF_STARTEN: 'Steuer-Nachlauf gestartet',
+      STEUER_NACHLAUF_FORTSETZEN: 'Steuer-Nachlauf fortgesetzt',
+      STEUER_MARKIERUNG_ANLEGEN: 'Steuermarkierung angelegt',
+      STEUER_MARKIERUNG_AENDERN: 'Steuermarkierung geändert',
+      STEUER_MARKIERUNG_BESTAETIGEN: 'Steuermarkierung bestätigt',
+      STEUER_MARKIERUNG_ABLEHNEN: 'Steuermarkierung abgelehnt',
+      SCHLUESSEL_ANLEGEN: 'Schlüssel angelegt',
+      SCHLUESSEL_AENDERN: 'Schlüssel geändert',
+      SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
+      SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
+      SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',
@@ -2168,7 +2629,8 @@ export const TEXTE = {
     einladungNichtAbgelaufen: 'Nicht abgelaufen',
     letzteAktion: 'Letzte Aktion',
     keineAktion: 'Keine Aktion bekannt',
-    rollenkonflikt: 'Die Rollenzuweisung ist nicht eindeutig. Die Rechte können nicht angezeigt werden.',
+    rollenkonflikt:
+      'Die Rollenzuweisung ist nicht eindeutig. Die Rechte können nicht angezeigt werden.',
     keineRolle: 'Keine eindeutige Rolle',
     rechte: 'Rechte-Übersicht',
     rollen: 'Rollen und ihre Rechte',
@@ -2186,7 +2648,8 @@ export const TEXTE = {
       INHABER_ROLLE: 'Rolle Inhaber vergeben',
       LOESCHEN: 'Benutzer löschen',
     } as Record<string, string>,
-    apiTokenHinweis: 'API-Tokens und Webseiten-Schlüssel bleiben beim Sperren oder Deaktivieren gültig.',
+    apiTokenHinweis:
+      'API-Tokens und Webseiten-Schlüssel bleiben beim Sperren oder Deaktivieren gültig.',
     apiTokensOeffnen: 'API-Tokens verwalten',
     erneut: 'Erneut versuchen',
     rollenNamen: {
@@ -2209,6 +2672,7 @@ export const TEXTE = {
       NUR_EIGENE: 'Nur eigene',
       NUR_LESEND: 'Nur lesend',
       NUR_SELBST_ERFASSTE: 'Nur selbst erfasste',
+      NUR_MIT_JAHRESFREIGABE: 'Nur mit Jahresfreigabe',
     } as Record<string, string>,
     tabellenkoepfe: {
       recht: 'Recht',
@@ -2229,6 +2693,7 @@ export const TEXTE = {
       'erste-schritte': 'Erste Schritte',
       'erste-schritte-passkey': 'Mit Passkey anmelden',
       'erste-schritte-konto': 'Mein Konto',
+      startseite: 'Startseite anpassen',
       // Aufgabe 22.5
       erfassen: 'Erfassen',
       'erfassen-handy': 'Mit dem Handy fotografieren',
@@ -2236,13 +2701,16 @@ export const TEXTE = {
       'erfassen-offline': 'Ohne Netz erfassen',
       'erfassen-trennblaetter': 'Trennblätter drucken',
       eingangskorb: 'Eingangskorb',
+      'eingangskorb-scanqualitaet': 'Scanqualität prüfen',
       'eingangskorb-bestaetigen': 'Prüfen, korrigieren und bestätigen',
       'eingangskorb-eigene': 'Ihre erfassten Dokumente verfolgen',
+      stapel: 'Stapel',
       suche: 'Suche',
       'suche-wissen': 'Wissen in der Suche',
       chat: 'Chat',
       'chat-bewerten': 'Antworten bewerten',
       'chat-wissen': 'Wissen im Chat',
+      'chat-steuer': 'Steuerfragen im Chat',
       dokument: 'Dokumentansicht',
       'dokument-aendern': 'Angaben ändern',
       kontakte: 'Kontakte',
@@ -2252,11 +2720,16 @@ export const TEXTE = {
       // Bestand und Verwaltung (Aufgabe 22.7)
       importe: 'Importe',
       jahresexport: 'Jahresexport',
+      'jahresexport-steuer': 'Steuerzugriff für Treuhänder',
       verwaltung: 'Verwaltung',
       'verwaltung-dokumentarten': 'Dokumentarten',
+      'verwaltung-steuerkategorien': 'Steuerkategorien',
       'verwaltung-protokoll': 'Zugriffsprotokoll',
       'verwaltung-api-tokens': 'API-Tokens',
+      'verwaltung-steuer': 'Steuerbereich',
       quellen: 'Quellen',
+      vollstaendigkeit: 'Vollständigkeit',
+      steuer: 'Steuerübersicht',
       probleme: 'Wenn etwas nicht klappt',
     } as Record<string, string>,
     laedt: 'Die Anleitung wird geladen …',
@@ -2282,7 +2755,8 @@ export const TEXTE = {
   },
   benutzerLoeschdialog: {
     titel: 'Benutzer löschen',
-    folgen: 'Der Zugang und die persönlichen Angaben werden in Keycloak gelöscht. Dieser Schritt kann nicht rückgängig gemacht werden.',
+    folgen:
+      'Der Zugang und die persönlichen Angaben werden in Keycloak gelöscht. Dieser Schritt kann nicht rückgängig gemacht werden.',
     erhalten: 'Dokumente, Protokolle und das Benutzerverzeichnis bleiben erhalten.',
     dokumente: 'Dokumente mit Bezug zum Benutzer',
     protokolle: 'Protokolleinträge mit Bezug zum Benutzer',
@@ -2302,18 +2776,27 @@ export const TEXTE = {
   benutzerAktionsfehler: {
     letzterInhaber: 'Der letzte aktive Inhaber darf nicht entfernt werden.',
     benutzerExistiert: 'Der Benutzername oder die E-Mail-Adresse ist bereits vergeben.',
-    statusKonflikt: 'Die Aktion ist im aktuellen Zustand nicht möglich. Bitte laden Sie die Angaben neu.',
-    versionKonflikt: 'Die Daten haben sich geändert. Bitte laden Sie die Angaben neu; Ihre Eingaben bleiben erhalten.',
-    identitaetsdienst: 'Der Identitätsdienst ist nicht erreichbar. Bitte versuchen Sie es später erneut.',
-    bestaetigungNoetig: 'Diese Aktion verlangt eine ausdrückliche Bestätigung, die hier nicht vorgesehen ist. Sie wurde nicht ausgeführt.',
+    statusKonflikt:
+      'Die Aktion ist im aktuellen Zustand nicht möglich. Bitte laden Sie die Angaben neu.',
+    versionKonflikt:
+      'Die Daten haben sich geändert. Bitte laden Sie die Angaben neu; Ihre Eingaben bleiben erhalten.',
+    identitaetsdienst:
+      'Der Identitätsdienst ist nicht erreichbar. Bitte versuchen Sie es später erneut.',
+    bestaetigungNoetig:
+      'Diese Aktion verlangt eine ausdrückliche Bestätigung, die hier nicht vorgesehen ist. Sie wurde nicht ausgeführt.',
     bestaetigungAuswirkung: 'Auswirkung:',
-    erneuteAnmeldung: 'Die erneute Anmeldung konnte nicht gestartet werden. Die Aktion wurde nicht ausgeführt; bitte versuchen Sie es erneut.',
+    erneuteAnmeldung:
+      'Die erneute Anmeldung konnte nicht gestartet werden. Die Aktion wurde nicht ausgeführt; bitte versuchen Sie es erneut.',
   },
   benutzerFortsetzung: {
-    ungueltig: 'Die Aktion wurde nach der erneuten Anmeldung nicht ausgeführt. Bitte lösen Sie sie erneut aus.',
-    nichtMehrMoeglich: 'Die Aktion ist nach der erneuten Anmeldung nicht mehr möglich und wurde nicht ausgeführt.',
-    wiederholtAbgelehnt: 'Auch nach der erneuten Anmeldung wurde die Aktion nicht zugelassen. Sie wurde nicht ausgeführt.',
-    erneutEingeben: 'Sie sind erneut angemeldet. Aus Datenschutzgründen wurden Ihre Eingaben nicht gespeichert; bitte geben Sie sie erneut ein.',
+    ungueltig:
+      'Die Aktion wurde nach der erneuten Anmeldung nicht ausgeführt. Bitte lösen Sie sie erneut aus.',
+    nichtMehrMoeglich:
+      'Die Aktion ist nach der erneuten Anmeldung nicht mehr möglich und wurde nicht ausgeführt.',
+    wiederholtAbgelehnt:
+      'Auch nach der erneuten Anmeldung wurde die Aktion nicht zugelassen. Sie wurde nicht ausgeführt.',
+    erneutEingeben:
+      'Sie sind erneut angemeldet. Aus Datenschutzgründen wurden Ihre Eingaben nicht gespeichert; bitte geben Sie sie erneut ein.',
   },
   benutzerLoeschen: {
     oeffnen: 'Benutzer löschen',
@@ -2326,13 +2809,11 @@ export const TEXTE = {
     bestaetigen: 'Bestätigen',
     grund: 'Grund',
     grundWaehlen: 'Bitte wählen',
-    passkeysOption: (anzahl: number) =>
-      `Auch ${anzahl === 1 ? 'den Passkey' : `die ${anzahl} Passkeys`} löschen`,
-    passkeysHinweis: 'Die Person meldet sich danach mit Passwort und Zwei-Faktor-Anmeldung an und richtet bei Bedarf einen neuen Passkey ein. Gerätedaten sehen Sie nicht.',
     aktionen: {
       sperren: {
         titel: 'Benutzer sperren',
-        wirkung: 'Die Anmeldung wird gesperrt und die Sitzungen werden beendet. API-Tokens und Webseiten-Schlüssel bleiben gültig. Die Sperre kann aufgehoben werden.',
+        wirkung:
+          'Die Anmeldung wird gesperrt und die Sitzungen werden beendet. API-Tokens und Webseiten-Schlüssel bleiben gültig. Die Sperre kann aufgehoben werden.',
       },
       entsperren: {
         titel: 'Benutzer entsperren',
@@ -2340,23 +2821,28 @@ export const TEXTE = {
       },
       deaktivieren: {
         titel: 'Benutzer deaktivieren',
-        wirkung: 'Die Anmeldung wird deaktiviert und die Sitzungen werden beendet. Dokumente, Protokolle, API-Tokens und Webseiten-Schlüssel bleiben erhalten.',
+        wirkung:
+          'Die Anmeldung wird deaktiviert und die Sitzungen werden beendet. Dokumente, Protokolle, API-Tokens und Webseiten-Schlüssel bleiben erhalten.',
       },
       reaktivieren: {
         titel: 'Benutzer reaktivieren',
-        wirkung: 'Die Person erhält eine neue Einladung und richtet ihr Passwort und die Zwei-Faktor-Anmeldung neu ein.',
+        wirkung:
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine neue Einladung und richtet den Zugang neu ein.',
       },
       zugangZuruecksetzen: {
         titel: 'Zugang zurücksetzen',
-        wirkung: 'Die Sitzungen enden und die Person erhält eine E-Mail, um Passwort und Zwei-Faktor-Anmeldung neu einzurichten.',
+        wirkung:
+          'Bisherige Passwörter, Zwei-Faktor-Geräte, Passkeys, die Google-Verknüpfung und angemeldete Sitzungen werden entfernt; der PWA-Zugang wird widerrufen. Die Person erhält eine E-Mail und richtet den Zugang neu ein.',
       },
       einladung: {
         titel: 'Einladung erneut senden',
-        wirkung: 'Die Person erhält eine weitere Einladung per E-Mail. Frühere Einladungen bleiben bis zu ihrem Ablauf gültig.',
+        wirkung:
+          'Die Person erhält eine weitere Einladung per E-Mail. Frühere Einladungen bleiben bis zu ihrem Ablauf gültig.',
       },
       googleLoesen: {
         titel: 'Google-Verknüpfung lösen',
-        wirkung: 'Die Verknüpfung wird entfernt und die Sitzungen werden beendet. Das Archiv stellt sie nicht wieder her.',
+        wirkung:
+          'Die Verknüpfung wird entfernt und die Sitzungen werden beendet. Das Archiv stellt sie nicht wieder her.',
       },
     },
   },
@@ -2366,7 +2852,8 @@ export const TEXTE = {
   },
   benutzerRollendialog: {
     titel: 'Rolle ändern',
-    hinweis: 'Die neue Rolle ersetzt die bisherigen Rollen. Bestehende Anmeldetokens werden bei einer direkten Änderung ungültig. Eine Inhaberrolle kann die Bestätigung durch eine zweite Person benötigen.',
+    hinweis:
+      'Die neue Rolle ersetzt die bisherigen Rollen. Bestehende Anmeldetokens werden bei einer direkten Änderung ungültig. Eine Inhaberrolle kann die Bestätigung durch eine zweite Person benötigen.',
     auswahl: 'Neue Rolle',
     waehlen: 'Bitte wählen',
     bisher: 'Bisherige Rechte',
@@ -2377,12 +2864,14 @@ export const TEXTE = {
   },
   benutzerRollenaktion: {
     oeffnen: 'Rolle ändern',
-    unvollstaendig: 'Die Rechte für den Vergleich konnten nicht vollständig geladen werden. Bitte laden Sie die Seite neu.',
+    unvollstaendig:
+      'Die Rechte für den Vergleich konnten nicht vollständig geladen werden. Bitte laden Sie die Seite neu.',
     laeuft: 'Die Rollenänderung wird ausgeführt …',
   },
   benutzerEinladen: {
     titel: 'Benutzer einladen',
-    hinweis: 'Die Person erhält eine Einladung per E-Mail und richtet ihr Passwort und die Zwei-Faktor-Anmeldung selbst ein. Eine Inhaberrolle kann die Bestätigung durch eine zweite Person benötigen.',
+    hinweis:
+      'Die Person erhält eine Einladung per E-Mail und richtet ihr Passwort und die Zwei-Faktor-Anmeldung selbst ein. Eine Inhaberrolle kann die Bestätigung durch eine zweite Person benötigen.',
     felder: {
       benutzername: 'Benutzername',
       email: 'E-Mail-Adresse',
@@ -2393,10 +2882,13 @@ export const TEXTE = {
     waehlen: 'Bitte wählen',
     senden: 'Einladung senden',
     laeuft: 'Die Einladung wird gesendet …',
-    erfolg: 'Die Person erhält eine Einladung per E-Mail und richtet ihr Passwort und die Zwei-Faktor-Anmeldung selbst ein.',
-    antrag: 'Die Einladung wartet auf die Bestätigung durch eine zweite Person. Danach erhält die Person eine E-Mail.',
+    erfolg:
+      'Die Person erhält eine Einladung per E-Mail und richtet ihr Passwort und die Zwei-Faktor-Anmeldung selbst ein.',
+    antrag:
+      'Die Einladung wartet auf die Bestätigung durch eine zweite Person. Danach erhält die Person eine E-Mail.',
     ungueltig: {
-      benutzername: 'Bitte 3 bis 40 Zeichen aus a–z, 0–9, Punkt, Unterstrich oder Bindestrich eingeben.',
+      benutzername:
+        'Bitte 3 bis 40 Zeichen aus a–z, 0–9, Punkt, Unterstrich oder Bindestrich eingeben.',
       email: 'Bitte eine E-Mail-Adresse mit genau einem @ und höchstens 254 Zeichen eingeben.',
       vorname: 'Bitte einen Vornamen mit 1 bis 60 Zeichen ohne Steuerzeichen eingeben.',
       nachname: 'Bitte einen Nachnamen mit 1 bis 60 Zeichen ohne Steuerzeichen eingeben.',
@@ -2405,11 +2897,13 @@ export const TEXTE = {
   },
   benutzerProfil: {
     titel: 'Benutzerangaben ändern',
-    hinweis: 'Bei einer neuen E-Mail-Adresse erhält die Person eine Bestätigung an die neue Adresse; die bisherige Adresse wird benachrichtigt.',
+    hinweis:
+      'Bei einer neuen E-Mail-Adresse erhält die Person eine Bestätigung an die neue Adresse; die bisherige Adresse wird benachrichtigt.',
     speichern: 'Änderungen speichern',
     laden: 'Aktuellen Stand laden',
     laeuft: 'Die Änderungen werden gespeichert …',
-    unvollstaendig: 'Die Benutzerangaben konnten nicht vollständig geladen werden. Bitte laden Sie die Seite neu.',
+    unvollstaendig:
+      'Die Benutzerangaben konnten nicht vollständig geladen werden. Bitte laden Sie die Seite neu.',
     keineAenderung: 'Bitte ändern Sie mindestens eine Angabe.',
   },
   // Spec 09, Aufgabe 27.5 (Req 6.1–6.3, 6.5)
@@ -2418,7 +2912,8 @@ export const TEXTE = {
     einleitung:
       'Drucken Sie Trennblätter und Ordner-Deckblätter für den Stapelscan. Ein Trennblatt beginnt ein neues Dokument, ein Ordner-Deckblatt gibt den folgenden Dokumenten einen Ordner-Hinweis.',
     trennTitel: 'Trennblätter',
-    trennHinweis: 'Ein Trennblatt mit Art gibt dem folgenden Dokument die Art vor. Es zeigt die aktiven Dokumentarten.',
+    trennHinweis:
+      'Ein Trennblatt mit Art gibt dem folgenden Dokument die Art vor. Es zeigt die aktiven Dokumentarten.',
     art: 'Art',
     anzahl: 'Anzahl',
     anzahlFuer: (name: string) => `Anzahl Blätter für ${name}`,
@@ -2438,14 +2933,16 @@ export const TEXTE = {
     titelZeichen: 'Der Titel enthält Steuer- oder Formatzeichen. Bitte entfernen Sie sie.',
     titelSchrift:
       'Der Titel enthält Zeichen, die das Trennblatt nicht drucken kann, zum Beispiel Emoji oder chinesische Schriftzeichen. Bitte ersetzen Sie sie.',
-    keineDeckblaetter: 'Noch keine Deckblätter. Geben Sie einen Titel ein und wählen Sie «Deckblatt hinzufügen».',
+    keineDeckblaetter:
+      'Noch keine Deckblätter. Geben Sie einen Titel ein und wählen Sie «Deckblatt hinzufügen».',
     titelSpalte: 'Titel',
     aktionen: 'Aktionen',
     entfernen: 'Entfernen',
     entfernenFuer: (titel: string) => `Deckblatt ${titel} entfernen`,
     druckTitel: 'PDF erstellen',
     blaetter: 'Blätter',
-    summeHinweis: (max: number) => `Höchstens ${max} Blätter je PDF. Jedes Blatt hat zwei gleiche Seiten.`,
+    summeHinweis: (max: number) =>
+      `Höchstens ${max} Blätter je PDF. Jedes Blatt hat zwei gleiche Seiten.`,
     zuViele: 'Das sind mehr als 100 Blätter. Bitte erstellen Sie mehrere PDF.',
     anzahlUngueltig: 'Bitte geben Sie je Zeile eine ganze Zahl von 0 bis 100 ein.',
     druckhinweis: 'Beidseitig auf farbiges Papier drucken. Ein Blatt lässt sich wiederverwenden.',
@@ -2455,5 +2952,75 @@ export const TEXTE = {
     pdfUngueltig: 'Das PDF ist leer angekommen. Bitte versuchen Sie es erneut.',
     titelUngueltig:
       'Ein Titel ist ungültig: höchstens 60 Zeichen, ohne Steuer- oder Formatzeichen und nur mit Zeichen, die das Trennblatt drucken kann. Bitte korrigieren Sie ihn.',
+  },
+  stapel: {
+    titel: 'Stapel',
+    vorzeile: 'Stapelverarbeitung',
+    untertitel: 'Stapelprotokolle, Seitenbilanz und Vorschau prüfen.',
+    laden: 'Stapel werden geladen …',
+    fehler: 'Die Stapel konnten nicht geladen werden. Bitte versuchen Sie es erneut.',
+    protokollFehler:
+      'Das Stapelprotokoll konnte nicht geladen werden. Bitte versuchen Sie es erneut.',
+    erneut: 'Erneut laden',
+    leer: 'Es sind keine Stapel vorhanden.',
+    stapelAuswaehlen: 'Wählen Sie einen Stapel, um das Protokoll anzuzeigen.',
+    protokoll: 'Stapelprotokoll',
+    seitenbilanz: 'Seitenbilanz',
+    vorschau: 'Seitenvorschau',
+    stapel: 'Stapel',
+    empfangen: 'Empfangen',
+    status: 'Status',
+    seiten: 'Seiten',
+    dokumente: 'Dokumente',
+    seite: 'Seite',
+    knappLeer: 'Knapp leer',
+    keineMeldungen: 'Keine Meldungen.',
+    dokument: 'Dokument',
+    seitenbereich: 'Seiten',
+    pruefsumme: 'SHA-256',
+    profil: 'Profil',
+    nichtVerfuegbar: 'Nicht verfügbar',
+    statusNamen: {
+      EMPFANGEN: 'Empfangen',
+      ANALYSIERT: 'Analysiert',
+      GETRENNT: 'Getrennt',
+      ANGEHALTEN: 'Angehalten',
+      ABGESCHLOSSEN: 'Abgeschlossen',
+      VERWORFEN: 'Verworfen',
+    } as Record<string, string>,
+    profilNamen: { STAPEL: 'Stapel', EINZELN: 'Einzeln', GLAS: 'Glas' } as Record<string, string>,
+    seitenTypen: {
+      INHALT: 'Inhalt',
+      LEER: 'Leer',
+      TRENN: 'Trennblatt',
+      ORDNER: 'Ordner-Deckblatt',
+    } as Record<string, string>,
+    meldungen: {
+      TRENNBLATT_IM_EINZELPROFIL: 'Trennblatt im Einzelprofil',
+      ART_INAKTIV: 'Die Art des Trennblatts ist nicht aktiv.',
+      NUR_LEERSEITEN: 'Das Dokument enthält nur Leerseiten.',
+      SEITE_KNAPP_LEER: 'Die Seite ist knapp leer.',
+      SEITENANALYSE_FEHLT: 'Die Seitenanalyse fehlt.',
+      SEITENBILANZ_UNGUELTIG: 'Die Seitenbilanz stimmt nicht.',
+      AUSZUG_UEBER_50_MB: 'Ein Dokumentauszug überschreitet 50 MB.',
+      TRENNUNG_FEHLGESCHLAGEN: 'Die Trennung ist fehlgeschlagen.',
+    } as Record<string, string>,
+    neuAnalysieren: 'Neu analysieren',
+    alsEinDokument: 'Als ein Dokument übernehmen',
+    aktionGesendet: 'Der Auftrag wurde eingereiht.',
+    statusKonflikt:
+      'Der Stapel ist nicht angehalten oder für ihn läuft bereits ein Auftrag. Laden Sie das Protokoll neu.',
+    vorschauLaden: 'Vorschau wird geladen …',
+    vorschauFehler: 'Die Seitenvorschau konnte nicht geladen werden.',
+    vorherigeSeite: 'Vorherige Seite',
+    naechsteSeite: 'Nächste Seite',
+    keineVorschau: 'Für diesen Stapel ist keine Seitenvorschau verfügbar.',
+    seitenVorschau: (nummer: number) => `Vorschau von Seite ${nummer}`,
+    dokumentOeffnen: (id: string) => `Dokument ${id} öffnen`,
+    angehalten: (anzahl: number) =>
+      anzahl === 1
+        ? '1 Stapel wurde angehalten und wartet auf eine Prüfung.'
+        : `${anzahl} Stapel wurden angehalten und warten auf eine Prüfung.`,
+    zumStapel: 'Stapel prüfen',
   },
 } as const;

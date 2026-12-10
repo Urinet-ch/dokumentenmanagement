@@ -1,4 +1,5 @@
-// Rechtematrix (Spec 01, Req 2.6) für die Oberfläche: Sie blendet nur aus, das Backend prüft jede Aktion selbst.
+// Rechtematrix (Spec 01, Req 2.6; Spec 11 A30) für die Oberfläche: Sie blendet nur aus,
+// das Backend prüft jede Aktion selbst.
 
 export type Rolle = 'inhaber' | 'geschaeftsstelle' | 'mitarbeiter' | 'treuhaender';
 
@@ -6,12 +7,14 @@ export type Rolle = 'inhaber' | 'geschaeftsstelle' | 'mitarbeiter' | 'treuhaende
 const RANGFOLGE: readonly Rolle[] = ['inhaber', 'geschaeftsstelle', 'mitarbeiter', 'treuhaender'];
 
 // EXPORT: Jahresexport (Spec 02, Req 7.1, 7.5); A24: Chat-Auswertung (Spec 02, Req 15.5–15.8).
-export type Aktion = 'A1' | 'A2' | 'A5' | 'A6' | 'A7' | 'A8' | 'A9' | 'A10' | 'A11' | 'A12' | 'A13' | 'A14' | 'A15' | 'A16' | 'A17' | 'A18' | 'A19' | 'A20' | 'A21' | 'A22' | 'A23' | 'A24' | 'A27' | 'A28' | 'EXPORT';
+export type Aktion = 'A1' | 'A2' | 'A3' | 'A4' | 'A5' | 'A6' | 'A7' | 'A8' | 'A9' | 'A10' | 'A11' | 'A12' | 'A13' | 'A14' | 'A15' | 'A16' | 'A17' | 'A18' | 'A19' | 'A20' | 'A21' | 'A22' | 'A23' | 'A24' | 'A25' | 'A26' | 'A27' | 'A28' | 'A29' | 'A30' | 'A31' | 'A32' | 'A33' | 'A34' | 'A35' | 'A36' | 'A37' | 'EXPORT' | 'VOLLSTAENDIGKEIT';
 
 // Rollen, für die die Aktion nicht 403 ist (A2: alle Rollen; Einschränkungen nach Vertraulichkeit macht das Backend).
 const ERLAUBT: Record<Aktion, readonly Rolle[]> = {
   A1: ['inhaber', 'mitarbeiter', 'geschaeftsstelle'],
   A2: ['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'],
+  A3: ['inhaber', 'treuhaender', 'geschaeftsstelle'],
+  A4: ['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'],
   A5: ['inhaber', 'mitarbeiter', 'treuhaender', 'geschaeftsstelle'],
   A6: ['inhaber', 'geschaeftsstelle'],
   A7: ['inhaber', 'geschaeftsstelle'],
@@ -32,9 +35,21 @@ const ERLAUBT: Record<Aktion, readonly Rolle[]> = {
   A22: ['inhaber'],
   A23: ['inhaber'],
   A24: ['inhaber'],
+  A25: ['inhaber', 'treuhaender', 'geschaeftsstelle'],
+  A26: ['inhaber', 'geschaeftsstelle'],
   A27: ['inhaber', 'treuhaender', 'geschaeftsstelle'],
   A28: ['inhaber'],
+  A29: ['inhaber'],
+  A30: ['inhaber'],
+  A31: ['inhaber'],
+  A32: ['inhaber'],
+  A33: ['inhaber'],
+  A34: ['inhaber'],
+  A35: ['inhaber'],
+  A36: ['inhaber'],
+  A37: ['inhaber'],
   EXPORT: ['inhaber', 'treuhaender'],
+  VOLLSTAENDIGKEIT: ['inhaber', 'treuhaender', 'geschaeftsstelle'],
 };
 
 /** Alle Aktionen, die die Oberfläche kennt (Prüfung der Bedingungen im Hilfe-Katalog, Spec 07, Req 7.2). */

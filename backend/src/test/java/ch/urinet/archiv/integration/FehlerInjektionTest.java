@@ -19,6 +19,7 @@ import ch.urinet.archiv.dokumentart.application.DokumentartVerwaltung;
 import ch.urinet.archiv.dokumentart.domain.Dokumentart;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.integration.application.webseite.WebseiteLesen;
 import ch.urinet.archiv.integration.application.webseite.WebseiteSuche;
 import ch.urinet.archiv.integration.domain.webseite.Lesezugriff;
@@ -29,7 +30,6 @@ import ch.urinet.archiv.integration.domain.webseite.WebseiteSortierung;
 import ch.urinet.archiv.ki.application.chat.VollstaendigkeitAbfrage;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
-import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
 import ch.urinet.archiv.kontakt.application.KontaktSeite;
 import ch.urinet.archiv.kontakt.application.KontaktSuche;
@@ -49,6 +49,8 @@ import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
+import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokoll;
+import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokollTesthelfer;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -454,7 +456,7 @@ class FehlerInjektionTest {
         KonfigurationsdateiVerwaltung original = ClientProxy.unwrap(konfigurationsdatei);
         AtomicInteger getroffen = new AtomicInteger();
         QuarkusMock.installMockForType(new KonfigurationsdateiVerwaltung(
-                null, null, null, null, null, null, null, null, null, null, null, null) {
+                null, null, null, null, null, null, null, null, null, null, null, null, Set::of) {
             private IllegalStateException ausfall() {
                 getroffen.incrementAndGet();
                 return fehler(ausfall);
@@ -518,7 +520,9 @@ class FehlerInjektionTest {
             }
             ApiTokenVerwaltung original = ClientProxy.unwrap(apiTokens);
             AtomicInteger getroffen = new AtomicInteger();
-            QuarkusMock.installMockForType(new ApiTokenVerwaltung(null, null, null, null, null) {
+            QuarkusMock.installMockForType(new ApiTokenVerwaltung(null, null, null, null, null,
+                    SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                            new InMemoryZugriffProtokoll(eintrag -> { }))) {
                 @Override
                 public List<ApiClient> liste(MandantCode mandant) {
                     getroffen.incrementAndGet();
@@ -532,13 +536,33 @@ class FehlerInjektionTest {
                 }
 
                 @Override
+                public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
+                                          Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
                 public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
 
                 @Override
+                public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum,
+                                             Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
                 public void gueltigBisEntfernen(MandantCode mandant, String id) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
+                public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> erfasstVon) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
@@ -613,7 +637,7 @@ class FehlerInjektionTest {
             }
             ChatVerlauf original = ClientProxy.unwrap(chatVerlauf);
             AtomicInteger getroffen = new AtomicInteger();
-            QuarkusMock.installMockForType(new ChatVerlauf(null, null) {
+            QuarkusMock.installMockForType(new ChatVerlauf(null, null, null) {
                 @Override
                 public List<GespraechKopf> gespraeche(Benutzer benutzer) {
                     getroffen.incrementAndGet();
@@ -621,7 +645,7 @@ class FehlerInjektionTest {
                 }
 
                 @Override
-                public Gespraech gespraech(Benutzer benutzer, UUID id) {
+                public ChatVerlauf.SichtbarerVerlauf gespraech(Benutzer benutzer, UUID id) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
@@ -1188,7 +1212,7 @@ class FehlerInjektionTest {
             }, DokumentLesen.class);
             try {
                 QuarkusMock.installMockForType(new DokumentAendern(null, null, null, null, null, null, null,
-                        null, null, null, null, null, null) {
+                        null, null, null, null, null, null, null) {
                     @Override
                     public int aendern(Benutzer benutzer, UUID id, int version, Supplier<Aenderung> angaben) {
                         geaendert.incrementAndGet();

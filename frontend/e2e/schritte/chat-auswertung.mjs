@@ -1,6 +1,6 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import assert from 'node:assert/strict';
-import axe from 'axe-core';
+import { axeBefunde } from './gemeinsam.mjs';
 
 Given('der Chat-Auswertungs-Export verlangt Step-up', function () {
   this.chat.exportStepUpNoetig = true;
@@ -45,20 +45,13 @@ Then('sehe ich die Chat-Auswertung mit 3 Bewertungen', async function () {
 });
 
 Then(
-  'ist die Chat-Auswertung ohne horizontalen Überlauf und axe-Befund bei 375 und 1280 Pixeln in hell und dunkel',
+  'ist die Chat-Auswertung ohne horizontalen Überlauf und Sichtbefund bei 375 und 1280 Pixeln in hell und dunkel',
   async function () {
-    await this.seite.addScriptTag({ content: axe.source });
     for (const farbschema of ['light', 'dark']) {
       for (const breite of [375, 1280]) {
         await this.seite.emulateMedia({ colorScheme: farbschema });
         await this.seite.setViewportSize({ width: breite, height: breite === 375 ? 812 : 800 });
-        const pruefung = await this.seite.evaluate(() => window.axe.run(document, {
-          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-        }));
-        assert.deepEqual(pruefung.violations.map(({ id, nodes }) => ({
-          id,
-          targets: nodes.map((node) => node.target),
-        })), [], `axe ${farbschema}, ${breite}px`);
+        assert.deepEqual(await axeBefunde(this.seite), [], `axe ${farbschema}, ${breite}px`);
         const breiteDokument = await this.seite.evaluate(() => ({
           inhalt: document.documentElement.scrollWidth,
           fenster: document.documentElement.clientWidth,
@@ -72,18 +65,11 @@ Then(
   },
 );
 
-Then('der Exportdialog hat keinen axe-Befund', async function () {
+Then('der Exportdialog hat keinen Sichtbefund', async function () {
   await this.seite.locator('mat-dialog-container').evaluate(async (dialog) => {
     await Promise.all(dialog.getAnimations({ subtree: true }).map((animation) => animation.finished));
   });
-  await this.seite.addScriptTag({ content: axe.source });
-  const pruefung = await this.seite.evaluate(() => window.axe.run(document, {
-    runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] },
-  }));
-  assert.deepEqual(pruefung.violations.map(({ id, nodes }) => ({
-    id,
-    nodes: nodes.map(({ target, failureSummary }) => ({ target, failureSummary })),
-  })), []);
+  assert.deepEqual(await axeBefunde(this.seite), []);
 });
 
 Then('wird ein geschwärztes ZIP mit den gewählten Filtern heruntergeladen', async function () {

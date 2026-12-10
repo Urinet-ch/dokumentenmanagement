@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="183-steuer-nachlauf-vorschlag" author="copilot">
+        <sql splitStatements="false"><![CDATA[
+            create function steuer_nachlauf_nur_einfuegen() returns trigger language plpgsql as $$
+            begin
+                raise exception 'Steuer-Nachlauf: nur Einfügen erlaubt';
+            end
+            $$
+        ]]></sql>
+        <sql>
+            create table steuer_nachlauf_vorschlag (
+                auftrag_id bigint not null,
+                dokument_id uuid not null references dokument (id),
+                vorschlaege jsonb not null check (jsonb_typeof(vorschlaege) = 'array'),
+                erstellt_am timestamptz not null default now(),
+                primary key (auftrag_id, dokument_id)
+            );
+            create index steuer_nachlauf_vorschlag_dokument_ix
+                on steuer_nachlauf_vorschlag (dokument_id, erstellt_am, auftrag_id);
+            create trigger steuer_nachlauf_vorschlag_immutable_trg
+                before update or delete on steuer_nachlauf_vorschlag
+                for each row execute function steuer_nachlauf_nur_einfuegen();
+            create trigger steuer_nachlauf_vorschlag_truncate_immutable_trg
+                before truncate on steuer_nachlauf_vorschlag
+                for each statement execute function steuer_nachlauf_nur_einfuegen();
+            create table steuer_nachlauf_korrektur (
+                auftrag_id bigint not null,
+                dokument_id uuid not null,
+                position integer not null check (position >= 0),
+                markierung_id uuid not null references steuer_markierung (id),
+                primary key (auftrag_id, dokument_id, position),
+                foreign key (auftrag_id, dokument_id)
+                    references steuer_nachlauf_vorschlag (auftrag_id, dokument_id)
+            );
+            create trigger steuer_nachlauf_korrektur_immutable_trg
+                before update or delete on steuer_nachlauf_korrektur
+                for each row execute function steuer_nachlauf_nur_einfuegen();
+            create trigger steuer_nachlauf_korrektur_truncate_immutable_trg
+                before truncate on steuer_nachlauf_korrektur
+                for each statement execute function steuer_nachlauf_nur_einfuegen();
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from steuer_nachlauf_vorschlag)
+                        or exists (select 1 from steuer_nachlauf_korrektur) then
+                        raise exception 'Rollback 183-steuer-nachlauf-vorschlag würde Vorschläge verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <dropTable tableName="steuer_nachlauf_korrektur"/>
+            <dropTable tableName="steuer_nachlauf_vorschlag"/>
+            <sql>drop function steuer_nachlauf_nur_einfuegen()</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -14,5 +14,7 @@ import java.util.function.Consumer;
  */
 public interface OeffentlicherChatAgentPort {
 
+    String WERKZEUGGRENZE = "Werkzeuggrenze";
+
     void beantworten(OeffentlicheAnfrage anfrage, Consumer<ChatEreignis> ausgabe, ChatAbbruch abbruch);
 }

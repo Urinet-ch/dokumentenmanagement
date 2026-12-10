@@ -11,6 +11,18 @@ und gegebenenfalls eine erneute Anmeldung. Wechseln Sie zu «Verlauf der Einstel
 Kennungen werden dabei ohne Werte angezeigt. Mit «Frühere Version vormerken» übernehmen Sie deren Einstellungen
 als Entwurf. Prüfen und bestätigen Sie die Auswirkungen, bevor Sie sie speichern.
 
+Im Reiter «Steuerkategorien» pflegen Sie als Inhaberin oder Inhaber den Kategorienkatalog und den separaten
+Steuerschalter dieses Mandanten. Jede Änderung wird als neue Konfigurationsversion gespeichert. Vergeben Sie je
+Kategorie einen stabilen Code, Namen, Geltungsbereich, Status, Reihenfolge und die Mindest-Vertraulichkeit.
+Private Kategorien sind im Firmenmandanten nicht zulässig. Kategorien, die als besonders schützenswert markiert
+sind, bleiben bis zur Umsetzung des Schutzes in Aufgabe 33.3 gesperrt. Eine neu gesetzte Schutzmarkierung kann
+vor dem Speichern zurückgenommen werden; nach dem Speichern lässt sie sich nicht mehr entfernen oder entsperren.
+Der Steuerschalter kann nur mit mindestens einer freigegebenen aktiven Kategorie eingeschaltet werden.
+Deaktivieren Sie nicht mehr benötigte Kategorien, statt sie zu entfernen.
+
+Unter «Stapelverarbeitung» legen Sie die Leerseiten-Schwelle zwischen 0.1 und 3 Prozent fest; der Standard ist
+0.5 Prozent. Die Einstellung wirkt, sobald die Stapelverarbeitung verfügbar ist.
+
 Unter «Benutzer» sehen Sie die Benutzer Ihres Mandanten als Karten. Über die Suche finden Sie einen Benutzer nach
 Name, Benutzername oder E-Mail; mit «Nächste Seite» und «Vorherige Seite» wechseln Sie die Ergebnisse. Öffnen Sie
 einen Benutzer, um Status, Anmeldeverfahren und seine Rechte zu sehen. Bei einem Rollenkonflikt ist die
@@ -38,11 +50,14 @@ Auswirkung. Nach einer Änderung sehen Sie eine Bestätigung oder bei Vorgängen
 Vier-Augen-Freigabe einen offenen Antrag.
 
 Auf der Benutzerseite und in der Liste sehen Sie, ob ein Benutzer einen Passkey eingerichtet hat, und wie viele; Gerätenamen oder
-andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey» und «Ohne Passkey». Beim «Zugang zurücksetzen»
-erscheint bei einem Benutzer mit Passkeys die Option «Passkeys löschen». Wählen Sie sie, wenn der Benutzer ein Gerät verloren hat:
-Das Archiv löscht dann zusätzlich zum Zurücksetzen alle seine Passkeys. Wie sonst beim Zurücksetzen richtet der Benutzer
-Passwort und Authenticator-App neu ein und kann danach bei Bedarf einen neuen Passkey einrichten. Das Zugriffsprotokoll
-nennt nur die Zahl der gelöschten Passkeys.
+andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey» und «Ohne Passkey». «Zugang zurücksetzen» und
+«Reaktivieren» beenden alle Sitzungen, widerrufen die PWA-Einwilligung und entfernen alle bisherigen Anmeldewege: Passwort,
+Einmalcode, Passkeys und die Google-Verknüpfung. Danach erhält die Person eine neue Einladung und richtet den Zugang neu ein. Das Zugriffsprotokoll
+nennt nur die Zahl der entfernten Passkeys.
+Schlägt ein Teilschritt von «Zugang zurücksetzen» fehl, bleibt das Konto gesperrt. Entsperren Sie das Konto und führen Sie
+unmittelbar danach «Zugang zurücksetzen» erneut aus. Wiederholen Sie das Vorgehen bis zum erfolgreichen Abschluss; erst dann gilt
+der Zugang als erneuert. Bereits versandte, noch gültige Einladungslinks werden dabei nicht widerrufen und bleiben bis zu ihrem
+Ablauf gültig.
 
 Sperren, Deaktivieren und Rollenänderungen verlangen eine Bestätigung vor dem Ausführen. Beim Löschen zeigt das Archiv
 zuerst die Zahl der zugehörigen Dokumente und Protokolleinträge. Sie müssen den Benutzernamen exakt eingeben und einen

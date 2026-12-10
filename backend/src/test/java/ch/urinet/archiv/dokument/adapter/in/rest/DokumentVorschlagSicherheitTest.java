@@ -1,12 +1,22 @@
 package ch.urinet.archiv.dokument.adapter.in.rest;
 
+import ch.urinet.archiv.dokument.domain.Dokument;
+import ch.urinet.archiv.dokument.domain.DokumentStatus;
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.SteuerVorschlagFilter;
+import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Rolle;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DokumentVorschlagSicherheitTest {
 
@@ -28,5 +38,39 @@ class DokumentVorschlagSicherheitTest {
 
         assertThat(DokumentResource.unsicher(vorschlag, sicherheit, new BigDecimal("0.5")))
                 .containsExactly("belegnummer");
+    }
+
+    @Test
+    void steuerVorschlaegeNurMitSteuerrechtInDokumentUndEingangskorb() {
+        Dokument dokument = new Dokument(UUID.randomUUID(), null, null, null, Instant.now(), "UPLOAD",
+                List.of(), "NORMAL", null, "probe", DokumentStatus.EINGANGSKORB, null, null, null, null,
+                false, null, 0, null, false, null, null, null,
+                "{\"titel\":\"Beleg\",\"steuerVorschlaege\":[{\"kategorieCode\":\"TEST\",\"betrag\":42}]}",
+                "{\"titel\":1,\"steuerVorschlaege\":0}", null, null, null, null, null, null, null);
+        for (Rolle rolle : Rolle.values()) {
+            Benutzer benutzer = new Benutzer("probe", rolle);
+            var detail = DokumentResource.dto(dokument, benutzer, JSON, List.of(), new BigDecimal("0.5"),
+                    List.of(), Map.of(), List.of());
+            var korb = DokumentResource.dtoImEingangskorb(dokument, benutzer, JSON, List.of(),
+                    new BigDecimal("0.5"), Map.of(), List.of(), List.of());
+            for (var antwort : List.of(detail, korb)) {
+                assertThat(antwort.vorschlag().path("titel").asText()).isEqualTo("Beleg");
+                assertThat(antwort.vorschlag().has("steuerVorschlaege")).isEqualTo(rolle == Rolle.INHABER);
+                assertThat(antwort.unsicher().contains("steuerVorschlaege")).isEqualTo(rolle == Rolle.INHABER);
+            }
+        }
+    }
+
+    @Test
+    void webseitenFilterEntferntSteuerdatenOhneDenUrsprungZuAendern() throws Exception {
+        JsonNode original = JSON.readTree("{\"titel\":\"Beleg\",\"steuerVorschlaege\":[{\"betrag\":42}]}");
+        JsonNode bereinigt = SteuerVorschlagFilter.ohneSteuerdaten(original);
+        assertThat(bereinigt.path("titel").asText()).isEqualTo("Beleg");
+        assertThat(bereinigt.has("steuerVorschlaege")).isFalse();
+        assertThat(original.has("steuerVorschlaege")).isTrue();
+        JsonNode ungueltig = JSON.readTree("[]");
+        assertThatThrownBy(() -> SteuerVorschlagFilter.ohneSteuerdaten(ungueltig))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(SteuerVorschlagFilter.ohneSteuerdaten(null)).isNull();
     }
 }

@@ -53,14 +53,20 @@ class ZapBaselineIT {
 
         String issuer = ConfigProvider.getConfig().getValue("quarkus.oidc.auth-server-url", String.class);
         RsaJsonWebKey schluessel = FakeKeycloak.schluesselDerRessource();
-        String apiToken = FakeKeycloak.signiertesJwt(schluessel, issuer, "zap-baseline",
-                List.of("inhaber", "mitarbeiter"));
-        zugangSchreiben(zugang.resolve("api-token"), apiToken);
-        HttpRequest apiAnfrage = HttpRequest.newBuilder(lokal.resolve("api/v1/api-tokens"))
-                .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer " + apiToken).GET().build();
-        assertThat(client.send(apiAnfrage, HttpResponse.BodyHandlers.discarding()).statusCode())
-                .as("Fake-Keycloak-Testtoken mit Inhaber- und Mitarbeiterrolle")
-                .isEqualTo(200);
+        for (String rolle : List.of("inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle")) {
+            String apiToken = FakeKeycloak.signiertesJwt(schluessel, issuer, "zap-" + rolle, List.of(rolle), 45);
+            zugangSchreiben(zugang.resolve("api-" + rolle), apiToken);
+            HttpRequest apiAnfrage = HttpRequest.newBuilder(lokal.resolve("api/v1/dokumentarten"))
+                    .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer " + apiToken).GET().build();
+            assertThat(client.send(apiAnfrage, HttpResponse.BodyHandlers.discarding()).statusCode())
+                    .as("Fake-Keycloak-Testtoken für " + rolle)
+                    .isEqualTo(200);
+            HttpRequest rechteAnfrage = HttpRequest.newBuilder(lokal.resolve("api/v1/api-tokens"))
+                    .timeout(Duration.ofSeconds(30)).header("Authorization", "Bearer " + apiToken).GET().build();
+            assertThat(client.send(rechteAnfrage, HttpResponse.BodyHandlers.discarding()).statusCode())
+                    .as("Inhaberrecht für " + rolle)
+                    .isEqualTo("inhaber".equals(rolle) ? 200 : 403);
+        }
 
         for (String stufe : List.of("oeffentlich", "mitglieder", "vorstand")) {
             String token = webseitenSchluessel.erstellen("urinet", "zap-baseline-lokal-" + stufe, "lesen", stufe,

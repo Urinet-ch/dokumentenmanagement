@@ -42,10 +42,12 @@ case "$(docker info --format '{{.Architecture}}')" in
     *) echo "Nicht unterstützte Docker-Architektur." >&2; exit 1 ;;
 esac
 zap="ghcr.io/zaproxy/zaproxy@$digest"
+zap_baseline="ghcr.io/zaproxy/zaproxy:stable"
 temurin_jre="eclipse-temurin@sha256:2ec98aa522c472deadfd2b7c5b39bca680e33ef522a53a72f10789bdf89a6bb5"
 temurin_jdk="eclipse-temurin@sha256:c7eef3dfeb81468533ea48c67bddaa8c7ca916454259e4d0d734d12bcff8e125"
 pgvector="pgvector/pgvector@sha256:01215e09bd4bd582d20230e025b6c971deeeffee49ceef1aae167e839cb62a7e"
 docker image inspect "$zap" >/dev/null 2>&1 || docker pull "$zap"
+docker image inspect "$zap_baseline" >/dev/null 2>&1 || docker pull "$zap_baseline"
 arbeit="$(mktemp -d "${TMPDIR:-/tmp}/zap-baseline-lokal.XXXXXXXX")"
 anker=""
 db=""
@@ -235,12 +237,52 @@ scan_und_sammeln() {
     fi
 }
 
+scan_baseline() {
+    local name=baseline-lokal status
+    mkdir "$arbeitsberichte/$name"
+    scanner="$(docker create --pull=never --network "container:$anker" \
+        --cap-drop ALL --security-opt no-new-privileges --memory 2g --workdir /zap \
+        --env HTTP_PROXY= --env HTTPS_PROXY= --env ALL_PROXY= \
+        --env http_proxy= --env https_proxy= --env all_proxy= \
+        --entrypoint /bin/sh "$zap_baseline" \
+        -c 'set -e; mkdir -p /zap/wrk; cd /zap/wrk; exec /zap/zap-baseline.py "$@"' sh \
+        -t "$url" -m 1 -T 5 -s -J bericht.json -w bericht.md -r bericht.html)"
+    set +e
+    docker start -a "$scanner" >"$arbeitsberichte/$name/zap.log" 2>&1
+    status=$?
+    set -e
+    if [ "$status" -le 2 ]; then
+        for bericht in bericht.json bericht.md bericht.html; do
+            docker cp "$scanner:/zap/wrk/$bericht" "$arbeitsberichte/$name/$bericht"
+            [ -s "$arbeitsberichte/$name/$bericht" ] || {
+                echo "ZAP-Baseline-Bericht $bericht ist leer." >&2
+                return 1
+            }
+        done
+    else
+        echo "ZAP-Baseline fehlgeschlagen; siehe zap.log." >&2
+    fi
+    docker rm -f "$scanner" >/dev/null
+    scanner=""
+    if [ "$status" -gt 2 ]; then
+        gesamt_status="$status"
+        fataler_scan=1
+    elif [ "$status" = 1 ]; then
+        gesamt_status=1
+    elif [ "$status" = 2 ] && [ "$gesamt_status" = 0 ]; then
+        gesamt_status=2
+    fi
+}
+
 for _ in 1; do
     scan_und_sammeln app "${url}q/openapi"
     [ "$fataler_scan" = 0 ] || break
     scan_und_sammeln webseite /zap/public-v1.yaml
     [ "$fataler_scan" = 0 ] || break
-    scan_und_sammeln app-authentisiert "${url}q/openapi" "$arbeit/zugang/api-token"
+    for rolle in inhaber mitarbeiter treuhaender geschaeftsstelle; do
+        scan_und_sammeln "app-$rolle" "${url}q/openapi" "$arbeit/zugang/api-$rolle"
+        [ "$fataler_scan" = 0 ] || break
+    done
     [ "$fataler_scan" = 0 ] || break
     for stufe in oeffentlich mitglieder vorstand; do
         scan_und_sammeln "webseite-$stufe" /zap/public-v1.yaml "$arbeit/zugang/webseite-$stufe" "$stufe"
@@ -248,6 +290,9 @@ for _ in 1; do
     done
     [ "$fataler_scan" = 0 ] || break
 done
+if [ "$fataler_scan" = 0 ]; then
+    scan_baseline
+fi
 touch "$arbeit/abgeschlossen"
 server_status="$(docker wait "$server")"
 docker logs "$server" >"$arbeitsberichte/testserver.log" 2>&1

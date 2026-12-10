@@ -13,7 +13,8 @@ final class RechtematrixZelle {
             "404", Ergebnis.NICHT_SICHTBAR,
             "nur eigene ²", Ergebnis.NUR_EIGENE,
             "erlaubt (nur lesend)", Ergebnis.NUR_LESEND,
-            "nur selbst erfasste", Ergebnis.NUR_SELBST_ERFASSTE);
+            "nur selbst erfasste", Ergebnis.NUR_SELBST_ERFASSTE,
+            "nur mit Jahresfreigabe", Ergebnis.NUR_MIT_JAHRESFREIGABE);
 
     private RechtematrixZelle() {
     }

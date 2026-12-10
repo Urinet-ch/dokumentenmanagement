@@ -18,6 +18,7 @@ import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.ConfigProvider;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.services.s3.S3Client;
 
 import java.io.IOException;
@@ -49,6 +50,7 @@ import java.util.stream.IntStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu den Aufgaben 4.1 bis 4.3 (Req 2.18, 13.1–13.11): Upload über {@code POST /api/v1/importe/crm},
@@ -83,39 +85,50 @@ public class CsvImportSchritte {
     private CompletableFuture<Void> sperre;
 
     @After
-    public void aufraeumen() throws Exception {
-        sperreFreigeben();
-        if (mitschnitt != null) {
-            mitschnitt.close();
-            mitschnitt = null;
-        }
-        if (!benutzt) {
-            return;
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (String schema : SCHEMAS) {
-                for (String tabelle : List.of("import_zeile", "import_lauf", "import_zuordnung", "verkaufschance")) {
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + schema + "." + tabelle)) {
+    public void aufraeumen() {
+        assertAll("CSV-Import zurücksetzen",
+                this::sperreFreigeben,
+                () -> {
+                    if (mitschnitt != null) {
+                        mitschnitt.close();
+                        mitschnitt = null;
+                    }
+                },
+                () -> { if (benutzt) importdatenEntfernen(); },
+                () -> { if (benutzt) kontakte.clear(); });
+    }
+
+    private void importdatenEntfernen() throws SQLException {
+        assertAll("Importdaten entfernen",
+                () -> assertAll("Mandanten zurücksetzen", SCHEMAS.stream()
+                        .<Executable>map(schema -> () -> importdatenEntfernen(schema))),
+                () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from public.auftrag where typ in ('CSV_VORSCHAU', 'CSV_UEBERNEHMEN')")) {
                         loeschen.executeUpdate();
                     }
-                }
+                });
+    }
+
+    private void importdatenEntfernen(String schema) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            for (String tabelle : List.of("import_zeile", "import_lauf", "import_zuordnung", "verkaufschance")) {
                 try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + schema + ".kontakt where id = any(?)")) {
-                    loeschen.setArray(1, verbindung.createArrayOf("uuid", kontakte.values().toArray()));
-                    loeschen.executeUpdate();
-                }
-                try (PreparedStatement loeschen = verbindung.prepareStatement(
-                        "delete from " + schema + ".kontakt where quelle = 'CSV_IMPORT'")) {
+                        "delete from " + schema + "." + tabelle)) {
                     loeschen.executeUpdate();
                 }
             }
             try (PreparedStatement loeschen = verbindung.prepareStatement(
-                    "delete from public.auftrag where typ in ('CSV_VORSCHAU', 'CSV_UEBERNEHMEN')")) {
+                    "delete from " + schema + ".kontakt where id = any(?)")) {
+                loeschen.setArray(1, verbindung.createArrayOf("uuid", kontakte.values().toArray()));
+                loeschen.executeUpdate();
+            }
+            try (PreparedStatement loeschen = verbindung.prepareStatement(
+                    "delete from " + schema + ".kontakt where quelle = 'CSV_IMPORT'")) {
                 loeschen.executeUpdate();
             }
         }
-        kontakte.clear();
     }
 
     @Angenommen("im Mandanten «{word}» gibt es diese Kontakte für den Abgleich:")

@@ -30,7 +30,7 @@ Funktionalität: Upload von Dateien
       | fax.tif    | NEU    |
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion   | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | ERFASSEN |          |    |       |            |
+      | inhaber-urinet | INHABER | ERFASSEN |          | 127.0.0.1 |       |            |
     Und steht jedes neue Dokument im Status «NEU» als «PERSONAL» mit Quelle «UPLOAD» und Erfasser «inhaber-urinet»
     Und hält das Archiv zu jeder neuen Datei die SHA-256 der gesendeten Bytes mit Empfangszeitpunkt fest
     Und liegt jede neue Datei unverändert unter «eingang/» im Bucket von «urinet»
@@ -405,7 +405,7 @@ Funktionalität: Upload von Dateien
       | Team {U+1F468}{U+200D}{U+1F469}.pdf | NEU    |
     Und hat jedes neue Dokument den Dateinamen «Team {U+1F468}{U+200D}{U+1F469}.pdf» und keinen Titel
 
-  @req-3.12 @req-16.7
+  @req-3.12 @req-16.7 @infra-manifest-testaufraeumen
   Szenario: Der Dateiname erscheint nicht in Log, Zugriffsprotokoll, Aufträgen, S3-Schlüsseln, KI-Aufruf und Download
     Angenommen die Verarbeitung ist bereit
     Und das Sprachmodell ist bereit

@@ -19,19 +19,32 @@
       <h2 id="konto-person">{{ texte.person.titel }}</h2>
       <dl>
         @if (person.name) {
-          <dt>{{ texte.person.name }}</dt><dd><bdi>{{ person.name }}</bdi></dd>
+          <dt>{{ texte.person.name }}</dt>
+          <dd>
+            <bdi>{{ person.name }}</bdi>
+          </dd>
         }
         @if (person.benutzername) {
-          <dt>{{ texte.person.benutzername }}</dt><dd><bdi>{{ person.benutzername }}</bdi></dd>
+          <dt>{{ texte.person.benutzername }}</dt>
+          <dd>
+            <bdi>{{ person.benutzername }}</bdi>
+          </dd>
         }
         @if (person.email) {
-          <dt>{{ texte.person.email }}</dt><dd><bdi>{{ person.email }}</bdi></dd>
+          <dt>{{ texte.person.email }}</dt>
+          <dd>
+            <bdi>{{ person.email }}</bdi>
+          </dd>
         }
         @if (person.rolle) {
-          <dt>{{ texte.person.rolle }}</dt><dd>{{ rollen[person.rolle] }}</dd>
+          <dt>{{ texte.person.rolle }}</dt>
+          <dd>{{ rollen[person.rolle] }}</dd>
         }
         @if (person.mandant) {
-          <dt>{{ texte.person.mandant }}</dt><dd><bdi>{{ person.mandant }}</bdi></dd>
+          <dt>{{ texte.person.mandant }}</dt>
+          <dd>
+            <bdi>{{ person.mandant }}</bdi>
+          </dd>
         }
       </dl>
       <p class="nebentext">{{ texte.person.hinweis }}</p>
@@ -59,7 +72,8 @@
                 rel="noopener noreferrer"
                 [attr.aria-label]="texte.sicherheit.neuerTab(einstieg.text)"
                 [attr.data-test]="'konto-' + einstieg.test"
-              >{{ einstieg.text }}</a>
+                >{{ einstieg.text }}</a
+              >
             } @else {
               <button
                 mat-stroked-button
@@ -67,7 +81,9 @@
                 disabled
                 aria-describedby="konto-offline"
                 [attr.data-test]="'konto-' + einstieg.test"
-              >{{ einstieg.text }}</button>
+              >
+                {{ einstieg.text }}
+              </button>
             }
           </li>
         }
@@ -87,9 +103,18 @@
           [attr.aria-pressed]="farbschema.wahl() === schema.wert"
           [attr.data-test]="'farbschema-' + schema.wert"
           (click)="farbschema.waehlen(schema.wert)"
-        >{{ schema.text }}</button>
+        >
+          {{ schema.text }}
+        </button>
       }
     </div>
+    @if (mitRolle()) {
+      <p>
+        <a mat-stroked-button routerLink="/" [queryParams]="{ anpassen: '' }">{{
+          texte.darstellung.startseiteAnpassen
+        }}</a>
+      </p>
+    }
   </section>
 
   @if (mitRolle()) {
@@ -99,7 +124,13 @@
         <app-info [text]="texte.hilfe.hinweis" [zu]="texte.hilfe.titel" />
       </div>
       <div class="aktionen">
-        <a mat-stroked-button routerLink="/" [queryParams]="{ einfuehrung: '' }" (click)="vermerk.neuBeginnen()">{{ erneutText }}</a>
+        <a
+          mat-stroked-button
+          routerLink="/"
+          [queryParams]="{ einfuehrung: '' }"
+          (click)="vermerk.neuBeginnen()"
+          >{{ erneutText }}</a
+        >
         <a routerLink="/hilfe">{{ texte.hilfe.anleitung }}</a>
       </div>
     </section>
@@ -109,7 +140,9 @@
     <h2 id="konto-geraet">{{ texte.geraet.titel }}</h2>
     @if (darfErfassen()) {
       <p data-test="konto-aufnahmen">{{ texte.geraet.aufnahmen(aufnahmen()) }}</p>
-      <p><a routerLink="/erfassen">{{ texte.geraet.zurListe }}</a></p>
+      <p>
+        <a routerLink="/erfassen">{{ texte.geraet.zurListe }}</a>
+      </p>
     }
     @if (frageOffen()) {
       <div class="hinweis warnung" role="alert" data-test="konto-entfernen-frage">
@@ -117,16 +150,30 @@
         <p>{{ texte.geraet.frage }}</p>
       </div>
       <div class="aktionen">
-        <button mat-flat-button type="button" data-test="konto-entfernen-ja" (click)="entfernen()">{{ texte.geraet.bestaetigen }}</button>
-        <button mat-button type="button" (click)="frageOffen.set(false)">{{ texte.geraet.abbrechen }}</button>
+        <button mat-flat-button type="button" data-test="konto-entfernen-ja" (click)="entfernen()">
+          {{ texte.geraet.bestaetigen }}
+        </button>
+        <button mat-button type="button" (click)="frageOffen.set(false)">
+          {{ texte.geraet.abbrechen }}
+        </button>
       </div>
     } @else {
-      <button mat-button type="button" class="knopf-gefahr" data-test="konto-entfernen" (click)="fragen()">{{ texte.geraet.entfernen }}</button>
+      <button
+        mat-button
+        type="button"
+        class="knopf-gefahr"
+        data-test="konto-entfernen"
+        (click)="fragen()"
+      >
+        {{ texte.geraet.entfernen }}
+      </button>
     }
     @if (ergebnis() === 'entfernt') {
       <p class="hinweis ok" role="status" data-test="konto-entfernt">{{ texte.geraet.entfernt }}</p>
     } @else if (ergebnis() === 'fehler') {
-      <p class="hinweis gefahr" role="alert" data-test="konto-entfernen-fehler">{{ texte.geraet.fehler }}</p>
+      <p class="hinweis gefahr" role="alert" data-test="konto-entfernen-fehler">
+        {{ texte.geraet.fehler }}
+      </p>
     }
   </section>
 

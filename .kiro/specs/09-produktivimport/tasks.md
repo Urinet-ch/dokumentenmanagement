@@ -57,7 +57,7 @@ zu den Wellen 27 bis 29.
   - JUnit mit MINA-Client: Upload, Passwort abgelehnt, Shell abgelehnt.
   - _Anforderungen: 1.2, 1.3_
 
-- [ ] 27.4 Spike SFTP mit dem Scanner [Fabian]
+- [x] 27.4 Spike SFTP mit dem Scanner [Fabian]
   - Prototyp aus 27.3 lokal starten; am Gerät Firmware prüfen, Schlüsselpaar erzeugen, Profil «Archiv Stapel» mit
     Host-Schlüssel anlegen, Testscan mit Testseiten senden (keine echten Belege).
   - Bei Fehlschlag Verfahren schrittweise erweitern (nur im Prototyp) und das Log auswerten.
@@ -65,6 +65,9 @@ zu den Wellen 27 bis 29.
     Schreiben, nötige SFTP-Operationen, Dauer für 50 Blatt; Entscheid E6 endgültig, betroffene Aufgaben anpassen.
   - _Anforderungen: 0.2, 0.3, 0.4, 0.5_
   - _Abhängig von: 27.3_
+  - Erledigt 30.11.2026: Bericht `docs/spikes/09-scanner-sftp.md`. Nötig ist nur `ssh-rsa`; das Gerät schreibt direkt
+    unter dem Endnamen. E6 = SFTP (Fabian). Die Dauer für 50 Blatt und das Abbruchverhalten misst Fabian beim ersten
+    Einsatz (28.6).
 
 - [x] 27.5 Trennblatt-Generator [Backend] [Frontend]
   - `TrennblattService` (ZXing `QRCodeWriter`, PDFBox A4 doppelseitig, eingebettete Schrift), `POST /api/v1/trennblaetter`.
@@ -84,24 +87,27 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 27.2_
 
 ## Welle 28 — Scan-Eingang und Stapelverarbeitung
-- [ ] 28.1 Datenmodell Stapel [Backend]
+- [x] 28.1 Datenmodell Stapel [Backend]
   - Changesets `stapel`, `stapel_seite`, Spalten `dokument.stapel_id`, `stapel_von`, `stapel_bis`; Auftragstypen.
   - Verbindlich (10.6): Die Prüfsummen-Abfrage aus 27.6 (`JdbcQuellenRegister.vorhandenePruefsummen`) meldet auch
     die SHA-256 nicht verworfener Stapel-Originale; für Benutzer nur Stapel, die sie sehen dürfen (Sichtregel mit
     dieser Aufgabe festlegen, Vorgabe wie bei Dokumenten), für das Import-Token alle. Szenario dazu unter `@req-10.6`.
-  - 5.1 und 5.2 bleiben bis zum Integrationstest der Erfassung und Zuordnung in 28.5/28.8 Teilnachweise.
+  - 5.1 und 5.2 sind im Rundlauf 28.5/28.8 mit den vollständigen Protokollfeldern und Dokumentverweisen geprüft.
   - _Anforderungen: 5.1, 5.2, 10.6_
 
-- [ ] 28.2 Dienst `sftp` vollständig [Backend]
+- [x] 28.2 Dienst `sftp` vollständig [Backend] (PR #830)
+  - Umsetzung Dienst in #830; Teilnachweise 1.1/1.10 mit 28.4.
   - Ausbau des Prototyps nach dem Spike: Rechte nach 1.4 im Accessor, Sperre je Quelladresse, Sitzungs- und
     Grössengrenzen, ältere Verfahren nur nach Spike-Liste mit Begründung im README des Moduls, Secret-Dateien
     `archiv_sftp_hostkey` und `archiv_sftp_schluessel`.
   - Sicherheitstests mit MINA-Client: Passwort, Keyboard-Interactive, Shell, Exec, Weiterleitung, Löschen, `mkdir`,
     Links, `..`, Lesen fremder Dateien abgelehnt.
-  - _Anforderungen: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 1.10_
+  - Aus Spike 27.4: ältere Verfahren nur `ssh-rsa` (Begründung im README); Host-Schlüssel des Betriebs enthält
+    zusätzlich einen RSA-Schlüssel.
+  - _Anforderungen: 1.2, 1.3, 1.4, 1.5, 1.7_
   - _Abhängig von: 27.4_
 
-- [ ] 28.3 Compose, Härtung und Budget [Infra]
+- [x] 28.3 Compose, Härtung und Budget [Infra] (PR #836)
   - Dienst `sftp` und Volume `archiv_eingang` in `deploy/infomaniak/compose.yml` (Limits nach E11), Einbindung des
     Volumes in `api`; `DeployHaertungTest`, `tools/pruefe_compose_konsistenz.py` und
     `.github/scripts/pruefe-speicherbudget.py` (Skript, kein Workflow) für den neuen Dienst.
@@ -110,17 +116,36 @@ zu den Wellen 27 bis 29.
   - _Abhängig von: 27.1, 28.2_
 
 - [ ] 28.4 Weg nach aussen, Workflow und Secrets [Fabian]
-  - Infra-Repo der VPS nach E10 (TCP-Eingang, Compose-Policy, ufw, Cloud-Firewall, Freigabe `<heim-adresse>`).
-  - Patch aus 28.3 in `.github/workflows/infomaniak-deploy.yml` übernehmen; GitHub-Secrets für Host-Schlüssel und
-    autorisierte Schlüssel anlegen; Deploy nur über den Workflow.
-  - _Anforderungen: 1.6_
+  - Der öffentliche Eingang mit IP-Freigabe bleibt bis zum geplanten Cutover aktiv (#847, #848 und #864).
+    Vorher den Relais-PR mergen, den Dienst auf dem Heimserver einrichten und aktivieren, seine Konfiguration setzen
+    und den LAN-Zugang auf den Scanner begrenzen; Tailscale auf der VPS auf Bereitschaft prüfen.
+  - Vor dem Umschalten Tailnet-Zugangsregeln für den VPS-Port auf das Relais einschränken und prüfen;
+    den lokalen SFTP-Docker-Test im VPS-Repo und die Prüfung auf unmarkierte alte Firewall-Regeln beachten.
+    Erkannte Altregeln im Wartungsfenster anhand des vollständigen Regelsatzes zuordnen und nur überflüssige
+    SFTP-Regeln entfernen; fremde Freigaben nicht pauschal löschen.
+  - Im Wartungsfenster den VPS-Infra-PR mergen und `einrichten.sh` mit `SFTP_MODUS=tailnet` ausführen,
+    `ARCHIV_SFTP_ALLOWED_CIDRS=172.31.254.1/32` setzen und über den Deploy-Workflow übernehmen; das Scanner-Profil
+    auf den Relais-Eingang mit geprüftem Host-Fingerabdruck umstellen. Den gesamten SFTP-Weg mit erlaubter und
+    nicht erlaubter LAN- und Tailnet-Quelle prüfen; erst bei Erfolg den öffentlichen Cloud-Firewall-Eintrag entfernen.
+  - Bei Fehlern im Wartungsfenster den öffentlichen Modus mit bisherigem Port und `SFTP_MODUS=oeffentlich`
+    wiederherstellen, die Cloud-Firewall auf die bisherigen Quellbereiche beschränken, die bisherige App-Allowlist
+    über den Deploy-Workflow und das bisherige Scanner-Profil zurücksetzen und den gesamten öffentlichen Scan-Weg
+    erneut prüfen. Der fachliche Rückfall «kein Eingang von aussen» ersetzt diesen Rollback nicht.
+  - Netz `web-archiv` und vertrauenswürdige Proxy-Netze prüfen; GitHub-Secrets für Host-Schlüssel und autorisierte
+    Schlüssel bereitstellen. Deploy nur über den Workflow.
+  - _Anforderungen: 1.1, 1.6, 1.10_
   - _Abhängig von: 28.3_
 
-- [ ] 28.5 Scan-Eingang im Worker [Backend]
+- [x] 28.5 Scan-Eingang im Worker [Backend]
   - `ScanEingangTakt`, `StapelEmpfang.annehmen` (Prüfungen, SHA-256 zuerst, Ablage unter `eingang/stapel/`, Löschen
     lokal, Auftrag `STAPEL_ANALYSE`), Zuordnung Verzeichnis → Mandant aus der Konfiguration, Benachrichtigung bei
     Fehlern.
-  - Integrationstest mit dem Dienst aus 28.2 und MINA-Client; zwei Mandanten.
+  - Integrationstest mit dem vollständigen SFTP-Dienst in-process und MINA-Client; zwei Mandanten. Rundläufe mit
+    Analyse und Trennung belegen die Profile und die Scan-Herkunft der erzeugten Dokumente.
+  - Aus Spike 27.4: Das Gerät schreibt direkt unter dem Endnamen. Nur Dateien übernehmen, deren Schliessen der
+    Dienst ohne Fehler protokolliert hat; abgebrochene Übertragungen gelten als unvollständig. Der Dienst aus 28.2
+    veröffentlicht nach erfolgreichem SFTP-Schliessen atomar; der Worker liest nur abgeschlossene Profil-Dateien
+    und ignoriert `.sftp-staging`.
   - _Anforderungen: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8_
   - _Abhängig von: 28.1, 28.2_
 
@@ -132,44 +157,64 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 2.4, 6.3_
   - _Abhängig von: 27.5, 28.4_
 
-- [ ] 28.7 Seitenanalyse und Leerseiten [Backend]
+- [x] 28.7 Seitenanalyse und Leerseiten [Backend]
   - `SeitenAnalyse` im Auftrag `STAPEL_ANALYSE`: Rastern mit 150 dpi seitenweise, QR mit ZXing (normal und
     invertiert, Swiss QR bleibt Inhalt), Leerseiten mit Rand 5 % und Schwelle des Mandanten (Einstellung Spec 06,
     Klasse (a)), Ergebnis in `stapel_seite`.
+  - Erledigt: Kern in #811, Auftragsverdrahtung und End-to-End-Rundlauf in 28.5; die Auftragszeitgrenze umfasst
+    Download und Analyse.
   - _Anforderungen: 3.1, 4.1, 4.2_
   - _Abhängig von: 28.5_
 
-- [ ] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend]
-  - `StapelTrenner` als reine Funktion mit mindestens 15 tabellengetriebenen Fällen (design.md, Abschnitt 3).
+- [x] 28.8 StapelTrenner und Erzeugung der Dokumente [Backend] – umgesetzt in #813.
+  - `StapelTrenner` als reine Funktion mit 21 tabellengetriebenen Fällen (design.md, Abschnitt 3).
   - `StapelDokumentErzeuger`: `importPage` verlustfrei, Erfassung über `DokumentErfassen.imKontextErfassen` mit
-    Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze 50 MB je Auszug.
-  - Rundlauftest mit Trennblättern aus 27.5 (synthetischer Stapel, gedrehte Seiten, Swiss-QR-Seite).
+    Quelle `SCAN`, ohne Dateinamen, Rückrollen bei Abbruch, Grenze aus `archiv.upload.max-datei` je Auszug und
+    Seitenbilanz gegen die Seitenzahl des Originals.
+  - Rundlauftest mit synthetischem Stapel, gedrehten Seiten, Swiss-QR-Seite und knapp leerer Rückseite; zusätzlich
+    Abbruch-, Seitenbilanz-, Auszugsgrenzen- und Stapelprotokolltests. Integrationstest mit echtem
+    `DokumentErfassen` und MinIO prüft Rollback nach der zweiten Erfassung und den Erfolgsfall.
   - _Anforderungen: 2.5, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7, 3.8, 4.3, 4.4, 4.5, 6.4_
   - _Abhängig von: 27.5, 28.7_
 
-- [ ] 28.9 Lebenszyklus Stapel-Original [Backend]
+- [x] 28.9 Lebenszyklus Stapel-Original [Backend]
+  - Umgesetzt in #827; `StapelAbschlussAusloesen` ist die konkrete `@ApplicationScoped`-Klasse mit
+    `@Transactional(MANDATORY)`. Die Integration in den Stapeltrenner erfolgt in der Transaktion, die `GETRENNT`
+    festhält und den Abschlussauftrag einreiht.
   - `StapelAbschluss`: Kopie nach `archiv/`, Prüfsummenvergleich, Sperre nach 5.4, Manifest und Prüflauf; bei «alle
     verworfen» Löschen mit Protokoll.
   - Test mit MinIO (Object Lock): archiviertes Stapel-Original nicht löschbar, Manifest enthält es.
   - _Anforderungen: 5.3, 5.4, 5.5, 5.6, 5.8_
   - _Abhängig von: 28.8_
 
-- [ ] 28.10 Stapel in der Web-App [Backend] [Frontend]
+- [x] 28.10 Stapel in der Web-App [Backend] [Frontend]
   - `StapelResource` nach design.md (A25, A26); Seite «Stapel» mit Liste, Protokoll, Seitenvorschau, Aktionen «neu
     analysieren» und «als ein Dokument übernehmen»; Hinweis auf angehaltene Stapel im Eingangskorb; im Dokument
     Link «aus Stapel …, Seiten x bis y» nur mit A25. Anleitung und Hilfe-Katalog nachgeführt.
+  - Das Stapelprotokoll zeigt die Seiten mit «knapp leer» an (Entscheid Fabian, 30.11.2026).
+  - Umsetzung: PR #833.
   - _Anforderungen: 3.9, 5.7, 15.2_
   - _Abhängig von: 28.8_
 
-- [ ] 28.11 Rückfall Scan per E-Mail [Backend]
+- [ ] 28.11 Rückfall Scan per E-Mail [Backend] — **entfällt, E6 = SFTP (Entscheid Fabian 30.11.2026)** (nicht umsetzen)
   - Nur wenn E6 den E-Mail-Eingang wählt oder als zweiten Weg will; sonst im PR von 27.4 als entfallen vermerkt.
   - Spalte `integration_mail.scanner_absender`, `MailErfassen` gibt Anhänge dieser Absender an `StapelEmpfang`.
   - _Anforderungen: 2.10_
   - _Abhängig von: 28.5_
 
-- [ ]* 28.12 Scanqualität [Backend] [Frontend]
+- [x]* 28.12 Scanqualität [Backend] [Frontend]
   - Effektive Auflösung, Zeichen je Seite, `dokument_seite_vermerk`, Anzeige im Eingangskorb.
+  - Umsetzung: PR #837.
   - _Anforderungen: 13.1, 13.2, 13.3_
+
+- [x] 28.13 Sperre des Stapel-Originals nachführen [Backend]
+  - Ändert sich nach dem Abschluss die Vorgabe eines archivierten Dokuments des Stapels (späteres `aufbewahren_bis`,
+    unbefristet, Wechsel zu einer Art mit `gesetzliche_pflicht`, Spec 01, Req 9.7), die Sperre des archivierten
+    Stapel-Originals in derselben Änderung über `AblagePort.sperreVerlaengern` mitführen (nie verkürzen) und
+    `stapel.sperre_bis`, `gesetzliche_pflicht`, `aufbewahren_bis` nachtragen (Auslegung in design.md, Umsetzung 28.9).
+  - Erledigt in #832.
+  - _Anforderungen: 5.4_
+  - _Abhängig von: 28.9_
 
 ## Welle 29 — Quellen, Dubletten und Vollständigkeit
 - [x] 29.1 Quellen in Werkzeugen und Web-App [Backend] [Frontend]
@@ -214,9 +259,9 @@ zu den Wellen 27 bis 29.
     Bestätigen; Sichtbarkeit nach 11.4.
   - _Anforderungen: 11.1, 11.2, 11.3, 11.4, 11.5, 11.6, 11.7, 11.9, 11.10_
   - _Abhängig von: 29.3_
-  - [ ] 29.5a Volltexte nur laden, wenn der Hash fehlt (Folgearbeit vor Produktivimport; Soll 3 aus Review #776).
+  - [x] 29.5a Volltexte nur laden, wenn der Hash fehlt (Folgearbeit vor Produktivimport; Soll 3 aus Review #776).
     - _Anforderungen: 11.2_
-  - [ ] 29.5b Tests für die Entscheidaktionen FASSUNG, UNTERSCHRIEBEN, ANHANG und VERWERFEN (Folgearbeit vor
+  - [x] 29.5b Tests für die Entscheidaktionen FASSUNG, UNTERSCHRIEBEN, ANHANG und VERWERFEN (Folgearbeit vor
     Produktivimport; Soll 4 aus Review #776).
     - _Anforderungen: 11.6_
 
@@ -226,23 +271,29 @@ zu den Wellen 27 bis 29.
   - _Anforderungen: 11.4, 11.6_
   - _Abhängig von: 29.5_
 
-- [ ] 29.7 Hauptfassung in Auswertungen [Backend]
+- [x] 29.7 Hauptfassung in Auswertungen [Backend]
   - `kennzahl`, `offene_posten`, `fristen`, Lückenbericht, Regel `EINDEUTIG`, Zähler der Suche und Jahresexport
     (`belegliste.csv` nur Hauptfassungen, Beilagen unter `beilagen/`) filtern `hauptfassung = true`.
   - Test: derselbe Beleg aus drei Quellen zählt einmal.
   - _Anforderungen: 11.8_
   - _Abhängig von: 29.5_
 
-- [ ] 29.8 Vollständigkeitsbericht [Backend] [Frontend]
+- [x] 29.8 Vollständigkeitsbericht [Backend] [Frontend] – umgesetzt in #779; Startwerte FOLGE offen (Fabian)
   - `VollstaendigkeitBericht` auf dem Lückenbericht plus Prüfungen Quellen, Eingangskorb und Stapel;
     `luecke_begruendung` (A29); Endpunkte; PDF-Fassung; Einbindung in Jahresexport und Chat-Werkzeug
-    `vollstaendigkeit`; neue Regeln `FOLGE` in der Konfiguration `urinet` erst mit den Startwerten von Fabian (K11).
+    `vollstaendigkeit`. Neue Regeln `FOLGE` in der Konfiguration `urinet` folgen mit den Startwerten (K11) in 29.8a.
   - Seite «Vollständigkeit» mit Geschäftsjahr, Lücken, Begründen und Zurückziehen; Anleitung nachgeführt.
   - Test mit synthetischen Lücken und Begründungen.
-  - _Anforderungen: 12.1, 12.2, 12.3, 12.4, 12.5, 12.6, 12.7, 15.2_
+  - _Anforderungen: 12.1, 12.3, 12.4, 12.5, 12.6, 12.7, 15.2_
   - _Abhängig von: 27.6, 29.7_
 
-- [ ] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend]
+- [ ] 29.8a Startwerte für die Vollständigkeitsregeln [Fabian] [Backend]
+  - Nach dem Entscheid K11 die Regeln für Offerten und Lieferantenbelege sowie Beginn und Startmonate der
+    bestehenden Regeln als neue Konfigurationsversion ergänzen.
+  - _Anforderungen: 12.2_
+  - _Abhängig von: 29.8_
+
+- [x] 29.9 Verfahrensbeschreibung ergänzen [Fabian] [Backend] – umgesetzt in #842, inhaltlich freigegeben durch Fabian (Merge 01.12.2026).
   - Abschnitte Scanprofile, Trennblätter, Stapelprotokoll und Seitenbilanz, Leerseiten, fachliche Dubletten, Papier,
     verworfene Seiten im Stapel-Original (E13); Anhang zum Scan-Eingang; Längengrenze nach Spec 01, 16.6.
   - _Anforderungen: 14.1, 14.2, 14.3_
@@ -252,6 +303,7 @@ zu den Wellen 27 bis 29.
   - Probestapel nach 16.1 (synthetische Seiten, Trennblätter aus 27.5) in einem Testmandanten scannen; erwartete
     Dokumente und Seiten mit dem Stapelprotokoll vergleichen; Speichermessung nach 2.9.
   - Ergebnis in `docs/abnahme/09-probelauf.md`. **Gate Probelauf:** alle Dokumente korrekt, Bilanz stimmt.
+  - Vorbereitung: PR #843 (Generator, Erwartungsdatei, Vergleichswerkzeug und Abnahmevorlage).
   - _Anforderungen: 2.9, 16.1_
   - _Abhängig von: 28.6, 28.10, 29.1_
 

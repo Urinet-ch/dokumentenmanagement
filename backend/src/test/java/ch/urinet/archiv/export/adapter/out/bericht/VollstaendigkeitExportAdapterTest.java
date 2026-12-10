@@ -1,0 +1,86 @@
+package ch.urinet.archiv.export.adapter.out.bericht;
+
+import ch.urinet.archiv.export.domain.Export;
+import ch.urinet.archiv.export.domain.ExportStatus;
+import ch.urinet.archiv.ki.application.chat.WerkzeugDaten;
+import ch.urinet.archiv.ki.application.chat.WerkzeugTransaktion;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayOutputStream;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class VollstaendigkeitExportAdapterTest {
+
+    @TempDir Path arbeit;
+
+    @Test
+    void beideDateienNutzenDenselbenBerichtUndLoeschenDieArbeitsdatei() throws Exception {
+        var berichtsdaten = new VollstaendigkeitBerichtDaten(2026, new VollstaendigkeitBestand.Stand(0, 0, true, 0),
+                false, false, List.of(new VollstaendigkeitBerichtDaten.Kategorie("test", "ART", List.of())));
+        AtomicBoolean lesend = new AtomicBoolean();
+        WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{WerkzeugDaten.class}, (proxy, methode, args) -> {
+                    if (methode.getName().equals("nurLesend")) {
+                        lesend.set(true);
+                    }
+                    return null;
+                });
+        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
+            @Override
+            public VollstaendigkeitBerichtDaten erstellen(MandantCode mandant, int jahr, Sichtregel sicht) {
+                assertThat(lesend).isTrue();
+                assertThat(mandant.wert()).isEqualTo("urinet");
+                assertThat(jahr).isEqualTo(2026);
+                assertThat(sicht.benutzer()).isEqualTo("testbenutzer");
+                return berichtsdaten;
+            }
+        };
+        ObjectMapper json = new ObjectMapper();
+        var adapter = new VollstaendigkeitExportAdapter(bericht, (datenstand, ziel) -> {
+            assertThat(datenstand).isSameAs(berichtsdaten);
+            try {
+                Files.writeString(ziel, "synthetisches PDF");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }, json, daten, new WerkzeugTransaktion(), arbeit);
+
+        var dateien = adapter.erstellen(new MandantCode("urinet"), export("INHABER"));
+        var ausJson = new ByteArrayOutputStream();
+        var ausPdf = new ByteArrayOutputStream();
+        dateien.json().schreiben(ausJson);
+        dateien.pdf().schreiben(ausPdf);
+        assertThat(json.readTree(ausJson.toByteArray()).path("geschaeftsjahr").asInt()).isEqualTo(2026);
+        assertThat(ausPdf.toString()).isEqualTo("synthetisches PDF");
+        try (var dateiliste = Files.list(arbeit)) {
+            assertThat(dateiliste).isEmpty();
+        }
+        assertThatThrownBy(() -> adapter.erstellen(new MandantCode("urinet"), export("MITARBEITER")))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private static Export export(String rolle) {
+        return new Export(UUID.randomUUID(), 2026, ExportStatus.OFFEN, Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), "testbenutzer", rolle, Instant.EPOCH,
+                Optional.empty(), Optional.empty(), Optional.empty());
+    }
+}

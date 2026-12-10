@@ -97,6 +97,10 @@ public class ImapPostfach implements PostfachPort {
     private final long maxGroesse;
     private final Duration zurueckstellen;
     private final long eingebettetAb;
+    private final String authservId;
+    private final int mimeTiefe;
+    private final Duration zerlegungZeitgrenze;
+    private final Duration htmlZeitgrenze;
     private final Clock uhr;
     /** Gescheiterte Nachrichten (Postfach, UIDVALIDITY, UID) → frühester nächster Versuch. */
     private final Map<String, Instant> zurueckgestellt = new ConcurrentHashMap<>();
@@ -109,13 +113,40 @@ public class ImapPostfach implements PostfachPort {
                         @ConfigProperty(name = "archiv.mail.arbeitsverzeichnis") Path arbeitsverzeichnis,
                         @ConfigProperty(name = "archiv.mail.max-groesse") MemorySize maxGroesse,
                         @ConfigProperty(name = "archiv.mail.zurueckstellen") Duration zurueckstellen,
-                        @ConfigProperty(name = "archiv.mail.eingebettet-ab") MemorySize eingebettetAb) {
+                        @ConfigProperty(name = "archiv.mail.eingebettet-ab") MemorySize eingebettetAb,
+                        @ConfigProperty(name = "archiv.mail.authserv-id") Optional<String> authservId,
+                        @ConfigProperty(name = "archiv.mail.mime-max-tiefe") int mimeTiefe,
+                        @ConfigProperty(name = "archiv.mail.zerlegung-zeitgrenze") Duration zerlegungZeitgrenze,
+                        @ConfigProperty(name = "archiv.mail.html-zeitgrenze") Duration htmlZeitgrenze) {
         this(zeitgrenze, archiviert, quarantaene, caDatei, arbeitsverzeichnis, maxGroesse.asLongValue(), zurueckstellen,
-                eingebettetAb.asLongValue(), Clock.systemUTC());
+                eingebettetAb.asLongValue(), authservId.orElse(""), Clock.systemUTC(), mimeTiefe,
+                zerlegungZeitgrenze, htmlZeitgrenze);
     }
 
     ImapPostfach(Duration zeitgrenze, String archiviert, String quarantaene, Optional<Path> caDatei,
                  Path arbeitsverzeichnis, long maxGroesse, Duration zurueckstellen, long eingebettetAb, Clock uhr) {
+        this(zeitgrenze, archiviert, quarantaene, caDatei, arbeitsverzeichnis, maxGroesse, zurueckstellen,
+                eingebettetAb, "", uhr, MailTeile.STANDARD_MIME_TIEFE, MailTeile.STANDARD_ZEITGRENZE,
+                MailTeile.STANDARD_HTML_ZEITGRENZE);
+    }
+
+    ImapPostfach(Duration zeitgrenze, String archiviert, String quarantaene, Optional<Path> caDatei,
+                 Path arbeitsverzeichnis, long maxGroesse, Duration zurueckstellen, long eingebettetAb, Clock uhr,
+                 int mimeTiefe, Duration zerlegungZeitgrenze, Duration htmlZeitgrenze) {
+        this(zeitgrenze, archiviert, quarantaene, caDatei, arbeitsverzeichnis, maxGroesse, zurueckstellen,
+                eingebettetAb, "", uhr, mimeTiefe, zerlegungZeitgrenze, htmlZeitgrenze);
+    }
+
+    ImapPostfach(Duration zeitgrenze, String archiviert, String quarantaene, Optional<Path> caDatei,
+                 Path arbeitsverzeichnis, long maxGroesse, Duration zurueckstellen, long eingebettetAb,
+                 String authservId, Clock uhr, int mimeTiefe, Duration zerlegungZeitgrenze,
+                 Duration htmlZeitgrenze) {
+        if (mimeTiefe < 1 || mimeTiefe > 64 || zerlegungZeitgrenze.isZero() || zerlegungZeitgrenze.isNegative()
+                || htmlZeitgrenze.isZero() || htmlZeitgrenze.isNegative()) {
+            throw new IllegalArgumentException("Ungültige Grenzen für die Mail-Zerlegung");
+        }
+        zerlegungZeitgrenze.toNanos();
+        htmlZeitgrenze.toNanos();
         this.zeitgrenze = zeitgrenze;
         this.archiviert = archiviert;
         this.quarantaene = quarantaene;
@@ -124,6 +155,10 @@ public class ImapPostfach implements PostfachPort {
         this.maxGroesse = maxGroesse;
         this.zurueckstellen = zurueckstellen;
         this.eingebettetAb = eingebettetAb;
+        this.authservId = authservId;
+        this.mimeTiefe = mimeTiefe;
+        this.zerlegungZeitgrenze = zerlegungZeitgrenze;
+        this.htmlZeitgrenze = htmlZeitgrenze;
         this.uhr = uhr;
     }
 
@@ -268,8 +303,10 @@ public class ImapPostfach implements PostfachPort {
                     || fortschritt.get().uidValidity() != uidValidity) {
                 fortschrittSpeichern.accept(new GmailFortschritt(label, uidValidity, 0));
             }
-            Date ab = Date.from(seit.atStartOfDay(ZoneOffset.UTC).toInstant());
-            Message[] nachrichten = ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, ab));
+            Instant ab = seit.atStartOfDay(ZoneOffset.UTC).toInstant();
+            // SINCE vergleicht Kalendertage in der Server-Zeitzone, nicht den UTC-Zeitpunkt.
+            Date suchbeginn = Date.from(seit.minusDays(1).atStartOfDay(ZoneOffset.UTC).toInstant());
+            Message[] nachrichten = ordner.search(new ReceivedDateTerm(ComparisonTerm.GE, suchbeginn));
             FetchProfile profil = new FetchProfile();
             profil.add(FetchProfile.Item.SIZE);
             profil.add(UIDFolder.FetchProfileItem.UID);
@@ -278,6 +315,13 @@ public class ImapPostfach implements PostfachPort {
             for (Message nachricht : nachrichten) {
                 long uid = uidOrdner.getUID(nachricht);
                 if (uid > letzteUid) {
+                    Date empfangen = nachricht.getReceivedDate();
+                    if (empfangen == null) {
+                        throw new MessagingException("IMAP-Empfangsdatum fehlt");
+                    }
+                    if (empfangen.toInstant().isBefore(ab)) {
+                        continue;
+                    }
                     neueNachrichten.add(new NachrichtMitUid(uid, nachricht));
                 }
             }
@@ -352,12 +396,21 @@ public class ImapPostfach implements PostfachPort {
 
             try (SharedFileInputStream ein = new SharedFileInputStream(eml.toFile())) {
                 MimeMessage kopie = new MimeMessage(session, ein);
-                MailTeile teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb, strikt);
+                MailTeile teile;
+                try {
+                    teile = MailTeile.lesen(kopie, verzeichnis, eingebettetAb, strikt, mimeTiefe,
+                            zerlegungZeitgrenze, htmlZeitgrenze, System::nanoTime);
+                } catch (MailTeile.GrenzeUeberschritten e) {
+                    LOG.warn("Mail-Eingang: Nachricht wegen Grenze der Zerlegung abgelehnt");
+                    verarbeiter.zerlegungAbgelehnt(messageId(kopie, eml),
+                            MailTeile.absenderpruefung(kopie, authservId));
+                    return Ziel.QUARANTAENE;
+                }
                 Optional<Date> datum = Optional.ofNullable(kopie.getSentDate())
                         .or(() -> Optional.ofNullable(empfangen(nachricht)));
                 return verarbeiter.verarbeiten(new Nachricht(messageId(kopie, eml), MailTeile.absender(kopie),
                         Optional.ofNullable(MailTeile.betreff(kopie)), datum.map(Date::toInstant), eml,
-                        teile.anhaenge(), teile.text()));
+                        teile.anhaenge(), teile.text(), MailTeile.absenderpruefung(kopie, authservId)));
             }
         } finally {
             loeschen(verzeichnis);

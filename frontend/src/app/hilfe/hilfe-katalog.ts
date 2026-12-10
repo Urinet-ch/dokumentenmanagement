@@ -50,6 +50,12 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     eltern: 'erste-schritte',
     pfade: ['/konto'],
   },
+  {
+    anker: 'startseite',
+    titel: TEXTE.hilfe.abschnitte['startseite'],
+    datei: '/anleitung/startseite.md',
+    pfade: ['/'],
+  },
   // Erfassen und Eingangskorb (Aufgabe 22.5)
   {
     anker: 'erfassen',
@@ -97,6 +103,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/eingangskorb'],
   },
   {
+    anker: 'eingangskorb-scanqualitaet',
+    titel: TEXTE.hilfe.abschnitte['eingangskorb-scanqualitaet'],
+    datei: '/anleitung/eingangskorb-scanqualitaet.md',
+    eltern: 'eingangskorb',
+    bedingung: { eine: ['A5'] },
+  },
+  {
     anker: 'eingangskorb-bestaetigen',
     titel: TEXTE.hilfe.abschnitte['eingangskorb-bestaetigen'],
     datei: '/anleitung/eingangskorb-bestaetigen.md',
@@ -109,6 +122,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     datei: '/anleitung/eingangskorb-eigene.md',
     eltern: 'eingangskorb',
     bedingung: { eine: ['A1'], ohne: ['A7'] },
+  },
+  {
+    anker: 'stapel',
+    titel: TEXTE.hilfe.abschnitte['stapel'],
+    datei: '/anleitung/stapel.md',
+    bedingung: { eine: ['A25'] },
+    pfade: ['/stapel'],
   },
   {
     anker: 'suche',
@@ -154,6 +174,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     eltern: 'chat',
     bedingung: { eine: ['A24'] },
     pfade: ['/chat/auswertung'],
+  },
+  {
+    anker: 'chat-steuer',
+    titel: TEXTE.hilfe.abschnitte['chat-steuer'],
+    datei: '/anleitung/chat-steuer.md',
+    eltern: 'chat',
+    bedingung: { eine: ['A2'] },
   },
   // Dokumentansicht (Aufgabe 22.5), zwischen «chat» und «kontakte»
   {
@@ -216,11 +243,32 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/quellen'],
   },
   {
+    anker: 'vollstaendigkeit',
+    titel: TEXTE.hilfe.abschnitte['vollstaendigkeit'],
+    datei: '/anleitung/vollstaendigkeit.md',
+    bedingung: { eine: ['VOLLSTAENDIGKEIT'] },
+    pfade: ['/vollstaendigkeit'],
+  },
+  {
+    anker: 'steuer',
+    titel: TEXTE.hilfe.abschnitte['steuer'],
+    datei: '/anleitung/steuer.md',
+    bedingung: { eine: ['A32'] },
+    pfade: ['/steuer'],
+  },
+  {
     anker: 'jahresexport',
     titel: TEXTE.hilfe.abschnitte['jahresexport'],
     datei: '/anleitung/jahresexport.md',
     bedingung: { eine: ['EXPORT'] },
     pfade: ['/export'],
+  },
+  {
+    anker: 'jahresexport-steuer',
+    titel: TEXTE.hilfe.abschnitte['jahresexport-steuer'],
+    datei: '/anleitung/jahresexport-steuer.md',
+    eltern: 'jahresexport',
+    bedingung: { eine: ['EXPORT'] },
   },
   {
     anker: 'verwaltung',
@@ -238,6 +286,14 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     pfade: ['/verwaltung/dokumentarten'],
   },
   {
+    anker: 'verwaltung-steuerkategorien',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-steuerkategorien'],
+    datei: '/anleitung/verwaltung-steuerkategorien.md',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A11'] },
+    pfade: ['/verwaltung/einstellungen'],
+  },
+  {
     anker: 'verwaltung-protokoll',
     titel: TEXTE.hilfe.abschnitte['verwaltung-protokoll'],
     datei: '/anleitung/verwaltung-protokoll.md',
@@ -252,6 +308,13 @@ export const HILFE_KATALOG: readonly HilfeEintrag[] = [
     eltern: 'verwaltung',
     bedingung: { eine: ['A14'] },
     pfade: ['/verwaltung/api-tokens'],
+  },
+  {
+    anker: 'verwaltung-steuer',
+    titel: TEXTE.hilfe.abschnitte['verwaltung-steuer'],
+    datei: '/anleitung/verwaltung-steuer.md',
+    eltern: 'verwaltung',
+    bedingung: { eine: ['A11'] },
   },
   {
     anker: 'probleme',

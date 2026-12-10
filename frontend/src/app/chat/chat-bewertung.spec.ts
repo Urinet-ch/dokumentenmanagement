@@ -61,11 +61,44 @@ describe('Chat-Bewertung', () => {
     http.expectOne('/api/v1/chat/nachrichten/42/bewertung').flush({}, { status: 404, statusText: 'Not Found' });
     await fixture.whenStable();
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('[data-test=bewertung-datenschutz]')).not.toBeNull();
+    expect(element.querySelector('[data-test=bewertung-datenschutz]')?.textContent)
+      .toContain('Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den ' +
+        'Bewertungsexport übernommen.');
     fixture.componentRef.setInput('datenschutz', false);
     await fixture.whenStable();
     expect(element.querySelector('[data-test=bewertung-datenschutz]')).toBeNull();
     expect(element.querySelectorAll('[data-test=stern]')).toHaveLength(5);
+  });
+
+  it('sendet bei einer Steuerantwort nur Bewertung und Laufkennung', async () => {
+    const fixture = TestBed.createComponent(ChatBewertung);
+    const http = TestBed.inject(HttpTestingController);
+    fixture.componentRef.setInput('laufId', '00000000-0000-4000-8000-000000000001');
+    fixture.componentRef.setInput('steuerantwort', true);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')?.textContent?.trim())
+      .toBe('Steuerwerkzeug-Durchgänge werden weder im Gesprächsverlauf gespeichert noch in den Bewertungsexport ' +
+        'übernommen. Ihre Bewertung wird ohne Frage und Antwort gespeichert.');
+    expect(http.match(() => true)).toHaveLength(0);
+
+    element.querySelectorAll<HTMLButtonElement>('[data-test=stern]')[1].click();
+    await fixture.whenStable();
+    expect(element.querySelector('textarea')).toBeNull();
+    const auswahl = element.querySelector('select')!;
+    auswahl.value = 'FALSCH';
+    auswahl.dispatchEvent(new Event('change'));
+    [...element.querySelectorAll('button')].find((b) => b.textContent?.includes('Bewertung speichern'))!.click();
+
+    const speichern = http.expectOne('/api/v1/chat/laeufe/00000000-0000-4000-8000-000000000001/bewertung');
+    expect(speichern.request.method).toBe('PUT');
+    expect(speichern.request.body).toEqual({ sterne: 2, grund: 'FALSCH' });
+    speichern.flush(null, { status: 204, statusText: 'No Content' });
+    await fixture.whenStable();
+    expect(element.querySelector('[data-test=bewertung-steuer-datenschutz]')).not.toBeNull();
+    expect([...element.querySelectorAll('button')].some((b) => b.textContent?.includes('Bewertung entfernen')))
+      .toBe(false);
+    http.verify();
   });
 
   it('zeigt Ladefehler und ermöglicht einen erneuten Versuch', async () => {

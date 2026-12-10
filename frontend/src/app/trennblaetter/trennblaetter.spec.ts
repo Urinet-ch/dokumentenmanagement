@@ -172,7 +172,7 @@ describe('Trennblätter: Seite (Spec 09, Aufgabe 27.5)', () => {
     eingeben(anzahlFeld(texte.ohneArt), '1');
     knopf().click();
     await fixture.whenStable();
-    await new Promise((r) => setTimeout(r));
+    await Promise.resolve();
     fixture.detectChanges();
 
     expect(element.querySelector('[role="alert"].hinweis')?.textContent).toContain(texte.titelUngueltig);

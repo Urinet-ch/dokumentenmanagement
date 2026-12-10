@@ -5,6 +5,7 @@
 // Java-Szenarien gegen das echte Backend (features/dokument/eingangskorb.feature, bestaetigen.feature).
 // Alle Daten sind synthetisch.
 import { basisUrl } from './keycloak-attrappe.mjs';
+import { StartseitenElementId } from '../../src/app/gemeinsam/api/model/startseiten-element-id.ts';
 
 // 1×1 Pixel, PNG
 const PNG = Buffer.from(
@@ -34,6 +35,8 @@ const ARTEN = [
     aktiv: true,
   },
 ];
+
+export const STARTSEITE_ELEMENTE = Object.values(StartseitenElementId);
 
 const json = (route, status, body) =>
   route.fulfill({
@@ -70,18 +73,24 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     wissenAus: new Set(),
     funktionenStatus: 200,
     funktionenAbfragen: 0,
+    steuerAktiv: false,
   };
   welt.archiv = archiv;
   const origin = new URL(basisUrl).origin;
   const zustaendig = (url) =>
     url.origin === origin &&
     (url.pathname === '/api/v1/eingangskorb' ||
+      url.pathname === '/api/v1/ich/startseite' ||
+      url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
+      url.pathname === '/api/v1/stapel' ||
       url.pathname === '/api/v1/dubletten' ||
+      url.pathname === '/api/v1/steuer/uebersicht/verfuegbar' ||
       url.pathname === '/api/v1/mandant/funktionen' ||
       url.pathname === '/api/v1/wissensentwuerfe' ||
       url.pathname === '/api/v1/dokumentarten' ||
       url.pathname === '/api/v1/klassifikationen' ||
       url.pathname === '/api/v1/kontakte' ||
+      /^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumentarten\/[^/]+\/klassifikationen$/.test(url.pathname) ||
       /^\/api\/v1\/dokumente\/[^/]+\/(vorschau|bestaetigen|verwerfen|wiederholen)$/.test(
         url.pathname,
@@ -94,6 +103,25 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
     const url = new URL(anfrage.url());
     if (!(await anfrage.headerValue('authorization'))?.startsWith('Bearer ')) {
       return json(route, 401, { fehlercode: 'NICHT_ANGEMELDET' });
+    }
+    if (url.pathname === '/api/v1/steuer/uebersicht/verfuegbar') {
+      return json(route, 200, { aktiv: archiv.steuerAktiv });
+    }
+    if (url.pathname === '/api/v1/ich/startseite') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        headers: { 'cache-control': 'no-store', etag: '"0"' },
+        body: JSON.stringify({
+          angepasst: false,
+          geaendertAm: null,
+          elemente: [],
+          katalog: STARTSEITE_ELEMENTE.map((id) => ({
+            id,
+            eingefuehrt: '2026-01-01',
+          })),
+        }),
+      });
     }
     if (url.pathname === '/api/v1/mandant/funktionen') {
       archiv.funktionenAbfragen++;
@@ -110,8 +138,17 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       const eintraege = archiv.eintraege.slice(seite * groesse, (seite + 1) * groesse);
       return json(route, 200, { eintraege, gesamt: archiv.eintraege.length, seite, groesse });
     }
+    if (url.pathname === '/api/v1/stapel') {
+      return json(route, 200, []);
+    }
+    if (/^\/api\/v1\/dokumente\/[^/]+\/steuer-markierungen$/.test(url.pathname)) {
+      return json(route, 200, []);
+    }
     if (url.pathname === '/api/v1/dubletten') {
       return json(route, 200, []);
+    }
+    if (url.pathname === '/api/v1/steuer/uebersicht/verfuegbar') {
+      return json(route, 200, { aktiv: false });
     }
     if (url.pathname === '/api/v1/wissensentwuerfe') {
       return json(route, 200, []);

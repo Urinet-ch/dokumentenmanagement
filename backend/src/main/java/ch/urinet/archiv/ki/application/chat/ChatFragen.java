@@ -12,7 +12,6 @@ import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.ki.domain.chat.ChatStatus;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.ki.domain.chat.Fragegrenze;
-import ch.urinet.archiv.ki.domain.chat.Gespraechstitel;
 import ch.urinet.archiv.ki.domain.chat.VerlaufEintrag;
 import ch.urinet.archiv.mandant.application.MandantEinstellungen;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -39,6 +38,7 @@ import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -46,13 +46,13 @@ import java.util.function.Consumer;
  * statt einer über den Stream:
  * <ol>
  *   <li>{@link #annehmen}: in einer Transaktion Frage prüfen (400), Gespräch prüfen (404), Rate-Limit aus
- *       {@code chat_nachricht} (429) und Platz in {@link ChatGrenzen} (429), dann Gespräch anlegen und Frage
- *       speichern. Jede angenommene Frage zählt, auch wenn der Durchgang danach scheitert oder abbricht.</li>
+ *       gespeicherten Fragen und inhaltsfreien Limit-Einträgen (429) und Platz in {@link ChatGrenzen} (429),
+ *       dann Gespräch anlegen und die Frage ohne Inhalt zählen. Jede angenommene Frage zählt auch bei Abbruch.</li>
  *   <li>{@link #starten}: der Agent läuft auf einem eigenen Thread im {@link MandantKontext} des Anfragenden, mit
  *       Mandant, Benutzer und Sichtregel aus der Anmeldung, festgehalten in {@link ChatAnfrage}; der Thread hat keinen
  *       Request-Kontext, und {@code MandantKontext} verbietet einen Kontext in laufender Transaktion. Während der Agent
  *       auf das Modell wartet, ist keine Datenbankverbindung offen.</li>
- *   <li>danach in eigener Transaktion die Antwort mit Inhalt, Werkzeugen, Quellen, Tokens und Status.</li>
+ *   <li>danach Frage und Antwort atomar speichern, ausser wenn ein Steuerwerkzeug verwendet wurde.</li>
  * </ol>
  * Frage, Antwort, Titel und Werkzeugparameter erscheinen nie im Log, nur IDs, Zahlen und Klassennamen (Spec 01,
  * Req 16.7).
@@ -75,6 +75,7 @@ public class ChatFragen {
     private final MandantKontext kontext;
     private final MandantEinstellungen einstellungen;
     private final WissenschatZugang wissenschat;
+    private final ChatVerlauf chatVerlauf;
     private final TransactionSynchronizationRegistry transaktionen;
     private final int fragenJeStunde;
     private final Clock uhr = Clock.systemUTC();
@@ -84,7 +85,7 @@ public class ChatFragen {
 
     @Inject
     public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
-                      MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
+                      MandantEinstellungen einstellungen, WissenschatZugang wissenschat, ChatVerlauf chatVerlauf,
                       TransactionSynchronizationRegistry transaktionen,
                       @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde) {
         if (fragenJeStunde < 1) {
@@ -96,12 +97,13 @@ public class ChatFragen {
         this.kontext = kontext;
         this.einstellungen = einstellungen;
         this.wissenschat = wissenschat;
+        this.chatVerlauf = chatVerlauf;
         this.transaktionen = transaktionen;
         this.fragenJeStunde = fragenJeStunde;
     }
 
     /** Angenommene Frage: Gespräch, Anfrage an den Agenten und belegter Platz (bis {@link #starten} ihn freigibt). */
-    public record Annahme(UUID gespraechId, ChatAnfrage anfrage, ChatGrenzen.Platz platz) {
+    public record Annahme(UUID gespraechId, UUID laufId, Instant frageZeit, ChatAnfrage anfrage, ChatGrenzen.Platz platz) {
     }
 
     /** Frage nach Trim mit 1 bis {@value #MAX_FRAGE} Zeichen, sonst 400 {@code ANFRAGE_UNGUELTIG} ohne den Wert. */
@@ -162,25 +164,16 @@ public class ChatFragen {
         });
         UUID id = gespraechId.orElseGet(UUID::randomUUID);
         if (gespraechId.isEmpty()) {
-            speicher.gespraechAnlegen(id, benutzer.id(), Gespraechstitel.aus(text), modus, jetzt);
-        } else {
-            // ein über POST /chat/gespraeche angelegtes Gespräch erhält mit der ersten Frage seinen Titel
-            speicher.titelSetzenWennLeer(id, Gespraechstitel.aus(text));
+            speicher.gespraechAnlegen(id, benutzer.id(), ChatGespraecheAnlegen.TITEL_NEU, modus, jetzt);
         }
         // Spec 04, Req 22.7: ohne Freischaltung gehen Antworten aus Wissenswerkzeugen nicht erneut an das Modell
-        List<VerlaufEintrag> verlauf = VerlaufEintrag.normalisieren(wissen ? speicher.verlauf(id, VERLAUF)
-                : speicher.verlaufOhneWissen(id, VERLAUF));
-        List<ChatWerkzeugDokument> werkzeugDokumente = speicher.werkzeugDokumente(id).stream()
-                .filter(w -> wissen || !WerkzeugAuswahl.wissenswerkzeug(w.werkzeug())).toList();
-        List<UUID> geseheneDokumente = werkzeugDokumente.stream()
-                .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
-        List<UUID> nummerierteTreffer = werkzeugDokumente.stream()
-                .filter(w -> WerkzeugAuswahl.DOKUMENTE_SUCHEN.equals(w.werkzeug()))
-                .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
-        speicher.frageSpeichern(id, text, jetzt);
+        ChatVerlauf.ModellVerlauf modellVerlauf = chatVerlauf.fuerModell(benutzer, id, VERLAUF, wissen);
+        UUID laufId = UUID.randomUUID();
+        speicher.frageRegistrieren(laufId, id, benutzer.id(), jetzt);
         ChatAnfrage anfrage = new ChatAnfrage(mandant, benutzer, Sichtregel.fuer(benutzer), ip,
-                einstellungen.lesen(mandant).name(), text, verlauf, geseheneDokumente, nummerierteTreffer, modus);
-        return new Annahme(id, anfrage, platz);
+                einstellungen.lesen(mandant).name(), text, modellVerlauf.verlauf(),
+                modellVerlauf.geseheneDokumente(), modellVerlauf.nummerierteTreffer(), modus);
+        return new Annahme(id, laufId, jetzt, anfrage, platz);
     }
 
     /**
@@ -212,8 +205,28 @@ public class ChatFragen {
     private void durchgang(Annahme annahme, Consumer<ChatAusgabe> strom, ChatAbbruch abbruch) {
         UUID id = annahme.gespraechId();
         ChatDurchgang durchgang = new ChatDurchgang();
+        AtomicBoolean steuer = new AtomicBoolean();
+        AtomicBoolean steuerVorgemerkt = new AtomicBoolean();
         try {
             agent.beantworten(annahme.anfrage(), ereignis -> {
+                boolean steuerEreignis = ereignis instanceof ChatEreignis.WerkzeugStart start
+                        && WerkzeugAuswahl.STEUER_UEBERSICHT.equals(start.name())
+                        || ereignis instanceof ChatEreignis.WerkzeugErgebnis ergebnis
+                        && WerkzeugAuswahl.STEUER_UEBERSICHT.equals(ergebnis.name());
+                if (steuerEreignis) {
+                    synchronized (steuer) {
+                        steuer.set(true);
+                        if (!steuerVorgemerkt.get()) {
+                            kontext.mit(annahme.anfrage().mandant(),
+                                    () -> speicher.steuerwerkzeugVormerken(id, annahme.laufId()));
+                            steuerVorgemerkt.set(true);
+                            if (ereignis instanceof ChatEreignis.WerkzeugErgebnis && !abbruch.gesetzt()) {
+                                // Bei überschrittener Rundengrenze gibt es keinen Werkzeugstart.
+                                strom.accept(new ChatAusgabe.Werkzeug(WerkzeugAuswahl.STEUER_UEBERSICHT));
+                            }
+                        }
+                    }
+                }
                 // nach dem Abbruch zählt nichts mehr, auch kein Ende
                 if (!abbruch.gesetzt()) {
                     durchgang.aufnehmen(Objects.requireNonNull(ereignis, "ereignis"), e -> weitergeben(e, strom));
@@ -229,9 +242,12 @@ public class ChatFragen {
         if (antwort.status() == ChatStatus.FEHLER) {
             LOG.warnf("Chat-Agent für Gespräch %s ausgefallen, grund=%s", id, durchgang.ausfallgrund().orElse("-"));
         }
-        long nachrichtId;
+        Long nachrichtId = null;
         try {
-            nachrichtId = speicher.antwortSpeichern(id, antwort, uhr.instant());
+            if (!steuer.get()) {
+                nachrichtId = speicher.durchgangSpeichern(annahme.laufId(), id, annahme.anfrage().frage(),
+                        annahme.frageZeit(), antwort, uhr.instant());
+            }
         } catch (RuntimeException e) {
             LOG.errorf("Antwort für Gespräch %s nicht gespeichert, ursache=%s", id, Ursachen.kette(e));
             annahme.platz().freigeben();
@@ -245,7 +261,12 @@ public class ChatFragen {
             switch (antwort.status()) {
                 case OK -> {
                     strom.accept(new ChatAusgabe.Quellen(antwort.quellen()));
-                    strom.accept(new ChatAusgabe.Fertig(id, nachrichtId, antwort.tokens().orElseThrow()));
+                    if (nachrichtId == null) {
+                        strom.accept(new ChatAusgabe.FertigOhneNachricht(id, annahme.laufId(),
+                                antwort.tokens().orElseThrow()));
+                    } else {
+                        strom.accept(new ChatAusgabe.Fertig(id, nachrichtId, antwort.tokens().orElseThrow()));
+                    }
                 }
                 case FEHLER -> strom.accept(new ChatAusgabe.Fehler(NICHT_VERFUEGBAR, id));
                 case ABGEBROCHEN -> LOG.infof("Chat-Gespräch %s: Frage vom Client abgebrochen", id);

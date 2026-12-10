@@ -112,7 +112,7 @@ class InfomaniakRerankerTest {
                 .sortieren("Frage", TEXTE, 2);
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofMillis(1400));
         assertThat(zeit).isInstanceOfSatisfying(RerankerPort.Ausfall.class, a -> {
-            assertThat(a.grund()).isEqualTo("HttpTimeoutException");
+            assertThat(a.grund()).isEqualTo("Zeitüberschreitung Antwort");
             assertThat(a.verbrauch().tokensEin()).isZero();
         });
         assertThat(log.volltext()).doesNotContain("Zebrafink", "Frage");

@@ -13,7 +13,9 @@ Die Übergabe der GitHub-Variable im Deploy-Workflow wurde durch #762 übernomme
 Die Compose-Datei verwendet neue Volumes `archiv_daten_b` und `archiv_arbeit_b`. Dadurch werden weder Archiv- noch
 Keycloak-Datenbank oder flüchtige Arbeitsdateien der Stufe A übernommen. Fabian prüft vor dem Wechsel, dass diese
 Namen nicht bereits belegt sind. Erst nach erfolgreichem Wechsel und Prüfung nach 31.7 entfernt Fabian die alten
-Volumes `archiv_daten` und `archiv_arbeit` gezielt; das ist endgültig. Test-Buckets und Testschlüsselpaar separat
+Volumes `archiv_daten` und `archiv_arbeit` gezielt; das ist endgültig. Der Scan-Eingang `archiv_eingang` wird
+weiterverwendet und muss nach dem Stoppen aller Eingänge vor dem Leerstart auf verbliebene Testdaten geprüft und
+nachweislich geleert werden; bei unklarer Herkunft den Wechsel anhalten. Test-Buckets und Testschlüsselpaar separat
 in 31.7 verwerfen. `deploy/backup/taeglich.sh` verwendet die über `ARCHIV_COMPOSE_FILE` angegebene deployte
 Compose-Datei und sichert Archiv- und Keycloak-Datenbank über `pg_dump` im laufenden Dienst `db`. Dieser Dienst
 hängt gemäss Compose `archiv_daten_b` ein; ein Volume-Eintrag in `backup-apps` ist dafür nicht vorgesehen.
@@ -38,16 +40,15 @@ Reihenfolge steht in [Wechsel von Stufe A auf Stufe B](wechsel-stufe-b.md#rückw
 
 ## Restore-Probe
 
-Das Gate `bin/probe-gate.sh` mit `probe archiv` und `probe aufraeumen` wurde im Infra-Repo mit
-Urinet-ch/infomaniak-vps#8 übernommen und ausgerollt. Vor dem Wechsel fehlen noch der `restore`-Dienst in
-`deploy/probe/compose.yml` (separat in #781) sowie Probe-Schlüssel und Hash-Spiegel auf der VPS (Betrieb Fabian).
-Die Probe belegt zusammen
-1024 MiB und 0.6 CPU oder weniger; die hier gesetzten CPU-Limits sind Startwerte, deren Funktion und Laufzeit beim
-synthetischen Betriebslauf 31.4 nachzuweisen sind. Der Betrieb ist währenddessen nicht erreichbar.
+Das Gate hält während der Probe die API an und startet sie bei jedem Ende wieder; der Betrieb ist währenddessen
+nicht erreichbar. Für die gleichzeitig laufenden Dienste gelten je Phase höchstens 2048 MiB und 0.6 CPU
+(Entscheid Fabian 05.12.2026). Funktion und Laufzeit sind beim synthetischen Betriebslauf 31.4 nachzuweisen.
+Die Umstellung der Quellstufe und der Kopie im Infra-Repo erfolgt nach der
+[Wechselanleitung](wechsel-stufe-b.md#produktiv-einrichten-und-prüfen): bis zum Wechsel `A`, für 31.9 `B`.
 
 ## Späterer SFTP-Eingang
 
 TCP-EntryPoint und Policy-Ausnahme für den Traefik-TCP-Router wurden mit Urinet-ch/infomaniak-vps#9 übernommen
-und ausgerollt. Offen bleiben die Cloud-Firewall-Freigabe für SFTP (Fabian) und der Dienst `sftp`
-(Spec 09, 28.2/28.3). Der Zugang von aussen erfolgt nach Req 16.28 ausschliesslich über den Router mit
+und ausgerollt. Die Cloud-Firewall-Freigabe für SFTP bleibt Sache von Fabian.
+Der Zugang von aussen erfolgt nach Req 16.28 ausschliesslich über den Router mit
 IP-Freigabe; ein direkt veröffentlichter Host-Port in Compose ist nicht zulässig.

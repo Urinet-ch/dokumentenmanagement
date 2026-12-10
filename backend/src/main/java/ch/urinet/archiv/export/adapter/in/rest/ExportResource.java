@@ -1,5 +1,7 @@
 package ch.urinet.archiv.export.adapter.in.rest;
 
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.Kopie;
 import ch.urinet.archiv.export.application.ExportVerwaltung;
 import ch.urinet.archiv.export.domain.Export;
 import ch.urinet.archiv.export.domain.ExportStatus;
@@ -24,6 +26,8 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
+import jakarta.ws.rs.core.StreamingOutput;
+import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
@@ -33,6 +37,7 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -51,13 +56,16 @@ public class ExportResource {
     private final ExportVerwaltung verwaltung;
     private final MandantAufloesung aufloesung;
     private final SecurityIdentity identitaet;
+    private final AblagePort ablage;
     private static final ObjectMapper JSON = new ObjectMapper();
     private final Clock uhr = Clock.systemUTC();
 
-    public ExportResource(ExportVerwaltung verwaltung, MandantAufloesung aufloesung, SecurityIdentity identitaet) {
+    public ExportResource(ExportVerwaltung verwaltung, MandantAufloesung aufloesung, SecurityIdentity identitaet,
+                          AblagePort ablage) {
         this.verwaltung = verwaltung;
         this.aufloesung = aufloesung;
         this.identitaet = identitaet;
+        this.ablage = ablage;
     }
 
     @Schema(name = "ExportAnfrage")
@@ -77,8 +85,8 @@ public class ExportResource {
             @Schema(nullable = true, description = "Zahl der Belege (Dokumente)") Integer anzahl,
             @Schema(nullable = true, description = "Grösse des ZIP in Byte") Long groesse,
             @Schema(nullable = true, description = "SHA-256 des ZIP (hex)") String sha256,
-            @Schema(nullable = true, description = "vorsignierte Adresse des ZIP, nur bei GET /exporte/{id} für einen "
-                    + "fertigen, nicht abgelaufenen Export") String url,
+            @Schema(nullable = true, description = "Download-Adresse des ZIP, nur bei einem fertigen, nicht "
+                    + "abgelaufenen Export") String url,
             @Schema(nullable = true, description = "nur bei FEHLER: Fehler-ID des letzten Fehlversuchs, im Log des "
                     + "Archivs nachzuschlagen (keine Werte); fehlt bei älteren Fehlern") UUID fehlerId,
             @Schema(nullable = true, enumeration = {"VERWAIST", "ZEITGRENZE", "FEHLGESCHLAGEN"},
@@ -132,15 +140,49 @@ public class ExportResource {
         Benutzer benutzer = benutzer();
         // erst das Recht, dann die ID: ohne Recht immer 403 mit VERWEIGERT, nie 404 (Req 7.5, 10.7)
         verwaltung.pruefen(benutzer);
-        UUID exportId;
-        try {
-            exportId = UUID.fromString(id);
-        } catch (IllegalArgumentException e) {
-            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
-        }
+        UUID exportId = id(id);
         ExportVerwaltung.Abruf abruf = verwaltung.abrufen(benutzer, mandant, exportId);
-        String url = abruf.adresse().map(a -> a.url().toString()).orElse(null);
+        String url = abruf.apiDownload() ? "/api/v1/exporte/" + exportId + "/datei"
+                : abruf.adresse().map(a -> a.url().toString()).orElse(null);
         return Response.ok(dto(abruf.export(), url)).header(HttpHeaders.CACHE_CONTROL, "no-store").build();
+    }
+
+    @GET
+    @Path("/{id}/datei")
+    @AlleArchivRollen
+    @RolesAllowed({"inhaber", "mitarbeiter", "treuhaender", "geschaeftsstelle"})
+    @Produces("application/zip")
+    @Operation(summary = "Jahresexport herunterladen",
+            description = "Liefert das ZIP nur nach erneuter Prüfung der Berechtigung und der aktuellen Jahresfreigabe. "
+                    + "Widerrufene oder nicht sichtbare Exporte ergeben 403; fehlende oder abgelaufene Exporte 404.")
+    @APIResponse(responseCode = "200", description = "ZIP des Jahresexports",
+            content = @Content(mediaType = "application/zip",
+                    schema = @Schema(type = SchemaType.STRING, format = "binary")))
+    @APIResponse(responseCode = "403", description = "Jahresfreigabe fehlt oder wurde widerrufen")
+    @APIResponse(responseCode = "404", description = "Export fehlt, ist abgelaufen oder nicht mehr vorhanden")
+    public Response datei(@PathParam("id") String id) {
+        MandantCode mandant = aufloesung.pruefen();
+        Benutzer benutzer = benutzer();
+        verwaltung.pruefen(benutzer);
+        UUID exportId = id(id);
+        Export export = verwaltung.dateiAbrufen(benutzer, mandant, exportId);
+        String schluessel = export.schluessel().orElseThrow();
+        String version = export.versionId().orElseThrow();
+        String sha256 = export.sha256().orElseThrow();
+        long groesse = export.groesse().orElseThrow();
+        StreamingOutput inhalt = ziel -> {
+            Kopie kopie = ablage.exportKopieren(mandant, schluessel, version, ziel);
+            if (!kopie.sha256().equals(sha256) || kopie.groesse() != groesse) {
+                throw new IOException("Prüfsumme des Jahresexports stimmt nicht");
+            }
+        };
+        String dateiname = "jahresexport-" + mandant.wert() + "-" + export.geschaeftsjahr() + ".zip";
+        return Response.ok(inhalt, "application/zip")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + dateiname + "\"")
+                .header(HttpHeaders.CONTENT_LENGTH, groesse)
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .header("X-Content-Type-Options", "nosniff")
+                .build();
     }
 
     /** {@code {"geschaeftsjahr": <ganze Zahl>}}; alles andere ergibt 400 {@code ANFRAGE_UNGUELTIG}. */
@@ -170,5 +212,13 @@ public class ExportResource {
     private Benutzer benutzer() {
         return new Benutzer(identitaet.getPrincipal().getName(),
                 Rolle.ausRealmRollen(identitaet.getRoles()).orElseThrow());
+    }
+
+    private static UUID id(String id) {
+        try {
+            return UUID.fromString(id);
+        } catch (IllegalArgumentException e) {
+            throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
+        }
     }
 }

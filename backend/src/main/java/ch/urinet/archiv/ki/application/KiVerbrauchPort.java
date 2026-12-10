@@ -1,5 +1,6 @@
 package ch.urinet.archiv.ki.application;
 
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -10,6 +11,8 @@ import java.util.UUID;
 public interface KiVerbrauchPort {
 
     String ERFASSUNG = "ERFASSUNG";
+    /** Sprachmodell-Aufrufe des ausdrücklich gestarteten Steuer-Nachlaufs. */
+    String STEUER_NACHLAUF = "STEUER_NACHLAUF";
     /** Embeddings der Abschnitte archivierter Dokumente (Spec 02, Req 2.1, 2.4). */
     String EMBEDDING = "EMBEDDING";
     /** Sprachmodell-Aufrufe beim Ingest einer Wissensquelle (Spec 04, Req 13.6). */
@@ -37,6 +40,10 @@ public interface KiVerbrauchPort {
     String WISSEN_CHAT = "WISSEN_CHAT";
 
     void erfassen(String zweck, KiPort.Verbrauch verbrauch);
+
+    default long tokensSeit(String zweck, Instant seit) {
+        throw new UnsupportedOperationException("KI-Verbrauchsabfrage nicht implementiert");
+    }
 
     default void erfassen(String zweck, KiPort.Verbrauch verbrauch, UUID ingestEntwurfId) {
         if (ingestEntwurfId != null) {

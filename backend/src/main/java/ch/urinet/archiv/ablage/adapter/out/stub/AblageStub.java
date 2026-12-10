@@ -19,8 +19,10 @@ import ch.urinet.archiv.ablage.domain.Objektversion;
 import ch.urinet.archiv.ablage.domain.Pruefsumme;
 import ch.urinet.archiv.ablage.domain.SperrAenderung;
 import ch.urinet.archiv.ablage.domain.SicherungsSperre;
+import ch.urinet.archiv.ablage.domain.SteuerMappeDatei;
 import ch.urinet.archiv.ablage.domain.Sperrfrist;
 import ch.urinet.archiv.ablage.domain.Sperrvorgabe;
+import ch.urinet.archiv.ablage.domain.StapelSchluessel;
 import ch.urinet.archiv.ablage.domain.Versionsseite;
 import ch.urinet.archiv.ablage.domain.VorsignierteUrl;
 import ch.urinet.archiv.ablage.domain.Importdatei;
@@ -139,6 +141,47 @@ public class AblageStub implements AblagePort {
             aenderungen.add(new SperrAenderung(datei.schluessel(), v.versionId(), ergebnis, ist));
         }
         return aenderungen;
+    }
+
+    @Override
+    public synchronized AbgelegteDatei ablegenStapelEingang(MandantCode mandant, UUID stapelId, Path datei) {
+        String key = StapelSchluessel.eingang(stapelId);
+        try {
+            return datei(key, speichern(mandant, key, Files.readAllBytes(datei), null));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public synchronized AbgelegteDatei archivierenStapel(MandantCode mandant, StapelSchluessel schluessel,
+                                                         String eingangVersionId, String sha256,
+                                                         Sperrvorgabe vorgabe) {
+        Optional<Instant> bis = Sperrfrist.retainUntil(vorgabe, Instant.now(), Optional.empty());
+        String ziel = schluessel.archiv();
+        Version kopie = liste(mandant, ziel).stream().filter(x -> x.sha256().equals(sha256)).findFirst()
+                .orElseGet(() -> {
+                    Version v = liste(mandant, schluessel.eingang()).stream()
+                            .filter(x -> x.versionId().equals(eingangVersionId)).findFirst()
+                            .orElseThrow(() -> new ArchivierungAbgebrochen(ArchivierungAbgebrochen.Grund.PRUEFSUMME,
+                                    ziel));
+                    if (!v.sha256().equals(sha256)) {
+                        throw new ArchivierungAbgebrochen(ArchivierungAbgebrochen.Grund.PRUEFSUMME, ziel);
+                    }
+                    return speichern(mandant, ziel, lesen(v), null);
+                });
+        if (bis.isPresent() && (kopie.sperreBis() == null || kopie.sperreBis().isBefore(bis.get()))) {
+            kopie = ersetzen(mandant, ziel, kopie, bis.get());
+        }
+        return datei(ziel, kopie);
+    }
+
+    @Override
+    public synchronized void loeschenStapelEingang(MandantCode mandant, UUID stapelId) {
+        List<Version> alt = versionen.remove(mandant.wert() + "/" + StapelSchluessel.eingang(stapelId));
+        if (alt != null) {
+            alt.forEach(v -> loeschen(v.datei()));
+        }
     }
 
     @Override
@@ -436,6 +479,33 @@ public class AblageStub implements AblagePort {
     }
 
     @Override
+    public synchronized long dateigroesse(MandantCode mandant, String schluessel, String versionId) {
+        return liste(mandant, schluessel).stream().filter(v -> v.versionId().equals(versionId))
+                .findFirst().orElseThrow(() -> new IllegalArgumentException("Version fehlt: " + schluessel))
+                .groesse();
+    }
+
+    @Override
+    public synchronized AbgelegteDatei steuerMappeAblegen(MandantCode mandant, UUID id, Path datei) {
+        String schluessel = SteuerMappeDatei.schluessel(id);
+        try {
+            Version version = speichern(mandant, schluessel, Files.readAllBytes(datei), null);
+            return datei(schluessel, version);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public synchronized Kopie steuerMappeKopieren(MandantCode mandant, String schluessel, String versionId,
+                                                  OutputStream ziel) {
+        if (!SteuerMappeDatei.erlaubt(schluessel)) {
+            throw new IllegalArgumentException("Nur Versionen unter steuer-mappen/: " + schluessel);
+        }
+        return kopieSchreiben(mandant, schluessel, versionId, ziel);
+    }
+
+    @Override
     public synchronized Kopie sicherungsKopie(MandantCode mandant, String schluessel, String versionId,
                                                OutputStream ziel) {
         if (!(schluessel.startsWith("archiv/") || schluessel.startsWith("manifest/")
@@ -553,9 +623,23 @@ public class AblageStub implements AblagePort {
     }
 
     @Override
+    public synchronized Kopie exportKopieren(MandantCode mandant, String schluessel, String versionId,
+                                             OutputStream ziel) {
+        if (!schluessel.startsWith("exporte/")) {
+            throw new IllegalArgumentException("Nur Versionen unter exporte/: " + schluessel);
+        }
+        return kopieSchreiben(mandant, schluessel, versionId, ziel);
+    }
+
+    @Override
     public synchronized boolean exportVorhanden(MandantCode mandant, String schluessel, String versionId,
                                                 long groesse) {
-        return liste(mandant, schluessel).stream().anyMatch(x -> x.versionId().equals(versionId));
+        List<Version> dateien = liste(mandant, schluessel);
+        if (dateien.isEmpty()) {
+            return false;
+        }
+        Version aktuell = dateien.getLast();
+        return aktuell.versionId().equals(versionId) && aktuell.groesse() == groesse;
     }
 
     @Override

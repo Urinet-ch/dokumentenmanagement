@@ -36,6 +36,9 @@ import {
   DokumenteService,
   Kontakt,
   KontakteService,
+  SteuerMarkierung,
+  SteuerMarkierungAngaben,
+  SteuerunterlagenService,
 } from '../gemeinsam/api';
 import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
 import { TitelAnzeige, anzeigeTitel } from '../gemeinsam/anzeige-titel';
@@ -45,6 +48,7 @@ import { Symbol } from '../gemeinsam/symbol';
 import { TEXTE } from '../gemeinsam/texte.de-CH';
 import { EingangskorbEntwurfSpeicher } from './entwurf-speicher';
 import { DublettenVergleich } from './dubletten-vergleich';
+import { Scanqualitaet } from './scanqualitaet';
 import {
   ZusatzFeld,
   anzeigeText,
@@ -80,6 +84,45 @@ import {
 
 type Modus = 'ansicht' | 'formular' | 'rueckfragePdfa' | 'rueckfrageFrist' | 'verwerfen';
 type Zusatz = { ohnePdfa?: boolean; fristAbgelaufenAkzeptiert?: boolean };
+type SteuerVorschlagAnzeige = {
+  steuerjahr: string | null;
+  kategorieCode: string | null;
+  betrag: number | null;
+  bittePruefen: boolean;
+  waehrung?: string | null;
+};
+type SteuerKorrektur = {
+  steuerjahr: string;
+  kategorieCode: string;
+  betrag: string;
+  waehrung: string;
+  begruendung: string;
+};
+type SteuerKorrekturFeld = keyof SteuerKorrektur;
+
+function steuerVorschlaegeAus(vorschlag: object | null | undefined): SteuerVorschlagAnzeige[] {
+  if (!vorschlag || typeof vorschlag !== 'object') return [];
+  const werte = (vorschlag as Record<string, unknown>)['steuerVorschlaege'];
+  if (!Array.isArray(werte)) return [];
+  return werte.filter(
+    (wert): wert is SteuerVorschlagAnzeige =>
+      typeof wert === 'object' &&
+      wert !== null &&
+      ((wert as SteuerVorschlagAnzeige).steuerjahr === null ||
+        typeof (wert as SteuerVorschlagAnzeige).steuerjahr === 'string') &&
+      ((wert as SteuerVorschlagAnzeige).kategorieCode === null ||
+        typeof (wert as SteuerVorschlagAnzeige).kategorieCode === 'string') &&
+      ((wert as SteuerVorschlagAnzeige).betrag === null ||
+        typeof (wert as SteuerVorschlagAnzeige).betrag === 'number') &&
+      typeof (wert as SteuerVorschlagAnzeige).bittePruefen === 'boolean' &&
+      ((wert as SteuerVorschlagAnzeige).waehrung === null ||
+        (wert as SteuerVorschlagAnzeige).waehrung === undefined ||
+        typeof (wert as SteuerVorschlagAnzeige).waehrung === 'string'),
+  ).map((wert) => {
+    const waehrung = wert.waehrung && /^[A-Z]{3}$/.test(wert.waehrung) ? wert.waehrung : null;
+    return { ...wert, waehrung, bittePruefen: wert.bittePruefen || !waehrung };
+  });
+}
 
 const NEU_LADEN = new Set(['STATUS_KONFLIKT', 'VERSION_KONFLIKT', 'NICHT_GEFUNDEN']);
 const IM_FORMULAR: Record<string, string> = {
@@ -99,6 +142,7 @@ const IM_FORMULAR: Record<string, string> = {
     Listenfeld,
     KlassifikationenFormular,
     DublettenVergleich,
+    Scanqualitaet,
     Info,
     Symbol,
   ],
@@ -109,6 +153,7 @@ const IM_FORMULAR: Record<string, string> = {
 export class EingangskorbKarte implements OnInit, OnDestroy {
   private readonly api = inject(DokumenteService);
   private readonly kontakte = inject(KontakteService);
+  private readonly steuerApi = inject(SteuerunterlagenService);
   private readonly klassifikationenService = inject(DokumentKlassifikationenService);
   private readonly anmeldung = inject(AnmeldungService);
   private readonly entwurfSpeicher = inject(EingangskorbEntwurfSpeicher);
@@ -125,6 +170,7 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   readonly veraltet = output<string>();
 
   protected readonly texte = TEXTE.eingangskorb;
+  protected readonly betragAnzeige = betragAnzeige;
   protected readonly richtungen = ['EINNAHME', 'AUSGABE'];
   protected readonly vertraulichkeiten = ['', 'NORMAL', 'INTERN', 'PERSONAL'];
 
@@ -169,12 +215,115 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     anzeigeTitel(this.dokument().titel, this.entwurf().titel, this.dokument().dateiname),
   );
   protected readonly titel = computed(() => this.anzeige().text);
+  protected readonly steuerVorschlaege = computed(() => steuerVorschlaegeAus(this.dokument().vorschlag));
   protected readonly status = computed(() => this.dokument().status);
   protected readonly imKorb = computed(() => this.status() === 'EINGANGSKORB');
   protected readonly darfBestaetigen = computed(() => this.imKorb() && this.anmeldung.darf('A7'));
+  protected readonly darfSteuerBestaetigen = computed(
+    () => this.darfBestaetigen() && this.anmeldung.darf('A31') && this.anmeldung.darf('A32'),
+  );
+  protected readonly darfSteuerKorrigieren = computed(
+    () => this.imKorb() && this.anmeldung.darf('A30') && this.anmeldung.darf('A6'),
+  );
+  protected readonly steuerKorrekturLaeuft = signal<number | null>(null);
+  private readonly steuerKorrekturen = signal<Record<number, SteuerKorrektur>>({});
+  private readonly steuerKorrekturenLokal = linkedSignal(() => {
+    this.dokument();
+    return [] as SteuerMarkierung[];
+  });
+  private readonly steuerLadeAnfrage = computed(() =>
+    this.darfSteuerBestaetigen() && this.steuerVorschlaege().length > 0 ? this.id() : '',
+  );
+  protected readonly steuerMarkierungen = toSignal(
+    toObservable(this.steuerLadeAnfrage).pipe(
+      distinctUntilChanged(),
+      switchMap((anfrage): Observable<{ status: 'ok' | 'fehler' | 'laedt'; daten: SteuerMarkierung[] }> =>
+        anfrage
+          ? this.steuerApi.apiV1DokumenteIdSteuerMarkierungenGet(anfrage).pipe(
+              map((daten) => ({ status: 'ok' as const, daten })),
+              catchError(() => of({ status: 'fehler' as const, daten: [] })),
+              startWith({ status: 'laedt' as const, daten: [] }),
+            )
+          : of({ status: 'ok' as const, daten: [] }),
+      ),
+    ),
+    { initialValue: { status: 'laedt' as const, daten: [] } },
+  );
+  protected readonly steuerAuswahl = linkedSignal<ReadonlySet<string>>(() => {
+    this.dokument();
+    return new Set<string>();
+  });
+  protected readonly steuerPruefbar = computed(() =>
+    [...this.steuerMarkierungen().daten, ...this.steuerKorrekturenLokal()]
+      .filter((m, index, alle) => alle.findIndex((e) => e.id === m.id) === index)
+      .filter((m) => m.status === 'VORGESCHLAGEN' && !!m.id && m.version !== undefined),
+  );
   protected readonly darfAendern = computed(
     () => this.darfBestaetigen() && this.anmeldung.darf('A6'),
   );
+
+  protected steuerAuswaehlen(id: string, ereignis: Event): void {
+    const ausgewaehlt = (ereignis.target as HTMLInputElement).checked;
+    this.steuerAuswahl.update((bisher) => {
+      const neu = new Set(bisher);
+      if (ausgewaehlt) neu.add(id);
+      else neu.delete(id);
+      return neu;
+    });
+  }
+  protected steuerKorrektur(index: number): SteuerKorrektur {
+    return this.steuerKorrekturen()[index] ?? {
+      steuerjahr: this.steuerVorschlaege()[index]?.steuerjahr ?? '',
+      kategorieCode: this.steuerVorschlaege()[index]?.kategorieCode ?? '',
+      betrag: this.steuerVorschlaege()[index]?.betrag?.toString() ?? '',
+      waehrung: this.steuerVorschlaege()[index]?.waehrung ?? '',
+      begruendung: '',
+    };
+  }
+  protected steuerKorrekturAendern(index: number, feld: SteuerKorrekturFeld, ereignis: Event): void {
+    const wert = (ereignis.target as HTMLInputElement).value;
+    this.steuerKorrekturen.update((bisher) => ({
+      ...bisher,
+      [index]: { ...this.steuerKorrektur(index), [feld]: wert },
+    }));
+  }
+  protected steuerKorrekturGueltig(index: number): boolean {
+    const korrektur = this.steuerKorrektur(index);
+    return Number.isInteger(Number(korrektur.steuerjahr))
+      && Number(korrektur.steuerjahr) >= 1
+      && Number(korrektur.steuerjahr) <= 9999
+      && korrektur.kategorieCode.trim().length > 0
+      && /^-?\d{1,10}(?:\.\d{1,2})?$/.test(korrektur.betrag)
+      && /^[A-Z]{3}$/.test(korrektur.waehrung)
+      && korrektur.begruendung.trim().length > 0;
+  }
+  protected steuerKorrekturSpeichern(index: number): void {
+    if (!this.steuerKorrekturGueltig(index) || this.steuerKorrekturLaeuft() !== null) return;
+    const korrektur = this.steuerKorrektur(index);
+    const angaben: SteuerMarkierungAngaben = {
+      steuerjahr: Number(korrektur.steuerjahr),
+      kategorieCode: korrektur.kategorieCode.trim(),
+      betrag: Number(korrektur.betrag),
+      waehrung: korrektur.waehrung,
+      betragQuelle: 'MANUELL',
+      teilbetrag: false,
+      begruendung: korrektur.begruendung.trim(),
+    };
+    this.steuerKorrekturLaeuft.set(index);
+    this.steuerApi.apiV1DokumenteIdSteuerMarkierungenPost(this.id(), angaben)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (markierung) => {
+          this.steuerKorrekturenLokal.update((bisher) => [...bisher, markierung]);
+          this.steuerKorrekturLaeuft.set(null);
+          this.erledigt.emit(this.texte.steuerKorrekturGespeichert);
+        },
+        error: (fehler: unknown) => {
+          this.steuerKorrekturLaeuft.set(null);
+          this.fehler.set(this.meldung(fehlerAus(fehler)));
+        },
+      });
+  }
   protected readonly darfVertraulichkeit = computed(() => this.anmeldung.darf('A8'));
   protected readonly darfVerwerfen = computed(
     () => (this.imKorb() || this.status() === 'FEHLER') && this.anmeldung.darf('A9'),
@@ -399,6 +548,9 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
     () =>
       Object.keys(this.dokument().vorschlag ?? {}).length > 0 &&
       this.unsichereFelder() === 0 &&
+      !this.steuerVorschlaege().some(
+        (v) => v.bittePruefen || !v.steuerjahr || !v.kategorieCode || v.betrag === null,
+      ) &&
       this.zusatzFehlt().length === 0,
   );
 
@@ -623,6 +775,11 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
   }
 
   protected bestaetigen(zusatz: Zusatz = {}): void {
+    if (this.steuerAuswahl().size !== this.steuerPruefbar()
+      .filter((m) => m.id && this.steuerAuswahl().has(m.id)).length) {
+      this.imFormular(this.texte.steuerLadenFehler, []);
+      return;
+    }
     if (this.klassifikationenStatus().status !== 'ok') {
       this.imFormular(this.texte.klassifikationenFehler, []);
       return;
@@ -698,7 +855,16 @@ export class EingangskorbKarte implements OnInit, OnDestroy {
           this.api.apiV1DokumenteIdBestaetigenPost(
             this.id(),
             `"${this.aktuelleVersion()}"`,
-            bestaetigungAus(entwurf, this.dokument(), { ...zusatz, mitFinanz: this.mitFinanz() }),
+            {
+              ...bestaetigungAus(entwurf, this.dokument(), { ...zusatz, mitFinanz: this.mitFinanz() }),
+              ...(this.steuerAuswahl().size > 0
+                ? {
+                    steuerMarkierungen: this.steuerPruefbar()
+                      .filter((m) => m.id && this.steuerAuswahl().has(m.id))
+                      .map((m) => ({ id: m.id!, version: m.version! })),
+                  }
+                : {}),
+            },
           ),
         ),
       ),

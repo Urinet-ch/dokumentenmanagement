@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="178-steuer-jahresfreigabe" author="copilot">
+        <sql>
+            create table steuer_jahresfreigabe (
+                id bigserial primary key,
+                mandant text not null check (length(trim(mandant)) between 1 and 40),
+                jahr integer not null check (jahr between 1 and 9999),
+                treuhaender_id text not null check (length(trim(treuhaender_id)) between 1 and 255),
+                freigegeben_von text not null check (length(trim(freigegeben_von)) between 1 and 255),
+                freigegeben_am timestamptz not null,
+                widerrufen_von text check (widerrufen_von is null or length(trim(widerrufen_von)) between 1 and 255),
+                widerrufen_am timestamptz,
+                constraint steuer_jahresfreigabe_widerruf_ck check (
+                    (widerrufen_von is null and widerrufen_am is null)
+                    or (widerrufen_von is not null and widerrufen_am is not null)
+                )
+            );
+            create index steuer_jahresfreigabe_stand_ix
+                on steuer_jahresfreigabe (jahr, treuhaender_id, id desc);
+        </sql>
+        <sql splitStatements="false">
+            create function steuer_jahresfreigabe_nur_einfuegen() returns trigger language plpgsql as $$
+            begin
+                raise exception 'steuer_jahresfreigabe: nur Einfügen erlaubt (% verweigert)', tg_op
+                    using errcode = 'insufficient_privilege';
+            end
+            $$
+        </sql>
+        <sql>
+            create trigger steuer_jahresfreigabe_nur_einfuegen before update or delete on steuer_jahresfreigabe
+                for each row execute function steuer_jahresfreigabe_nur_einfuegen();
+            create trigger steuer_jahresfreigabe_kein_truncate before truncate on steuer_jahresfreigabe
+                for each statement execute function steuer_jahresfreigabe_nur_einfuegen();
+        </sql>
+        <rollback>
+            <sql splitStatements="false"><![CDATA[
+                do $$
+                begin
+                    if exists (select 1 from steuer_jahresfreigabe) then
+                        raise exception 'Rollback 178-steuer-jahresfreigabe würde Freigaben verlieren';
+                    end if;
+                end
+                $$
+            ]]></sql>
+            <sql>
+                drop table steuer_jahresfreigabe;
+                drop function steuer_jahresfreigabe_nur_einfuegen();
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -49,14 +49,14 @@
                 where exists (select 1 from aktualisierte_regel)
             )
             insert into konfiguration_version (version, wer, grund, quelle, inhalt, sha256)
-            select version, 'system:migration', 'Dateinamen-Regel 3: gültige Lohnperiode', 'MIGRATION', inhalt,
+            select version, 'system:migration:156-lohn-dateinamen-regel-periode', 'Dateinamen-Regel 3: gültige Lohnperiode', 'MIGRATION', inhalt,
                 encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex')
             from neue_konfiguration
         ]]></sql>
         <rollback>
             <sql splitStatements="false"><![CDATA[
                 with aktuelle_konfiguration as (
-                    select version, inhalt
+                    select version, inhalt, wer, quelle
                     from konfiguration_version
                     order by version desc
                     limit 1
@@ -70,7 +70,9 @@
                             select 1
                             from aktuelle_konfiguration,
                                 jsonb_array_elements(aktuelle_konfiguration.inhalt->'dateinamenRegeln') as regel
-                            where regel->>'nr' = '3'
+                            where aktuelle_konfiguration.wer = 'system:migration:156-lohn-dateinamen-regel-periode'
+                                and aktuelle_konfiguration.quelle = 'MIGRATION'
+                                and regel->>'nr' = '3'
                                 and regel->>'muster' =
                                     '^UriNet_Lohnabrechnung_(?<periode>\d{4}-(?:0[1-9]|1[0-2]))_(?<person>.+)\.pdf$'
                         )

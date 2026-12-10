@@ -1,0 +1,136 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AnmeldungService } from '../gemeinsam/anmeldung/anmeldung.service';
+import { BASE_PATH } from '../gemeinsam/api/variables';
+import { TEXTE } from '../gemeinsam/texte.de-CH';
+import { VollstaendigkeitSeite } from './vollstaendigkeit';
+
+const SCHLUESSEL = 'a'.repeat(64);
+const BERICHT = {
+  geschaeftsjahr: 2026,
+  bestand: { quellenOffen: 1, eingangskorbSichtbar: 0, eingangskorbVollstaendigEinsehbar: true, stapelAngehalten: 0 },
+  vollstaendig: false,
+  nichtVollstaendigGeprueft: false,
+  kategorien: [{
+    regel: 'testregel', art: 'TEST', luecken: [
+      { schluessel: SCHLUESSEL, gruppe: null, wert: '2026-01', begruendung: null },
+    ],
+  }],
+};
+
+describe('Vollständigkeitsseite', () => {
+  let fixture: ComponentFixture<VollstaendigkeitSeite>;
+  let http: HttpTestingController;
+  let element: HTMLElement;
+
+  function starten(rolle: 'inhaber' | 'treuhaender'): void {
+    TestBed.configureTestingModule({
+      imports: [VollstaendigkeitSeite],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: BASE_PATH, useValue: '' },
+        { provide: AnmeldungService, useValue: { darf: () => rolle === 'inhaber' } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+    fixture = TestBed.createComponent(VollstaendigkeitSeite);
+    element = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit').flush(BERICHT);
+    fixture.detectChanges();
+  }
+
+  function knopf(text: string): HTMLButtonElement {
+    const gefunden = [...element.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === text);
+    expect(gefunden).toBeDefined();
+    return gefunden!;
+  }
+
+  afterEach(() => http.verify());
+
+  it('zeigt den Bericht lesend ohne Bearbeitungsaktionen', () => {
+    starten('treuhaender');
+    expect(element.textContent).toContain('2026-01');
+    expect(element.textContent).toContain(TEXTE.vollstaendigkeit.unvollstaendig);
+    expect(element.textContent).not.toContain(TEXTE.vollstaendigkeit.begruenden);
+  });
+
+  it('speichert eine Begründung und lädt den Bericht neu', () => {
+    starten('inhaber');
+    knopf(TEXTE.vollstaendigkeit.begruenden).click();
+    fixture.detectChanges();
+    const text = element.querySelector('textarea')!;
+    text.value = 'Synthetischer Grund';
+    text.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    knopf(TEXTE.vollstaendigkeit.speichern).click();
+    const schreiben = http.expectOne(`/api/v1/vollstaendigkeit/testregel/2026/luecken/${SCHLUESSEL}`);
+    expect(schreiben.request.method).toBe('PUT');
+    expect(schreiben.request.body).toEqual({ text: 'Synthetischer Grund' });
+    schreiben.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit').flush(BERICHT);
+    fixture.detectChanges();
+    expect(element.textContent).toContain(TEXTE.vollstaendigkeit.gespeichert);
+  });
+
+  it('zieht eine Begründung erst nach Bestätigung zurück', () => {
+    starten('inhaber');
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    const begruendet = structuredClone(BERICHT);
+    const luecke = begruendet.kategorien[0].luecken[0] as {
+      schluessel: string; gruppe: null; wert: string; begruendung: { text: string; benutzer: string; zeit: string } | null;
+    };
+    luecke.begruendung = { text: 'Grund', benutzer: 'test', zeit: '2026-01-01T00:00:00Z' };
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit').flush(begruendet);
+    fixture.detectChanges();
+    knopf(TEXTE.vollstaendigkeit.zurueckziehen).click();
+    fixture.detectChanges();
+    http.expectNone(`/api/v1/vollstaendigkeit/testregel/2026/luecken/${SCHLUESSEL}`);
+    knopf(TEXTE.vollstaendigkeit.bestaetigen).click();
+    const loeschen = http.expectOne(`/api/v1/vollstaendigkeit/testregel/2026/luecken/${SCHLUESSEL}`);
+    expect(loeschen.request.method).toBe('DELETE');
+    loeschen.flush(null, { status: 204, statusText: 'No Content' });
+    http.expectOne((anfrage) => anfrage.url === '/api/v1/vollstaendigkeit').flush(BERICHT);
+  });
+
+  it('fragt das gewählte Jahr ab und meldet Ladefehler', () => {
+    starten('inhaber');
+    const jahr = element.querySelector<HTMLInputElement>('#geschaeftsjahr')!;
+    jahr.value = '2003';
+    jahr.dispatchEvent(new Event('input'));
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    const anfrage = http.expectOne((req) => req.url === '/api/v1/vollstaendigkeit');
+    expect(anfrage.request.params.get('geschaeftsjahr')).toBe('2003');
+    anfrage.flush(null, { status: 500, statusText: 'Fehler' });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.ladeFehler);
+    expect(element.textContent).not.toContain('2026-01');
+  });
+
+  it('meldet einen unvollständigen API-Bericht statt einen vollständigen Stand anzuzeigen', () => {
+    starten('inhaber');
+    knopf(TEXTE.vollstaendigkeit.anzeigen).click();
+    http.expectOne((req) => req.url === '/api/v1/vollstaendigkeit').flush({ geschaeftsjahr: 2026 });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.ladeFehler);
+    expect(element.querySelector('h2')).toBeNull();
+  });
+
+  it('zeigt Schreibfehler und bewahrt die Eingabe', () => {
+    starten('inhaber');
+    knopf(TEXTE.vollstaendigkeit.begruenden).click();
+    fixture.detectChanges();
+    const text = element.querySelector('textarea')!;
+    text.value = 'Grund';
+    text.dispatchEvent(new Event('input'));
+    knopf(TEXTE.vollstaendigkeit.speichern).click();
+    http.expectOne(`/api/v1/vollstaendigkeit/testregel/2026/luecken/${SCHLUESSEL}`)
+      .flush(null, { status: 409, statusText: 'Konflikt' });
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')?.textContent).toContain(TEXTE.vollstaendigkeit.aktionFehler);
+    expect(element.querySelector('textarea')?.value).toBe('Grund');
+  });
+});

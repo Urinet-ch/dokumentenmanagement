@@ -24,6 +24,7 @@ import io.cucumber.java.de.Wenn;
 import io.quarkus.scheduler.Scheduler;
 import jakarta.activation.DataHandler;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import jakarta.enterprise.inject.Instance;
 import jakarta.mail.Session;
 import jakarta.mail.internet.InternetAddress;
@@ -60,6 +61,7 @@ import java.util.logging.Level;
 import java.util.logging.LogRecord;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Spec 02, Req 1.1–1.6 (Aufgabe 6.1): Postfach in GreenMail ({@link TestPostfach}), Abruf über
@@ -105,38 +107,55 @@ public class MailSchritte {
     private MimeMessage letzteNachricht;
     private LogMitschnitt log;
 
-    @After("@spec-02")
-    public void aufraeumen() throws SQLException {
-        S3Stoerung.aus();
-        if (log != null) {
-            log.close();
-            log = null;
-        }
-        for (Map.Entry<String, Set<UUID>> eintrag : vorhandeneDokumente.entrySet()) {
-            String mandant = eintrag.getKey();
-            Set<UUID> neueDokumente = emailDokumentIds(mandant);
-            neueDokumente.removeAll(eintrag.getValue());
-            try (Connection verbindung = datenbank.get().getConnection();
-                 PreparedStatement auftraege = verbindung.prepareStatement(
-                         "delete from public.auftrag where mandant = ? and nutzlast->>'dokumentId' = any (?)");
-                 PreparedStatement maileingang = verbindung.prepareStatement(
-                         "delete from " + schema(mandant) + ".mail_eingang where dokument_ids && ?")) {
-                auftraege.setString(1, mandant);
-                auftraege.setArray(2, verbindung.createArrayOf("text",
-                        neueDokumente.stream().map(UUID::toString).toArray()));
-                auftraege.executeUpdate();
-                maileingang.setArray(1, verbindung.createArrayOf("uuid", neueDokumente.toArray()));
-                maileingang.executeUpdate();
-            }
-            Testdokumente.loeschen(datenbank.get(), mandant, neueDokumente);
-            if (!neueDokumente.isEmpty()) {
-                for (String praefix : List.of("eingang/", "vorschau/")) {
-                    TestAblage.loeschen(mandant, praefix, schluessel -> neueDokumente.stream()
-                            .anyMatch(id -> schluessel.contains("/" + id + "/")));
-                }
-            }
-        }
-        vorhandeneDokumente.clear();
+    @After("@infra-export-mail-testaufraeumen")
+    public void aufraeumen() {
+        assertAll("Mail-Eingang zurücksetzen",
+                S3Stoerung::aus,
+                () -> {
+                    if (log != null) {
+                        log.close();
+                        log = null;
+                    }
+                },
+                () -> assertAll("Mandanten zurücksetzen", vorhandeneDokumente.entrySet().stream()
+                        .<Executable>map(eintrag -> () -> {
+                            String mandant = eintrag.getKey();
+                            Set<UUID> neueDokumente = emailDokumentIds(mandant);
+                            neueDokumente.removeAll(eintrag.getValue());
+                            assertAll("Mail-Testdaten entfernen",
+                                    () -> {
+                                        try (Connection verbindung = datenbank.get().getConnection();
+                                             PreparedStatement auftraege = verbindung.prepareStatement(
+                                                     "delete from public.auftrag where mandant = ? "
+                                                             + "and nutzlast->>'dokumentId' = any (?)")) {
+                                            auftraege.setString(1, mandant);
+                                            auftraege.setArray(2, verbindung.createArrayOf("text",
+                                                    neueDokumente.stream().map(UUID::toString).toArray()));
+                                            auftraege.executeUpdate();
+                                        }
+                                    },
+                                    () -> {
+                                        try (Connection verbindung = datenbank.get().getConnection();
+                                             PreparedStatement maileingang = verbindung.prepareStatement(
+                                                     "delete from " + schema(mandant)
+                                                             + ".mail_eingang where dokument_ids && ?")) {
+                                            maileingang.setArray(1, verbindung.createArrayOf("uuid",
+                                                    neueDokumente.toArray()));
+                                            maileingang.executeUpdate();
+                                        }
+                                    },
+                                    () -> Testdokumente.loeschen(datenbank.get(), mandant, neueDokumente),
+                                    () -> {
+                                        if (!neueDokumente.isEmpty()) {
+                                            assertAll("Dateien entfernen", List.of("eingang/", "vorschau/").stream()
+                                                    .<Executable>map(praefix -> () ->
+                                                            TestAblage.loeschen(mandant, praefix, schluessel ->
+                                                                    neueDokumente.stream().anyMatch(id ->
+                                                                            schluessel.contains("/" + id + "/")))));
+                                        }
+                                    });
+                        })),
+                vorhandeneDokumente::clear);
     }
 
     @Dann("räumt die Mail-Testhilfe nur neue E-Mail-Dokumente auf")
@@ -220,6 +239,30 @@ public class MailSchritte {
                 neueId());
     }
 
+    @Angenommen("im Postfach liegt eine Mail von «{}» ohne bestätigte Absenderprüfung")
+    public void mailOhneBestaetigung(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(), false);
+    }
+
+    @Angenommen("im Postfach liegt eine Mail von «{}» mit negativem Prüfergebnis")
+    public void mailMitNegativemPruefergebnis(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(),
+                "mail-auth; dmarc=fail header.from=example.invalid");
+    }
+
+    @Angenommen("im Postfach liegt eine Mail von «{}» mit Prüfergebnissen in mehreren Köpfen")
+    public void mailMitMehrerenPruefergebnissen(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(),
+                "mail-auth; spf=pass smtp.mailfrom=example.invalid",
+                "mail-auth; dmarc=pass header.from=example.invalid");
+    }
+
     @Angenommen("im Postfach liegt eine Mail von «{}» vom «{}» mit dem Betreff «{}» und diesen Anhängen:")
     public void mailMitAnhaengen(String von, String datum, String betreff, DataTable tabelle) throws Exception {
         List<Teil> teile = new ArrayList<>();
@@ -287,6 +330,7 @@ public class MailSchritte {
         // unverändert zustellen (ohne saveChanges), damit Kopf und Aufbau wie von Gmail bleiben
         MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()),
                 new ByteArrayInputStream(roh.getBytes(StandardCharsets.UTF_8)));
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
         postfaecher.get("urinet").zustellen(nachricht);
         nachrichten.add(messageId);
         letzteNachricht = nachricht;
@@ -432,6 +476,28 @@ public class MailSchritte {
     public void eingangOhneDokument(String mandant, String status) throws SQLException {
         assertThat(status(mandant, nachrichten.getLast())).isEqualTo(status);
         assertThat(dokumentIds(mandant, nachrichten.getLast())).isEmpty();
+    }
+
+    @Dann("«mail_eingang» von «{}» speichert den Herkunftsnachweis «{}» mit authserv-id «{}» und DMARC «{}»")
+    public void herkunftsnachweis(String mandant, String grund, String authservId, String dmarc) throws SQLException {
+        Map<String, Object> nachweis = zeile("select absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                + "dmarc_ergebnis from " + schema(mandant) + ".mail_eingang where message_id = ?",
+                gespeichert(nachrichten.getLast()));
+        assertThat(nachweis).containsEntry("absender_bestaetigt", grund.equals("BESTAETIGT"))
+                .containsEntry("absender_pruefung_grund", grund)
+                .containsEntry("authserv_id", authservId)
+                .containsEntry("dmarc_ergebnis", dmarc);
+    }
+
+    @Dann("«mail_eingang» von «{}» speichert den Herkunftsnachweis «{}» ohne authserv-id und DMARC «{}»")
+    public void herkunftsnachweisOhneAuthservId(String mandant, String grund, String dmarc) throws SQLException {
+        Map<String, Object> nachweis = zeile("select absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                + "dmarc_ergebnis from " + schema(mandant) + ".mail_eingang where message_id = ?",
+                gespeichert(nachrichten.getLast()));
+        assertThat(nachweis).containsEntry("absender_bestaetigt", false)
+                .containsEntry("absender_pruefung_grund", grund)
+                .containsEntry("authserv_id", null)
+                .containsEntry("dmarc_ergebnis", dmarc);
     }
 
     @Dann("«mail_eingang» von «{word}» führt die zweite Mail als «{word}» ohne Dokument")
@@ -690,7 +756,26 @@ public class MailSchritte {
     }
 
     private void zustellen(MimeMessage nachricht, String messageId) throws Exception {
+        zustellen(nachricht, messageId, true);
+    }
+
+    private void zustellen(MimeMessage nachricht, String messageId, boolean bestaetigt) throws Exception {
+        zustellen(nachricht, messageId, bestaetigt
+                ? new String[]{"mail-auth (synthetic receiver); dmarc=pass (aligned) "
+                        + "reason=\"synthetic; marker\" header.from=example.invalid"}
+                : new String[0]);
+    }
+
+    private void zustellen(MimeMessage nachricht, String messageId, String... authenticationResults) throws Exception {
         nachricht.saveChanges();
+        nachricht.removeHeader("Authentication-Results");
+        for (int i = 0; i < authenticationResults.length; i++) {
+            if (i == 0) {
+                nachricht.setHeader("Authentication-Results", authenticationResults[i]);
+            } else {
+                nachricht.addHeader("Authentication-Results", authenticationResults[i]);
+            }
+        }
         nachricht.setHeader("Message-ID", messageId);
         postfaecher.get("urinet").zustellen(nachricht);
         nachrichten.add(messageId);

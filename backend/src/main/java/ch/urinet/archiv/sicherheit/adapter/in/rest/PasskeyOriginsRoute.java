@@ -1,5 +1,8 @@
 package ch.urinet.archiv.sicherheit.adapter.in.rest;
 
+import ch.urinet.archiv.gemeinsam.adapter.in.rest.ProblemAbbildung;
+import ch.urinet.archiv.gemeinsam.domain.FachFehler;
+import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import io.vertx.core.http.HttpHeaders;
 import io.vertx.core.json.JsonArray;
 import io.vertx.core.json.JsonObject;
@@ -25,8 +28,14 @@ public class PasskeyOriginsRoute {
         router.get(PFAD).order(-1).handler(kontext -> {
             Optional<String> origin = keycloakUrl.flatMap(PasskeyOriginsRoute::origin);
             if (origin.isEmpty()) {
-                kontext.response().setStatusCode(503).putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
-                        .end("Keycloak-Origin fehlt oder ist ungültig.");
+                try (var problem = new ProblemAbbildung()
+                        .fachFehler(new FachFehler(Fehlercode.IDENTITAETSDIENST_NICHT_ERREICHBAR))) {
+                    kontext.response().setStatusCode(problem.getStatus())
+                            .putHeader(HttpHeaders.CONTENT_TYPE, problem.getMediaType().toString())
+                            .putHeader(HttpHeaders.CACHE_CONTROL, "no-store")
+                            .putHeader(HttpHeaders.RETRY_AFTER, problem.getHeaderString("Retry-After"))
+                            .end((String) problem.getEntity());
+                }
                 return;
             }
             kontext.response().putHeader(HttpHeaders.CONTENT_TYPE, "application/json")

@@ -1,5 +1,7 @@
 Im Eingangskorb landen neue Dokumente, sobald das Archiv sie gelesen hat: mit Vorschaubild und einem Vorschlag für Art, Titel, Belegdatum, Partner und weitere Angaben. Eine dazu berechtigte Person prüft hier den Vorschlag und bestätigt das Dokument; erst danach wird es archiviert. Wie Dokumente hierher kommen, steht im Abschnitt «Erfassen». Mit der Rolle «Treuhänder» sehen Sie die für Sie freigegebenen Dokumente nur zur Ansicht; Prüfen und Bestätigen sind nicht möglich.
 
+Wenn Sie einen Stapel einsehen dürfen und er angehalten wurde, erscheint hier ein Hinweis mit einem Link zur Seite «Stapel».
+
 ## Was Sie sehen
 
 - Die neuesten Dokumente stehen zuoberst. Über der Liste steht, wie viele Dokumente gezeigt werden, zum Beispiel 20 von 35 Dokumenten. Mit «Weitere laden» holen Sie die nächsten.
@@ -7,7 +9,10 @@ Im Eingangskorb landen neue Dokumente, sobald das Archiv sie gelesen hat: mit Vo
 - Treuhänder sehen nur bestätigte Dokumente, die für sie sichtbar sind. Unbestätigte Dokumente bleiben ausgeblendet; ein leerer Eingangskorb bedeutet, dass keine für sie sichtbaren Dokumente darin liegen.
 - Jede Karte zeigt die erste Seite, den Titel, den Zustand und das Datum des Eingangs. Fehlt ein Titel, steht dort «Ohne Titel» und, falls vorhanden, der Dateiname.
 - Unsichere Angaben im Vorschlag sind mit «bitte prüfen» markiert. Dazu zählt auch eine Belegnummer aus dem Dateinamen, wenn sie im erkannten Text fehlt. Unten auf der Karte steht, wie viele unsichere Felder es gibt, oder «Vorschlag vollständig».
+- Wenn Steuervorschläge angezeigt werden, kennzeichnet die Karte fehlende oder ungültige Werte und zeigt «bitte prüfen». Inhaberinnen und Inhaber können Jahr, Kategorie und Betrag prüfen und gespeicherte Steuerpositionen auswählen, die sie zusammen mit dem Dokument bestätigen möchten. Ohne Auswahl bleibt jede Position unbestätigt. Bei einem Konflikt wird weder das Dokument noch eine ausgewählte Position bestätigt; laden Sie den Eingangskorb neu.
+- Inhaberinnen und Inhaber können einen unvollständigen Steuervorschlag direkt auf der Karte ergänzen. Fehlt die Währung, geben Sie sie selbst ein. Der Steuerbetrag darf auch null oder negativ sein, zum Beispiel `-12.35`. Die Korrektur wird als eigener, unbestätigter Vorschlag mit Begründung gespeichert; prüfen und bestätigen Sie sie ausdrücklich.
 - Hat das Archiv einen Partner erkannt, den es noch keinem Kontakt zuordnen konnte, steht der erkannte Name mit dem Zusatz «noch keinem Kontakt zugeordnet» dabei.
+- Ist die Prüfung der Scanqualität aktiv, zeigt die Karte markierte Seiten mit Vorschau und Grund. Details stehen unter «Scanqualität prüfen».
 
 ## Zustände
 

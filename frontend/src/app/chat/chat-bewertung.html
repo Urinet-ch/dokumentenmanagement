@@ -1,5 +1,7 @@
 <div class="bewertung" data-test="bewertung">
-  @if (datenschutz()) {
+  @if (steuerantwort()) {
+    <p data-test="bewertung-steuer-datenschutz">{{ texte.steuerDatenschutz }}</p>
+  } @else if (datenschutz()) {
     <p data-test="bewertung-datenschutz">{{ texte.datenschutz }}</p>
   }
   @if (laedt()) {
@@ -26,14 +28,16 @@
           }
         </select>
       </label>
-      <label>
-        {{ texte.freitext }}
-        <textarea rows="2" maxlength="500" [value]="freitext()" [disabled]="sendet()"
-          (input)="freitext.set($any($event.target).value)"></textarea>
-      </label>
+      @if (!steuerantwort()) {
+        <label>
+          {{ texte.freitext }}
+          <textarea rows="2" maxlength="500" [value]="freitext()" [disabled]="sendet()"
+            (input)="freitext.set($any($event.target).value)"></textarea>
+        </label>
+      }
       <div class="aktionen">
         <button mat-stroked-button type="button" [disabled]="sendet()" (click)="speichern()">{{ texte.speichern }}</button>
-        @if (gespeichert()) {
+        @if (gespeichert() && !steuerantwort()) {
           <button mat-button type="button" [disabled]="sendet()" (click)="entfernen()">{{ texte.entfernen }}</button>
         }
       </div>

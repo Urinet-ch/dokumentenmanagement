@@ -1,7 +1,9 @@
 package ch.urinet.archiv.ki.adapter.out.langchain4j;
 
+import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.ki.application.KiPort;
+import ch.urinet.archiv.ki.domain.ErfassungPrompt;
 import ch.urinet.archiv.wissen.FesteWissensfreischaltung;
 import ch.urinet.archiv.wissen.application.Wissensfreischaltung;
 import io.quarkus.test.common.TestResourceScope;
@@ -15,11 +17,17 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @QuarkusTest
@@ -54,6 +62,48 @@ class LangChain4jKiAdapterWissenTimeoutTest {
 
         assertThat(antwort).isInstanceOf(KiPort.WissensAusfall.class);
         assertThat(KiWireMock.wissenAnfragen()).hasSize(1);
+    }
+
+    @Test
+    void antwortzeitueberschreitungEnthaeltNurDiagnoseMetadaten() {
+        KiWireMock.zuruecksetzen().register(post(urlPathEqualTo(KiWireMock.CHAT_PFAD)).atPriority(1)
+                .willReturn(aResponse().withStatus(200).withFixedDelay(2_000).withBody("{}")));
+        String inhalt = "synthetischer-geheimtext";
+        KiPort.Anfrage anfrage = new KiPort.Anfrage(inhalt, "", inhalt, Optional.empty(), Optional.empty());
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            KiPort.Antwort antwort = ki.metadaten(anfrage);
+
+            assertThat(antwort).isInstanceOfSatisfying(KiPort.Ausfall.class,
+                    ausfall -> assertThat(ausfall.grund()).isEqualTo("Zeitüberschreitung Antwort"));
+            assertThat(log.volltext()).contains("grund=Zeitüberschreitung Antwort", "dauer-ms=", "modell=",
+                    "eingabe-zeichen=", "bild-bytes=0", "bild-seiten=0").doesNotContain(inhalt);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {429, 500})
+    void httpFehlerEnthaltenNurStatusUndEingabegroesse(int status) {
+        KiWireMock.zuruecksetzen().register(post(urlPathEqualTo(KiWireMock.CHAT_PFAD)).atPriority(1)
+                .willReturn(aResponse().withStatus(status).withBody("synthetische Antwort")));
+        KiPort.Anfrage anfrage = new KiPort.Anfrage("synthetischer Prompt", "synthetischer QR", "synthetischer Text",
+                Optional.of(new byte[]{1, 2, 3}), 2, Optional.of("synthetischer Fehler"),
+                "synthetisches Beispiel", List.of(), List.of());
+        String benutzer = ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele())
+                + ErfassungPrompt.BENUTZER_K1.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text())
+                + ErfassungPrompt.NACHFRAGE.replace("{fehler}", anfrage.fehler().orElseThrow());
+        long zeichen = (long) anfrage.systemPrompt().length() + benutzer.length() + ki.antwortschema(anfrage).length();
+
+        try (LogMitschnitt log = LogMitschnitt.starten()) {
+            KiPort.Antwort antwort = ki.metadaten(anfrage);
+
+            assertThat(antwort).isInstanceOfSatisfying(KiPort.Ausfall.class,
+                    ausfall -> assertThat(ausfall.grund()).isEqualTo("HTTP-Status " + status));
+            assertThat(log.volltext()).contains("grund=HTTP-Status " + status, "bild-bytes=3", "bild-seiten=2",
+                            "eingabe-zeichen=" + zeichen + " ")
+                    .doesNotContain("synthetischer Prompt", "synthetischer QR", "synthetischer Text",
+                            "synthetischer Fehler", "synthetisches Beispiel", "synthetische Antwort");
+        }
     }
 
     public static class KurzeZeitgrenze implements QuarkusTestProfile {

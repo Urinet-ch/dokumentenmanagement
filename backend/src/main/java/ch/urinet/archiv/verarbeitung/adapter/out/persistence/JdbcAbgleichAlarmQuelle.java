@@ -27,18 +27,21 @@ public class JdbcAbgleichAlarmQuelle implements AbgleichAlarmQuelle {
     public List<Befund> offene(MandantCode mandant) {
         String sql = "select split_part(schluessel, ':', 1), split_part(schluessel, ':', 2), "
                 + "split_part(schluessel, ':', 3), erstmals from " + mandant.schema()
-                + ".alarm where (starts_with(schluessel, ?) or starts_with(schluessel, ?)) "
+                + ".alarm where (starts_with(schluessel, ?) or starts_with(schluessel, ?) "
+                + "or starts_with(schluessel, ?)) "
                 + "and erledigt is null and gemeldet is null order by erstmals, schluessel limit 200";
         try (Connection verbindung = datenquelle.get().getConnection();
              PreparedStatement abfrage = verbindung.prepareStatement(sql)) {
             abfrage.setString(1, Befund.Quelle.ABGLEICH.praefix());
             abfrage.setString(2, Befund.Quelle.VERWALTUNGSALARM.praefix());
+            abfrage.setString(3, Befund.Quelle.SCAN.praefix());
             try (ResultSet zeilen = abfrage.executeQuery()) {
                 List<Befund> befunde = new ArrayList<>();
                 while (zeilen.next()) {
                     Befund.Quelle quelle = switch (zeilen.getString(1)) {
                         case "abgleich" -> Befund.Quelle.ABGLEICH;
                         case "verwaltungsalarm" -> Befund.Quelle.VERWALTUNGSALARM;
+                        case "scan" -> Befund.Quelle.SCAN;
                         default -> throw new IllegalStateException("Unbekannte Quelle des Verwaltungsalarms");
                     };
                     befunde.add(new Befund(quelle, zeilen.getString(2), zeilen.getString(3),

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Duration;
@@ -54,6 +55,22 @@ class ArbeitsverzeichnisAufraeumenTest {
     }
 
     @Test
+    void raeumtNurAlteDateienAbgebrochenerMultipartUploadsAuf() throws IOException {
+        Path upload = Files.createDirectories(wurzel.resolve("upload"));
+        Path alt = datei(upload.resolve("abgebrochen"), ALT);
+        Path jung = datei(upload.resolve("aktiv"), JUNG);
+        Path andererArbeitsrest = datei(Files.createDirectories(wurzel.resolve("ocr/aktiv")).resolve("quelle"), ALT);
+
+        var ergebnis = ArbeitsverzeichnisAufraeumen.uploadResteAufraeumen(upload, GRENZE);
+
+        assertThat(alt).doesNotExist();
+        assertThat(jung).exists();
+        assertThat(andererArbeitsrest).exists();
+        assertThat(upload).isDirectory();
+        assertThat(ergebnis).isEqualTo(new ArbeitsverzeichnisAufraeumen.Ergebnis(1, 0));
+    }
+
+    @Test
     void legtDasVerzeichnisAnUndBrichtAbWennEsNichtAnlegbarIst() throws IOException {
         Path neu = wurzel.resolve("a/b/arbeit");
         ArbeitsverzeichnisAufraeumen.bereitstellen(neu);
@@ -62,6 +79,42 @@ class ArbeitsverzeichnisAufraeumenTest {
         Path keinOrdner = datei(wurzel.resolve("datei"), JUNG);
         assertThatThrownBy(() -> ArbeitsverzeichnisAufraeumen.bereitstellen(keinOrdner.resolve("arbeit")))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("archiv.arbeit.verzeichnis");
+    }
+
+    @Test
+    void startRaeumtVerwaisteMappenAuchInSeparaterZwischenablageAuf() throws IOException {
+        Path arbeit = wurzel.resolve("arbeit");
+        Path ablage = Files.createDirectories(wurzel.resolve("separate-ablage"));
+        Path alt = Files.createDirectories(ablage.resolve("steuer-mappe-alt/zwischenstand"));
+        datei(alt.resolve("beleg.pdf"), ALT);
+        Files.setLastModifiedTime(alt, ALT);
+        Files.setLastModifiedTime(alt.getParent(), ALT);
+        Path jung = Files.createDirectories(ablage.resolve("steuer-mappe-jung"));
+        Path aktiveDatei = datei(jung.resolve("beleg.pdf"), JUNG);
+        Path andererOrdner = Files.createDirectories(ablage.resolve("anderer-auftrag"));
+        Path andereDatei = datei(andererOrdner.resolve("beleg.pdf"), ALT);
+        Path andereDateiMitPraefix = datei(ablage.resolve("steuer-mappe-datei"), ALT);
+        Path link = Files.createSymbolicLink(ablage.resolve("steuer-mappe-link"), andererOrdner);
+
+        new ArbeitsverzeichnisAufraeumen().beimStart(null, arbeit, ablage, Duration.ofHours(1));
+
+        assertThat(alt.getParent()).doesNotExist();
+        assertThat(aktiveDatei).exists();
+        assertThat(andereDatei).exists();
+        assertThat(andereDateiMitPraefix).exists();
+        assertThat(link).isSymbolicLink();
+        assertThat(arbeit).isDirectory();
+    }
+
+    @Test
+    void fehlendeEintraegeWerdenUebersprungenUndAndereIoFehlerGezaehlt() {
+        int[] zaehler = new int[2];
+
+        ArbeitsverzeichnisAufraeumen.zaehleFehler(new NoSuchFileException("fehlt"), zaehler);
+        assertThat(zaehler[1]).isZero();
+
+        ArbeitsverzeichnisAufraeumen.zaehleFehler(new IOException("nicht lesbar"), zaehler);
+        assertThat(zaehler[1]).isEqualTo(1);
     }
 
     private static Path datei(Path pfad, FileTime zeit) throws IOException {

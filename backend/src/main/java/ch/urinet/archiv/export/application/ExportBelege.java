@@ -1,5 +1,7 @@
 package ch.urinet.archiv.export.application;
 
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,17 +27,42 @@ public interface ExportBelege {
         }
     }
 
+    /** Eine archivierte Fassung oder ein Anhang, der im Export unter dem Ordner seiner Hauptfassung liegt. */
+    record Beilage(UUID id, Instant archiviert, List<Datei> dateien) {
+
+        public Beilage {
+            Objects.requireNonNull(id, "id");
+            dateien = List.copyOf(dateien);
+        }
+    }
+
     /**
-     * Ein Dokument im Status {@code ARCHIVIERT} mit seinen Dateien für den Export: die PDF/A-Fassung, bei
-     * {@code pdfa_fehlt} (Spec 01, Req 5.9) die aktiven Originale in ihrer Reihenfolge.
+     * Ein archiviertes Dokument mit seinen Dateien: die PDF/A-Fassung, bei {@code pdfa_fehlt} die aktiven Originale.
+     * Eine Nebenfassung wird unter {@code beilageZu} abgelegt; ohne sichtbare archivierte Hauptfassung ist der
+     * Verweis {@code null}.
      */
     record Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
-                 String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien) {
+                 String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien,
+                 List<Beilage> beilagen, boolean hauptfassung, UUID beilageZu) {
 
         public Beleg {
             Objects.requireNonNull(id, "id");
             Objects.requireNonNull(eingang, "eingang");
             dateien = List.copyOf(dateien);
+            beilagen = List.copyOf(beilagen);
+        }
+
+        public Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
+                     String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien) {
+            this(id, art, datum, eingang, archiviert, partner, belegnummer, richtung, betrag, waehrung, dateien,
+                    List.of());
+        }
+
+        public Beleg(UUID id, String art, LocalDate datum, Instant eingang, Instant archiviert, String partner,
+                     String belegnummer, String richtung, BigDecimal betrag, String waehrung, List<Datei> dateien,
+                     List<Beilage> beilagen) {
+            this(id, art, datum, eingang, archiviert, partner, belegnummer, richtung, betrag, waehrung, dateien,
+                    beilagen, true, null);
         }
     }
 
@@ -46,8 +73,16 @@ public interface ExportBelege {
     record Manifestdatei(LocalDate datum, String endung, String schluessel, String versionId, String sha256) {
     }
 
-    /** Höchstens {@code anzahl} Belege des Geschäftsjahres nach ID geordnet, nach {@code nach}. */
+    /** Höchstens {@code anzahl} archivierte Dokumente des Geschäftsjahres nach ID geordnet, nach {@code nach}. */
     List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl);
+
+    /** Mit Treuhänder-Sicht im Privatmandanten nach bestätigtem Steuerjahr und Sichtregel statt Geschäftsjahr. */
+    default List<Beleg> seite(int geschaeftsjahr, Optional<UUID> nach, int anzahl, Optional<Sichtregel> sicht) {
+        if (sicht.isPresent()) {
+            throw new UnsupportedOperationException("Dokumentensicht im Jahresexport nicht angebunden");
+        }
+        return seite(geschaeftsjahr, nach, anzahl);
+    }
 
     /** Alle Dateien der Manifeste mit Datum von {@code von} bis {@code bis} (beide inklusive), nach Datum. */
     List<Manifestdatei> manifeste(LocalDate von, LocalDate bis);

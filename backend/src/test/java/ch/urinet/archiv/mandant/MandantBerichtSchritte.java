@@ -22,11 +22,13 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.YearMonth;
@@ -45,6 +47,7 @@ import java.util.concurrent.TimeUnit;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Schritte zu Req 8.1 mit ausschliesslich synthetischen Berichtsdaten. */
 public class MandantBerichtSchritte {
@@ -193,24 +196,29 @@ public class MandantBerichtSchritte {
         assertThat(berichtsauftraege("vhf-gsk")).isZero();
     }
 
-    @After("@req-8.1")
-    public void planungAufraeumen() throws Exception {
+    @After("@infra-mandant-bericht-planung-testaufraeumen")
+    public void planungAufraeumen() {
         if (planMonat == null) {
             return;
         }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            try (PreparedStatement loeschen = verbindung.prepareStatement(
-                    "delete from public.auftrag where typ = 'MANDANT_BERICHT' and nutzlast ->> 'monat' = ?")) {
-                loeschen.setString(1, String.valueOf(planMonat.atDay(1).toEpochDay()));
-                loeschen.executeUpdate();
-            }
-            if (deaktiviert) {
-                try (PreparedStatement update = verbindung.prepareStatement(
-                        "update public.mandant set aktiv = true where code = 'vhf-gsk'")) {
-                    update.executeUpdate();
-                }
-            }
-        }
+        assertAll("Berichtsplanung zurücksetzen",
+                () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement loeschen = verbindung.prepareStatement(
+                                 "delete from public.auftrag where typ = 'MANDANT_BERICHT' and nutzlast ->> 'monat' = ?")) {
+                        loeschen.setString(1, String.valueOf(planMonat.atDay(1).toEpochDay()));
+                        loeschen.executeUpdate();
+                    }
+                },
+                () -> {
+                    if (deaktiviert) {
+                        try (Connection verbindung = datenbank.get().getConnection();
+                             PreparedStatement update = verbindung.prepareStatement(
+                                     "update public.mandant set aktiv = true where code = 'vhf-gsk'")) {
+                            update.executeUpdate();
+                        }
+                    }
+                });
     }
 
     private long berichtsauftraege(String code) throws Exception {
@@ -227,57 +235,68 @@ public class MandantBerichtSchritte {
         }
     }
 
-    @After("@req-8.1")
-    public void aufraeumen() throws Exception {
+    @After("@infra-mandant-bericht-planung-testaufraeumen")
+    public void aufraeumen() {
         if (monat == null) {
             return;
         }
-        for (String code : MANDANTEN) {
-            imMandanten(code, () -> {
-                QuarkusTransaction.requiringNew().run(() -> {
-                    try (Connection verbindung = datenbank.get().getConnection()) {
-                        String schema = new MandantCode(code).schema();
-                        try (PreparedStatement bericht = verbindung.prepareStatement(
-                                "delete from " + schema + ".mandant_bericht where monat = ?")) {
-                            bericht.setObject(1, monat.atDay(1));
-                            bericht.executeUpdate();
+        assertAll("Monatsbericht zurücksetzen",
+                () -> assertAll("Mandanten zurücksetzen", MANDANTEN.stream().<Executable>map(code -> () ->
+                        mandantAufraeumen(code))),
+                this::auftraegeAufraeumen);
+    }
+
+    private void mandantAufraeumen(String code) throws Exception {
+        imMandanten(code, () -> {
+            QuarkusTransaction.requiringNew().run(() -> {
+                try (Connection verbindung = datenbank.get().getConnection()) {
+                    String schema = new MandantCode(code).schema();
+                    try (Statement trigger = verbindung.createStatement()) {
+                        trigger.execute("set local session_replication_role = replica");
+                    }
+                    try (PreparedStatement bericht = verbindung.prepareStatement(
+                            "delete from " + schema + ".mandant_bericht where monat = ?")) {
+                        bericht.setObject(1, monat.atDay(1));
+                        bericht.executeUpdate();
+                    }
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + schema + ".dokument where id = ?")) {
+                        for (UUID id : dokumente.getOrDefault(code, List.of())) {
+                            loeschen.setObject(1, id);
+                            loeschen.addBatch();
                         }
+                        loeschen.executeBatch();
+                    }
+                    UUID gespraech = gespraeche.get(code);
+                    if (gespraech != null) {
                         try (PreparedStatement loeschen = verbindung.prepareStatement(
-                                "delete from " + schema + ".dokument where id = ?")) {
-                            for (UUID id : dokumente.getOrDefault(code, List.of())) {
-                                loeschen.setObject(1, id);
-                                loeschen.addBatch();
-                            }
-                            loeschen.executeBatch();
-                        }
-                        UUID gespraech = gespraeche.get(code);
-                        if (gespraech != null) {
-                            try (PreparedStatement loeschen = verbindung.prepareStatement(
-                                    "delete from " + schema + ".chat_gespraech where id = ?")) {
-                                loeschen.setObject(1, gespraech);
-                                loeschen.executeUpdate();
-                            }
-                        }
-                        try (PreparedStatement loeschen = verbindung.prepareStatement(
-                                "delete from " + schema + ".oeffentliche_frage where id = ?")) {
-                            for (Long id : oeffentlicheFragen.getOrDefault(code, List.of())) {
-                                loeschen.setLong(1, id);
-                                loeschen.addBatch();
-                            }
-                            loeschen.executeBatch();
-                        }
-                        try (PreparedStatement loeschen = verbindung.prepareStatement(
-                                "delete from " + schema + ".ki_verbrauch where modell = ?")) {
-                            loeschen.setString(1, modell());
+                                "delete from " + schema + ".chat_gespraech where id = ?")) {
+                            loeschen.setObject(1, gespraech);
                             loeschen.executeUpdate();
                         }
-                    } catch (SQLException e) {
-                        throw new IllegalStateException("Monatsbericht-Testdaten nicht bereinigt", e);
                     }
-                });
-                return null;
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + schema + ".oeffentliche_frage where id = ?")) {
+                        for (Long id : oeffentlicheFragen.getOrDefault(code, List.of())) {
+                            loeschen.setLong(1, id);
+                            loeschen.addBatch();
+                        }
+                        loeschen.executeBatch();
+                    }
+                    try (PreparedStatement loeschen = verbindung.prepareStatement(
+                            "delete from " + schema + ".ki_verbrauch where modell = ?")) {
+                        loeschen.setString(1, modell());
+                        loeschen.executeUpdate();
+                    }
+                } catch (SQLException e) {
+                    throw new IllegalStateException("Monatsbericht-Testdaten nicht bereinigt", e);
+                }
             });
-        }
+            return null;
+        });
+    }
+
+    private void auftraegeAufraeumen() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement loeschen = verbindung.prepareStatement("delete from public.auftrag where id = ?")) {
             for (Long id : auftragIds) {

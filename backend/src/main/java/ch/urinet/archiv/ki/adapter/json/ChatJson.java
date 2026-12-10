@@ -50,6 +50,9 @@ public final class ChatJson {
                 werte.put("tokens", tokens);
                 yield werte;
             }
+            case ChatAusgabe.FertigOhneNachricht f -> Map.of("gespraechId", f.gespraechId().toString(),
+                    "laufId", f.laufId().toString(),
+                    "tokens", Map.of("ein", f.tokens().tokensEin(), "aus", f.tokens().tokensAus()));
             case ChatAusgabe.Fehler f -> {
                 Map<String, Object> werte = new LinkedHashMap<>();
                 werte.put("meldung", f.meldung());
@@ -138,6 +141,9 @@ public final class ChatJson {
             wert.put("name", aufruf.name());
             wert.put("parameter", aufruf.parameter());
             wert.put("dokumentIds", aufruf.dokumentIds().stream().map(UUID::toString).toList());
+            if (aufruf.sichtVollstaendig()) {
+                wert.put("sichtVollstaendig", true);
+            }
             if (aufruf.suchweg() != null) {
                 wert.put("suchweg", aufruf.suchweg());
             }

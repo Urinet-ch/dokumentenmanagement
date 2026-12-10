@@ -1,6 +1,7 @@
 package ch.urinet.archiv.dokument;
 
 import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.DateiRolle;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +25,7 @@ import io.restassured.response.Response;
 import io.restassured.specification.RequestSpecification;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import org.apache.http.entity.mime.HttpMultipartMode;
 
 import java.io.IOException;
@@ -53,6 +55,7 @@ import java.util.stream.Stream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Aufgabe 4.7 (Req 11.1–11.11): {@code POST /api/v1/dokumente/generator} mit einem API-Token vom Scope
@@ -111,50 +114,96 @@ public class GeneratorSchritte {
     private Map<String, Integer> dublettenVersionen;
 
     @After
-    public void aufraeumen() throws Exception {
-        if (dublettenAlias != null && mandant != null) {
-            ausfuehren("delete from " + schema(mandant) + ".belegnummer_alias "
-                    + "where art = 'AUSGANGSRECHNUNG' and alias = ?", dublettenAlias);
-        }
-        if (bestaetigungsDokument != null && bestaetigungsStatus != null && mandant != null) {
-            ausfuehren("update " + schema(mandant) + ".dokument set status = ? where id = ?",
-                    bestaetigungsStatus, bestaetigungsDokument);
-        }
-        for (String pdf : clientPdfs) {
-            for (String id : dokumenteZurPdf(mandant, pdf)) {
-                dokumente.putIfAbsent("client " + id, new Ort(mandant, UUID.fromString(id)));
-            }
-        }
-        if (skript != null) {
-            try (Stream<Path> pfade = Files.walk(skript)) {
-                for (Path pfad : pfade.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(pfad);
-                }
-            }
-        }
+    public void aufraeumen() {
+        assertAll("Generator zurücksetzen",
+                () -> {
+                    if (dublettenAlias != null && mandant != null) {
+                        ausfuehren("delete from " + schema(mandant) + ".belegnummer_alias "
+                                + "where art = 'AUSGANGSRECHNUNG' and alias = ?", dublettenAlias);
+                    }
+                },
+                () -> {
+                    if (bestaetigungsDokument != null && bestaetigungsStatus != null && mandant != null) {
+                        ausfuehren("update " + schema(mandant) + ".dokument set status = ? where id = ?",
+                                bestaetigungsStatus, bestaetigungsDokument);
+                    }
+                },
+                () -> assertAll("Client-Dokumente ermitteln", clientPdfs.stream().<Executable>map(pdf -> () -> {
+                    for (String id : dokumenteZurPdf(mandant, pdf)) {
+                        dokumente.putIfAbsent("client " + id, new Ort(mandant, UUID.fromString(id)));
+                    }
+                })),
+                () -> {
+                    if (skript != null) {
+                        try (Stream<Path> pfade = Files.walk(skript)) {
+                            assertAll("Skriptdateien entfernen", pfade.sorted(Comparator.reverseOrder())
+                                    .<Executable>map(pfad -> () -> Files.delete(pfad)));
+                        }
+                    }
+                },
+                this::dokumenteAufraeumen,
+                () -> {
+                    if (generatorLauf != null) {
+                        ausfuehren("update " + schema(mandant) + ".quelle set letzter_lauf = null where letzter_lauf = ?",
+                                generatorLauf);
+                    }
+                },
+                () -> {
+                    if (generatorLauf != null) {
+                        ausfuehren("delete from " + schema(mandant) + ".quelle_lauf where id = ?", generatorLauf);
+                    }
+                },
+                () -> assertAll("Kontakte entfernen", kontakte.stream().<Executable>map(kontakt -> () ->
+                        ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?", kontakt.id()))),
+                () -> assertAll("Schlüssel entfernen", tokenIds.stream().<Executable>map(id -> () ->
+                        ausfuehren("delete from public.api_client where id = ?", id))));
+    }
+
+    private void dokumenteAufraeumen() {
         Map<String, List<UUID>> jeMandant = new HashMap<>();
-        for (Ort ort : dokumente.values()) {
-            ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = ?", ort.id().toString());
-            Map<String, Object> z = zeile(ort, "status, eingang");
-            if (!z.isEmpty() && !"ARCHIVIERT".equals(z.get("status"))) {
-                int jahr = ((Timestamp) z.get("eingang")).toInstant().atZone(ZUERICH).getYear();
-                ablage.loeschenEingang(new MandantCode(ort.mandant()), jahr, ort.id());
+        dokumente.values().forEach(ort ->
+                jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id()));
+        assertAll("Dokumente entfernen",
+                () -> assertAll("Aufträge und Eingang entfernen", dokumente.values().stream().<Executable>map(ort ->
+                        () -> assertAll("Dokument vorbereiten",
+                                () -> ausfuehren("delete from public.auftrag where nutzlast ->> 'dokumentId' = ?",
+                                        ort.id().toString()),
+                                () -> {
+                                    Map<String, Object> z = zeile(ort, "status, eingang");
+                                    if (!z.isEmpty() && !"ARCHIVIERT".equals(z.get("status"))) {
+                                        int jahr = ((Timestamp) z.get("eingang")).toInstant().atZone(ZUERICH).getYear();
+                                        ablage.loeschenEingang(new MandantCode(ort.mandant()), jahr, ort.id());
+                                    }
+                                }))),
+                () -> assertAll("Mandanten zurücksetzen", jeMandant.entrySet().stream().<Executable>map(e ->
+                        () -> assertAll("Dokumentdaten entfernen",
+                                () -> dokumentBeziehungenEntfernen(e),
+                                () -> Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue())))));
+    }
+
+    private void dokumentBeziehungenEntfernen(Map.Entry<String, List<UUID>> e) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (var befehl = verbindung.createStatement()) {
+                befehl.execute("set local session_replication_role = replica");
+                try (PreparedStatement beziehungen = verbindung.prepareStatement(
+                        "delete from " + schema(e.getKey())
+                                + ".dokument_beziehung where von_id = any (?) or zu_id = any (?)");
+                     PreparedStatement dubletten = verbindung.prepareStatement(
+                             "delete from " + schema(e.getKey())
+                                     + ".dublette where dokument_id = any (?) or kandidat_id = any (?)")) {
+                    var ids = verbindung.createArrayOf("uuid", e.getValue().toArray());
+                    for (PreparedStatement abfrage : List.of(beziehungen, dubletten)) {
+                        abfrage.setArray(1, ids);
+                        abfrage.setArray(2, ids);
+                        abfrage.executeUpdate();
+                    }
+                }
+                verbindung.commit();
+            } catch (SQLException fehler) {
+                verbindung.rollback();
+                throw fehler;
             }
-            jeMandant.computeIfAbsent(ort.mandant(), m -> new ArrayList<>()).add(ort.id());
-        }
-        for (Map.Entry<String, List<UUID>> e : jeMandant.entrySet()) {
-            Testdokumente.loeschen(datenbank.get(), e.getKey(), e.getValue());
-        }
-        if (generatorLauf != null) {
-            ausfuehren("update " + schema(mandant) + ".quelle set letzter_lauf = null where letzter_lauf = ?",
-                    generatorLauf);
-            ausfuehren("delete from " + schema(mandant) + ".quelle_lauf where id = ?", generatorLauf);
-        }
-        for (Ort kontakt : kontakte) {
-            ausfuehren("delete from " + schema(kontakt.mandant()) + ".kontakt where id = ?", kontakt.id());
-        }
-        for (String id : tokenIds) {
-            ausfuehren("delete from public.api_client where id = ?", id);
         }
     }
 
@@ -186,6 +235,16 @@ public class GeneratorSchritte {
                 .queryParam("art", "AUSGANGSRECHNUNG").when().get("/api/v1/dokumente/belegnummer-aliase");
         assertThat(aliases.statusCode()).as(aliases.asString()).isEqualTo(200);
         assertThat(aliases.jsonPath().getList("alias", String.class)).contains(dublettenAlias);
+    }
+
+    @Dann("lehnt das Archiv einen Alias vom bisherigen Ziel zu einer weiteren Nummer ab")
+    public void aliasKetteAbgelehnt() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON)
+                .body(Map.of("art", "AUSGANGSRECHNUNG", "alias", dublettenBelegnummer,
+                        "belegnummer", "SYN-" + UUID.randomUUID()))
+                .when().put("/api/v1/dokumente/belegnummer-aliase");
+        assertThat(ProblemDetails.pruefen(antwort, 400)).as(antwort.asString()).isEqualTo("ANFRAGE_UNGUELTIG");
     }
 
     @Wenn("der Generator legt beide Dublettenkandidaten ab")
@@ -351,6 +410,73 @@ public class GeneratorSchritte {
         Response fremd = given().auth().oauth2(Testanmeldung.token("inhaber-vhf-gsk"))
                 .queryParam("dokumentId", neu.id()).when().get("/api/v1/dubletten/beziehungen");
         assertThat(ProblemDetails.pruefen(fremd, 404)).as(fremd.asString()).isEqualTo("NICHT_GEFUNDEN");
+    }
+
+    @Angenommen("ein verwerfbarer synthetischer Dublettentreffer liegt vor")
+    public void verwerfbarenDublettentrefferAnlegen() throws Exception {
+        dublettenAltName = "entscheid-haupt";
+        dublettenNeuName = "entscheid-neben";
+        UUID alt = verarbeitung.anlegen(mandant, "UPLOAD", "ARCHIVIERT", List.of());
+        UUID neu = verarbeitung.anlegen(mandant, "UPLOAD", "EINGANGSKORB", List.of(
+                new VerarbeitungTestHilfe.Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf",
+                        OcrTestdateien.textPdf("Synthetischer Dublettentest", UUID.randomUUID().toString()))));
+        dokumente.put(dublettenAltName, new Ort(mandant, alt));
+        dokumente.put(dublettenNeuName, new Ort(mandant, neu));
+        ausfuehren("update " + schema(mandant)
+                + ".dokument set art = 'OFFERTE', vertraulichkeit = 'NORMAL', bestaetigt = now() where id in (?, ?)",
+                alt, neu);
+        dublettenId = UUID.randomUUID();
+        ausfuehren("insert into " + schema(mandant)
+                        + ".dublette (id, dokument_id, kandidat_id, stufe, regel) values (?, ?, ?, 'SICHER', 'TEST')",
+                dublettenId, neu, alt);
+        dublettenVersionen = Map.of(dublettenNeuName,
+                ((Number) zeile(ort(dublettenNeuName), "version").get("version")).intValue());
+    }
+
+    @Wenn("der Inhaber den Dublettentreffer als «{word}» entscheidet")
+    public void dubletteEntscheiden(String aktion) {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON)
+                .body(Map.of("aktion", aktion, "grund", "Synthetischer Dublettentest"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
+    }
+
+    @Dann("ist die Verknüpfung «{word}» mit Grund und Nebenfassung gespeichert")
+    public void verknuepfungPruefen(String aktion) throws SQLException {
+        Ort neu = ort(dublettenNeuName);
+        Ort alt = ort(dublettenAltName);
+        assertThat(zeile(neu, "hauptfassung").get("hauptfassung")).isEqualTo(false);
+        assertThat(zeile(alt, "hauptfassung").get("hauptfassung")).isEqualTo(true);
+        assertThat(((Number) zeile(neu, "version").get("version")).intValue())
+                .isEqualTo(dublettenVersionen.get(dublettenNeuName) + 1);
+        assertThat(abfragen("select typ from " + schema(mandant)
+                + ".dokument_beziehung where von_id = ? and zu_id = ?", neu.id(), alt.id()))
+                .containsExactly(aktion);
+        assertThat(abfragen("select grund from " + schema(mandant)
+                + ".dokument_version where dokument_id = ? and grund = ?",
+                neu.id(), "Synthetischer Dublettentest")).containsExactly("Synthetischer Dublettentest");
+    }
+
+    @Dann("ist das Dokument mit Grund verworfen und die Dublettenbeziehung gespeichert")
+    public void dubletteVerworfenPruefen() throws SQLException {
+        Ort neu = ort(dublettenNeuName);
+        Ort alt = ort(dublettenAltName);
+        assertThat(zeile(neu, "status, status_grund").get("status")).isEqualTo("VERWORFEN");
+        assertThat(zeile(neu, "status, status_grund").get("status_grund")).isEqualTo("Synthetischer Dublettentest");
+        assertThat(abfragen("select typ from " + schema(mandant)
+                + ".dokument_beziehung where von_id = ? and zu_id = ?", neu.id(), alt.id()))
+                .containsExactly("DUBLETTE_VERWORFEN");
+        assertThat(abfragen("select status from " + schema(mandant)
+                + ".dokument_datei where dokument_id = ?", neu.id())).containsExactly("VERWORFEN");
+    }
+
+    @Dann("ein zweiter Dublettenentscheid ergibt DUBLETTE_STATUS")
+    public void zweiterEntscheidAbgelehnt() {
+        Response antwort = given().auth().oauth2(Testanmeldung.token("inhaber-" + mandant))
+                .contentType(ContentType.JSON).body(Map.of("aktion", "KEIN_DUPLIKAT"))
+                .when().post("/api/v1/dubletten/" + dublettenId + "/entscheiden");
+        assertThat(ProblemDetails.pruefen(antwort, 409)).as(antwort.asString()).isEqualTo("DUBLETTE_STATUS");
     }
 
     private static String metadatenFuerBeleg(String belegnummer) {

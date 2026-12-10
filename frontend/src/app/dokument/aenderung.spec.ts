@@ -59,6 +59,7 @@ const DOKUMENT = (teil: Partial<Dokument> = {}): Dokument => ({
   versionen: [],
   klassifikationen: {},
   klassifikationenUngueltig: [],
+  seitenvermerke: [],
   ...teil,
 });
 

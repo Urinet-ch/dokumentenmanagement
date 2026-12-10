@@ -1,0 +1,310 @@
+package ch.urinet.archiv.stapel.application;
+
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
+import ch.urinet.archiv.ablage.domain.StapelSchluessel;
+import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.stapel.adapter.out.pdf.ScanPdfPruefung;
+import ch.urinet.archiv.verarbeitung.application.DokumentArchivierungSperre;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class StapelEmpfangTest {
+    private static final MandantCode MANDANT = new MandantCode("urinet");
+    @TempDir
+    Path wurzel;
+    private final ScanPdfPruefung pruefung = new ScanPdfPruefung();
+    private final Speicher speichern = new Speicher();
+    private final List<String> schritte = new ArrayList<>();
+    private boolean ablageFehler;
+    private Runnable beimSperren;
+
+    @Test
+    void protokolliertVorAblageUndLoeschtErstNachFesthalten() throws Exception {
+        Path datei = pdf();
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.GLAS, datei, attribute(datei));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "anlegen");
+        assertThat(Files.exists(datei)).isFalse();
+        assertThat(speichern.profil).isEqualTo(ScanProfil.GLAS);
+        assertThat(speichern.seiten).isEqualTo(1);
+    }
+
+    @Test
+    void dubletteWirdProtokolliertUndNichtNochmalsAbgelegt() throws Exception {
+        Path datei = pdf();
+        speichern.vorhanden = true;
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "dublette");
+        assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Test
+    void ungueltigesPdfWirdMitAlarmInFehlerverzeichnisVerschoben() throws Exception {
+        Path datei = eingang("kaputt.pdf");
+        Files.writeString(datei, "%PDF-kaputt");
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.EINZELN, datei, attribute(datei));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "fehler");
+        assertThat(speichern.grund).isEqualTo("PDF");
+        assertThat(Files.exists(datei)).isFalse();
+        try (var dateien = Files.list(datei.getParent().getParent().resolve("fehler"))) {
+            assertThat(dateien.map(p -> p.getFileName().toString()).toList())
+                    .hasSize(2).noneMatch(n -> n.contains("kaputt"));
+        }
+    }
+
+    @Test
+    void nachAblagefehlerWirdBeanspruchteDateiWiederAufgenommen() throws Exception {
+        Path datei = pdf();
+        ablageFehler = true;
+        assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+                .isInstanceOf(IllegalStateException.class);
+        Path beansprucht = beanspruchteDatei();
+        assertThat(Files.exists(datei)).isFalse();
+        assertThat(Files.exists(beansprucht)).isTrue();
+        ablageFehler = false;
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, beansprucht, attribute(beansprucht));
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "empfangen", "vorhanden",
+                "ablage", "anlegen");
+        assertThat(Files.exists(beansprucht)).isFalse();
+        assertThat(speichern.seiten).isEqualTo(1);
+    }
+
+    @Test
+    void beiBelegtemUrsprungsnamenWirdDerBeanspruchteScanEindeutigZurueckgelegt() throws Exception {
+        Path datei = pdf();
+        speichern.beimAblage = () -> {
+            try {
+                Files.writeString(datei, "neuer Scan");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+        ablageFehler = true;
+        assertThatThrownBy(() -> empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(Files.readString(datei)).isEqualTo("neuer Scan");
+        try (var dateien = Files.list(datei.getParent())) {
+            Path original = dateien.filter(p -> p.getFileName().toString().contains("-wiederhergestellt-"))
+                    .findFirst().orElseThrow();
+            assertThat(new String(Files.readAllBytes(original), java.nio.charset.StandardCharsets.ISO_8859_1))
+                    .startsWith("%PDF-");
+        }
+        assertThat(speichern.grund).isEqualTo("SCAN");
+    }
+
+    @Test
+    void dateisystemfehlerWirdNichtAlsUngueltigesPdfBehandelt() throws Exception {
+        Path datei = pdf();
+        ScanPdfPort mitLesefehler = new ScanPdfPort() {
+            @Override
+            public Pruefsumme pruefsumme(Path datei) throws java.io.IOException {
+                return pruefung.pruefsumme(datei);
+            }
+
+            @Override
+            public int seiten(Path datei, long groesse, long maxGroesse, Path arbeit) throws java.io.IOException {
+                throw new java.io.IOException("synthetischer Lesefehler");
+            }
+        };
+        assertThatThrownBy(() -> empfang(mitLesefehler, 1024 * 1024)
+                .annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei)))
+                .isInstanceOf(java.io.IOException.class)
+                .hasMessage("synthetischer Lesefehler");
+        assertThat(Files.exists(datei)).isFalse();
+        assertThat(beanspruchteDatei()).exists();
+        assertThat(speichern.grund).isNull();
+        assertThat(schritte).containsExactly("empfangen", "vorhanden");
+    }
+
+    @Test
+    void dateiDieBeimBeanspruchenErsetztWirdWirdZurueckgelegt() throws Exception {
+        Path datei = pdf();
+        speichern.beimEmpfang = () -> {
+            try {
+                Files.writeString(datei, "ersetzte synthetische Datei");
+            } catch (Exception e) {
+                throw new java.io.UncheckedIOException(new java.io.IOException(e));
+            }
+        };
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+        assertThat(Files.readString(datei)).isEqualTo("ersetzte synthetische Datei");
+        assertThat(schritte).containsExactly("empfangen", "vorhanden", "ablage", "anlegen");
+    }
+
+    @Test
+    void zuGrossePdfWirdInsFehlerverzeichnisVerschoben() throws Exception {
+        Path datei = pdf();
+        empfang(10).annehmen(MANDANT, ScanProfil.STAPEL, datei, attribute(datei));
+        assertThat(speichern.grund).isEqualTo("GROESSE");
+        assertThat(Files.exists(datei)).isFalse();
+    }
+
+    @Test
+    void nachAenderungSeitBeobachtungKeineUebernahme() throws Exception {
+        Path datei = pdf();
+        BasicFileAttributes alt = attribute(datei);
+        Files.writeString(datei, "neuer Inhalt");
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, alt);
+        assertThat(schritte).isEmpty();
+        assertThat(Files.exists(datei)).isTrue();
+    }
+
+    @Test
+    void wiederaufnahmeIgnoriertBereitsVonAnderemWorkerVerarbeiteteDatei() throws Exception {
+        Path datei = privateDatei();
+        BasicFileAttributes beobachtet = attribute(datei);
+        speichern.vorhanden = true;
+        beimSperren = () -> {
+            try {
+                Files.delete(datei);
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, beobachtet);
+
+        assertThat(schritte).isEmpty();
+        assertThat(datei).doesNotExist();
+    }
+
+    @Test
+    void wiederaufnahmeIgnoriertNachDerBeobachtungErsetzteDatei() throws Exception {
+        Path datei = privateDatei();
+        BasicFileAttributes beobachtet = attribute(datei);
+        beimSperren = () -> {
+            try {
+                Files.writeString(datei, "neuer synthetischer Inhalt");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        };
+
+        empfang(1024 * 1024).annehmen(MANDANT, ScanProfil.STAPEL, datei, beobachtet);
+
+        assertThat(schritte).isEmpty();
+        assertThat(datei).hasContent("neuer synthetischer Inhalt");
+    }
+
+    private Path privateDatei() throws Exception {
+        Path datei = pdf();
+        Path privat = Files.createDirectories(wurzel.resolve(".worker/urinet/stapel")).resolve("claim.pdf");
+        return Files.move(datei, privat);
+    }
+
+    private StapelEmpfang empfang(long max) {
+        return empfang(pruefung, max);
+    }
+
+    private StapelEmpfang empfang(ScanPdfPort scanPruefung, long max) {
+        AblagePort ablage = (AblagePort) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{AblagePort.class}, (proxy, methode, args) -> {
+                    if (!methode.getName().equals("ablegenStapelEingang")) {
+                        throw new UnsupportedOperationException(methode.getName());
+                    }
+                    schritte.add("ablage");
+                    if (ablageFehler) {
+                        speichern.beimAblage();
+                        throw new IllegalStateException("Ablagefehler");
+                    }
+                    UUID id = (UUID) args[1];
+                    var summe = scanPruefung.pruefsumme((Path) args[2]);
+                    return new AbgelegteDatei(StapelSchluessel.eingang(id), "version", summe.sha256(),
+                            summe.groesse(), Optional.empty());
+                });
+        DokumentArchivierungSperre sperre = (mandant, id) -> {
+            if (beimSperren != null) {
+                beimSperren.run();
+            }
+            return () -> { };
+        };
+        return new StapelEmpfang(scanPruefung, speichern, ablage, sperre, wurzel.resolve("arbeit").toString(), max);
+    }
+
+    private Path pdf() throws Exception {
+        Path datei = eingang("synthetisch.pdf");
+        try (PDDocument pdf = new PDDocument()) {
+            pdf.addPage(new PDPage());
+            pdf.save(datei.toFile());
+        }
+        return datei;
+    }
+
+    private Path eingang(String name) throws Exception {
+        return Files.createDirectories(wurzel.resolve("scan-urinet/stapel")).resolve(name);
+    }
+
+    private Path beanspruchteDatei() throws Exception {
+        try (var mandanten = Files.list(wurzel.resolve(".worker"));
+             var profile = Files.list(mandanten.findFirst().orElseThrow());
+             var dateien = Files.list(profile.findFirst().orElseThrow())) {
+            return dateien.findFirst().orElseThrow();
+        }
+    }
+
+    private static BasicFileAttributes attribute(Path datei) throws Exception {
+        return Files.readAttributes(datei, BasicFileAttributes.class);
+    }
+
+    private class Speicher implements StapelEmpfangSpeicher {
+        boolean vorhanden;
+        String grund;
+        ScanProfil profil;
+        int seiten;
+        Runnable beimEmpfang;
+        Runnable beimAblage;
+
+        @Override
+        public void empfangen(UUID id, String sha256) {
+            schritte.add("empfangen");
+            if (beimEmpfang != null) {
+                beimEmpfang.run();
+            }
+        }
+
+        @Override
+        public boolean vorhanden(String sha256) {
+            schritte.add("vorhanden");
+            return vorhanden;
+        }
+
+        @Override
+        public void dublette(UUID id, String sha256) {
+            schritte.add("dublette");
+        }
+
+        @Override
+        public void anlegen(MandantCode mandant, UUID id, ScanProfil profil, String sha256, int seiten,
+                            AbgelegteDatei datei) {
+            schritte.add("anlegen");
+            this.profil = profil;
+            this.seiten = seiten;
+        }
+
+        @Override
+        public void fehler(UUID id, String grund) {
+            schritte.add("fehler");
+            this.grund = grund;
+        }
+
+        private void beimAblage() {
+            if (beimAblage != null) {
+                beimAblage.run();
+            }
+        }
+    }
+}

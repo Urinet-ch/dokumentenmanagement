@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 /**
@@ -36,7 +37,7 @@ public class DokumentartPruefung {
         Set<String> schemaFelder = schemaPruefer.schemaPruefen(art.zusatzSchema());
         fristfeldPruefen(art);
         pflichtfelderPruefen(art, schemaFelder);
-        kiFelderPruefen(art, kiFelder, schemaFelder);
+        kiFelderPruefen(art, kiFelder, schemaFelder, schemaPruefer::reservierteFelderGueltig);
     }
 
     /** Wie {@link #pruefen}, für den Seed eines Mandanten mit der Seed-Frist ({@code archiv.dokumentart.seed-zeitgrenze}). */
@@ -44,7 +45,7 @@ public class DokumentartPruefung {
         Set<String> schemaFelder = schemaPruefer.seedSchemaPruefen(art.zusatzSchema());
         fristfeldPruefen(art);
         pflichtfelderPruefen(art, schemaFelder);
-        kiFelderPruefen(art, List.of(), schemaFelder);
+        kiFelderPruefen(art, List.of(), schemaFelder, schemaPruefer::seedReservierteFelderGueltig);
     }
 
     /** Prüft die KI-Felder des Seeds wie beim Ändern über die API. */
@@ -52,14 +53,15 @@ public class DokumentartPruefung {
         Set<String> schemaFelder = schemaPruefer.seedSchemaPruefen(art.zusatzSchema());
         fristfeldPruefen(art);
         pflichtfelderPruefen(art, schemaFelder);
-        kiFelderPruefen(art, kiFelder, schemaFelder);
+        kiFelderPruefen(art, kiFelder, schemaFelder, schemaPruefer::seedReservierteFelderGueltig);
     }
 
-    private void kiFelderPruefen(Dokumentart art, List<String> kiFelder, Set<String> schemaFelder) {
+    private void kiFelderPruefen(Dokumentart art, List<String> kiFelder, Set<String> schemaFelder,
+                                 Predicate<String> reservierteFelderGueltig) {
         if (!schemaFelder.containsAll(kiFelder)
                 || kiFelder.stream().anyMatch(feld -> !KI_FELDNAME.matcher(feld).matches())
                 || kiFelder.contains("zugriff") || kiFelder.contains("veroeffentlicht")
-                || !schemaPruefer.reservierteFelderGueltig(art.zusatzSchema())) {
+                || !reservierteFelderGueltig.test(art.zusatzSchema())) {
             throw new FachFehler(Fehlercode.KONFIGURATION_UNGUELTIG);
         }
     }

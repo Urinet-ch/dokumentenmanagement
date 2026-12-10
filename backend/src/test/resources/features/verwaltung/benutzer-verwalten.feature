@@ -1,5 +1,5 @@
 # language: de
-@spec-06 @benutzer-verwaltung
+@spec-06 @benutzer-verwaltung @infra-benutzer-verwaltung-testdaten
 Funktionalität: Benutzer des eigenen Mandanten verwalten
 
   @req-3.1 @req-4.8 @req-4.13 @req-7.5
@@ -60,34 +60,26 @@ Funktionalität: Benutzer des eigenen Mandanten verwalten
     Dann sind Passwort und TOTP erneut einzurichten und der Vorgang ist protokolliert
 
   @req-10.5 @req-10.7
-  Szenario: Beim Zurücksetzen des Zugangs werden auf Wunsch die Passkeys gelöscht
+  Szenario: Beim Zurücksetzen des Zugangs werden alle bisherigen Anmeldemittel entfernt
     Angenommen die frische Anmeldung ist für den Test bestätigt
     Und ein synthetischer Mitarbeiter ist eingeladen und hat 2 Passkeys
-    Wenn der Inhaber den Zugang des Mitarbeiters mit der Option Passkeys zurücksetzt
+    Wenn der Inhaber den Zugang des Mitarbeiters zurücksetzt und alle Zugangsdaten entfernt
     Dann hat der Mitarbeiter keine Passkeys mehr und sein Zugang ist zurückgesetzt
     Und das Protokoll nennt nur die Zahl 2 der gelöschten Passkeys
 
   @req-10.5
-  Szenario: Ohne die Option Passkeys bleiben die Passkeys beim Zurücksetzen erhalten
-    Angenommen die frische Anmeldung ist für den Test bestätigt
-    Und ein synthetischer Mitarbeiter ist eingeladen und hat 2 Passkeys
-    Wenn der Inhaber den Zugang des Mitarbeiters ohne die Option Passkeys zurücksetzt
-    Dann hat der Mitarbeiter weiterhin 2 Passkeys
-    Und das Protokoll nennt keine Zahl der Passkeys
-
-  @req-10.5
-  Szenario: Die Option Passkeys verlangt wie das Zurücksetzen eine frische Anmeldung
+  Szenario: Vollständiges Zurücksetzen verlangt eine frische Anmeldung
     Angenommen die Anmeldung für eine kritische Aktion ist nicht frisch
     Und ein synthetischer Mitarbeiter ist eingeladen und hat 2 Passkeys
-    Wenn der Inhaber den Zugang des Mitarbeiters mit der Option Passkeys zurücksetzt
-    Dann wird die Aktion wegen fehlendem Step-up abgewiesen und die Passkeys bleiben
+    Wenn der Inhaber den Zugang des Mitarbeiters zurücksetzt und alle Zugangsdaten entfernt
+    Dann wird die Aktion wegen fehlendem Step-up abgewiesen und Zugangsdaten bleiben unverändert
 
   @req-10.5
-  Szenario: Ein ungültiger Körper beim Zurücksetzen wird abgewiesen
+  Szenario: Eine unbekannte Option beim Zurücksetzen wird abgewiesen
     Angenommen die frische Anmeldung ist für den Test bestätigt
     Und ein synthetischer Mitarbeiter ist eingeladen und hat 2 Passkeys
     Wenn der Inhaber den Zugang des Mitarbeiters mit einem ungültigen Körper zurücksetzt
-    Dann wird die Anfrage mit 400 abgewiesen und die Passkeys bleiben
+    Dann wird die Anfrage mit 400 abgewiesen und Zugangsdaten bleiben unverändert
 
   @req-10.6
   Szenario: Detail und Liste zeigen Passkey ja oder nein samt Anzahl, ohne Gerätedaten, und filtern danach

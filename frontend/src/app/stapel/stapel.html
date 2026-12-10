@@ -1,0 +1,273 @@
+<div class="seitenkopf">
+  <p class="vorzeile">{{ texte.vorzeile }}</p>
+  <h1>{{ texte.titel }}</h1>
+  <p>{{ texte.untertitel }}</p>
+  <button mat-stroked-button type="button" (click)="laden()">{{ texte.erneut }}</button>
+</div>
+
+<p class="meldung" role="status" data-test="meldung">{{ meldung() }}</p>
+@if (fehlerAktion()) {
+  <div class="hinweis gefahr" role="alert" data-test="fehler-aktion">
+    <app-symbol name="warnung" />
+    <p>{{ fehlerAktion() }}</p>
+  </div>
+}
+
+<div class="stapel-layout">
+  <section class="karte liste" aria-labelledby="stapel-liste-titel">
+    <h2 id="stapel-liste-titel">{{ texte.titel }}</h2>
+    @if (listeFehler()) {
+      <div class="hinweis gefahr" role="alert" data-test="fehler-liste">
+        <app-symbol name="warnung" />
+        <p>{{ listeFehler() }}</p>
+        <button mat-stroked-button type="button" (click)="laden()">{{ texte.erneut }}</button>
+      </div>
+    } @else if (listeLaedt() && stapel().length === 0) {
+      <p aria-busy="true">{{ texte.laden }}</p>
+    } @else if (stapel().length === 0) {
+      <p class="leer">{{ texte.leer }}</p>
+    } @else {
+      <ul class="stapel-liste" data-test="stapel-liste">
+        @for (eintrag of stapel(); track eintrag.id) {
+          <li>
+            <a
+              [routerLink]="['/stapel', eintrag.id]"
+              [attr.aria-current]="eintrag.id === id() ? 'page' : null"
+              [attr.title]="eintrag.id"
+              data-test="stapel-eintrag"
+            >
+              <span class="mono">{{ eintrag.id }}</span>
+              <span class="pille" [class.warnung]="eintrag.status === 'ANGEHALTEN'">
+                {{ statusName(eintrag.status) }}
+              </span>
+              <span>{{
+                eintrag.empfangen ? zeitpunkt(eintrag.empfangen) : texte.nichtVerfuegbar
+              }}</span>
+            </a>
+          </li>
+        }
+      </ul>
+    }
+  </section>
+
+  <section class="detail" aria-live="polite">
+    @if (protokollLaedt()) {
+      <p aria-busy="true">{{ texte.laden }}</p>
+    } @else if (protokollFehler()) {
+      <div class="hinweis gefahr" role="alert" data-test="fehler-protokoll">
+        <app-symbol name="warnung" />
+        <p>{{ protokollFehler() }}</p>
+      </div>
+    } @else if (protokoll(); as daten) {
+      @let eintrag = daten.stapel;
+      <section class="karte" aria-labelledby="protokoll-titel">
+        <div class="kartenkopf">
+          <div>
+            <p class="vorzeile">{{ texte.protokoll }}</p>
+            <h2 id="protokoll-titel" class="mono">{{ eintrag?.id ?? texte.nichtVerfuegbar }}</h2>
+          </div>
+          @if (darfBearbeiten() && eintrag?.status === 'ANGEHALTEN') {
+            <div class="aktionen">
+              <button
+                mat-stroked-button
+                type="button"
+                [disabled]="aktionLaeuft() || aktionGesendetFuerId() === id()"
+                (click)="aktionAusfuehren('neu-analysieren')"
+                data-test="neu-analysieren"
+              >
+                {{ texte.neuAnalysieren }}
+              </button>
+              <button
+                mat-flat-button
+                type="button"
+                [disabled]="aktionLaeuft() || aktionGesendetFuerId() === id()"
+                (click)="aktionAusfuehren('als-ein-dokument')"
+                data-test="als-ein-dokument"
+              >
+                {{ texte.alsEinDokument }}
+              </button>
+            </div>
+          }
+        </div>
+        @if (aktionLaeuft()) {
+          <mat-progress-bar mode="indeterminate" />
+        }
+        <dl class="metadaten">
+          <div>
+            <dt>{{ texte.status }}</dt>
+            <dd>
+              <span class="pille" [class.warnung]="eintrag?.status === 'ANGEHALTEN'">{{
+                statusName(eintrag?.status)
+              }}</span>
+            </dd>
+          </div>
+          <div>
+            <dt>{{ texte.empfangen }}</dt>
+            <dd>{{ eintrag?.empfangen ? zeitpunkt(eintrag.empfangen) : texte.nichtVerfuegbar }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.profil }}</dt>
+            <dd>{{ profilName(eintrag?.profil) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.seiten }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.seiten) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.dokumente }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.dokumente) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.pruefsumme }}</dt>
+            <dd class="mono umbruch">{{ eintrag?.sha256 ?? texte.nichtVerfuegbar }}</dd>
+          </div>
+        </dl>
+        <h3>{{ texte.seitenbilanz }}</h3>
+        <dl class="bilanz">
+          <div>
+            <dt>{{ texte.seiten }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.seiten) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.seitenTypen['INHALT'] }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.inhalt) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.seitenTypen['TRENN'] }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.trenn) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.seitenTypen['ORDNER'] }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.ordner) }}</dd>
+          </div>
+          <div>
+            <dt>{{ texte.seitenTypen['LEER'] }}</dt>
+            <dd>{{ seitenZaehler(eintrag?.leer) }}</dd>
+          </div>
+        </dl>
+        @if (daten.meldungen?.length) {
+          <h3>{{ texte.protokoll }}</h3>
+          <ul class="meldungen" data-test="stapel-meldungen">
+            @for (meldung of daten.meldungen; track $index) {
+              <li>{{ meldungText(meldung) }}</li>
+            }
+          </ul>
+        } @else {
+          <p class="nebentext">{{ texte.keineMeldungen }}</p>
+        }
+      </section>
+
+      <section class="karte" aria-labelledby="seiten-titel">
+        <h2 id="seiten-titel">{{ texte.seitenbilanz }}</h2>
+        @if (seiten().length === 0) {
+          <p class="leer">{{ texte.nichtVerfuegbar }}</p>
+        } @else {
+          <div class="tabelle-rahmen">
+            <table class="tabelle">
+              <thead>
+                <tr>
+                  <th>{{ texte.seite }}</th>
+                  <th>{{ texte.status }}</th>
+                  <th>{{ texte.dokument }}</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (seite of seiten(); track $index) {
+                  <tr>
+                    <td class="zahl">{{ seite.nummer }}</td>
+                    <td>
+                      {{ seitenTyp(seite.typ) }}
+                      @if (seite.knappLeer) {
+                        <span class="pille warnung">{{ texte.knappLeer }}</span>
+                      }
+                    </td>
+                    <td>
+                      @if (seite.dokumentId) {
+                        <a
+                          [routerLink]="['/dokument', seite.dokumentId]"
+                          [attr.aria-label]="dokumentTitel(seite.dokumentId)"
+                        >
+                          <span class="mono">{{ seite.dokumentId }}</span>
+                          @if (seite.seiteImDokument) {
+                            <span> · {{ texte.seitenbereich }} {{ seite.seiteImDokument }}</span>
+                          }
+                        </a>
+                      } @else {
+                        <span class="nebentext">–</span>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        @if (dokumente().length > 0) {
+          <h3>{{ texte.dokumente }}</h3>
+          <ul class="dokumente">
+            @for (dokument of dokumente(); track dokument.id) {
+              <li>
+                <a
+                  [routerLink]="['/dokument', dokument.id]"
+                  [attr.aria-label]="dokumentTitel(dokument.id)"
+                >
+                  <span class="mono">{{ dokument.id }}</span>
+                  · {{ texte.seitenbereich }} {{ dokument.von }} bis {{ dokument.bis }}
+                </a>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <section class="karte vorschau" aria-labelledby="vorschau-titel">
+        <h2 id="vorschau-titel">{{ texte.vorschau }}</h2>
+        @if (vorschauStatus() === 'laedt') {
+          <p aria-busy="true">{{ texte.vorschauLaden }}</p>
+        } @else if (vorschauStatus() === 'fehler') {
+          <div class="hinweis gefahr" role="alert">
+            <app-symbol name="warnung" />
+            <p>{{ texte.vorschauFehler }}</p>
+          </div>
+        } @else if (vorschauStatus() === 'ok' && vorschauUrl()) {
+          <img
+            [src]="vorschauUrl()"
+            [alt]="texte.seitenVorschau(vorschauSeite())"
+            data-test="seitenvorschau"
+          />
+        } @else {
+          <p class="leer">{{ texte.keineVorschau }}</p>
+        }
+        @if (
+          vorschauStatus() === 'laedt' ||
+          vorschauStatus() === 'fehler' ||
+          (vorschauStatus() === 'ok' && vorschauUrl())
+        ) {
+          <div class="seitensteuerung" role="group" [attr.aria-label]="texte.vorschau">
+            <button
+              mat-stroked-button
+              type="button"
+              aria-disabled="{{ !vorschauNavigationMoeglich(-1) }}"
+              (click)="vorschauNavigieren(-1)"
+            >
+              {{ texte.vorherigeSeite }}
+            </button>
+            <span aria-live="polite"
+              >{{ texte.seite }} {{ vorschauSeite() }} / {{ seiten().length }}</span
+            >
+            <button
+              mat-stroked-button
+              type="button"
+              aria-disabled="{{ !vorschauNavigationMoeglich(1) }}"
+              (click)="vorschauNavigieren(1)"
+            >
+              {{ texte.naechsteSeite }}
+            </button>
+          </div>
+        }
+      </section>
+    } @else if (!id() && stapel().length > 0) {
+      <p class="leer">{{ texte.stapelAuswaehlen }}</p>
+    }
+  </section>
+</div>

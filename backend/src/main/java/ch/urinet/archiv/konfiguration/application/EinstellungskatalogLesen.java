@@ -19,6 +19,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
+import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.Period;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.List;
 public class EinstellungskatalogLesen {
     public record Eintrag(String schluessel, Einstellungskatalog.Gruppe gruppe, String name, String beschreibung,
                           Einstellungskatalog.Typ typ, String einheit, Integer minimum, Integer maximum,
+                          BigDecimal minimumDezimal, BigDecimal maximumDezimal,
                           String formregel, Object standard, Object aktuellerWert, boolean eigenerWert,
                           boolean riskant, String wirksamAb, String hinweis) {
     }
@@ -131,9 +133,11 @@ public class EinstellungskatalogLesen {
             default -> standard;
         } : eigenerWert;
         var zahl = einstellung.zahl();
+        boolean dezimal = einstellung.typ() == Einstellungskatalog.Typ.DEZIMALZAHL;
         return new Eintrag(schluessel, einstellung.gruppe(), einstellung.name(), einstellung.beschreibung(),
                 einstellung.typ(), einstellung.einheit(), zahl == null ? null : zahl.minimum(),
-                zahl == null ? null : zahl.maximum(), formregel(einstellung), standard,
+                zahl == null ? null : zahl.maximum(), dezimal ? Einstellungskatalog.STAPEL_LEER_MIN : null,
+                dezimal ? Einstellungskatalog.STAPEL_LEER_MAX : null, formregel(einstellung), standard,
                 aktuellerWert, eigenerWert != null,
                 einstellung.risiko() != Einstellungskatalog.Risiko.KEINES, einstellung.wirksamAb(), hinweis);
     }
@@ -159,6 +163,7 @@ public class EinstellungskatalogLesen {
             case "branding.primaerfarbe" -> werte.branding().primaerfarbe();
             case "chat.aufbewahrungMonate" -> werte.chat().aufbewahrungMonate();
             case "webseitenChat.aufbewahrungTage" -> werte.webseitenChat().aufbewahrungTage();
+            case "stapel.leerSchwelleProzent" -> werte.stapel().leerSchwelleProzent();
             default -> throw new IllegalStateException("Katalogeintrag ohne Wert");
         };
     }
@@ -172,6 +177,7 @@ public class EinstellungskatalogLesen {
             case FARBE -> "RGB-Farbe #RRGGBB mit Kontrast mindestens 4.5.";
             case WOCHENTAG -> "MONDAY bis SUNDAY.";
             case GANZZAHL -> null;
+            case DEZIMALZAHL -> "Prozentwert von 0.1 bis 3.";
         };
     }
 

@@ -16,6 +16,7 @@ import io.restassured.http.ContentType;
 import io.restassured.response.Response;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -28,6 +29,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /**
  * Schritte zu Req 9.1, 9.4, 9.5 und 2.17 über {@code /api/v1/dokumentarten}. Szenarien legen nur Arten mit dem Präfix
@@ -53,37 +55,34 @@ public class DokumentartVerwaltungSchritte {
     private final List<UUID> dokumente = new ArrayList<>();
 
     @After
-    public void aufraeumen() throws SQLException {
-        Testdokumente.loeschen(datenbank.get(), "urinet", dokumente);
+    public void aufraeumen() {
+        assertAll("Dokumentarten zurücksetzen",
+                () -> Testdokumente.loeschen(datenbank.get(), "urinet", dokumente),
+                () -> {
+                    if (benutzt) {
+                        assertAll("Mandanten zurücksetzen", MANDANTEN.stream().<Executable>map(mandant -> () ->
+                                mandantAufraeumen(mandant)));
+                    }
+                });
         dokumente.clear();
-        if (!benutzt) {
-            return;
-        }
-        try (Connection verbindung = datenbank.get().getConnection()) {
-            for (String mandant : MANDANTEN) {
-                String schema = new MandantCode(mandant).schema();
+        benutzt = false;
+    }
+
+    private void mandantAufraeumen(String mandant) {
+        String schema = new MandantCode(mandant).schema();
+        assertAll("Mandant zurücksetzen",
                 // Dokumente anderer Schritte mit einer Probe-Art zuerst (dokument_art_fk), egal in welcher Reihenfolge
                 // die @After-Hooks laufen
-                Testdokumente.loeschenMitArt(datenbank.get(), mandant, PRAEFIX);
-                for (String tabelle : List.of("dateinamen_regel", "belegnummer_alias")) {
-                    try (PreparedStatement loeschen = verbindung.prepareStatement(
-                            "delete from " + schema + "." + tabelle + " where art like ?")) {
-                        loeschen.setString(1, PRAEFIX + "%");
-                        loeschen.executeUpdate();
-                    }
-                }
-                try (PreparedStatement loeschen = verbindung.prepareStatement("delete from "
-                        + schema + ".dokumentart where code like ?")) {
-                    loeschen.setString(1, PRAEFIX + "%");
-                    loeschen.executeUpdate();
-                }
-                // Szenarien ändern an Seed-Arten nur «aktiv» (z. B. Req 9.4 an KORRESPONDENZ)
-                try (PreparedStatement aktivieren = verbindung.prepareStatement("update "
-                        + schema + ".dokumentart set aktiv = true where not aktiv and code not like ?")) {
-                    aktivieren.setString(1, PRAEFIX + "%");
-                    aktivieren.executeUpdate();
-                }
-                try (PreparedStatement version = verbindung.prepareStatement("""
+                () -> Testdokumente.loeschenMitArt(datenbank.get(), mandant, PRAEFIX),
+                () -> assertAll("Referenzen entfernen",
+                        List.of("dateinamen_regel", "belegnummer_alias").stream().<Executable>map(tabelle -> () ->
+                                mitPraefixAusfuehren("delete from " + schema + "." + tabelle + " where art like ?"))),
+                () -> mitPraefixAusfuehren("delete from " + schema + ".dokumentart where code like ?"),
+                () -> mitPraefixAusfuehren("update " + schema
+                        + ".dokumentart set aktiv = true where not aktiv and code not like ?"),
+                () -> {
+                    try (Connection verbindung = datenbank.get().getConnection();
+                         PreparedStatement version = verbindung.prepareStatement("""
                         with letzte as (
                             select version, inhalt from %s.konfiguration_version order by version desc limit 1
                         ), arten as (
@@ -101,11 +100,17 @@ public class DokumentartVerwaltungSchritte {
                         select version, 'test:dokumentart', 'Testarten aufräumen', 'APP', inhalt,
                             encode(sha256(convert_to(inhalt::text, 'UTF8')), 'hex') from abbild
                         """.formatted(schema, schema, schema))) {
-                    version.executeUpdate();
-                }
-            }
+                        version.executeUpdate();
+                    }
+                });
+    }
+
+    private void mitPraefixAusfuehren(String sql) throws SQLException {
+        try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement befehl = verbindung.prepareStatement(sql)) {
+            befehl.setString(1, PRAEFIX + "%");
+            befehl.executeUpdate();
         }
-        benutzt = false;
     }
 
     @Wenn("die Dokumentart-Testdaten aufgeräumt werden")

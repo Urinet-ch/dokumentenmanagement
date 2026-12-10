@@ -424,6 +424,15 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
 
     @Override
     public boolean reservierteFelderGueltig(String schemaJson) {
+        return mitFrist(zeitgrenzeNanos, () -> reservierteFelderGueltigInner(schemaJson));
+    }
+
+    @Override
+    public boolean seedReservierteFelderGueltig(String schemaJson) {
+        return mitFrist(seedZeitgrenzeNanos, () -> reservierteFelderGueltigInner(schemaJson));
+    }
+
+    private boolean reservierteFelderGueltigInner(String schemaJson) {
         try {
             JsonNode schema = StrengesJson.lesen(schemaJson);
             if (schema == null || !schema.isObject()) {
@@ -440,6 +449,9 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
                     || patternProperties(schema.path("patternProperties"))) {
                 return false;
             }
+            if (vorschlagsfelderVerwendet(schema, schema, Collections.newSetFromMap(new IdentityHashMap<>()))) {
+                return false;
+            }
             JsonNode properties = schema.path("properties");
             if (properties.isMissingNode()) {
                 return true;
@@ -454,7 +466,7 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
                     List.of("oeffentlich", "mitglieder", "vorstand"), List.of("mitglieder", "vorstand"))
                     && reserviertesFeldGueltig(properties, schema.path("required"), "veroeffentlicht", "boolean",
                     List.of(), List.of());
-        } catch (JsonProcessingException e) {
+        } catch (JsonProcessingException | FristAbgelaufen | MusterZuLang e) {
             return false;
         }
     }
@@ -523,14 +535,14 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
     }
 
     /** Trifft ein Schlüssel von patternProperties eines der reservierten Felder (oder ist er kein gültiges Muster)? */
-    private static boolean patternProperties(JsonNode muster) {
+    private boolean patternProperties(JsonNode muster) {
         if (!muster.isObject()) {
             return !muster.isMissingNode();
         }
         for (Iterator<String> it = muster.fieldNames(); it.hasNext(); ) {
             try {
-                Pattern p = Pattern.compile(it.next());
-                if (p.matcher("zugriff").find() || p.matcher("veroeffentlicht").find()) {
+                RegularExpression p = muster(it.next());
+                if (p.matches("zugriff") || p.matches("veroeffentlicht")) {
                     return true;
                 }
             } catch (PatternSyntaxException e) {
@@ -538,6 +550,28 @@ public class NetworkntZusatzSchemaPruefer implements ZusatzSchemaPruefer {
             }
         }
         return false;
+    }
+
+    private boolean vorschlagsfelderVerwendet(JsonNode schema, JsonNode wurzel, Set<JsonNode> besucht) {
+        if (!schema.isObject() || !besucht.add(schema)) {
+            return false;
+        }
+        JsonNode properties = schema.path("properties");
+        if (properties.has("herkunft") || properties.has("bittePruefen")) {
+            return true;
+        }
+        JsonNode muster = schema.path("patternProperties");
+        for (Iterator<String> it = muster.fieldNames(); it.hasNext(); ) {
+            try {
+                RegularExpression pattern = muster(it.next());
+                if (pattern.matches("herkunft") || pattern.matches("bittePruefen")) {
+                    return true;
+                }
+            } catch (PatternSyntaxException e) {
+                return true;
+            }
+        }
+        return amOrt(schema, wurzel).stream().anyMatch(teil -> vorschlagsfelderVerwendet(teil, wurzel, besucht));
     }
 
     /** Typgenau: Text aus {@code standardWerte}; ohne Liste der JSON-Wahrheitswert {@code false} (kein String). */

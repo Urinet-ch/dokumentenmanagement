@@ -52,6 +52,8 @@ public class ProblemFehlerRoute {
     private static final String EINSTELLUNGEN_PATCH = "^/api/v1/mandant/einstellungen/?$";
     private static final String EINSTELLUNGEN_POST = "^/api/v1/mandant/einstellungen/(vorschau|zuruecksetzen)/?$";
     private static final String WISSEN_EINSTELLUNGEN_PUT = "^/api/v1/wissensbasis/einstellungen/?$";
+    private static final int STARTSEITE_MAX_BYTES = 8 * 1024;
+    private static final String STARTSEITE_PUT = "^/api/v1/ich/startseite/?$";
     // Trennblätter (Spec 09, Aufgabe 27.5): 100 Deckblätter mit je 60 als JSON-Escape geschriebenen Zeichen brauchen
     // rund 39 KiB; mehr ist nie eine gültige Anfrage
     static final int TRENNBLAETTER_MAX_BYTES = 64 * 1024;
@@ -91,13 +93,17 @@ public class ProblemFehlerRoute {
         router.putWithRegex(WISSEN_EINSTELLUNGEN_PUT).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
                 .handler(BodyHandler.create(false).setBodyLimit(EINSTELLUNGEN_MAX_BYTES))
                 .failureHandler(this::begrenzteAnfrageZuGross);
+        router.putWithRegex(STARTSEITE_PUT).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
+                .handler(BodyHandler.create(false).setBodyLimit(STARTSEITE_MAX_BYTES))
+                .failureHandler(this::begrenzteAnfrageZuGross);
         router.postWithRegex(TRENNBLAETTER_POST).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
                 .handler(BodyHandler.create(false).setBodyLimit(TRENNBLAETTER_MAX_BYTES))
                 .failureHandler(this::begrenzteAnfrageZuGross);
         router.route(API).order(RouteConstants.ROUTE_ORDER_BODY_HANDLER - 1)
                 .handler(this::chunkedBegrenzen)
                 .failureHandler(this::begrenzteAnfrageZuGross);
-        router.route(API).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 1).handler(this::grenzePruefen);
+        // Erst die globale Grössengrenze (413), danach das Identitätskontingent, beide vor dem Multipart-Staging.
+        router.route(API).order(RouteConstants.ROUTE_ORDER_UPLOAD_LIMIT - 2).handler(this::grenzePruefen);
         router.route().order(-2).failureHandler(this::ueberlastet);
         router.route(API).order(-1).failureHandler(this::behandeln);
     }
@@ -174,7 +180,8 @@ public class ProblemFehlerRoute {
     private static boolean hatEigeneGrenze(RoutingContext kontext) {
         String methode = kontext.request().method().name();
         String pfad = kontext.request().path();
-        return (methode.equals("PUT") && (pfad.matches(BEWERTUNG_PFAD) || pfad.matches(WISSEN_EINSTELLUNGEN_PUT)))
+        return (methode.equals("PUT") && (pfad.matches(BEWERTUNG_PFAD) || pfad.matches(WISSEN_EINSTELLUNGEN_PUT)
+                || pfad.matches(STARTSEITE_PUT)))
                 || (methode.equals("POST") && (pfad.matches(GESPRAECHE_POST) || pfad.matches(EINSTELLUNGEN_POST)
                         || pfad.matches(TRENNBLAETTER_POST)))
                 || (methode.equals("PATCH") && pfad.matches(EINSTELLUNGEN_PATCH));

@@ -84,7 +84,8 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
                         + ".alarm set gemeldet = clock_timestamp(), anspruch_bis = null, "
                         + "erledigt = case when ? then clock_timestamp() else erledigt end "
                         + "where schluessel = ? and anspruch_bis = ? and gemeldet is null")) {
-            aendern.setBoolean(1, befund.quelle() == Befund.Quelle.VERWALTUNGSALARM);
+            aendern.setBoolean(1, befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
+                    || befund.quelle() == Befund.Quelle.SCAN);
             aendern.setString(2, befund.schluessel());
             aendern.setObject(3, anspruch.atOffset(ZoneOffset.UTC));
             if (aendern.executeUpdate() != 1) {
@@ -110,6 +111,7 @@ public class JdbcAlarmSpeicher implements AlarmSpeicher {
     }
 
     private static boolean verwaltungsalarm(Befund befund) {
-        return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM;
+        return befund.quelle() == Befund.Quelle.ABGLEICH || befund.quelle() == Befund.Quelle.VERWALTUNGSALARM
+                || befund.quelle() == Befund.Quelle.SCAN;
     }
 }

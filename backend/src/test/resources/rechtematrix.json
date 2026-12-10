@@ -290,6 +290,86 @@
         "treuhaender": {"ergebnis": "403", "http": ["403"]},
         "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
       }
+    },
+    {
+      "id": "A30",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A31",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A32",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "nur mit Jahresfreigabe", "http": ["2XX", "403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A33",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "nur mit Jahresfreigabe", "http": ["2XX", "403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A34",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "nur mit Jahresfreigabe", "http": ["2XX", "403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A35",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "nur mit Jahresfreigabe", "http": ["2XX", "403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A36",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
+    },
+    {
+      "id": "A37",
+      "quelle": "Spec 01, Req 2.6",
+      "rollen": {
+        "inhaber": {"ergebnis": "erlaubt", "http": ["2XX"]},
+        "mitarbeiter": {"ergebnis": "403", "http": ["403"]},
+        "treuhaender": {"ergebnis": "403", "http": ["403"]},
+        "geschaeftsstelle": {"ergebnis": "403", "http": ["403"]}
+      }
     }
   ]
 }

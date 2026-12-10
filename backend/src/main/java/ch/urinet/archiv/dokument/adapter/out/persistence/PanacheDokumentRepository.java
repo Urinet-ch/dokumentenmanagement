@@ -14,18 +14,24 @@ import ch.urinet.archiv.dokument.domain.Dokument;
 import ch.urinet.archiv.dokument.domain.DokumentFinanz;
 import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.dokument.domain.DokumentVertrag;
+import ch.urinet.archiv.gemeinsam.adapter.out.persistence.KurzeAbfrage;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import io.quarkus.panache.common.Page;
 import io.quarkus.panache.common.Sort;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.Query;
+import jakarta.transaction.Transactional;
 
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -79,15 +85,90 @@ public class PanacheDokumentRepository implements DokumentRepository {
 
     @Override
     public Optional<Dokument> finden(UUID id, Sichtregel regel) {
+        if (regel.jahresfreigabeDokumente() || regel.erfassung() != null) {
+            VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
+                    .und("d.id = :id", Map.of("id", id));
+            Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
+                    "select d.* from dokument d where " + sicht.bedingung(), DokumentEintrag.class);
+            sicht.parameter().forEach(abfrage::setParameter);
+            @SuppressWarnings("unchecked")
+            List<DokumentEintrag> zeilen = abfrage.getResultList();
+            return zeilen.stream().findFirst()
+                    .map(e -> dokument(e, DokumentFinanzEintrag.findById(e.id), DokumentVertragEintrag.findById(e.id)));
+        }
         VertraulichkeitFilter filter = VertraulichkeitFilter.fuer(regel).und("id = :id", Map.of("id", id));
         return DokumentEintrag.<DokumentEintrag>find(filter.bedingung(), filter.parameter()).firstResultOptional()
                 .map(e -> dokument(e, DokumentFinanzEintrag.findById(e.id), DokumentVertragEintrag.findById(e.id)));
     }
 
     @Override
+    // REQUIRED stellt sicher, dass set_config und die Sichtabfrage dieselbe Transaktion verwenden.
+    @Transactional(Transactional.TxType.REQUIRED)
+    public List<Dokument> finden(Collection<UUID> ids, Sichtregel regel) {
+        List<UUID> eindeutigeIds = ids.stream().distinct().toList();
+        if (eindeutigeIds.isEmpty()) {
+            return List.of();
+        }
+        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
+                .und("d.id in (:ids)", Map.of("ids", eindeutigeIds));
+        var entityManager = DokumentEintrag.getEntityManager();
+        KurzeAbfrage.ohneJit(entityManager);
+        Query abfrage = entityManager.createNativeQuery(
+                "select d.* from dokument d where " + sicht.bedingung(), DokumentEintrag.class);
+        sicht.parameter().forEach(abfrage::setParameter);
+        @SuppressWarnings("unchecked")
+        List<DokumentEintrag> zeilen = abfrage.getResultList();
+        List<UUID> sichtbareIds = zeilen.stream().map(e -> e.id).toList();
+        Map<UUID, DokumentFinanzEintrag> finanz = new HashMap<>();
+        Map<UUID, DokumentVertragEintrag> vertrag = new HashMap<>();
+        if (!sichtbareIds.isEmpty()) {
+            DokumentFinanzEintrag.<DokumentFinanzEintrag>list("dokumentId in ?1", sichtbareIds)
+                    .forEach(f -> finanz.put(f.dokumentId, f));
+            DokumentVertragEintrag.<DokumentVertragEintrag>list("dokumentId in ?1", sichtbareIds)
+                    .forEach(v -> vertrag.put(v.dokumentId, v));
+        }
+        return zeilen.stream().map(e -> dokument(e, finanz.get(e.id), vertrag.get(e.id))).toList();
+    }
+
+    @Override
     public boolean sichtbar(UUID id, Sichtregel regel) {
+        if (regel.jahresfreigabeDokumente() || regel.erfassung() != null) {
+            VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
+                    .und("d.id = :id", Map.of("id", id));
+            Query abfrage = DokumentEintrag.getEntityManager().createNativeQuery(
+                    "select count(*) from dokument d where " + sicht.bedingung());
+            sicht.parameter().forEach(abfrage::setParameter);
+            return ((Number) abfrage.getSingleResult()).longValue() > 0;
+        }
         VertraulichkeitFilter filter = VertraulichkeitFilter.fuer(regel).und("id = :id", Map.of("id", id));
         return DokumentEintrag.count(filter.bedingung(), filter.parameter()) > 0;
+    }
+
+    @Override
+    // REQUIRED stellt sicher, dass set_config und die Sichtabfrage dieselbe Transaktion verwenden.
+    @Transactional(Transactional.TxType.REQUIRED)
+    public Set<UUID> sichtbareIds(Collection<UUID> ids, Sichtregel regel) {
+        List<UUID> eindeutigeIds = ids.stream().distinct().toList();
+        if (eindeutigeIds.isEmpty()) {
+            return Set.of();
+        }
+        Map<String, Object> parameter = new HashMap<>();
+        List<String> platzhalter = new ArrayList<>();
+        for (int i = 0; i < eindeutigeIds.size(); i++) {
+            String name = "sichtbareId" + i;
+            platzhalter.add(":" + name);
+            parameter.put(name, eindeutigeIds.get(i));
+        }
+        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d")
+                .und("d.id in (" + String.join(", ", platzhalter) + ")", parameter);
+        var entityManager = DokumentEintrag.getEntityManager();
+        KurzeAbfrage.ohneJit(entityManager);
+        Query abfrage = entityManager.createNativeQuery(
+                "select d.id from dokument d where " + sicht.bedingung());
+        sicht.parameter().forEach(abfrage::setParameter);
+        @SuppressWarnings("unchecked")
+        List<UUID> sichtbare = abfrage.getResultList();
+        return Set.copyOf(sichtbare);
     }
 
     @Override
@@ -135,6 +216,9 @@ public class PanacheDokumentRepository implements DokumentRepository {
 
     @Override
     public Seite<Dokument> eingangskorb(Sichtregel regel, int seite, int groesse) {
+        if (regel.jahresfreigabeDokumente() || regel.erfassung() != null) {
+            return eingangskorbMitSqlSicht(regel, seite, groesse);
+        }
         Map<String, Object> parameter = new HashMap<>();
         parameter.put("status", EINGANGSKORB);
         String bedingung = "status in :status";
@@ -158,6 +242,38 @@ public class PanacheDokumentRepository implements DokumentRepository {
         List<Dokument> eintraege = zeilen.stream()
                 .map(e -> dokument(e, finanz.get(e.id), vertrag.get(e.id))).toList();
         return new Seite<>(eintraege, gesamt);
+    }
+
+    private Seite<Dokument> eingangskorbMitSqlSicht(Sichtregel regel, int seite, int groesse) {
+        VertraulichkeitFilter sicht = VertraulichkeitFilter.sql(regel, "d");
+        String statussen = EINGANGSKORB.stream().map(s -> "'" + s + "'").collect(java.util.stream.Collectors.joining(", "));
+        VertraulichkeitFilter filter = sicht.und("d.status in (" + statussen + ")", Map.of());
+        var em = DokumentEintrag.getEntityManager();
+        Query zaehlung = em.createNativeQuery("select count(*) from dokument d where " + filter.bedingung());
+        filter.parameter().forEach(zaehlung::setParameter);
+        long gesamt = ((Number) zaehlung.getSingleResult()).longValue();
+        Query abfrage = em.createNativeQuery("""
+                select d.* from dokument d
+                where %s
+                order by d.eingang desc, d.id desc
+                limit :groesse offset :start
+                """.formatted(filter.bedingung()), DokumentEintrag.class);
+        filter.parameter().forEach(abfrage::setParameter);
+        abfrage.setParameter("groesse", groesse).setParameter("start", seite * groesse);
+        @SuppressWarnings("unchecked")
+        List<DokumentEintrag> zeilen = abfrage.getResultList();
+        List<UUID> ids = zeilen.stream().map(e -> e.id).toList();
+        Map<UUID, DokumentFinanzEintrag> finanz = new HashMap<>();
+        Map<UUID, DokumentVertragEintrag> vertrag = new HashMap<>();
+        if (!ids.isEmpty()) {
+            DokumentFinanzEintrag.<DokumentFinanzEintrag>list("dokumentId in ?1", ids)
+                    .forEach(f -> finanz.put(f.dokumentId, f));
+            DokumentVertragEintrag.<DokumentVertragEintrag>list("dokumentId in ?1", ids)
+                    .forEach(v -> vertrag.put(v.dokumentId, v));
+        }
+        List<Dokument> dokumente = zeilen.stream()
+                .map(e -> dokument(e, finanz.get(e.id), vertrag.get(e.id))).toList();
+        return new Seite<>(dokumente, gesamt);
     }
 
     @Override
@@ -237,6 +353,6 @@ public class PanacheDokumentRepository implements DokumentRepository {
                 f == null ? null : new DokumentFinanz(f.belegnummer, f.richtung, f.betrag, f.waehrung, f.faelligkeit,
                         f.qrReferenz, f.konto),
                 v == null ? null : new DokumentVertrag(v.gueltigAb, v.gueltigBis, v.kuendigungsfrist,
-                        v.naechsteFrist));
+                        v.naechsteFrist), e.stapelId, e.stapelVon, e.stapelBis);
     }
 }

@@ -19,6 +19,20 @@ Funktionalität: Datenschutz und reservierte Standards der Konfiguration
       | vhf-gsk | urinet  |
 
   @req-2.7
+  Szenariogrundriss: Namen der KI-Vorschlagsmetadaten sind keine Zusatzfelder
+    Wenn «inhaber-urinet» eine Dokumentart anlegt:
+      """
+      {"code":"PROBE_RESERVIERT","name":"Probe reserviert","vertraulichkeit":"INTERN","gesetzlichePflicht":false,
+       "zusatzSchema":{"type":"object","properties":{"<feld>":{"type":"string"}}}}
+      """
+    Dann antwortet die Dokumentart-Verwaltung mit Status 422 und Fehlercode «KONFIGURATION_UNGUELTIG»
+
+    Beispiele:
+      | feld         |
+      | herkunft     |
+      | bittePruefen |
+
+  @req-2.7
   Szenariogrundriss: Eigene Artcodes verwenden nicht öffentliche Standards ohne Sonderfall im Code
     Wenn «inhaber-urinet» eine Dokumentart anlegt:
       """

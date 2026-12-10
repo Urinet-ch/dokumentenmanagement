@@ -2,6 +2,7 @@ package ch.urinet.archiv.ki.chat;
 
 import ch.urinet.archiv.benutzer.adapter.out.stepup.StepUpMitAuthTime;
 import ch.urinet.archiv.benutzer.application.StepUp;
+import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.ki.domain.chat.Chatmodus;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
@@ -43,6 +44,7 @@ import java.util.zip.ZipInputStream;
 
 import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 public class ChatAuswertungSchritte {
 
@@ -91,11 +93,18 @@ public class ChatAuswertungSchritte {
     }
 
     @After
-    public void aufraeumen() throws SQLException {
-        if (urspruenglichesStepUp != null) {
-            QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
-            urspruenglichesStepUp = null;
-        }
+    public void aufraeumen() {
+        assertAll("Chat-Auswertung zurücksetzen",
+                () -> {
+                    if (urspruenglichesStepUp != null) {
+                        QuarkusMock.installMockForType(urspruenglichesStepUp, StepUp.class);
+                        urspruenglichesStepUp = null;
+                    }
+                },
+                this::testdatenEntfernen);
+    }
+
+    private void testdatenEntfernen() throws SQLException {
         try (Connection verbindung = datenbank.get().getConnection()) {
             for (String id : apiClientIds) {
                 try (PreparedStatement loeschen = verbindung.prepareStatement(
@@ -114,13 +123,7 @@ public class ChatAuswertungSchritte {
                 }
             }
             for (Map.Entry<String, List<UUID>> eintrag : exportDokumente.entrySet()) {
-                for (UUID dokument : eintrag.getValue()) {
-                    try (PreparedStatement befehl = verbindung.prepareStatement(
-                            "delete from " + schema(eintrag.getKey()) + ".dokument where id = ?")) {
-                        befehl.setObject(1, dokument);
-                        befehl.executeUpdate();
-                    }
-                }
+                Testdokumente.loeschen(datenbank.get(), eintrag.getKey(), eintrag.getValue());
             }
             for (Map.Entry<String, List<UUID>> eintrag : exportKontakte.entrySet()) {
                 for (UUID kontakt : eintrag.getValue()) {
@@ -247,6 +250,14 @@ public class ChatAuswertungSchritte {
         }
         gespraeche.computeIfAbsent(mandant, ignored -> new ArrayList<>()).add(gespraech);
         try (Connection verbindung = datenbank.get().getConnection();
+             PreparedStatement frage = verbindung.prepareStatement("insert into " + s
+                     + ".chat_nachricht (gespraech_id, rolle, inhalt, zeit) values (?, 'BENUTZER', ?, ?)")) {
+            frage.setObject(1, gespraech);
+            frage.setString(2, "Synthetische Frage");
+            frage.setTimestamp(3, Timestamp.from(jetzt));
+            frage.executeUpdate();
+        }
+        try (Connection verbindung = datenbank.get().getConnection();
              PreparedStatement daten = verbindung.prepareStatement("with antworten as ("
                      + "insert into " + s + ".chat_nachricht "
                      + "(gespraech_id, rolle, inhalt, status, quellen, zeit) "
@@ -292,7 +303,7 @@ public class ChatAuswertungSchritte {
     @Wenn("«{word}» exportiert die Chat-Auswertung für die letzten 30 Tage")
     public void auswertungExportieren(String benutzer) throws IOException {
         LocalDate bis = LocalDate.now(ZoneId.of("Europe/Zurich"));
-        String token = Testanmeldung.anmelden(benutzer, true).path("access_token");
+        String token = Testanmeldung.token(benutzer);
         urspruenglichesStepUp = ClientProxy.unwrap(stepUp);
         QuarkusMock.installMockForType(new StepUpMitAuthTime(null, Duration.ofMinutes(5)) {
             @Override
@@ -383,6 +394,15 @@ public class ChatAuswertungSchritte {
     @Dann("enthält der Chat-Auswertungs-Export {int} Bewertungen")
     public void exportAnzahl(int anzahl) {
         assertThat(zipDateien.get("bewertungen.jsonl").lines().count()).isEqualTo(anzahl);
+    }
+
+    @Dann("enthält der Chat-Auswertungs-Export die Steuerantwort-Bewertung nur als Zähler")
+    public void exportSteuerantwortNurAlsZaehler() {
+        String bewertungen = zipDateien.get("bewertungen.jsonl");
+        String readme = zipDateien.get("README.txt");
+        assertThat(bewertungen).doesNotContain("STEUERANTWORT", "SYNTH-STEUERFRAGE", "SYNTH-STEUERANTWORT");
+        assertThat(readme).contains("Anzahl Steuerantwort-Bewertungen:", "Kennzeichen: STEUERANTWORT")
+                .doesNotContain("SYNTH-STEUERFRAGE", "SYNTH-STEUERANTWORT", "Werkzeugparameter");
     }
 
     @Dann("enthält der Chat-Auswertungs-Export den Text «{}» nicht")

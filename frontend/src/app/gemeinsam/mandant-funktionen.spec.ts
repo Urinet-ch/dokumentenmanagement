@@ -41,14 +41,18 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
 
   it('gilt bis zum Laden als nicht verfügbar und übernimmt dann wissenVerfuegbar', async () => {
     expect(funktionen.wissenVerfuegbar()).toBe(false);
+    expect(funktionen.steuerVerfuegbar()).toBe(false);
     funktionen.fuer('urinet|u1');
     expect(funktionen.stand()).toBe('laedt');
     expect(funktionen.wissenVerfuegbar()).toBe(false);
     const bereit = funktionen.bereit();
-    http.expectOne('/api/v1/mandant/funktionen').flush({ finanzVerfuegbar: true, wissenVerfuegbar: true });
+    http.expectOne('/api/v1/mandant/funktionen').flush({
+      finanzVerfuegbar: false, wissenVerfuegbar: true, steuerVerfuegbar: true,
+    });
     await bereit;
     expect(funktionen.stand()).toBe('geladen');
     expect(funktionen.wissenVerfuegbar()).toBe(true);
+    expect(funktionen.steuerVerfuegbar()).toBe(true);
   });
 
   it('bleibt ausgeschaltet, wenn das Archiv nein meldet', () => {
@@ -129,12 +133,17 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
       http.expectOne('/api/v1/mandant/funktionen').flush(ein);
       await router.navigateByUrl('/wissen');
       TestBed.inject(HttpClient).get('/api/v1/wissensseiten').subscribe({ error: () => undefined });
-      http.expectOne('/api/v1/wissensseiten').flush({ fehlercode: 'WISSEN_NICHT_FREIGESCHALTET' },
-        { status: 403, statusText: 'Forbidden' });
-      expect(funktionen.wissenVerfuegbar()).toBe(false);
-      http.expectOne('/api/v1/mandant/funktionen').flush(aus);
-      await new Promise((r) => setTimeout(r));
-      expect(router.url).toBe('/nicht-gefunden');
+      vi.useFakeTimers();
+      try {
+        http.expectOne('/api/v1/wissensseiten').flush({ fehlercode: 'WISSEN_NICHT_FREIGESCHALTET' },
+          { status: 403, statusText: 'Forbidden' });
+        expect(funktionen.wissenVerfuegbar()).toBe(false);
+        http.expectOne('/api/v1/mandant/funktionen').flush(aus);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(router.url).toBe('/nicht-gefunden');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('lässt andere 403 und andere Seiten unberührt', async () => {
@@ -143,12 +152,17 @@ describe('MandantFunktionen (Spec 04, Req 22.4, 22.5)', () => {
       http.expectOne('/api/v1/mandant/funktionen').flush(ein);
       await router.navigateByUrl('/chat');
       TestBed.inject(HttpClient).get('/api/v1/wissensseiten').subscribe({ error: () => undefined });
-      http.expectOne('/api/v1/wissensseiten').flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
-      expect(funktionen.wissenVerfuegbar()).toBe(true);
-      funktionen.gesperrt();
-      http.expectOne('/api/v1/mandant/funktionen').flush(aus);
-      await new Promise((r) => setTimeout(r));
-      expect(router.url).toBe('/chat');
+      vi.useFakeTimers();
+      try {
+        http.expectOne('/api/v1/wissensseiten').flush({ fehlercode: 'NICHT_ERLAUBT' }, { status: 403, statusText: 'Forbidden' });
+        expect(funktionen.wissenVerfuegbar()).toBe(true);
+        funktionen.gesperrt();
+        http.expectOne('/api/v1/mandant/funktionen').flush(aus);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(router.url).toBe('/chat');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('verwirft nach 403 die Antwort einer älteren, noch laufenden Abfrage', () => {

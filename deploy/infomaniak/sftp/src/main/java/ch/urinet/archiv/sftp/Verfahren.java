@@ -21,9 +21,8 @@ import java.util.function.Function;
 
 /**
  * SSH-Verfahren des Dienstes (design.md Abschnitt 1, Requirement 1.5). Standard sind die Voreinstellungen von MINA SSHD
- * ohne Verfahren mit SHA-1 ({@code ssh-rsa}, {@code hmac-sha1…}), die MINA aus Verträglichkeit noch anbietet. Ältere
- * Verfahren kommen nur über die ausdrückliche Liste hinzu, jeweils hinten (niedrigste Priorität); ein Name, den MINA
- * nicht kennt, bricht den Start ab, damit ein Tippfehler nicht still wirkungslos bleibt.
+ * ohne Verfahren mit SHA-1 ({@code ssh-rsa}, {@code hmac-sha1…}), die MINA aus Verträglichkeit noch anbietet. Nur
+ * {@code ssh-rsa} darf über die ausdrückliche Liste hinzugefügt werden; jeder andere Name bricht den Start ab.
  */
 final class Verfahren {
 
@@ -38,6 +37,11 @@ final class Verfahren {
     }
 
     static void anwenden(SshServer server, List<String> aeltere) {
+        List<String> nichtErlaubt = aeltere.stream().filter(name -> !name.equals("ssh-rsa")).toList();
+        if (!nichtErlaubt.isEmpty()) {
+            throw new IllegalArgumentException(Konfiguration.AELTERE_VERFAHREN
+                    + ": ausschliesslich ssh-rsa ist erlaubt, nicht " + nichtErlaubt);
+        }
         Map<String, String> unbekannt = new LinkedHashMap<>();
         for (String name : aeltere) {
             unbekannt.put(name, name);

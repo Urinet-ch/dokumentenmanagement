@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,17 +82,12 @@ class ChatPrueflaufTest {
             }
             x.getResponseHeaders().add("Content-Type", "text/event-stream");
             x.sendResponseHeaders(200, 0);
-            try {
-                Thread.sleep(plan.verzoegerungMs);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
             x.getResponseBody().write(plan.strom.getBytes(StandardCharsets.UTF_8));
             x.getResponseBody().flush();
         }
     }
 
-    private record Antwortplan(int status, long verzoegerungMs, String strom) {
+    private record Antwortplan(int status, String strom) {
     }
 
     private final Map<String, Antwortplan> plaene = new java.util.HashMap<>();
@@ -120,7 +116,7 @@ class ChatPrueflaufTest {
 
     @Test
     void richtigMitQuelleAusDemStrom() throws Exception {
-        plaene.put("Wie hoch?", new Antwortplan(200, 0, ereignis("werkzeug", "{\"name\":\"kennzahl\"}")
+        plaene.put("Wie hoch?", new Antwortplan(200, ereignis("werkzeug", "{\"name\":\"kennzahl\"}")
                 + text("Die Einnahmen sind CHF 1'2") + text("50.50 bei Testfirma Alpha.") + QUELLEN + FERTIG));
         Frage f = frage(1, "Wie hoch?", List.of("chf 1250.50", "TESTFIRMA alpha"),
                 List.of(new ErwarteteQuelle(DOKUMENT, null), new ErwarteteQuelle(null, "kennzahl")));
@@ -139,8 +135,8 @@ class ChatPrueflaufTest {
 
     @Test
     void fehlendeKernwerteUndQuellenGebenFalschUndNein() throws Exception {
-        plaene.put("A?", new Antwortplan(200, 0, text("Nur Testfirma Alpha.") + QUELLEN + FERTIG));
-        plaene.put("B?", new Antwortplan(200, 0, text("Antwort ohne Quelle.")
+        plaene.put("A?", new Antwortplan(200, text("Nur Testfirma Alpha.") + QUELLEN + FERTIG));
+        plaene.put("B?", new Antwortplan(200, text("Antwort ohne Quelle.")
                 + ereignis("quellen", "[]") + FERTIG));
         Frage a = frage(1, "A?", List.of("Testfirma Alpha", "CHF 9.00"), List.of(new ErwarteteQuelle(DOKUMENT, null)));
         Frage b = frage(2, "B?", List.of("Antwort"), List.of(new ErwarteteQuelle(null, "kennzahl"),
@@ -160,10 +156,10 @@ class ChatPrueflaufTest {
 
     @Test
     void fehlerereignisHttpFehlerUndOhneFertigGeltenAlsFalsch() throws Exception {
-        plaene.put("F?", new Antwortplan(200, 0, text("Testfirma") + ereignis("fehler",
+        plaene.put("F?", new Antwortplan(200, text("Testfirma") + ereignis("fehler",
                 "{\"meldung\":\"Der Chat ist im Moment nicht verfügbar.\",\"gespraechId\":\"x\"}")));
-        plaene.put("H?", new Antwortplan(429, 0, ""));
-        plaene.put("O?", new Antwortplan(200, 0, text("Testfirma")));
+        plaene.put("H?", new Antwortplan(429, ""));
+        plaene.put("O?", new Antwortplan(200, text("Testfirma")));
         List<Frage> fragen = List.of(frage(1, "F?", List.of("Testfirma"), List.of()),
                 frage(2, "H?", List.of("Testfirma"), List.of()), frage(3, "O?", List.of("Testfirma"), List.of()));
 
@@ -177,8 +173,8 @@ class ChatPrueflaufTest {
 
     @Test
     void abgelaufenesTokenBrichtDenLaufAbUndNenntNurDenStatus(@TempDir Path tmp) throws Exception {
-        plaene.put("1?", new Antwortplan(200, 0, text("Testfirma") + FERTIG));
-        plaene.put("2?", new Antwortplan(200, 0, text("Testfirma") + FERTIG));
+        plaene.put("1?", new Antwortplan(200, text("Testfirma") + FERTIG));
+        plaene.put("2?", new Antwortplan(200, text("Testfirma") + FERTIG));
         antworter = f -> {
         };
         ChatPrueflauf falsch = new ChatPrueflauf(basis, "anderes-token", Duration.ZERO, Duration.ofSeconds(10));
@@ -195,19 +191,21 @@ class ChatPrueflaufTest {
 
     @Test
     void ersterTextWirdVorDemEndeGemessenUndPauseGilt() throws Exception {
-        plaene.put("L?", new Antwortplan(200, 150, text("Testfirma") + FERTIG));
-        plaene.put("M?", new Antwortplan(200, 0, text("Testfirma") + FERTIG));
-        antworter = f -> {
-        };
-        ChatPrueflauf mitPause = new ChatPrueflauf(basis, TOKEN, Duration.ofMillis(300), Duration.ofSeconds(10));
-        long start = System.nanoTime();
+        plaene.put("L?", new Antwortplan(200, text("Testfirma") + FERTIG));
+        plaene.put("M?", new Antwortplan(200, text("Testfirma") + FERTIG));
+        AtomicLong nanoZeit = new AtomicLong();
+        antworter = f -> nanoZeit.addAndGet(f.equals("L?")
+                ? Duration.ofMillis(150).toNanos() : 0);
+        List<Duration> pausen = new ArrayList<>();
+        ChatPrueflauf mitPause = new ChatPrueflauf(basis, TOKEN, Duration.ofMillis(300), Duration.ofSeconds(10),
+                pausen::add, nanoZeit::get);
 
         Lauf lauf = mitPause.laufen(List.of(frage(1, "L?", List.of("Testfirma"), List.of()),
                 frage(2, "M?", List.of("Testfirma"), List.of())));
 
-        assertThat(lauf.ergebnisse().get(0).antwort().ersterTextMs()).isGreaterThanOrEqualTo(100);
-        assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(Duration.ofMillis(450));
-        assertThat(ChatPrueflauf.p95(lauf.ergebnisse())).isGreaterThanOrEqualTo(100);
+        assertThat(lauf.ergebnisse().get(0).antwort().ersterTextMs()).isEqualTo(150);
+        assertThat(pausen).containsExactly(Duration.ofMillis(300));
+        assertThat(ChatPrueflauf.p95(lauf.ergebnisse())).isEqualTo(150);
     }
 
     @Test
@@ -223,9 +221,9 @@ class ChatPrueflaufTest {
 
     @Test
     void berichtVollNurMitInhaltenRepoTeilOhneInhaltUndOhneToken(@TempDir Path golden) throws Exception {
-        plaene.put("Wie hoch ist der Erfundene Betrag?", new Antwortplan(200, 0,
+        plaene.put("Wie hoch ist der Erfundene Betrag?", new Antwortplan(200,
                 text("Erfundener Betrag CHF 77.00.") + QUELLEN + FERTIG));
-        plaene.put("Zweite?", new Antwortplan(200, 0, text("Falsch.") + ereignis("quellen", "[]") + FERTIG));
+        plaene.put("Zweite?", new Antwortplan(200, text("Falsch.") + ereignis("quellen", "[]") + FERTIG));
         Frage a = frage(1, "Wie hoch ist der Erfundene Betrag?", List.of("CHF 77.00"), List.of(new ErwarteteQuelle(DOKUMENT, null)));
         Frage b = frage(2, "Zweite?", List.of("Anderer Kernwert"), List.of());
         Lauf lauf = lauf().laufen(List.of(a, b));

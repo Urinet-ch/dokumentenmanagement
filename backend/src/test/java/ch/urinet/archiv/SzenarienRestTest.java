@@ -1,9 +1,13 @@
 package ch.urinet.archiv;
 
+import ch.urinet.archiv.ki.KiWireMock;
 import ch.urinet.archiv.protokoll.TsaTestRessource;
+import ch.urinet.archiv.verarbeitung.adapter.out.ocr.WerkzeugImageTestRessource;
 import io.quarkiverse.cucumber.CucumberOptions;
 import io.quarkiverse.cucumber.CucumberQuarkusTest;
 import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.common.TestResourceScope;
+import io.quarkus.test.common.WithTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import org.junit.jupiter.api.Tag;
 
@@ -16,6 +20,8 @@ import org.junit.jupiter.api.Tag;
 @QuarkusTest
 @Tag("szenarien-2")
 @QuarkusTestResource(TsaTestRessource.class)
+@QuarkusTestResource(KiWireMock.class)
+@WithTestResource(value = WerkzeugImageTestRessource.class, scope = TestResourceScope.MATCHING_RESOURCES)
 @CucumberOptions(features = "classpath:features", glue = "ch.urinet.archiv",
         tags = SzenarienShards.SHARD_2)
 public class SzenarienRestTest extends CucumberQuarkusTest {

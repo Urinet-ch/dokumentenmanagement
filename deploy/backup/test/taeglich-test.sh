@@ -22,6 +22,7 @@ export MOCK_FAIL_FESTHALTEN=0
 export MOCK_FAIL_REALM=0
 export MOCK_FAIL_REALM_COPY=0
 export MOCK_FAIL_AGE=0
+export MOCK_FAIL_SNAPSHOT=0
 export MOCK_FAIL_ZUWACHS_MANDANT=
 export MOCK_SCHEMAS=$'m_urinet\nm_vhf_gsk\n'
 export MOCK_EMPTY_BUCKET=0
@@ -200,7 +201,28 @@ case "$subcommand" in
     if [[ $service == db && ${1:-} == pg_dump ]]; then
       printf 'synthetic-database-dump\n'
     elif [[ $service == db && ${1:-} == psql ]]; then
-      printf '%s' "$MOCK_SCHEMAS"
+      if [[ " $* " == *" --command "* ]]; then
+        printf '%s' "$MOCK_SCHEMAS"
+      else
+        [[ ${MOCK_FAIL_SNAPSHOT:-0} != 1 ]] || exit 3
+        while IFS= read -r zeile; do
+          case "$zeile" in
+            *pg_export_snapshot*) printf 'snapshot\t00000003-00000005-1\n' ;;
+            "SELECT 'schema',"*)
+              while IFS= read -r schema; do
+                [[ -n $schema ]] && printf 'schema\t%s\n' "$schema"
+              done <<< "$MOCK_SCHEMAS"
+              ;;
+            "SELECT 'zaehler',"*)
+              mandant=${zeile#*"SELECT 'zaehler', '"}
+              mandant=${mandant%%\'*}
+              printf 'zaehler\t%s\t2\t3\n' "$mandant"
+              ;;
+            '\echo BEREIT') printf 'BEREIT\n' ;;
+            '\q') break ;;
+          esac
+        done
+      fi
     else
       exit 1
     fi
@@ -353,6 +375,16 @@ erster_lauf=$(< "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/aktuell")
 assert test -s "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$erster_lauf/inventar-urinet.jsonl"
 assert test -s "$ARCHIV_SICHERUNGSVERZEICHNIS/.zustand/laeufe/$erster_lauf/probe-empfaenger.sha256"
 assert grep -q "age --encrypt --recipient $schluessel_a --recipient $schluessel_b" "$MOCK_LOG"
+assert grep -q -- 'pg_dump .*--snapshot=00000003-00000005-1' "$MOCK_LOG"
+
+snapshot_failed_root="$temp/snapshot-failed"
+if ARCHIV_SICHERUNGSVERZEICHNIS="$snapshot_failed_root" MOCK_FAIL_SNAPSHOT=1 "$script" \
+  > /dev/null 2> "$temp/snapshot.stderr"; then
+  printf 'Fehler beim Snapshot darf keinen Sicherungslauf veröffentlichen.\n' >&2
+  exit 1
+fi
+assert grep -q 'Datenbank-Snapshot und Wissenszähler konnten nicht erstellt werden' "$temp/snapshot.stderr"
+assert test -z "$(find "$snapshot_failed_root/laeufe" -name FERTIG -print -quit)"
 
 # Kein Klartext ausserhalb der bekannten Inventare: weder in Argumenten noch in Dateien unter der Sicherungswurzel.
 if grep -q 'synthetic-private-sentinel' "$MOCK_LOG"; then
@@ -980,6 +1012,9 @@ if [[ -n $echtes_age && -n $echtes_age_keygen ]]; then
     assert test "$(< "$temp/entschluesselt")" = synthetic-database-dump
     "$echtes_age" --decrypt --identity "$temp/$identitaet.key" "$age_lauf/manifest.key.age" > "$temp/entschluesselt"
     assert test "$(< "$temp/entschluesselt")" = synthetic-private-sentinel
+    "$echtes_age" --decrypt --identity "$temp/$identitaet.key" "$age_lauf/keycloak-realm.tar.age" > "$temp/entschluesselt"
+    assert test "$(tar -xOf "$temp/entschluesselt" wissenszaehler.tsv)" \
+      = "$(printf 'urinet-wissenszaehler-v1\nurinet\t2\t3\nvhf-gsk\t2\t3')"
   done
   # Mit einer fremden Identität lässt sich nichts entschlüsseln.
   "$echtes_age_keygen" -o "$temp/fremd.key" 2> /dev/null

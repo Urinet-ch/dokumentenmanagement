@@ -3,6 +3,11 @@ package ch.urinet.archiv.ki.application.chat;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBericht;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBerichtDaten;
+import ch.urinet.archiv.vollstaendigkeit.application.VollstaendigkeitBestand;
+import ch.urinet.archiv.vollstaendigkeit.adapter.out.crypto.HmacVollstaendigkeitIdentitaet;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -25,9 +30,15 @@ class VollstaendigkeitAbfrageTest {
     private List<Lueckenbericht.Kategorie> kategorien = List.of();
 
     private VollstaendigkeitAbfrage abfrage() {
-        Lueckenbericht bericht = (mandant, jahr, sicht) -> {
-            aufrufe.add(mandant.wert() + ":" + jahr);
-            return new Lueckenbericht.Bericht(jahr, kategorien, 12);
+        VollstaendigkeitBericht bericht = new VollstaendigkeitBericht(null, null, null, null,
+                new HmacVollstaendigkeitIdentitaet()) {
+            @Override
+            public Gesamt mitLueckenbericht(MandantCode mandant, int jahr, Sichtregel sicht) {
+                aufrufe.add(mandant.wert() + ":" + jahr);
+                var daten = new VollstaendigkeitBerichtDaten(jahr,
+                        new VollstaendigkeitBestand.Stand(0, 0, true, 0), false, true, List.of());
+                return new Gesamt(daten, new Lueckenbericht.Bericht(jahr, kategorien, 12));
+            }
         };
         WerkzeugDaten daten = (WerkzeugDaten) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{WerkzeugDaten.class}, (proxy, methode, args) -> null);
@@ -70,6 +81,7 @@ class VollstaendigkeitAbfrageTest {
         assertThat(a.nichtGeprueft()).containsExactly("Lieferantenbelege ohne Archivdokument: nur mit AbaNinja");
         assertThat(a.datenstand().anzahl()).isEqualTo(12);
         assertThat(a.datenstand().zeitpunkt()).isEqualTo("14.11.2026 11:00");
+        assertThat(a.bericht().geschaeftsjahr()).isEqualTo(2026);
         assertThat(a.hinweis()).as("ohne Kategorien nie «vollständig» behaupten").isEqualTo(
                 VollstaendigkeitAbfrage.KEINE_REGELN);
         kategorien = List.of(new Lueckenbericht.Kategorie(

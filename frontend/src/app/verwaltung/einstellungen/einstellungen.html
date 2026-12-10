@@ -18,9 +18,13 @@
     <button mat-button type="button" (click)="laden()">{{ texte.erneut }}</button>
   </div>
 } @else if (sichtbareGruppen(); as liste) {
-  <div class="segment" role="group" [attr.aria-label]="texte.titel">
+  <div class="segment einstellungsansichten" role="group" [attr.aria-label]="texte.titel">
     <button type="button" [attr.aria-pressed]="ansicht() === 'einstellungen'" (click)="ansicht.set('einstellungen')">{{ texte.titel }}</button>
     <button type="button" [attr.aria-pressed]="ansicht() === 'verlauf'" (click)="ansicht.set('verlauf')">{{ texte.verlauf }}</button>
+    @if (darfSteuerkonfiguration()) {
+      <button type="button" [attr.aria-pressed]="ansicht() === 'steuerkategorien'"
+            (click)="ansicht.set('steuerkategorien')">{{ steuerTexte.titel }}</button>
+    }
   </div>
   <div class="einstellungsinhalt" [hidden]="ansicht() !== 'einstellungen'">
   @if (liste.length === 0) {
@@ -44,8 +48,8 @@
             <dl>
               <dt>{{ texte.aktuellerWert }}</dt><dd>{{ wert(eintrag.aktuellerWert) }}</dd>
               <dt>{{ texte.standard }}</dt><dd>{{ wert(eintrag.standard) }}</dd>
-              @if (eintrag.minimum != null && eintrag.maximum != null) {
-                <dt>{{ texte.grenzen }}</dt><dd>{{ wert(eintrag.minimum) }} – {{ wert(eintrag.maximum) }} {{ eintrag.einheit }}</dd>
+              @if ((eintrag.minimumDezimal ?? eintrag.minimum) != null && (eintrag.maximumDezimal ?? eintrag.maximum) != null) {
+                <dt>{{ texte.grenzen }}</dt><dd>{{ wert(eintrag.minimumDezimal ?? eintrag.minimum) }} – {{ wert(eintrag.maximumDezimal ?? eintrag.maximum) }} {{ eintrag.einheit }}</dd>
               }
               @if (eintrag.wirksamAb) {
                 <dt>{{ texte.wirksamAb }}</dt><dd>{{ eintrag.wirksamAb }}</dd>
@@ -75,8 +79,10 @@
               <input #feld [id]="'eingabe-' + eintrag.schluessel"
                      [disabled]="speichert()"
                      [type]="eintrag.typ === 'GANZZAHL' ? 'number' : 'text'" [value]="eingabe(eintrag)"
+                     [attr.inputmode]="eintrag.typ === 'DEZIMALZAHL' ? 'decimal' : null"
                      [attr.aria-invalid]="feldfehler()[eintrag.schluessel ?? ''] ? 'true' : null"
-                     [attr.min]="eintrag.minimum ?? null" [attr.max]="eintrag.maximum ?? null"
+                     [attr.min]="eintrag.minimumDezimal ?? eintrag.minimum ?? null"
+                     [attr.max]="eintrag.maximumDezimal ?? eintrag.maximum ?? null"
                      [attr.aria-describedby]="(eintrag.beschreibung ? 'hilfe-' + eintrag.schluessel : '') + (feldfehler()[eintrag.schluessel ?? ''] ? ' fehler-' + eintrag.schluessel : '') || null"
                      (input)="setzen(eintrag, feld.value)" />
             }
@@ -120,6 +126,9 @@
   <div [hidden]="ansicht() !== 'verlauf'">
     <app-einstellungen-verlauf (wiederherstellen)="versionVormerken($event)" />
   </div>
+  @if (darfSteuerkonfiguration() && ansicht() === 'steuerkategorien') {
+    <app-steuerkategorien-editor />
+  }
 } @else {
   <p role="status">{{ texte.laden }}</p>
 }

@@ -21,8 +21,9 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Spec 02, Req 3.2, 3.3, 5.2: Die SQL-Stücke von {@code kennzahl} und {@code offene_posten} entstehen aus festen
- * Teilen je Gruppierung und Basis; jeder Wert ist ein gebundener Parameter, jeder Parameter wird benutzt.
+ * Spec 02, Req 3.2, 3.3, 5.2 und Spec 09, Req 11.8: Die SQL-Stücke von {@code kennzahl} und {@code offene_posten}
+ * entstehen aus festen Teilen je Gruppierung und Basis; jeder Wert ist ein gebundener Parameter, jeder Parameter wird
+ * benutzt. Auswertungen zählen nur Hauptfassungen.
  */
 class KennzahlSqlTest {
 
@@ -44,6 +45,7 @@ class KennzahlSqlTest {
                     String datum = basis == Basis.BELEGDATUM ? "d.datum" : "f.bezahlt_am";
                     for (String stueck : List.of(sql.zeilen(), sql.summe(), sql.belege())) {
                         assertThat(stueck).as(fall).contains("d.status = 'ARCHIVIERT'", "d.bestaetigt is not null",
+                                "d.hauptfassung = true",
                                 "f.richtung = :richtung", datum + " between :von and :bis", "d.art in (:arten)",
                                 "(d.art = :periodeArt1 and d.zusatz ->> :periodeFeld1 ~ " + KennzahlSql.MONAT + ")");
                         nurGebunden(fall, stueck, sql.parameter());
@@ -108,6 +110,7 @@ class KennzahlSqlTest {
         Sichtregel sicht = Sichtregel.fuer(new Benutzer("m", Rolle.MITARBEITER));
         KennzahlSql sql = KennzahlSql.offenePosten(Richtung.AUSGABE, ARTEN, VON, BIS, sicht);
         assertThat(sql.offen()).contains("d.status = 'ARCHIVIERT'", "d.bestaetigt is not null",
+                "d.hauptfassung = true",
                 "f.richtung = :richtung", "f.faelligkeit between :von and :bis", "d.art in (:arten)",
                 "count(*) over () as gesamt").endsWith(" order by f.faelligkeit, d.id limit :hoechstens");
         Map<String, Object> mitGrenze = new java.util.HashMap<>(sql.parameter());

@@ -16,6 +16,7 @@ import io.cucumber.java.de.Und;
 import io.cucumber.java.de.Wenn;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
+import org.junit.jupiter.api.function.Executable;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.BucketVersioningStatus;
@@ -34,6 +35,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 /** Schritte zu Req 1.1, 1.5 und 9.6 (Spec 05: 1.6): Mandanten anlegen, getrennt halten und migrieren. */
 public class MandantSchritte {
@@ -204,13 +206,21 @@ public class MandantSchritte {
     @Dann("enthält das Schema «{word}» genau die Dokumentarten aus «{word}» und den Seed-Teil der Wissensquelle")
     public void seedEingespielt(String schema, String seed) throws IOException, SQLException {
         List<String> erwartet = new ArrayList<>();
+        JsonNode seedAbbild;
         try (InputStream inhalt = getClass().getClassLoader().getResourceAsStream(seed)) {
-            json.readTree(inhalt).path("arten").forEach(a -> erwartet.add(a.path("code").asText()));
+            seedAbbild = json.readTree(inhalt);
+            seedAbbild.path("arten").forEach(a -> erwartet.add(a.path("code").asText()));
         }
         assertThat(erwartet).hasSize(11);
         assertThat(werte("select code from " + schema + ".dokumentart")).containsExactlyInAnyOrderElementsOf(erwartet);
         assertThat(werte("select vertraulichkeit || '/' || gesetzliche_pflicht from " + schema
                 + ".dokumentart where code = 'PROJEKTDOKUMENT'")).containsExactly("NORMAL/false");
+        if (seedAbbild.path("steuer").isObject()) {
+            JsonNode gespeichertesAbbild = json.readTree(werte("select inhalt::text from " + schema
+                   + ".konfiguration_version where quelle = 'SEED' order by version desc limit 1").getFirst());
+            assertThat(gespeichertesAbbild.path("steuer").path("kategorien"))
+                   .isEqualTo(seedAbbild.path("steuer").path("kategorien"));
+        }
     }
 
     /** Spec 05, Req 1.6; die Reihenfolge {@code MIGRATION} vor {@code SEED} prüft konfigurationsdatei.feature. */
@@ -278,14 +288,14 @@ public class MandantSchritte {
 
     /** Ohne Aufräumen bräche jeder spätere Start im selben Container am fehlenden Schema ab. */
     @After
-    public void aufraeumen() throws SQLException {
-        for (String code : eingetragen) {
+    public void aufraeumen() {
+        assertAll("Testmandanten entfernen", eingetragen.stream().<Executable>map(code -> () -> {
             try (Connection verbindung = datenbank.get().getConnection(); PreparedStatement loeschen =
                     verbindung.prepareStatement("delete from public.mandant where code = ?")) {
                 loeschen.setString(1, code);
                 loeschen.executeUpdate();
             }
-        }
+        }));
         eingetragen.clear();
     }
 

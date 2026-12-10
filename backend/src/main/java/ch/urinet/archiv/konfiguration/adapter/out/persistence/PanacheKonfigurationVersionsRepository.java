@@ -1,9 +1,11 @@
 package ch.urinet.archiv.konfiguration.adapter.out.persistence;
 
+import ch.urinet.archiv.gemeinsam.domain.KonfigurationUngueltig;
 import ch.urinet.archiv.konfiguration.application.KonfigurationVersionsRepository;
 import ch.urinet.archiv.konfiguration.domain.Konfiguration;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationQuelle;
 import ch.urinet.archiv.konfiguration.domain.KonfigurationsVersion;
+import ch.urinet.archiv.konfiguration.domain.SteuerkategorieEinstellung;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -72,6 +74,37 @@ public class PanacheKonfigurationVersionsRepository implements KonfigurationVers
     public List<KonfigurationsVersion> alle() {
         return KonfigurationVersionEintrag.<KonfigurationVersionEintrag>findAll(Sort.ascending("version"))
                 .list().stream().map(this::domain).toList();
+    }
+
+    @Override
+    public List<KonfigurationVersionsRepository.SteuerkategorieHistorie> steuerkategorienHistorisch() {
+        List<?> zeilen = em().createNativeQuery("""
+                select version, eintrag.kategorie::text
+                from konfiguration_version
+                cross join lateral jsonb_array_elements(
+                    coalesce(inhalt #> '{steuer,kategorien}', '[]'::jsonb)
+                ) as eintrag(kategorie)
+                order by version
+                """).getResultList();
+        return zeilen.stream().map(wert -> {
+            Object[] zeile = (Object[]) wert;
+            return historischeKategorieLesen(((Number) zeile[0]).intValue(), (String) zeile[1]);
+        }).toList();
+    }
+
+    KonfigurationVersionsRepository.SteuerkategorieHistorie historischeKategorieLesen(int version, String inhalt) {
+        try {
+            SteuerkategorieEinstellung kategorie = json.readValue(inhalt, SteuerkategorieEinstellung.class);
+            if (kategorie != null) {
+                return new KonfigurationVersionsRepository.SteuerkategorieHistorie(version, kategorie);
+            }
+        } catch (JsonProcessingException e) {
+            // Keine Inhalte oder Parserdetails an die Fehlermeldung weitergeben.
+        }
+        throw new KonfigurationUngueltig(List.of(new KonfigurationUngueltig.Befund(
+                "steuer.kategorien", "HISTORIE_UNLESBAR",
+                "Eine Steuerkategorie in Konfigurationsversion " + version
+                        + " ist nicht lesbar. Bitte wenden Sie sich an den Betreiber.")));
     }
 
     @Override

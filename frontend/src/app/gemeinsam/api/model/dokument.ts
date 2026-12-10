@@ -10,6 +10,7 @@
 import { DokumentFinanz } from './dokument-finanz';
 import { Warnung } from './warnung';
 import { DokumentVertrag } from './dokument-vertrag';
+import { DokumentSeitenvermerk } from './dokument-seitenvermerk';
 import { DokumentVersion } from './dokument-version';
 import { DokumentWissensseitenVerweis } from './dokument-wissensseiten-verweis';
 
@@ -99,6 +100,22 @@ export interface Dokument {
      * Sichtbare Wissensseiten mit diesem Dokument als Quelle; nur beim Einzelabruf
      */
     wissensseiten?: Array<DokumentWissensseitenVerweis> | null;
+    /**
+     * Stapel-Original, aus dem das Dokument stammt
+     */
+    stapelId?: string | null;
+    /**
+     * Erste Seite im Stapel-Original
+     */
+    stapelVon?: number | null;
+    /**
+     * Letzte Seite im Stapel-Original
+     */
+    stapelBis?: number | null;
+    /**
+     * Scanqualitätsvermerke; nur im Eingangskorb
+     */
+    seitenvermerke: Array<DokumentSeitenvermerk>;
 }
 export namespace Dokument {
     export const QuelleEnum = {

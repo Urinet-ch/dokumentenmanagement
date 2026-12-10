@@ -11,6 +11,7 @@ import ch.urinet.archiv.mandant.application.MandantAufloesung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Sichtregel;
+import ch.urinet.archiv.stapel.application.StapelAbschlussAusloesen;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -40,16 +41,18 @@ public class DokumentVerwerfen {
     private final AblagePort ablage;
     private final MandantAufloesung aufloesung;
     private final DokumentEreignisse ereignisse;
+    private final StapelAbschlussAusloesen stapelAbschluss;
 
     public DokumentVerwerfen(DokumentRepository repository, DokumentStatusPort status,
                              VerwerfenProtokollPort protokoll, AblagePort ablage, MandantAufloesung aufloesung,
-                             DokumentEreignisse ereignisse) {
+                             DokumentEreignisse ereignisse, StapelAbschlussAusloesen stapelAbschluss) {
         this.repository = repository;
         this.status = status;
         this.protokoll = protokoll;
         this.ablage = ablage;
         this.aufloesung = aufloesung;
         this.ereignisse = ereignisse;
+        this.stapelAbschluss = stapelAbschluss;
     }
 
     public void verwerfen(Benutzer benutzer, UUID id, int erwarteteVersion, String grund) {
@@ -78,6 +81,8 @@ public class DokumentVerwerfen {
             throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
         }
         ereignisse.geaendert(id, Set.of("status"));
+        // Stapel-Original (Spec 09, Req 5.5): Auftrag in derselben Transaktion wie der Statuswechsel
+        stapelAbschluss.dokumentEntschieden(id);
         for (String sha256 : stand.sha256()) {
             protokoll.dateiVerworfen(id, sha256, text);
         }

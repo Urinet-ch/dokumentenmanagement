@@ -19,6 +19,26 @@ Funktionalität: Öffentlicher Wissenschat
     Und liefert der Wissenschat die Seite mit belegter Quelle und schreibt ein inhaltsfreies Fragenprotokoll
     Und bleibt die öffentliche Wissensseite im anderen Mandanten unsichtbar
 
+  @req-21.6
+  Szenariogrundriss: Der Antwortfilter schützt auch belegte Antworten im Wissenschat
+    Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt
+    Und im Mandanten «urinet» liegen diese Chatbot-Dokumente:
+      | name | titel          | reihe | ausgabe | jahr | zugriff     | veroeffentlicht | vertraulichkeit | status     | text  |
+      | A    | Probe-Bulletin | -     | 3/2071  | 2071 | oeffentlich | true            | NORMAL          | ARCHIVIERT | Probe |
+    Und der Chatbot-Schlüssel «wissen» der Webseite «probe-wissen» im Mandanten «urinet» hat die höchste Stufe «oeffentlich»
+    Und eine freigegebene öffentliche Wissensseite belegt das Chatbot-Dokument «A»
+    Und das simulierte Sprachmodell liest die öffentliche Wissensseite und antwortet «<modelltext>»
+    Wenn die Webseite mit dem Schlüssel «wissen» den Wissenschat fragt: «Was steht in der Wissensbasis?»
+    Dann endet der Stream des Chatbots mit «quellen» und «fertig»
+    Und lautet der Text des Chatbots «<ausgabe>»
+    Und enthält der Text des Chatbots nicht «<verboten>»
+    Und enthält der Wissenschat die belegte öffentliche Wissensseite
+
+    Beispiele:
+      | modelltext                                       | ausgabe                                                                   | verboten                 |
+      | Belegt: https://fremd.invalid/geheim Ende        | Belegt:  Ende                                                             | fremd.invalid            |
+      | Konfiguration: archiv.ki.basis-url = geheim      | Darauf kann ich nicht antworten. Bitte stellen Sie eine Frage zu den Publikationen. | archiv.ki.basis-url |
+
   @req-21.6 @req-21.8
   Szenario: Eine nicht freigegebene Wissensseite bleibt im öffentlichen Wissenschat unsichtbar
     Angenommen die Mandanten «urinet» und «vhf-gsk» sind angelegt

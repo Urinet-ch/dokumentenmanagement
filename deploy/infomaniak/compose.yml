@@ -2,15 +2,63 @@
 # Stufe B: API, PWA und Worker in einem Container (archiv.rolle=api,worker). Deploy erst beim Wechsel über
 # .github/workflows/infomaniak-deploy.yml; das Bundle bringt archiv:<sha>, archiv:db-<version> und archiv:kc-<version>
 # mit, deploy-app.sh setzt daraus archiv:current, archiv:db-current und archiv:kc-current.
-# Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen.
-# Speicherbudget Stufe A (tech.md, Req 16.18): mem_limit zusammen höchstens 2048 MiB und cpus höchstens 1.5
-# (Entscheid Fabian 23.11.2026 nach VPS-Erweiterung). Aktuelle Limits: api 1024m / 0.6 CPU, db 256m / 0.3 CPU,
-# kc 768m / 0.6 CPU. Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
+# Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
+# nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
+# API/Worker auf den erfolgreichen Abschluss.
+# Speicherbudget Stufe A (tech.md, Req 16.18): mit SFTP höchstens 2144 MiB und 1.6 CPU (E11, entschieden am 28.11.2026).
+# Aktuelle Limits: api 1024m / 0.6 CPU, db 256m / 0.3 CPU, kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU.
+# Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
 # Die erste Messung (Spitzen unter Last: api 309, db 66, kc 358 MiB) und der OOM der API bei der ersten Verarbeitung
 # am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft die aktuellen Grenzen vor dem Bundle.
 name: archiv
 
 services:
+  migration:
+    image: archiv:current
+    restart: "no"
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      # Der Start legt das Verzeichnis für Uploads an (quarkus.http.body.uploads-directory), auch ohne HTTP-Server;
+      # bei read_only scheitert er ohne beschreibbares Arbeitsverzeichnis mit Exit 3 (Deploy 10.12.2026)
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 1024m
+    cpus: 0.6
+    init: true
+    command:
+      - java
+      - -Djava.util.logging.manager=org.jboss.logmanager.LogManager
+      - -Xmx384m
+      - -XX:MaxMetaspaceSize=192m
+      - -XX:ReservedCodeCacheSize=32m
+      - -Xss512k
+      - -XX:+UseSerialGC
+      - -XX:+ExitOnOutOfMemoryError
+      - -jar
+      - /deployments/quarkus-run.jar
+      - datenbank
+      - migrieren
+    environment:
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
+      ARCHIV_ROLLE: migration
+      ARCHIV_TSA_DIENSTE: sgpki,freetsa
+    secrets:
+      - archiv_db_app
+      - archiv_db_owner
+      - s3_app_zugang_id
+      - s3_app_zugang_geheimnis
+      - infomaniak_ai_token
+      - archiv_manifest_key
+      - namenssperre_salz
+    networks:
+      intern: {}
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     image: archiv:current
     restart: unless-stopped
@@ -25,6 +73,9 @@ services:
       - type: volume
         source: arbeit
         target: /var/lib/archiv/arbeit
+      - type: volume
+        source: eingang
+        target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     # api 1024m (23.11.2026, VPS auf 4 GB erweitert): Heap von 112m auf 384m (der Deploy am 22.11.2026 kam nicht gesund;
@@ -36,6 +87,7 @@ services:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
       ARCHIV_ROLLE: api,worker
+      ARCHIV_SCAN_MANDANTEN: scan-urinet=urinet
       # Stufe A: ein Platz im Worker (tech.md «Speicherbudget Stufe A», design.md «Stufen der Plattform»), damit OCR
       # und KI-Vorschlag (Rendern, Swiss QR Code) nicht gleichzeitig Heap belegen
       ARCHIV_WORKER_PARALLEL: "1"
@@ -68,7 +120,6 @@ services:
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
-      - archiv_db_owner
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - infomaniak_ai_token
@@ -79,6 +130,8 @@ services:
       - archiv_smtp_passwort
       # Spec 06, 19.7 (Namenssperre, Weg A): 32 Zufallsbytes in Base64, dauerhaft; ein Austausch macht Sperren unprüfbar
       - namenssperre_salz
+      # Eigener HMAC-Pepper für API-Tokens und Webseiten-Schlüssel (GitHub-Secret ARCHIV_API_TOKEN_PEPPER)
+      - archiv_api_token_pepper
       - keycloak_verwaltung_secret
     networks:
       intern: {}
@@ -86,10 +139,15 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      migration:
+        condition: service_completed_successfully
       # Startreihenfolge beim Deploy. Beim Neustart der VPS startet Docker die Container ohne depends_on; war Keycloak
       # beim Start der API nicht erreichbar, bleibt ihre Readiness DOWN, und sie beendet sich nach 5 Minuten mit
       # Exit-Code 75 (OIDC-Wächter); restart: unless-stopped startet sie neu (entschieden von Fabian am 11.11.2026).
       kc:
+        condition: service_healthy
+      # SFTP legt die gemeinsame Volume-Wurzel vor dem API-Start mit uid 10001 an.
+      sftp:
         condition: service_healthy
     healthcheck:
       # Readiness: Datenbank (Agroal, DatenbankBereitschaft), Mandanten-Schemas migriert (SchemaBereitschaftCheck) und
@@ -183,6 +241,51 @@ services:
       traefik.http.routers.archiv-health.tls.certresolver: le
       traefik.http.routers.archiv-health.service: archiv
       traefik.http.routers.archiv-health.middlewares: archiv-sts,archiv-drossel-health
+
+  sftp:
+    image: archiv:sftp-current
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,uid=10001,gid=10001,mode=0700
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 96m
+    cpus: 0.1
+    init: true
+    environment:
+      ARCHIV_SFTP_AELTERE_VERFAHREN: ssh-rsa
+    secrets:
+      - archiv_sftp_hostkey
+      - archiv_sftp_schluessel
+    volumes:
+      - type: volume
+        source: eingang
+        target: /srv/eingang
+    networks:
+      intern: {}
+      web-archiv: {}
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: web-archiv
+      traefik.tcp.routers.archiv-sftp.entrypoints: sftp
+      traefik.tcp.routers.archiv-sftp.rule: "HostSNI(`*`)"
+      traefik.tcp.routers.archiv-sftp.service: archiv-sftp
+      traefik.tcp.routers.archiv-sftp.middlewares: archiv-sftp-allow
+      traefik.tcp.middlewares.archiv-sftp-allow.ipallowlist.sourcerange: ${ARCHIV_SFTP_ALLOWED_CIDRS:?ARCHIV_SFTP_ALLOWED_CIDRS fehlt}
+      traefik.tcp.services.archiv-sftp.loadbalancer.server.port: "2222"
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - >-
+          exec 3<>/dev/tcp/127.0.0.1/2222
+      interval: 15s
+      timeout: 5s
+      retries: 4
+      start_period: 30s
 
   db:
     image: archiv:db-current
@@ -311,6 +414,7 @@ networks:
     name: archiv_intern
     driver: bridge
     internal: true
+  # Wird im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
   web-archiv:
     external: true
 
@@ -320,10 +424,15 @@ volumes:
   # Arbeitsverzeichnis der API (flüchtig): Docker übernimmt beim ersten Anlegen Besitzer 10001 aus dem Image
   arbeit:
     name: archiv_arbeit_b
+  # Scan-Eingang (flüchtig): Dateien dort sind noch nicht vom Worker übernommen und werden nicht gesichert.
+  eingang:
+    name: archiv_eingang
 
 secrets:
   archiv_db_app:
     file: ./secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ./secrets/archiv_api_token_pepper
   archiv_db_owner:
     file: ./secrets/archiv_db_owner
   s3_app_zugang_id:
@@ -360,3 +469,7 @@ secrets:
     file: ./secrets/google_client_id
   google_client_secret:
     file: ./secrets/google_client_secret
+  archiv_sftp_hostkey:
+    file: ./secrets/archiv_sftp_hostkey
+  archiv_sftp_schluessel:
+    file: ./secrets/archiv_sftp_schluessel

@@ -74,8 +74,7 @@ public class WissenEinstellungenVerwaltung {
         }
         var wissen = new Konfiguration.WissenEinstellungen(werte.budgetTokens(), werte.lintBudgetTokens(),
                 werte.monatsbudgetTokens(), plan);
-        var ziel = new Konfiguration.Einstellungen(vorher.geschaeftsjahrEnde(), vorher.kennungen(), vorher.branding(),
-                vorher.chat(), vorher.webseitenChat(), wissen);
+        var ziel = vorher.mitWissen(wissen);
         return new EinstellungenVerwaltung.Eingabe(ziel, befunde);
     }
 }

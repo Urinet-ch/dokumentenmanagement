@@ -100,6 +100,39 @@ class HybridSucheTest {
     }
 
     @Test
+    void volltextUndVektorAusVerschiedenenFassungenErgebenEinenTrefferOhneFalscheFundstelle() {
+        UUID haupt = dokument("Hauptfassung");
+        UUID neben = dokument("Nebenfassung");
+        volltext.treffer = List.of(new Suchtreffer(haupt, "VERSICHERUNG", titel.get(haupt), null, Instant.EPOCH,
+                "ARCHIVIERT", "NORMAL", List.of(), null, null, null, null, null, null, null,
+                List.of(new AuszugTeil("Volltext", true)), null, haupt));
+        vektor.abschnitte = List.of(new Abschnitttreffer(neben, 2, 3, 4, 0.1,
+                "Nebenfassung\n\nAbschnitt", "Abschnitt", haupt));
+
+        Hybridergebnis ergebnis = suche.suchen(anfrage("Versicherung"), REGEL, false, 30);
+
+        assertThat(ids(ergebnis)).containsExactly(haupt);
+        assertThat(ergebnis.treffer().getFirst().fundstelle()).isNull();
+        assertThat(reranker.texte).containsExactly("Hauptfassung\n\nVolltext");
+    }
+
+    @Test
+    void exakteBelegnummerDerNebenfassungBleibtVorKonkurrierendenHybridsuchtreffern() {
+        UUID haupt = dokument("Hauptfassung");
+        UUID neben = dokument("Nebenfassung");
+        UUID konkurrierend = dokument("Konkurrenz");
+        volltext.treffer = List.of(trefferFamilie(neben, "2076-001", haupt), treffer(konkurrierend, null));
+        vektor.abschnitte = List.of(abschnitt(haupt, 1, 1, 1, haupt),
+                abschnitt(konkurrierend, 1, 1, 1, konkurrierend));
+
+        Hybridergebnis ergebnis = suche.suchen(anfrage("2076-001"), REGEL, false, 30);
+
+        assertThat(ids(ergebnis)).containsExactly(neben, konkurrierend);
+        assertThat(ergebnis.treffer().getFirst().treffer().belegnummer()).isEqualTo("2076-001");
+        assertThat(ergebnis.treffer().getFirst().fundstelle()).isNull();
+    }
+
+    @Test
     void aktualitaetOrdnetTrefferBeiGleicherRerankerRelevanzNeu() {
         UUID alt = UUID.fromString("00000000-0000-0000-0000-000000000001");
         UUID neu = UUID.fromString("00000000-0000-0000-0000-000000000002");
@@ -307,8 +340,18 @@ class HybridSucheTest {
                 titel.get(id) + ".pdf");
     }
 
+    private Suchtreffer trefferFamilie(UUID id, String belegnummer, UUID familie) {
+        return new Suchtreffer(id, "VERSICHERUNG", titel.get(id), null, Instant.EPOCH, "ARCHIVIERT", "NORMAL",
+                List.of(), null, null, null, belegnummer, null, null, null, List.of(new AuszugTeil("Volltext", true)),
+                titel.get(id) + ".pdf", familie);
+    }
+
     private Abschnitttreffer abschnitt(UUID id, int nr, Integer von, Integer bis) {
         return new Abschnitttreffer(id, nr, von, bis, 0.1, titel.get(id) + "\n\nAbschnitt", "Abschnitt");
+    }
+
+    private Abschnitttreffer abschnitt(UUID id, int nr, Integer von, Integer bis, UUID familie) {
+        return new Abschnitttreffer(id, nr, von, bis, 0.1, titel.get(id) + "\n\nAbschnitt", "Abschnitt", familie);
     }
 
     private static Suchanfrage anfrage(String begriff) {
