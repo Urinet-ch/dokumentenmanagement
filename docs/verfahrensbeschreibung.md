@@ -6,12 +6,11 @@
 
 ## Vor der Freigabe durch Fabian zu entscheiden oder zu ergänzen
 
-- Treuhänder-Gegenlesen und Freigabe dieser aktualisierten Fassung; danach mit «gültig ab» als PDF/A ablegen.
-- Kontaktweg und zuständige Rolle für Notfälle sowie der ausserhalb des Systems liegende Ort der versiegelten
-  Notfallunterlagen festlegen. Die Angaben gehören in den geschützten Notfallprozess, nicht in dieses Dokument.
-- Scannerprofile und produktiven Übertragungsweg einrichten sowie den Betrieb von Scan-Eingang, Sicherung und
-  Wiederherstellung mit datierten Nachweisen belegen. Implementierte Funktionen belegen weder Einrichtung noch
-  Aktivierung im Betrieb.
+- Treuhänder-Gegenlesen, Freigabe und Ablage der Fassung mit «gültig ab» als PDF/A.
+- Notfallkontakt, zuständige Rolle und Ort der versiegelten Unterlagen festlegen; Details nur im geschützten
+  Notfallprozess festhalten.
+- Scannerprofile und Übertragungsweg einrichten; produktive Sicherung und Wiederherstellung datiert belegen.
+  Implementierter Code belegt keine Einrichtung oder Aktivierung.
 
 ## Eingang und Prüfung
 
@@ -22,14 +21,12 @@ markiert; die Bestätigung bleibt möglich. Die prüfende Person beurteilt die m
 bei Bedarf erneut. Papieroriginale werden aufbewahrt und nicht vernichtet; das Archiv enthält eine Kopie.
 
 Nach Einrichtung nimmt der SFTP-Eingang abgeschlossene Übertragungen an. Die Anwendung unterstützt drei
-Scanprofile: «Stapel» für die Trennung anhand von QR-Trennblättern sowie
-«Einzeln» und «Glas» für je ein Dokument. Deckblätter geben Ordnerhinweise, Art-Codes schlagen Arten vor.
-Trenn-, Deck- und Leerseiten bleiben im unveränderten Stapel-Original; knapp als leer eingestufte Seiten
-werden gemeldet. Das Stapelprotokoll weist die Seiten und ihre Zuordnung aus; bei ungültiger Seitenbilanz
-oder einem Dokument ohne Inhaltsseite wird der Stapel angehalten. Die Stapelansicht zeigt Status, Protokoll,
-Seitenzuordnung und -vorschau. Die Scanner-Einrichtung und der produktive Übertragungsweg sind separat
-nachzuweisen; ihre Aktivierung wird hier nicht behauptet. Einzelheiten:
-[Scan-Eingang](verfahren/scan-eingang.md).
+Scanprofile: «Stapel» trennt an QR-Trennblättern; «Einzeln» und «Glas» erfassen je ein Dokument.
+Deckblätter liefern Ordnerhinweise, Art-Codes Vorschläge. Trenn-, Deck- und Leerseiten bleiben im
+Stapel-Original; knapp leere Seiten werden gemeldet. Ungültige Seitenbilanz oder ein Dokument ohne
+Inhaltsseite halten den Stapel an. Die Stapelansicht zeigt Protokoll und Seitenvorschau. Scanner-Einrichtung
+und produktiver Übertragungsweg sind separat nachzuweisen; ihre Aktivierung wird hier nicht behauptet.
+Einzelheiten: [Scan-Eingang](verfahren/scan-eingang.md).
 
 Beim Empfang werden SHA-256 und Zeitpunkt festgehalten. Der Worker erzeugt Volltext und PDF/A; Vorschläge
 für Metadaten und fachliche Dubletten sind keine Entscheide. Eine berechtigte Person prüft im Eingangskorb
@@ -65,10 +62,9 @@ bei unbefristeter Aufbewahrung solange das Dokument besteht. Dokumentversionen b
 Dokument. Einträge werden in dieser Spec weder gelöscht noch pseudonymisiert (Spec 01, Req 10.9).
 
 Das Archiv erstellt Manifeste mit Prüfsummen, Verkettung, Signatur und Zeitstempel. Der Prüflauf vergleicht
-Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre der Dokumente schützt vor
-Versehen, nicht vor Eingriffen mit entsprechend berechtigtem Schlüssel; Manifeste sind produktiv im Modus
-COMPLIANCE gesperrt. Die Einrichtung und der erfolgreiche Betrieb dieser Kontrollen sind mit datierten
-Nachweisen zu belegen. Prüfsummen und Prüflauf können Abweichungen sichtbar machen.
+Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre schützt vor Versehen, nicht
+vor Eingriffen mit entsprechend berechtigtem Schlüssel; produktive Manifeste sind im Modus COMPLIANCE
+gesperrt. Einrichtung und Betrieb dieser Kontrollen sind datiert nachzuweisen.
 
 Beim Mandantenabbau wird zuerst ein Manifest erstellt, danach der Vollexport und erst anschliessend die
 Deaktivierung ausgelöst. Sind bis zum Exportzeitpunkt Protokollzeilen noch keinem Manifest zugeordnet, wird
