@@ -131,6 +131,50 @@ class ArchitekturGegenprobeTest {
     }
 
     @Test
+    void sqlAusnahmeQuellnachweisNurInAndererMethodeWirdAbgelehnt() throws IOException {
+        String quelltext = """
+                class Probe {
+                    String abfrage() {
+                        return "select id from dokument";
+                    }
+                    void hilfsmethode() {
+                        connection.setSchema("m_test");
+                    }
+                }
+                """;
+        var ausnahmen = Map.of("Probe.java#abfrage",
+                new ArchitekturTest.SqlAusnahme(Set.of("dokument"), "Mandantenschema der Abfrage.",
+                        "connection.setSchema", null));
+        var pruefung = ArchitekturTest.jdbcPruefung("Probe.java", quelltext,
+                ArchitekturTest.mandantentabellenAusLiquibase(), ausnahmen);
+
+        assertThat(pruefung.verstoesse()).containsExactly("Probe.java#abfrage: [dokument]");
+        assertThat(pruefung.ausnahmenVerwendet()).isEmpty();
+    }
+
+    @Test
+    void sqlAusnahmeDarfAusdruecklichBenannteHilfsmethodeBelegen() throws IOException {
+        String quelltext = """
+                class Probe {
+                    String abfrage() {
+                        return "select id from dokument";
+                    }
+                    void hilfsmethode() {
+                        connection.setSchema("m_test");
+                    }
+                }
+                """;
+        var ausnahmen = Map.of("Probe.java#abfrage",
+                new ArchitekturTest.SqlAusnahme(Set.of("dokument"), "Mandantenschema der Abfrage.",
+                        "connection.setSchema", "hilfsmethode"));
+        var pruefung = ArchitekturTest.jdbcPruefung("Probe.java", quelltext,
+                ArchitekturTest.mandantentabellenAusLiquibase(), ausnahmen);
+
+        assertThat(pruefung.verstoesse()).isEmpty();
+        assertThat(pruefung.ausnahmenVerwendet()).containsExactly("Probe.java#abfrage");
+    }
+
+    @Test
     void sqlAusnahmeOhneQuellnachweisVerstoesst() throws IOException {
         Path datei = Path.of("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java");
         String relativ = datei.toString().replace('\\', '/');
