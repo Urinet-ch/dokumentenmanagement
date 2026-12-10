@@ -123,14 +123,14 @@ class MailErfassenGmailTest {
     @Test
     void messageIdAusGmailImportVerhindertAuchDoppelteErfassungImPostfach() {
         TestRegister register = new TestRegister();
-        register.eintraege.put(MESSAGE_ID, MailStatus.ERFASST);
         MailErfassen erfassen = new MailErfassen(register, null, null, null);
 
+        erfassen.erfassenGmail(MANDANT, nachricht(), false);
         PostfachPort.Ziel ziel = erfassen.erfassen(MANDANT, nachricht(), Zulassungsliste.aus(List.of()));
 
         assertThat(ziel).isEqualTo(PostfachPort.Ziel.ARCHIVIERT);
-        assertThat(register.herkunft).isEmpty();
-        assertThat(register.dokumente).isEmpty();
+        assertThat(register.herkunft).containsExactly(MailHerkunft.GMAIL_LABEL);
+        assertThat(register.dokumente).containsEntry(MESSAGE_ID, List.of());
         assertThat(register.eintraege).containsOnlyKeys(MESSAGE_ID);
 
         PostfachPort.Ziel anderesZiel = erfassen.erfassen(MANDANT, nachricht("<other@example.invalid>"),
