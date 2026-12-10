@@ -334,6 +334,8 @@ Wegwerf-Container zuerst mit `bash <vorlagenpfad>/vorlage-ausfuehren.sh <vorlage
 Nachprüfen. Ein weiterer Prüflauf muss Exit 0 ergeben; `<vorlagenpfad>` bezeichnet das im Container eingehängte Verzeichnis.
 Stufe A wurde am 08.12.2026 nachgerüstet. Der lokale Nachweis:
 `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-keycloak-test.sh` (Wegwerf-Keycloak, nicht in der CI).
+Fehler bei Abfragen prüft `bash deploy/infomaniak/keycloak/test/sr-b2-01-nachruesten-vorlage-test.sh`
+(kcadm-Attrappe, kein Docker).
 
 ## Kontoverwaltung einschränken (Aufgabe 26.2)
 Spec 06, Req 11.5: In der Kontoverwaltung ändert ein Benutzer weder Benutzername, Name, E-Mail noch Mandant und verknüpft kein

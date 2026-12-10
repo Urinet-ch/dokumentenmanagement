@@ -21,22 +21,26 @@ client_id=$(kc get clients -q "clientId=$client" --fields id | jq -r '.[0].id //
 
 offen_ermitteln() {
   offen=()
-  "$kcadm" get "realms/$realm" </dev/null | jq -e '.revokeRefreshToken == true and .refreshTokenMaxReuse == 0
+  realm_ok=$("$kcadm" get "realms/$realm" </dev/null | jq -r '.revokeRefreshToken == true and .refreshTokenMaxReuse == 0
     and .offlineSessionIdleTimeout == 1800 and .offlineSessionMaxLifespanEnabled == true
-    and .offlineSessionMaxLifespan == 2592000' >/dev/null || offen+=("realm-einstellungen")
-  kc get "roles/default-roles-$realm/composites/realm" | jq -e 'any(.[]; .name == "offline_access")' >/dev/null \
-    && offen+=("standardrolle-offline_access")
-  ist_default=$(liste "$(kc get "clients/$client_id/default-client-scopes" | jq -r '.[].name' | tr '\n' ' ')")
+    and .offlineSessionMaxLifespan == 2592000')
+  [[ $realm_ok == true ]] || offen+=("realm-einstellungen")
+  rolle_vorhanden=$(kc get "roles/default-roles-$realm/composites/realm" | jq -r 'any(.[]; .name == "offline_access")')
+  [[ $rolle_vorhanden == false ]] || offen+=("standardrolle-offline_access")
+  ist_default=$(kc get "clients/$client_id/default-client-scopes" | jq -r '.[].name' | tr '\n' ' ')
+  ist_default=$(liste "$ist_default")
   [[ $ist_default == "$(liste "$soll_default")" ]] || offen+=("default-scopes($ist_default)")
   ist_optional=$(kc get "clients/$client_id/optional-client-scopes" | jq -r '.[].name' | tr '\n' ' ')
   [[ -z ${ist_optional// /} ]] || offen+=("optionale-scopes($(liste "$ist_optional"))")
   einwilligungen=()
+  benutzer=$(kc get users --fields id --limit 100000 | jq -r '.[].id')
   while read -r uid; do
     [[ -n $uid ]] || continue
-    if kc get "users/$uid/consents" | jq -e --arg c "$client" 'any(.[]; .clientId == $c)' >/dev/null; then
+    einwilligung_vorhanden=$(kc get "users/$uid/consents" | jq -r --arg c "$client" 'any(.[]; .clientId == $c)')
+    if [[ $einwilligung_vorhanden == true ]]; then
       einwilligungen+=("$uid")
     fi
-  done < <(kc get users --fields id --limit 100000 | jq -r '.[].id')
+  done <<<"$benutzer"
   (( ${#einwilligungen[@]} == 0 )) || offen+=("einwilligungen(${#einwilligungen[@]})")
   sitzungen=$(kc get "clients/$client_id/offline-sessions" | jq 'length')
   (( sitzungen == 0 )) || offen+=("offline-sitzungen($sitzungen)")
@@ -60,11 +64,14 @@ for punkt in "${offen[@]}"; do
       kc remove-roles --rname "default-roles-$realm" --rolename offline_access
       echo "erledigt: offline_access aus der Standardrolle entfernt" ;;
     default-scopes*)
+      scopes=$(kc get "clients/$client_id/default-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
       while read -r sid name; do
+        [[ -n $sid ]] || continue
         [[ " $soll_default " == *" $name "* ]] || { kc delete "clients/$client_id/default-client-scopes/$sid"; echo "entfernt (default): $name"; }
-      done < <(kc get "clients/$client_id/default-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
+      done <<<"$scopes"
       for name in $soll_default; do
-        if ! kc get "clients/$client_id/default-client-scopes" | jq -e --arg n "$name" 'any(.[]; .name == $n)' >/dev/null; then
+        scope_vorhanden=$(kc get "clients/$client_id/default-client-scopes" | jq -r --arg n "$name" 'any(.[]; .name == $n)')
+        if [[ $scope_vorhanden == false ]]; then
           sid=$(kc get client-scopes | jq -r --arg n "$name" '.[] | select(.name == $n) | .id')
           [[ -n $sid ]] || { echo "Client-Scope $name fehlt im Realm." >&2; exit 1; }
           kc update "clients/$client_id/default-client-scopes/$sid"
@@ -72,10 +79,12 @@ for punkt in "${offen[@]}"; do
         fi
       done ;;
     optionale-scopes*)
+      scopes=$(kc get "clients/$client_id/optional-client-scopes" | jq -r '.[] | "\(.id) \(.name)"')
       while read -r sid name; do
+        [[ -n $sid ]] || continue
         kc delete "clients/$client_id/optional-client-scopes/$sid"
         echo "entfernt (optional): $name"
-      done < <(kc get "clients/$client_id/optional-client-scopes" | jq -r '.[] | "\(.id) \(.name)"') ;;
+      done <<<"$scopes" ;;
     einwilligungen*)
       for uid in "${einwilligungen[@]}"; do kc delete "users/$uid/consents/$client"; done
       echo "erledigt: ${#einwilligungen[@]} Einwilligung(en) für $client widerrufen" ;;
