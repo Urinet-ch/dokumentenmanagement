@@ -369,6 +369,7 @@ class MandantVollexportHandlerTest {
         boolean manifestGeschlossen;
         java.time.Duration manifestNachlauf;
         Instant exportzeit;
+        long startNanos;
         private boolean lebenszyklus;
         boolean zielAbgeschlossen;
         boolean zielGeschlossen;
@@ -381,11 +382,16 @@ class MandantVollexportHandlerTest {
         MandantVollexportHandler handler(Path temp) {
             Repository repository = new Repository(export) {
                 @Override
+                public Optional<Vollexport> laden(UUID id) {
+                    startNanos = System.nanoTime();
+                    return super.laden(id);
+                }
+
+                @Override
                 public boolean protokollzeilenManifestiertBis(Instant bis) {
-                    java.time.Duration nachlauf = java.time.Duration.between(bis, Instant.now());
+                    java.time.Duration nachlauf = java.time.Duration.ofNanos(System.nanoTime() - startNanos);
                     pruefNachlaeufe.add(nachlauf);
-                    if (protokollImNachlauf && !manifestGeschlossen
-                            && nachlauf.compareTo(MandantVollexportHandler.MANIFEST_NACHLAUF.dividedBy(2)) >= 0) {
+                    if (protokollImNachlauf && !manifestGeschlossen) {
                         return false;
                     }
                     return protokolleManifestiert;
@@ -452,7 +458,7 @@ class MandantVollexportHandlerTest {
                     (mandant, strom) -> {}, konfiguration, (auftrag, bis) -> {
                         manifestGeschlossen = true;
                         exportzeit = bis;
-                        manifestNachlauf = java.time.Duration.between(bis, Instant.now());
+                        manifestNachlauf = java.time.Duration.ofNanos(System.nanoTime() - startNanos);
                         ablauf.add("manifest");
                         protokolleManifestiert = true;
                     }, temp);

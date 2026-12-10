@@ -1,12 +1,22 @@
 package ch.urinet.archiv.spike.golden;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.tools.ToolProvider;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -30,6 +40,61 @@ class PromptParityTest {
 
         var seed = new ObjectMapper().readTree(repoPath(BACKEND_SEED).toFile());
         assertThat(Prompt.FELDREGELN).isEqualTo(seed.path("kiTexte").path("feldregeln").asText());
+    }
+
+    @Test
+    void artenlisteEntsprichtDemBackend(@TempDir Path klassen) throws Exception {
+        Path quelle = repoPath(BACKEND_PROMPT);
+        Path sourceRoot = quelle.getParent().getParent().getParent().getParent().getParent().getParent();
+        int ergebnis = ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", klassen.toString(),
+                "-sourcepath", sourceRoot.toString(), quelle.toString());
+        assertThat(ergebnis).as("Backend-Prompt kompilieren").isZero();
+
+        JsonNode seed = new ObjectMapper().readTree(repoPath(BACKEND_SEED).toFile());
+        List<JsonNode> seedArten = new ArrayList<>();
+        seed.path("arten").forEach(art -> {
+            if (art.path("aktiv").asBoolean() && art.path("kiVorschlag").asBoolean()) {
+                seedArten.add(art);
+            }
+        });
+        seedArten.sort(Comparator.comparingInt(art -> art.path("reihenfolge").asInt()));
+        Set<String> eigene = new HashSet<>();
+        List<Object> backendArten = new ArrayList<>();
+        try (URLClassLoader loader = new URLClassLoader(new java.net.URL[]{klassen.toUri().toURL()})) {
+            Class<?> artKlasse = loader.loadClass("ch.urinet.archiv.ki.domain.ArtEintrag");
+            var konstruktor = artKlasse.getConstructor(String.class, String.class, String.class, String.class,
+                    List.class, boolean.class, boolean.class, List.class, String.class, String.class, List.class,
+                    String.class, int.class, String.class, Map.class, List.class, Map.class);
+            for (JsonNode art : seedArten) {
+                String code = art.path("code").asText();
+                boolean selbst = art.path("selbstAusgestellt").asBoolean();
+                if (selbst) {
+                    eigene.add(code);
+                }
+                List<String> kiFelder = new ArrayList<>();
+                art.path("kiFelder").forEach(feld -> kiFelder.add(feld.asText()));
+                Map<String, String> typen = new HashMap<>();
+                Map<String, String> beschreibungen = new HashMap<>();
+                art.path("zusatzSchema").path("properties").properties().forEach(eintrag -> {
+                    typen.put(eintrag.getKey(), eintrag.getValue().path("type").asText());
+                    if (eintrag.getValue().hasNonNull("description")) {
+                        beschreibungen.put(eintrag.getKey(), eintrag.getValue().path("description").asText());
+                    }
+                });
+                backendArten.add(konstruktor.newInstance(code, art.path("name").asText(),
+                        art.path("beschreibung").asText(null), art.path("vertraulichkeit").asText(),
+                        List.of(), selbst, true, List.of(), null, null, kiFelder,
+                        art.path("kiHinweise").asText(null), art.path("reihenfolge").asInt(),
+                        art.path("zusatzSchema").toString(), typen, List.of(), beschreibungen));
+            }
+            String mandant = "UriNet Aschwanden";
+            Class<?> backend = loader.loadClass("ch.urinet.archiv.ki.domain.ErfassungPrompt");
+            String backendListe = (String) backend.getMethod("artListe", List.class, Set.class, String.class)
+                    .invoke(null, backendArten, eigene, mandant);
+            List<Dokumentarten.Art> spikeArten = Dokumentarten.aus(Dokumentarten.designMd(Path.of("")));
+            assertThat(Dokumentarten.alsPromptListe(spikeArten, List.copyOf(eigene), mandant))
+                    .isEqualTo(backendListe);
+        }
     }
 
     @Test
