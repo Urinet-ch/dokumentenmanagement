@@ -103,6 +103,19 @@ class OcrMyPdfAdapterTest {
     }
 
     @Test
+    void verarbeitungFunktioniertNebenThreadsDerselbenUid() throws Exception {
+        try (AutoCloseable nebenlast = WerkzeugTestDienst.nebenThreadsStarten()) {
+            var einstellungen = new OcrEinstellungen(Duration.ofSeconds(60), 1, BASIS,
+                    Optional.of(URI.create(dienstAdresse)), "/usr/bin:/bin");
+            adapter = new OcrMyPdfAdapter(einstellungen, new Werkzeugstarter(einstellungen, Clock.systemUTC()),
+                    Clock.systemUTC());
+            assertThat(verarbeiten(OcrEingabe.von(quelle(Quelltyp.HEIC, OcrTestdateien.heic()))).pdfa).isTrue();
+            assertThat(verarbeiten(OcrEingabe.von(quelle(Quelltyp.JPEG,
+                    OcrTestdateien.jpeg(seite(0, "Synthetische Testseite", "Testinhalt neutral"))))).pdfa).isTrue();
+        }
+    }
+
+    @Test
     void schiefesFotoWirdZuDurchsuchbaremPdfa() throws Exception {
         byte[] foto = OcrTestdateien.jpeg(seite(3, "Testbeleg Fotografie", "Rechnung Nummer 4711", "Betrag CHF 99.00"));
 

@@ -23,17 +23,6 @@ final class WerkzeugTestDienst implements AutoCloseable {
     private WerkzeugTestDienst(Path arbeitsverzeichnis) throws Exception {
         Files.createDirectories(arbeitsverzeichnis);
         String image = WerkzeugImage.sicherstellen();
-        if (System.getenv("CI") != null && System.getProperty("os.name").startsWith("Linux")) {
-            String uid = hostId("-u");
-            Process ps = new ProcessBuilder("ps", "-eLo", "uid=").start();
-            long threads = new String(ps.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
-                    .lines().map(String::trim).filter(uid::equals).count();
-            if (!ps.waitFor(10, TimeUnit.SECONDS) || ps.exitValue() != 0) {
-                ps.destroyForcibly();
-                throw new IllegalStateException("Prozessgrenzen-Diagnose fehlgeschlagen");
-            }
-            System.out.printf("Werkzeug-Test: Host-Threads derselben UID=%d, RLIMIT_NPROC=32%n", threads);
-        }
         List<String> start = new ArrayList<>(List.of("run", "-d", "--name", name,
                 "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=384m", "--cpus=0.5",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
@@ -82,6 +71,37 @@ final class WerkzeugTestDienst implements AutoCloseable {
                 }
                 Thread.sleep(100L * versuch);
             }
+        }
+    }
+
+    static AutoCloseable nebenThreadsStarten() throws Exception {
+        String name = "archiv-werkzeuge-nebenlast-" + UUID.randomUUID();
+        String code = """
+                import threading, time
+                for _ in range(35):
+                    threading.Thread(target=time.sleep, args=(240,), daemon=True).start()
+                print("bereit", flush=True)
+                time.sleep(240)
+                """;
+        ausfuehren("run", "-d", "--name", name, "--network", "none", "--pids-limit=64",
+                "--user", hostId("-u") + ":" + hostId("-g"), "--entrypoint", "/usr/bin/python3",
+                WerkzeugImage.sicherstellen(), "-c", code);
+        try {
+            Instant ende = Instant.now().plusSeconds(20);
+            while (Instant.now().isBefore(ende)) {
+                if (ausfuehren("logs", name).contains("bereit")) {
+                    return () -> ausfuehren("rm", "-f", name);
+                }
+                Thread.sleep(100);
+            }
+            throw new IllegalStateException("Nebenlast-Testcontainer ist nicht bereit");
+        } catch (Exception e) {
+            try {
+                ausfuehren("rm", "-f", name);
+            } catch (Exception cleanup) {
+                e.addSuppressed(cleanup);
+            }
+            throw e;
         }
     }
 

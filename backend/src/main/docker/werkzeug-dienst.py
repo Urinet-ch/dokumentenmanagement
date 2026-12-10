@@ -239,8 +239,9 @@ def run(payload):
         with tempfile.TemporaryDirectory(prefix=".werkzeug-") as temporaer:
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir="/tmp") as output:
+                # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
                 command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", "--fsize=104857600",
-                           "--nofile=64", "--nproc=32", "--"] + command
+                           "--nofile=64", "--"] + command
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
                                            stdout=output, stderr=subprocess.STDOUT,
                                            env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
