@@ -93,16 +93,20 @@ class ArchitekturTest {
             "(?i)\\s*(?:only\\s+)?(?:\"[^\"]+\"|[a-z_][\\w$]*)(?:\\s*\\.\\s*(?:\"[^\"]+\"|[a-z_][\\w$]*))*");
     private static final Map<String, SqlAusnahme> ERLAUBTE_SQL_AUSNAHMEN = Map.ofEntries(
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/KennzahlSql.java#FELD:VON",
-                    sqlAusnahme("SQL-Fragmente laufen über Panache-EntityManager mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahme("Der Fragmentbau übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"d\")", "dokument", "dokument_finanz")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/SuchFilter.java#bedingungen",
-                    sqlAusnahme("Der Filter wird in Panache-Abfragen mit SCHEMA-Mandantentrennung ausgeführt.",
+                    sqlAusnahme("Der Suchfilter übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"d\")", "dokument_klassifikation")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/SuchFilter.java#familie",
-                    sqlAusnahme("Der Filter wird in Panache-Abfragen mit SCHEMA-Mandantentrennung ausgeführt.",
+                    sqlAusnahme("Die Familienbedingung übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"n\")", "dokument_beziehung", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/VertraulichkeitFilter.java#erfassung",
-                    sqlAusnahme("Das Sichtprädikat läuft in Panache-Abfragen mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahme("Das Erfassungsprädikat baut auf SichtregelSql.dokument auf; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "SichtregelSql.dokument(regel, alias)", "webseite_referenz")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/EinstellungenBestandMigration.java#uebernehmen",
                     sqlAusnahme("Liquibase führt diese Übernahme im zuvor geprüften Mandantenschema aus.",
