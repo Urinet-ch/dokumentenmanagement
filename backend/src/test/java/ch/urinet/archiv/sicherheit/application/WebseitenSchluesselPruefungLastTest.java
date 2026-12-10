@@ -71,7 +71,8 @@ class WebseitenSchluesselPruefungLastTest {
         ApiTokenPruefung pruefung = new ApiTokenPruefung(register, unterBeobachtung, uhr,
                 new HashSperre(2, Duration.ofMillis(200)), grenzen, Duration.ofMinutes(5),
                 geheimnis -> geheimnis.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-                new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })));
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                        new InMemoryZugriffProtokoll(eintrag -> { })));
 
         assertThat(pruefung.pruefen(token, Optional.of("synthetic-authorized-source"))).isPresent();
         uhr.weiter(Duration.ofMinutes(6));

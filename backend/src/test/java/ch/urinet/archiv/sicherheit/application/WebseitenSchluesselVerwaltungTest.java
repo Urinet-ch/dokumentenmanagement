@@ -36,7 +36,8 @@ class WebseitenSchluesselVerwaltungTest {
     private final HashSperre sperre = new HashSperre(1, Duration.ZERO);
     private final List<ZugriffEintrag> protokolliert = new ArrayList<>();
     private final SchluesselEreignisProtokoll ereignisProtokoll =
-            new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(protokolliert::add));
+            SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                    new InMemoryZugriffProtokoll(protokolliert::add));
     private final WebseitenSchluesselVerwaltung verwaltung = new WebseitenSchluesselVerwaltung(register,
             new ApiTokenVerwaltung(register, new Hasher(), code -> Optional.of("m_" + code.wert()), sperre,
                     new BenutzerVerzeichnisPflege(new LeeresVerzeichnis()), Clock.systemUTC(), ereignisProtokoll),

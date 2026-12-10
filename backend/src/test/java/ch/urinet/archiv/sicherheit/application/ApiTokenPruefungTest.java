@@ -62,7 +62,7 @@ class ApiTokenPruefungTest {
             ereignisProtokoll);
 
     private SchluesselEreignisProtokoll keineEreignisse() {
-        return new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }));
+        return SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }));
     }
 
     @Test
