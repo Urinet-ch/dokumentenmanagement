@@ -168,6 +168,20 @@ class VerwaltungCacheHttpTest {
     }
 
     @Test
+    void nichtGefundeneAntwortTraegtNoStore() {
+        String id = UUID.randomUUID().toString();
+        given().auth().oauth2(Testanmeldung.token("inhaber-urinet"))
+                .when().get("/api/v1/wissensseiten/" + id).then()
+                .statusCode(404).header("Cache-Control", containsString("no-store"));
+    }
+
+    @Test
+    void brandingBehaeltSeinenCacheHeader() {
+        given().queryParam("domain", "example.invalid").when().get("/api/v1/branding").then()
+                .statusCode(200).header("Cache-Control", is("public, max-age=60"));
+    }
+
+    @Test
     void rollenListeZeigtNurMandantenrollenMitRechtenAusDerMatrix() throws SQLException {
         String[] bisher = rollenDesVerbands();
         rollenDesVerbandsSetzen(new String[]{"geschaeftsstelle"});

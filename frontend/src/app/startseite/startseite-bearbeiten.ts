@@ -120,12 +120,13 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
               class="steuerung"
               [disabled]="speichert() || !online()"
               [attr.aria-label]="texte.favoritSetzen(kachel.punkt.text)"
+              [attr.title]="texte.favoritSetzen(kachel.punkt.text)"
               [attr.aria-pressed]="kachel.zustand === 'FAVORIT'"
               [attr.data-aktion]="'favorit'"
               [attr.data-element]="kachel.punkt.element"
               (click)="favorit.emit(kachel.punkt.element)"
             >
-              <app-symbol name="stern" />{{ texte.favorit }}
+              <app-symbol [name]="kachel.zustand === 'FAVORIT' ? 'sternGefuellt' : 'stern'" />
             </button>
             @if (kachel.zustand === 'FAVORIT') {
               <button
@@ -133,24 +134,26 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung sortierung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.nachOben(kachel.punkt.text)"
+                [attr.title]="texte.nachOben(kachel.punkt.text)"
                 [attr.aria-disabled]="erster ? 'true' : null"
                 [attr.data-verschieben]="kachel.punkt.element"
                 data-richtung="hoch"
                 (click)="verschieben.emit({ id: kachel.punkt.element, richtung: -1 })"
               >
-                {{ texte.nachOben(kachel.punkt.text) }}
+                <app-symbol name="pfeilHoch" />
               </button>
               <button
                 type="button"
                 class="steuerung sortierung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.nachUnten(kachel.punkt.text)"
+                [attr.title]="texte.nachUnten(kachel.punkt.text)"
                 [attr.aria-disabled]="letzter ? 'true' : null"
                 [attr.data-verschieben]="kachel.punkt.element"
                 data-richtung="runter"
                 (click)="verschieben.emit({ id: kachel.punkt.element, richtung: 1 })"
               >
-                {{ texte.nachUnten(kachel.punkt.text) }}
+                <app-symbol name="pfeilRunter" />
               </button>
             }
             @if (kachel.zustand === 'AUSGEBLENDET') {
@@ -160,11 +163,12 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.einblenden(kachel.punkt.text)"
+                [attr.title]="texte.einblenden(kachel.punkt.text)"
                 [attr.data-aktion]="'einblenden'"
                 [attr.data-element]="kachel.punkt.element"
                 (click)="einblenden.emit(kachel.punkt.element)"
               >
-                {{ texte.einblenden(kachel.punkt.text) }}
+                <app-symbol name="auge" />
               </button>
             } @else {
               <button
@@ -173,11 +177,12 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
                 class="steuerung"
                 [disabled]="speichert() || !online()"
                 [attr.aria-label]="texte.ausblenden(kachel.punkt.text)"
+                [attr.title]="texte.ausblenden(kachel.punkt.text)"
                 [attr.data-aktion]="'ausblenden'"
                 [attr.data-element]="kachel.punkt.element"
                 (click)="ausblenden.emit(kachel.punkt.element)"
               >
-                {{ texte.ausblenden(kachel.punkt.text) }}
+                <app-symbol name="augeAus" />
               </button>
             }
           </div>
@@ -287,30 +292,54 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
     }
     .kachel-aktionen {
       display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem;
+      flex-wrap: nowrap;
+      gap: 0;
       flex-basis: 100%;
+      margin-inline-start: -11px;
     }
+    /* Bedienfläche bleibt 44 × 44 px (Spec 12), sichtbar ist nur das halb so grosse Feld. */
     .steuerung {
+      box-sizing: border-box;
+      display: grid;
+      place-items: center;
+      position: relative;
+      isolation: isolate;
+      flex: none;
+      width: 44px;
       min-width: 44px;
+      height: 44px;
       min-height: 44px;
-      padding-inline: 0.4rem;
-    }
-    .steuerung[aria-disabled='true'] {
-      opacity: 0.5;
-    }
-    .sortierung {
+      padding: 0;
       border: 0;
-      border-radius: var(--radius-klein);
       background: transparent;
       color: var(--text);
-      font: inherit;
-      cursor: pointer;
+      --symbol-groesse: 12px;
+      --feld-rand: var(--linie);
+      --feld-grund: var(--karte-2);
     }
-    .sortierung:hover:not(:disabled) {
-      background: var(--karte-2);
+    .steuerung::before {
+      content: '';
+      box-sizing: border-box;
+      position: absolute;
+      inset: 11px;
+      z-index: -1;
+      border: 1px solid var(--feld-rand);
+      border-radius: var(--radius-klein);
+      background: var(--feld-grund);
     }
-    .sortierung:focus-visible {
+    .steuerung[aria-disabled='true'] {
+      color: var(--text-gedaempft);
+    }
+    .steuerung[aria-pressed='true'] {
+      color: var(--akzent-text);
+      --feld-rand: var(--akzent-text);
+      --feld-grund: var(--akzent-weich);
+    }
+    .steuerung:hover:not(:disabled):not([aria-disabled='true']) {
+      --feld-rand: var(--linie-stark);
+      --feld-grund: var(--akzent-weich);
+    }
+    .steuerung:focus-visible {
       outline: 3px solid var(--urinet-gelb);
       outline-offset: 2px;
     }

@@ -3374,6 +3374,11 @@ components:
       - STEUER_MARKIERUNG_AENDERN
       - STEUER_MARKIERUNG_BESTAETIGEN
       - STEUER_MARKIERUNG_ABLEHNEN
+      - SCHLUESSEL_ANLEGEN
+      - SCHLUESSEL_AENDERN
+      - SCHLUESSEL_WIDERRUF
+      - SCHLUESSEL_ROTATION
+      - SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN
     ProtokollEintrag:
       description: Eintrag des Zugriffsprotokolls; Name und Rolle aus dem Benutzerverzeichnis
         zur Zeit des Eintrags (Req 10.10)

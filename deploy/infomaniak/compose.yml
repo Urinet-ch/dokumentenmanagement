@@ -20,6 +20,9 @@ services:
     read_only: true
     tmpfs:
       - /tmp:size=16m
+      # Der Start legt das Verzeichnis für Uploads an (quarkus.http.body.uploads-directory), auch ohne HTTP-Server;
+      # bei read_only scheitert er ohne beschreibbares Arbeitsverzeichnis mit Exit 3 (Deploy 10.12.2026)
+      - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 1024m
@@ -132,6 +135,8 @@ services:
       - archiv_smtp_passwort
       # Spec 06, 19.7 (Namenssperre, Weg A): 32 Zufallsbytes in Base64, dauerhaft; ein Austausch macht Sperren unprüfbar
       - namenssperre_salz
+      # Eigener HMAC-Pepper für API-Tokens und Webseiten-Schlüssel (GitHub-Secret ARCHIV_API_TOKEN_PEPPER)
+      - archiv_api_token_pepper
       - keycloak_verwaltung_secret
     networks:
       intern: {}
@@ -431,6 +436,8 @@ volumes:
 secrets:
   archiv_db_app:
     file: ./secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ./secrets/archiv_api_token_pepper
   archiv_db_owner:
     file: ./secrets/archiv_db_owner
   s3_app_zugang_id:

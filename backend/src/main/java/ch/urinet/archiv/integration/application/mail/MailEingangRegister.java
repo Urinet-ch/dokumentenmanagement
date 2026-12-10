@@ -34,7 +34,7 @@ public interface MailEingangRegister {
     }
 
     /**
-     * Setzt eine Mail aus der Quarantäne auf {@code ERFASST}, wenn ihr Absender inzwischen zugelassen ist.
+     * Setzt eine Mail nach erneuter Prüfung aus der Quarantäne auf {@code ERFASST}.
      *
      * @return {@code false}, wenn sie nicht (mehr) in der Quarantäne steht
      */

@@ -534,6 +534,21 @@ Then(
   },
 );
 
+Then('haben die Kachelaktionen nur Icons mit zugänglichem Namen und Tooltip', async function () {
+  const knoepfe = this.seite.locator('app-startseite-bearbeiten .kachel-aktionen > button');
+  const anzahl = await knoepfe.count();
+  assert.ok(anzahl > 0);
+  for (let index = 0; index < anzahl; index++) {
+    const knopf = knoepfe.nth(index);
+    const name = await knopf.getAttribute('aria-label');
+    assert.ok(name);
+    assert.equal((await knopf.textContent()).trim(), '');
+    assert.equal(await knopf.getAttribute('title'), name);
+    assert.equal(await knopf.locator('app-symbol').count(), 1);
+    assert.equal(await this.seite.getByRole('button', { name, exact: true }).count(), 1);
+  }
+});
+
 Then(
   'sind die Favoriten in der Reihenfolge «{word}, {word}, {word}»',
   async function (erstes, zweites, drittes) {
@@ -696,9 +711,9 @@ Then('zeigt die Startseite «Suche» wieder als Favorit', async function () {
 });
 
 Then(
-  'ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund',
+  'ist die Startseite bei 360, 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund',
   async function () {
-    for (const breite of [375, 1280]) {
+    for (const breite of [360, 375, 1280]) {
       await this.seite.setViewportSize({ width: breite, height: 900 });
       await this.seite.waitForFunction((viewport) => {
         const navigation = document.querySelector('mat-sidenav');

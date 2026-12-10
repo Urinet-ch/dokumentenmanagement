@@ -22,6 +22,7 @@ import ch.urinet.archiv.mandant.application.MandantKontext;
 import ch.urinet.archiv.mandant.application.MandantProvisionierung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.application.Verschluesselung;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import ch.urinet.archiv.verarbeitung.application.Auftrag;
 import ch.urinet.archiv.verarbeitung.domain.AuftragTyp;
 import ch.urinet.archiv.verarbeitung.domain.Nutzlast;
@@ -38,10 +39,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
@@ -630,6 +632,22 @@ class JdbcQuellenRegisterTest {
                     befehl.executeUpdate();
                 }
             }
+        }
+    }
+
+    @Test
+    void vorhandenePruefsummenFuehrenJahresfreigabeSichtImMandantenschemaAus() throws Exception {
+        if (!imRegister("vhf-gsk")) {
+            provisionierung.anlegen("vhf-gsk", null, null);
+        }
+        Sichtregel sicht = new Sichtregel("synthetische-treuhand", Sichtregel.Unbestaetigt.KEINE,
+                true, true, Sichtregel.Personal.ALLE, false, null, true);
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            Set<String> vorhanden = in(thread, "vhf-gsk", () -> register.vorhandenePruefsummen(
+                    List.of("0".repeat(64)), Optional.of(sicht), false));
+
+            assertThat(vorhanden).isEmpty();
         }
     }
 

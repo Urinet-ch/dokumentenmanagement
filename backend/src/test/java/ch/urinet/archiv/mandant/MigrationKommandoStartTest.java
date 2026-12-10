@@ -32,7 +32,7 @@ class MigrationKommandoStartTest {
 
     private static final String PORT = "archiv.test.migration-db-port";
     private static final String APP = "archiv_app";
-    private static final String APP_PASSWORT = "attrappe-app";
+    private static final String APP_PASSWORT = "synthetic-app-database-password-not-a-secret";
 
     public static class ProduktivMigration implements QuarkusTestProfile {
         @Override
