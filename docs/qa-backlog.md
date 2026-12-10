@@ -38,8 +38,8 @@ werden aufgeführt.
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B3 | SR-B3-Z2 (`tief`, B3, ASVS V8): Reihenfolge der Rechteprüfung bei der Neuprüfung von Importentwürfen. | in Arbeit; Behebung: #1117. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z3 (`tief`, B5, ASVS V5, V15): Plattenplatz bei gleichzeitigen Uploads. | teilweise; #1119 ergänzt das Kontingent für API-Uploads und das Bytekontingent für Webseiten-Erfassung; offen bleibt eine instanzweite Gesamtgrenze über Identitäten hinweg. |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B5 | SR-B5-Z7 (`Hinweis`, B5, ASVS V1): Gemeinsame Regel für Formelschutz in Exporten. | Offen (Security Review 2026-12). |
-| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-03 (`tief`, B6, ASVS V2): Message-ID als gemeinsamer Schlüssel der Mail-Kanäle. | Offen (Security Review 2026-12). |
-| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`, B6, ASVS V2): Mengengrenzen und Vorrang im Mail- und Scan-Eingang. | Offen (Security Review 2026-12). |
+| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-03 (`tief`, B6, ASVS V2): Message-ID als gemeinsamer Schlüssel der Mail-Kanäle. | In Arbeit: Behebung in PR #1145. |
+| Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-04 (`tief`, B6, ASVS V2): Mengengrenzen und Vorrang im Mail- und Scan-Eingang. | In Arbeit: Behebung in PR #1145. |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-05 (`Hinweis`, B6, ASVS V16): Verknüpfung von SFTP-Ereignis und Stapel. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-06 (`Hinweis`, B6, ASVS V16): Quelle der Uploads mit Import-Token. | Offen (Security Review 2026-12). |
 | Spec 13, 43.6 | `docs/sicherheit/review-2026-12.md`, Abschnitt B6 | SR-B6-07 (`Hinweis`, B6, ASVS V13): Netzanschluss des Dienstes `sftp`; ändert Spec 01, 16.28, Entscheid Fabian. | Offen (Security Review 2026-12). |
