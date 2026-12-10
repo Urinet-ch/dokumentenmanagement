@@ -1,7 +1,8 @@
 # Verfahrensbeschreibung «Erfassen und Archivieren»
 
 > **Stand 10.12.2026; diese aktualisierte Fassung ist durch Fabian zu prüfen und freizugeben.**
-> Die Fassung vom 03.12.2026 war freigegeben. Gegenlesen durch den Treuhänder und Ablage der
+> Die [freigegebene Fassung vom 03.12.2026](https://github.com/Urinet-ch/dokumentenmanagement/blob/aa9fc2046b6d8dd74a643fd6d77aee7a9e0fab1d/docs/verfahrensbeschreibung.md)
+> bleibt bis zur neuen Freigabe massgeblich. Gegenlesen durch den Treuhänder und Ablage der
 > freigegebenen Fassung als PDF/A stehen aus.
 
 ## Vor der Freigabe durch Fabian zu entscheiden oder zu ergänzen
@@ -61,10 +62,10 @@ bestätigten pflichtigen oder gesperrten Dokumenten, gegebenenfalls bis zum spä
 bei unbefristeter Aufbewahrung solange das Dokument besteht. Dokumentversionen bleiben solange wie das
 Dokument. Einträge werden in dieser Spec weder gelöscht noch pseudonymisiert (Spec 01, Req 10.9).
 
-Das Archiv erstellt Manifeste mit Prüfsummen, Verkettung, Signatur und Zeitstempel. Der Prüflauf vergleicht
-Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre schützt vor Versehen, nicht
-vor Eingriffen mit entsprechend berechtigtem Schlüssel; produktive Manifeste sind im Modus COMPLIANCE
-gesperrt. Einrichtung und Betrieb dieser Kontrollen sind datiert nachzuweisen.
+Das Archiv erstellt täglich Manifeste mit Prüfsummen, Verkettung, Signatur und Zeitstempel. Der monatliche
+Prüflauf vergleicht Dateien, Datenbank und Manifest und meldet Abweichungen. Die GOVERNANCE-Sperre schützt
+vor Versehen, nicht vor Eingriffen mit entsprechend berechtigtem Schlüssel; produktive Manifeste sind im
+Modus COMPLIANCE gesperrt. Einrichtung und Betrieb dieser Kontrollen sind datiert nachzuweisen.
 
 Beim Mandantenabbau wird zuerst ein Manifest erstellt, danach der Vollexport und erst anschliessend die
 Deaktivierung ausgelöst. Sind bis zum Exportzeitpunkt Protokollzeilen noch keinem Manifest zugeordnet, wird
@@ -83,9 +84,10 @@ wieder her. Es dürfen nur durch ein gültiges Manifest belegte Sicherungen verw
 und Sperren sind anhand des Inventars zu prüfen und nach erfolgreichem Prüflauf zur Freigabe vorzulegen.
 Die versiegelten Notfallunterlagen liegen ausserhalb des Systems und enthalten die Zugänge, nicht diese
 Beschreibung. Der Sicherungs- und Wiederherstellungsablauf ist in der
-[Wiederherstellungsanleitung](wiederherstellung.md) beschrieben. Die produktive Sicherung und die
-wiederkehrende Restore-Probe sind durch Betriebsnachweise zu belegen; diese liegen für diese Fassung noch
-nicht vor ([Notfallunterlagen](notfall/notfallunterlagen.md)).
+[Wiederherstellungsanleitung](wiederherstellung.md) beschrieben. Vorgesehen sind eine tägliche
+verschlüsselte Zweitkopie und eine monatliche Restore-Probe. Die produktive Sicherung und die Restore-Probe
+sind durch Betriebsnachweise zu belegen; diese liegen noch nicht vor
+([Notfallunterlagen](notfall/notfallunterlagen.md)).
 
 Jede freigegebene Fassung wird mit «gültig ab» als PDF/A im Archiv abgelegt
 ([Spec 01, Req 16.6](../.kiro/specs/01-archiv-kern/requirements.md)).
