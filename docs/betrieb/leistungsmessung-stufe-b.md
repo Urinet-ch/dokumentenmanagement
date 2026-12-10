@@ -226,6 +226,9 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      ein sicherer Wiederanlauf sowie die notwendigen Messkommandos implementiert
      und getestet sein. Der bestehende Forced Command bietet dies nicht. Bis
      dahin **kein** Messprojekt starten und die Workflow-Sperre nicht entfernen.
+     Der bestehende Deploy-Befehl enthält zudem `docker image prune`; für diesen
+     Auftrag darf kein Prune ausgeführt werden. Auch das muss vor einem
+     Mess-Deploy im überprüften Betriebsweg ausgeschlossen sein.
    - Den Deploy-/Status-/Rollback-Weg zunächst mit synthetischen Testdaten
      und einem kontrollierten Fehlversuch gegen ein leeres Messprojekt prüfen.
      Nachweisen, dass ein fehlgeschlagener Messprojekt-Deploy weder die
