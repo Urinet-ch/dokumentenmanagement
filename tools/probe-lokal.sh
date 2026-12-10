@@ -110,7 +110,7 @@ mkdir -p "$archive_source"
 git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
   deploy/infomaniak/sftp deploy/infomaniak/keycloak deploy/keycloak/realm-export.json \
   tools/drive_import tools/wissen_paket \
-  | tar -xf - -C "$archive_source"
+  | tar -xpf - -C "$archive_source"
 main_compose_file="$repo_root/deploy/probe/compose.yml"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
 export ARCHIV_RESTORE_PROBE_EXPORT_DIR=$fixture_root
