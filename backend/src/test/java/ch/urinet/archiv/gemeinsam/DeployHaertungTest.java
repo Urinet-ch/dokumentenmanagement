@@ -198,17 +198,54 @@ class DeployHaertungTest {
     }
 
     @Test
+    void migrationLaeuftVorApiUndIstEinzigerDienstMitEigentuemerzugang() throws IOException {
+        Map<String, Map<String, Object>> alleDienste = dienste();
+        Map<String, Object> migration = alleDienste.get("migration");
+        Map<String, Object> api = alleDienste.get("api");
+        Map<String, Object> migrationUmgebung = karte(migration.get("environment"));
+        Map<String, Object> abhaengigkeiten = karte(api.get("depends_on"));
+
+        assertThat(migrationUmgebung).containsEntry("ARCHIV_ROLLE", "migration");
+        assertThat(migration.get("image")).isEqualTo(api.get("image"));
+        assertThat(migration.get("restart")).isEqualTo("no");
+        assertThat(migration.get("command")).isEqualTo(List.of(
+                "java", "-Djava.util.logging.manager=org.jboss.logmanager.LogManager",
+                "-Xmx384m", "-XX:MaxMetaspaceSize=192m", "-XX:ReservedCodeCacheSize=32m",
+                "-Xss512k", "-XX:+UseSerialGC", "-XX:+ExitOnOutOfMemoryError",
+                "-jar", "/deployments/quarkus-run.jar", "datenbank", "migrieren"));
+        assertThat(karte(abhaengigkeiten.get("migration")))
+                .containsEntry("condition", "service_completed_successfully");
+        assertThat(secretNamen(migration)).contains("archiv_db_owner", "archiv_db_app");
+        assertThat(secretNamen(api)).doesNotContain("archiv_db_owner");
+        alleDienste.forEach((name, dienst) -> {
+            if (!name.equals("migration")) {
+                assertThat(secretNamen(dienst)).as(name).doesNotContain("archiv_db_owner");
+            }
+        });
+    }
+
+    @Test
     void speicherbudgetDerStufeA() throws IOException {
         long budgetMib = 2144;
-        BigDecimal budgetCpus = new BigDecimal("1.6");
-        long summeBytes = 0;
-        BigDecimal summeCpus = BigDecimal.ZERO;
-        for (Map<String, Object> dienst : dienste().values()) {
-            summeBytes += bytes(String.valueOf(dienst.get("mem_limit")));
-            summeCpus = summeCpus.add(new BigDecimal(String.valueOf(dienst.get("cpus"))));
+        BigDecimal budgetCpus = new BigDecimal("1.7");
+        Map<String, Map<String, Object>> alleDienste = dienste();
+        long gemeinsameBytes = 0;
+        BigDecimal gemeinsameCpus = BigDecimal.ZERO;
+        for (Map.Entry<String, Map<String, Object>> eintrag : alleDienste.entrySet()) {
+            if (List.of("api", "migration").contains(eintrag.getKey())) {
+                continue;
+            }
+            gemeinsameBytes += bytes(String.valueOf(eintrag.getValue().get("mem_limit")));
+            gemeinsameCpus = gemeinsameCpus.add(new BigDecimal(String.valueOf(eintrag.getValue().get("cpus"))));
         }
-        assertThat(summeBytes).isLessThanOrEqualTo(budgetMib * 1024 * 1024);
-        assertThat(summeCpus).isLessThanOrEqualTo(budgetCpus);
+        Map<String, Object> api = alleDienste.get("api");
+        Map<String, Object> migration = alleDienste.get("migration");
+        long spitzenBytes = gemeinsameBytes + Math.max(bytes(String.valueOf(api.get("mem_limit"))),
+                bytes(String.valueOf(migration.get("mem_limit"))));
+        BigDecimal spitzenCpus = gemeinsameCpus.add(new BigDecimal(String.valueOf(api.get("cpus")))
+                .max(new BigDecimal(String.valueOf(migration.get("cpus")))));
+        assertThat(spitzenBytes).isLessThanOrEqualTo(budgetMib * 1024 * 1024);
+        assertThat(spitzenCpus).isLessThanOrEqualTo(budgetCpus);
     }
 
     @Test

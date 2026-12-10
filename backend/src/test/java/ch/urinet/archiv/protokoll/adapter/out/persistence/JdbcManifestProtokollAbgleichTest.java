@@ -136,6 +136,34 @@ class JdbcManifestProtokollAbgleichTest {
                 "MANIFEST_EINTRAG_FEHLT");
     }
 
+    @Test
+    @Tag("req-15.5")
+    void manifestketteVergleichtFensterUndHashverweis() {
+        List<List<Abweichung>> ergebnisse = zurueckgerollt(() -> {
+            LocalDate erstesDatum = LocalDate.of(2040, 6, 1);
+            Instant ersterBis = Instant.parse("2040-06-02T00:00:00Z");
+            Instant zweiterBis = Instant.parse("2040-06-03T00:00:00Z");
+            String ersterHash = "b".repeat(64);
+            String zweiterHash = "c".repeat(64);
+            manifestzeile(erstesDatum, Optional.empty(), ersterBis, ersterHash, null);
+            manifestzeile(erstesDatum.plusDays(1), Optional.of(ersterBis), zweiterBis, zweiterHash, ersterHash);
+            var geschlossen = daten.pruefeKette(daten.fenster(erstesDatum.plusDays(1)).orElseThrow());
+
+            LocalDate lueckenDatum = LocalDate.of(2041, 6, 1);
+            Instant lueckenBis = Instant.parse("2041-06-02T00:00:00Z");
+            manifestzeile(lueckenDatum, Optional.empty(), lueckenBis, ersterHash, null);
+            manifestzeile(lueckenDatum.plusDays(1), Optional.of(lueckenBis.plusSeconds(1)),
+                    lueckenBis.plusSeconds(86_400),
+                    zweiterHash, ersterHash);
+            var luecke = daten.pruefeKette(daten.fenster(lueckenDatum.plusDays(1)).orElseThrow());
+            return List.of(geschlossen, luecke);
+        });
+
+        assertThat(ergebnisse.getFirst()).isEmpty();
+        assertThat(ergebnisse.get(1)).containsExactly(new Abweichung(Art.MANIFEST_PRUEFSUMME,
+                "protokoll/manifest-kette"));
+    }
+
     private static void pruefeAbweichungMitBlattUndWurzel(List<Abweichung> abweichungen, long zeileId,
                                                            String blattArt) {
         assertThat(abweichungen).extracting(Abweichung::art)
@@ -200,6 +228,21 @@ class JdbcManifestProtokollAbgleichTest {
                 });
             }
         }
+    }
+
+    private void manifestzeile(LocalDate datum, Optional<Instant> von, Instant bis, String sha256,
+                               String vorherSha256) {
+        ausfuehren("insert into " + SCHEMA + ".manifest (datum, von, bis, sha256, vorher_sha256, anzahl, "
+                + "protokolle, s3_schluessel, s3_version, sig_sha256, sig_s3_version) "
+                + "values (?, ?, ?, ?, ?, 0, '{}'::jsonb, ?, 'v1', ?, 's1')", p -> {
+            p.setObject(1, datum);
+            p.setObject(2, von.map(t -> t.atOffset(ZoneOffset.UTC)).orElse(null), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setObject(3, bis.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE);
+            p.setString(4, sha256);
+            p.setString(5, vorherSha256);
+            p.setString(6, "manifest/" + datum + ".json");
+            p.setString(7, sha256);
+        });
     }
 
     private long protokollzeile(String aktion) {

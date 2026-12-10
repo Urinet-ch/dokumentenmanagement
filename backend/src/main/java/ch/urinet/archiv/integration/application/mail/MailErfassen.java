@@ -10,9 +10,10 @@ import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Anhang;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Nachricht;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
+import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailHinweis;
 import ch.urinet.archiv.integration.domain.mail.MailKopf;
-import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.domain.MandantCode;
@@ -92,7 +93,8 @@ public class MailErfassen {
             LOG.infof("Mail aus der Quarantäne neu geprüft: mandant=%s nachricht=%s", mandant.wert(), kurz);
         } else {
             MailStatus status = zugelassen ? MailStatus.ERFASST : MailStatus.QUARANTAENE;
-            if (!register.eintragen(mandant, id, absender, betreff, status, MailHerkunft.POSTFACH)) {
+            if (!register.eintragen(mandant, id, absender, betreff, status, MailHerkunft.POSTFACH,
+                    nachricht.absenderpruefung())) {
                 // gleichzeitig von einem anderen Lauf eingetragen; der Status steht erst nach dessen Commit fest
                 throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
             }
@@ -147,11 +149,17 @@ public class MailErfassen {
         Optional<String> absender = MailKopf.wert(nachricht.absender(), MailKopf.MAX_ABSENDER);
         Optional<String> betreff = MailKopf.wert(nachricht.betreff(), MailKopf.MAX_BETREFF);
         String kurz = kurzform(id);
-        if (register.status(mandant, id).isPresent()) {
+        Optional<MailStatus> vorhanden = register.status(mandant, id);
+        if (vorhanden.isPresent() && vorhanden.get() != MailStatus.QUARANTAENE) {
             LOG.infof("Gmail-Import: Nachricht schon verarbeitet, mandant=%s nachricht=%s", mandant.wert(), kurz);
             return new GmailErgebnis(gefunden, 0, 0, gefunden, 0, List.of());
         }
-        if (!register.eintragen(mandant, id, absender, betreff, MailStatus.ERFASST, MailHerkunft.GMAIL_LABEL)) {
+        if (vorhanden.isPresent()) {
+            if (!register.ausQuarantaene(mandant, id)) {
+                throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
+            }
+        } else if (!register.eintragen(mandant, id, absender, betreff, MailStatus.ERFASST,
+                MailHerkunft.GMAIL_LABEL)) {
             throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
         }
 
@@ -223,7 +231,7 @@ public class MailErfassen {
                                                      Set<String> messageIds, Set<String> pruefsummen) {
         String id = gmailMessageId(nachricht);
         int gefunden = Math.max(1, nachricht.anhaenge().size());
-        if (messageIds.contains(id) || register.status(mandant, id).isPresent()) {
+        if (messageIds.contains(id) || gmailBekannt(mandant, id)) {
             return new GmailTrockenErgebnis(0, 0, gefunden, List.of());
         }
         int neu = 0;
@@ -297,16 +305,22 @@ public class MailErfassen {
     @Transactional
     public boolean gmailBekannt(MandantCode mandant, String messageId) {
         return register.status(mandant, MailKopf.messageId(messageId)
-                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"))).isPresent();
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID")))
+                .filter(status -> status != MailStatus.QUARANTAENE).isPresent();
     }
 
     @Transactional
     public void zerlegungAbgelehnt(MandantCode mandant, String messageId) {
+        zerlegungAbgelehnt(mandant, messageId, Absenderpruefung.NICHT_ERMITTELT);
+    }
+
+    @Transactional
+    public void zerlegungAbgelehnt(MandantCode mandant, String messageId, Absenderpruefung absenderpruefung) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
         if (register.status(mandant, id).isEmpty()
                 && !register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.QUARANTAENE,
-                MailHerkunft.POSTFACH)) {
+                MailHerkunft.POSTFACH, absenderpruefung)) {
             throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
         }
     }
@@ -315,10 +329,15 @@ public class MailErfassen {
     public boolean gmailAblehnungEintragen(MandantCode mandant, String messageId) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
-        if (register.status(mandant, id).isPresent()) {
+        Optional<MailStatus> vorhanden = register.status(mandant, id);
+        if (vorhanden.isPresent() && vorhanden.get() != MailStatus.QUARANTAENE) {
             return false;
         }
-        if (!register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.ERFASST,
+        if (vorhanden.isPresent()) {
+            if (!register.ausQuarantaene(mandant, id)) {
+                throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
+            }
+        } else if (!register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.ERFASST,
                 MailHerkunft.GMAIL_LABEL)) {
             throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
         }

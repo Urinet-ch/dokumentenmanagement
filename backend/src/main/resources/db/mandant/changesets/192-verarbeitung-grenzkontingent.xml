@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
+    <changeSet id="192-verarbeitung-grenzkontingent" author="copilot">
+        <sql>
+            create table verarbeitung_grenzereignis (
+                auftrag_id bigint not null constraint verarbeitung_grenzereignis_pk primary key,
+                dokument_id uuid not null constraint verarbeitung_grenzereignis_dokument_fk
+                    references dokument (id) on delete cascade,
+                quelle_schluessel text not null,
+                absender_hash text not null constraint verarbeitung_grenzereignis_absender_ck
+                    check (absender_hash ~ '^[0-9a-f]{64}$'),
+                ereignet timestamptz not null default clock_timestamp()
+            );
+            create index verarbeitung_grenzereignis_quelle_ix
+                on verarbeitung_grenzereignis (quelle_schluessel, ereignet);
+            create index verarbeitung_grenzereignis_absender_ix
+                on verarbeitung_grenzereignis (absender_hash, ereignet);
+            create index verarbeitung_grenzereignis_zeit_ix on verarbeitung_grenzereignis (ereignet)
+        </sql>
+        <rollback>
+            <dropTable tableName="verarbeitung_grenzereignis"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

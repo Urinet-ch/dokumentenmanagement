@@ -75,6 +75,7 @@ public class ChatFragen {
     private final MandantKontext kontext;
     private final MandantEinstellungen einstellungen;
     private final WissenschatZugang wissenschat;
+    private final ChatVerlauf chatVerlauf;
     private final TransactionSynchronizationRegistry transaktionen;
     private final int fragenJeStunde;
     private final Clock uhr = Clock.systemUTC();
@@ -84,7 +85,7 @@ public class ChatFragen {
 
     @Inject
     public ChatFragen(ChatAgentPort agent, ChatSpeicher speicher, ChatGrenzen grenzen, MandantKontext kontext,
-                      MandantEinstellungen einstellungen, WissenschatZugang wissenschat,
+                      MandantEinstellungen einstellungen, WissenschatZugang wissenschat, ChatVerlauf chatVerlauf,
                       TransactionSynchronizationRegistry transaktionen,
                       @ConfigProperty(name = "archiv.chat.fragen-je-stunde") int fragenJeStunde) {
         if (fragenJeStunde < 1) {
@@ -96,6 +97,7 @@ public class ChatFragen {
         this.kontext = kontext;
         this.einstellungen = einstellungen;
         this.wissenschat = wissenschat;
+        this.chatVerlauf = chatVerlauf;
         this.transaktionen = transaktionen;
         this.fragenJeStunde = fragenJeStunde;
     }
@@ -165,19 +167,12 @@ public class ChatFragen {
             speicher.gespraechAnlegen(id, benutzer.id(), ChatGespraecheAnlegen.TITEL_NEU, modus, jetzt);
         }
         // Spec 04, Req 22.7: ohne Freischaltung gehen Antworten aus Wissenswerkzeugen nicht erneut an das Modell
-        List<VerlaufEintrag> verlauf = VerlaufEintrag.normalisieren(wissen ? speicher.verlauf(id, VERLAUF)
-                : speicher.verlaufOhneWissen(id, VERLAUF));
-        List<ChatWerkzeugDokument> werkzeugDokumente = speicher.werkzeugDokumente(id).stream()
-                .filter(w -> wissen || !WerkzeugAuswahl.wissenswerkzeug(w.werkzeug())).toList();
-        List<UUID> geseheneDokumente = werkzeugDokumente.stream()
-                .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
-        List<UUID> nummerierteTreffer = werkzeugDokumente.stream()
-                .filter(w -> WerkzeugAuswahl.DOKUMENTE_SUCHEN.equals(w.werkzeug()))
-                .map(ChatWerkzeugDokument::dokumentId).distinct().toList();
+        ChatVerlauf.ModellVerlauf modellVerlauf = chatVerlauf.fuerModell(benutzer, id, VERLAUF, wissen);
         UUID laufId = UUID.randomUUID();
         speicher.frageRegistrieren(laufId, id, benutzer.id(), jetzt);
         ChatAnfrage anfrage = new ChatAnfrage(mandant, benutzer, Sichtregel.fuer(benutzer), ip,
-                einstellungen.lesen(mandant).name(), text, verlauf, geseheneDokumente, nummerierteTreffer, modus);
+                einstellungen.lesen(mandant).name(), text, modellVerlauf.verlauf(),
+                modellVerlauf.geseheneDokumente(), modellVerlauf.nummerierteTreffer(), modus);
         return new Annahme(id, laufId, jetzt, anfrage, platz);
     }
 

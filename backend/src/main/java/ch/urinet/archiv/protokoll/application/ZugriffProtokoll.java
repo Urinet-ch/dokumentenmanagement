@@ -1,5 +1,6 @@
 package ch.urinet.archiv.protokoll.application;
 
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 
 import java.util.List;
@@ -11,6 +12,14 @@ import java.util.List;
 public interface ZugriffProtokoll {
 
     void schreiben(ZugriffEintrag eintrag);
+
+    /**
+     * Schreibt für eine Aktion ohne Mandanten-Anfrage (z. B. Schlüsselprüfung) in das angegebene aktive Mandantenschema.
+     * Adapter, die explizite Mandanten nicht unterstützen, verwenden den aktuellen Anfragekontext.
+     */
+    default void schreiben(MandantCode mandant, ZugriffEintrag eintrag) {
+        schreiben(eintrag);
+    }
 
     /**
      * Schreibt mehrere Einträge in der laufenden Transaktion (z. B. ein Lauf und je Dokument ein Eintrag beim

@@ -77,6 +77,8 @@ services:
       QUARKUS_S3_AWS_REGION: us-east-1
       QUARKUS_HTTP_HOST: 0.0.0.0
       ARCHIV_ROLLE: api
+      # Isolierter Wiederherstellungs-Test: die API darf die Testdatenbank auf den Image-Stand migrieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: A
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-a-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
@@ -272,6 +274,8 @@ services:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
       ARCHIV_ROLLE: api
+      # Isolierter Restore-Test: die API darf ein älteres wiederhergestelltes Schema aktualisieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D

@@ -92,6 +92,15 @@ class ComposePruefungTest(unittest.TestCase):
     def test_synthetische_vorlage_ohne_befund(self):
         self.assertEqual([], pruefung.pruefe_compose(modell()))
 
+    def test_migrationsdienst_verwendet_app_image_ohne_healthcheck(self):
+        daten = modell()
+        migration = copy.deepcopy(daten["services"]["db"])
+        migration["image"] = "archiv:current"
+        migration.pop("healthcheck")
+        daten["services"]["migration"] = migration
+
+        self.assertEqual([], pruefung.pruefe_compose(daten))
+
     def test_traefik_regeln_verwerfen_einfache_anfuehrungszeichen(self):
         for pruefe, daten in ((pruefung.pruefe_compose, modell()), (pruefung.pruefe_probe, probemodell())):
             for protokoll in ("http", "tcp"):
@@ -481,6 +490,29 @@ class ComposePruefungTest(unittest.TestCase):
                 )
                 compose = json.loads(antwort.stdout)
                 self.assertEqual([], pruefung.pruefe_keycloak_java_opts(compose))
+
+    def test_isolierte_stacks_aktivieren_migration_vor_der_readiness(self):
+        erwartete_dienste = {
+            "deploy/last/compose.yml": ("api",),
+            "deploy/backup/test/restore-compose.yml": ("api", "api_restore"),
+            "deploy/probe/compose.yml": ("api",),
+        }
+        for datei, namen in erwartete_dienste.items():
+            with self.subTest(datei=datei):
+                antwort = subprocess.run(
+                    ["docker", "compose", "-f", str(pruefung.REPO / datei), "config",
+                     "--no-interpolate", "--no-env-resolution", "--no-path-resolution", "--format", "json"],
+                    check=True, capture_output=True, text=True,
+                )
+                dienste = json.loads(antwort.stdout)["services"]
+                for name in namen:
+                    umgebung = dienste[name].get("environment", {})
+                    self.assertEqual("false", umgebung.get("ARCHIV_DB_MIGRATION_SEPARAT"), name)
+                    geheimnisse = {
+                        eintrag.get("source") if isinstance(eintrag, dict) else eintrag
+                        for eintrag in dienste[name].get("secrets", [])
+                    }
+                    self.assertIn("archiv_db_owner", geheimnisse, name)
 
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))

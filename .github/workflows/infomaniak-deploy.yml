@@ -85,6 +85,7 @@ jobs:
           S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
           INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           NAMENSSPERRE_SALZ: ${{ secrets.NAMENSSPERRE_SALZ }}
@@ -105,6 +106,7 @@ jobs:
           pruefe S3_APP_ZUGANG_GEHEIMNIS "$S3_APP_ZUGANG_GEHEIMNIS"
           pruefe INFOMANIAK_AI_TOKEN "$INFOMANIAK_AI_TOKEN"
           pruefe ARCHIV_MANIFEST_KEY "$ARCHIV_MANIFEST_KEY"
+          pruefe ARCHIV_API_TOKEN_PEPPER "$ARCHIV_API_TOKEN_PEPPER"
           pruefe ARCHIV_SFTP_HOSTKEY "$ARCHIV_SFTP_HOSTKEY"
           pruefe ARCHIV_SFTP_SCHLUESSEL "$ARCHIV_SFTP_SCHLUESSEL"
           pruefe NAMENSSPERRE_SALZ "$NAMENSSPERRE_SALZ"
@@ -131,10 +133,22 @@ jobs:
         run: |
           (cd frontend && npm ci)
           # Tests liefen in der CI für diesen Stand (Schritt oben)
-          mvn -B -ntp -f backend/pom.xml package -DskipTests
+          # Maven Central weist Downloads sporadisch mit HTTP 429 ab: bis zu 3 Versuche mit Pause
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f backend/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
 
       - name: Scan-Eingang SFTP bauen
-        run: mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests
+        run: |
+          for versuch in 1 2 3; do
+            mvn -B -ntp -f deploy/infomaniak/sftp/pom.xml package -DskipTests && break
+            [ "$versuch" -lt 3 ] || exit 1
+            echo "::warning::Maven-Build gescheitert (Versuch $versuch von 3), neuer Versuch in $((versuch * 45)) s"
+            sleep $((versuch * 45))
+          done
 
       - name: Images bauen
         id: images
@@ -162,6 +176,7 @@ jobs:
           S3_APP_ZUGANG_GEHEIMNIS: ${{ secrets.S3_APP_ZUGANG_GEHEIMNIS }}
           INFOMANIAK_AI_TOKEN: ${{ secrets.INFOMANIAK_AI_TOKEN }}
           ARCHIV_MANIFEST_KEY: ${{ secrets.ARCHIV_MANIFEST_KEY }}
+          ARCHIV_API_TOKEN_PEPPER: ${{ secrets.ARCHIV_API_TOKEN_PEPPER }}
           ARCHIV_SFTP_HOSTKEY: ${{ secrets.ARCHIV_SFTP_HOSTKEY }}
           ARCHIV_SFTP_SCHLUESSEL: ${{ secrets.ARCHIV_SFTP_SCHLUESSEL }}
           # Datenschlüssel für Zugangsdaten in der DB (Spec 02, Mail-Eingang); optional: ohne ihn ist die Datei leer
@@ -200,6 +215,7 @@ jobs:
           schreibe s3_app_zugang_geheimnis "$S3_APP_ZUGANG_GEHEIMNIS"
           schreibe infomaniak_ai_token "$INFOMANIAK_AI_TOKEN"
           schreibe archiv_manifest_key "$ARCHIV_MANIFEST_KEY"
+          schreibe archiv_api_token_pepper "$ARCHIV_API_TOKEN_PEPPER"
           schreibe archiv_sftp_hostkey "$ARCHIV_SFTP_HOSTKEY"
           schreibe archiv_sftp_schluessel "$ARCHIV_SFTP_SCHLUESSEL"
           schreibe archiv_data_key "$ARCHIV_DATA_KEY"

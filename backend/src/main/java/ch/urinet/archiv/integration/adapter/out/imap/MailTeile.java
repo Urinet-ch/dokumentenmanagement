@@ -2,6 +2,9 @@ package ch.urinet.archiv.integration.adapter.out.imap;
 
 import ch.urinet.archiv.gemeinsam.domain.Ursachen;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Anhang;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.DmarcErgebnis;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.Grund;
 import jakarta.mail.Address;
 import jakarta.mail.MessagingException;
 import jakarta.mail.Multipart;
@@ -146,49 +149,86 @@ final class MailTeile {
 
     /** Bestätigung des eigenen Empfangsservers; fremde und ältere Ergebnisse gelten nicht. */
     static boolean absenderBestaetigt(MimeMessage nachricht, String authservId) {
-        if (authservId == null || authservId.isBlank()) {
-            return false;
-        }
-        Optional<String> absender = absender(nachricht);
-        if (absender.isEmpty()) {
-            return false;
-        }
-        String domain = domain(absender.get());
-        if (domain.isEmpty()) {
-            return false;
-        }
+        return absenderpruefung(nachricht, authservId).bestaetigt();
+    }
+
+    /** Speichert nur den geprüften Serverbezeichner und das ausgewertete DMARC-Ergebnis, nie den Kopf selbst. */
+    static Absenderpruefung absenderpruefung(MimeMessage nachricht, String erwartet) {
+        Optional<String> beobachtet = Optional.empty();
+        DmarcErgebnis dmarc = DmarcErgebnis.NICHT_ERMITTELT;
+        List<AuthErgebnis> dmarcTreffer = new ArrayList<>();
         try {
             String[] ergebnisse = nachricht.getHeader("Authentication-Results");
             if (ergebnisse == null || ergebnisse.length == 0) {
-                return false;
+                return pruefung(Grund.ERGEBNIS_FEHLT, beobachtet, DmarcErgebnis.FEHLT);
             }
             Optional<List<String>> teile = authResultsTeile(ergebnisse[0]);
-            if (teile.isEmpty() || teile.get().size() < 2
-                    || !authservId(teile.get().getFirst(), authservId)) {
-                return false;
+            if (teile.isEmpty() || teile.get().size() < 2) {
+                return pruefung(Grund.ERGEBNIS_UNGUELTIG, beobachtet, DmarcErgebnis.UNGUELTIG);
             }
-            boolean dmarcGefunden = false;
-            boolean dmarcBestaetigt = false;
+            beobachtet = authservIdWert(teile.get().getFirst());
             for (int i = 1; i < teile.get().size(); i++) {
                 Optional<AuthErgebnis> ergebnis = authErgebnis(teile.get().get(i));
                 if (ergebnis.isEmpty()) {
-                    return false;
+                    return pruefung(Grund.ERGEBNIS_UNGUELTIG, beobachtet, DmarcErgebnis.UNGUELTIG);
                 }
                 if (ergebnis.get().methode().equalsIgnoreCase("dmarc")) {
-                    if (dmarcGefunden) {
-                        return false;
-                    }
-                    dmarcGefunden = true;
-                    Optional<String> headerFrom = ergebnis.get().headerFrom();
-                    dmarcBestaetigt = ergebnis.get().resultat().equalsIgnoreCase("pass")
-                            && headerFrom.isPresent() && domainGleich(headerFrom.get(), domain);
+                    dmarcTreffer.add(ergebnis.get());
                 }
             }
-            return dmarcGefunden && dmarcBestaetigt;
+            if (dmarcTreffer.size() > 1) {
+                return pruefung(Grund.DMARC_MEHRDEUTIG, beobachtet, DmarcErgebnis.MEHRDEUTIG);
+            }
+            if (dmarcTreffer.isEmpty()) {
+                return pruefung(Grund.DMARC_FEHLT, beobachtet, DmarcErgebnis.FEHLT);
+            }
+            AuthErgebnis ergebnis = dmarcTreffer.getFirst();
+            dmarc = dmarc(ergebnis.resultat());
+            if (erwartet == null || erwartet.isBlank()) {
+                return pruefung(Grund.AUTHSERV_ID_NICHT_KONFIGURIERT, beobachtet, dmarc);
+            }
+            if (beobachtet.isEmpty()) {
+                return pruefung(Grund.AUTHSERV_ID_UNGUELTIG, beobachtet, dmarc);
+            }
+            if (!beobachtet.get().equalsIgnoreCase(erwartet.strip())) {
+                return pruefung(Grund.AUTHSERV_ID_ABWEICHEND, beobachtet, dmarc);
+            }
+            if (absender(nachricht).isEmpty()) {
+                return pruefung(Grund.ABSENDER_NICHT_EINDEUTIG, beobachtet, dmarc);
+            }
+            if (dmarc != DmarcErgebnis.PASS) {
+                return pruefung(Grund.DMARC_NICHT_PASS, beobachtet, dmarc);
+            }
+            Optional<String> domain = absender(nachricht).map(MailTeile::domain).filter(d -> !d.isEmpty());
+            if (domain.isEmpty()) {
+                return pruefung(Grund.ABSENDER_NICHT_EINDEUTIG, beobachtet, dmarc);
+            }
+            Optional<String> headerFrom = ergebnis.headerFrom();
+            if (headerFrom.isEmpty()) {
+                return pruefung(Grund.HEADER_FROM_FEHLT, beobachtet, dmarc);
+            }
+            if (!domainGleich(headerFrom.get(), domain.get())) {
+                return pruefung(Grund.HEADER_FROM_ABWEICHEND, beobachtet, dmarc);
+            }
+            return new Absenderpruefung(true, Grund.BESTAETIGT, beobachtet, dmarc);
         } catch (MessagingException e) {
             LOG.debugf("Absenderbestätigung nicht lesbar (%s)", e.getClass().getName());
+            return pruefung(Grund.ERGEBNIS_UNGUELTIG, beobachtet, DmarcErgebnis.UNGUELTIG);
         }
-        return false;
+    }
+
+    private static Absenderpruefung pruefung(Grund grund, Optional<String> authservId, DmarcErgebnis dmarc) {
+        return new Absenderpruefung(false, grund, authservId, dmarc);
+    }
+
+    private static DmarcErgebnis dmarc(String resultat) {
+        if (resultat.equalsIgnoreCase("pass")) {
+            return DmarcErgebnis.PASS;
+        }
+        if (resultat.equalsIgnoreCase("fail")) {
+            return DmarcErgebnis.FAIL;
+        }
+        return DmarcErgebnis.ANDERES;
     }
 
     private static Optional<List<String>> authResultsTeile(String kopf) {
@@ -242,14 +282,17 @@ final class MailTeile {
         return Optional.of(teile);
     }
 
-    private static boolean authservId(String kopf, String erwartet) {
+    private static Optional<String> authservIdWert(String kopf) {
         Optional<List<AuthToken>> tokens = authTokens(kopf, false);
-        if (tokens.isEmpty() || tokens.get().isEmpty() || tokens.get().size() > 2
-                || !tokens.get().getFirst().wert().equalsIgnoreCase(erwartet.strip())) {
-            return false;
+        if (tokens.isEmpty() || tokens.get().isEmpty() || tokens.get().size() > 2) {
+            return Optional.empty();
         }
-        return tokens.get().size() == 1
-                || !tokens.get().get(1).zitat() && tokens.get().get(1).wert().matches("[0-9]+");
+        String id = tokens.get().getFirst().wert();
+        if (!id.matches("[A-Za-z0-9._-]{1,255}") || tokens.get().size() == 2
+                && (tokens.get().get(1).zitat() || !tokens.get().get(1).wert().matches("[0-9]+"))) {
+            return Optional.empty();
+        }
+        return Optional.of(id);
     }
 
     private static Optional<AuthErgebnis> authErgebnis(String teil) {

@@ -98,8 +98,9 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | `archiv.steuer.nachlauf.monatsbudget-tokens` | Konfiguration | Instanzweite Budgetgrenze für den KI-Nachlauf je Mandant; Standard 0 sperrt den Nachlauf |
 | `archiv.tsa.*`, `archiv.manifest.*`, `archiv.prueflauf.*` | Konfiguration | Nachweis nach GeBüV, gemeinsame Dienste |
 | `archiv.worker.*`, `archiv.auftrag.*` (Zeitgrenzen), `archiv.stapel.trennung.*` (Zeitgrenzen der Trennung), `archiv.stapel.seitenanalyse.*` (Zeitgrenzen der Seitenanalyse), `archiv.ocr.*`, `archiv.arbeit.*`, `archiv.upload.*`, `archiv.import.*`, `archiv.restore.*`, `archiv.http.*`, `archiv.suche.*`, `archiv.export.*`, `archiv.abgleich.*`, `archiv.dokumentart.*` (Zeitgrenzen) | Konfiguration | Ressourcen und Schutz der Instanz (Speicherbudget, Zeitgrenzen); wirken auf alle Mandanten |
+| `archiv.upload.grenzen.*` | `application.properties` | Upload-Anfragen und Gesamtkörper je verifiziertem Benutzer und Mandant begrenzen; instanzweite Grenze, nicht je Mandant änderbar |
 | `archiv.qualitaet.*` | Konfiguration | Instanzweite Option und Schwellen der Scanqualität (Spec 09, Req 13) |
-| `archiv.api-token.*`, `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Schutz vor Überlast und Missbrauch; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3) |
+| `archiv.api-token.*` (einschliesslich eigenem HMAC-Pepper aus `archiv_api_token_pepper`, Pflicht für API/Kommando, fail-closed beim Start), `archiv.webseite.*` (Grenzen je Schlüssel, Streams, Absender-Datei, Rotation) und `archiv.webseite.chat.*` (Raten, Gespräche, Fenster) | Konfiguration und Betriebsdatei | Instanzweite Prüfung und Grenzen; ein Mandant darf seine eigene Grenze nicht anheben; Webseiten-Schlüssel legt und rotiert der Betreiber (Spec 03, 12.3) |
 | `archiv.chat.*` (Raten je Benutzer, Gleichzeitigkeit, Aufräumzeit) | Konfiguration | Schutz der Instanz |
 | `archiv.mail.*` (Postfach, Intervall, Ordner, Grössen, `mime-max-tiefe`, `zerlegung-zeitgrenze`, `html-zeitgrenze`) | Konfiguration | ein Postfach und ein Abrufer je Instanz (Spec 02) |
 | `archiv.scan.*` (Verzeichnisse, Zuordnung, Takt, Ruhezeit, Grössengrenze, temporäre Namen, Fehlversuche bis Alarm) | Konfiguration | Betreiberzuordnung und Schutz des gemeinsamen Scan-Eingangs (Spec 09) |
@@ -127,7 +128,7 @@ ausgenommen. Einzelne Schlüssel in Klasse (a) gehen einem allgemeineren Präfix
 | Postfach (`archiv_smtp_passwort`), SMTP von Keycloak (`keycloak_smtp_passwort`, neu) | Spec 01, diese Spec | Passwort im Postfach ändern, GitHub-Secret, Deploy |
 | Google (`google_client_secret`) | Spec 01, O.8 | wie oben |
 | **Dienstkonto (`keycloak_verwaltung_secret`, neu)** | diese Spec | Keycloak erzeugt ein neues Client-Secret (`kcadm.sh` im Wegwerf-Container), GitHub-Secret `KEYCLOAK_VERWALTUNG_SECRET`, Deploy; danach altes ungültig; Ablauf in `docs/` (Aufgabe 21.5); Keycloak kann zwei Secrets mit Überlappung führen (Secret-Rotation, in 19.1 prüfen) |
-| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando) |
+| API-Tokens, Webseiten-Schlüssel | nur Hash in der Datenbank; HMAC-Pepper als GitHub-Secret `ARCHIV_API_TOKEN_PEPPER`, Secret-Datei `archiv_api_token_pepper` (Spec 01, 2.5) | widerrufen und neu ausstellen (A14, Betreiber-Kommando); Pepper-Wechsel macht gespeicherte HMAC-Prüfwerte unprüfbar, alle Schlüssel neu ausstellen |
 Die Oberfläche zeigt für kein Geheimnis einen Status; das Fehlen meldet nur die Startprüfung.
 
 ## Components and Interfaces
@@ -295,9 +296,9 @@ passwordless, auffindbarer Schlüssel, Benutzerverifikation «required», Attest
 Vorschlag im Feld Benutzername) und fällt auf `browser-totp-pflicht` (Passwort plus TOTP) zurück. Der unten dokumentierte
 Spike prüft die verfügbaren Token-Claims; der Nachweis für die Anmeldeart beim Step-up bleibt offen. Die Einrichtung geschieht in
 der Kontoverwaltung von Keycloak (Theme 20.8: deutsche Texte); das Archiv bekommt dafür keine eigene Oberfläche, nur Anzeige
-(«Passkey eingerichtet», Anzahl) und die Admin-Aktion «Passkeys zurücksetzen» als Teil von «Zugang zurücksetzen» (REST,
+(«Passkey eingerichtet», Anzahl) und die Admin-Aktion entfernt Passkeys als Teil von «Zugang zurücksetzen» (REST,
 Step-up, Protokoll ohne Gerätedaten). Der Adapter liest die Zahl über die Admin-API (Credentials des Benutzers, Typ
-`webauthn-passwordless`) und löscht sie auf Anforderung; er gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
+`webauthn-passwordless`) und gibt keine Schlüsselkennungen weiter. Die Relying-Party-ID ist die
 Domain der App und eine Betriebsangabe (Platzhalter im Export). Tests: virtueller Authenticator gegen ein Wegwerf-Keycloak
 (Einrichten, Anmelden, Step-up, Entfernen, Zurücksetzen); echte Geräte bei der Inbetriebnahme (Fabian).
 Der End-zu-End-Nachweis des Step-up im Archiv-Backend folgt nach Aufgabe 19.10; Aufgabe 24.1 prüft die Token-Ebene.
@@ -1311,3 +1312,10 @@ Hilfsmittel für die Probe aus Req 10.7. Die Abnahme von 24.3 ist erfolgt (Fabia
 - **Zugänglicher Name (11.1):** «Mein Konto (<Benutzername>): » vor dem sichtbaren Text.
 - **Fehler beim Entfernen (11.9):** Farbschema, Entwürfe, Erscheinungsbild und Vermerk melden Speicherfehler; die Seite
   zeigt dann einen Fehlerhinweis statt der Erfolgsmeldung.
+
+## Umsetzung (Aufgabe 46.61, 09.12.2026)
+- **Zugang erneuern:** Zurücksetzen und Reaktivieren verwenden denselben Keycloak-Ablauf: Konto zuerst deaktivieren, PWA-Sitzungen und -Einwilligung widerrufen, die Google-Verknüpfung lösen, alle Credential-Typen löschen und die Einrichtungsaktionen setzen. Keycloak stellt den Einmal-Link nur für aktive Konten aus; darum wird das Konto erst nach dem Entfernen der alten Anmeldewege aktiviert und direkt danach die Einladung ausgelöst. Schlägt ein Schritt fehl, wird die Sperre erneut gesetzt und der Fehler weitergegeben. Der Anwendungs-Token-Widerruf wird vor der Keycloak-Wirkung gesetzt.
+- **Oberfläche und Vertrag:** Der Dialog nennt die vollständige Entfernung; es gibt keine Passkey-Option. Der Endpunkt akzeptiert nur einen leeren JSON-Körper. Protokolliert wird weiterhin ausschliesslich die Zahl entfernter Passkeys.
+- **Nachweis:** `KeycloakAdminAdapterTest`, `RealmExportKeycloakTest`, `features/verwaltung/benutzer-verwalten.feature`, `features/verwaltung/benutzer-lesen-pwa.feature` und gezielte Frontend-Komponententests.
+
+**Offen für Fabian (Review-Rest SR-B2-02):** Scheitert ein Teilschritt von «Zugang zurücksetzen», bleibt das Konto gesperrt. Vor einem erneuten Versuch muss eine berechtigte Person das Konto zuerst entsperren und anschliessend «Zugang zurücksetzen» erneut ausführen. Bereits versandte, noch gültige Einladungslinks werden nicht widerrufen und bleiben bis zum Ablauf gültig.

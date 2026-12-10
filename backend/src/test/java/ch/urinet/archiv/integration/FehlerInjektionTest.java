@@ -29,7 +29,6 @@ import ch.urinet.archiv.integration.domain.webseite.WebseiteSortierung;
 import ch.urinet.archiv.ki.application.chat.VollstaendigkeitAbfrage;
 import ch.urinet.archiv.ki.application.chat.WerkzeugKontext;
 import ch.urinet.archiv.ki.application.chat.ChatVerlauf;
-import ch.urinet.archiv.ki.domain.chat.Gespraech;
 import ch.urinet.archiv.ki.domain.chat.GespraechKopf;
 import ch.urinet.archiv.kontakt.application.KontaktSeite;
 import ch.urinet.archiv.kontakt.application.KontaktSuche;
@@ -532,13 +531,33 @@ class FehlerInjektionTest {
                 }
 
                 @Override
+                public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
+                                          Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
                 public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
 
                 @Override
+                public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum,
+                                             Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
                 public void gueltigBisEntfernen(MandantCode mandant, String id) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
+                public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> erfasstVon) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
@@ -613,7 +632,7 @@ class FehlerInjektionTest {
             }
             ChatVerlauf original = ClientProxy.unwrap(chatVerlauf);
             AtomicInteger getroffen = new AtomicInteger();
-            QuarkusMock.installMockForType(new ChatVerlauf(null, null) {
+            QuarkusMock.installMockForType(new ChatVerlauf(null, null, null) {
                 @Override
                 public List<GespraechKopf> gespraeche(Benutzer benutzer) {
                     getroffen.incrementAndGet();
@@ -621,7 +640,7 @@ class FehlerInjektionTest {
                 }
 
                 @Override
-                public Gespraech gespraech(Benutzer benutzer, UUID id) {
+                public ChatVerlauf.SichtbarerVerlauf gespraech(Benutzer benutzer, UUID id) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }

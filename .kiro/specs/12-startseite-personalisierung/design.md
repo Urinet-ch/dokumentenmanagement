@@ -105,10 +105,12 @@ Struktur: `<h2 class="nur-screenreader">` wie heute, darunter je Abschnitt `<sec
 ## Bearbeitungsmodus
 - Einstieg: Knopf «Startseite anpassen» im Seitenkopf oder Adresse `/?anpassen` (Mein Konto, 4.7). Der Knopf entfällt
   ohne sichtbare Elemente und ist gesperrt, solange die Anpassung nicht geladen ist oder das Gerät offline ist (6.5, 9.5).
-- Im Modus wird jede Kachel zu einer Karte ohne Link mit Symbol, Titel und den Knöpfen
-  «Favorit» (`aria-pressed`), «Ausblenden»/«Einblenden» und bei Favoriten «Nach oben»/«Nach unten» (am Rand gesperrt,
-  `aria-disabled` statt Entfernen, damit der Fokus nicht springt). Der zugängliche Name nennt das Element, z. B. «Suche
-  als Favorit», «Kontakte ausblenden».
+- Im Modus wird jede Kachel zu einer Karte ohne Link mit Symbol, Titel und einer kompakten Zeile aus Icon-Knöpfen:
+  Stern (gefüllt als Favorit, `aria-pressed`), Auge/Auge durchgestrichen zum Ein- und Ausblenden sowie bei Favoriten
+  Pfeil hoch/runter (am Rand sichtbar gesperrt, `aria-disabled` statt Entfernen, damit der Fokus nicht springt). Die
+  Knöpfe enthalten keinen sichtbaren Text; der zugängliche Name nennt das Element, z. B. «Suche als Favorit» oder
+  «Kontakte ausblenden», und derselbe Text erscheint als Tooltip. Alle Knöpfe sind mindestens 44 × 44 px gross und
+  erhalten sichtbaren Fokus sowie Kontrast über Tokens aus `styles.scss`. (Auftrag Fabian 09.12.2026)
 - Abschnitte im Modus: «Favoriten» (auch leer, mit Hinweis), Gruppen, «Ausgeblendet». Die Einführung entfällt im Modus
   (10.2).
 - Aktionsleiste unter dem Seitenkopf und am Ende der Seite: «Speichern» (primär), «Abbrechen», «Auf Standard
@@ -119,6 +121,8 @@ Struktur: `<h2 class="nur-screenreader">` wie heute, darunter je Abschnitt `<sec
 - Verlassen mit ungespeicherten Änderungen (Navigation, Neuladen): Rückfrage über einen `canDeactivate`-Guard und
   `beforeunload`, ohne Speicherung im Browser.
 - Kein Ziehen in der ersten Fassung (9.1). Ziehen kann später ergänzend kommen, nie als einziger Weg.
+- Auf 360 px passt die Aktionszeile ohne horizontales Scrollen; Karten bleiben in der normalen Höhe plus einer
+  Knopfzeile. Upload-Reihenfolgeknöpfe in «Erfassen» verwenden dieselben Symbol-Pfeile und Tooltips.
 
 ## Datenmodell
 Neues Changeset im Mandantenschema, Datei `db/mandant/changesets/<nnn>-startseite-anpassung.xml`; `<nnn>` ist die nächste

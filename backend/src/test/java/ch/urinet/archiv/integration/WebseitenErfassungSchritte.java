@@ -1,8 +1,12 @@
 package ch.urinet.archiv.integration;
 
 import ch.urinet.archiv.ablage.TestAblage;
+import ch.urinet.archiv.ablage.application.AblagePort;
+import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
+import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.Testdateien;
 import ch.urinet.archiv.dokument.Testdokumente;
+import ch.urinet.archiv.gemeinsam.Testanmeldung;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
@@ -19,6 +23,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import org.junit.jupiter.api.function.Executable;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.sql.Connection;
@@ -53,17 +58,24 @@ public class WebseitenErfassungSchritte {
     private record Zugang(String token, String tokenId, String mandant, String webseite) {
     }
 
+    private record Schreibaktion(String aktion, String status, String body, int erfolg) {
+    }
+
     @Inject
     WebseitenSchluesselVerwaltung verwaltung;
 
     @Inject
     Instance<AgroalDataSource> datenbank;
 
+    @Inject
+    AblagePort ablage;
+
     private final Map<String, Zugang> schluessel = new HashMap<>();
     private final Map<String, String> webseitenKennungen = new HashMap<>();
     private final Map<String, byte[]> dateien = new HashMap<>();
     private final Map<String, UUID> idsJeReferenz = new HashMap<>();
     private final Map<String, Set<UUID>> dokumente = new HashMap<>();
+    private final Map<String, UUID> sichtprobe = new HashMap<>();
     private final Set<String> mandantenMitTestart = ConcurrentHashMap.newKeySet();
     private Response letzte;
     private UUID letzteId;
@@ -110,6 +122,7 @@ public class WebseitenErfassungSchritte {
                     dateien.clear();
                     idsJeReferenz.clear();
                     dokumente.clear();
+                    sichtprobe.clear();
                     mandantenMitTestart.clear();
                     letzte = null;
                     letzteId = null;
@@ -305,9 +318,169 @@ public class WebseitenErfassungSchritte {
                 mandant, "WEBTEST_ERFASSUNG", "NORMAL", true, "probe", null, "ARCHIVIERT"));
         ausfuehren("update " + schema + ".dokument set titel = ?, zusatz = "
                         + "'{\"jahr\": 2026, \"zugriff\": \"oeffentlich\", \"veroeffentlicht\": true}'::jsonb, "
-                        + "volltext = ? where id = ?",
+                        + "volltext = ?, quelle = 'WEBSEITE' where id = ?",
                 "webtest-filterprobe", "filterprobe", filterDokument);
+        Zugang zugang = schluessel.get("A");
+        ausfuehren("insert into " + schema
+                        + ".webseite_referenz (webseite, referenz, dokument_id, sha256) values (?, ?, ?, ?)",
+                zugang.webseite(), "filterprobe", filterDokument,
+                HexFormat.of().formatHex(sha256(datei("referenzprobe.pdf"))));
         dokumente.computeIfAbsent(mandant, k -> ConcurrentHashMap.newKeySet()).add(filterDokument);
+    }
+
+    @Angenommen("im Mandanten «{word}» liegen fremde Dokumente mit verschiedenen Vertraulichkeiten und eine Datei für die Referenzprobe")
+    public void fremdeDokumenteAnlegen(String mandant) throws SQLException {
+        sichtprobe.put("normal", sichtprobeDokument(mandant, "normal", "NORMAL", true, "ARCHIVIERT"));
+        sichtprobe.put("intern", sichtprobeDokument(mandant, "intern", "INTERN", true, "ARCHIVIERT"));
+        sichtprobe.put("personal", sichtprobeDokument(mandant, "personal", "PERSONAL", true, "ARCHIVIERT"));
+        sichtprobe.put("unbestaetigt",
+                sichtprobeDokument(mandant, "unbestaetigt", "PERSONAL", false, "EINGANGSKORB"));
+        UUID referenz = sichtprobeDokument(mandant, "referenz", "NORMAL", true, "ARCHIVIERT");
+        byte[] inhalt = datei("referenzprobe.pdf");
+        AbgelegteDatei abgelegt = ablage.ablegenEingang(new MandantCode(mandant),
+                DateiSchluessel.original(2026, referenz, 1, "pdf"), new ByteArrayInputStream(inhalt), inhalt.length);
+        ausfuehren("insert into " + new MandantCode(mandant).schema()
+                        + ".dokument_datei (dokument_id, nr, rolle, sha256, s3_schluessel, s3_version, mime, groesse) "
+                        + "values (?, 1, 'ORIGINAL', ?, ?, ?, 'application/pdf', ?)",
+                referenz, abgelegt.sha256(), abgelegt.schluessel(), abgelegt.versionId(), abgelegt.groesse());
+        sichtprobe.put("referenz", referenz);
+    }
+
+    @Angenommen("die Referenzprobe gehört zur Erfassungssicht von «{word}»")
+    public void referenzprobeSichtbar(String name) throws SQLException {
+        Zugang zugang = schluessel.get(name);
+        String hash = HexFormat.of().formatHex(sha256(datei("referenzprobe.pdf")));
+        ausfuehren("insert into " + new MandantCode(zugang.mandant()).schema()
+                        + ".webseite_referenz (webseite, referenz, dokument_id, sha256) values (?, ?, ?, ?)",
+                zugang.webseite(), "vorhanden", sichtprobe.get("referenz"), hash);
+    }
+
+    private UUID sichtprobeDokument(String mandant, String name, String vertraulichkeit, boolean bestaetigt,
+                                    String status) throws SQLException {
+        UUID id = Testdokumente.anlegen(datenbank.get(), new Testdokumente.Angaben(mandant, null,
+                vertraulichkeit, bestaetigt, "probe", null, status));
+        ausfuehren("update " + new MandantCode(mandant).schema()
+                        + ".dokument set titel = ?, volltext = ? where id = ?",
+                "erfassungssichtprobe-" + name,
+                name.startsWith("pwa-") ? "pwa-sichtprobe" : "erfassungssichtprobe", id);
+        dokumente.computeIfAbsent(mandant, k -> ConcurrentHashMap.newKeySet()).add(id);
+        return id;
+    }
+
+    @Dann("sind andere Dokumente desselben Mandanten in Liste, Suche, Detail, Datei und Eingangskorb nicht sichtbar")
+    public void erfassungssichtGeprueft() throws SQLException {
+        List<UUID> fremde = List.of(sichtprobe.get("normal"), sichtprobe.get("intern"), sichtprobe.get("personal"),
+                sichtprobe.get("unbestaetigt"));
+        UUID referenz = sichtprobe.get("referenz");
+        UUID webseiteA = idsJeReferenz.get(schluesselKey("A", "ref-web-a"));
+        UUID webseiteB = idsJeReferenz.get(schluesselKey("B", "ref-web-b"));
+        List<String> pruefschluessel = List.of("sicht-normal", "sicht-intern", "sicht-personal",
+                "sicht-unbestaetigt");
+        pruefschluessel.forEach(name -> erfassungsSchluessel(name, "erfassung-a", "urinet"));
+        erfassungsSchluessel("sicht-unbekannt-detail", "erfassung-a", "urinet");
+        erfassungsSchluessel("sicht-unbekannt-datei", "erfassung-a", "urinet");
+        erfassungsSchluessel("sicht-referenz-datei", "erfassung-a", "urinet");
+        ausfuehren("update " + new MandantCode("urinet").schema()
+                        + ".dokument set volltext = 'erfassungssichtprobe' where id in (?, ?)",
+                webseiteA, webseiteB);
+        Response liste = mit("A").queryParam("groesse", 100).when().get(PFAD);
+        assertThat(liste.statusCode()).as(liste.asString()).isEqualTo(200);
+        List<String> listenIds = liste.jsonPath().getList("eintraege.id", String.class);
+        assertThat(listenIds).contains(referenz.toString(), webseiteA.toString())
+                .doesNotContain(webseiteB.toString())
+                .doesNotContainAnyElementsOf(fremde.stream().map(UUID::toString).toList());
+
+        Response listeB = mit("B").queryParam("groesse", 100).when().get(PFAD);
+        assertThat(listeB.statusCode()).as(listeB.asString()).isEqualTo(200);
+        List<String> listenIdsB = listeB.jsonPath().getList("eintraege.id", String.class);
+        assertThat(listenIdsB).contains(webseiteB.toString()).doesNotContain(webseiteA.toString());
+
+        Response suche = mit("A").queryParam("q", "erfassungssichtprobe").queryParam("groesse", 100)
+                .when().get(PFAD);
+        assertThat(suche.statusCode()).as(suche.asString()).isEqualTo(200);
+        List<String> suchIds = suche.jsonPath().getList("eintraege.id", String.class);
+        assertThat(suchIds).contains(referenz.toString(), webseiteA.toString())
+                .doesNotContain(webseiteB.toString())
+                .doesNotContainAnyElementsOf(fremde.stream().map(UUID::toString).toList());
+        assertThat(suche.jsonPath().getLong("gesamt")).isEqualTo(2);
+
+        Response sucheB = mit("B").queryParam("q", "erfassungssichtprobe").queryParam("groesse", 100)
+                .when().get(PFAD);
+        assertThat(sucheB.statusCode()).as(sucheB.asString()).isEqualTo(200);
+        assertThat(sucheB.jsonPath().getList("eintraege.id", String.class))
+                .contains(webseiteB.toString()).doesNotContain(webseiteA.toString());
+        assertThat(sucheB.jsonPath().getLong("gesamt")).isEqualTo(1);
+
+        Response eingangskorb = mit("A").queryParam("groesse", 100).when().get("/public/v1/erfassung/eingangskorb");
+        assertThat(eingangskorb.statusCode()).as(eingangskorb.asString()).isEqualTo(200);
+        assertThat(eingangskorb.jsonPath().getList("eintraege.id", String.class))
+                .doesNotContain(webseiteB.toString())
+                .doesNotContainAnyElementsOf(fremde.stream().map(UUID::toString).toList());
+        Response eingangskorbB = mit("B").queryParam("groesse", 100).when()
+                .get("/public/v1/erfassung/eingangskorb");
+        assertThat(eingangskorbB.statusCode()).as(eingangskorbB.asString()).isEqualTo(200);
+        assertThat(eingangskorbB.jsonPath().getList("eintraege.id", String.class))
+                .doesNotContain(webseiteA.toString());
+
+        Response unbekanntDetail = mit("sicht-unbekannt-detail").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + UUID.randomUUID());
+        Response unbekanntDatei = mit("sicht-unbekannt-datei").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + UUID.randomUUID() + "/datei");
+        for (int i = 0; i < fremde.size(); i++) {
+            UUID id = fremde.get(i);
+            String name = pruefschluessel.get(i);
+            Response detail = mit(name).header("X-Archiv-Bearbeiter", BEARBEITER).when().get(PFAD + "/" + id);
+            assertNichtGefundenWie(detail, unbekanntDetail, id.toString());
+            Response dateiAntwort = mit(name).header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                    .get(PFAD + "/" + id + "/datei");
+            assertNichtGefundenWie(dateiAntwort, unbekanntDatei, id.toString());
+        }
+
+        Response webseiteBDetail = mit("A").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + webseiteB);
+        assertNichtGefundenWie(webseiteBDetail, unbekanntDetail, webseiteB.toString());
+        Response webseiteADetail = mit("B").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + webseiteA);
+        Response unbekanntDetailB = mit("B").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + UUID.randomUUID());
+        assertNichtGefundenWie(webseiteADetail, unbekanntDetailB, webseiteA.toString());
+        Response webseiteBDatei = mit("A").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + webseiteB + "/datei");
+        assertNichtGefundenWie(webseiteBDatei, unbekanntDatei, webseiteB.toString());
+        Response webseiteADatei = mit("B").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + webseiteA + "/datei");
+        Response unbekanntDateiB = mit("B").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + UUID.randomUUID() + "/datei");
+        assertNichtGefundenWie(webseiteADatei, unbekanntDateiB, webseiteA.toString());
+
+        Response referenzDatei = mit("sicht-referenz-datei").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + referenz + "/datei");
+        assertThat(referenzDatei.statusCode()).as(referenzDatei.asString()).isEqualTo(200);
+        assertThat(referenzDatei.asByteArray()).isEqualTo(datei("referenzprobe.pdf"));
+        Response webseiteBDateiEigene = mit("B").header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + webseiteB + "/datei");
+        assertThat(webseiteBDateiEigene.statusCode()).as(webseiteBDateiEigene.asString()).isEqualTo(200);
+    }
+
+    private void assertNichtGefundenWie(Response antwort, Response unbekannt, String kontext) {
+        assertThat(ProblemDetails.pruefen(antwort, 404)).as(kontext).isEqualTo("NICHT_GEFUNDEN");
+        Map<String, Object> inhalt = new HashMap<>(antwort.jsonPath().getMap(""));
+        Map<String, Object> unbekanntInhalt = new HashMap<>(unbekannt.jsonPath().getMap(""));
+        inhalt.remove("instance");
+        unbekanntInhalt.remove("instance");
+        assertThat(inhalt).as(kontext).isEqualTo(unbekanntInhalt);
+    }
+
+    @Dann("die PWA-Gegenprobe der Geschäftsstelle sieht weiterhin ihre Dokumente")
+    public void pwaGegenprobe() throws SQLException {
+        UUID intern = sichtprobeDokument("vhf-gsk", "pwa-sichtprobe-intern", "INTERN", true, "ARCHIVIERT");
+        UUID unbestaetigt = sichtprobeDokument("vhf-gsk", "pwa-sichtprobe-unbestaetigt", "PERSONAL", false,
+                "EINGANGSKORB");
+        Response pwaSuche = given().auth().oauth2(Testanmeldung.token("geschaeftsstelle-vhf-gsk"))
+                .queryParam("q", "pwa-sichtprobe").queryParam("groesse", 100).when().get("/api/v1/dokumente");
+        assertThat(pwaSuche.statusCode()).as(pwaSuche.asString()).isEqualTo(200);
+        assertThat(pwaSuche.jsonPath().getList("treffer.id", String.class))
+                .contains(intern.toString(), unbestaetigt.toString());
     }
 
     @Dann("ist die letzte Antwort HTTP {int}")
@@ -332,6 +505,29 @@ public class WebseitenErfassungSchritte {
         assertThat(letzteId).isNotNull();
         assertThat(letzte.jsonPath().getString("status")).isNotBlank();
         assertThat(letzte.header("ETag")).isNotBlank();
+    }
+
+    @Dann("die Dubletten-Antwort enthält nur eine neutrale Kennzeichnung und bindet keine Referenz")
+    public void unsichtbareDubletteNeutral() throws SQLException {
+        UUID fremdeId = sichtprobe.get("referenz");
+        assertThat(letzte.statusCode()).as(letzte.asString()).isEqualTo(200);
+        assertThat(letzte.jsonPath().getMap("")).containsOnlyKeys("referenz", "dublette");
+        assertThat(letzte.jsonPath().getString("referenz")).isEqualTo(letzteReferenz);
+        assertThat(letzte.jsonPath().getBoolean("dublette")).isTrue();
+        assertThat(letzte.asString()).doesNotContain(fremdeId.toString(), "erfassungssichtprobe-referenz");
+        assertThat(letzte.header("ETag")).isNull();
+        assertThat(letzte.header("Location")).isNull();
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement p = c.prepareStatement("select count(*) from "
+                     + new MandantCode(schluessel.get(letzterSchluessel).mandant()).schema()
+                     + ".webseite_referenz where webseite = ? and referenz = ?")) {
+            p.setString(1, schluessel.get(letzterSchluessel).webseite());
+            p.setString(2, letzteReferenz);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                assertThat(r.getLong(1)).isZero();
+            }
+        }
     }
 
     @Dann("antwortet der wiederholte Upload HTTP 200 mit derselben Dokument-ID")
@@ -696,7 +892,7 @@ public class WebseitenErfassungSchritte {
         pflegeAnfrage(name, aktion, "aktuell", "{}", null);
     }
 
-    private void pflegeAnfrage(String name, String aktion, String etag, String body, String bearbeiter)
+    private Response pflegeAnfrage(String name, String aktion, String etag, String body, String bearbeiter)
             throws SQLException {
         RequestSpecification request = mit(name);
         if (bearbeiter != null) {
@@ -716,6 +912,7 @@ public class WebseitenErfassungSchritte {
         letzte = aktion.equals("PATCH") ? request.when().patch(pfad)
                 : request.when().post(pfad + "/" + aktion);
         letzterSchluessel = name;
+        return letzte;
     }
 
     @Wenn("die Web-App das Pflegedokument des Schlüssels «{word}» ändert")
@@ -1014,6 +1211,84 @@ public class WebseitenErfassungSchritte {
         }
     }
 
+    @Dann("sind alle Erfassungs-Schreibaktionen für «{word}» auf nicht zugehörige Dokumente verborgen")
+    public void schreibaktionenErfassungssicht(String name) throws SQLException {
+        UUID eigeneId = idsJeReferenz.get(schluesselKey(name, "pflege"));
+        UUID fremdeId = sichtprobe.get("normal");
+        Zugang zugang = schluessel.get(name);
+        String schema = new MandantCode(zugang.mandant()).schema();
+        List<Schreibaktion> aktionen = List.of(
+                new Schreibaktion("PATCH", "ARCHIVIERT",
+                        "{\"titel\":\"Neue Pflegefassung\",\"zusatz\":{\"zugriff\":\"mitglieder\",\"jahr\":2026},"
+                                + "\"grund\":\"Sichtprobe\"}", 200),
+                new Schreibaktion("bestaetigen", "EINGANGSKORB",
+                        "{\"art\":\"WEBTEST_ERFASSUNG\",\"titel\":\"Pflegeprobe\","
+                                + "\"zusatz\":{\"zugriff\":\"mitglieder\",\"jahr\":2026}}", 202),
+                new Schreibaktion("veroeffentlichen", "ARCHIVIERT", null, 200),
+                new Schreibaktion("zurueckziehen", "ARCHIVIERT", null, 200),
+                new Schreibaktion("wiederholen", "FEHLER", null, 202));
+
+        for (Schreibaktion aktion : aktionen) {
+            pflegeStatusSetzen(schema, eigeneId, aktion.status());
+            pflegeStatusSetzen(schema, fremdeId, aktion.status());
+            DokumentStand vorher = dokumentStand(schema, fremdeId);
+            String fremdSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = fremdeId;
+            String etag = aktuellesEtag(fremdSchluessel);
+            Response fremd = pflegeAnfrage(fremdSchluessel, aktion.aktion(), etag, aktion.body(), BEARBEITER);
+            UUID unbekannteId = UUID.randomUUID();
+            String unbekanntSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = unbekannteId;
+            Response unbekannt = pflegeAnfrage(unbekanntSchluessel, aktion.aktion(), etag, aktion.body(), BEARBEITER);
+            assertNichtGefundenWie(fremd, unbekannt, aktion.aktion());
+            assertThat(fremd.header("ETag")).isNull();
+            assertThat(fremd.header("Location")).isNull();
+            assertThat(fremd.asString()).doesNotContain(fremdeId.toString(), "erfassungssichtprobe-normal");
+            assertThat(dokumentStand(schema, fremdeId)).isEqualTo(vorher);
+
+            String ohneIfMatchSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = fremdeId;
+            Response ohneIfMatch = pflegeAnfrage(ohneIfMatchSchluessel, aktion.aktion(), "fehlt", aktion.body(),
+                    BEARBEITER);
+            assertThat(ProblemDetails.pruefen(ohneIfMatch, 404)).as(aktion.aktion()).isEqualTo("NICHT_GEFUNDEN");
+
+            String eigenerSchluessel = gleicherWebseitenSchluessel(zugang);
+            letzteId = eigeneId;
+            Response eigene = pflegeAnfrage(eigenerSchluessel, aktion.aktion(), "aktuell", aktion.body(), BEARBEITER);
+            assertThat(eigene.statusCode()).as(aktion.aktion() + ": " + eigene.asString())
+                    .isEqualTo(aktion.erfolg());
+        }
+    }
+
+    private String gleicherWebseitenSchluessel(Zugang zugang) {
+        String name = "Sichtprobe-" + UUID.randomUUID();
+        schluessel.put(name, anlegen(zugang.mandant(), zugang.webseite(), "erfassung", false));
+        return name;
+    }
+
+    private void pflegeStatusSetzen(String schema, UUID id, String status) throws SQLException {
+        ausfuehren("update " + schema + ".dokument set art = 'WEBTEST_ERFASSUNG', titel = 'Pflegeprobe', "
+                        + "status = ?, bestaetigt = " + (status.equals("ARCHIVIERT") ? "now()" : "null")
+                        + ", geschaeftsjahr = 2026, zusatz = "
+                        + "'{\"zugriff\":\"mitglieder\",\"veroeffentlicht\":false,\"jahr\":2026}'::jsonb where id = ?",
+                status, id);
+    }
+
+    private DokumentStand dokumentStand(String schema, UUID id) throws SQLException {
+        try (Connection c = datenbank.get().getConnection();
+             PreparedStatement p = c.prepareStatement(
+                     "select status, version, titel from " + schema + ".dokument where id = ?")) {
+            p.setObject(1, id);
+            try (ResultSet r = p.executeQuery()) {
+                assertThat(r.next()).isTrue();
+                return new DokumentStand(r.getString("status"), r.getInt("version"), r.getString("titel"));
+            }
+        }
+    }
+
+    private record DokumentStand(String status, int version, String titel) {
+    }
+
     @Dann("liefern Liste, Eingangskorb und Arten für «{word}» keine Daten von «{word}»")
     public void hilfslistenIsoliert(String eigenerName, String fremderName) throws SQLException {
         Zugang eigener = schluessel.get(eigenerName);
@@ -1036,18 +1311,16 @@ public class WebseitenErfassungSchritte {
                 .doesNotContain("Pflegeart-" + fremder.mandant());
     }
 
-    @Dann("nennt das Dokument der Referenz «{}» von «{word}» für «{word}» keine fremde Referenz")
-    public void detailOhneFremdeReferenz(String referenz, String quelle, String ziel) {
+    @Dann("das Dokument der Referenz «{}» von «{word}» bleibt für «{word}» unsichtbar")
+    public void fremdesReferenzDokumentUnsichtbar(String referenz, String quelle, String ziel) {
         UUID id = idsJeReferenz.get(schluesselKey(quelle, referenz));
         Response antwort = mit(ziel).header("X-Archiv-Bearbeiter", BEARBEITER).when().get(PFAD + "/" + id);
-        assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(200);
-        assertThat(antwort.jsonPath().getString("referenz")).isNull();
-        assertThat(antwort.asString()).doesNotContain(referenz);
+        Response unbekannt = mit(ziel).header("X-Archiv-Bearbeiter", BEARBEITER).when()
+                .get(PFAD + "/" + UUID.randomUUID());
+        assertNichtGefundenWie(antwort, unbekannt, id.toString());
         Response liste = mit(ziel).queryParam("groesse", 100).when().get(PFAD);
         assertThat(liste.statusCode()).as(liste.asString()).isEqualTo(200);
-        List<Map<String, Object>> eintraege = liste.jsonPath().getList("eintraege");
-        assertThat(eintraege).filteredOn(e -> id.toString().equals(e.get("id"))).singleElement()
-                .satisfies(e -> assertThat(e.get("referenz")).isNull());
+        assertThat(liste.jsonPath().getList("eintraege.id", String.class)).doesNotContain(id.toString());
     }
 
     @Dann("zeigt eine Gegenprobe ohne Referenzsperre beim Schlüssel «{word}» den Datenbankkonflikt")

@@ -36,11 +36,80 @@ describe('StartseiteBearbeiten', () => {
     expect(
       element.querySelector('[aria-label="Suche nach unten"]')?.getAttribute('data-verschieben'),
     ).toBe('suche');
+    expect(
+      element.querySelector('[aria-label="Suche nach oben"]')?.getAttribute('data-richtung'),
+    ).toBe('hoch');
+    expect(
+      element.querySelector('[aria-label="Suche nach unten"]')?.getAttribute('data-richtung'),
+    ).toBe('runter');
     expect(element.querySelector('[aria-label="Suche ausblenden"]')).not.toBeNull();
     expect(
       element.querySelector('[aria-label="Suche ausblenden"]')?.getAttribute('data-aktion'),
     ).toBe('ausblenden');
     expect(element.querySelector('[aria-live="polite"]')).not.toBeNull();
+  });
+
+  it('zeigt Icon-Knöpfe ohne sichtbaren Text mit zugänglichem Namen und Tooltip', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout([punkt('suche'), punkt('erfassen')], stand, 'inhaber'),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const knoepfe = [...element.querySelectorAll<HTMLButtonElement>('.kachel-aktionen button')];
+    expect(knoepfe.length).toBeGreaterThan(0);
+    for (const knopf of knoepfe) {
+      const name = knopf.getAttribute('aria-label');
+      expect(knopf.textContent?.trim()).toBe('');
+      expect(name).toBeTruthy();
+      expect(knopf.title).toBe(name);
+      expect(knopf.querySelector('app-symbol')).not.toBeNull();
+    }
+
+    expect(
+      element
+        .querySelector<HTMLButtonElement>('[aria-label="Suche als Favorit"]')
+        ?.querySelector('app-symbol svg')
+        ?.classList.contains('gefuellt'),
+    ).toBe(true);
+    expect(
+      element.querySelector('[aria-label="Suche nach oben"] app-symbol[name="pfeilHoch"]'),
+    ).not.toBeNull();
+    expect(
+      element.querySelector('[aria-label="Suche nach unten"] app-symbol[name="pfeilRunter"]'),
+    ).not.toBeNull();
+    expect(
+      element.querySelector('[aria-label="Suche ausblenden"] app-symbol[name="augeAus"]'),
+    ).not.toBeNull();
+    expect(
+      element.querySelector('[aria-label="Erfassen ausblenden"] app-symbol[name="augeAus"]'),
+    ).not.toBeNull();
+  });
+
+  it('zeigt für ausgeblendete Elemente ein textloses Einblenden-Icon', async () => {
+    TestBed.configureTestingModule({ imports: [StartseiteBearbeiten] });
+    const fixture = TestBed.createComponent(StartseiteBearbeiten);
+    fixture.componentRef.setInput(
+      'layout',
+      startseiteLayout(
+        [punkt('suche'), punkt('erfassen')],
+        { ...stand, elemente: [{ id: 'erfassen', zustand: 'AUSGEBLENDET', position: null }] },
+        'inhaber',
+      ),
+    );
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const einblenden = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[aria-label="Erfassen einblenden"]',
+    )!;
+    expect(einblenden.textContent?.trim()).toBe('');
+    expect(einblenden.title).toBe('Erfassen einblenden');
+    expect(einblenden.querySelector('app-symbol[name="auge"]')).not.toBeNull();
   });
 
   it('meldet Statusaktionen und Ausblenden über Tastaturbedienbare Knöpfe', async () => {

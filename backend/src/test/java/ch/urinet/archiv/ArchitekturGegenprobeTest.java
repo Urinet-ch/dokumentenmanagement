@@ -4,13 +4,124 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Gegenproben zu {@link ArchitekturTest}: Die Regeln schlagen auf bewusst falschen Klassen an. */
 class ArchitekturGegenprobeTest {
+
+    @Test
+    void unqualifizierteMandantentabelleImExportSqlWirdErkannt() throws IOException {
+        List<String> tabellen = ArchitekturTest.unqualifizierteMandantentabellen("""
+                select 1 from steuer_markierung m
+                join m_test.steuer_markierung_version v on v.markierung_id = m.id
+                """, ArchitekturTest.mandantentabellenAusLiquibase());
+
+        assertThat(tabellen).containsExactly("steuer_markierung");
+    }
+
+    @Test
+    void sqlAusLiteralkettenUndKommaListenWirdErkannt() throws IOException {
+        String textblockExpression = "\"\"\"\nselect id from\n\"\"\" + \"\"\"\ndokument\n\"\"\"";
+        String quelltext = """
+                class Probe {
+                    void verkettet() {
+                        String sql = "select id from " + "dokument";
+                        String textblock = %s;
+                    }
+                    void liste() {
+                        String sql = "select d.id from dokument d, dokument_datei f";
+                    }
+                    void schemaQualifiziert() {
+                        String sql = "select d.id from m_x.dokument d, dokument_datei f";
+                    }
+                    void schemaAusdruck() {
+                        String schema = "m_x";
+                        String sql = "select d.id from " + schema + ".dokument d, dokument_datei f";
+                    }
+                    void fremdeErsteTabelle() {
+                        String sql = "select c.relname from pg_class c, dokument d";
+                    }
+                    void sperren() {
+                        String sql = "lock table dokument, dokument_datei in share mode";
+                    }
+                }
+                """.formatted(textblockExpression);
+        var pruefung = ArchitekturTest.jdbcPruefung("Probe.java", quelltext,
+                ArchitekturTest.mandantentabellenAusLiquibase(), Map.of());
+
+        assertThat(pruefung.verstoesse()).contains(
+                "Probe.java#verkettet: [dokument]",
+                "Probe.java#liste: [dokument, dokument_datei]",
+                "Probe.java#schemaQualifiziert: [dokument_datei]",
+                "Probe.java#schemaAusdruck: [dokument_datei]",
+                "Probe.java#fremdeErsteTabelle: [dokument]",
+                "Probe.java#sperren: [dokument, dokument_datei]");
+    }
+
+    @Test
+    void sqlBausteinOhneJDBCWirdGeprueft() throws IOException {
+        String quelltext = """
+                class SqlBaustein {
+                    String bedingung() {
+                        return "exists (select 1 from dokument d)";
+                    }
+                }
+                """;
+        assertThat(ArchitekturTest.sollSqlPruefen("SqlBaustein.java", quelltext)).isTrue();
+        var pruefung = ArchitekturTest.jdbcPruefung("SqlBaustein.java", quelltext,
+                ArchitekturTest.mandantentabellenAusLiquibase(), Map.of());
+
+        assertThat(pruefung.verstoesse()).containsExactly("SqlBaustein.java#bedingung: [dokument]");
+    }
+
+    @Test
+    void sqlAusnahmeGiltNurFuerIhreMethodeUndTabellen() throws IOException {
+        String quelltext = """
+                class Probe {
+                    String erlaubt() {
+                        connection.setSchema("m_test");
+                        return "select id from dokument";
+                    }
+                    String neueAbfrage() {
+                        return "select id from dokument";
+                    }
+                    String neueTabelle() {
+                        return "select id from dokument_finanz";
+                    }
+                }
+                """;
+        var ausnahmen = Map.of("Probe.java#erlaubt",
+                        new ArchitekturTest.SqlAusnahme(Set.of("dokument"), "Prädikat läuft unter SCHEMA-Mandantentrennung.",
+                                "connection.setSchema"));
+        var pruefung = ArchitekturTest.jdbcPruefung("Probe.java", quelltext,
+                ArchitekturTest.mandantentabellenAusLiquibase(), ausnahmen);
+
+        assertThat(pruefung.verstoesse()).containsExactlyInAnyOrder(
+                "Probe.java#neueAbfrage: [dokument]",
+                "Probe.java#neueTabelle: [dokument_finanz]");
+        assertThat(pruefung.ausnahmenVerwendet()).containsExactly("Probe.java#erlaubt");
+    }
+
+    @Test
+    void sqlAusnahmeOhneQuellnachweisVerstoesst() throws IOException {
+        Path datei = Path.of("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java");
+        String relativ = datei.toString().replace('\\', '/');
+        String quelltext = Files.readString(datei);
+        assertThat(quelltext).contains("c.setSchema(schema);");
+
+        var pruefung = ArchitekturTest.jdbcPruefung(relativ, quelltext.replace("c.setSchema(schema);", ""),
+                ArchitekturTest.mandantentabellenAusLiquibase());
+
+        assertThat(pruefung.verstoesse()).contains(relativ + "#seiten: [wissensseite]");
+    }
 
     @Test
     void klasseImWurzelpaketVerstoesst() {

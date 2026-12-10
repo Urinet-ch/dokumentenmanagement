@@ -56,6 +56,16 @@ public class ManifestSpeichern {
         return daten.stand(datum);
     }
 
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ManifestDaten.Zustaendig> prueflaufFenster(Optional<LocalDate> nach, int anzahl) {
+        return daten.prueflaufFenster(nach, anzahl);
+    }
+
+    @Transactional(Transactional.TxType.REQUIRES_NEW)
+    public List<ManifestEintrag> eintraege(Instant von, Instant bis) {
+        return daten.eintraege(von, bis);
+    }
+
     /** Das für den Zeitpunkt zuständige Manifest (Prüflauf, Req 15.5). */
     @Transactional(Transactional.TxType.REQUIRES_NEW)
     public Optional<ManifestDaten.Zustaendig> zustaendig(Instant zeitpunkt) {

@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Nur Tests: zählt die gleichzeitig laufenden Argon2-Vergleiche (Höchststand) und kann sie anhalten. Ohne
+ * Nur Tests: zählt gleichzeitig laufende Vergleiche (Höchststand) und kann sie anhalten. Ohne
  * {@link #anhalten()} reicht er alles unverändert durch.
  */
 @Decorator
