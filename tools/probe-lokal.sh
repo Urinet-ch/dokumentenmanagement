@@ -148,9 +148,10 @@ for image in archiv:current archiv:kc-current archiv:db-current; do
   fi
 done
 
-for name in archiv_db_app archiv_db_owner archiv_db_postgres keycloak_db; do
+for name in archiv_db_app archiv_db_owner archiv_db_postgres archiv_api_token_pepper keycloak_db; do
   openssl rand -hex 32 > "$fixture_root/secrets/$name"
 done
+openssl rand -base64 32 > "$fixture_root/secrets/namenssperre_salz"
 openssl rand -hex 16 > "$fixture_root/secrets/s3_probe_zugang_id"
 openssl rand -hex 32 > "$fixture_root/secrets/s3_probe_zugang_geheimnis"
 
