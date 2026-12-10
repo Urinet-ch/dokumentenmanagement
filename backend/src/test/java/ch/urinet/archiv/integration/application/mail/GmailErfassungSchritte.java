@@ -228,7 +228,7 @@ public class GmailErfassungSchritte {
         @Override
         public boolean ausQuarantaeneGmail(MandantCode mandant, String messageId, Optional<String> absender,
                                            Optional<String> betreff) {
-            return false;
+            return eintraege.replace(messageId, MailStatus.QUARANTAENE, MailStatus.ERFASST);
         }
 
         @Override

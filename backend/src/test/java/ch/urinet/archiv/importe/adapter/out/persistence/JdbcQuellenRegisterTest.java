@@ -515,7 +515,7 @@ class JdbcQuellenRegisterTest {
     }
 
     @Test
-    void gmailUebernahmeAusQuarantaeneAktualisiertMailangabenUndBewahrtNachweis() throws Exception {
+    void gmailUebernahmeAusQuarantaeneBleibtMandantenspezifisch() throws Exception {
         List<String> mandanten = List.of("urinet", "vhf-gsk");
         for (String mandant : mandanten) {
             if (!imRegister(mandant)) {
@@ -543,13 +543,19 @@ class JdbcQuellenRegisterTest {
                             Optional.of("Bekannter Betreff"), MailStatus.ERFASST, MailHerkunft.POSTFACH, nachweis);
                     return null;
                 });
+            }
 
-                MailErfassen.GmailErgebnis uebernommen = in(thread, mandant,
-                        () -> mailErfassen.erfassenGmail(code, quarantaeneNachricht, false));
-                assertThat(uebernommen.uebersprungen()).isEqualTo(1);
-                assertMailEingang(mandant, quarantaeneId, MailStatus.ERFASST, MailHerkunft.GMAIL_LABEL,
-                        "gmail@example.invalid", "Gmail-Betreff", nachweis);
+            MandantCode urinet = new MandantCode("urinet");
+            MailErfassen.GmailErgebnis uebernommen = in(thread, "urinet",
+                    () -> mailErfassen.erfassenGmail(urinet, quarantaeneNachricht, false));
+            assertThat(uebernommen.uebersprungen()).isEqualTo(1);
+            assertMailEingang("urinet", quarantaeneId, MailStatus.ERFASST, MailHerkunft.GMAIL_LABEL,
+                    "gmail@example.invalid", "Gmail-Betreff", nachweis);
+            assertMailEingang("vhf-gsk", quarantaeneId, MailStatus.QUARANTAENE, MailHerkunft.POSTFACH,
+                    "postfach@example.invalid", "Postfach-Betreff", nachweis);
 
+            for (String mandant : mandanten) {
+                MandantCode code = new MandantCode(mandant);
                 MailErfassen.GmailErgebnis bereitsBekannt = in(thread, mandant,
                         () -> mailErfassen.erfassenGmail(code, bekannteNachricht, false));
                 assertThat(bereitsBekannt.uebersprungen()).isEqualTo(1);
