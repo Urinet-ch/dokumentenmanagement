@@ -51,7 +51,7 @@ werden aufgeführt.
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B1 | SR-B1-Z7 (`Hinweis`, B1, ASVS V2): Gesamtgrenze des öffentlichen Chats (Übergabe an B7). | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z4 (`tief`, B8, ASVS V13): Rechte der Laufzeitrolle auf archivierte Dokumentzeilen. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z5 (`tief`, B8, ASVS V16, V13): Liste der Nur-Einfügen-Tabellen und ihr Test. | in Arbeit; Behebung: #1123. |
-| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | In Arbeit; siehe Abklärung SR-B8-Z6 unten. |
+| Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z6 (`tief`, B8, ASVS V16): Nur-Einfügen-Tabellen im Manifest. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z8 (`tief`, B8, ASVS V16): Schutz der Ergebnisse von Prüflauf und Abbau-Angaben. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z11 (`Hinweis`, B8, ASVS V16): Manifest-Prüfung ausserhalb des Servers. | Offen (Security Review 2026-12). |
 | Spec 13, 43.14 | `docs/sicherheit/review-2026-12.md`, Abschnitt B8 | SR-B8-Z14 (`Hinweis`, B8, ASVS V16): Testabdeckung des Löschschutzes. | Offen (Security Review 2026-12). |
@@ -65,18 +65,3 @@ werden aufgeführt.
 | CI-Lauf 47664191167 | `features/chat/chat-auswertung.feature`, Szenario «Export mit genau 5000 Bewertungen bleibt innerhalb der Grenze» | Im Job Backend-Gruppe (gruppe-1) lief der Export-Aufruf im ersten Versuch in einen `Read timed out`; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: Das 5'000er-Fixture enthielt keine Benutzerfrage. Die korrelierte Exportabfrage suchte deshalb für jede Antwort rückwärts durch die vorherigen Nachrichten derselben Unterhaltung. Eine synthetische Frage vor den Antworten erhält die 5'000 Bewertungen und bildet den realen Datenfluss ab, ohne einen künstlichen quadratischen Suchpfad. |
 | CI-Lauf 47693943024 | `features/verwaltung/benutzer-verwalten.feature`, Szenario «Ein Benutzername bleibt nach vollständigem Mandantenabbau gesperrt» | Die zufällige Mandantenkennung kam im UUID-Teil des `instance`-Felds vor und löste einen Fehlalarm in der Prüfung auf Datenleck aus; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: `instance` ist eine zufällige Fehler-UUID und kein Feld für Benutzerdaten. Der Test prüft die tatsächliche frühere Mandantenkennung und Benutzerdaten nur in `type`, `title`, `detail` und `fehlercode`, nicht in `instance`. |
 | CI-Lauf 47681150371 | `backend/src/test/java/ch/urinet/archiv/steuer/adapter/in/rest/SteuerExportResourceTest.java` | Der Zugriffsprotokoll-Test erwartete die synthetische Client-IP `192.0.2.17/32`, erhielt im ersten Versuch aber `null`; der zweite Versuch desselben Heads war grün. | Erledigt 08.12.2026: Die Suche allein nach der zufälligen Jahreszahl konnte ältere append-only Auditzeilen anderer Tests treffen, die keine Client-IP hatten. Die Abfrage ist jetzt auf neue Protokoll-IDs und den Datenbank-Zeitpunkt des Teststarts sowie den aktuellen Benutzer und das Jahr begrenzt; die IP-Assertion bleibt bestehen. |
-
-### Abklärung SR-B8-Z6
-
-Das Manifest enthält Blatt-Hashes für `zugriff_protokoll`, `dokument_version`, `wissensseite_version`
-und `wissens_log`. Die weiteren Tabellen aus `NUR_EINFUEGEN` haben keinen solchen Nachweis je Zeile:
-`benutzer_verzeichnis`, `manifest`, `manifest_zeitstempel`, `protokoll_blatt`, `konfiguration_version`,
-`wissensseite_version_dokument`, `steuer_nachlauf_vorschlag`, `steuer_nachlauf_korrektur` und
-`dokument_beziehung`. Auch für die Tabellen aus `NUR_EINFUEGEN_PUBLIC` gibt es keine Blatt-Hashes;
-das Manifest enthält separat Sicherungs-Hashes. Manifest, Zeitstempel und Blatt-Hashes sind bereits über
-andere Teile des Nachweises verknüpft.
-
-Spec 01, Req 15.1 und das Design nennen die vier Protokolltabellen ausdrücklich. Ein weitergehender
-Zeilennachweis benötigt einen Entscheid zum Umfang und zur rückwärtskompatiblen Erweiterung des
-Manifest- und Prüfformats, einschliesslich der Behandlung bestehender Manifeste. Bis dahin bleibt
-SR-B8-Z6 in Arbeit.
