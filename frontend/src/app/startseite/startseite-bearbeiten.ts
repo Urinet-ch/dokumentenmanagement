@@ -293,36 +293,51 @@ import { StartseitenKachel, StartseiteLayout } from './startseite-layout';
     .kachel-aktionen {
       display: flex;
       flex-wrap: nowrap;
-      gap: 0.25rem;
+      gap: 0;
       flex-basis: 100%;
+      margin-inline-start: -11px;
     }
+    /* Bedienfläche bleibt 44 × 44 px (Spec 12), sichtbar ist nur das halb so grosse Feld. */
     .steuerung {
       box-sizing: border-box;
       display: grid;
       place-items: center;
+      position: relative;
+      isolation: isolate;
       flex: none;
       width: 44px;
       min-width: 44px;
       height: 44px;
       min-height: 44px;
       padding: 0;
-      border: 1px solid var(--linie);
-      border-radius: var(--radius-klein);
-      background: var(--karte-2);
+      border: 0;
+      background: transparent;
       color: var(--text);
-      --symbol-groesse: 20px;
+      --symbol-groesse: 12px;
+      --feld-rand: var(--linie);
+      --feld-grund: var(--karte-2);
+    }
+    .steuerung::before {
+      content: '';
+      box-sizing: border-box;
+      position: absolute;
+      inset: 11px;
+      z-index: -1;
+      border: 1px solid var(--feld-rand);
+      border-radius: var(--radius-klein);
+      background: var(--feld-grund);
     }
     .steuerung[aria-disabled='true'] {
       color: var(--text-gedaempft);
     }
     .steuerung[aria-pressed='true'] {
-      border-color: var(--akzent-text);
-      background: var(--akzent-weich);
       color: var(--akzent-text);
+      --feld-rand: var(--akzent-text);
+      --feld-grund: var(--akzent-weich);
     }
     .steuerung:hover:not(:disabled):not([aria-disabled='true']) {
-      border-color: var(--linie-stark);
-      background: var(--akzent-weich);
+      --feld-rand: var(--linie-stark);
+      --feld-grund: var(--akzent-weich);
     }
     .steuerung:focus-visible {
       outline: 3px solid var(--urinet-gelb);
