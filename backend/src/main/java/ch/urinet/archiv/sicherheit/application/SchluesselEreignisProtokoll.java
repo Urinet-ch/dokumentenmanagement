@@ -37,10 +37,6 @@ public class SchluesselEreignisProtokoll {
         this(protokoll, schreiber, Clock.systemUTC());
     }
 
-    public SchluesselEreignisProtokoll(ZugriffProtokoll protokoll) {
-        this(protokoll, new SchluesselEreignisSchreiber(protokoll), Clock.systemUTC());
-    }
-
     SchluesselEreignisProtokoll(ZugriffProtokoll protokoll, SchluesselEreignisSchreiber schreiber, Clock uhr) {
         this.protokoll = protokoll;
         this.schreiber = schreiber;

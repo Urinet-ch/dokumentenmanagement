@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
@@ -23,7 +24,7 @@ class SchluesselEreignisProtokollTest {
 
     private static final ApiClient CLIENT = new ApiClient("abcdefgh1234", "urinet", "Probe", ApiTokenScope.IMPORT, true,
             Instant.parse("2026-12-01T00:00:00Z"), Optional.empty());
-    private static final ApiClient ANDERER_CLIENT = new ApiClient("klmnopqrstuv", "urinet", "Andere Probe",
+    private static final ApiClient ANDERER_CLIENT = new ApiClient("klmnopqrstuv", "anderer", "Andere Probe",
             ApiTokenScope.IMPORT, true, Instant.parse("2026-12-01T00:00:00Z"), Optional.empty());
 
     @Test
@@ -47,6 +48,10 @@ class SchluesselEreignisProtokollTest {
                 .containsExactly("GEHEIMNIS_UNGUELTIG", "ABGELAUFEN", "GEHEIMNIS_UNGUELTIG");
         assertThat(eintraege).extracting(e -> e.details().tokenId())
                 .containsExactly(CLIENT.id(), CLIENT.id(), ANDERER_CLIENT.id());
+        assertThat(protokollAdapter.eintraege()).extracting(e -> e.mandant())
+                .containsExactly(Optional.of(new MandantCode(CLIENT.mandant())),
+                        Optional.of(new MandantCode(CLIENT.mandant())),
+                        Optional.of(new MandantCode(ANDERER_CLIENT.mandant())));
 
         uhr.vorruecken(SchluesselEreignisProtokoll.DROSSEL);
         protokoll.pruefungFehlgeschlagen(CLIENT, SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG);
