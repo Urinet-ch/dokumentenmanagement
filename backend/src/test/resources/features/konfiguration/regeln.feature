@@ -35,7 +35,7 @@ Funktionalität: Regeln je Mandant
     Dann antwortet der Lückenbericht mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer           | rolle       | aktion     | dokument | ip | grund | fehlercode    |
-      | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          |    | A3    | NICHT_ERLAUBT |
+      | mitarbeiter-urinet | MITARBEITER | VERWEIGERT |          | QUELLADRESSE | A3    | NICHT_ERLAUBT |
 
   @req-5.6
   Szenario: Neue und aktivierte Regeln melden bestätigte Verstösse, ohne archivierte Dokumente zu ändern
@@ -241,7 +241,7 @@ Funktionalität: Regeln je Mandant
     Dann antwortet die Regelverwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A11   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | QUELLADRESSE | A11   | NICHT_ERLAUBT |
 
     Beispiele:
       | benutzer                 | mandant | rolle            | regel                  |
@@ -261,7 +261,7 @@ Funktionalität: Regeln je Mandant
     Dann antwortet die Regelverwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A11   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | QUELLADRESSE | A11   | NICHT_ERLAUBT |
     Angenommen der Stand des Zugriffsprotokolls von «<mandant>» ist gemerkt
     Wenn «<benutzer>» die Regel «<regel>» mit der Version «1» ändert:
       """
@@ -270,7 +270,7 @@ Funktionalität: Regeln je Mandant
     Dann antwortet die Regelverwaltung mit Status 403 und Fehlercode «NICHT_ERLAUBT»
     Und das Zugriffsprotokoll von «<mandant>» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument | ip | grund | fehlercode    |
-      | <benutzer> | <rolle> | VERWEIGERT |          |    | A11   | NICHT_ERLAUBT |
+      | <benutzer> | <rolle> | VERWEIGERT |          | QUELLADRESSE | A11   | NICHT_ERLAUBT |
 
     Beispiele:
       | benutzer                 | mandant | rolle            | regel                  |

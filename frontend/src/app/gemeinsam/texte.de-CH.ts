@@ -2533,6 +2533,11 @@ export const TEXTE = {
       STEUER_MARKIERUNG_AENDERN: 'Steuermarkierung geändert',
       STEUER_MARKIERUNG_BESTAETIGEN: 'Steuermarkierung bestätigt',
       STEUER_MARKIERUNG_ABLEHNEN: 'Steuermarkierung abgelehnt',
+      SCHLUESSEL_ANLEGEN: 'Schlüssel angelegt',
+      SCHLUESSEL_AENDERN: 'Schlüssel geändert',
+      SCHLUESSEL_WIDERRUF: 'Schlüssel widerrufen',
+      SCHLUESSEL_ROTATION: 'Schlüssel rotiert',
+      SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN: 'Schlüsselprüfung fehlgeschlagen',
     } as Record<string, string>,
     rollen: {
       INHABER: 'Inhaber',

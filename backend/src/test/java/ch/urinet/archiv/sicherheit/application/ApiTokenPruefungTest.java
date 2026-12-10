@@ -4,6 +4,8 @@ import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
+import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.ApiTokenScope;
@@ -48,8 +50,32 @@ class ApiTokenPruefungTest {
     private final ZaehlenderHasher hasher = new ZaehlenderHasher();
     private final FakeRegister register = new FakeRegister();
     private final StellbareUhr uhr = new StellbareUhr();
+    private final List<ZugriffEintrag> pruefungsEintraege = new ArrayList<>();
+    private final SchluesselEreignisProtokoll ereignisProtokoll =
+            new SchluesselEreignisProtokoll(pruefungsEintraege::add,
+                    new SchluesselEreignisSchreiber(pruefungsEintraege::add), uhr);
     private final ApiTokenPruefung pruefung = new ApiTokenPruefung(register, hasher, uhr,
-            new HashSperre(2, Duration.ofMillis(200)), SIGNIERER);
+            new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
+            new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
+            ereignisProtokoll);
+
+    @Test
+    void fehlgeschlagenePruefungBleibtBeiProtokollfehlerAbgelehnt() {
+        ApiToken gueltig = register.anlegen(ApiToken.neu(zufall), true);
+        ApiToken anderes = ApiToken.neu(zufall);
+        ApiToken falsch = ApiToken.lesen(anderes.text().replace(anderes.id(), gueltig.id())).orElseThrow();
+        ZugriffProtokoll nichtVerfuegbar = eintrag -> {
+            throw new IllegalStateException("Protokoll nicht verfügbar");
+        };
+        SchluesselEreignisProtokoll ereignisse = new SchluesselEreignisProtokoll(nichtVerfuegbar,
+                new SchluesselEreignisSchreiber(nichtVerfuegbar), uhr);
+        ApiTokenPruefung pruefungMitFehler = new ApiTokenPruefung(register, hasher, uhr,
+                new HashSperre(2, Duration.ofMillis(200)), new ApiTokenPruefGrenzen(
+                new ApiTokenPruefGrenzen.Einstellung(100, 100, 100), uhr), Duration.ofMinutes(5), SIGNIERER,
+                ereignisse);
+
+        assertThat(pruefungMitFehler.pruefen(falsch)).isEmpty();
+    }
 
     @Test
     void unbekannteIdVergleichtTrotzdemEinmalGegenDieAttrappe() {
@@ -61,6 +87,18 @@ class ApiTokenPruefungTest {
         // Unbekannte IDs folgen demselben Prüfpfad wie bekannte.
         assertThat(hasher.vergleiche).isEqualTo(2);
         assertThat(hasher.gepruefteHashes).allMatch(h -> h.startsWith("hash:"));
+    }
+
+    @Test
+    void falschesGeheimnisWirdMitKontrolliertemGrundProtokolliert() {
+        ApiToken gueltig = register.anlegen(ApiToken.neu(zufall), true);
+        ApiToken anderes = ApiToken.neu(zufall);
+        ApiToken falsch = ApiToken.lesen(anderes.text().replace(anderes.id(), gueltig.id())).orElseThrow();
+
+        assertThat(pruefung.pruefen(falsch)).isEmpty();
+        assertThat(pruefungsEintraege).extracting(e -> e.details().grund())
+                .containsExactly("GEHEIMNIS_UNGUELTIG");
+        assertThat(pruefungsEintraege).extracting(e -> e.details().tokenId()).containsExactly(gueltig.id());
     }
 
     @Test
@@ -379,6 +417,8 @@ class ApiTokenPruefungTest {
         assertThat(pruefung.pruefen(widerruf)).isEmpty();
         assertThat(pruefung.pruefen(ablauf)).isEmpty();
         assertThat(hasher.vergleiche).isEqualTo(2);
+        assertThat(pruefungsEintraege).extracting(e -> e.details().grund())
+                .containsExactly("WIDERRUFEN", "ABGELAUFEN");
     }
 
     @Test

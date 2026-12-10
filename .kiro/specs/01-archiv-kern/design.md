@@ -1207,7 +1207,7 @@ Drive-Import (Req 12):
 ### Protokoll und Manifest (`protokoll`)
 - Bei einem fehlgeschlagenen Zeitstempel enthält der persistierte Auftragsfehler zusätzlich die feste Meldung der `ZeitstempelFehler`, ohne URL, Antwortinhalt oder Prüfwerte.
 - `ZugriffProtokollInterceptor` (`@Protokolliert(aktion=…)`) an Resource-Methoden schreibt **synchron in derselben Transaktion** wie die Aktion. Scheitert das Schreiben, wird die Transaktion zurückgerollt und die Aktion nicht ausgeführt (Req 10.8). Bei Downloads wird geschrieben, bevor die vorsignierte URL ausgegeben wird.
-- IP aus `X-Real-Ip` (von Traefik gesetzt, siehe «Betrieb auf der VPS»); fehlt der Header, bleibt `ip` leer.
+- Quelladresse aus der gemeinsamen Auflösung vor Authentisierung und Protokollierung: standardmässig die Verbindungsadresse; `X-Real-Ip` überschreibt sie nur von einem Peer in einem konfigurierten vertrauenswürdigen Proxy-Netz und mit einem einzelnen gültigen IP-Literal. Ungültige oder nicht vertrauenswürdige Header werden ignoriert. `ip` bleibt nur leer, wenn keine gültige Verbindungsadresse vorliegt.
 - Protokollierte Endpunkte (Req 10.2, 10.7); Listen und Suche ohne Dokumentbezug werden nicht einzeln protokolliert:
 
 | Aktion | Endpunkt bzw. Auslöser |
@@ -1250,8 +1250,9 @@ Chat (Req 10.2, 10.7; entschieden von Fabian am 14.11.2026, folgt mit Spec 02, 7
     `ZugriffProtokoll` vor der Aktion und tritt der laufenden Transaktion bei, sonst öffnet er eine eigene. `benutzer`
     ist der Principal (Keycloak-`sub`, bei API-Tokens ab Aufgabe 1.5 `token:<id>`), `rolle` die Archivrolle oder leer,
     `dokument_id` der Pfadparameter `{id}`.
-  - `X-Real-Ip` gilt nur als einzelne IPv4- oder IPv6-Adresse (ohne Namensauflösung); sonst bleibt `ip` leer, die
-    Anfrage läuft weiter.
+  - `QuellAdresse` löst die Verbindungsadresse einmal für Begrenzung, Absenderprüfung und Protokollierung auf. Ein
+    einzelnes IPv4- oder IPv6-Literal in `X-Real-Ip` (ohne Namensauflösung) zählt nur bei einem Peer im konfigurierten
+    Proxy-Vertrauensnetz; sonst wird der Header ignoriert. Ohne gültigen Peer bleibt `ip` leer, die Anfrage läuft weiter.
   - `VERWEIGERT` schreibt `ProtokollVerweigerungMelder` (`sicherheit`) in einer eigenen Transaktion
     (`REQUIRES_NEW`), damit der Eintrag den Abbruch übersteht; `details` enthält `fehlercode` und als `grund` die
     Zeile der Rechtematrix (z. B. `A7`), falls bekannt. Bei `MANDANT_FEHLT` gibt es kein Mandanten-Schema: nur ein
