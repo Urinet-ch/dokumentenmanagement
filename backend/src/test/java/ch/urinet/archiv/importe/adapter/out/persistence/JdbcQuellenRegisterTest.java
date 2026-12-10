@@ -16,6 +16,10 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschri
 import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.MailEingangRegister;
 import ch.urinet.archiv.integration.application.mail.MailErfassen;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.DmarcErgebnis;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.Grund;
+import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.mandant.application.MandantKontext;
@@ -506,6 +510,85 @@ class JdbcQuellenRegisterTest {
                         befehl.executeUpdate();
                     }
                 }
+            }
+        }
+    }
+
+    @Test
+    void gmailUebernahmeAusQuarantaeneAktualisiertMailangabenUndBewahrtNachweis() throws Exception {
+        List<String> mandanten = List.of("urinet", "vhf-gsk");
+        for (String mandant : mandanten) {
+            if (!imRegister(mandant)) {
+                provisionierung.anlegen(mandant, null, null);
+            }
+        }
+        String quarantaeneId = "<" + UUID.randomUUID() + "@example.invalid>";
+        String bekannteId = "<" + UUID.randomUUID() + "@example.invalid>";
+        Absenderpruefung nachweis = new Absenderpruefung(false, Grund.DMARC_NICHT_PASS,
+                Optional.of("mail-auth"), DmarcErgebnis.FAIL);
+        PostfachPort.Nachricht quarantaeneNachricht = new PostfachPort.Nachricht(quarantaeneId,
+                Optional.of("gmail@example.invalid"), Optional.of("Gmail-Betreff"), Optional.empty(),
+                Path.of("synthetische-nachricht.eml"), List.of(), "");
+        PostfachPort.Nachricht bekannteNachricht = new PostfachPort.Nachricht(bekannteId,
+                Optional.of("gmail@example.invalid"), Optional.of("Gmail-Betreff"), Optional.empty(),
+                Path.of("synthetische-nachricht.eml"), List.of(), "");
+
+        try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
+            for (String mandant : mandanten) {
+                MandantCode code = new MandantCode(mandant);
+                in(thread, mandant, () -> {
+                    mailRegister.eintragen(code, quarantaeneId, Optional.of("postfach@example.invalid"),
+                            Optional.of("Postfach-Betreff"), MailStatus.QUARANTAENE, MailHerkunft.POSTFACH, nachweis);
+                    mailRegister.eintragen(code, bekannteId, Optional.of("bekannt@example.invalid"),
+                            Optional.of("Bekannter Betreff"), MailStatus.ERFASST, MailHerkunft.POSTFACH, nachweis);
+                    return null;
+                });
+
+                MailErfassen.GmailErgebnis uebernommen = in(thread, mandant,
+                        () -> mailErfassen.erfassenGmail(code, quarantaeneNachricht, false));
+                assertThat(uebernommen.uebersprungen()).isEqualTo(1);
+                assertMailEingang(mandant, quarantaeneId, MailStatus.ERFASST, MailHerkunft.GMAIL_LABEL,
+                        "gmail@example.invalid", "Gmail-Betreff", nachweis);
+
+                MailErfassen.GmailErgebnis bereitsBekannt = in(thread, mandant,
+                        () -> mailErfassen.erfassenGmail(code, bekannteNachricht, false));
+                assertThat(bereitsBekannt.uebersprungen()).isEqualTo(1);
+                assertMailEingang(mandant, bekannteId, MailStatus.ERFASST, MailHerkunft.POSTFACH,
+                        "bekannt@example.invalid", "Bekannter Betreff", nachweis);
+            }
+        } finally {
+            for (String mandant : mandanten) {
+                try (Connection verbindung = datenbank.getConnection();
+                     PreparedStatement befehl = verbindung.prepareStatement(
+                             "delete from " + new MandantCode(mandant).schema()
+                                     + ".mail_eingang where message_id in (?, ?)")) {
+                    befehl.setString(1, quarantaeneId);
+                    befehl.setString(2, bekannteId);
+                    befehl.executeUpdate();
+                }
+            }
+        }
+    }
+
+    private void assertMailEingang(String mandant, String messageId, MailStatus status, MailHerkunft herkunft,
+                                   String absender, String betreff, Absenderpruefung nachweis) throws Exception {
+        String schema = new MandantCode(mandant).schema();
+        try (Connection verbindung = datenbank.getConnection();
+             PreparedStatement abfrage = verbindung.prepareStatement("select status, herkunft, absender, betreff, "
+                     + "absender_bestaetigt, absender_pruefung_grund, authserv_id, dmarc_ergebnis from "
+                     + schema + ".mail_eingang where message_id = ?")) {
+            abfrage.setString(1, messageId);
+            try (ResultSet zeile = abfrage.executeQuery()) {
+                assertThat(zeile.next()).isTrue();
+                assertThat(zeile.getString("status")).isEqualTo(status.name());
+                assertThat(zeile.getString("herkunft")).isEqualTo(herkunft.name());
+                assertThat(zeile.getString("absender")).isEqualTo(absender);
+                assertThat(zeile.getString("betreff")).isEqualTo(betreff);
+                assertThat(zeile.getBoolean("absender_bestaetigt")).isEqualTo(nachweis.bestaetigt());
+                assertThat(zeile.getString("absender_pruefung_grund")).isEqualTo(nachweis.grund().name());
+                assertThat(zeile.getString("authserv_id")).isEqualTo(nachweis.authservId().orElseThrow());
+                assertThat(zeile.getString("dmarc_ergebnis")).isEqualTo(nachweis.dmarcErgebnis().name());
+                assertThat(zeile.next()).isFalse();
             }
         }
     }

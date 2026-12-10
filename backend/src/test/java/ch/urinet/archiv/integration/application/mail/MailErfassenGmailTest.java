@@ -111,6 +111,9 @@ class MailErfassenGmailTest {
     void messageIdAusPostfacheingangVerhindertAuchGmailDubletten() {
         TestRegister register = new TestRegister();
         register.eintraege.put(MESSAGE_ID, MailStatus.ERFASST);
+        register.absenderJeId.put(MESSAGE_ID, Optional.of("postfach@example.invalid"));
+        register.betreffJeId.put(MESSAGE_ID, Optional.of("Postfach-Betreff"));
+        register.herkunftJeId.put(MESSAGE_ID, MailHerkunft.POSTFACH);
         MailErfassen erfassen = new MailErfassen(register, null, null, null);
 
         MailErfassen.GmailErgebnis ergebnis = erfassen.erfassenGmail(MANDANT, nachricht(), false);
@@ -118,6 +121,9 @@ class MailErfassenGmailTest {
         assertThat(ergebnis).isEqualTo(new MailErfassen.GmailErgebnis(1, 0, 0, 1, 0, List.of()));
         assertThat(register.herkunft).isEmpty();
         assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.ERFASST);
+        assertThat(register.absenderJeId).containsEntry(MESSAGE_ID, Optional.of("postfach@example.invalid"));
+        assertThat(register.betreffJeId).containsEntry(MESSAGE_ID, Optional.of("Postfach-Betreff"));
+        assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.POSTFACH);
     }
 
     @Test
@@ -126,8 +132,9 @@ class MailErfassenGmailTest {
         TestDokumente dokumente = new TestDokumente();
         MailErfassen erfassen = new MailErfassen(register, dokumente, pfad -> Optional.of(Dateityp.PDF), null);
         Path anhang = datei("gmail-quarantaene.pdf", 500);
-        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.empty(), Optional.empty(),
-                Optional.empty(), Path.of("synthetische-nachricht.eml"),
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID,
+                Optional.of("gmail@example.invalid"), Optional.of("Gmail-Betreff"), Optional.empty(),
+                Path.of("synthetische-nachricht.eml"),
                 List.of(new PostfachPort.Anhang(anhang, Optional.empty())), "");
 
         erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
@@ -137,6 +144,27 @@ class MailErfassenGmailTest {
         assertThat(ergebnis.uebersprungen()).isZero();
         assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.ERFASST);
         assertThat(register.dokumente.get(MESSAGE_ID)).hasSize(1);
+        assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.GMAIL_LABEL);
+        assertThat(register.absenderJeId).containsEntry(MESSAGE_ID, Optional.of("gmail@example.invalid"));
+        assertThat(register.betreffJeId).containsEntry(MESSAGE_ID, Optional.of("Gmail-Betreff"));
+    }
+
+    @Test
+    void gmailAblehnungUebernimmtVorhandenenQuarantaeneEintrag() {
+        TestRegister register = new TestRegister();
+        Absenderpruefung nachweis = new Absenderpruefung(false, Grund.DMARC_NICHT_PASS,
+                Optional.of("mail-auth"), DmarcErgebnis.FAIL);
+        register.eintragen(MANDANT, MESSAGE_ID, Optional.of("postfach@example.invalid"),
+                Optional.of("Postfach-Betreff"), MailStatus.QUARANTAENE, MailHerkunft.POSTFACH, nachweis);
+        MailErfassen erfassen = new MailErfassen(register, null, null, null);
+
+        assertThat(erfassen.gmailAblehnungEintragen(MANDANT, MESSAGE_ID)).isTrue();
+
+        assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.ERFASST);
+        assertThat(register.herkunftJeId).containsEntry(MESSAGE_ID, MailHerkunft.POSTFACH);
+        assertThat(register.absenderJeId).containsEntry(MESSAGE_ID, Optional.of("postfach@example.invalid"));
+        assertThat(register.betreffJeId).containsEntry(MESSAGE_ID, Optional.of("Postfach-Betreff"));
+        assertThat(register.pruefungen).containsExactly(nachweis);
     }
 
     @Test
@@ -325,6 +353,9 @@ class MailErfassenGmailTest {
         private final Map<String, List<UUID>> dokumente = new HashMap<>();
         private final List<MailHerkunft> herkunft = new java.util.ArrayList<>();
         private final List<Absenderpruefung> pruefungen = new ArrayList<>();
+        private final Map<String, Optional<String>> absenderJeId = new HashMap<>();
+        private final Map<String, Optional<String>> betreffJeId = new HashMap<>();
+        private final Map<String, MailHerkunft> herkunftJeId = new HashMap<>();
 
         @Override
         public Optional<MailStatus> status(MandantCode mandant, String messageId) {
@@ -337,7 +368,13 @@ class MailErfassenGmailTest {
                                  Absenderpruefung absenderpruefung) {
             herkunft.add(quelle);
             pruefungen.add(absenderpruefung);
-            return eintraege.putIfAbsent(messageId, status) == null;
+            if (eintraege.putIfAbsent(messageId, status) != null) {
+                return false;
+            }
+            absenderJeId.put(messageId, absender);
+            betreffJeId.put(messageId, betreff);
+            herkunftJeId.put(messageId, quelle);
+            return true;
         }
 
         @Override
@@ -346,6 +383,19 @@ class MailErfassenGmailTest {
                 return false;
             }
             eintraege.put(messageId, MailStatus.ERFASST);
+            return true;
+        }
+
+        @Override
+        public boolean ausQuarantaeneGmail(MandantCode mandant, String messageId, Optional<String> absender,
+                                           Optional<String> betreff) {
+            if (!ausQuarantaene(mandant, messageId)) {
+                return false;
+            }
+            herkunft.add(MailHerkunft.GMAIL_LABEL);
+            herkunftJeId.put(messageId, MailHerkunft.GMAIL_LABEL);
+            absenderJeId.put(messageId, absender);
+            betreffJeId.put(messageId, betreff);
             return true;
         }
 

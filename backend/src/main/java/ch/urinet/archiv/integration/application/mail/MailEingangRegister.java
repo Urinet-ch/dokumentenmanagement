@@ -40,5 +40,14 @@ public interface MailEingangRegister {
      */
     boolean ausQuarantaene(MandantCode mandant, String messageId);
 
+    /**
+     * Übernimmt eine Nachricht aus der Quarantäne über Gmail und aktualisiert Herkunft, Absender und Betreff;
+     * Absenderprüfungsdaten bleiben unverändert.
+     *
+     * @return {@code false}, wenn sie nicht (mehr) in der Quarantäne steht
+     */
+    boolean ausQuarantaeneGmail(MandantCode mandant, String messageId, Optional<String> absender,
+                                Optional<String> betreff);
+
     void dokumenteSetzen(MandantCode mandant, String messageId, List<UUID> dokumente);
 }

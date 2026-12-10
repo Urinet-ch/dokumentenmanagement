@@ -87,6 +87,22 @@ public class JdbcMailEingangRegister implements MailEingangRegister {
     }
 
     @Override
+    public boolean ausQuarantaeneGmail(MandantCode mandant, String messageId, Optional<String> absender,
+                                       Optional<String> betreff) {
+        try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
+                verbindung.prepareStatement("update " + tabelle(mandant) + " set status = 'ERFASST', "
+                        + "herkunft = 'GMAIL_LABEL', absender = ?, betreff = ?, zeit = clock_timestamp() "
+                        + "where message_id = ? and status = 'QUARANTAENE'")) {
+            aendern.setString(1, absender.orElse(null));
+            aendern.setString(2, betreff.orElse(null));
+            aendern.setString(3, messageId);
+            return aendern.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw JdbcMailKonfiguration.fehler("Mail nicht durch Gmail aus der Quarantäne übernommen", e);
+        }
+    }
+
+    @Override
     public void dokumenteSetzen(MandantCode mandant, String messageId, List<UUID> dokumente) {
         try (Connection verbindung = datenquelle.get().getConnection(); PreparedStatement aendern =
                 verbindung.prepareStatement("update " + tabelle(mandant) + " set dokument_ids = ? "
