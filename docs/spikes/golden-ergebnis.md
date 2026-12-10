@@ -329,6 +329,25 @@ unverändert). Läufe nur auf dem Abstimmungsteil (30 Belege), Modell `google/ge
   09.11. und 12.11.). Prototyp-Regel E3: eine Belegnummer nur aus Nullen wird leer.
 - Gate-Lauf 2026-11-12-224842 (Fabian) auf dem Merge-Commit `5b6d727` von PR #90, Prompt `v6-7a39224f2f5e`, Nachbearbeitung `nb-2026-11-12`, Modell `google/gemma-4-31B-it`, Schwelle 0.8: Prüfteil **19/20** Belege mit Art, Datum, Partner und Betrag richtig (Req 0.3), 95/100 Felder, **0 falsche Felder ab 0.8** (kleinste Schwelle mit höchstens 1 Fehler: 0.00, Req 0.9) – **bestanden**. Der eine Fehlschlag ist ein Beleg ohne Vorschlag: Aufruf ohne Modellantwort (Timeout oder HTTP-Fehler, Tokens unbekannt), kein falscher Vorschlag; mittlere KI-Zeit 12.4 s je Beleg statt rund 4 s in den Abstimmungsläufen. Kosten ca. CHF 0.007.
 
+## Lauf mit Prompt v7 (10.12.2026)
+
+Gate-Lauf von Fabian, Prompt `v7-34d1317f6ec5`, Modell `google/gemma-4-31B-it`, Nachbearbeitung `nb-2026-11-12`,
+Eingangsdatum `2026-11-10`, Schwelle 0.8:
+
+| Art | Datum | Partner | Betrag | Beleg-Nr. | Felder | Gate-Belege | Fehler ≥ 0.8 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 18/20 | 18/20 | 18/20 | 18/20 | 18/20 | 90/100 | 18/20 | 0 |
+
+- Belege 20, ohne Vorschlag 2, Nachfragen 0, Swiss QR gelesen 9; Eingabe Bild 4, Text 16.
+- Art roh (Modell) 17/20, nach Nachbearbeitung 18/20.
+- Tokens 27'336 ein / 4'437 aus (unvollständig bei 2 Belegen); Kosten ca. CHF 0.0072. KI im Mittel 27.5 s je Beleg
+  (v6: 12.4 s).
+- Ohne Vorschlag: `44_handy_foto_zwei_belege.jpg` (laut Konsole Zeitüberschreitung) und
+  `49_handy_foto_versicherung_licht.jpg` (Ursache im Bericht nicht genannt).
+
+**Ergebnis:** Req 0.3 ist mit 18/20 Belegen mit Art, Datum, Partner und Betrag richtig (Schwelle ≥ 18) erfüllt;
+ab der Schwelle 0.8 gibt es 0 falsche Felder.
+
 ## Realitätsprüfung (echte Belege, 09.11.2026)
 
 Lauf `2026-11-09-191327-realitaet`, gestartet von Fabian auf demselben Stand wie der Gate-Lauf (Prompt

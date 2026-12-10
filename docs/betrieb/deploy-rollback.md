@@ -61,6 +61,10 @@ gh run view <lauf-id>
 gh run rerun <lauf-id>
 ```
 
+GitHub erlaubt die Wiederholung nur bis 30 Tage nach dem ursprünglichen Lauf
+([GitHub-Dokumentation](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs)).
+Ist diese Frist abgelaufen, kann dieser Lauf nicht mehr erneut ausgeführt werden.
+
 Das ist kein Datenbank-Rollback. Hat der fehlgeschlagene Lauf die Datenbank
 bereits verändert oder eine Migration teilweise ausgeführt, zuerst den
 tatsächlichen Datenbankstand und die Rückwärtskompatibilität der alten
