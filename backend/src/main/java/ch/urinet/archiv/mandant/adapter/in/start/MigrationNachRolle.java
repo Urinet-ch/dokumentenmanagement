@@ -30,6 +30,11 @@ public class MigrationNachRolle implements ConfigSourceInterceptor {
             ConfigValue rolle = context.proceed("archiv.rolle");
             Set<String> rollen = rolle == null ? Set.of() : Rollen.lesen(rolle.getValue());
             boolean kurzlebigerProzess = rollen.size() == 1 && rollen.stream().anyMatch(KURZLEBIGE_ROLLEN::contains);
+            ConfigValue ohneEigentuemer = context.proceed("archiv.db.kommando-ohne-eigentuemer");
+            if (rollen.equals(Set.of("kommando")) && ohneEigentuemer != null
+                    && Boolean.parseBoolean(ohneEigentuemer.getValue())) {
+                return null;
+            }
             return kurzlebigerProzess ? context.proceed(name) : null;
         }
 
