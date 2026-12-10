@@ -7,7 +7,6 @@ import os
 import pathlib
 import re
 import signal
-import stat
 import subprocess
 import sys
 import tempfile
@@ -153,12 +152,12 @@ def workspace(job):
                 raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
             if not ziel.is_relative_to(directory) or (ziel.exists() and not ziel.is_file()):
                 raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
-        try:
-            metadata = entry.stat()
-        except FileNotFoundError:
-            continue
-        if stat.S_ISREG(metadata.st_mode):
-            file_size = metadata.st_size
+        if entry.is_file():
+            try:
+                file_size = entry.stat().st_size
+            except FileNotFoundError:
+                # Laufende Werkzeuge löschen Zwischendateien jederzeit.
+                continue
             size += file_size
             if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
