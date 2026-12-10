@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @QuarkusTest
@@ -58,6 +59,37 @@ class DokumentArchivLoeschschutzTest {
         }
     }
 
+    @Test
+    void rollbackVon198StelltLoeschschutzVon193WiederHer() throws Exception {
+        String schema = "rollback_" + UUID.randomUUID().toString().replace("-", "");
+        try (Connection verbindung = datenbank.getConnection()) {
+            verbindung.setAutoCommit(false);
+            try (Statement befehl = verbindung.createStatement()) {
+                befehl.execute("create schema " + schema);
+                befehl.execute("set local search_path to " + schema);
+                befehl.execute("create table dokument (status text not null, archiviert timestamp)");
+                for (String sql : changesetSql("193-dokument-archiviert-loeschschutz.xml")) {
+                    sqlAusfuehren(befehl, sql);
+                }
+                for (String sql : changesetSql("198-dokument-archiviert-truncate-schema.xml")) {
+                    sqlAusfuehren(befehl, sql);
+                }
+                befehl.execute(rollbackSql("198-dokument-archiviert-truncate-schema.xml"));
+
+                befehl.execute("insert into dokument values ('NEU', null)");
+                assertThatCode(() -> befehl.execute("truncate table dokument")).doesNotThrowAnyException();
+                befehl.execute("insert into dokument values ('ARCHIVIERT', null), "
+                        + "('ARCHIVIERT', current_timestamp), ('NEU', null)");
+                assertVerboten(verbindung, "delete from dokument where archiviert is null and status = 'ARCHIVIERT'");
+                assertVerboten(verbindung, "delete from dokument where archiviert is not null");
+                assertVerboten(verbindung, "truncate table dokument");
+                assertThat(befehl.executeUpdate("delete from dokument where status = 'NEU'")).isEqualTo(1);
+            } finally {
+                verbindung.rollback();
+            }
+        }
+    }
+
     private static void assertVerboten(Connection verbindung, String sql) throws SQLException {
         Savepoint savepoint = verbindung.setSavepoint();
         try (Statement befehl = verbindung.createStatement()) {
@@ -81,6 +113,16 @@ class DokumentArchivLoeschschutzTest {
                 }
             }
             return List.copyOf(sql);
+        }
+    }
+
+    private static String rollbackSql(String datei) throws Exception {
+        String resource = "db/mandant/changesets/" + datei;
+        try (InputStream xml = DokumentArchivLoeschschutzTest.class.getClassLoader().getResourceAsStream(resource)) {
+            assertThat(xml).as(resource).isNotNull();
+            var dokument = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(xml);
+            Element rollback = (Element) dokument.getElementsByTagName("rollback").item(0);
+            return rollback.getElementsByTagName("sql").item(0).getTextContent();
         }
     }
 

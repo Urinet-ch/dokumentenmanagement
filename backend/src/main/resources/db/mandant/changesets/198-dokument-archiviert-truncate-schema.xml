@@ -33,8 +33,7 @@
                 create or replace function dokument_archiviert_nicht_loeschen() returns trigger language plpgsql as $$
                 begin
                     if tg_op = 'DELETE' then
-                        if old.status = 'ARCHIVIERT' and old.archiviert is not null
-                                and (new.status is distinct from old.status or new.archiviert is null) then
+                        if old.status = 'ARCHIVIERT' then
                             raise exception 'dokument: archivierte Zeilen dürfen nicht gelöscht werden'
                                 using errcode = 'insufficient_privilege';
                         end if;
