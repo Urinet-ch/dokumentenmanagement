@@ -331,7 +331,8 @@ public class WebseitenSchritte {
     @Dann("das Zugriffsprotokoll enthält die fehlgeschlagene Prüfung des Webseiten-Schlüssels ohne Geheimnis")
     public void fehlgeschlageneSchluesselpruefungProtokolliert() throws SQLException {
         ApiToken token = ApiToken.lesen(absenderToken).orElseThrow();
-        String sql = "select details from " + new MandantCode("urinet").schema()
+        String sql = "select details, details ->> 'grund' as grund from "
+                + new MandantCode("urinet").schema()
                 + ".zugriff_protokoll where aktion = 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN' "
                 + "and details ->> 'tokenId' = ?";
         try (Connection verbindung = datenbank.get().getConnection();
@@ -339,6 +340,7 @@ public class WebseitenSchritte {
             abfrage.setString(1, token.id());
             try (var zeilen = abfrage.executeQuery()) {
                 assertThat(zeilen.next()).isTrue();
+                assertThat(zeilen.getString("grund")).isEqualTo("ABSENDER_ABGELEHNT");
                 assertThat(zeilen.getString("details")).contains(token.id())
                         .doesNotContain(token.geheimnis(), token.text());
                 assertThat(zeilen.next()).isFalse();

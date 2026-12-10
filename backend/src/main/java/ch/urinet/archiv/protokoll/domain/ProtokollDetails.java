@@ -191,6 +191,11 @@ public record ProtokollDetails(String grund, String sha256, String fehlercode, R
         return new ProtokollDetails(null, null, null, null, null, null, null, null, tokenId);
     }
 
+    /** Details einer fehlgeschlagenen Schlüsselprüfung: Kennung und kontrollierter Ablehnungsgrund. */
+    public static ProtokollDetails token(String tokenId, String grund) {
+        return new ProtokollDetails(grund, null, null, null, null, null, null, null, tokenId);
+    }
+
     /**
      * Aufbewahrungsregel einer Dokumentart: Jahre und «ab» (beide {@code null} heisst unbefristet) sowie die
      * gesetzliche Pflicht, die über die Sperre entscheidet. Nur Werte der Regel, keine Werte eines Dokuments.
