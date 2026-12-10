@@ -239,6 +239,30 @@ public class MailSchritte {
                 neueId());
     }
 
+    @Angenommen("im Postfach liegt eine Mail von «{}» ohne bestätigte Absenderprüfung")
+    public void mailOhneBestaetigung(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(), false);
+    }
+
+    @Angenommen("im Postfach liegt eine Mail von «{}» mit negativem Prüfergebnis")
+    public void mailMitNegativemPruefergebnis(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(),
+                "mail-auth; dmarc=fail header.from=example.invalid");
+    }
+
+    @Angenommen("im Postfach liegt eine Mail von «{}» mit Prüfergebnissen in mehreren Köpfen")
+    public void mailMitMehrerenPruefergebnissen(String von) throws Exception {
+        letztesPdf = Testdateien.pdf();
+        zustellen(nachricht(von, "Synthetische Nachricht", null, "Siehe Anhang.",
+                List.of(new Teil("synthetisch.pdf", letztesPdf, "application/pdf"))), neueId(),
+                "mail-auth; spf=pass smtp.mailfrom=example.invalid",
+                "mail-auth; dmarc=pass header.from=example.invalid");
+    }
+
     @Angenommen("im Postfach liegt eine Mail von «{}» vom «{}» mit dem Betreff «{}» und diesen Anhängen:")
     public void mailMitAnhaengen(String von, String datum, String betreff, DataTable tabelle) throws Exception {
         List<Teil> teile = new ArrayList<>();
@@ -306,6 +330,7 @@ public class MailSchritte {
         // unverändert zustellen (ohne saveChanges), damit Kopf und Aufbau wie von Gmail bleiben
         MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()),
                 new ByteArrayInputStream(roh.getBytes(StandardCharsets.UTF_8)));
+        nachricht.setHeader("Authentication-Results", "mail-auth; dmarc=pass header.from=example.invalid");
         postfaecher.get("urinet").zustellen(nachricht);
         nachrichten.add(messageId);
         letzteNachricht = nachricht;
@@ -451,6 +476,28 @@ public class MailSchritte {
     public void eingangOhneDokument(String mandant, String status) throws SQLException {
         assertThat(status(mandant, nachrichten.getLast())).isEqualTo(status);
         assertThat(dokumentIds(mandant, nachrichten.getLast())).isEmpty();
+    }
+
+    @Dann("«mail_eingang» von «{}» speichert den Herkunftsnachweis «{}» mit authserv-id «{}» und DMARC «{}»")
+    public void herkunftsnachweis(String mandant, String grund, String authservId, String dmarc) throws SQLException {
+        Map<String, Object> nachweis = zeile("select absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                + "dmarc_ergebnis from " + schema(mandant) + ".mail_eingang where message_id = ?",
+                gespeichert(nachrichten.getLast()));
+        assertThat(nachweis).containsEntry("absender_bestaetigt", grund.equals("BESTAETIGT"))
+                .containsEntry("absender_pruefung_grund", grund)
+                .containsEntry("authserv_id", authservId)
+                .containsEntry("dmarc_ergebnis", dmarc);
+    }
+
+    @Dann("«mail_eingang» von «{}» speichert den Herkunftsnachweis «{}» ohne authserv-id und DMARC «{}»")
+    public void herkunftsnachweisOhneAuthservId(String mandant, String grund, String dmarc) throws SQLException {
+        Map<String, Object> nachweis = zeile("select absender_bestaetigt, absender_pruefung_grund, authserv_id, "
+                + "dmarc_ergebnis from " + schema(mandant) + ".mail_eingang where message_id = ?",
+                gespeichert(nachrichten.getLast()));
+        assertThat(nachweis).containsEntry("absender_bestaetigt", false)
+                .containsEntry("absender_pruefung_grund", grund)
+                .containsEntry("authserv_id", null)
+                .containsEntry("dmarc_ergebnis", dmarc);
     }
 
     @Dann("«mail_eingang» von «{word}» führt die zweite Mail als «{word}» ohne Dokument")
@@ -709,7 +756,26 @@ public class MailSchritte {
     }
 
     private void zustellen(MimeMessage nachricht, String messageId) throws Exception {
+        zustellen(nachricht, messageId, true);
+    }
+
+    private void zustellen(MimeMessage nachricht, String messageId, boolean bestaetigt) throws Exception {
+        zustellen(nachricht, messageId, bestaetigt
+                ? new String[]{"mail-auth (synthetic receiver); dmarc=pass (aligned) "
+                        + "reason=\"synthetic; marker\" header.from=example.invalid"}
+                : new String[0]);
+    }
+
+    private void zustellen(MimeMessage nachricht, String messageId, String... authenticationResults) throws Exception {
         nachricht.saveChanges();
+        nachricht.removeHeader("Authentication-Results");
+        for (int i = 0; i < authenticationResults.length; i++) {
+            if (i == 0) {
+                nachricht.setHeader("Authentication-Results", authenticationResults[i]);
+            } else {
+                nachricht.addHeader("Authentication-Results", authenticationResults[i]);
+            }
+        }
         nachricht.setHeader("Message-ID", messageId);
         postfaecher.get("urinet").zustellen(nachricht);
         nachrichten.add(messageId);

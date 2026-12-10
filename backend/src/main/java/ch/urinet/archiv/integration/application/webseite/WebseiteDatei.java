@@ -94,18 +94,18 @@ public class WebseiteDatei {
                 Optional.of(id), ip.map(IpAdresse::gekuerzt), ProtokollDetails.KEINE));
     }
 
-    public DokumentDatei.Dateiort erfassungVorbereiten(ch.urinet.archiv.sicherheit.domain.Benutzer benutzer, UUID id) {
-        var dokument = dokumente.lesen(benutzer, id);
+    public DokumentDatei.Dateiort erfassungVorbereiten(Sichtregel sichtregel, UUID id) {
+        var dokument = dokumente.lesen(sichtregel, id);
         if (dokument.status() == ch.urinet.archiv.dokument.domain.DokumentStatus.VERWORFEN) {
             throw new FachFehler(Fehlercode.NICHT_GEFUNDEN);
         }
         try {
-            return datei.finden(Sichtregel.fuer(benutzer), id, DateiRolle.PDFA, 0);
+            return datei.finden(sichtregel, id, DateiRolle.PDFA, 0);
         } catch (FachFehler e) {
             if (e.code() != Fehlercode.NICHT_GEFUNDEN) {
                 throw e;
             }
-            return datei.finden(Sichtregel.fuer(benutzer), id, DateiRolle.ORIGINAL, 1);
+            return datei.finden(sichtregel, id, DateiRolle.ORIGINAL, 1);
         }
     }
 

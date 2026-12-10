@@ -85,6 +85,7 @@ class SicherheitsHeaderTest {
         pruefeCsp(antwort);
         assertThat(antwort.headers().getList("X-Content-Type-Options"))
                 .extracting(io.restassured.http.Header::getValue).containsExactly("nosniff");
+        assertThat(antwort.header("Referrer-Policy")).isEqualTo("strict-origin-when-cross-origin");
         assertThat(antwort.header("Permissions-Policy"))
                 .isEqualTo("camera=(self), microphone=(), geolocation=(), payment=(), usb=()");
         assertThat(antwort.header("Cross-Origin-Opener-Policy")).isEqualTo("same-origin");

@@ -394,6 +394,29 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
     }
 
     @Override
+    public Zugangserneuerung zugangErneuern(String mandant, String id, Set<ErforderlicheAktion> aktionen,
+                                             Duration gueltigkeit) {
+        try {
+            aktivieren(mandant, id, false);
+            sitzungenBeenden(mandant, id);
+            googleLoesen(mandant, id);
+            int entferntePasskeys = zugangsdatenEntfernen(mandant, id);
+            aktionenHinzufuegen(mandant, id, aktionen);
+            aktivieren(mandant, id, true);
+            Instant einladungSeit = clock.instant();
+            einladen(mandant, id, aktionen, gueltigkeit);
+            return new Zugangserneuerung(entferntePasskeys, einladungSeit);
+        } catch (RuntimeException fehler) {
+            try {
+                aktivieren(mandant, id, false);
+            } catch (RuntimeException sperrfehler) {
+                fehler.addSuppressed(sperrfehler);
+            }
+            throw fehler;
+        }
+    }
+
+    @Override
     public void sitzungenBeenden(String mandant, String id) {
         benutzerAbrufen(mandant, id);
         nur204(request("POST", user(id) + "/logout", null, null, false, Set.of(204)));
@@ -421,6 +444,33 @@ public class KeycloakAdminAdapter implements IdentitaetsDienst, AbgleichIdentita
                         null, null, false, Set.of(204)));
             }
         }
+    }
+
+    private int zugangsdatenEntfernen(String mandant, String id) {
+        benutzerAbrufen(mandant, id);
+        JsonNode credentials = json(request("GET", user(id) + "/credentials", null, null, true, Set.of()));
+        if (!credentials.isArray()) {
+            throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+        }
+        int entferntePasskeys = 0;
+        for (JsonNode credential : credentials) {
+            if (!credential.isObject() || !credential.path("id").isTextual()
+                    || !credential.path("type").isTextual()) {
+                throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+            }
+            String typ = credential.path("type").textValue();
+            String credentialId;
+            try {
+                credentialId = segment(credential.path("id").textValue());
+            } catch (IllegalArgumentException e) {
+                throw fehler(Fehlercode.IDENTITAETSDIENST_FEHLER);
+            }
+            if (PASSKEY_TYP.equals(typ)) {
+                entferntePasskeys++;
+            }
+            nur204(request("DELETE", user(id) + "/credentials/" + credentialId, null, null, false, Set.of(204)));
+        }
+        return entferntePasskeys;
     }
 
     @Override

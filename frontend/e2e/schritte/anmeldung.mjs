@@ -124,6 +124,14 @@ Then('hat Keycloak die Abmeldung erhalten', async function () {
   assert.ok(abmeldung.id_token_hint, 'id_token_hint fehlt');
 });
 
+Then(/^hat Keycloak (\d+) Abmeldungen erhalten$/, async function (anzahl) {
+  await this.seite.getByRole('button', { name: KNOPF_ANMELDEN, exact: true }).waitFor();
+  assert.equal(this.keycloak.abmeldungen.length, Number(anzahl));
+  const abmeldung = this.keycloak.abmeldungen.at(-1);
+  assert.equal(abmeldung.post_logout_redirect_uri, `${new URL(basisUrl).origin}/`);
+  assert.ok(abmeldung.id_token_hint, 'id_token_hint fehlt');
+});
+
 Then(/^sehe ich den Knopf «(.+)»$/, async function (name) {
   await this.seite.getByRole('button', { name, exact: true }).waitFor();
 });

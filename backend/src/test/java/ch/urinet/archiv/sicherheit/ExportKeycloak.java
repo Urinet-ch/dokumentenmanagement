@@ -77,7 +77,8 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
                         "/opt/keycloak/themes/urinet-archiv")
                 .withCommand("start-dev", "--import-realm")
                 .withExposedPorts(8080)
-                .waitingFor(Wait.forHttp("/realms/urinet-archiv").forPort(8080)
+                .waitingFor(Wait.forHttp("/realms/urinet-archiv/.well-known/openid-configuration")
+                        .forPort(8080).forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(3)));
         keycloak.start();
         basisUrl = "http://" + keycloak.getHost() + ":" + keycloak.getMappedPort(8080);
@@ -145,7 +146,8 @@ public class ExportKeycloak implements QuarkusTestResourceLifecycleManager {
                              "/opt/keycloak/data/import/realm-export.json")
                      .withCommand("start-dev", "--import-realm")
                      .withExposedPorts(8080)
-                     .waitingFor(Wait.forHttp("/realms/urinet-archiv").forPort(8080)
+                     .waitingFor(Wait.forHttp("/realms/urinet-archiv/.well-known/openid-configuration")
+                             .forPort(8080).forStatusCode(200)
                              .withStartupTimeout(Duration.ofMinutes(3)));
              GenericContainer<?> client = new GenericContainer<>(
                      "curlimages/curl:8.23.0@sha256:a134550be58ab783810e613ae96fd253c38f7bdd16d9bf9be350700c7a29ac06")

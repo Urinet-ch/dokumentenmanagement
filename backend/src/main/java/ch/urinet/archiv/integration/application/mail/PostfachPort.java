@@ -1,5 +1,6 @@
 package ch.urinet.archiv.integration.application.mail;
 
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 
 import java.nio.file.Path;
@@ -51,6 +52,10 @@ public interface PostfachPort {
         default void zerlegungAbgelehnt(String messageId) throws Exception {
             throw new IllegalStateException("Nachricht kann nicht als abgelehnt verbucht werden");
         }
+
+        default void zerlegungAbgelehnt(String messageId, Absenderpruefung absenderpruefung) throws Exception {
+            zerlegungAbgelehnt(messageId);
+        }
     }
 
     /** IMAP-Ordner nach der Verarbeitung (Req 1.4, 1.5). */
@@ -63,12 +68,24 @@ public interface PostfachPort {
      *
      * @param messageId Message-ID; fehlt sie im Kopf, {@code sha256:<Prüfsumme der Nachricht>}
      * @param absender  Adresse aus {@code From}, nur wenn es genau eine gibt
+     * @param absenderpruefung begrenztes Ergebnis des konfigurierten Empfangsservers, ohne vollständige Kopfzeilen
      * @param eml       die Nachricht unverändert (RFC 5322)
      * @param anhaenge  alle Teile, die kein Text der Nachricht sind, decodiert, auch aus angehängten Nachrichten
      * @param text      Text der Nachricht ({@code text/plain}, sonst {@code text/html} ohne Markup), leer ohne Text
      */
     record Nachricht(String messageId, Optional<String> absender, Optional<String> betreff, Optional<Instant> datum,
-                     Path eml, List<Anhang> anhaenge, String text) {
+                     Path eml, List<Anhang> anhaenge, String text, Absenderpruefung absenderpruefung) {
+        public Nachricht(String messageId, Optional<String> absender, Optional<String> betreff, Optional<Instant> datum,
+                         Path eml, List<Anhang> anhaenge, String text) {
+            this(messageId, absender, betreff, datum, eml, anhaenge, text, Absenderpruefung.NICHT_ERMITTELT);
+        }
+
+        public Nachricht(String messageId, Optional<String> absender, Optional<String> betreff, Optional<Instant> datum,
+                         Path eml, List<Anhang> anhaenge, String text, boolean absenderBestaetigt) {
+            this(messageId, absender, betreff, datum, eml, anhaenge, text,
+                    Absenderpruefung.ausBestaetigung(absenderBestaetigt));
+        }
+
         public Nachricht {
             Objects.requireNonNull(messageId, "messageId");
             Objects.requireNonNull(absender, "absender");
@@ -77,6 +94,11 @@ public interface PostfachPort {
             Objects.requireNonNull(eml, "eml");
             anhaenge = List.copyOf(anhaenge);
             Objects.requireNonNull(text, "text");
+            Objects.requireNonNull(absenderpruefung, "absenderpruefung");
+        }
+
+        public boolean absenderBestaetigt() {
+            return absenderpruefung.bestaetigt();
         }
     }
 

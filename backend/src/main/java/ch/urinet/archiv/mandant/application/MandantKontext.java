@@ -29,6 +29,7 @@ public class MandantKontext {
 
     private static final ThreadLocal<MandantCode> AKTUELL = new ThreadLocal<>();
     private static final ThreadLocal<MandantCode> PROVISIONIERUNG = new ThreadLocal<>();
+    private static final ThreadLocal<MandantCode> ABBAU_MANIFEST = new ThreadLocal<>();
 
     private final Instance<RequestContextController> kontrollen;
     private final MandantAusAnmeldung anmeldung;
@@ -61,6 +62,56 @@ public class MandantKontext {
     /** Wahr, wenn der aktuelle Thread genau diesen Mandanten provisioniert. */
     public boolean inProvisionierung(MandantCode code) {
         return code.equals(PROVISIONIERUNG.get());
+    }
+
+    /** Eng begrenzter Zugriff für das Schlussmanifest eines deaktivierten, noch nicht abgebauten Mandanten. */
+    public <T> T zurAbbauManifest(MandantCode code, Supplier<T> arbeit) {
+        MandantCode bereits = ABBAU_MANIFEST.get();
+        if (!code.equals(AKTUELL.get()) || (bereits != null && !bereits.equals(code))) {
+            throw new IllegalStateException("Schlussmanifest nur im passenden Mandanten-Kontext");
+        }
+        boolean gesetzt = bereits == null;
+        if (gesetzt) {
+            ABBAU_MANIFEST.set(code);
+        }
+        try {
+            return arbeit.get();
+        } finally {
+            if (gesetzt) {
+                ABBAU_MANIFEST.remove();
+            }
+        }
+    }
+
+    /** Öffnet den Mandanten-Kontext für einen Manifestauftrag und erlaubt dabei die Auflösung nach Deaktivierung. */
+    public <T> T mitAbbauManifest(MandantCode code, Supplier<T> arbeit) {
+        if (ABBAU_MANIFEST.get() != null) {
+            throw new IllegalStateException("Schlussmanifest läuft bereits");
+        }
+        ABBAU_MANIFEST.set(code);
+        try {
+            return mit(code, arbeit);
+        } finally {
+            ABBAU_MANIFEST.remove();
+        }
+    }
+
+    public void mitAbbauManifest(MandantCode code, Runnable arbeit) {
+        mitAbbauManifest(code, () -> {
+            arbeit.run();
+            return null;
+        });
+    }
+
+    public void zurAbbauManifest(MandantCode code, Runnable arbeit) {
+        zurAbbauManifest(code, () -> {
+            arbeit.run();
+            return null;
+        });
+    }
+
+    public boolean inAbbauManifest(MandantCode code) {
+        return code.equals(ABBAU_MANIFEST.get());
     }
 
     public void mit(MandantCode code, Runnable arbeit) {

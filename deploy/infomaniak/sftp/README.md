@@ -78,6 +78,7 @@ Nur Pfade und Schalter als Umgebungsvariablen, nie Schlüssel (tech.md Regel 7):
 | `ARCHIV_SFTP_MAX_DATEIEN_PRO_SITZUNG` | `1` | maximale Anzahl Uploads je Sitzung |
 | `ARCHIV_SFTP_MAX_GESAMTGROESSE_PRO_SITZUNG_BYTES` | `209715200` | maximale übertragene Datenmenge je Sitzung (200 MiB) |
 
+Datei- und Sitzungsgrenze dürfen je höchstens 200 MiB betragen; grössere konfigurierte Werte verhindern den Start.
 Die Schlüsseldateien werden ausschliesslich als schreibgeschützte Datei-Mounts unter `/run/secrets/` bereitgestellt.
 Umgebungsvariablen enthalten nur Dateipfade und Konfigurationswerte, nie Schlüssel oder deren Inhalte; Schlüssel
 liegen weder im Image noch im Repository. Die absolute Sitzungsdauer ist in design.md nicht festgelegt; 30 Minuten

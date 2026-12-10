@@ -11,6 +11,7 @@ import ch.urinet.archiv.dokument.domain.DokumentStatus;
 import ch.urinet.archiv.gemeinsam.domain.FachFehler;
 import ch.urinet.archiv.gemeinsam.domain.Fehlercode;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 
@@ -36,8 +37,9 @@ public class WebseitenPflege {
     public record Bestaetigungsangaben(Bestaetigung daten, Aenderung zusatz) {
     }
 
-    public Dokument bestaetigen(Benutzer benutzer, UUID id, int version, Supplier<Bestaetigungsangaben> eingabe) {
-        Dokument d = lesen.lesen(benutzer, id);
+    public Dokument bestaetigen(Sichtregel sichtregel, Benutzer benutzer, UUID id, int version,
+                                Supplier<Bestaetigungsangaben> eingabe) {
+        Dokument d = lesen.lesen(sichtregel, id);
         if (d.version() != version) {
             throw new FachFehler(Fehlercode.VERSION_KONFLIKT);
         }
@@ -49,22 +51,23 @@ public class WebseitenPflege {
             version = aendern.aendern(benutzer, id, version, angaben::zusatz);
         }
         if (angaben.daten().art() != null) {
-            Dokument aktuell = lesen.lesen(benutzer, id);
+            Dokument aktuell = lesen.lesen(sichtregel, id);
             arten.zusatzPruefen(angaben.daten().art(), aktuell.zusatz() == null ? "{}" : aktuell.zusatz());
         }
         bestaetigen.bestaetigen(benutzer, id, version, angaben.daten());
-        return lesen.lesen(benutzer, id);
+        return lesen.lesen(sichtregel, id);
     }
 
-    public Dokument aendern(Benutzer benutzer, UUID id, int version, boolean nurArchiviert,
+    public Dokument aendern(Sichtregel sichtregel, Benutzer benutzer, UUID id, int version, boolean nurArchiviert,
                             Supplier<Aenderung> eingabe) {
+        lesen.lesen(sichtregel, id);
         aendern.aendern(benutzer, id, version, () -> {
             // Der gemeinsame Dienst hat hier bereits die Dokumentzeile gesperrt und die Version erneut geprüft.
-            if (nurArchiviert && lesen.lesen(benutzer, id).status() != DokumentStatus.ARCHIVIERT) {
+            if (nurArchiviert && lesen.lesen(sichtregel, id).status() != DokumentStatus.ARCHIVIERT) {
                 throw new FachFehler(Fehlercode.STATUS_KONFLIKT);
             }
             return eingabe.get();
         });
-        return lesen.lesen(benutzer, id);
+        return lesen.lesen(sichtregel, id);
     }
 }

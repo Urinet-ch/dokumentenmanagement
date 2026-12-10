@@ -184,6 +184,15 @@ public class QuellenSchritte {
                 Map.of("konfiguration", konfiguration));
     }
 
+    @Wenn("«{word}» die Gmail-Quelle «{word}» mit geänderter Serverkonfiguration setzt")
+    public void gmailServerkonfigurationAendern(String benutzer, String code) throws SQLException {
+        Map<String, Object> konfiguration = Map.of("host", "imap.gmail.com", "port", 993,
+                "benutzer", "synthetisch-neu@example.invalid", "label", "Synthetisches Label",
+                "seit", "2020-01-01", "ohneAnhang", false, "maxJeLauf", 25);
+        antwort = aendern(alsBenutzer(benutzer), code, version(benutzer, code),
+                Map.of("konfiguration", konfiguration));
+    }
+
     @Angenommen("ein Gmail-Label mit einer synthetischen Nachricht existiert")
     public void gmailLabelAnlegen() throws Exception {
         gmailPostfach = TestPostfach.neu();

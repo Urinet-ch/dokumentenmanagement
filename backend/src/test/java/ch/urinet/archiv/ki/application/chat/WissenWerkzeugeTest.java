@@ -1,6 +1,7 @@
 package ch.urinet.archiv.ki.application.chat;
 
 import ch.urinet.archiv.mandant.domain.MandantCode;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.application.Verweigerung;
@@ -59,7 +60,7 @@ class WissenWerkzeugeTest {
     };
     private final WissenWerkzeuge werkzeuge = new WissenWerkzeuge(lesen, null,
             new WissenKonfiguration("test", 100, 1, 100, 100, 3, 100, 100),
-            eintraege::add, new WerkzeugTransaktion());
+            new InMemoryZugriffProtokoll(eintraege::add), new WerkzeugTransaktion());
 
     @Test
     void kuerztUnicodeOhneQuellenZuVerlierenUndProtokolliert() {
@@ -101,7 +102,8 @@ class WissenWerkzeugeTest {
                 return index;
             }
         };
-        return new WissenWerkzeuge(l, suche, null, eintraege::add, new WerkzeugTransaktion());
+        return new WissenWerkzeuge(l, suche, null, new InMemoryZugriffProtokoll(eintraege::add),
+                new WerkzeugTransaktion());
     }
 
     @Test

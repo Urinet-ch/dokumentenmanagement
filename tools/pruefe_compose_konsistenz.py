@@ -21,6 +21,7 @@ DOCKERFILES = (
 )
 EIGENE_IMAGES = {
     "api": "archiv:current",
+    "migration": "archiv:current",
     "db": "archiv:db-current",
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
@@ -156,11 +157,25 @@ def pruefe_compose(compose):
 
     for name, dienst in sorted(dienste.items()):
         ort = f"services.{name}"
+        if name == "migration":
+            secret_namen = {
+                str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
+                for eintrag in dienst.get("secrets", [])
+            }
+            if not {"archiv_db_owner", "namenssperre_salz"} <= secret_namen:
+                melde("MIGRATION_SECRETS", f"{ort}.secrets",
+                      "Migration benötigt Eigentümer- und Namenssperre-Secrets.")
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
-        if (health.get("disable") or not test or test in (["NONE"], "NONE")
-                or not dauer(health.get("interval")) or not dauer(health.get("timeout"))
-                or not positiv(health.get("retries"))):
+        healthcheck_fehlt = (
+            health.get("disable")
+            or not test
+            or test in (["NONE"], "NONE")
+            or not dauer(health.get("interval"))
+            or not dauer(health.get("timeout"))
+            or not positiv(health.get("retries"))
+        )
+        if name != "migration" and healthcheck_fehlt:
             melde("HEALTHCHECK", ort, "Aktiver Healthcheck mit positiven Grenzen fehlt.")
         if not limit(dienst.get("mem_limit")) or not positiv(dienst.get("cpus")):
             melde("RESSOURCEN", ort, "Positives Speicher- und CPU-Limit erforderlich.")
@@ -285,7 +300,9 @@ def pruefe_compose(compose):
 
 def pruefe_probe(compose):
     befunde = pruefe_keycloak_java_opts(compose) + pruefe_traefik_regeln(compose)
-    restore_secrets = {"archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
+    restore_secrets = {
+        "archiv_api_token_pepper", "archiv_db_app", "s3_probe_zugang_id", "s3_probe_zugang_geheimnis",
+    }
     s3_secrets = {"s3_app_zugang_id", "s3_app_zugang_geheimnis",
                   "s3_probe_zugang_id", "s3_probe_zugang_geheimnis"}
 
@@ -345,6 +362,16 @@ def pruefe_probe(compose):
         if name == "restore" and umgebung.get("ARCHIV_RESTORE_QUELLSTUFE") != "A":
             melde("PROBE_RESTORE_QUELLSTUFE", f"{ort}.environment.ARCHIV_RESTORE_QUELLSTUFE",
                   "Restore-Quellstufe muss in der Probe A sein.")
+        if (umgebung.get("ARCHIV_DB_MIGRATION_SEPARAT") == "false"
+                and "api" in str(umgebung.get("ARCHIV_ROLLE", "")).split(",")):
+            if (umgebung.get("ARCHIV_SECRETS_PFLICHT_MIGRATION") != "archiv_db_owner"
+                    or "archiv_db_owner" not in quellen):
+                melde("PROBE_MIGRATION_SECRETS", f"{ort}.secrets",
+                      "API mit eigener Migration benötigt nur das Eigentümer-Secret als Migrationspflicht.")
+        if ({"api", "kommando"} & set(str(umgebung.get("ARCHIV_ROLLE", "")).split(","))
+                and "archiv_api_token_pepper" not in quellen):
+            melde("PROBE_TOKEN_SECRET", f"{ort}.secrets",
+                  "API und Kommando benötigen das API-Token-Pepper-Secret.")
         if (image.startswith("archiv:")
                 and not image.startswith(("archiv:kc-", "archiv:db-"))
                 and not {"s3_app_zugang_id", "s3_app_zugang_geheimnis"} <= secret_dateien
@@ -352,7 +379,8 @@ def pruefe_probe(compose):
             melde("PROBE_S3_CREDENTIALS", f"{ort}.environment.QUARKUS_S3_AWS_CREDENTIALS_TYPE",
                   "Ohne beide S3-Secret-Dateien muss der Credentials-Typ anonymous sein.")
         if name == "restore" and quellen != restore_secrets:
-            melde("PROBE_RESTORE_SECRETS", ort, "Restore benötigt ausschliesslich Probe-S3- und Probe-DB-Secrets.")
+            melde("PROBE_RESTORE_SECRETS", ort,
+                  "Restore benötigt ausschliesslich Probe-S3-, Probe-DB- und Token-Pepper-Secrets.")
         if name != "restore" and (quellen | ziele) & s3_secrets:
             melde("PROBE_S3_SECRETS", ort, "Nur restore darf S3-Secrets erhalten.")
     if compose.get("name") == "archiv-probe":

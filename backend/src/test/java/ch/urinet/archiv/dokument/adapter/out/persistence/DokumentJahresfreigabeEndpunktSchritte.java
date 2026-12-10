@@ -6,6 +6,8 @@ import ch.urinet.archiv.ablage.domain.AbgelegteDatei;
 import ch.urinet.archiv.ablage.domain.DateiSchluessel;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.ki.chat.TestChatAgent;
+import ch.urinet.archiv.ki.domain.chat.ChatEreignis;
 import ch.urinet.archiv.konfiguration.application.KonfigurationCache;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.stapel.StapelRundlaufPdf;
@@ -31,6 +33,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -62,6 +65,9 @@ public class DokumentJahresfreigabeEndpunktSchritte {
 
     @Inject
     KonfigurationCache konfigurationCache;
+
+    @Inject
+    TestChatAgent chatAgent;
 
     private UUID dokument2025;
     private UUID dokument2026;
@@ -137,6 +143,14 @@ public class DokumentJahresfreigabeEndpunktSchritte {
         assertThat(antwort.statusCode()).as(antwort.asString()).isEqualTo(204);
         if (jahr == JAHR_1) freigegeben = true;
         else freigegeben2026 = true;
+    }
+
+    @Angenommen("der Testagent verwendet das für 2025 markierte Dokument")
+    public void chatDokument() {
+        chatAgent.folge(List.of(new ChatEreignis.WerkzeugStart("dokument_zeigen"),
+                new ChatEreignis.WerkzeugErgebnis("dokument_zeigen", Map.of(),
+                        List.of(new ChatEreignis.QuellDokument(dokument2025, "Synthetischer Titel")),
+                        Optional.empty()), new ChatEreignis.Text("Antwort eins"), new ChatEreignis.Ende(10, 2)));
     }
 
     @Wenn("das erste Dokument zusätzlich für das Jahr {int} bestätigt markiert wird")

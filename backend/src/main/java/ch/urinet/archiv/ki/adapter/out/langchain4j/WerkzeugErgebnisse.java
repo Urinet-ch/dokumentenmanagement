@@ -46,6 +46,15 @@ final class WerkzeugErgebnisse {
         for (JsonNode frist : wurzel.path("fristen")) {
             dokument(frist.path("dokument"), dokumente);
         }
+        if ("kennzahl".equals(name)) {
+            for (JsonNode id : wurzel.path("belegIds")) {
+                dokumentId(id, dokumente);
+            }
+        } else if ("offene_posten".equals(name)) {
+            for (JsonNode posten : wurzel.path("posten")) {
+                dokumentId(posten.path("id"), dokumente);
+            }
+        }
         Optional<ChatEreignis.Datenstand> datenstand = Optional.empty();
         JsonNode stand = wurzel.path("datenstand");
         if (stand.isObject()) {
@@ -56,7 +65,34 @@ final class WerkzeugErgebnisse {
                 ? wissen(wurzel) : Optional.empty();
         Map<String, Object> parameter = parameter(json, argumente);
         return new ChatEreignis.WerkzeugErgebnis(name, parameter, List.copyOf(dokumente.values()),
-                datenstand, wissen, kontextstufe(name, wurzel), suchweg(name, parameter, wurzel));
+                datenstand, wissen, kontextstufe(name, wurzel), suchweg(name, parameter, wurzel),
+                finanzSichtVollstaendig(name, wurzel, dokumente.size()));
+    }
+
+    private static boolean finanzSichtVollstaendig(String name, JsonNode wurzel, int anzahlIds) {
+        if ("kennzahl".equals(name)) {
+            JsonNode anzahl = wurzel.path("datenstand").path("anzahl");
+            JsonNode fremdwaehrung = wurzel.path("fremdwaehrungAusgeschlossen");
+            return wurzel.path("belegIds").isArray() && anzahl.isIntegralNumber()
+                    && anzahl.asLong(-1) == anzahlIds && wurzel.path("belegIds").size() == anzahlIds
+                    && fremdwaehrung.isIntegralNumber() && fremdwaehrung.asLong(-1) == 0;
+        }
+        if ("offene_posten".equals(name)) {
+            JsonNode gesamt = wurzel.path("gesamt");
+            return wurzel.path("posten").isArray() && gesamt.isIntegralNumber()
+                    && gesamt.asLong(-1) == anzahlIds && wurzel.path("posten").size() == anzahlIds;
+        }
+        return false;
+    }
+
+    private static void dokumentId(JsonNode id, Map<String, ChatEreignis.QuellDokument> ziel) {
+        if (!id.isTextual()) return;
+        try {
+            UUID uuid = UUID.fromString(id.textValue());
+            ziel.putIfAbsent(uuid.toString(), new ChatEreignis.QuellDokument(uuid, ""));
+        } catch (IllegalArgumentException e) {
+            // Ein ungültiges Ergebnis bleibt unvollständig.
+        }
     }
 
     private static String suchweg(String name, Map<String, Object> parameter, JsonNode antwort) {

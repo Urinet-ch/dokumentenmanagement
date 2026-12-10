@@ -6,6 +6,7 @@ import ch.urinet.archiv.integration.application.mail.PostfachPort;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Abruf;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.GmailFortschritt;
 import ch.urinet.archiv.integration.application.mail.PostfachPort.Ziel;
+import ch.urinet.archiv.integration.domain.mail.Absenderpruefung;
 import ch.urinet.archiv.integration.domain.mail.Postfach;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import jakarta.mail.Session;
@@ -50,12 +51,14 @@ class ImapPostfachTest {
     @Test
     void zerlegungsgrenzeFuehrtInQuarantaeneUndNaechsteNachrichtWirdVerarbeitet() throws Exception {
         TestPostfach test = TestPostfach.neu();
-        String erste = zustellenVerschachtelt(test, "INBOX");
+        String erste = zustellenVerschachtelt(test, "INBOX",
+                Optional.of("mail-auth; dmarc=pass header.from=example.invalid"));
         String zweite = zustellen(test, "Synthetische Nachricht");
         Postfach zugang = new Postfach(TestPostfach.HOST, TestPostfach.port(), test.login());
         List<String> gelesen = new ArrayList<>();
 
         List<String> abgelehnt = new ArrayList<>();
+        List<Absenderpruefung> pruefungen = new ArrayList<>();
         PostfachPort.Verarbeiter verarbeiter = new PostfachPort.Verarbeiter() {
             @Override
             public Ziel verarbeiten(PostfachPort.Nachricht nachricht) {
@@ -64,16 +67,19 @@ class ImapPostfachTest {
             }
 
             @Override
-            public void zerlegungAbgelehnt(String id) {
+            public void zerlegungAbgelehnt(String id, Absenderpruefung absenderpruefung) {
                 abgelehnt.add(id);
+                pruefungen.add(absenderpruefung);
             }
         };
-        assertThat(postfachMitGrenze().abrufen(zugang, test.passwort(), 10, verarbeiter))
+        assertThat(postfachMitGrenze("mail-auth").abrufen(zugang, test.passwort(), 10, verarbeiter))
                 .isEqualTo(new Abruf(2, 0));
         assertThat(test.ordner("Quarantaene")).containsExactly(erste);
         assertThat(test.ordner("Archiviert")).containsExactly(zweite);
         assertThat(gelesen).containsExactly(zweite);
         assertThat(abgelehnt).containsExactly(erste);
+        assertThat(pruefungen).containsExactly(new Absenderpruefung(true, Absenderpruefung.Grund.BESTAETIGT,
+                Optional.of("mail-auth"), Absenderpruefung.DmarcErgebnis.PASS));
     }
 
     @Test
@@ -95,7 +101,7 @@ class ImapPostfachTest {
             }
 
             @Override
-            public void zerlegungAbgelehnt(String id) {
+            public void zerlegungAbgelehnt(String id, Absenderpruefung absenderpruefung) {
                 abgelehnt.add(id);
             }
         };
@@ -120,7 +126,7 @@ class ImapPostfachTest {
             }
 
             @Override
-            public void zerlegungAbgelehnt(String id) {
+            public void zerlegungAbgelehnt(String id, Absenderpruefung absenderpruefung) {
                 throw new IllegalStateException("synthetischer Speicherfehler");
             }
         };
@@ -132,6 +138,11 @@ class ImapPostfachTest {
     }
 
     private String zustellenVerschachtelt(TestPostfach test, String ordner) throws Exception {
+        return zustellenVerschachtelt(test, ordner, Optional.empty());
+    }
+
+    private String zustellenVerschachtelt(TestPostfach test, String ordner,
+                                          Optional<String> authenticationResults) throws Exception {
         MimeBodyPart text = new MimeBodyPart();
         text.setText("Synthetischer Text");
         MimeMultipart innen = new MimeMultipart("mixed");
@@ -141,10 +152,14 @@ class ImapPostfachTest {
         MimeMultipart aussen = new MimeMultipart("mixed");
         aussen.addBodyPart(teil);
         MimeMessage nachricht = new MimeMessage(Session.getInstance(new Properties()));
+        nachricht.setFrom("inhaber@example.invalid");
         nachricht.setContent(aussen);
         nachricht.saveChanges();
         String id = "<" + UUID.randomUUID() + ">";
         nachricht.setHeader("Message-ID", id);
+        if (authenticationResults.isPresent()) {
+            nachricht.setHeader("Authentication-Results", authenticationResults.get());
+        }
         test.zustellen(nachricht);
         if (!"INBOX".equals(ordner)) {
             test.kopieren("INBOX", ordner, id);
@@ -153,10 +168,14 @@ class ImapPostfachTest {
     }
 
     private ImapPostfach postfachMitGrenze() {
+        return postfachMitGrenze("");
+    }
+
+    private ImapPostfach postfachMitGrenze(String authservId) {
         return new ImapPostfach(Duration.ofSeconds(10), "Archiviert", "Quarantaene",
                 Optional.of(Path.of(System.getProperty("user.dir"), "target", "greenmail", "ca.pem")), verzeichnis,
-                60_000_000L, Duration.ofHours(1), 100 * 1024, Clock.systemUTC(), 1, Duration.ofSeconds(5),
-                Duration.ofMillis(500));
+                60_000_000L, Duration.ofHours(1), 100 * 1024, authservId, Clock.systemUTC(), 1,
+                Duration.ofSeconds(5), Duration.ofMillis(500));
     }
 
     @Test

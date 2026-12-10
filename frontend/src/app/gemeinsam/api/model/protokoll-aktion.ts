@@ -50,6 +50,11 @@ export const ProtokollAktion = {
     SteuerMarkierungAendern: 'STEUER_MARKIERUNG_AENDERN',
     SteuerMarkierungBestaetigen: 'STEUER_MARKIERUNG_BESTAETIGEN',
     SteuerMarkierungAblehnen: 'STEUER_MARKIERUNG_ABLEHNEN',
+    SchluesselAnlegen: 'SCHLUESSEL_ANLEGEN',
+    SchluesselAendern: 'SCHLUESSEL_AENDERN',
+    SchluesselWiderruf: 'SCHLUESSEL_WIDERRUF',
+    SchluesselRotation: 'SCHLUESSEL_ROTATION',
+    SchluesselPruefungFehlgeschlagen: 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN',
 } as const;
 export type ProtokollAktion = typeof ProtokollAktion[keyof typeof ProtokollAktion];
 

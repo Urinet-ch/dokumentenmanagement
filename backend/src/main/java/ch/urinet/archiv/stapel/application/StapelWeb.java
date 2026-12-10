@@ -6,6 +6,7 @@ import ch.urinet.archiv.konfiguration.domain.SteuerMandantenart;
 import ch.urinet.archiv.sicherheit.application.Sichtbarkeit;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
 import ch.urinet.archiv.sicherheit.domain.Rolle;
+import ch.urinet.archiv.sicherheit.domain.Sichtregel;
 import jakarta.enterprise.context.ApplicationScoped;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
@@ -90,11 +91,19 @@ public class StapelWeb {
     public Optional<Seitenvorschau> vorschau(UUID id, int nummer, Benutzer benutzer)
             throws IOException, InterruptedException {
         var protokoll = speicher.lesen(id);
-        if (jahresfreigabeDokumente(benutzer)) {
-            if (protokoll.isEmpty() || !stapelVollstaendigSichtbar(protokoll.get(), benutzer)
-                    || protokoll.get().seiten().stream().noneMatch(seite -> seite.nummer() == nummer)) {
-                return Optional.empty();
-            }
+        var seite = protokoll.flatMap(wert -> wert.seiten().stream()
+                .filter(eintrag -> eintrag.nummer() == nummer)
+                .findFirst());
+        boolean uneingeschraenkt = Sichtregel.fuer(benutzer).uneingeschraenkt();
+        if (jahresfreigabeDokumente(benutzer)
+                && (protokoll.isEmpty() || !stapelVollstaendigSichtbar(protokoll.get(), benutzer)
+                || seite.isEmpty())) {
+            return Optional.empty();
+        }
+        if (!uneingeschraenkt
+                && (protokoll.isEmpty() || seite.isEmpty()
+                || !vorschauseiteSichtbar(protokoll.get(), seite.get(), benutzer))) {
+            return Optional.empty();
         }
         var stapel = trennung.laden(id);
         if (stapel.isEmpty() || nummer < 1 || nummer > stapel.get().seiten().size()) {
@@ -105,11 +114,7 @@ public class StapelWeb {
         try {
             Path original = temporär.resolve("original.pdf");
             originalPort.nachArbeitsdateiKopieren(mandant.pruefen(), stapel.get(), original);
-            UUID dokumentId = protokoll.flatMap(wert -> wert.seiten().stream()
-                    .filter(seite -> seite.nummer() == nummer)
-                    .map(StapelWebSpeicher.Seite::dokumentId)
-                    .filter(java.util.Objects::nonNull)
-                    .findFirst()).orElse(null);
+            UUID dokumentId = seite.map(StapelWebSpeicher.Seite::dokumentId).orElse(null);
             return Optional.of(new Seitenvorschau(seitenbild.png(original, nummer), dokumentId));
         } finally {
             dateienLoeschen(temporär);
@@ -148,6 +153,15 @@ public class StapelWeb {
                 .filter(geprueft -> sichtbarkeit.sichtbareDokumentIds(benutzer, geprueft.dokumentIds())
                         .containsAll(geprueft.dokumentIds()))
                 .isPresent();
+    }
+
+    private boolean vorschauseiteSichtbar(StapelWebSpeicher.Protokoll protokoll, StapelWebSpeicher.Seite seite,
+                                           Benutzer benutzer) {
+        if (seite.dokumentId() != null) {
+            return sichtbarkeit.sichtbareDokumentIds(benutzer, List.of(seite.dokumentId()))
+                    .contains(seite.dokumentId());
+        }
+        return stapelVollstaendigSichtbar(protokoll, benutzer);
     }
 
     private Optional<GepruefterStapel> stapelPruefen(StapelWebSpeicher.Protokoll protokoll) {

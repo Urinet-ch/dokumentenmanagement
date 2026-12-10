@@ -30,7 +30,7 @@ Funktionalität: Upload von Dateien
       | fax.tif    | NEU    |
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion   | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | ERFASSEN |          |    |       |            |
+      | inhaber-urinet | INHABER | ERFASSEN |          | 127.0.0.1 |       |            |
     Und steht jedes neue Dokument im Status «NEU» als «PERSONAL» mit Quelle «UPLOAD» und Erfasser «inhaber-urinet»
     Und hält das Archiv zu jeder neuen Datei die SHA-256 der gesendeten Bytes mit Empfangszeitpunkt fest
     Und liegt jede neue Datei unverändert unter «eingang/» im Bucket von «urinet»

@@ -1,0 +1,715 @@
+#!/usr/bin/env python3
+"""Startet das Deploy-Compose lokal mit Wegwerf-Daten und synthetischen Zugangsdaten."""
+
+import argparse
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import shutil
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+ROOT = Path(__file__).resolve().parents[1]
+COMPOSE_FILE = ROOT / "deploy/infomaniak/compose.yml"
+SECRET_NAMES = (
+    "archiv_db_app",
+    "archiv_api_token_pepper",
+    "archiv_db_owner",
+    "s3_app_zugang_id",
+    "s3_app_zugang_geheimnis",
+    "infomaniak_ai_token",
+    "archiv_manifest_key",
+    "archiv_data_key",
+    "archiv_smtp_passwort",
+    "namenssperre_salz",
+    "keycloak_verwaltung_secret",
+    "keycloak_smtp_passwort",
+    "archiv_db_postgres",
+    "archiv_db_owner_scram",
+    "archiv_db_app_scram",
+    "keycloak_db_scram",
+    "keycloak_db",
+    "keycloak_admin",
+    "google_client_id",
+    "google_client_secret",
+    "archiv_sftp_hostkey",
+    "archiv_sftp_schluessel",
+)
+
+
+class ProbeFehler(RuntimeError):
+    """Ein Schritt der lokalen Deploy-Probe ist fehlgeschlagen."""
+
+
+def ausfuehren(command, *, cwd=None, env=None, timeout=1800, ausgabe_bei_fehler=True):
+    try:
+        result = subprocess.run(
+            command,
+            cwd=cwd,
+            env=env,
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        ausgabe = exc.stdout or ""
+        if isinstance(ausgabe, bytes):
+            ausgabe = ausgabe.decode(errors="replace")
+        if ausgabe:
+            print(ausgabe, file=sys.stderr, end="" if ausgabe.endswith("\n") else "\n")
+        raise ProbeFehler(f"Zeitüberschreitung bei: {command[0]}") from exc
+    if result.returncode != 0:
+        if ausgabe_bei_fehler and result.stdout:
+            print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
+        raise ProbeFehler(f"Befehl fehlgeschlagen (Exit {result.returncode}): {command[0]}")
+    return result.stdout.strip()
+
+
+def pruefe_voraussetzungen():
+    for programm in ("docker", "git", "mvn", "npm", "openssl", "tar"):
+        if shutil.which(programm) is None:
+            raise ProbeFehler(f"Voraussetzung fehlt: {programm}")
+    ausfuehren(["docker", "info"], timeout=30, ausgabe_bei_fehler=False)
+    ausfuehren(["docker", "compose", "version"], timeout=30)
+
+
+def schreibe_secret(secrets_dir, name, value):
+    path = secrets_dir / name
+    path.write_bytes(value)
+    path.chmod(0o600)
+
+
+def scram_verifier(password):
+    salt = secrets.token_bytes(16)
+    salted = hashlib.pbkdf2_hmac("sha256", password, salt, 4096)
+    stored_key = hashlib.sha256(hmac.new(salted, b"Client Key", hashlib.sha256).digest()).digest()
+    server_key = hmac.new(salted, b"Server Key", hashlib.sha256).digest()
+    return "SCRAM-SHA-256$4096:{}${}:{}\n".format(
+        base64.b64encode(salt).decode("ascii"),
+        base64.b64encode(stored_key).decode("ascii"),
+        base64.b64encode(server_key).decode("ascii"),
+    ).encode("ascii")
+
+
+def bereite_secrets(temp):
+    secrets_dir = temp / "secrets"
+    secrets_dir.mkdir(mode=0o700)
+    passwoerter = {}
+    for name in ("archiv_db_owner", "archiv_db_app", "keycloak_db"):
+        passwort = secrets.token_urlsafe(32).encode("ascii")
+        passwoerter[name] = passwort
+        schreibe_secret(secrets_dir, name, passwort + b"\n")
+        schreibe_secret(secrets_dir, name + "_scram", scram_verifier(passwort))
+    for name in SECRET_NAMES:
+        if name in passwoerter or name in {
+            "archiv_db_owner_scram", "archiv_db_app_scram", "keycloak_db_scram", "archiv_manifest_key",
+            "archiv_data_key", "namenssperre_salz",
+        }:
+            continue
+        schreibe_secret(secrets_dir, name, (secrets.token_urlsafe(32) + "\n").encode("ascii"))
+
+    schreibe_secret(secrets_dir, "archiv_data_key", base64.b64encode(secrets.token_bytes(32)) + b"\n")
+    schreibe_secret(secrets_dir, "namenssperre_salz", base64.b64encode(secrets.token_bytes(32)) + b"\n")
+    ausfuehren(
+        [
+            "openssl", "genpkey", "-algorithm", "RSA", "-pkeyopt", "rsa_keygen_bits:2048",
+            "-out", str(secrets_dir / "archiv_manifest_key"),
+        ],
+        timeout=30,
+    )
+    (secrets_dir / "archiv_manifest_key").chmod(0o600)
+    return secrets_dir
+
+
+def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose"):
+    secrets_dir = temp / "secrets"
+    lines = [
+        "services:",
+        "  db:",
+        f"    image: {db_image}",
+        "    networks: !override [intern]",
+        "  migration:",
+        f"    image: {migration_image}",
+        "    networks: !override [intern]",
+        "  api:",
+        f"    image: {api_image}",
+        "    environment:",
+        "      ARCHIV_ROLLE: api",
+        '      ARCHIV_KEYCLOAK_ADMIN_URL: ""',
+        '      QUARKUS_OIDC_TENANT_ENABLED: "false"',
+        "    depends_on: !reset []",
+        "    labels: !reset {}",
+        "    networks: !override [intern]",
+        "  kc:",
+        "    networks: !override [intern]",
+        "    labels: !reset {}",
+        "  sftp:",
+        "    networks: !override [intern]",
+        "    labels: !reset {}",
+        "networks:",
+        "  intern:",
+        f"    name: {project}-intern",
+        "    internal: true",
+        "  web-archiv: !reset {}",
+        "volumes:",
+    ]
+    for name in ("daten", "arbeit", "eingang"):
+        lines.extend((f"  {name}:", f"    name: {project}-{name}"))
+    lines.append("secrets:")
+    for name in SECRET_NAMES:
+        lines.extend((f"  {name}:", f"    file: {json.dumps(str(secrets_dir / name))}"))
+    override = temp / f"{override_name}.override.yml"
+    if migration_dev:
+        migration_index = lines.index("  migration:") + 2
+        lines[migration_index:migration_index] = [
+            "    read_only: false",
+            "    mem_limit: 2g",
+            "    cpus: 2.0",
+        ]
+    override.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    override.chmod(0o600)
+    return override
+
+
+def compose_command(project, override, *args, compose_file=COMPOSE_FILE):
+    return [
+        "docker", "compose", "--project-name", project,
+        "--file", str(compose_file), "--file", str(override), *args,
+    ]
+
+
+def probe_env():
+    env = os.environ.copy()
+    env["ARCHIV_SFTP_ALLOWED_CIDRS"] = "127.0.0.1/32"
+    return env
+
+
+def pruefe_namen_frei(project):
+    containers = subprocess.run(
+        ["docker", "ps", "--all", "--quiet", "--filter", f"label=com.docker.compose.project={project}"],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    if containers.returncode != 0:
+        raise ProbeFehler("Der Status der isolierten Testressourcen konnte nicht geprüft werden.")
+    if containers.stdout.strip():
+        raise ProbeFehler("Der zufällig gewählte Compose-Projektname ist bereits belegt.")
+    for kind, name in (
+        ("volume", f"{project}-daten"),
+        ("volume", f"{project}-arbeit"),
+        ("volume", f"{project}-eingang"),
+        ("network", f"{project}-intern"),
+    ):
+        result = subprocess.run(
+            ["docker", kind, "inspect", name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if result.returncode == 0:
+            raise ProbeFehler(f"Ressource besteht bereits; sie bleibt unangetastet: {kind}")
+
+
+def pruefe_compose_isolation(project, override, compose_file, temp, *, pruefe_frei=False):
+    modell = json.loads(ausfuehren(
+        compose_command(project, override, "config", "--format", "json", compose_file=compose_file),
+        env=probe_env(), timeout=30,
+    ))
+    for art in ("volumes", "networks"):
+        for eintrag in modell.get(art, {}).values():
+            name = eintrag.get("name", "")
+            if eintrag.get("external") or not name.startswith((f"{project}-", f"{project}_")):
+                raise ProbeFehler(f"Compose-{art} ist nicht auf das eigene Projekt begrenzt: {name}")
+            if pruefe_frei:
+                kind = "volume" if art == "volumes" else "network"
+                result = subprocess.run(
+                    ["docker", kind, "inspect", name], text=True,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=False,
+                )
+                if result.returncode == 0:
+                    raise ProbeFehler(f"Ressource besteht bereits; sie bleibt unangetastet: {kind} {name}")
+                meldung = result.stderr.lower()
+                if f"no such {kind}" not in meldung and f"{kind} {name.lower()} not found" not in meldung:
+                    raise ProbeFehler(f"Ressource konnte nicht geprüft werden: {kind} {name}")
+    secrets_dir = (temp / "secrets").resolve()
+    for name, eintrag in modell.get("secrets", {}).items():
+        datei = eintrag.get("file")
+        if eintrag.get("external") or not datei or not Path(datei).resolve().is_relative_to(secrets_dir):
+            raise ProbeFehler(f"Compose-Secret liegt nicht im eigenen temporären Verzeichnis: {name}")
+
+
+def baue_image(tag, backend, timeout=3600):
+    # Ohne Keycloak-Dienst soll Readiness trotzdem Datenbank und Mandantenschemas prüfen.
+    ausfuehren(
+        [
+            "mvn", "-ntp", "-f", str(backend / "pom.xml"), "package", "-Dmaven.test.skip=true",
+            "-Dquarkus.oidc.health.enabled=false",
+        ],
+        cwd=backend.parent,
+        timeout=timeout,
+    )
+    ausfuehren(
+        ["docker", "build", "--tag", tag, "--file", str(backend / "src/main/docker/Dockerfile.jvm"), str(backend)],
+        timeout=timeout,
+    )
+
+
+def exportiere_stand(ref, target):
+    target.mkdir(parents=True)
+    archive = target / "quellstand.tar"
+    with archive.open("wb") as stream:
+        completed = subprocess.run(
+            ["git", "-C", str(ROOT), "archive", "--format=tar", ref, "backend", "frontend",
+             "deploy/infomaniak/compose.yml"],
+            stdout=stream,
+            stderr=subprocess.PIPE,
+            check=False,
+        )
+    if completed.returncode != 0:
+        raise ProbeFehler("Quellstand für die Vorversion konnte nicht gelesen werden.")
+    with tarfile.open(archive, mode="r:") as tar:
+        tar.extractall(target, filter="data")
+    archive.unlink()
+    target_frontend = target / "frontend"
+    ausfuehren(["npm", "ci", "--include=dev", "--prefix", str(target_frontend)], cwd=target, timeout=1200)
+    builder_package = json.loads((target_frontend / "node_modules/@angular/build/package.json").read_text())
+    frontend_package = json.loads((target_frontend / "package.json").read_text())
+    if builder_package["version"] != frontend_package["devDependencies"]["@angular/build"]:
+        raise ProbeFehler("Der Frontend-Build benötigt @angular/build aus den Entwicklungsabhängigkeiten.")
+    return target / "backend"
+
+
+def baue_mandanten_image(backend, temp, tag):
+    context = temp / "mandanten-build"
+    (context / "backend").parent.mkdir(parents=True)
+    shutil.copytree(
+        backend,
+        context / "backend",
+        ignore=shutil.ignore_patterns(".dockerignore", "target", "node_modules", "test"),
+    )
+    shutil.copytree(backend.parent / "frontend/openapi", context / "frontend/openapi")
+    probe_stub = context / "backend/src/main/java/ch/urinet/archiv/mandant/adapter/out/stub"
+    probe_stub.mkdir(parents=True)
+    (probe_stub / "MandantBucketLokaleProbe.java").write_text(
+        """package ch.urinet.archiv.mandant.adapter.out.stub;
+
+import ch.urinet.archiv.mandant.application.MandantBucket;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+
+@Alternative
+@Priority(1)
+@ApplicationScoped
+public class MandantBucketLokaleProbe implements MandantBucket {
+    @Override
+    public void einrichten(String bucket) {
+    }
+
+    @Override
+    public boolean entfernenWennLeer(String bucket) {
+        return true;
+    }
+}
+""",
+        encoding="utf-8",
+    )
+    dockerfile = temp / "Dockerfile.mandant"
+    namespace = {"m": "http://maven.apache.org/POM/4.0.0"}
+    pom = ET.parse(backend / "pom.xml")
+    quarkus_version = pom.findtext(
+        ".//m:quarkus.platform.version", namespaces=namespace
+    )
+    if not quarkus_version:
+        raise ProbeFehler("Die Quarkus-Version fehlt in der Maven-Konfiguration.")
+    cucumber_version = pom.findtext(".//m:quarkus-cucumber.version", namespaces=namespace)
+    if not cucumber_version:
+        raise ProbeFehler("Die Quarkus-Cucumber-Version fehlt in der Maven-Konfiguration.")
+    dockerfile.write_text(
+        "\n".join(
+            (
+                "FROM maven:3.9.11-eclipse-temurin-25",
+                "RUN groupadd --system --gid 10001 archiv && useradd --system --uid 10001 --gid archiv "
+                "--create-home archiv && install -d -o 10001 -g 10001 /workspace/backend "
+                "/workspace/frontend/openapi /opt/maven-repository "
+                "/var/lib/archiv/arbeit",
+                "WORKDIR /workspace/backend",
+                "COPY --chown=10001:10001 backend/ .",
+                "COPY --chown=10001:10001 frontend/openapi/ /workspace/frontend/openapi/",
+                "USER 10001:10001",
+                "RUN mvn -ntp -Dmaven.repo.local=/opt/maven-repository "
+                f"dependency:get -Dartifact=io.quarkus:quarkus-devui:{quarkus_version} && "
+                "mvn -ntp -Dmaven.repo.local=/opt/maven-repository "
+                f"dependency:get -Dartifact=io.quarkus:quarkus-devui-deployment:{quarkus_version} && "
+                "mvn -ntp -Dmaven.repo.local=/opt/maven-repository "
+                f"dependency:get -Dartifact=io.quarkus.qute:qute-debug:{quarkus_version} && "
+                "mvn -ntp -Dmaven.repo.local=/opt/maven-repository "
+                f"dependency:get -Dartifact=io.quarkiverse.cucumber:quarkus-cucumber-deployment:{cucumber_version} && "
+                "mvn -ntp -Dmaven.repo.local=/opt/maven-repository dependency:resolve-plugins && "
+                "mvn -ntp -Dmaven.repo.local=/opt/maven-repository -Dquarkus.quinoa=false "
+                "-DincludeScope=test dependency:resolve && mvn -ntp -Dmaven.repo.local=/opt/maven-repository "
+                "-Dquarkus.quinoa=false compile",
+                "",
+            )
+        ),
+        encoding="utf-8",
+    )
+    ausfuehren(
+        ["docker", "build", "--tag", tag, "--file", str(dockerfile), str(context)],
+        timeout=3600,
+    )
+
+
+def image_bauen(base_ref, head_ref, temp, suffix, built_tags):
+    base_tag = f"archiv:kbdep-base-{suffix}"
+    tenant_tag = f"archiv:kbdep-tenant-{suffix}"
+    head_tag = f"archiv:kbdep-head-{suffix}"
+    db_tag = f"archiv:db-kbdep-{suffix}"
+    for tag in (base_tag, tenant_tag, head_tag, db_tag):
+        result = subprocess.run(
+            ["docker", "image", "inspect", tag],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        if result.returncode == 0:
+            raise ProbeFehler("Ein zufällig gewählter Test-Image-Name ist bereits belegt.")
+    base_backend = exportiere_stand(base_ref, temp / "vorversion")
+    head_backend = base_backend if base_ref == head_ref else exportiere_stand(head_ref, temp / "aktuell")
+    baue_image(base_tag, base_backend)
+    built_tags.append(base_tag)
+    baue_mandanten_image(base_backend, temp, tenant_tag)
+    built_tags.append(tenant_tag)
+    if base_ref == head_ref or subprocess.run(
+        ["git", "-C", str(ROOT), "diff", "--quiet", base_ref, head_ref, "--", "backend", "frontend"],
+        check=False,
+    ).returncode == 0:
+        ausfuehren(["docker", "image", "tag", base_tag, head_tag])
+        built_tags.append(head_tag)
+    else:
+        baue_image(head_tag, head_backend)
+        built_tags.append(head_tag)
+    ausfuehren(
+        [
+            "docker", "build", "--tag", db_tag,
+            "--file", str(ROOT / "deploy/infomaniak/db/Dockerfile"),
+            str(ROOT / "deploy/infomaniak/db"),
+        ],
+        timeout=3600,
+    )
+    built_tags.append(db_tag)
+    return base_tag, head_tag, db_tag, tenant_tag
+
+
+def starte_und_warte(project, override, service, compose_file):
+    ausfuehren(
+        compose_command(project, override, "up", "--detach", "--wait", "--wait-timeout", "600", service,
+                        compose_file=compose_file),
+        env=probe_env(),
+        timeout=660,
+    )
+
+
+def migration_ausfuehren(project, override, output_file, compose_file):
+    result = subprocess.run(
+        compose_command(project, override, "run", "--rm", "--no-deps", "migration", compose_file=compose_file),
+        env=probe_env(),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=900,
+        check=False,
+    )
+    output_file.write_text(result.stdout, encoding="utf-8")
+    if result.returncode != 0:
+        print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
+        raise ProbeFehler(f"Migrationslauf fehlgeschlagen (Exit {result.returncode}).")
+    print("Migration erfolgreich abgeschlossen.")
+
+
+def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file):
+    tenant_override = yaml_override(
+        temp, project, db_image, tenant_image, api_image, migration_dev=True, override_name="mandant"
+    )
+    pruefe_compose_isolation(project, tenant_override, compose_file, temp)
+    output_file = temp / "tenant-create.log"
+    command = """
+set -eu
+log=/tmp/mandant-anlegen.log
+mvn -o -ntp -f pom.xml -Dmaven.repo.local=/opt/maven-repository \\
+  '-Dquarkus.args=mandant anlegen urinet' -Dquarkus.quinoa=false \\
+  -Dquarkus.test.continuous-testing=disabled quarkus:dev >"$log" 2>&1 &
+pid=$!
+while kill -0 "$pid" 2>/dev/null; do
+  if grep -Fq 'Mandant urinet angelegt:' "$log"; then
+    kill -TERM "$pid"
+    wait "$pid" || true
+    cat "$log"
+    exit 0
+  fi
+  if grep -Fq '[INFO] BUILD FAILURE' "$log" || grep -Fq 'Start fehlgeschlagen:' "$log" \\
+      || grep -Fq 'Technischer Fehler:' "$log"; then
+    kill -TERM "$pid"
+    wait "$pid" || true
+    cat "$log"
+    exit 1
+  fi
+  sleep 1
+done
+status=0
+wait "$pid" || status=$?
+cat "$log"
+grep -Fq 'Mandant urinet angelegt:' "$log" && exit 0
+exit "$status"
+"""
+    command = [
+        *compose_command(
+            project,
+            tenant_override,
+            "run",
+            "--rm",
+            "--no-deps",
+            "-e",
+            "QUARKUS_PROFILE=dev",
+            "-e",
+            "QUARKUS_DATASOURCE_JDBC_URL=jdbc:postgresql://db:5432/archiv",
+            "-e",
+            "QUARKUS_DATASOURCE_USERNAME=archiv_owner",
+            "-e",
+            "QUARKUS_DATASOURCE_PASSWORD=${archiv_db_owner}",
+            "-e",
+            "QUARKUS_LIQUIBASE_USERNAME=archiv_owner",
+            "-e",
+            "QUARKUS_LIQUIBASE_PASSWORD=${archiv_db_owner}",
+            "-e",
+            "SMALLRYE_CONFIG_SOURCE_FILE_LOCATIONS=/run/secrets",
+            "-e",
+            "QUARKUS_S3_AWS_CREDENTIALS_STATIC_PROVIDER_ACCESS_KEY_ID=${s3_app_zugang_id}",
+            "-e",
+            "QUARKUS_S3_AWS_CREDENTIALS_STATIC_PROVIDER_SECRET_ACCESS_KEY=${s3_app_zugang_geheimnis}",
+            "-e",
+            "ARCHIV_ENTWICKLUNG_MINIO_PORT=9000",
+            "-e",
+            "QUARKUS_OIDC_TENANT_ENABLED=false",
+            "-e",
+            "QUARKUS_DEVSERVICES_ENABLED=false",
+            "-e",
+            "QUARKUS_QUINOA=false",
+            "-e",
+            "QUARKUS_HTTP_HOST_ENABLED=false",
+            "-e",
+            "MAVEN_OPTS=-Djansi.tmpdir=/var/lib/archiv/arbeit -Xmx1024m "
+            "-XX:MaxMetaspaceSize=256m -XX:ReservedCodeCacheSize=32m -Xss512k -XX:+UseSerialGC",
+            "--entrypoint",
+            "/bin/sh",
+            "migration",
+            "-c",
+            command,
+            compose_file=compose_file,
+        ),
+    ]
+    result = subprocess.run(
+        command,
+        env=probe_env(),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=900,
+        check=False,
+    )
+    output_file.write_text(result.stdout, encoding="utf-8")
+    if result.returncode != 0 or "Mandant urinet angelegt:" not in result.stdout:
+        print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
+        raise ProbeFehler(f"Mandant konnte mit der Vorversion nicht angelegt werden (Exit {result.returncode}).")
+    print("Vorversionsdatenbank mit Mandant vorbereitet.")
+
+
+def api_bereit(project, override, compose_file):
+    ende = time.monotonic() + 30
+    while time.monotonic() < ende:
+        result = subprocess.run(
+            compose_command(
+                project,
+                override,
+                "exec",
+                "--no-TTY",
+                "api",
+                "bash",
+                "-c",
+                "exec 3<>/dev/tcp/127.0.0.1/8080 && "
+                "printf 'GET /q/health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3",
+                compose_file=compose_file,
+            ),
+            env=probe_env(),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode == 0 and " 200 " in result.stdout:
+            print("API meldet bereit.")
+            return
+        antwort = result.stdout.strip().splitlines()
+        letzte_antwort = antwort[-1] if antwort else "keine HTTP-Antwort"
+        if result.returncode != 0:
+            letzte_antwort = f"Containerprüfung Exit {result.returncode}: {result.stdout.strip()[-300:]}"
+        time.sleep(1)
+    raise ProbeFehler(f"Die API hat den Readiness-Endpunkt nicht als bereit gemeldet ({letzte_antwort}).")
+
+
+def logs_ausgeben(project, override, migration_log, compose_file):
+    if migration_log.is_file() and migration_log.stat().st_size:
+        print("Log des Migrationslaufs:", file=sys.stderr)
+        print(migration_log.read_text(encoding="utf-8"), file=sys.stderr, end="")
+    result = subprocess.run(
+        compose_command(project, override, "logs", "--no-color", "db", "migration", "api", compose_file=compose_file),
+        env=probe_env(),
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        timeout=30,
+        check=False,
+    )
+    if result.stdout:
+        print("Container-Logs:", file=sys.stderr)
+        print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
+
+
+def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False):
+    base_tag, head_tag, db_tag, tenant_tag = images
+    migration_log = temp / f"{name}.migration.log"
+    pruefe_namen_frei(project)
+    head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head")
+    pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
+    if upgrade:
+        override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
+        compose_file = base_compose
+        pruefe_compose_isolation(project, override, compose_file, temp, pruefe_frei=True)
+    else:
+        override = head_override
+        compose_file = head_compose
+    try:
+        starte_und_warte(project, override, "db", compose_file)
+        migration_ausfuehren(project, override, migration_log, compose_file)
+        if upgrade:
+            mandant_anlegen(project, override, temp, db_tag, tenant_tag, base_tag, compose_file)
+            override, compose_file = head_override, head_compose
+            migration_ausfuehren(project, override, migration_log, compose_file)
+        starte_und_warte(project, override, "api", compose_file)
+        api_bereit(project, override, compose_file)
+    except (ProbeFehler, subprocess.TimeoutExpired) as exc:
+        print(f"Fehler im Fall «{name}»: {exc}", file=sys.stderr)
+        logs_ausgeben(project, override, migration_log, compose_file)
+        raise
+    finally:
+        cleanup_error = False
+        one_off = subprocess.run(
+            compose_command(project, override, "rm", "--force", "--stop", "migration", compose_file=compose_file),
+            env=probe_env(),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=60,
+            check=False,
+        )
+        if one_off.returncode != 0:
+            cleanup_error = True
+            print("Eigener Migrationscontainer konnte nicht entfernt werden:", file=sys.stderr)
+            print(one_off.stdout, file=sys.stderr, end="" if one_off.stdout.endswith("\n") else "\n")
+        cleanup = subprocess.run(
+            compose_command(project, override, "down", "--volumes", "--timeout", "20", compose_file=compose_file),
+            env=probe_env(),
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            timeout=60,
+            check=False,
+        )
+        if cleanup.returncode != 0:
+            cleanup_error = True
+            print("Eigene Compose-Ressourcen konnten nicht vollständig entfernt werden:", file=sys.stderr)
+            print(cleanup.stdout, file=sys.stderr, end="" if cleanup.stdout.endswith("\n") else "\n")
+        if cleanup_error and sys.exc_info()[0] is None:
+            raise ProbeFehler("Compose-Aufräumen fehlgeschlagen.")
+
+
+def images_entfernen(tags):
+    for tag in tags:
+        result = subprocess.run(
+            ["docker", "image", "rm", tag],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            print(f"Hinweis: Eigenes Test-Image nicht entfernt ({tag}).", file=sys.stderr)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--head", default="HEAD", help="Zu prüfender Git-Ref (Standard: HEAD)")
+    parser.add_argument("--base", default="origin/main", help="Vorversions-Ref (Standard: origin/main)")
+    args = parser.parse_args()
+    pruefe_voraussetzungen()
+    suffix = secrets.token_hex(6)
+    temp = Path(tempfile.mkdtemp(prefix=".archiv-deploy-probe-", dir=ROOT))
+    temp.chmod(0o700)
+    tags = []
+    try:
+        bereite_secrets(temp)
+        head_ref = ausfuehren(
+            ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.head}^{{commit}}"], timeout=30
+        )
+        base_ref = ausfuehren(
+            ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.base}^{{commit}}"], timeout=30
+        )
+        base_tag, head_tag, db_tag, tenant_tag = image_bauen(base_ref, head_ref, temp, suffix, tags)
+        images = (base_tag, head_tag, db_tag, tenant_tag)
+        base_compose = temp / "vorversion/deploy/infomaniak/compose.yml"
+        head_compose = (temp / ("vorversion" if base_ref == head_ref else "aktuell")
+                        / "deploy/infomaniak/compose.yml")
+        projekt_pruefen(
+            "leer",
+            f"kbdep-leer-{suffix}",
+            temp,
+            images,
+            head_compose,
+            base_compose,
+        )
+        projekt_pruefen(
+            "upgrade",
+            f"kbdep-upgrade-{suffix}",
+            temp,
+            images,
+            head_compose,
+            base_compose,
+            upgrade=True,
+        )
+        print("Deploy-Probe erfolgreich: leere und vorversionsmigrierte Datenbank.")
+        return 0
+    finally:
+        images_entfernen(tags)
+        shutil.rmtree(temp)
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except ProbeFehler as exc:
+        print(f"Deploy-Probe fehlgeschlagen: {exc}", file=sys.stderr)
+        raise SystemExit(1) from exc

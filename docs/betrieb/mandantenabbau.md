@@ -1,0 +1,46 @@
+# Mandanten-Vollexport und Abbau
+
+Der Vollexport schliesst vor dem Schreiben des ZIP das Manifestfenster bis zum Exportzeitpunkt. Die exportierten
+Zugriffsprotokollzeilen werden auf denselben Zeitpunkt begrenzt; spätere Zeilen gehören nicht zu diesem Export.
+Damit hat jede exportierte Zeile ein Blatt in `protokoll_blatt.jsonl`. Ein Export vom Vortag kann veraltet sein,
+wenn danach Dokumente geändert wurden. Vor einer Deaktivierung deshalb immer einen aktuellen Export erstellen und
+prüfen.
+
+Ist für denselben Tag bereits ein Schlussmanifest erstellt und sind seither neue Protokollzeilen hinzugekommen,
+scheitert ein weiterer Vollexport mit «bereits festgehalten». Den Export nach Beginn des Folgetags
+(Europe/Zurich) erneut anfordern und vor dem Abbau auf Aktualität prüfen. Diese Einschränkung gilt bis zum
+Entscheid zu Req 15.6.
+
+## Ablauf
+
+1. Vollexport anfordern: `archiv mandant export <code>`. Warten, bis der Auftrag fertig ist, und die Export-ID
+   notieren.
+2. ZIP herunterladen: `archiv mandant export <code> --download <exportId>`. Der Download ist sieben Tage verfügbar.
+   ZIP und Prüfsummen prüfen und dem Kunden zustellen, bevor der Abbau beginnt.
+3. Abbau zuerst trocken prüfen:
+   `archiv mandant abbauen <code> --nach-export <exportId> --dry-run`
+4. Nach erfolgreicher Prüfung den Mandanten deaktivieren:
+   `archiv mandant abbauen <code> --nach-export <exportId> --ausfuehren --wer <name> --grund <text>`
+   Für den Mandanten mit zusätzlicher Bestätigung `--bestaetigt-urinet` angeben. Der Mandant ist damit deaktiviert;
+   die 30-tägige Wartefrist beginnt.
+5. Nach Ablauf der Frist denselben Abbau-Aufruf mit `--ausfuehren` wiederholen. Bleiben gesperrte Objekte oder
+   Ressourcen zurück, zeigt der Bericht den unvollständigen Abbau; den Aufruf später wiederholen. Die Ausgabe nennt
+   auch die nötigen manuellen Schritte für mandantenspezifische Keycloak-Einträge.
+
+Eine Deaktivierung ist nicht rückgängig zu machen. Darum muss der Kunde den Export vor der Deaktivierung erhalten
+haben. Das ZIP wird beim Abbau aus dem Bucket entfernt.
+
+## Protokollzeilen nachrechnen
+
+Für eine Zeile aus `zugriff_protokoll.jsonl`:
+
+1. JSON-Objekt aus der Zeile lesen und das Export-Zusatzfeld `bearbeiter` entfernen. Dieses Feld ist nicht Teil der
+   gespeicherten Protokollzeile.
+2. Das übrige Objekt als UTF-8 nach RFC 8785 (JCS) kanonisieren.
+3. SHA-256 über die kanonisierten Bytes berechnen und den Hexwert kleingeschrieben ausgeben.
+4. In `protokoll_blatt.jsonl` das Blatt mit `tabelle` gleich `zugriff_protokoll` und `zeile_id` gleich der `id` der
+   Protokollzeile suchen. Dessen `sha256` muss dem berechneten Wert entsprechen.
+
+Das Verfahren oben gilt für Zeilen in `zugriff_protokoll.jsonl`. Die separate `benutzer_verzeichnis.jsonl` ist eine
+unveränderbare Benutzerhistorie und wird nicht über `protokoll_blatt` gehasht. `protokoll_blatt.jsonl` kann zusätzlich
+Blätter für `dokument_version` enthalten.

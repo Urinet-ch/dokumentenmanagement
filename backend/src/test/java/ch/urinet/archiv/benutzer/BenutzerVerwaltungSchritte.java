@@ -497,21 +497,15 @@ public class BenutzerVerwaltungSchritte {
         zweiteId = anlegen(MANDANT, name + "-zwei");
     }
 
-    @Wenn("der Inhaber den Zugang des Mitarbeiters mit der Option Passkeys zurücksetzt")
+    @Wenn("der Inhaber den Zugang des Mitarbeiters zurücksetzt und alle Zugangsdaten entfernt")
     public void zugangMitPasskeysZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body(Map.of("passkeys", true))
-                .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
-    }
-
-    @Wenn("der Inhaber den Zugang des Mitarbeiters ohne die Option Passkeys zurücksetzt")
-    public void zugangOhnePasskeysZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body(Map.of("passkeys", false))
+        antworten.add(anfrage().contentType("application/json").body(Map.of())
                 .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
     }
 
     @Wenn("der Inhaber den Zugang des Mitarbeiters mit einem ungültigen Körper zurücksetzt")
     public void zugangMitUngueltigemKoerperZuruecksetzen() {
-        antworten.add(anfrage().contentType("application/json").body("{\"passkeys\":\"ja\",\"geraet\":\"x\"}")
+        antworten.add(anfrage().contentType("application/json").body("{\"unbekannt\":true}")
                 .post(PFAD + "/" + eigeneId + "/zugang-zuruecksetzen"));
     }
 
@@ -522,12 +516,6 @@ public class BenutzerVerwaltungSchritte {
         assertThat(b.passkeys()).isZero();
         assertThat(b.aktionen()).contains(IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
                 IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP);
-    }
-
-    @Dann("hat der Mitarbeiter weiterhin {int} Passkeys")
-    public void weiterhinPasskeys(int anzahl) {
-        assertThat(antworten.getLast().statusCode()).isEqualTo(204);
-        assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).passkeys()).isEqualTo(anzahl);
     }
 
     @Dann("das Protokoll nennt nur die Zahl {int} der gelöschten Passkeys")
@@ -555,14 +543,14 @@ public class BenutzerVerwaltungSchritte {
         }
     }
 
-    @Dann("wird die Aktion wegen fehlendem Step-up abgewiesen und die Passkeys bleiben")
+    @Dann("wird die Aktion wegen fehlendem Step-up abgewiesen und Zugangsdaten bleiben unverändert")
     public void aktionOhneStepUpAbgewiesen() {
         assertThat(antworten.getLast().statusCode()).isEqualTo(401);
         assertThat(antworten.getLast().jsonPath().getString("fehlercode")).isEqualTo("STEP_UP_NOETIG");
         assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).passkeys()).isEqualTo(2);
     }
 
-    @Dann("wird die Anfrage mit 400 abgewiesen und die Passkeys bleiben")
+    @Dann("wird die Anfrage mit 400 abgewiesen und Zugangsdaten bleiben unverändert")
     public void anfrageAbgewiesen() {
         assertThat(antworten.getLast().statusCode()).isEqualTo(400);
         assertThat(identitaet.benutzerLesen(MANDANT, eigeneId).passkeys()).isEqualTo(2);

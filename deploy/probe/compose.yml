@@ -24,6 +24,9 @@ services:
       # Laut design.md kein S3-Zugriff; die API hängt nur am internen Netz.
       QUARKUS_S3_AWS_CREDENTIALS_TYPE: anonymous
       ARCHIV_ROLLE: api
+      # Isolierte Restore-Probe: die API darf ein älteres wiederhergestelltes Schema aktualisieren.
+      ARCHIV_DB_MIGRATION_SEPARAT: "false"
+      ARCHIV_SECRETS_PFLICHT_MIGRATION: archiv_db_owner
       ARCHIV_STUFE: P
       ARCHIV_ABLAGE_BUCKET_PRAEFIX: urinet-archiv-p-
       ARCHIV_ABLAGE_MAX_SPERRFRIST: P1D
@@ -45,6 +48,7 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
+      - archiv_api_token_pepper
     networks:
       - intern
     depends_on:
@@ -123,6 +127,7 @@ services:
         -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
+      - archiv_api_token_pepper
       - source: s3_probe_zugang_id
         target: s3_app_zugang_id
       - source: s3_probe_zugang_geheimnis
@@ -444,6 +449,7 @@ services:
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
+      - archiv_api_token_pepper
       - keycloak_admin
     volumes:
       - type: bind
@@ -476,6 +482,8 @@ volumes:
 secrets:
   archiv_db_app:
     file: /run/archiv-probe-secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: /run/archiv-probe-secrets/archiv_api_token_pepper
   archiv_db_owner:
     file: /run/archiv-probe-secrets/archiv_db_owner
   s3_probe_zugang_id:

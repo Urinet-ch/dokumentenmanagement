@@ -214,7 +214,8 @@ public class LangChain4jKiAdapter implements KiPort {
         String vorlage = anfrage.bildJpeg().isPresent() ? ErfassungPrompt.BENUTZER_K1 : ErfassungPrompt.BENUTZER;
         return (anfrage.beispiele().isEmpty() ? ""
                 : ErfassungPrompt.BEISPIELE.replace("{beispiele}", anfrage.beispiele()))
-                + vorlage.replace("{qr}", anfrage.qr()).replace("{text}", anfrage.text())
+                + vorlage.replace("{qr}", anfrage.qr())
+                        .replace("{text}", ErfassungPrompt.jsonZeichenkette(anfrage.text()))
                 + anfrage.fehler().map(fehler -> ErfassungPrompt.NACHFRAGE.replace("{fehler}", fehler)).orElse("");
     }
 

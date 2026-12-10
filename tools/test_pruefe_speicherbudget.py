@@ -81,6 +81,36 @@ class SpeicherbudgetTest(unittest.TestCase):
         self.assertEqual(1, ergebnis.returncode)
         self.assertIn("Dienst sftp muss nach E11 genau 96 MiB und 0.1 CPU erhalten.", ergebnis.stdout)
 
+    def test_api_und_migration_berechnen_spitzenwert_aus_geordneter_startphase(self):
+        ergebnis = self.pruefen({
+            "api": {
+                "mem_limit": 1024 * 1024 * 1024, "cpus": 0.6,
+                "depends_on": {"migration": {"condition": "service_completed_successfully"}},
+            },
+            "migration": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.6},
+            "db": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
+            "kc": {"mem_limit": 768 * 1024 * 1024, "cpus": 0.6},
+            "sftp": {"mem_limit": 96 * 1024 * 1024, "cpus": 0.1},
+        }, budget_mib=2144, budget_cpus=1.6)
+
+        self.assertEqual(0, ergebnis.returncode, ergebnis.stdout)
+        self.assertIn("Deklarierte Summe (nicht gleichzeitig): 3168 MiB, 2.2 CPU", ergebnis.stdout)
+        self.assertIn("Geordnete Startphase: höchstens 2144 MiB, 1.6 CPU", ergebnis.stdout)
+        self.assertIn("Budgetierter Spitzenwert: 2144 MiB (Budget 2144), 1.6 CPU (Budget 1.6)", ergebnis.stdout)
+
+    def test_api_ohne_erfolgreiche_migrationsabhaengigkeit_nutzt_rohsumme_und_ist_rot(self):
+        ergebnis = self.pruefen({
+            "api": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.6},
+            "migration": {"mem_limit": 1024 * 1024 * 1024, "cpus": 0.6},
+            "db": {"mem_limit": 256 * 1024 * 1024, "cpus": 0.3},
+            "kc": {"mem_limit": 768 * 1024 * 1024, "cpus": 0.6},
+            "sftp": {"mem_limit": 96 * 1024 * 1024, "cpus": 0.1},
+        }, budget_mib=2144, budget_cpus=1.6)
+
+        self.assertEqual(1, ergebnis.returncode)
+        self.assertIn("API muss auf den erfolgreichen Abschluss der Migration warten.", ergebnis.stdout)
+        self.assertIn("3168 MiB (Budget 2144)", ergebnis.stdout)
+
     def test_restore_probe_ohne_sftp_bleibt_zulaessig(self):
         ergebnis = self.pruefen({
             "api": {"mem_limit": 300 * 1024 * 1024, "cpus": 0.5},

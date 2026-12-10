@@ -551,6 +551,11 @@ public class BestaetigenSchritte {
                 .when().get("/api/v1/eingangskorb");
     }
 
+    @Dann("hat der Eingangskorb die Gesamtzahl {int}")
+    public void eingangskorbGesamtzahl(int gesamt) {
+        assertThat(antwort.jsonPath().getLong("gesamt")).isEqualTo(gesamt);
+    }
+
     @Wenn("«{word}» die Vorschau der Seite {int} von «{word}» abruft")
     public void vorschau(String benutzer, int seite, String name) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).queryParam("seite", seite)
