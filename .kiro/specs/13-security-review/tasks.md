@@ -169,7 +169,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
-- [ ] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
+- [x] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
   - `docs/sicherheit/pruefliste-betrieb.md` aus den Punkten von 43.10 und 43.12 und aus Spec 01, 16.28 bis 16.31; ohne
     Betriebswerte.
   - _Anforderungen: 6.2_
