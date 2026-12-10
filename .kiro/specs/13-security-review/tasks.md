@@ -162,7 +162,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.1_
   - _Abhängig von: 42.4_
 
-- [ ] 44.2 Angriffs-Tests aus den Missbrauchsfällen [QA] [Backend]
+- [x] 44.2 Angriffs-Tests aus den Missbrauchsfällen [QA] [Backend]
   - Tests nach 5.2 in den Features bzw. JUnit-Tests der Spec, deren Anforderung sie belegen (mit deren `@spec-NN` und
     `@req-<x.y>`); KI-Fälle gegen WireMock, Läufe gegen Infomaniak nur mit synthetischen Belegen und von Hand.
   - Liste der Tests im Bericht; fehlschlagende Tests sind Befunde und werden nicht abgeschwächt.

@@ -46,6 +46,7 @@ public class DokumentSchritte {
 
     private final Map<String, Ort> dokumente = new LinkedHashMap<>();
     private Response antwort;
+    private Map<String, Object> nichtGefundenVergleich;
     private SQLException datenbankFehler;
 
     @After
@@ -75,6 +76,24 @@ public class DokumentSchritte {
     @Wenn("«{word}» das Dokument «{word}» liest")
     public void lesen(String benutzer, String name) {
         antwort = given().auth().oauth2(Testanmeldung.token(benutzer)).when().get("/api/v1/dokumente/" + id(name));
+    }
+
+    @Dann("die Antwort auf 404 wird gespeichert")
+    public void nichtGefundenAntwortSpeichern() {
+        ProblemDetails.pruefen(antwort, 404);
+        nichtGefundenVergleich = nichtGefundenFelder(antwort);
+    }
+
+    @Dann("entspricht die Antwort der gespeicherten 404-Antwort")
+    public void nichtGefundenAntwortVergleichen() {
+        ProblemDetails.pruefen(antwort, 404);
+        assertThat(nichtGefundenFelder(antwort)).isEqualTo(nichtGefundenVergleich);
+    }
+
+    private static Map<String, Object> nichtGefundenFelder(Response antwort) {
+        return Map.of("type", antwort.path("type"), "title", antwort.path("title"),
+                "status", antwort.path("status"), "detail", antwort.path("detail"),
+                "fehlercode", antwort.path("fehlercode"));
     }
 
     @Dann("sehen die Benutzer die Dokumente so:")
