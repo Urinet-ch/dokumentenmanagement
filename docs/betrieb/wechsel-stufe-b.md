@@ -27,7 +27,7 @@ nicht als Betriebsnachweis.
 
 | Voraussetzung / offene Lücke | Erwarteter Nachweis vor dem Start |
 | --- | --- |
-| 31.2 und PR #757 | Gemergter, grüner Stand; B-Konfiguration und freigegebener Leerstartweg stimmen mit dem Deploy-Bundle überein. |
+| 31.2 und PR #757 | Geprüfter, grüner Draft; Merge in Schritt 9. B-Konfiguration und freigegebener Leerstartweg stimmen mit dem Deploy-Bundle überein. |
 | 31.3 / 1.10 | Speichermessung und Schutzprüfung auf der VPS bestanden; Netze, Ports und Secret-Zuordnung tatsächlich geprüft. |
 | 31.4 / 31.11–31.15 | Sicherung, Zweitkopie, vollständiger grüner Restore-Probelauf auf Stufe A sowie Wiederanlauf der API und Alarme belegt. |
 | 31.5 | Monitoring und Alarmierung eingerichtet und geprüft; Wartungsfenster der Restore-Probe korrekt berücksichtigt. |
