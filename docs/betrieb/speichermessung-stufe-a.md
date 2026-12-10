@@ -68,8 +68,10 @@ führt diese Schritte nicht aus.
   ```
 
   Der erste Befehl muss genau eine ID liefern. Speicherlimit und CPU-Limit
-  gehören in die manuelle Gesamtsumme; die Verbrauchsstichprobe gehört zur
-  SFTP-Spitze. IDs und Rohwerte nicht ins Repository übernehmen.
+  gehören in die manuelle Gesamtsumme. `docker stats` liefert hier nur eine
+  Stichprobe, keine Spitze; während jeder Messphase wiederholt abfragen und
+  den höchsten Wert wie bei den drei anderen Diensten festhalten. IDs und
+  Rohwerte nicht ins Repository übernehmen.
 - Ein neues geschütztes Ausgabeverzeichnis ausserhalb des Repositorys nutzen
   (Rechte 700); jede CSV wird neu mit Rechten 600 angelegt und nie
   überschrieben. Bei Fehler oder unvollständiger Messung nicht als Nachweis
