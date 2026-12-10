@@ -13,6 +13,9 @@ Entscheid zu Req 15.6.
 
 ## Ablauf
 
+Auf der VPS laufen die folgenden `archiv`-Kommandos im kurzlebigen Dienst `migration`, nicht mit `docker exec` in der
+API. Der Betriebsweg und das Wartungsfenster stehen im README unter «Admin-Kommandos auf der VPS».
+
 1. Vollexport anfordern: `archiv mandant export <code>`. Warten, bis der Auftrag fertig ist, und die Export-ID
    notieren.
 2. ZIP herunterladen: `archiv mandant export <code> --download <exportId>`. Der Download ist sieben Tage verfügbar.
