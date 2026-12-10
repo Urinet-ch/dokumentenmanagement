@@ -50,6 +50,7 @@ import ch.urinet.archiv.sicherheit.ProblemDetails;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.application.WebseitenSchluesselVerwaltung;
 import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokoll;
+import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokollTesthelfer;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import ch.urinet.archiv.sicherheit.domain.Benutzer;
@@ -520,7 +521,8 @@ class FehlerInjektionTest {
             ApiTokenVerwaltung original = ClientProxy.unwrap(apiTokens);
             AtomicInteger getroffen = new AtomicInteger();
             QuarkusMock.installMockForType(new ApiTokenVerwaltung(null, null, null, null, null,
-                    new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }))) {
+                    SchluesselEreignisProtokollTesthelfer.mitProtokoll(
+                            new InMemoryZugriffProtokoll(eintrag -> { }))) {
                 @Override
                 public List<ApiClient> liste(MandantCode mandant) {
                     getroffen.incrementAndGet();

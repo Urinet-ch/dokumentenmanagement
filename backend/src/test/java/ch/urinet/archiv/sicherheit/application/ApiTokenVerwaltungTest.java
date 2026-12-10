@@ -47,7 +47,7 @@ class ApiTokenVerwaltungTest {
             }
         }, code -> Optional.of("m_" + code.wert()), new HashSperre(1, Duration.ZERO),
                 new BenutzerVerzeichnisPflege(null), Clock.fixed(Instant.parse(jetzt), ZoneOffset.UTC),
-                new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })));
+                SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { })));
     }
 
     private Instant ablaufFuer(String jetzt, String tag) {

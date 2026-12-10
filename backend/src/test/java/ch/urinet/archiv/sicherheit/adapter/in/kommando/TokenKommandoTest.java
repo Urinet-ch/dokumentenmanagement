@@ -6,7 +6,7 @@ import ch.urinet.archiv.sicherheit.application.ApiClientRegister;
 import ch.urinet.archiv.sicherheit.application.ApiTokenVerwaltung;
 import ch.urinet.archiv.sicherheit.application.GeheimnisHasher;
 import ch.urinet.archiv.sicherheit.application.HashSperre;
-import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokoll;
+import ch.urinet.archiv.sicherheit.application.SchluesselEreignisProtokollTesthelfer;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
 import ch.urinet.archiv.sicherheit.domain.ApiToken;
 import org.junit.jupiter.api.Test;
@@ -33,7 +33,7 @@ class TokenKommandoTest {
     private final TokenKommando kommando = new TokenKommando(new ApiTokenVerwaltung(new Register(), new Hasher(),
             code -> code.wert().equals("urinet") ? Optional.of("m_urinet") : Optional.empty(),
             new HashSperre(1, Duration.ZERO), new BenutzerVerzeichnisPflege(null),
-            new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }))));
+            SchluesselEreignisProtokollTesthelfer.mitProtokoll(new InMemoryZugriffProtokoll(eintrag -> { }))));
 
     @Test
     void erstelltUndGibtDasTokenNurAufStdoutAus() {
