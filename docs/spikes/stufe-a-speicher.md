@@ -62,4 +62,4 @@ Alle anderen Apps mit Health-Check blieben gesund. Ergebnis der Auswertung:
 Testdaten: ein synthetischer 20-seitiger Bild-PDF-Scan und ein synthetisches
 12-MP-Foto aus `tools/last/testdaten_erzeugen.py`.
 
-**Bestätigung Testdaten [Fabian]:** _offen_.
+**Bestätigung Testdaten [Fabian]:** Am 10.12.2026 bestätigt – hochgeladen wurden der 20-seitige Scan und das Foto.
