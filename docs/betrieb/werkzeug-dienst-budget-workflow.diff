@@ -20,7 +20,7 @@ diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infoman
            sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
 +          werkzeuge_tag="werkzeuge-$kurz"
            docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
-+          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
++          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend
            docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
            docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
            docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp

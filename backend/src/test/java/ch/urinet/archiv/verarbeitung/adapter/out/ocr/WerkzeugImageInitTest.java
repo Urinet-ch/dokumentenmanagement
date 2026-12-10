@@ -39,7 +39,7 @@ class WerkzeugImageInitTest {
         String archiv = datei.substring(archivStart);
 
         assertThat(basis).contains("ENTRYPOINT [\"tini\", \"-s\", \"--\"]");
-        assertThat(werkzeuge).contains("COPY werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py");
+        assertThat(werkzeuge).contains("COPY src/main/docker/werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py");
         assertThat(archiv).doesNotContain("ENTRYPOINT").contains("CMD [\"sh\", \"-c\", \"exec java ");
     }
 
