@@ -46,6 +46,7 @@ class MandantVollexportHandlerTest {
         t.handler(temp).ausfuehren(auftrag(ID));
 
         assertThat(t.manifestGeschlossen).isFalse();
+        assertThat(t.pruefNachlaeufe.getFirst()).isGreaterThanOrEqualTo(MandantVollexportHandler.MANIFEST_NACHLAUF);
         assertThat(t.fertigeAnzahl).containsExactly(2);
         assertThat(t.gespeicherteExportzeiten).hasSize(1).doesNotContainNull();
         assertThat(t.lebenszyklus).isTrue();
@@ -57,6 +58,19 @@ class MandantVollexportHandlerTest {
             }
             assertThat(namen).contains("metadaten.json", "metadaten.csv", "manifeste.csv", "pruefsummen.sha256");
         }
+    }
+
+    @Test
+    void nachlaufBeruecksichtigtSpaetSichtbareProtokollzeilen(@TempDir Path temp) throws Exception {
+        Testaufbau t = new Testaufbau(Repository.offen());
+        t.protokollImNachlauf = true;
+
+        t.handler(temp).ausfuehren(auftrag(ID));
+
+        assertThat(t.manifestGeschlossen).isTrue();
+        assertThat(t.pruefNachlaeufe.getFirst()).isGreaterThanOrEqualTo(MandantVollexportHandler.MANIFEST_NACHLAUF);
+        assertThat(t.ablauf).containsSubsequence("manifest", "zip");
+        assertThat(t.gespeicherteExportzeiten).containsExactly(t.exportzeit);
     }
 
     @Test
@@ -348,8 +362,10 @@ class MandantVollexportHandlerTest {
         final List<MandantVollexportRepository.Fehlerart> fehlerarten = new ArrayList<>();
         final ByteArrayOutputStream zipBytes = new ByteArrayOutputStream();
         final List<String> ablauf = new ArrayList<>();
+        final List<java.time.Duration> pruefNachlaeufe = new ArrayList<>();
         MandantVollexportKonfiguration konfiguration = MandantVollexportKonfiguration.leer();
         boolean protokolleManifestiert = true;
+        boolean protokollImNachlauf;
         boolean manifestGeschlossen;
         java.time.Duration manifestNachlauf;
         Instant exportzeit;
@@ -366,6 +382,12 @@ class MandantVollexportHandlerTest {
             Repository repository = new Repository(export) {
                 @Override
                 public boolean protokollzeilenManifestiertBis(Instant bis) {
+                    java.time.Duration nachlauf = java.time.Duration.between(bis, Instant.now());
+                    pruefNachlaeufe.add(nachlauf);
+                    if (protokollImNachlauf && !manifestGeschlossen
+                            && nachlauf.compareTo(MandantVollexportHandler.MANIFEST_NACHLAUF.dividedBy(2)) >= 0) {
+                        return false;
+                    }
                     return protokolleManifestiert;
                 }
             };

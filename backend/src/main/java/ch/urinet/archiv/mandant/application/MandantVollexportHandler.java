@@ -78,8 +78,8 @@ public class MandantVollexportHandler implements AuftragHandler {
 
         MandantCode mandant = auftrag.mandant();
         Instant exportzeit = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        Thread.sleep(MANIFEST_NACHLAUF);
         if (!repository.protokollzeilenManifestiertBis(exportzeit)) {
-            Thread.sleep(MANIFEST_NACHLAUF);
             manifestSchliessen.schliessen(auftrag, exportzeit);
         }
         if (!repository.protokollzeilenManifestiertBis(exportzeit)) {
