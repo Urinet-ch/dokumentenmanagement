@@ -47,13 +47,13 @@ gibt es nur bei Parse- oder Schemafehlern; Timeouts und HTTP-Fehler zählen als 
 
 ## Prompt-Hash
 
-Die Konsole zeigt `Prompt v5-<12 Hex>`. Der Digest deckt den fertig gerenderten System-Prompt (Arten-Liste mit
-Anzeigetexten, Reihenfolge, Mandantenname, Markierungen aus `golden.eigene-arten`), die Benutzer-, Nachfrage- und
-K1-Vorlage (`BENUTZER_K1`, Bildweg), das erzeugte JSON-Schema, die Reihenfolge von `ArtCode` und den Bildweg (`fotos`, bei `--k1`
-`alle`) ab. Der System-Prompt wird in Java gerendert und fertig an das Modell übergeben; gehashter und gesendeter Text
-sind dadurch gleich. Abstimmen und `--gate` nutzen denselben synthetischen Mandanten und haben denselben Hash; bei
-`--realitaet` ist er gleich, solange `golden.mandant-name` für beide Teile gilt (Lauf 2026-11-09-191327). Nicht abgedeckt sind QR-Format, Kürzung
-(`MAX_ZEICHEN`), Bildaufbereitung (`Seitenbild`) und Modell/Parameter; massgeblich sind deshalb auch der Commit
+Die Konsole zeigt `Prompt v7-<12 Hex>`. Der Digest deckt den fertig gerenderten System-Prompt (Rolle, Arten-Liste,
+Feldregeln, Reihenfolge, Mandantenname und Markierungen aus `golden.eigene-arten`), die Benutzer-, Nachfrage- und
+K1-Vorlage, das erzeugte JSON-Schema, die Reihenfolge von `ArtCode` und den Bildweg (`fotos`, bei `--k1` `alle`) ab.
+Der System-Prompt wird gerendert und fertig an das Modell übergeben; der OCR-Text wird wie im Backend als escaped
+JSON-Zeichenkette eingesetzt. Abstimmen und `--gate` nutzen denselben synthetischen Mandanten und haben denselben Hash.
+Bei `--realitaet` ist er gleich, solange `golden.mandant-name` für beide Teile gilt. Nicht abgedeckt sind QR-Format,
+Kürzung (`MAX_ZEICHEN`), Bildaufbereitung (`Seitenbild`) und Modell/Parameter; massgeblich sind deshalb auch der Commit
 (Gate-Lauf Schritt 1) und das Modell in `kennzahlen.md`.
 
 ## Nachbearbeitung (nur Prototyp)
@@ -79,7 +79,7 @@ sind dadurch gleich. Abstimmen und `--gate` nutzen denselben synthetischen Manda
 Konsole, `kennzahlen.md` und `ergebnisse.json` nennen Prompt-Hash, Modell (`archiv.ki.chat-modell`), Fassung der
 Nachbearbeitung (`Nachbearbeitung.FASSUNG`, bei jeder Regeländerung hochgezählt) und `golden.eingangsdatum`.
 
-## Gate-Lauf (nur Fabian)
+### Ursprünglicher Gate-Lauf mit Prompt v5 (nur Fabian)
 
 1. Commit = Merge-Commit von PR #21 (Gate-Vorbereitung), ohne spätere Änderungen im Spike; `cd spikes/golden-lauf && mvn package`.
    Kein Gate-Lauf vor dem Merge von PR #21.
@@ -103,6 +103,28 @@ P40-2 um, die Prototyp-Regel E3 leert eine Belegnummer nur aus Nullen. Abgestimm
 3. Aufruf wie oben mit `--gate`. Eingefroren: Prompt `v6-7a39224f2f5e`, Modell `google/gemma-4-31B-it`, Nachbearbeitung
    `nb-2026-11-12`, Eingangsdatum `2026-11-10`, Schwelle 0.8. Weicht einer ab, gilt der Lauf nicht.
 4. Bestanden wie oben (≥ 18/20, Req 0.9). Kennzahlen in `docs/spikes/golden-ergebnis.md`, «Lauf nach Aufgabe 3.8».
+
+### Lauf mit Prompt v7
+
+Der Lauf ist mit dieser Prompt-Änderung nicht durchgeführt. Vor dem Gate-Lauf gleicht der Backend-Test die v7-Kennung
+`v7-34d1317f6ec5` für den Urinet-Mandanten ab. Den Gate-Lauf startet ausschliesslich Fabian:
+
+```sh
+cd spikes/golden-lauf
+mvn package
+java -Darchiv.ki.token-datei=$HOME/.config/urinet-archiv/infomaniak_ai_token \
+  -jar target/quarkus-app/quarkus-run.jar --gate
+```
+
+Eingefroren: Prompt `v7-34d1317f6ec5`, Modell `google/gemma-4-31B-it`, Nachbearbeitung `nb-2026-11-12`,
+Eingangsdatum `2026-11-10`, Schwelle `0.8`, Bildweg `fotos`. Weicht einer dieser Werte ab, gilt der Lauf nicht.
+Die Werte sind nur die Laufvorgabe und kein Ergebnisnachweis.
+
+Als Vergleichsbasis dient der v6-Gate-Lauf vom 12.11.2026 in
+[`docs/spikes/golden-ergebnis.md`](../../docs/spikes/golden-ergebnis.md): 19/20 Belege mit Art, Datum, Partner und Betrag
+richtig, 95/100 Felder richtig, 0 falsche Felder ab Schwelle 0.8, ein Fehlschlag ohne Modellantwort, mittlere KI-Zeit
+12.4 s je Beleg und Kosten von ca. CHF 0.007. Nach dem v7-Lauf werden dessen gemessene Kennzahlen dort separat ergänzt;
+die v6-Werte bleiben unverändert.
 
 ## Ausgabe
 

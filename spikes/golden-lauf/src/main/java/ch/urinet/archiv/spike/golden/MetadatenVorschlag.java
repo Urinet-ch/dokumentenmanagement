@@ -26,7 +26,7 @@ public record MetadatenVorschlag(
 
     public enum Richtung { EINNAHME, AUSGABE }
 
-    /** Codes aus der Tabelle in design.md, fremde Arten zuerst (Prompt v5); als Enum im Schema, damit das Modell keine fremden Werte liefert. */
+    /** Codes aus der Tabelle in design.md, fremde Arten zuerst; als Enum im Schema, damit das Modell keine fremden Werte liefert. */
     public enum ArtCode {
         LIEFERANTENBELEG, QUITTUNG, VERTRAG, VERSICHERUNG, BEHOERDE, BANK, PROJEKTDOKUMENT, KORRESPONDENZ,
         AUSGANGSRECHNUNG, OFFERTE, LOHNABRECHNUNG
