@@ -101,14 +101,14 @@ class WerkzeugDienstTest {
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", fremdeDatei.toString()), job,
                 Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
 
-        Path grosseDatei = job.resolve("gross.pdf");
+        Path grosseDatei = job.resolve("quelle-1.pdf");
         try (var datei = Files.newByteChannel(grosseDatei, java.util.Set.of(
                 java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
-            datei.position(100L * 1024 * 1024);
+            datei.position(1024L * 1024 * 1024);
             datei.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
         }
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", grosseDatei.toString()), job,
-                Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+                Instant.now().plusSeconds(10))).hasMessageContaining("Arbeitsverzeichnis überschreitet die Dateigrösse");
     }
 
     @Test
@@ -120,18 +120,18 @@ class WerkzeugDienstTest {
                 .hasMessageContaining("Link ausserhalb des Auftrags");
         Files.delete(job.resolve("synthetischer-link"));
 
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i < 5; i++) {
             Path datei = job.resolve("gross-" + i + ".dat");
             try (var kanal = Files.newByteChannel(datei, java.util.Set.of(
                     java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
-                kanal.position(100L * 1024 * 1024 - 1);
+                kanal.position(1024L * 1024 * 1024 - 1);
                 kanal.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
             }
         }
 
         assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
                 Befehl.von("pdfinfo", job.resolve("fremd.pdf").toString()), job, Instant.now().plusSeconds(10)))
-                .isInstanceOf(OcrFehlgeschlagen.class);
+                .hasMessageContaining("Arbeitsverzeichnis überschreitet die Gesamtgrösse");
     }
 
     @Test

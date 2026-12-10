@@ -132,7 +132,8 @@ def bereite_secrets(temp):
     return secrets_dir
 
 
-def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose"):
+def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose",
+                  werkzeuge_image=None):
     secrets_dir = temp / "secrets"
     lines = [
         "services:",
@@ -164,8 +165,15 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
         "  web-archiv: !reset {}",
         "volumes:",
     ]
+    if werkzeuge_image:
+        index = lines.index("networks:")
+        lines[index:index] = ["  werkzeuge:", f"    image: {werkzeuge_image}"]
+        index = lines.index("  web-archiv: !reset {}")
+        lines[index:index] = ["  werkzeuge:", f"    name: {project}-werkzeuge", "    internal: true"]
     for name in ("daten", "arbeit", "eingang"):
         lines.extend((f"  {name}:", f"    name: {project}-{name}"))
+    if werkzeuge_image:
+        lines.extend(("  ocr_arbeit:", f"    name: {project}-ocr-arbeit"))
     lines.append("secrets:")
     for name in SECRET_NAMES:
         lines.extend((f"  {name}:", f"    file: {json.dumps(str(secrets_dir / name))}"))
@@ -380,7 +388,8 @@ def image_bauen(base_ref, head_ref, temp, suffix, built_tags):
     tenant_tag = f"archiv:kbdep-tenant-{suffix}"
     head_tag = f"archiv:kbdep-head-{suffix}"
     db_tag = f"archiv:db-kbdep-{suffix}"
-    for tag in (base_tag, tenant_tag, head_tag, db_tag):
+    werkzeuge_tag = f"archiv:kbdep-werkzeuge-{suffix}"
+    for tag in (base_tag, tenant_tag, head_tag, db_tag, werkzeuge_tag):
         result = subprocess.run(
             ["docker", "image", "inspect", tag],
             stdout=subprocess.DEVNULL,
@@ -413,7 +422,11 @@ def image_bauen(base_ref, head_ref, temp, suffix, built_tags):
         timeout=3600,
     )
     built_tags.append(db_tag)
-    return base_tag, head_tag, db_tag, tenant_tag
+    docker = head_backend / "src/main/docker"
+    ausfuehren(["docker", "build", "--target", "werkzeuge", "--tag", werkzeuge_tag,
+                "--file", str(docker / "Dockerfile.jvm"), str(docker)], timeout=3600)
+    built_tags.append(werkzeuge_tag)
+    return base_tag, head_tag, db_tag, tenant_tag, werkzeuge_tag
 
 
 def starte_und_warte(project, override, service, compose_file):
@@ -592,10 +605,11 @@ def logs_ausgeben(project, override, migration_log, compose_file):
 
 
 def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False):
-    base_tag, head_tag, db_tag, tenant_tag = images
+    base_tag, head_tag, db_tag, tenant_tag, werkzeuge_tag = images
     migration_log = temp / f"{name}.migration.log"
     pruefe_namen_frei(project)
-    head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head")
+    head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head",
+                                  werkzeuge_image=werkzeuge_tag)
     pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
     if upgrade:
         override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
@@ -611,6 +625,7 @@ def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, 
             mandant_anlegen(project, override, temp, db_tag, tenant_tag, base_tag, compose_file)
             override, compose_file = head_override, head_compose
             migration_ausfuehren(project, override, migration_log, compose_file)
+        starte_und_warte(project, override, "werkzeuge", compose_file)
         starte_und_warte(project, override, "api", compose_file)
         api_bereit(project, override, compose_file)
     except (ProbeFehler, subprocess.TimeoutExpired) as exc:
@@ -680,8 +695,7 @@ def main():
         base_ref = ausfuehren(
             ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.base}^{{commit}}"], timeout=30
         )
-        base_tag, head_tag, db_tag, tenant_tag = image_bauen(base_ref, head_ref, temp, suffix, tags)
-        images = (base_tag, head_tag, db_tag, tenant_tag)
+        images = image_bauen(base_ref, head_ref, temp, suffix, tags)
         base_compose = temp / "vorversion/deploy/infomaniak/compose.yml"
         head_compose = (temp / ("vorversion" if base_ref == head_ref else "aktuell")
                         / "deploy/infomaniak/compose.yml")

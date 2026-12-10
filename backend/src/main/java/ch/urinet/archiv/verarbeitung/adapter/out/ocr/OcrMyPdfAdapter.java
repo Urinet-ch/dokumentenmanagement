@@ -600,8 +600,10 @@ public class OcrMyPdfAdapter implements OcrPort {
         private Path datei(String name) {
             Path pfad = verzeichnis.resolve(name).normalize();
             try {
-                Path wurzel = verzeichnis.toRealPath();
-                if (!pfad.getParent().toRealPath().equals(wurzel) || Files.isSymbolicLink(pfad)
+                Path wurzel = einstellungen.arbeitsverzeichnis().toRealPath();
+                Path auftrag = verzeichnis.toRealPath();
+                if (Files.isSymbolicLink(verzeichnis) || !wurzel.equals(auftrag.getParent())
+                        || !pfad.getParent().toRealPath().equals(auftrag) || Files.isSymbolicLink(pfad)
                         || (Files.exists(pfad, LinkOption.NOFOLLOW_LINKS)
                                 && !Files.isRegularFile(pfad, LinkOption.NOFOLLOW_LINKS))) {
                     throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,

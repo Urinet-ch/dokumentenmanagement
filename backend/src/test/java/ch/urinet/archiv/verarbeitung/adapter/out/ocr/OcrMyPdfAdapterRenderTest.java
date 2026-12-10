@@ -110,6 +110,62 @@ class OcrMyPdfAdapterRenderTest {
     }
 
     @Test
+    void grosseFotosErgebenEinPdfUeber100MiB() throws Exception {
+        Path root = Files.createDirectories(arbeit.resolve("ocr"));
+        Path job = Files.createTempDirectory(root, "lauf-");
+        byte[] jpeg = OcrTestdateien.jpeg(farbigeSeite());
+        byte[] segment = new byte[65533];
+        List<String> argumente = new ArrayList<>(List.of("-o", job.resolve("bilder.pdf").toString()));
+        for (int i = 1; i <= 19; i++) {
+            Path foto = job.resolve("quelle-" + i + ".jpg");
+            try (var ausgabe = Files.newOutputStream(foto)) {
+                ausgabe.write(jpeg, 0, 2);
+                for (int j = 0; j < 97; j++) {
+                    ausgabe.write(new byte[]{(byte) 0xff, (byte) 0xfe, (byte) 0xff, (byte) 0xff});
+                    segment[0] = (byte) i;
+                    segment[1] = (byte) j;
+                    ausgabe.write(segment);
+                }
+                ausgabe.write(jpeg, 2, jpeg.length - 2);
+            }
+            assertThat(Files.size(foto)).isGreaterThan(6L * 1024 * 1024);
+            argumente.add(foto.toString());
+        }
+        try (WerkzeugTestDienst dienst = WerkzeugTestDienst.starten(root)) {
+            var einstellungen = new OcrEinstellungen(Duration.ofMinutes(5), 1, root,
+                    Optional.of(dienst.adresse()), "/usr/bin:/bin");
+            Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+            Werkzeugstarter.Lauf lauf = starter.ausfuehren(new Befehl("img2pdf", argumente), job,
+                    Instant.now().plus(Duration.ofMinutes(5)));
+            assertThat(lauf.exitCode()).as(lauf.ausgabe()).isZero();
+            assertThat(Files.size(job.resolve("bilder.pdf"))).isGreaterThan(100L * 1024 * 1024);
+        }
+    }
+
+    @Test
+    void auftragsverarbeitungLehntUngueltigeUmgebungAb() throws Exception {
+        Path pdf = pdf();
+        Fake starter = new Fake(info(1, A4_BREITE, A4_HOEHE)) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) {
+                if (!befehl.programm().equals("pdfinfo")) {
+                    return super.ausfuehren(befehl, laufverzeichnis, frist);
+                }
+                try {
+                    Path ersatz = arbeit.resolve("ersatz");
+                    Files.move(laufverzeichnis, ersatz);
+                    Files.createSymbolicLink(laufverzeichnis, ersatz);
+                    return new Lauf(0, info(1, A4_BREITE, A4_HOEHE));
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+        };
+        assertThatThrownBy(() -> adapter(starter).layoutText(pdf, Duration.ofSeconds(30)))
+                .isInstanceOf(OcrFehlgeschlagen.class);
+    }
+
+    @Test
     void dateiVerarbeitungBleibtImAuftrag() throws Exception {
         Path pdf = arbeit.resolve("eingabe.pdf");
         Path fremd = arbeit.resolve("synthetische-datei.txt");

@@ -43,7 +43,7 @@ class DeployComposeProbeTest(unittest.TestCase):
              patch.object(probe, "pruefe_compose_isolation", side_effect=probe.ProbeFehler("fremd")), \
              patch.object(probe.subprocess, "run") as docker:
             with self.assertRaises(probe.ProbeFehler):
-                probe.projekt_pruefen("leer", "kbdep-test", Path(verzeichnis), ("base", "head", "db", "tenant"),
+                probe.projekt_pruefen("leer", "kbdep-test", Path(verzeichnis), ("base", "head", "db", "tenant", "tools"),
                                       Path("head.yml"), Path("base.yml"))
             docker.assert_not_called()
 
@@ -59,12 +59,22 @@ class DeployComposeProbeTest(unittest.TestCase):
             docker.return_value.returncode = 0
             temp = Path(verzeichnis)
             base, head = Path("base.yml"), Path("head.yml")
-            probe.projekt_pruefen("upgrade", "kbdep-test", temp, ("base", "head", "db", "tenant"),
+            probe.projekt_pruefen("upgrade", "kbdep-test", temp, ("base", "head", "db", "tenant", "tools"),
                                   head, base, upgrade=True)
             self.assertEqual([base, head], [ruf.args[-1] for ruf in migration.call_args_list])
             self.assertNotEqual(migration.call_args_list[0].args[1], migration.call_args_list[1].args[1])
             self.assertEqual(base, anlegen.call_args.args[-1])
-            self.assertEqual([base, head], [ruf.args[-1] for ruf in start.call_args_list])
+            self.assertEqual([base, head, head], [ruf.args[-1] for ruf in start.call_args_list])
+            self.assertEqual(["db", "werkzeuge", "api"], [ruf.args[2] for ruf in start.call_args_list])
+
+    def test_werkzeugressourcen_sind_auf_das_testprojekt_begrenzt(self):
+        with tempfile.TemporaryDirectory() as verzeichnis:
+            override = probe.yaml_override(Path(verzeichnis), "kbdep-test", "db", "migration", "api",
+                                           werkzeuge_image="archiv:kbdep-werkzeuge-test")
+            text = override.read_text()
+            self.assertIn("image: archiv:kbdep-werkzeuge-test", text)
+            self.assertIn("name: kbdep-test-werkzeuge", text)
+            self.assertIn("name: kbdep-test-ocr-arbeit", text)
 
     def test_skript_ist_aufrufbar(self):
         result = subprocess.run(

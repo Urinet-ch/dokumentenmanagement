@@ -33,9 +33,14 @@ diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infoman
 +          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
            ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
            ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
-@@ -232,4 +236,5 @@
+@@ -230,5 +234,10 @@
+             echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
            fi
++          if [[ ! "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
++            echo "::error::ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
++          fi
            bash .github/scripts/schreibe-env.sh bundle/.env
 +          printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
++          printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
            printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
            # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen

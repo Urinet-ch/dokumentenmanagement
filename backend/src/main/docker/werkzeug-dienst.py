@@ -16,8 +16,8 @@ ROOT = pathlib.Path(os.environ.get("WERKZEUG_ROOT", "/work")).resolve()
 PORT = int(os.environ.get("WERKZEUG_PORT", "8090"))
 MAX_REQUEST = 65536
 MAX_FILES = 2048
-MAX_BYTES = 1024 * 1024 * 1024
-MAX_FILE_BYTES = 100 * 1024 * 1024
+MAX_BYTES = 4 * 1024 * 1024 * 1024
+MAX_FILE_BYTES = 1024 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
 MAX_SECONDS = 480
 PROGRAMS = {
@@ -303,7 +303,7 @@ def run(payload):
             temporaer = pathlib.Path(temporaer)
             with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
-                command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", "--fsize=104857600",
+                command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", f"--fsize={MAX_FILE_BYTES}",
                            "--nofile=64", "--"] + command
                 subreaper()
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,

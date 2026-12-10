@@ -235,13 +235,64 @@ class ComposePruefungTest(unittest.TestCase):
                     (ordner / "bundle").mkdir(exist_ok=True)
                     (ordner / "bundle/.env").unlink(missing_ok=True)
                     ergebnis = subprocess.run(["bash", "-c", befehle], cwd=ordner,
-                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert},
+                                              env={"ARCHIV_SFTP_ALLOWED_CIDRS": wert,
+                                                   "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
+                                                   "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"},
                                               text=True, capture_output=True)
                     self.assertEqual(erwartet, ergebnis.returncode, ergebnis.stdout)
                     if erwartet == 0:
-                        self.assertEqual("ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n",
-                                         (ordner / "bundle/.env").read_text())
+                        erwartet_env = "ARCHIV_SFTP_ALLOWED_CIDRS=" + wert + "\n"
+                        if 'printf \'ARCHIV_WERKZEUGE_IMAGE=' in befehle:
+                            erwartet_env = ("ARCHIV_WERKZEUGE_IMAGE=archiv:werkzeuge-current\n"
+                                            "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=192.0.2.0/28\n"
+                                            + erwartet_env)
+                        self.assertEqual(erwartet_env, (ordner / "bundle/.env").read_text())
                     else:
+                        self.assertFalse((ordner / "bundle/.env").exists())
+
+    def test_werkzeug_workflow_patch_schreibt_compose_pflichtvariablen(self):
+        root = pruefung.REPO
+        workflow = Path(".github/workflows/infomaniak-deploy.yml")
+        with tempfile.TemporaryDirectory() as temp:
+            ordner = Path(temp)
+            ziel = ordner / workflow
+            ziel.parent.mkdir(parents=True)
+            ziel.write_text((root / workflow).read_text())
+            patchdatei = str(root / "docs/betrieb/werkzeug-dienst-budget-workflow.diff")
+            bereits_angewendet = subprocess.run(["git", "apply", "--reverse", "--check", patchdatei],
+                                                cwd=ordner, capture_output=True).returncode == 0
+            if not bereits_angewendet:
+                subprocess.run(["git", "apply", patchdatei], cwd=ordner, check=True)
+            text = ziel.read_text()
+            start = text.index('          if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS"')
+            ende = text.index("          # Die Datenbank sieht", start)
+            (ordner / "bundle").mkdir()
+            (ordner / ".github/scripts").mkdir(parents=True)
+            (ordner / ".github/scripts/schreibe-env.sh").write_text(
+                (root / ".github/scripts/schreibe-env.sh").read_text())
+            env = {"PATH": "/usr/bin:/bin", "HOST_ARCHIV": "beispiel.invalid",
+                   "ARCHIV_SFTP_ALLOWED_CIDRS": "192.0.2.0/24",
+                   "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE": "192.0.2.0/28",
+                   "ARCHIV_WERKZEUGE_IMAGE": "archiv:werkzeuge-current"}
+            self.assertIn("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: "
+                          "${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}",
+                          text[text.index("      - name: Bundle schnüren"):start])
+            befehle = text[start:ende]
+            subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner, env=env, check=True, capture_output=True)
+            env_inhalt = (ordner / "bundle/.env").read_text()
+            werte = dict(zeile.split("=", 1) for zeile in env_inhalt.splitlines())
+            compose = (root / "deploy/infomaniak/compose.yml").read_text()
+            pflicht = set(re.findall(r"\$\{([A-Za-z_][A-Za-z0-9_]*):\?", compose))
+            self.assertTrue(pflicht)
+            self.assertTrue(all(werte.get(name) for name in pflicht), pflicht - werte.keys())
+            for name in ("ARCHIV_SFTP_ALLOWED_CIDRS", "ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"):
+                for wert in ("", "192.0.2.1\nFREMD=wert", "${FREMD}"):
+                    with self.subTest(name=name, wert=wert):
+                        ungueltig = {**env, name: wert}
+                        (ordner / "bundle/.env").unlink(missing_ok=True)
+                        ergebnis = subprocess.run(["bash", "-e", "-c", befehle], cwd=ordner,
+                                                  env=ungueltig, capture_output=True)
+                        self.assertNotEqual(0, ergebnis.returncode)
                         self.assertFalse((ordner / "bundle/.env").exists())
 
     def test_eigene_images_muessen_trotzdem_auf_basiert_digest_geprueft_werden(self):
