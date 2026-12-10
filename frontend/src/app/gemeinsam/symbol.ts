@@ -44,13 +44,24 @@ export const SYMBOLE = {
   info: `${kreis(12, 12, 8.5)}M12 11v5.5M12 7.7v.3`,
   hilfe: `${kreis(12, 12, 9)}M9.5 9a2.6 2.6 0 1 1 4.4 1.9c-1.1 1-1.9 1.4-1.9 3.1M12 17.5v.2`,
   stern: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
+  sternGefuellt: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.6l6.2-.9z',
+  pfeilHoch: 'M12 19V5M5 12l7-7 7 7',
+  pfeilRunter: 'M12 5v14m7-7-7 7-7-7',
+  auge: `${kreis(12, 12, 2.7)}M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6z`,
+  augeAus:
+    'm3 3 18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.9 5.2A10.7 10.7 0 0 1 12 5c6.1 0 9.5 7 9.5 7a14.8 14.8 0 0 1-3.1 3.8M6.2 6.2C3.9 7.8 2.5 12 2.5 12s3.4 7 9.5 7c1.2 0 2.3-.3 3.2-.7',
 } as const;
 
 export type SymbolName = keyof typeof SYMBOLE;
 
 @Component({
   selector: 'app-symbol',
-  template: `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+  template: `<svg
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    focusable="false"
+    [class.gefuellt]="name() === 'sternGefuellt'"
+  >
     <path [attr.d]="pfad()" />
   </svg>`,
   styles: `
@@ -68,6 +79,9 @@ export type SymbolName = keyof typeof SYMBOLE;
       stroke-width: 1.7;
       stroke-linecap: round;
       stroke-linejoin: round;
+    }
+    svg.gefuellt path {
+      fill: currentColor;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

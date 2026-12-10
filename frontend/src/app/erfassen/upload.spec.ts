@@ -92,7 +92,11 @@ describe('Upload (Req 3.1, 3.3–3.8)', () => {
 
   it('fasst mehrere Bilder in der gewählten Reihenfolge zu einem Dokument zusammen (Req 3.4)', async () => {
     await waehlen(bild('seite-1.jpg'), bild('seite-2.jpg'), bild('seite-3.jpg'));
-    knopf(TEXTE.upload.nachUnten('seite-1.jpg')).click();
+    const nachUnten = knopf(TEXTE.upload.nachUnten('seite-1.jpg'));
+    expect(nachUnten.textContent?.trim()).toBe('');
+    expect(nachUnten.title).toBe(TEXTE.upload.nachUnten('seite-1.jpg'));
+    expect(nachUnten.querySelector('app-symbol[name="pfeilRunter"]')).not.toBeNull();
+    nachUnten.click();
     await fixture.whenStable();
     knopf(TEXTE.upload.entfernen('seite-3.jpg')).click();
     await fixture.whenStable();
