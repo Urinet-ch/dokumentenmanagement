@@ -88,6 +88,13 @@ assert grep -q 'archiv_db_owner)' "$compose_file"
 assert grep -q 'quarkus.datasource.username=archiv_app' "$properties_file"
 assert grep -q 'quarkus.liquibase.username=archiv_owner' "$properties_file"
 assert grep -q 'databasechangeloglock.*RETURNING id' "$compose_file"
+# shellcheck disable=SC2016 # Die Feldreferenzen gehören zum awk-Programm.
+assert awk '
+  /^  [A-Za-z0-9_-]+:$/ { dienst = $1 }
+  dienst == "api:" && $1 == "ARCHIV_STUFE:" && $2 == "A" { quelle = 1 }
+  dienst == "restore:" && $1 == "ARCHIV_RESTORE_QUELLSTUFE:" && $2 == "A" { ziel = 1 }
+  END { exit !(quelle && ziel) }
+' "$compose_file"
 service_hat_arbeit_tmpfs api_restore "$compose_file"
 service_hat_arbeit_tmpfs restore_auth "$compose_file"
 service_hat_arbeit_tmpfs restore "$compose_file"
