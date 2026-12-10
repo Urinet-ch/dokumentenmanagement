@@ -111,6 +111,26 @@ class ArchitekturGegenprobeTest {
     }
 
     @Test
+    void sqlAusnahmeQuellnachweisImKommentarWirdAbgelehnt() throws IOException {
+        String quelltext = """
+                class Probe {
+                    String abfrage() {
+                        // connection.setSchema("m_test");
+                        return "select id from dokument";
+                    }
+                }
+                """;
+        var ausnahmen = Map.of("Probe.java#abfrage",
+                new ArchitekturTest.SqlAusnahme(Set.of("dokument"), "Sichtbare Dokumente im Mandantenschema.",
+                        "connection.setSchema"));
+        var pruefung = ArchitekturTest.jdbcPruefung("Probe.java", quelltext,
+                ArchitekturTest.mandantentabellenAusLiquibase(), ausnahmen);
+
+        assertThat(pruefung.verstoesse()).containsExactly("Probe.java#abfrage: [dokument]");
+        assertThat(pruefung.ausnahmenVerwendet()).isEmpty();
+    }
+
+    @Test
     void sqlAusnahmeOhneQuellnachweisVerstoesst() throws IOException {
         Path datei = Path.of("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java");
         String relativ = datei.toString().replace('\\', '/');
