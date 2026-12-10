@@ -82,8 +82,6 @@ def pruefe_voraussetzungen():
             raise ProbeFehler(f"Voraussetzung fehlt: {programm}")
     ausfuehren(["docker", "info"], timeout=30, ausgabe_bei_fehler=False)
     ausfuehren(["docker", "compose", "version"], timeout=30)
-    ausfuehren(["git", "-C", str(ROOT), "rev-parse", "--verify", "origin/main^{commit}"],
-               timeout=30, ausgabe_bei_fehler=False)
 
 
 def schreibe_secret(secrets_dir, name, value):
@@ -134,7 +132,7 @@ def bereite_secrets(temp):
     return secrets_dir
 
 
-def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False):
+def yaml_override(temp, project, db_image, migration_image, api_image, *, migration_dev=False, override_name="compose"):
     secrets_dir = temp / "secrets"
     lines = [
         "services:",
@@ -171,7 +169,7 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
     lines.append("secrets:")
     for name in SECRET_NAMES:
         lines.extend((f"  {name}:", f"    file: {json.dumps(str(secrets_dir / name))}"))
-    override = temp / "compose.override.yml"
+    override = temp / f"{override_name}.override.yml"
     if migration_dev:
         migration_index = lines.index("  migration:") + 2
         lines[migration_index:migration_index] = [
@@ -184,10 +182,10 @@ def yaml_override(temp, project, db_image, migration_image, api_image, *, migrat
     return override
 
 
-def compose_command(project, override, *args):
+def compose_command(project, override, *args, compose_file=COMPOSE_FILE):
     return [
         "docker", "compose", "--project-name", project,
-        "--file", str(COMPOSE_FILE), "--file", str(override), *args,
+        "--file", str(compose_file), "--file", str(override), *args,
     ]
 
 
@@ -225,6 +223,34 @@ def pruefe_namen_frei(project):
             raise ProbeFehler(f"Ressource besteht bereits; sie bleibt unangetastet: {kind}")
 
 
+def pruefe_compose_isolation(project, override, compose_file, temp, *, pruefe_frei=False):
+    modell = json.loads(ausfuehren(
+        compose_command(project, override, "config", "--format", "json", compose_file=compose_file),
+        env=probe_env(), timeout=30,
+    ))
+    for art in ("volumes", "networks"):
+        for eintrag in modell.get(art, {}).values():
+            name = eintrag.get("name", "")
+            if eintrag.get("external") or not name.startswith((f"{project}-", f"{project}_")):
+                raise ProbeFehler(f"Compose-{art} ist nicht auf das eigene Projekt begrenzt: {name}")
+            if pruefe_frei:
+                kind = "volume" if art == "volumes" else "network"
+                result = subprocess.run(
+                    ["docker", kind, "inspect", name], text=True,
+                    stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=False,
+                )
+                if result.returncode == 0:
+                    raise ProbeFehler(f"Ressource besteht bereits; sie bleibt unangetastet: {kind} {name}")
+                meldung = result.stderr.lower()
+                if f"no such {kind}" not in meldung and f"{kind} {name.lower()} not found" not in meldung:
+                    raise ProbeFehler(f"Ressource konnte nicht geprüft werden: {kind} {name}")
+    secrets_dir = (temp / "secrets").resolve()
+    for name, eintrag in modell.get("secrets", {}).items():
+        datei = eintrag.get("file")
+        if eintrag.get("external") or not datei or not Path(datei).resolve().is_relative_to(secrets_dir):
+            raise ProbeFehler(f"Compose-Secret liegt nicht im eigenen temporären Verzeichnis: {name}")
+
+
 def baue_image(tag, backend, timeout=3600):
     # Ohne Keycloak-Dienst soll Readiness trotzdem Datenbank und Mandantenschemas prüfen.
     ausfuehren(
@@ -246,7 +272,8 @@ def exportiere_stand(ref, target):
     archive = target / "quellstand.tar"
     with archive.open("wb") as stream:
         completed = subprocess.run(
-            ["git", "-C", str(ROOT), "archive", "--format=tar", ref, "backend", "frontend"],
+            ["git", "-C", str(ROOT), "archive", "--format=tar", ref, "backend", "frontend",
+             "deploy/infomaniak/compose.yml"],
             stdout=stream,
             stderr=subprocess.PIPE,
             check=False,
@@ -387,17 +414,18 @@ def image_bauen(base_ref, head_ref, temp, suffix, built_tags):
     return base_tag, head_tag, db_tag, tenant_tag
 
 
-def starte_und_warte(project, override, service):
+def starte_und_warte(project, override, service, compose_file):
     ausfuehren(
-        compose_command(project, override, "up", "--detach", "--wait", "--wait-timeout", "600", service),
+        compose_command(project, override, "up", "--detach", "--wait", "--wait-timeout", "600", service,
+                        compose_file=compose_file),
         env=probe_env(),
         timeout=660,
     )
 
 
-def migration_ausfuehren(project, override, output_file):
+def migration_ausfuehren(project, override, output_file, compose_file):
     result = subprocess.run(
-        compose_command(project, override, "run", "--rm", "--no-deps", "migration"),
+        compose_command(project, override, "run", "--rm", "--no-deps", "migration", compose_file=compose_file),
         env=probe_env(),
         text=True,
         stdout=subprocess.PIPE,
@@ -412,10 +440,11 @@ def migration_ausfuehren(project, override, output_file):
     print("Migration erfolgreich abgeschlossen.")
 
 
-def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image):
+def mandant_anlegen(project, override, temp, db_image, tenant_image, api_image, compose_file):
     tenant_override = yaml_override(
-        temp, project, db_image, tenant_image, api_image, migration_dev=True
+        temp, project, db_image, tenant_image, api_image, migration_dev=True, override_name="mandant"
     )
+    pruefe_compose_isolation(project, tenant_override, compose_file, temp)
     output_file = temp / "tenant-create.log"
     command = """
 set -eu
@@ -489,6 +518,7 @@ exit "$status"
             "migration",
             "-c",
             command,
+            compose_file=compose_file,
         ),
     ]
     result = subprocess.run(
@@ -507,7 +537,7 @@ exit "$status"
     print("Vorversionsdatenbank mit Mandant vorbereitet.")
 
 
-def api_bereit(project, override):
+def api_bereit(project, override, compose_file):
     ende = time.monotonic() + 30
     while time.monotonic() < ende:
         result = subprocess.run(
@@ -521,6 +551,7 @@ def api_bereit(project, override):
                 "-c",
                 "exec 3<>/dev/tcp/127.0.0.1/8080 && "
                 "printf 'GET /q/health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n1 <&3",
+                compose_file=compose_file,
             ),
             env=probe_env(),
             text=True,
@@ -540,12 +571,12 @@ def api_bereit(project, override):
     raise ProbeFehler(f"Die API hat den Readiness-Endpunkt nicht als bereit gemeldet ({letzte_antwort}).")
 
 
-def logs_ausgeben(project, override, migration_log):
+def logs_ausgeben(project, override, migration_log, compose_file):
     if migration_log.is_file() and migration_log.stat().st_size:
         print("Log des Migrationslaufs:", file=sys.stderr)
         print(migration_log.read_text(encoding="utf-8"), file=sys.stderr, end="")
     result = subprocess.run(
-        compose_command(project, override, "logs", "--no-color", "db", "migration", "api"),
+        compose_command(project, override, "logs", "--no-color", "db", "migration", "api", compose_file=compose_file),
         env=probe_env(),
         text=True,
         stdout=subprocess.PIPE,
@@ -558,31 +589,36 @@ def logs_ausgeben(project, override, migration_log):
         print(result.stdout, file=sys.stderr, end="" if result.stdout.endswith("\n") else "\n")
 
 
-def projekt_pruefen(name, project, temp, images, *, upgrade=False):
+def projekt_pruefen(name, project, temp, images, head_compose, base_compose, *, upgrade=False):
     base_tag, head_tag, db_tag, tenant_tag = images
-    override = temp / f"{name}.override.yml"
-    migration_tag = base_tag if upgrade else head_tag
     migration_log = temp / f"{name}.migration.log"
     pruefe_namen_frei(project)
+    head_override = yaml_override(temp, project, db_tag, head_tag, head_tag, override_name=f"{name}-head")
+    pruefe_compose_isolation(project, head_override, head_compose, temp, pruefe_frei=True)
+    if upgrade:
+        override = yaml_override(temp, project, db_tag, base_tag, base_tag, override_name=f"{name}-basis")
+        compose_file = base_compose
+        pruefe_compose_isolation(project, override, compose_file, temp, pruefe_frei=True)
+    else:
+        override = head_override
+        compose_file = head_compose
     try:
-        override = yaml_override(temp, project, db_tag, migration_tag, head_tag)
-        ausfuehren(compose_command(project, override, "config", "--quiet"), env=probe_env(), timeout=30)
-        starte_und_warte(project, override, "db")
-        migration_ausfuehren(project, override, migration_log)
+        starte_und_warte(project, override, "db", compose_file)
+        migration_ausfuehren(project, override, migration_log, compose_file)
         if upgrade:
-            mandant_anlegen(project, override, temp, db_tag, tenant_tag, head_tag)
-            override = yaml_override(temp, project, db_tag, head_tag, head_tag)
-            migration_ausfuehren(project, override, migration_log)
-        starte_und_warte(project, override, "api")
-        api_bereit(project, override)
+            mandant_anlegen(project, override, temp, db_tag, tenant_tag, base_tag, compose_file)
+            override, compose_file = head_override, head_compose
+            migration_ausfuehren(project, override, migration_log, compose_file)
+        starte_und_warte(project, override, "api", compose_file)
+        api_bereit(project, override, compose_file)
     except (ProbeFehler, subprocess.TimeoutExpired) as exc:
         print(f"Fehler im Fall «{name}»: {exc}", file=sys.stderr)
-        logs_ausgeben(project, override, migration_log)
+        logs_ausgeben(project, override, migration_log, compose_file)
         raise
     finally:
         cleanup_error = False
         one_off = subprocess.run(
-            compose_command(project, override, "rm", "--force", "--stop", "migration"),
+            compose_command(project, override, "rm", "--force", "--stop", "migration", compose_file=compose_file),
             env=probe_env(),
             text=True,
             stdout=subprocess.PIPE,
@@ -595,7 +631,7 @@ def projekt_pruefen(name, project, temp, images, *, upgrade=False):
             print("Eigener Migrationscontainer konnte nicht entfernt werden:", file=sys.stderr)
             print(one_off.stdout, file=sys.stderr, end="" if one_off.stdout.endswith("\n") else "\n")
         cleanup = subprocess.run(
-            compose_command(project, override, "down", "--volumes", "--timeout", "20"),
+            compose_command(project, override, "down", "--volumes", "--timeout", "20", compose_file=compose_file),
             env=probe_env(),
             text=True,
             stdout=subprocess.PIPE,
@@ -625,33 +661,43 @@ def images_entfernen(tags):
 
 
 def main():
-    argparse.ArgumentParser(description=__doc__).parse_args()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--head", default="HEAD", help="Zu prüfender Git-Ref (Standard: HEAD)")
+    parser.add_argument("--base", default="origin/main", help="Vorversions-Ref (Standard: origin/main)")
+    args = parser.parse_args()
     pruefe_voraussetzungen()
     suffix = secrets.token_hex(6)
-    temp = Path(tempfile.mkdtemp(prefix="archiv-deploy-probe-"))
+    temp = Path(tempfile.mkdtemp(prefix=".archiv-deploy-probe-", dir=ROOT))
     temp.chmod(0o700)
     tags = []
     try:
         bereite_secrets(temp)
         head_ref = ausfuehren(
-            ["git", "-C", str(ROOT), "rev-parse", "--verify", "origin/main^{commit}"], timeout=30
+            ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.head}^{{commit}}"], timeout=30
         )
         base_ref = ausfuehren(
-            ["git", "-C", str(ROOT), "rev-parse", "--verify", "origin/main^"], timeout=30
+            ["git", "-C", str(ROOT), "rev-parse", "--verify", f"{args.base}^{{commit}}"], timeout=30
         )
         base_tag, head_tag, db_tag, tenant_tag = image_bauen(base_ref, head_ref, temp, suffix, tags)
         images = (base_tag, head_tag, db_tag, tenant_tag)
+        base_compose = temp / "vorversion/deploy/infomaniak/compose.yml"
+        head_compose = (temp / ("vorversion" if base_ref == head_ref else "aktuell")
+                        / "deploy/infomaniak/compose.yml")
         projekt_pruefen(
             "leer",
             f"kbdep-leer-{suffix}",
             temp,
             images,
+            head_compose,
+            base_compose,
         )
         projekt_pruefen(
             "upgrade",
             f"kbdep-upgrade-{suffix}",
             temp,
             images,
+            head_compose,
+            base_compose,
             upgrade=True,
         )
         print("Deploy-Probe erfolgreich: leere und vorversionsmigrierte Datenbank.")
