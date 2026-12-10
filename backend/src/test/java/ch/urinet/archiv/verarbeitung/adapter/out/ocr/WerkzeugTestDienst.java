@@ -24,7 +24,7 @@ final class WerkzeugTestDienst implements AutoCloseable {
         Files.createDirectories(arbeitsverzeichnis);
         String image = WerkzeugImage.sicherstellen();
         List<String> start = new ArrayList<>(List.of("run", "-d", "--name", name,
-                "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=384m", "--cpus=0.3",
+                "--network", "bridge", "-p", "127.0.0.1::8090", "--memory=384m", "--cpus=0.4",
                 "--pids-limit=64", "--read-only", "--cap-drop=ALL", "--security-opt=no-new-privileges",
                 "--tmpfs=/tmp:size=16m,mode=1777", "--user", hostId("-u") + ":" + hostId("-g"),
                 "--mount", "type=bind,source=" + arbeitsverzeichnis.toAbsolutePath().normalize() + ",target=/work",

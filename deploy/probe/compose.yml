@@ -161,7 +161,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 192m
-    cpus: 0.1
+    cpus: 0.05
     stop_grace_period: 60s
     environment:
       # Einheitliche Probe-Image-Regel; das PostgreSQL-Image verwendet diese Variable nicht.
@@ -294,7 +294,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 512m
-    cpus: 0.2
+    cpus: 0.15
     init: true
     entrypoint: ["/bin/bash", "-c"]
     command:
@@ -356,7 +356,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 448m
-    cpus: 0.1
+    cpus: 0.05
     environment:
       KC_DB_URL: jdbc:postgresql://db:5432/keycloak
       KC_DB_USERNAME: keycloak
