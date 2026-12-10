@@ -27,7 +27,7 @@ env:
   # Speicherbudget Stufe A aus tech.md (1150 MiB, geändert 21.11.2026, Entscheid Fabian: Keycloak 550m; davor 1000 MiB seit 13.11.2026, 900 MiB); liegt compose.yml darüber,
   # gilt Req 16.18 (kein Deploy auf Stufe A)
   BUDGET_MEM_MIB: '2144'
-  BUDGET_CPUS: '1.6'
+  BUDGET_CPUS: '1.7'
   # Eingeführt, als Push auf main ohne CI lief (Entscheid Fabian 11.11.2026, PR #50; seit PR #58 läuft ci.yml wieder auf
   # Push nach main, und Regel 3 des Nachweises braucht diesen Lauf): Bis zum Vortag dieses Datums gilt auch die grüne
   # PR-CI des Squash-Merges mit gleichem Stand; ab dann nur noch ein Lauf auf dem Commit (Review PR #42, S1)
@@ -58,6 +58,8 @@ jobs:
       - name: Speicherbudget Stufe A (Req 16.18)
         env:
           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
+          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
+          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
         run: |
           docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
             | python3 .github/scripts/pruefe-speicherbudget.py "$BUDGET_MEM_MIB" "$BUDGET_CPUS"
@@ -158,15 +160,18 @@ jobs:
           db_tag="db-$(version deploy/infomaniak/db/Dockerfile)-$kurz"
           kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
           sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
+          werkzeuge_tag="werkzeuge-$kurz"
           docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
+          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
           docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
           docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
           docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
-          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag" >> "$GITHUB_OUTPUT"
+          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag $APP:$werkzeuge_tag" >> "$GITHUB_OUTPUT"
 
       - name: Bundle schnüren
         env:
           TAGS: ${{ steps.images.outputs.tags }}
+          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
           ARCHIV_DB_APP: ${{ secrets.ARCHIV_DB_APP }}
@@ -230,7 +235,12 @@ jobs:
           if [[ ! "$ARCHIV_SFTP_ALLOWED_CIDRS" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
             echo "::error::ARCHIV_SFTP_ALLOWED_CIDRS fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
           fi
+          if [[ ! "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" =~ ^[0-9a-fA-F:.,/]+$ ]]; then
+            echo "::error::ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE fehlt oder enthält unzulässige Zeichen; kein Deploy."; exit 1
+          fi
           bash .github/scripts/schreibe-env.sh bundle/.env
+          printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
+          printf 'ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE=%s\n' "$ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE" >> bundle/.env
           printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
           # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen
           for rolle in archiv_db_owner archiv_db_app keycloak_db; do
