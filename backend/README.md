@@ -65,7 +65,7 @@ Das Dienst-Image aus dem Repository-Hauptverzeichnis bauen, und nach Änderungen
 `werkzeug-dienst.py` erneut:
 ```bash
 docker build --target werkzeuge -t urinet-archiv-werkzeuge:lokal \
-  -f backend/src/main/docker/Dockerfile.jvm backend
+  -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
 ```
 Das Arbeitsverzeichnis liegt unter `$HOME`. Die Integrationstests starten den Dienst im Testcontainer und teilen
 ausschliesslich das temporäre OCR-Arbeitsverzeichnis.

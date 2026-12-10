@@ -271,6 +271,11 @@ def baue_image(tag, backend, timeout=3600):
         cwd=backend.parent,
         timeout=timeout,
     )
+    werkzeug = backend / "src/main/docker/werkzeug-dienst.py"
+    if werkzeug.is_file():
+        shutil.copyfile(werkzeug, backend / "werkzeug-dienst.py")
+        with (backend / ".dockerignore").open("a", encoding="utf-8") as ignore:
+            ignore.write("\n!werkzeug-dienst.py\n")
     ausfuehren(
         ["docker", "build", "--tag", tag, "--file", str(backend / "src/main/docker/Dockerfile.jvm"), str(backend)],
         timeout=timeout,
@@ -424,7 +429,7 @@ def image_bauen(base_ref, head_ref, temp, suffix, built_tags):
     built_tags.append(db_tag)
     docker = head_backend / "src/main/docker"
     ausfuehren(["docker", "build", "--target", "werkzeuge", "--tag", werkzeuge_tag,
-                "--file", str(docker / "Dockerfile.jvm"), str(head_backend)], timeout=3600)
+                "--file", str(docker / "Dockerfile.jvm"), str(docker)], timeout=3600)
     built_tags.append(werkzeuge_tag)
     return base_tag, head_tag, db_tag, tenant_tag, werkzeuge_tag
 

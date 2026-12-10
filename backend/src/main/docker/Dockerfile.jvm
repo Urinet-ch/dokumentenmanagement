@@ -33,7 +33,7 @@ USER 10001
 ENTRYPOINT ["tini", "-s", "--"]
 
 # Dauerhafter Werkzeug-Dienst ohne Anwendung. Build aus dem Repo-Hauptverzeichnis:
-# docker build --target werkzeuge -t archiv:werkzeuge-current -f backend/src/main/docker/Dockerfile.jvm backend
+# docker build --target werkzeuge -t archiv:werkzeuge-current -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
 FROM basis AS werkzeuge
 USER root
 RUN set -eu; \
@@ -54,7 +54,7 @@ RUN set -eu; \
     && tesseract --list-langs | grep -qx deu && tesseract --list-langs | grep -qx eng \
     && tesseract --list-langs | grep -qx osd \
     && test -x /usr/bin/python3
-COPY src/main/docker/werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py
+COPY werkzeug-dienst.py /usr/local/bin/werkzeug-dienst.py
 RUN chmod 0555 /usr/local/bin/werkzeug-dienst.py
 USER 10001
 EXPOSE 8090

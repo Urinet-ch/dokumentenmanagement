@@ -15,6 +15,17 @@ PROBE = ROOT / "tools/deploy_compose_probe.py"
 
 
 class DeployComposeProbeTest(unittest.TestCase):
+    def test_app_image_baut_mit_werkzeugdatei_im_isolierten_kontext(self):
+        with tempfile.TemporaryDirectory() as verzeichnis, patch.object(probe, "ausfuehren"):
+            backend = Path(verzeichnis) / "backend"
+            docker = backend / "src/main/docker"
+            docker.mkdir(parents=True)
+            (docker / "werkzeug-dienst.py").write_text("synthetisch")
+            (backend / ".dockerignore").write_text("*\n")
+            probe.baue_image("beispiel", backend)
+            self.assertEqual("synthetisch", (backend / "werkzeug-dienst.py").read_text())
+            self.assertIn("!werkzeug-dienst.py", (backend / ".dockerignore").read_text().splitlines())
+
     def test_isolation_weist_fremde_ressourcen_und_secrets_zurueck(self):
         with tempfile.TemporaryDirectory() as verzeichnis:
             temp = Path(verzeichnis)
