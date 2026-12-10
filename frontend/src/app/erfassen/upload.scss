@@ -118,12 +118,15 @@ button {
   display: flex;
   margin-left: auto;
 
-  .datei-verschieben {
+  button {
     min-width: 2.75rem;
+    padding: 0 0.5rem;
+  }
+
+  .datei-verschieben {
     width: 2.75rem;
     height: 2.75rem;
-    padding: 0 0.5rem;
-    --symbol-groesse: 18px;
+    --symbol-groesse: 12px;
   }
 }
 
