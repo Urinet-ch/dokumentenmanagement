@@ -731,8 +731,8 @@ class JdbcQuellenRegisterTest {
         }
         Sichtregel sicht = new Sichtregel("synthetische-treuhand", Sichtregel.Unbestaetigt.KEINE,
                 true, true, Sichtregel.Personal.ALLE, false, null, true);
-        UUID dokumentId = UUID.randomUUID();
-        String sha256 = dokumentId.toString().replace("-", "").repeat(2);
+        List<UUID> dokumentIds = List.of(UUID.randomUUID(), UUID.randomUUID());
+        List<String> sha256 = dokumentIds.stream().map(id -> id.toString().replace("-", "").repeat(2)).toList();
 
         try {
             try (Connection verbindung = datenbank.getConnection();
@@ -740,21 +740,30 @@ class JdbcQuellenRegisterTest {
                          "insert into m_vhf_gsk.dokument (id, quelle, vertraulichkeit, erstellt_von, status, "
                                  + "bestaetigt, bestaetigt_von) values (?, 'UPLOAD', 'NORMAL', 'test', "
                                  + "'EINGANGSKORB', now(), 'test')");
+                 PreparedStatement unbestaetigtesDokument = verbindung.prepareStatement(
+                         "insert into m_vhf_gsk.dokument (id, quelle, vertraulichkeit, erstellt_von, status, "
+                                 + "bestaetigt, bestaetigt_von) values (?, 'UPLOAD', 'NORMAL', 'test', "
+                                 + "'EINGANGSKORB', null, null)");
                  PreparedStatement datei = verbindung.prepareStatement(
                          "insert into m_vhf_gsk.dokument_datei (dokument_id, nr, rolle, sha256, status) "
                                  + "values (?, 1, 'ORIGINAL', ?, 'AKTIV')")) {
-                dokument.setObject(1, dokumentId);
+                dokument.setObject(1, dokumentIds.get(0));
                 dokument.executeUpdate();
-                datei.setObject(1, dokumentId);
-                datei.setString(2, sha256);
+                datei.setObject(1, dokumentIds.get(0));
+                datei.setString(2, sha256.get(0));
+                datei.executeUpdate();
+                unbestaetigtesDokument.setObject(1, dokumentIds.get(1));
+                unbestaetigtesDokument.executeUpdate();
+                datei.setObject(1, dokumentIds.get(1));
+                datei.setString(2, sha256.get(1));
                 datei.executeUpdate();
             }
 
             try (ExecutorService thread = Executors.newSingleThreadExecutor()) {
                 Set<String> vorhanden = in(thread, "vhf-gsk", () -> register.vorhandenePruefsummen(
-                        List.of(sha256, "0".repeat(64)), Optional.of(sicht), false));
+                        List.of(sha256.get(0), sha256.get(1), "0".repeat(64)), Optional.of(sicht), false));
 
-                assertThat(vorhanden).containsExactly(sha256);
+                assertThat(vorhanden).containsExactly(sha256.get(0));
             }
         } finally {
             try (Connection verbindung = datenbank.getConnection();
@@ -762,10 +771,12 @@ class JdbcQuellenRegisterTest {
                          "delete from m_vhf_gsk.dokument_datei where dokument_id = ?");
                  PreparedStatement dokument = verbindung.prepareStatement(
                          "delete from m_vhf_gsk.dokument where id = ?")) {
-                datei.setObject(1, dokumentId);
-                datei.executeUpdate();
-                dokument.setObject(1, dokumentId);
-                dokument.executeUpdate();
+                for (UUID dokumentId : dokumentIds) {
+                    datei.setObject(1, dokumentId);
+                    datei.executeUpdate();
+                    dokument.setObject(1, dokumentId);
+                    dokument.executeUpdate();
+                }
             }
         }
     }

@@ -83,7 +83,7 @@ class ArchitekturTest {
     private static final Pattern JAVA_METHODE = Pattern.compile(
             "(?m)^[\\t ]*(?:(?:public|protected|private|static|final|synchronized|abstract|default|native|strictfp)"
                     + "\\s+)*(?!(?:class|record|interface|enum)\\s)(?:<[^>\\n]+>\\s*)?"
-                    + "(?:[\\w.$<>?,\\[\\]@]+\\s+)+([\\w$]+)\\s*\\([^;{}]*\\)"
+                   + "(?:[\\w.$<>?,\\[\\]@]+\\s+)+([\\w$]+)\\s*\\(([^;{}]*)\\)"
                     + "\\s*(?:throws\\s+[\\w.$, \\t\\r\\n]+?)?\\{");
     private static final Pattern JAVA_FELD = Pattern.compile(
             "(?m)^[\\t ]*(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*"
@@ -93,7 +93,8 @@ class ArchitekturTest {
             "(?i)\\s*(?:only\\s+)?(?:\"[^\"]+\"|[a-z_][\\w$]*)(?:\\s*\\.\\s*(?:\"[^\"]+\"|[a-z_][\\w$]*))*");
     private static final Map<String, SqlAusnahme> ERLAUBTE_SQL_AUSNAHMEN = Map.ofEntries(
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/KennzahlSql.java#FELD:VON",
-                    sqlAusnahme("Der Fragmentbau übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                    sqlAusnahmeInMethode("bedingung",
+                            "Der Fragmentbau übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
                                     + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"d\")", "dokument", "dokument_finanz")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/SuchFilter.java#bedingungen",
@@ -105,50 +106,65 @@ class ArchitekturTest {
                                     + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"n\")", "dokument_beziehung", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/VertraulichkeitFilter.java#erfassung",
-                    sqlAusnahme("Das Erfassungsprädikat baut auf SichtregelSql.dokument auf; "
+                    sqlAusnahmeInMethode("sql",
+                            "Das Erfassungsprädikat baut auf SichtregelSql.dokument auf; "
                                     + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "SichtregelSql.dokument(regel, alias)", "webseite_referenz")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/EinstellungenBestandMigration.java#uebernehmen",
-                    sqlAusnahme("Liquibase führt diese Übernahme im zuvor geprüften Mandantenschema aus.",
+                    sqlAusnahmeInMethode("execute",
+                            "Liquibase führt diese Übernahme im zuvor geprüften Mandantenschema aus.",
                             "database.getDefaultSchemaName()", "zugriff_protokoll", "konfiguration_version")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/EinstellungenBestandMigration.java#wissenSynchronisieren",
-                    sqlAusnahme("Liquibase führt diese Synchronisierung im zuvor geprüften Mandantenschema aus.",
+                    sqlAusnahmeInMethode("execute",
+                            "Liquibase führt diese Synchronisierung im zuvor geprüften Mandantenschema aus.",
                             "database.getDefaultSchemaName()", "konfiguration_version", "wissens_einstellung")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/SteuerkategorienBestandMigration.java#abbildErgaenzen",
-                    sqlAusnahme("Liquibase führt das Abbild im zuvor geprüften Mandantenschema aus.",
+                    sqlAusnahmeInMethode("execute",
+                            "Liquibase führt das Abbild im zuvor geprüften Mandantenschema aus.",
                             "database.getDefaultSchemaName()", "konfiguration_version")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/SteuerkategorienBestandMigration.java#aktuelleVersionLesen",
-                    sqlAusnahme("Liquibase liest die Version im zuvor geprüften Mandantenschema.",
+                    sqlAusnahmeInMethode("execute",
+                            "Liquibase liest die Version im zuvor geprüften Mandantenschema.",
                             "database.getDefaultSchemaName()", "konfiguration_version")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/SteuerkategorienBestandMigration.java#aenderungProtokollieren",
-                    sqlAusnahme("Liquibase protokolliert die Änderung im zuvor geprüften Mandantenschema.",
+                    sqlAusnahmeInMethode("execute",
+                            "Liquibase protokolliert die Änderung im zuvor geprüften Mandantenschema.",
                             "database.getDefaultSchemaName()", "zugriff_protokoll")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/SteuerkategorienBestandMigration.java#neuesteVersionLesen",
-                    sqlAusnahme("Liquibase liest die Version im zuvor geprüften Mandantenschema.",
+                    sqlAusnahmeInMethode("execute",
+                            "Liquibase liest die Version im zuvor geprüften Mandantenschema.",
                             "database.getDefaultSchemaName()", "konfiguration_version")),
             Map.entry("src/main/java/ch/urinet/archiv/mandant/adapter/out/persistence/LiquibaseMandantDatenbank.java#FELD:SEED_VERSION",
-                    sqlAusnahme("Der Seed wird nur nach SET search_path auf das validierte Mandantenschema ausgeführt.",
+                    sqlAusnahmeInMethode("konfigurationSeedAnlegen",
+                            "Der Seed wird nur nach SET search_path auf das validierte Mandantenschema ausgeführt.",
                             "set search_path to ", "konfiguration_version", "dokumentart", "regel", "ki_texte")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#seiten",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "wissensseite")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#mindeststufen",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "wissensseite")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#quellen",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "wissensseite_quelle")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#schreiben",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "wissens_log")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#gespeicherteHuelle",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "wissensseite_dokument", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#dokumentStufe",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/okf/OkfExportDaten.java#dokument",
-                    sqlAusnahme("Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
+                    sqlAusnahmeInMethode("schreiben(MandantCode mandant, OutputStream ziel)",
+                            "Die Exportabfragen laufen nach setSchema(schema) auf derselben Verbindung.",
                             "c.setSchema(schema);", "dokument", "dokument_datei")),
             Map.entry("src/main/java/ch/urinet/archiv/wissen/adapter/out/persistence/WissenSichtbarkeitSql.java#aktuell",
                     sqlAusnahme("Der Sichtbarkeitsausdruck wird in Hibernate-Abfragen mit SCHEMA-Mandantentrennung eingesetzt.",
@@ -162,29 +178,40 @@ class ArchitekturTest {
                             "WissenSichtbarkeitSql.aktuell(alias, WEBSEITE)", "wissensseite_dokument", "dokument",
                             "wissensseite_quelle", "wissensseite")),
             Map.entry("src/main/java/ch/urinet/archiv/integration/adapter/out/persistence/SqlWebseitenLese.java#umleitung",
-                    sqlAusnahme("Die Leseabfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahmeInMethode("abfrage",
+                            "Die Leseabfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
                             "em.get().createNativeQuery(sql)", "alte_url", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/integration/adapter/out/persistence/SqlWebseitenLese.java#reihen",
-                    sqlAusnahme("Die Reihenabfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahmeInMethode("abfrage",
+                            "Die Reihenabfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
                             "em.get().createNativeQuery(sql)", "dokumentart", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/integration/adapter/out/persistence/SqlWebseitenLese.java#bedingung",
-                    sqlAusnahme("Der Filter wird in EntityManager-Abfragen mit SCHEMA-Mandantentrennung eingesetzt.",
+                    sqlAusnahmeInMethode("abfrage",
+                            "Der Filter wird in EntityManager-Abfragen mit SCHEMA-Mandantentrennung eingesetzt.",
                             "em.get().createNativeQuery(sql)", "dokument_klassifikation", "klassifikation",
                             "klassifikation_wert")),
             Map.entry("src/main/java/ch/urinet/archiv/integration/adapter/out/persistence/SqlWebseitenLese.java#mitKlassifikationen",
-                    sqlAusnahme("Die Abfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahmeInMethode("abfrage",
+                            "Die Abfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
                             "em.get().createNativeQuery(sql)", "dokument_klassifikation", "klassifikation",
                             "klassifikation_wert")),
             Map.entry("src/main/java/ch/urinet/archiv/integration/adapter/out/persistence/SqlWebseitenLese.java#FELD:VON",
-                    sqlAusnahme("Der SQL-Block wird nur über EntityManager-Abfragen mit SCHEMA-Mandantentrennung genutzt.",
+                    sqlAusnahmeInMethode("abfrage",
+                            "Der SQL-Block wird nur über EntityManager-Abfragen mit SCHEMA-Mandantentrennung genutzt.",
                             "em.get().createNativeQuery(sql)", "dokument", "dokumentart")),
             Map.entry("src/main/java/ch/urinet/archiv/integration/adapter/out/persistence/SqlWebseitenLese.java#klassifikationen",
-                    sqlAusnahme("Die Klassifikationsabfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahmeInMethode("abfrage",
+                            "Die Klassifikationsabfrage läuft über EntityManager.createNativeQuery mit SCHEMA-Mandantentrennung.",
                             "em.get().createNativeQuery(sql)", "klassifikation", "klassifikation_wert",
                             "dokument_klassifikation", "dokument")));
 
     private static SqlAusnahme sqlAusnahme(String begruendung, String quellnachweis, String... tabellen) {
-        return new SqlAusnahme(Set.of(tabellen), begruendung, quellnachweis);
+        return new SqlAusnahme(Set.of(tabellen), begruendung, quellnachweis, null);
+    }
+
+    private static SqlAusnahme sqlAusnahmeInMethode(String nachweismethode, String begruendung, String quellnachweis,
+                                                     String... tabellen) {
+        return new SqlAusnahme(Set.of(tabellen), begruendung, quellnachweis, nachweismethode);
     }
 
     private static final Map<String, Set<String>> ERLAUBT_EIGENER_BEREICH = Map.of(
@@ -223,6 +250,9 @@ class ArchitekturTest {
         assertThat(ERLAUBTE_SQL_AUSNAHMEN).allSatisfy((schluessel, ausnahme) -> {
             assertThat(ausnahme.begruendung()).as(schluessel).isNotBlank();
             assertThat(ausnahme.quellnachweis()).as(schluessel).isNotBlank();
+            if (schluessel.contains("#FELD:")) {
+                assertThat(ausnahme.nachweismethode()).as(schluessel).isNotBlank();
+            }
         });
     }
 
@@ -320,7 +350,8 @@ class ArchitekturTest {
             String schluessel = datei + "#" + scope;
             SqlAusnahme ausnahme = ausnahmen.get(schluessel);
             if (ausnahme != null && ausnahme.tabellen().containsAll(tabellen)
-                    && quellnachweisImMethodenrumpf(ohneOrmNativeQueries, ausnahme.quellnachweis())) {
+                    && quellnachweisImMethodenrumpf(ohneOrmNativeQueries, ausnahme.quellnachweis(), scope,
+                            ausnahme.nachweismethode(), baustein.position())) {
                 verwendeteAusnahmen.add(schluessel);
             } else {
                 verstoesse.add(datei + "#" + scope + ": " + tabellen);
@@ -379,11 +410,18 @@ class ArchitekturTest {
         return new String(zeichen);
     }
 
-    private static boolean quellnachweisImMethodenrumpf(String quelltext, String quellnachweis) {
+    private static boolean quellnachweisImMethodenrumpf(String quelltext, String quellnachweis, String scope,
+                                                          String nachweismethode, int sqlPosition) {
         Matcher methoden = JAVA_METHODE.matcher(quelltext);
         while (methoden.find()) {
             int ende = klammerEnde(quelltext, methoden.end() - 1);
-            if (quelltext.substring(methoden.end(), ende - 1).contains(quellnachweis)) {
+            boolean gleicheMethode = nachweismethode == null
+                    ? sqlPosition >= methoden.start() && sqlPosition < ende && methoden.group(1).equals(scope)
+                    : nachweismethode.equals(methoden.group(1))
+                            || nachweismethode.equals(methoden.group(1) + "("
+                                    + methoden.group(2).replaceAll("\\s+", " ").strip() + ")");
+            if (gleicheMethode
+                    && quelltext.substring(methoden.end(), ende - 1).contains(quellnachweis)) {
                 return true;
             }
         }
@@ -534,7 +572,10 @@ class ArchitekturTest {
     record SqlPruefung(List<String> verstoesse, Set<String> ausnahmenVerwendet) {
     }
 
-    record SqlAusnahme(Set<String> tabellen, String begruendung, String quellnachweis) {
+    record SqlAusnahme(Set<String> tabellen, String begruendung, String quellnachweis, String nachweismethode) {
+        SqlAusnahme(Set<String> tabellen, String begruendung, String quellnachweis) {
+            this(tabellen, begruendung, quellnachweis, null);
+        }
     }
 
     private record Tabellentreffer(int position, String tabelle) {
