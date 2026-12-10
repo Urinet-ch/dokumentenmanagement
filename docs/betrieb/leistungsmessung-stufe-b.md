@@ -36,15 +36,17 @@ diesem Foto-Messweg.
 Die folgenden Platzhalter vor der Ausführung ausserhalb des Repos ersetzen.
 Shell-Befehle laufen nur im jeweils freigegebenen Betriebsweg bzw. im internen
 Lastclient; sie sind **keine** Aufforderung zu einem manuellen Deploy auf der VPS.
-Das Messprojekt-Ziel ist noch nicht freigegeben. Bis alle Schritte in
+Das Messprojekt-Ziel ist noch nicht freigegeben. Der Workflow-Diff sperrt das
+Messziel ausdrücklich vor dem Zugriff auf Geheimnisse. Die Sperre darf erst
+entfernt werden, wenn getrennte `LAST_*`-Secrets und ein getesteter Betriebsweg
+mit gegenseitigem Ausschluss und sicherem Stopp umgesetzt sind. Bis alle Schritte in
 «Messprojekt-Ziel im Deploy-Betriebsweg freigeben» abgeschlossen und der
 Messprojekt-Deploy erfolgreich geprüft sind, bei Schritt 2 stoppen. Für jede
 Datei einen neuen geschützten Pfad verwenden.
 
 1. Ausgangszustand und Budget prüfen, bevor irgendein Messdienst gestartet wird.
    Archiv-Stack und alle eigenen Hilfsprozesse einrechnen, Health der anderen
-   Apps und `MemTotal` festhalten. Den einmaligen Migrationsdienst in Compose und
-   dessen Speicherlimit im Budget mitzählen. Die Vorlage ohne SFTP lässt dessen Anteil frei:
+   Apps und `MemTotal` festhalten. Die Vorlage ohne SFTP lässt dessen Anteil frei:
 
    ```sh
    docker compose -p archiv-last -f '<mess-compose>' config --quiet
@@ -57,22 +59,16 @@ Datei einen neuen geschützten Pfad verwenden.
    prüfen. Unbekannte Limits, fehlende Reserve, konkurrierende Archivlast oder
    kranke andere Apps: nicht starten. Eine Prüfung der Compose-Summe ersetzt
    weder die Messung der tatsächlichen Hostreserve noch die Health-Prüfung.
-2. Den bisherigen API-Container im Wartungsfenster über den freigegebenen
-   Betriebsweg anhalten, bevor der Migrationsdienst startet; alte API und
-   Migration dürfen nicht gleichzeitig laufen. Mess-Bundle und Secrets gemäss
-   «Isoliertes Messprojekt» bereitstellen, Freigabe des Messprojekt-Ziels
-   nachweisen und darüber DB, Keycloak und Speicher starten. Danach den
-   kurzlebigen Migrationsdienst mit demselben
-   Artefakt ausführen und dessen erfolgreichen Abschluss abwarten; er benötigt
-   `archiv_db_owner` und `archiv_db_app`. Erst danach API und Worker starten;
-   beide erhalten nur `archiv_db_app` und müssen ihre vollständige
-   Changeset-Prüfung vor Readiness bestehen. `archiv mandant anlegen` und
-   `archiv mandant abbauen` ebenfalls im kurzlebigen Prozess mit
-   Eigentümerzugang ausführen. Im laufenden API-Container prüfen,
-   dass `/run/secrets/archiv_db_owner` nicht existiert; den gespeicherten
-   Changeset-Stand mit dem Laufzeit-Changelog des Images abgleichen. Das Kommando
-   `archiv mandant anlegen last` läuft ebenfalls als kurzlebiger Prozess mit
-   Eigentümerzugang, nie als zweite JVM im API-Container.
+2. Im Wartungsfenster **alle** Dienste des bisherigen Archivprojekts anhalten,
+   nicht nur die API. Während des gesamten Fensters darf kein Produktions-Deploy,
+   keine Sicherung und keine Restore-Probe starten. Erst nach überprüftem Stillstand
+   darf das Messprojekt starten; die Summe der beiden Projekte darf das Budget
+   nie gleichzeitig belegen. Die aktuelle Vorlage hat keinen separaten
+   Migrationsdienst: Die Mess-API migriert ihre eigene Datenbank beim Start
+   (`ARCHIV_DB_MIGRATION_SEPARAT=false`) und enthält dafür den ausschliesslich
+   für das Messprojekt erzeugten Eigentümerzugang. Dies ist nicht die
+   Produktionskonfiguration. Der gespeicherte Changeset-Stand muss zum
+   Laufzeit-Changelog des Images passen.
    Nur den leeren Messmandanten und den zugehörigen separaten
    Bucket akzeptieren; sonst abbrechen. Synthetische Rollen und Token-Dateien
    bereitstellen. Details und Einschränkungen stehen im nächsten Abschnitt.
@@ -115,8 +111,8 @@ Datei einen neuen geschützten Pfad verwenden.
    Hybridsuche benötigen die dort genannten gesonderten Vorkehrungen; der
    KI-Stub belegt sie nicht.
 6. Laufend Budget, OOM und Health der anderen Apps überwachen. Bei einem
-   Abbruchkriterium nach unten **sofort** Messlast und Archiv auf Stufe A über
-   den freigegebenen Betriebsweg stoppen und Fabian informieren. Ein
+   Abbruchkriterium nach unten **sofort** die Messlast über den freigegebenen
+   Betriebsweg stoppen, das Archiv angehalten lassen und Fabian informieren. Ein
    verfehltes Ziel allein wird als Entscheid vorgelegt, nicht automatisch
    durch Aufrüstung oder Neustart behandelt.
 7. Bericht mit der folgenden Vorlage ausfüllen. Danach ausschliesslich das
@@ -138,7 +134,12 @@ Datei einen neuen geschützten Pfad verwenden.
 
 Diese Vorbereitung ändert weder den Produktions-Workflow noch das Infra-Repo.
 `docs/betrieb/messprojekt-workflow.diff` ist ein **nicht angewendeter Vorschlag**
-für eine manuelle Ausführung. Das Messziel darf erst verwendet werden, nachdem
+für eine manuelle Ausführung und **noch nicht einsatzbereit**: Das Messziel ist
+im Vorschlag absichtlich gesperrt; die Secret-Auswahl darunter verwendet noch
+Produktionsnamen und muss auf getrennte `LAST_*`-Namen umgebaut werden. Auch
+Stopp und gegenseitiger Ausschluss sind im bestehenden Forced Command nicht
+implementiert. Der Diff darf weder als fertiger Deploy noch durch Entfernen der
+Sperre verwendet werden. Das Messziel darf erst verwendet werden, nachdem
 Fabian die folgenden Schritte abgeschlossen, geprüft und freigegeben hat. Keine
 Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
 
@@ -151,21 +152,23 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
    - In GitHub Actions die Umgebungen `production` und `messprojekt`
      einrichten. `messprojekt` verlangt einen manuellen Reviewer; `production`
      erhält keine neue Freigabesperre, damit bestehende Deploys unverändert
-     bleiben. Verschiebe bestehende Deploy-Secrets und -Variablen aus Repo-
-     und Organisationsumfang in `production`; entferne dort ihre alten
-     Duplikate, damit ein fehlender Messwert nicht auf einen Produktionswert
-     zurückfällt. `INFOMANIAK_HOST` bleibt als gemeinsame Repo-Variable
+     bleiben. Produktions-Secrets bleiben unverändert an ihrem bisherigen
+     Ort; sie dürfen für das Messprojekt weder verschoben noch gelöscht werden.
+     Das Messprojekt verwendet ausschliesslich eigene, getrennte Wegwerf-Secrets
+     unter eigenen Namen. `INFOMANIAK_HOST` bleibt als gemeinsame Repo-Variable
      verfügbar, da der Job sie bereits vor dem Laden der Umgebung zur
      Branch-/Zielprüfung benötigt.
-   - In `messprojekt` dieselben Secret-Namen wie beim Produktionsworkflow,
-     aber ausschliesslich mit eigenen Messzugängen befüllen:
-     `INFOMANIAK_SSH_KEY`, `ARCHIV_DB_POSTGRES`, `ARCHIV_DB_OWNER`,
-     `ARCHIV_DB_APP`, `KEYCLOAK_DB`, `KEYCLOAK_ADMIN`,
-     `S3_APP_ZUGANG_ID`, `S3_APP_ZUGANG_GEHEIMNIS`,
-     `ARCHIV_MANIFEST_KEY`, `ARCHIV_DATA_KEY`, `NAMENSSPERRE_SALZ` und
-     `KEYCLOAK_VERWALTUNG_SECRET`. Der Deploy-Schlüssel muss im
-     Forced-Command zusätzlich ausschliesslich auf `archiv-last` begrenzt
-     werden. `KEYCLOAK_SMTP_PASSWORT` darf leer sein. Nicht benötigte Secrets
+   - In `messprojekt` ausschliesslich eigene Messzugänge unter den Namen
+     `LAST_INFOMANIAK_SSH_KEY`, `LAST_ARCHIV_DB_POSTGRES`, `LAST_ARCHIV_DB_OWNER`,
+     `LAST_ARCHIV_DB_APP`, `LAST_KEYCLOAK_DB`, `LAST_KEYCLOAK_ADMIN`,
+     `LAST_S3_APP_ZUGANG_ID`, `LAST_S3_APP_ZUGANG_GEHEIMNIS`,
+     `LAST_ARCHIV_MANIFEST_KEY`, `LAST_ARCHIV_DATA_KEY`, `LAST_NAMENSSPERRE_SALZ` und
+     `LAST_KEYCLOAK_VERWALTUNG_SECRET` befüllen. Ein neues Schlüsselpaar nur
+     für `archiv-last` erzeugen, den öffentlichen Teil als
+     `deploy-keys/archiv-last.pub` im Infra-Repo einrichten und `einrichten.sh`
+     ausführen; den privaten Teil nur als `LAST_INFOMANIAK_SSH_KEY` im
+     Messprojekt hinterlegen. Ein Schlüssel ist an genau eine App gebunden.
+     `LAST_KEYCLOAK_SMTP_PASSWORT` darf leer sein. Nicht benötigte Secrets
      (KI, SFTP, Google-Anmeldung und Benachrichtigungen) in `messprojekt`
      leer lassen. Die S3-Zugangsdaten dürfen ausschliesslich den Mess-Bucket
      erreichen. Keine Produktions-Secrets für Messdaten wiederverwenden.
@@ -173,24 +176,22 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      `INFOMANIAK_ANDERE_APPS_HEALTH` gehören in beide Umgebungen;
      `LAST_S3_ENDPOINT` und `LAST_S3_REGION` nur in `messprojekt`. Keine
      echten Werte dieser Variablen ins Repo schreiben.
+   - Beide Ziele teilen dieselbe Concurrency-Gruppe. Eine wartende
+     Reviewer-Freigabe für das Messziel blockiert dadurch auch Deploys des
+     Archivs; sie ersetzt keine serverseitige Sperre während des Messfensters.
+     Vor der Freigabe den Ablauf für dringende Produktions-Deploys festlegen.
    - Der Diff prüft das jetzige Mess-Compose ohne SFTP mit 2048 MiB / 1.5 CPU.
      Falls SFTP Teil der tatsächlich gemessenen Konfiguration ist, den
      Workflow-PR ausdrücklich auf 2144 MiB / 1.6 CPU und die vollständige
      Compose-Konfiguration abstimmen; nicht bloss die Prüfsumme lockern.
    - Der Workflow muss die Mess-Secrets als Dateien unter `bundle/secrets/`
-     bereitstellen und `LAST_SECRETS` im Bundle auf den zugehörigen relativen
-     Secret-Pfad setzen. Zugangsdaten und URLs dürfen nicht in Compose-
+     bereitstellen. Zugangsdaten dürfen nicht in Compose-
      Umgebungswerten landen. Die Bundle-Erzeugung muss die benötigten SCRAM-
      Verifier für die drei Datenbankrollen wie beim bestehenden Deploy
      erstellen.
    - Der einzelne Deploy-Job startet die Services des Mess-Compose gemeinsam.
-     Vor Freigabe prüfen, dass der umgesetzte Pipeline-/Infra-Weg trotzdem die
-     Migration mit Eigentümerzugang vor API/Worker ausführt, API/Worker danach
-     nur mit `archiv_db_app` startet und Eigentümerzugang nicht in einen
-     Laufzeitcontainer einhängt. Die gezeigte Workflow-Diff löst diese
-     Reihenfolge nicht selbst; wenn der vorhandene Betriebsweg sie nicht
-     garantiert, Fabian ergänzt den gestuften Weg dort und stoppt hier bis zum
-     Review.
+     Die Mess-API migriert ihre isolierte Datenbank selbst; sie hat dazu den
+     eigenen Mess-Eigentümerzugang. Es gibt keinen separaten Migrationsdienst.
    - Die Ausführung muss von `main` kommen, CI für genau diesen Commit
      nachweisen, vor dem Deploy den Zustand der anderen Apps prüfen und den
      freigegebenen SSH-Forced-Command benutzen. Für `messprojekt` gelten
@@ -204,13 +205,11 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      freigeben lassen; das Messziel erst nach erfolgreichem Deploy-Lauf als
      freigegeben betrachten.
 2. Änderungen im Infra-Repo der VPS durch Fabian:
-   - Den bestehenden Forced-Command-Deployweg und die Compose-Policy prüfen.
-     Das Ziel `archiv-last` eng begrenzt zusätzlich erlauben: nur das vom
-     freigegebenen Workflow gelieferte Compose-Bundle, nur eigene Container,
-     Volumes und Netze, und nur die Kommandos Deploy, Status und Rollback für
-     dieses Ziel. Keine generische Shell, keine manuelle `docker compose`-
-     Ausführung, kein Zugriff auf das Produktionsprojekt und kein Ausweiten
-     des bestehenden Produktions-Allowlists.
+   - Die generische Compose-Policy nicht lockern: Die Vorlage erfüllt sie mit
+     eigenen Image-Tags, Secret-Dateien, Volumes und Netzen. Den Forced Command
+     nur um die für den sicheren Messbetrieb nötigen, eng begrenzten Funktionen
+     ergänzen und testen. Keine generische Shell und keinen Zugriff des
+     Messschlüssels auf das Produktionsprojekt erlauben.
    - Sicherstellen, dass `archiv-last` beim Deploy genau als Compose-
      Projektnamen verwendet wird. Die von `deploy/last/compose.yml`
      verwendeten Secret-Dateipfade müssen auf die bereitgestellten
@@ -222,6 +221,11 @@ Adresse, kein Passwort, kein Schlüssel und kein Messbericht gehört ins Repo.
      zu anderen Apps und keine Docker-Socket-Freigabe. Die API benötigt nur
      den vorgesehenen Ausgang zum Object Storage. Compose-Policy und
      Allowlist dürfen nur das separate Messprojekt freigeben.
+   - Vor der Freigabe müssen insbesondere ein gemeinsam gesperrter, serverseitig
+     erzwungener Ausschluss beider Projekte, ein Stopp bei Deploy-Fehler und OOM,
+     ein sicherer Wiederanlauf sowie die notwendigen Messkommandos implementiert
+     und getestet sein. Der bestehende Forced Command bietet dies nicht. Bis
+     dahin **kein** Messprojekt starten und die Workflow-Sperre nicht entfernen.
    - Den Deploy-/Status-/Rollback-Weg zunächst mit synthetischen Testdaten
      und einem kontrollierten Fehlversuch gegen ein leeres Messprojekt prüfen.
      Nachweisen, dass ein fehlgeschlagener Messprojekt-Deploy weder die
@@ -263,8 +267,7 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Sicherung, Restore-Probe oder andere Last. Ausgangsspeicher und Health der
    anderen Apps prüfen. Projekte, Volumes und Bucket dürfen noch nicht bestehen.
 2. Im geschützten Mess-Bundle ausserhalb des Repos Variablen setzen:
-   `LAST_API_IMAGE`, `LAST_DB_IMAGE`, `LAST_KC_IMAGE`, `LAST_S3_ENDPOINT`,
-   `LAST_S3_REGION`, `LAST_SECRETS` (nur Dateipfad), `LAST_BUCKET_PRAEFIX`.
+   `LAST_S3_ENDPOINT`, `LAST_S3_REGION`, `LAST_BUCKET_PRAEFIX`.
    Secrets nur als einzelne Dateien, niemals Werte in Umgebungsvariablen.
    Eigene Mess-Zugänge, Datenbankpasswörter und SCRAM-Verifier; S3-Zugang nur
    zum Mess-Bucket. Optionale Mail-Secrets bleiben leer.
@@ -274,15 +277,10 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    Der bestehende Archiv-Workflow hat noch kein Messprojekt-Ziel; dessen
    Freigabe/Einbindung ist ein Schritt für Fabian im Infra-/Pipeline-Betriebsweg,
    nicht durch diese Vorlage erledigt. Keine Produktionsroute auf das Projekt legen.
-4. Bei einer neuen oder wiederhergestellten Datenbank vor der API den
-   Migrationsdienst ausführen. Er migriert `public` und bestehende aktive
-   Mandantenschemas; die App-Rollenrechte werden dabei eingerichtet. Danach
-   `archiv mandant anlegen last` als kurzlebiges Kommando mit Eigentümerzugang
-   ausführen. Erst nach erfolgreichem Ende API und Worker starten. Kein
-   `docker exec` einer zweiten JVM in einem Laufzeitdienst. In der Restore-Probe
-   muss der Migrationsdienst vom erfolgreich abgeschlossenen Restore abhängen;
-   `api_restore` startet erst nach erfolgreicher Migration. Für Last- und Probe-
-   Stacks gelten dieselben Eigentümer- und Laufzeitrollen wie im Haupt-Compose.
+4. Die Mess-API migriert `public` und bestehende aktive Mandantenschemas beim
+   Start mit dem separaten Mess-Eigentümerzugang. `archiv mandant anlegen last`
+   benötigt ein kurzlebiges Kommando mit Eigentümerzugang; keine zweite JVM im
+   laufenden API-Container starten.
    Bucket und aktive Mandanten unabhängig prüfen: ausschliesslich `last` und
    `urinet-archiv-a-last`. Das Init des leeren DB-Volumes legt nur Messdatenbanken an.
 5. Im eigenen Keycloak ausschliesslich synthetische Benutzer anlegen:
@@ -290,7 +288,7 @@ Vorbereitung durch Fabian im freigegebenen Betriebsweg:
    jeweils die entsprechende Rolle. Beim Generator den tatsächlichen Subject-
    Claim des synthetischen Mitarbeiters mit `--mitarbeiter-sub` einsetzen.
    Tokens als Dateien mit Rechten 600.
-   Issuer ist `http://last-kc:8080/realms/urinet-archiv`, nicht der produktive Issuer.
+   Issuer ist `http://kc:8080/realms/urinet-archiv`, nicht der produktive Issuer.
 6. Lastclient im internen Netz des Messprojekts mit Adresse `http://api:8080`
    ausführen, niemals im Netz einer anderen App. Das Konto und der Issuer müssen
    zusammenpassen. Hilfsprozesse in das Hostbudget einrechnen; keinen Docker-Socket
@@ -466,7 +464,7 @@ die reine KI-Stub-Konfiguration belegt diese nicht.
 Vor und während jeder Phase Limits, verfügbaren Hostspeicher, Speicherabbrüche
 auf der VPS und Health anderer Apps unabhängig prüfen. Überschreitung von
 2144 MiB/1.6 CPU, nicht manuell verursachter OOM oder kranke andere App:
-Req 16.18, Messlast und Archiv auf Stufe A stoppen, Fabian informieren.
+Req 16.18, Messlast stoppen, Archiv angehalten lassen, Fabian informieren.
 Wechsel erst nach seinem Entscheid über Budget/Plattform. Manuell verursachten
 OOM mit Datum dokumentieren. Ungeklärte Health/Isolation: keine weitere Last.
 
@@ -478,8 +476,8 @@ KI-Modus, Warm-up, Messfenster, OCR-Überlappung, p95/Grenzbuckets, Durchsatz,
 Fehler, Abbrüche und Bildweg. Rohdaten geschützt ausserhalb des Repos.
 
 Nach Messende im freigegebenen Betriebsweg nur `archiv-last` stoppen und seine
-Container entfernen. Aufräumen der eigenen Volumes `archiv_last_daten`,
-`archiv_last_arbeit` und projektspezifischen Netze anhand vorher geprüfter
+Container entfernen. Aufräumen der eigenen Volumes `archiv-last_daten`,
+`archiv-last_arbeit` und projektspezifischen Netze anhand vorher geprüfter
 Zuordnung; keine Wildcards, kein Docker-Prune. Mess-Bucket frühestens einen
 Tag nach letztem Upload von allen Versionen leeren und löschen, ohne
 Bypass-Header und ohne Verkürzen der Sperren. Mess-Secrets und Tokens sicher
