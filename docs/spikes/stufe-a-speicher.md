@@ -33,3 +33,33 @@ Spitzenverbrauch beim Upload und bei OCR mehrseitiger Belege je Dienst; die Mess
 
 ## Bestätigung Testdaten [Fabian]
 Welche Testdaten auf Stufe A geladen wurden (Req 16.15): _wird von Fabian ergänzt_.
+
+## Erneute Messung vom 10.12.2026 (Aufgabe 31.3)
+
+Fabian führte die Messung auf der VPS der Stufe A mit Stand `71a1065bd` aus.
+Abweichend von der Messanleitung liefen die Skripte direkt mit `sudo` statt in
+einem Wegwerfcontainer.
+
+| Phase | API (1) | Keycloak (2) | Datenbank (3) | Summe |
+|---|---:|---:|---:|---:|
+| Leerlauf | 345.8 MiB | 318.6 MiB | 131.3 MiB | 795.7 MiB |
+| Upload | 461.3 MiB | 320.2 MiB | 133.4 MiB | 914.9 MiB |
+| OCR | 536.7 MiB | 320.4 MiB | 135.3 MiB | 992.4 MiB |
+| Limit | 1024 MiB | 768 MiB | 256 MiB | 2048 MiB |
+
+Die drei Dienste haben zusammen ein Limit von 2048 MiB und 1.5 CPU. Eine
+Einzelstichprobe von `sftp` im Leerlauf nach der Messung ergab 63.19 von
+96 MiB und 0.03 % CPU. Zusammen ergeben die Spitzen der drei Dienste und
+diese Einzelstichprobe höchstens rund 1056 MiB von 2144 MiB. Sie wurden nicht
+gleichzeitig gemessen; `sftp` wurde nicht unter Last gemessen.
+
+Der verfügbare Hostspeicher betrug vor der Messung 1670 MiB und danach
+1629 MiB, bei insgesamt 3921 MiB und ohne Swap. Das Kernel-Log zeigte sowohl
+vorher als auch nachher für die jeweils letzte Stunde keine Speicherabbrüche.
+Alle anderen Apps mit Health-Check blieben gesund. Ergebnis der Auswertung:
+**kein-abbruch**. Die Netzprüfung aus 31.3 steht noch aus.
+
+Testdaten: ein synthetischer 20-seitiger Bild-PDF-Scan und ein synthetisches
+12-MP-Foto aus `tools/last/testdaten_erzeugen.py`.
+
+**Bestätigung Testdaten [Fabian]:** Am 10.12.2026 bestätigt – hochgeladen wurden der 20-seitige Scan und das Foto.
