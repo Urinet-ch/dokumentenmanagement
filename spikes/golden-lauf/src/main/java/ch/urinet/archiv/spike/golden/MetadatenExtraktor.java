@@ -15,24 +15,25 @@ import io.quarkiverse.langchain4j.RegisterAiService.NoChatMemoryProviderSupplier
 @RegisterAiService(chatLanguageModelSupplier = KiModell.class, chatMemoryProviderSupplier = NoChatMemoryProviderSupplier.class)
 public interface MetadatenExtraktor {
 
-    String PROMPT_VERSION = "v6";
+    String PROMPT_VERSION = "v7";
 
     @SystemMessage("{systemPrompt}")
-    @UserMessage(Prompt.BENUTZER)
-    Result<MetadatenVorschlag> extrahiere(String systemPrompt, String qr, String text);
+    @UserMessage("{benutzerNachricht}")
+    Result<MetadatenVorschlag> extrahiere(String systemPrompt, String benutzerNachricht);
 
     /** Req 7.3: einmal mit Fehlerhinweis nachfragen. */
     @SystemMessage("{systemPrompt}")
-    @UserMessage(Prompt.BENUTZER + Prompt.NACHFRAGE)
-    Result<MetadatenVorschlag> nachfrage(String systemPrompt, String qr, String text, String fehler);
+    @UserMessage("{benutzerNachricht}")
+    Result<MetadatenVorschlag> nachfrage(String systemPrompt, String benutzerNachricht);
 
     /** Bildweg: Seitenbild statt OCR-Text. */
     @SystemMessage("{systemPrompt}")
-    @UserMessage(Prompt.BENUTZER_K1)
-    Result<MetadatenVorschlag> extrahiereBild(String systemPrompt, String qr, @ImageUrl Image bild);
+    @UserMessage("{benutzerNachricht}")
+    Result<MetadatenVorschlag> extrahiereBild(String systemPrompt, String benutzerNachricht,
+                                               @ImageUrl Image bild);
 
     /** Req 7.3 für den Bildweg: Nachfrage mit demselben Bild. */
     @SystemMessage("{systemPrompt}")
-    @UserMessage(Prompt.BENUTZER_K1 + Prompt.NACHFRAGE)
-    Result<MetadatenVorschlag> nachfrageBild(String systemPrompt, String qr, @ImageUrl Image bild, String fehler);
+    @UserMessage("{benutzerNachricht}")
+    Result<MetadatenVorschlag> nachfrageBild(String systemPrompt, String benutzerNachricht, @ImageUrl Image bild);
 }
