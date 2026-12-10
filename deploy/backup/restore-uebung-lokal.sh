@@ -126,9 +126,10 @@ geheimnis_erzeugen() {
   openssl rand -hex 32 > "$temp/secrets/$1"
 }
 
-for geheimnis in postgres_password archiv_db_owner archiv_db_app keycloak_db keycloak_admin keycloak_verwaltung_secret; do
+for geheimnis in postgres_password archiv_db_owner archiv_db_app archiv_api_token_pepper keycloak_db keycloak_admin keycloak_verwaltung_secret; do
   geheimnis_erzeugen "$geheimnis"
 done
+openssl rand -base64 32 > "$temp/secrets/namenssperre_salz"
 printf '%s' archiv-dev > "$temp/secrets/s3_app_zugang_id"
 printf '%s' archiv-dev-zugang > "$temp/secrets/s3_app_zugang_geheimnis"
 printf '%s' archiv-dev > "$temp/secrets/zugang_id"

@@ -162,9 +162,21 @@ class DeployStufeTest {
             for (String dienstName : stack.getValue()) {
                 @SuppressWarnings("unchecked")
                 List<Object> secrets = (List<Object>) dienste.get(dienstName).get("secrets");
+                Map<String, String> umgebung = strings(dienste.get(dienstName).get("environment"));
+                if (stack.getKey().equals(PROBE)) {
+                    assertThat(secrets).contains("archiv_db_owner").doesNotContain("namenssperre_salz");
+                    assertThat(umgebung.get("ARCHIV_SECRETS_PFLICHT_MIGRATION"))
+                            .isEqualTo("archiv_db_owner");
+                    assertThat(prodConfig(umgebung).getValues("archiv.secrets.pflicht-migration", String.class))
+                            .containsExactly("archiv_db_owner");
+                    umgebung.put("ARCHIV_ROLLE", "migration");
+                    assertThatCode(() -> secretsPruefen(compose, dienstName, umgebung, false, false))
+                            .as("%s / %s ohne Namenssperre-Salz", stack.getKey(), dienstName)
+                            .doesNotThrowAnyException();
+                    continue;
+                }
                 assertThat(secrets).as("%s / %s", stack.getKey(), dienstName)
                         .contains("namenssperre_salz");
-                Map<String, String> umgebung = strings(dienste.get(dienstName).get("environment"));
                 assertThat(umgebung.get("ARCHIV_ROLLE").split(",")).contains("api");
                 assertThat(umgebung).containsEntry("ARCHIV_DB_MIGRATION_SEPARAT", "false");
                 umgebung.put("ARCHIV_ROLLE", "migration");
@@ -209,6 +221,12 @@ class DeployStufeTest {
 
     private void secretsPruefen(Map<String, Object> compose, String dienstName,
                                 Map<String, String> umgebung, boolean pruefeStandardPflicht) throws IOException {
+        secretsPruefen(compose, dienstName, umgebung, pruefeStandardPflicht, true);
+    }
+
+    private void secretsPruefen(Map<String, Object> compose, String dienstName,
+                                Map<String, String> umgebung, boolean pruefeStandardPflicht,
+                                boolean pruefeStandardMigrationsPflicht) throws IOException {
         Map<String, Object> dienst = composeDienste(compose).get(dienstName);
         assertThat(dienst).as("Dienst %s in %s", dienstName, COMPOSE).doesNotContainKey("env_file");
         Path dateien = Files.createTempDirectory(temporaer, dienstName);
@@ -258,7 +276,8 @@ class DeployStufeTest {
                 .as("Secret-Verzeichnis von Dienst %s", dienstName).isEqualTo("/run/secrets");
         SmallRyeConfig standard = prodConfig(Map.of());
         for (String schluessel : List.of("archiv.secrets.pflicht", "archiv.secrets.pflicht-migration")) {
-            if (!pruefeStandardPflicht && "archiv.secrets.pflicht".equals(schluessel)) {
+            if (!pruefeStandardPflicht && "archiv.secrets.pflicht".equals(schluessel)
+                    || !pruefeStandardMigrationsPflicht && "archiv.secrets.pflicht-migration".equals(schluessel)) {
                 continue;
             }
             assertThat(config.getOptionalValues(schluessel, String.class).orElse(List.of()))
@@ -378,6 +397,9 @@ class DeployStufeTest {
         }
         for (var dienst : dienste.entrySet()) {
             Map<String, String> umgebung = dienst.getValue();
+            assertThatCode(() -> secretsPruefen(compose, dienst.getKey(), umgebung, false, false))
+                    .as("Pflicht-Secrets: %s / Dienst %s", PROBE, dienst.getKey())
+                    .doesNotThrowAnyException();
             String pflichtSecrets = switch (dienst.getKey()) {
                 case "restore" -> "archiv_db_app,s3_app_zugang_id,s3_app_zugang_geheimnis";
                 case "restore-auth" -> "archiv_db_app";

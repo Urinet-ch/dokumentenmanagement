@@ -2,6 +2,7 @@ import copy
 import contextlib
 import io
 import json
+import re
 import subprocess
 import tempfile
 import unittest
@@ -68,8 +69,12 @@ def probemodell():
         "services": {
             "api": {
                 "networks": {"intern": {}},
-                "environment": {"ARCHIV_ROLLE": "api", "ARCHIV_DB_MIGRATION_SEPARAT": "false"},
-                "secrets": [{"source": "archiv_db_owner"}, {"source": "namenssperre_salz"}],
+                "environment": {
+                    "ARCHIV_ROLLE": "api",
+                    "ARCHIV_DB_MIGRATION_SEPARAT": "false",
+                    "ARCHIV_SECRETS_PFLICHT_MIGRATION": "archiv_db_owner",
+                },
+                "secrets": [{"source": "archiv_db_owner"}, {"source": "archiv_api_token_pepper"}],
             },
             "db": {"networks": {"intern": {}}},
             "kc": {"networks": {"intern": {}}},
@@ -78,6 +83,7 @@ def probemodell():
                 "environment": {"ARCHIV_RESTORE_QUELLSTUFE": "A"},
                 "secrets": [
                     {"source": "archiv_db_app"},
+                    {"source": "archiv_api_token_pepper"},
                     {"source": "s3_probe_zugang_id", "target": "/run/secrets/s3_app_zugang_id"},
                     {"source": "s3_probe_zugang_geheimnis", "target": "/run/secrets/s3_app_zugang_geheimnis"},
                 ],
@@ -329,7 +335,7 @@ class ComposePruefungTest(unittest.TestCase):
             ("PROBE_S3_SECRETS", lambda d: d["services"]["api"].update(
                 secrets=[{"source": "anderes", "target": "/run/secrets/s3_app_zugang_geheimnis"}])),
             ("PROBE_MIGRATION_SECRETS", lambda d: d["services"]["api"]["secrets"].remove(
-                {"source": "namenssperre_salz"})),
+                {"source": "archiv_db_owner"})),
         )
         for code, aendern in aenderungen:
             with self.subTest(code=code):
@@ -347,6 +353,79 @@ class ComposePruefungTest(unittest.TestCase):
                     "PROBE_RESTORE_QUELLSTUFE",
                     {befund["code"] for befund in pruefung.pruefe_probe(daten)},
                 )
+
+    def test_probe_migrationspflicht_beschraenkt_sich_auf_eigentuemer(self):
+        daten = probemodell()
+        self.assertEqual([], pruefung.pruefe_probe(daten))
+
+        ohne_eigentuemer = copy.deepcopy(daten)
+        ohne_eigentuemer["services"]["api"]["secrets"] = []
+        self.assertIn(
+            "PROBE_MIGRATION_SECRETS",
+            {befund["code"] for befund in pruefung.pruefe_probe(ohne_eigentuemer)},
+        )
+
+        ohne_explizite_praezisierung = copy.deepcopy(daten)
+        del ohne_explizite_praezisierung["services"]["api"]["environment"][
+            "ARCHIV_SECRETS_PFLICHT_MIGRATION"
+        ]
+        self.assertIn(
+            "PROBE_MIGRATION_SECRETS",
+            {befund["code"] for befund in pruefung.pruefe_probe(ohne_explizite_praezisierung)},
+        )
+
+    def test_probe_tokenrolle_braucht_token_pepper(self):
+        daten = probemodell()
+        daten["services"]["api"]["secrets"].remove({"source": "archiv_api_token_pepper"})
+        self.assertIn(
+            "PROBE_TOKEN_SECRET",
+            {befund["code"] for befund in pruefung.pruefe_probe(daten)},
+        )
+
+    def test_lokale_restore_skripte_erzeugen_namenssperre_salz(self):
+        repo = pruefung.REPO
+        restore = (repo / "deploy/backup/restore-uebung-lokal.sh").read_text(encoding="utf-8")
+        probe = (repo / "tools/probe-lokal.sh").read_text(encoding="utf-8")
+        override = (repo / "tools/probe-lokal.override.yml").read_text(encoding="utf-8")
+
+        self.assertIn('openssl rand -base64 32 > "$temp/secrets/namenssperre_salz"', restore)
+        self.assertIn('openssl rand -base64 32 > "$fixture_root/secrets/namenssperre_salz"', probe)
+        self.assertIn(
+            "file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/namenssperre_salz",
+            override,
+        )
+
+    def test_lokale_compose_secrets_werden_von_den_skripten_erzeugt(self):
+        repo = pruefung.REPO
+
+        def dateien_im_secretblock(datei):
+            inhalt = (repo / datei).read_text(encoding="utf-8")
+            block = re.search(r"(?ms)^secrets:\s*\n((?:^[ \t].*\n|^\s*$)*)", inhalt)
+            self.assertIsNotNone(block, datei)
+            return set(re.findall(r"(?m)^\s+file: .*?/secrets/([A-Za-z0-9_]+)\s*$", block.group(1)))
+
+        def erzeugte_dateien(skript, wurzel):
+            dateien = set()
+            for schleife in re.findall(r"(?m)^for \w+ in ([^;\n]+); do$", skript):
+                dateien.update(schleife.split())
+            dateien.update(re.findall(rf"\${wurzel}/secrets/([A-Za-z0-9_]+)", skript))
+            for namensliste in re.findall(r"for name in \(([^)]*)\):", skript):
+                dateien.update(f"{name}_scram" for name in re.findall(r'"([^"]+)"', namensliste))
+            return dateien
+
+        restore = (repo / "deploy/backup/restore-uebung-lokal.sh").read_text(encoding="utf-8")
+        probe = (repo / "tools/probe-lokal.sh").read_text(encoding="utf-8")
+        restore_dateien = erzeugte_dateien(restore, "temp")
+        probe_dateien = restore_dateien | erzeugte_dateien(probe, "fixture_root")
+
+        self.assertEqual(
+            set(),
+            dateien_im_secretblock("deploy/backup/test/restore-compose.yml") - restore_dateien,
+        )
+        self.assertEqual(
+            set(),
+            dateien_im_secretblock("tools/probe-lokal.override.yml") - probe_dateien,
+        )
 
     def test_probe_jvm_readiness_braucht_schonfrist(self):
         for name in ("api", "kc", "restore"):
@@ -507,7 +586,15 @@ class ComposePruefungTest(unittest.TestCase):
                         for eintrag in dienste[name].get("secrets", [])
                     }
                     self.assertIn("archiv_db_owner", geheimnisse, name)
-                    self.assertIn("namenssperre_salz", geheimnisse, name)
+                    if datei == "deploy/probe/compose.yml":
+                        self.assertNotIn("namenssperre_salz", geheimnisse, name)
+                        self.assertEqual(
+                            "archiv_db_owner",
+                            umgebung.get("ARCHIV_SECRETS_PFLICHT_MIGRATION"),
+                            name,
+                        )
+                    else:
+                        self.assertIn("namenssperre_salz", geheimnisse, name)
 
     def test_probe_modus_prueft_probe_statt_produktionsvorlage(self):
         antwort = pruefung.subprocess.CompletedProcess([], 0, stdout=json.dumps(probemodell()))
