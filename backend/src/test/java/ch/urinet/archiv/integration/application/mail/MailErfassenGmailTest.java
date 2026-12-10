@@ -121,6 +121,48 @@ class MailErfassenGmailTest {
     }
 
     @Test
+    void quarantainierteNachrichtWirdBeimGmailImportErfasst() throws IOException {
+        TestRegister register = new TestRegister();
+        TestDokumente dokumente = new TestDokumente();
+        MailErfassen erfassen = new MailErfassen(register, dokumente, pfad -> Optional.of(Dateityp.PDF), null);
+        Path anhang = datei("gmail-quarantaene.pdf", 500);
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.empty(), Optional.empty(),
+                Optional.empty(), Path.of("synthetische-nachricht.eml"),
+                List.of(new PostfachPort.Anhang(anhang, Optional.empty())), "");
+
+        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
+        MailErfassen.GmailErgebnis ergebnis = erfassen.erfassenGmail(MANDANT, nachricht, false);
+
+        assertThat(ergebnis.neu()).isEqualTo(1);
+        assertThat(ergebnis.uebersprungen()).isZero();
+        assertThat(register.eintraege).containsEntry(MESSAGE_ID, MailStatus.ERFASST);
+        assertThat(register.dokumente.get(MESSAGE_ID)).hasSize(1);
+    }
+
+    @Test
+    void quarantainierteNachrichtWirdImGmailTrockenlaufGeprueft() throws IOException {
+        TestRegister register = new TestRegister();
+        TestDokumente dokumente = new TestDokumente();
+        MailErfassen erfassen = new MailErfassen(register, dokumente, pfad -> Optional.of(Dateityp.PDF), null);
+        Path anhang = datei("gmail-quarantaene-trocken.pdf", 500);
+        PostfachPort.Nachricht nachricht = new PostfachPort.Nachricht(MESSAGE_ID, Optional.empty(), Optional.empty(),
+                Optional.empty(), Path.of("synthetische-nachricht.eml"),
+                List.of(new PostfachPort.Anhang(anhang, Optional.empty())), "");
+        var messageIds = new java.util.HashSet<String>();
+        var pruefsummen = new java.util.HashSet<String>();
+
+        erfassen.zerlegungAbgelehnt(MANDANT, MESSAGE_ID);
+        MailErfassen.GmailTrockenErgebnis ergebnis = erfassen.gmailTrockenPruefen(MANDANT, nachricht, false,
+                messageIds, pruefsummen);
+
+        assertThat(ergebnis.neu()).isEqualTo(1);
+        assertThat(dokumente.trockenPruefungen).containsExactly(anhang);
+        assertThat(messageIds).containsExactly(MESSAGE_ID);
+        assertThat(pruefsummen).containsExactly("synthetic-sha256");
+        assertThat(erfassen.gmailBekannt(MANDANT, MESSAGE_ID)).isFalse();
+    }
+
+    @Test
     void messageIdAusGmailImportVerhindertAuchDoppelteErfassungImPostfach() {
         TestRegister register = new TestRegister();
         MailErfassen erfassen = new MailErfassen(register, null, null, null);
@@ -237,6 +279,7 @@ class MailErfassenGmailTest {
         private final List<UploadAnfrage> uploads = new ArrayList<>();
         private final List<String> korrespondenzQuellen = new ArrayList<>();
         private final List<UUID> ids = new ArrayList<>();
+        private final List<Path> trockenPruefungen = new ArrayList<>();
         private boolean letztenAblehnen;
         private Path unbekannt;
 
@@ -259,6 +302,12 @@ class MailErfassenGmailTest {
                 return (UploadErgebnis) new UploadErgebnis.Angenommen(seite.name() == null ? "synthetisch" : seite.name(),
                         id);
             }).toList();
+        }
+
+        @Override
+        public TrockenErgebnis trockenPruefen(Path datei, java.util.Set<String> neuePruefsummen) {
+            trockenPruefungen.add(datei);
+            return new TrockenErgebnis("synthetic-sha256", Optional.empty(), false);
         }
 
         @Override
@@ -293,7 +342,11 @@ class MailErfassenGmailTest {
 
         @Override
         public boolean ausQuarantaene(MandantCode mandant, String messageId) {
-            return false;
+            if (eintraege.get(messageId) != MailStatus.QUARANTAENE) {
+                return false;
+            }
+            eintraege.put(messageId, MailStatus.ERFASST);
+            return true;
         }
 
         @Override

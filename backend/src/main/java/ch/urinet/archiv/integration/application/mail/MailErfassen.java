@@ -149,11 +149,17 @@ public class MailErfassen {
         Optional<String> absender = MailKopf.wert(nachricht.absender(), MailKopf.MAX_ABSENDER);
         Optional<String> betreff = MailKopf.wert(nachricht.betreff(), MailKopf.MAX_BETREFF);
         String kurz = kurzform(id);
-        if (register.status(mandant, id).isPresent()) {
+        Optional<MailStatus> vorhanden = register.status(mandant, id);
+        if (vorhanden.isPresent() && vorhanden.get() != MailStatus.QUARANTAENE) {
             LOG.infof("Gmail-Import: Nachricht schon verarbeitet, mandant=%s nachricht=%s", mandant.wert(), kurz);
             return new GmailErgebnis(gefunden, 0, 0, gefunden, 0, List.of());
         }
-        if (!register.eintragen(mandant, id, absender, betreff, MailStatus.ERFASST, MailHerkunft.GMAIL_LABEL)) {
+        if (vorhanden.isPresent()) {
+            if (!register.ausQuarantaene(mandant, id)) {
+                throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
+            }
+        } else if (!register.eintragen(mandant, id, absender, betreff, MailStatus.ERFASST,
+                MailHerkunft.GMAIL_LABEL)) {
             throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
         }
 
@@ -225,7 +231,7 @@ public class MailErfassen {
                                                      Set<String> messageIds, Set<String> pruefsummen) {
         String id = gmailMessageId(nachricht);
         int gefunden = Math.max(1, nachricht.anhaenge().size());
-        if (messageIds.contains(id) || register.status(mandant, id).isPresent()) {
+        if (messageIds.contains(id) || gmailBekannt(mandant, id)) {
             return new GmailTrockenErgebnis(0, 0, gefunden, List.of());
         }
         int neu = 0;
@@ -299,7 +305,8 @@ public class MailErfassen {
     @Transactional
     public boolean gmailBekannt(MandantCode mandant, String messageId) {
         return register.status(mandant, MailKopf.messageId(messageId)
-                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"))).isPresent();
+                .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID")))
+                .filter(status -> status != MailStatus.QUARANTAENE).isPresent();
     }
 
     @Transactional
@@ -322,10 +329,15 @@ public class MailErfassen {
     public boolean gmailAblehnungEintragen(MandantCode mandant, String messageId) {
         String id = MailKopf.messageId(messageId)
                 .orElseThrow(() -> new IllegalArgumentException("Nachricht ohne Message-ID"));
-        if (register.status(mandant, id).isPresent()) {
+        Optional<MailStatus> vorhanden = register.status(mandant, id);
+        if (vorhanden.isPresent() && vorhanden.get() != MailStatus.QUARANTAENE) {
             return false;
         }
-        if (!register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.ERFASST,
+        if (vorhanden.isPresent()) {
+            if (!register.ausQuarantaene(mandant, id)) {
+                throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
+            }
+        } else if (!register.eintragen(mandant, id, Optional.empty(), Optional.empty(), MailStatus.ERFASST,
                 MailHerkunft.GMAIL_LABEL)) {
             throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
         }
