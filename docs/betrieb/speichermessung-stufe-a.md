@@ -1,27 +1,32 @@
 # Messvorbereitung Stufe A: Speicher
 
 Dieses Werkzeug ist keine Messung und kein Abnahmenachweis. Ausführung,
-Beurteilung und Nachweis nach Aufgabe 1.10 und Req 16.18 bleiben bei Fabian.
+Beurteilung und Nachweis nach den Aufgaben 1.10 und 31.3 bleiben bei Fabian.
 Nur synthetische Belege im isolierten Messumfeld verwenden; keine produktiven
 Daten, Zugangsdaten, Adressen oder Berichte in das Repository schreiben.
-Fabian hat am 27.11.2026 eine erneute Messung nach dem früheren Abbruch
-freigegeben; er führt sie selbst aus. Die Werkzeuge starten, stoppen oder
-verändern keine Archiv-Dienste.
+Die Werkzeuge starten, stoppen oder verändern keine Archiv-Dienste.
 
 ## Budget und Abbruch
 
-Fabian bestätigte am 27.11.2026 das Budget nach der Erweiterung vom 23.11.2026:
-Summe der `mem_limit` höchstens 2048 MiB und der `cpus` höchstens 1.5. Das
-Werkzeug prüft diese Grenzen. Die früheren Werte von 1000 MiB und 0.75 CPU in
-Aufgabe 1.10 und Req 16.18 sind überholt; beide Texte wurden mit Entscheid und
-Datum nachgeführt. Bei Überschreitung nicht mit weiterer Last beginnen.
+Für die Messung nach Aufgabe 31.3 gilt das Budget aus Req 16.30: Summe der
+`mem_limit` höchstens 2144 MiB und der `cpus` höchstens 1.6, einschliesslich
+`sftp` (96 MiB und 0.1 CPU zusätzlich zu 2048 MiB und 1.5 CPU). Die ältere
+Messung aus Aufgabe 1.10 und die unten genannten Skripte behandeln nur `api`,
+`kc` und `db`; sie prüfen weder `sftp` noch das neue Gesamtbudget. Insbesondere
+ist ihr ausgegebenes «Abbruchkriterium» kein Abnahmenachweis für Aufgabe 31.3.
+Für diese Aufgabe müssen Limits und Spitzenverbrauch aller vier Dienste
+betrachtet und die Limits manuell gegen 2144 MiB / 1.6 CPU summiert werden.
+Fehlt `sftp` oder gibt es für einen Dienst nicht genau einen Container, ist
+die Prüfung unvollständig; nicht als Nachweis verwenden.
 
-Nach Req 16.18 ist auch ein speicherbedingter Abbruch eines Containers auf dem
-Host oder der Health-Ausfall einer anderen App ein Abbruchgrund. Ein durch
-manuellen Eingriff verursachter Speicherabbruch zählt nicht, wird aber mit Datum
-im Messbericht festgehalten. Bei einem Abbruch Archiv-Dienste auf Stufe A
-stoppen, Fabian informieren und K5 sowie den Wechsel auf Stufe B vorziehen.
-Das Werkzeug führt diese Schritte nicht selbst aus.
+Bei Überschreitung oder einem speicherbedingten Abbruch auf dem Host die Last
+nicht fortsetzen. Health und Speicherabbrüche anderer Apps während und nach
+jeder Phase unabhängig prüfen. Bei einem Abbruch die Archiv-Dienste auf Stufe A
+stoppen und Fabian informieren; die Entscheidung über Budget oder Plattform
+liegt bei Fabian. Ein durch manuellen Eingriff verursachter Speicherabbruch
+zählt nicht als Abbruchkriterium, wird aber mit Datum im Messbericht
+festgehalten. Das Werkzeug erkennt OOM und Health-Ausfälle nicht selbst und
+führt diese Schritte nicht aus.
 
 ## Vorbereitung
 
@@ -53,6 +58,18 @@ Das Werkzeug führt diese Schritte nicht selbst aus.
 
   Bei null oder mehreren Treffern nicht messen. Keine IDs aus einem anderen
   Docker-Kontext verwenden.
+- Für Aufgabe 31.3 zusätzlich `sftp` einzeln finden und prüfen:
+
+  ```sh
+  docker ps --filter label=com.docker.compose.project=archiv \
+    --filter label=com.docker.compose.service=sftp --format '{{.ID}}'
+  docker inspect --format '{{.HostConfig.Memory}} {{.HostConfig.NanoCpus}} {{.HostConfig.CpuPeriod}} {{.HostConfig.CpuQuota}}' <sftp-id>
+  docker stats --no-stream --format '{{.MemUsage}}' <sftp-id>
+  ```
+
+  Der erste Befehl muss genau eine ID liefern. Speicherlimit und CPU-Limit
+  gehören in die manuelle Gesamtsumme; die Verbrauchsstichprobe gehört zur
+  SFTP-Spitze. IDs und Rohwerte nicht ins Repository übernehmen.
 - Ein neues geschütztes Ausgabeverzeichnis ausserhalb des Repositorys nutzen
   (Rechte 700); jede CSV wird neu mit Rechten 600 angelegt und nie
   überschrieben. Bei Fehler oder unvollständiger Messung nicht als Nachweis
@@ -94,7 +111,8 @@ Zeitstempel, Phasen, Dienstnummern und Zahlen, keine IDs oder Inhalte.
 ```sh
 python3 tools/last/speichermessung_stufe_a.py leerlauf /ausserhalb/leerlauf.csv \
   --anzahl 10 --intervall 2 --container <api-id> <kc-id> <db-id>
-# Vor weiterer Last Budget und beobachtete Abbruchgründe prüfen:
+# Vor weiterer Last Limits und beobachtete Abbruchgründe prüfen. Diese
+# Skriptauswertung umfasst nur api, kc und db, nicht das Budget aus Aufgabe 31.3.
 python3 tools/last/speicherauswertung_stufe_a.py /ausserhalb/leerlauf.csv \
   --vorpruefung --oom unbekannt --health unbekannt
 # Während des synthetischen Uploads:
@@ -119,7 +137,10 @@ ungeklärter Prüfung keine weitere Last auslösen. Die Vorprüfung kann dazu mi
 der neuesten einzelnen CSV wiederholt werden. Die Platzhalter `unbekannt` sind
 nach tatsächlicher Prüfung durch die zutreffenden Angaben zu ersetzen.
 
-Nach Prüfung auf OOM und Health die passenden Werte ausdrücklich einsetzen:
+Nach Prüfung auf OOM und Health die passenden Werte ausdrücklich einsetzen.
+Die folgende Skriptauswertung zeigt die drei erfassten Dienste; das Ergebnis
+ist wegen der alten Grenzwerte und des fehlenden `sftp` kein Abnahmenachweis
+für Aufgabe 31.3. Deren Gesamtbudget separat wie oben prüfen:
 
 ```sh
 python3 tools/last/speicherauswertung_stufe_a.py \
@@ -131,11 +152,12 @@ python3 tools/last/speicherauswertung_stufe_a.py \
 `fehler` oder `unbekannt`. `manuell` nur wählen, wenn alle beobachteten
 OOM-Ausfälle nachweislich manuell verursacht wurden; sonst bei einem
 nicht manuell verursachten OOM `ja` wählen. Unbekannte Angaben ergeben keinen
-Entwarnungsnachweis. Exit `0`:
-kein Abbruchkriterium festgestellt; `1`: Abbruchkriterium erfüllt; `2`:
-ungeklärt oder fehlerhafte/unvollständige Eingabe. Das Programm erkennt OOM
-und Health-Ausfälle **nicht selbst**. Fehlende Limits, geänderte Limits oder
-unvollständige Stichproben werden abgelehnt.
+Entwarnungsnachweis. Exit `0` bedeutet, dass die drei erfassten Dienste nach
+den im Skript hinterlegten Grenzwerten kein Abbruchkriterium auslösen; `1`
+bedeutet, dass eines erfüllt ist; `2` bedeutet ungeklärt oder fehlerhafte/
+unvollständige Eingabe. Das Programm erkennt OOM und Health-Ausfälle **nicht
+selbst**. Fehlende Limits, geänderte Limits oder unvollständige Stichproben
+werden abgelehnt.
 
 Tabelle und Zahlen nach Prüfung in `docs/spikes/stufe-a-speicher.md` übertragen:
 Dienstnummern 1, 2 und 3 entsprechen API, Keycloak und Datenbank. Der Bericht
