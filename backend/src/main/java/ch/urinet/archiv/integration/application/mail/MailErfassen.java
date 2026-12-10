@@ -155,7 +155,7 @@ public class MailErfassen {
             return new GmailErgebnis(gefunden, 0, 0, gefunden, 0, List.of());
         }
         if (vorhanden.isPresent()) {
-            if (!register.ausQuarantaene(mandant, id)) {
+            if (!register.ausQuarantaeneGmail(mandant, id, absender, betreff)) {
                 throw new IllegalStateException("Nachricht wird gleichzeitig verarbeitet");
             }
         } else if (!register.eintragen(mandant, id, absender, betreff, MailStatus.ERFASST,
