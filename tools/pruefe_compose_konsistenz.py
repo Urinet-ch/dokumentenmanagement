@@ -28,6 +28,7 @@ EIGENE_IMAGES = {
     "sftp": "archiv:sftp-current",
     "werkzeuge": "archiv:werkzeuge-current",
 }
+WERKZEUGE_IMAGE_REFERENZ = "${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}"
 PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
 PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.2")
@@ -211,7 +212,10 @@ def pruefe_compose(compose):
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
-        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name):
+        image_erlaubt = {EIGENE_IMAGES.get(name)}
+        if name == "werkzeuge":
+            image_erlaubt.add(WERKZEUGE_IMAGE_REFERENZ)
+        if not DIGEST.fullmatch(image) and image not in image_erlaubt:
             melde("IMAGE_DIGEST", ort, "Dienstimage ist nicht mit SHA-256-Digest gepinnt.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):

@@ -194,6 +194,8 @@ def compose_command(project, override, *args):
 def probe_env():
     env = os.environ.copy()
     env["ARCHIV_SFTP_ALLOWED_CIDRS"] = "127.0.0.1/32"
+    env["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "127.0.0.1/32"
+    env["ARCHIV_WERKZEUGE_IMAGE"] = "archiv:werkzeuge-current"
     return env
 
 

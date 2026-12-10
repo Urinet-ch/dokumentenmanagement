@@ -260,6 +260,13 @@ class ComposePruefungTest(unittest.TestCase):
         daten["services"]["werkzeuge"]["image"] = "archiv-werkzeuge:current"
         self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
+    def test_werkzeuge_image_referenz_ist_gebunden(self):
+        daten = modell()
+        daten["services"]["werkzeuge"]["image"] = pruefung.WERKZEUGE_IMAGE_REFERENZ
+        self.assertNotIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+        daten["services"]["werkzeuge"]["image"] = "${ARCHIV_WERKZEUGE_IMAGE:-fremd:current}"
+        self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
     def test_api_netzkonfiguration_wird_geprueft(self):
         daten = modell()
         daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = (

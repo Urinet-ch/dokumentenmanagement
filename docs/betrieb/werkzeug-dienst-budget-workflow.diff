@@ -1,19 +1,41 @@
 diff --git a/.github/workflows/infomaniak-deploy.yml b/.github/workflows/infomaniak-deploy.yml
 --- a/.github/workflows/infomaniak-deploy.yml
 +++ b/.github/workflows/infomaniak-deploy.yml
-@@ -29,3 +29,3 @@
+@@ -28,5 +28,5 @@
+   # gilt Req 16.18 (kein Deploy auf Stufe A)
    BUDGET_MEM_MIB: '2144'
 -  BUDGET_CPUS: '1.6'
 +  BUDGET_CPUS: '1.7'
    # Eingeführt, als Push auf main ohne CI lief (Entscheid Fabian 11.11.2026, PR #50; seit PR #58 läuft ci.yml wieder auf
-@@ -160,3 +160,5 @@
+   # Push nach main, und Regel 3 des Nachweises braucht diesen Lauf): Bis zum Vortag dieses Datums gilt auch die grüne
+@@ -59,4 +59,6 @@
+         env:
+           ARCHIV_SFTP_ALLOWED_CIDRS: ${{ vars.ARCHIV_SFTP_ALLOWED_CIDRS }}
++          ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${{ vars.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE }}
++          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
+         run: |
+           docker compose -p "$APP" -f deploy/infomaniak/compose.yml config --format json \
+@@ -159,13 +160,16 @@
+           kc_tag="kc-$(version deploy/infomaniak/keycloak/Dockerfile)-$kurz"
            sftp_tag="sftp-$(version deploy/infomaniak/sftp/Dockerfile)-$kurz"
 +          werkzeuge_tag="werkzeuge-$kurz"
            docker build -q -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$kurz" backend
 +          docker build -q --target werkzeuge -f backend/src/main/docker/Dockerfile.jvm -t "$APP:$werkzeuge_tag" backend/src/main/docker
            docker build -q -t "$APP:$db_tag" deploy/infomaniak/db
-@@ -164,3 +166,3 @@
+           docker build -q -f deploy/infomaniak/keycloak/Dockerfile -t "$APP:$kc_tag" deploy
            docker build -q -t "$APP:$sftp_tag" deploy/infomaniak/sftp
 -          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag" >> "$GITHUB_OUTPUT"
 +          echo "tags=$APP:$kurz $APP:$db_tag $APP:$kc_tag $APP:$sftp_tag $APP:$werkzeuge_tag" >> "$GITHUB_OUTPUT"
  
+       - name: Bundle schnüren
+         env:
+           TAGS: ${{ steps.images.outputs.tags }}
++          ARCHIV_WERKZEUGE_IMAGE: archiv:werkzeuge-current
+           ARCHIV_DB_POSTGRES: ${{ secrets.ARCHIV_DB_POSTGRES }}
+           ARCHIV_DB_OWNER: ${{ secrets.ARCHIV_DB_OWNER }}
+@@ -232,4 +236,5 @@
+           fi
+           bash .github/scripts/schreibe-env.sh bundle/.env
++          printf 'ARCHIV_WERKZEUGE_IMAGE=%s\n' "$ARCHIV_WERKZEUGE_IMAGE" >> bundle/.env
+           printf 'ARCHIV_SFTP_ALLOWED_CIDRS=%s\n' "$ARCHIV_SFTP_ALLOWED_CIDRS" >> bundle/.env
+           # Die Datenbank sieht nur SCRAM-Verifier, nie die Passwörter der Rollen

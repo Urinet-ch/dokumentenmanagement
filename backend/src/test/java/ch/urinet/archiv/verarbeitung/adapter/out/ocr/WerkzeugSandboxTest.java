@@ -18,7 +18,7 @@ class WerkzeugSandboxTest {
         int start = compose.indexOf("\n  werkzeuge:\n    image:");
         String dienst = compose.substring(start, compose.indexOf("\nnetworks:", start));
 
-        assertThat(dienst).contains("image: archiv:werkzeuge-current", "read_only: true",
+        assertThat(dienst).contains("image: ${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}", "read_only: true",
                 "user: \"10001:10001\"", "cap_drop: [ALL]", "no-new-privileges",
                 "mem_limit: 384m", "cpus: 0.5", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
         assertThat(dienst).doesNotContain("ports:", "docker.sock", "secrets:");
