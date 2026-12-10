@@ -135,6 +135,14 @@ class WerkzeugstarterTest {
         assertThat(Werkzeugstarter.fehlerkategorie("Sensitive OCR output")).isEqualTo("UNBEKANNT");
     }
 
+    @Test
+    void dienstFehlerdiagnoseGibtNurFreigegebeneKategorienAus() {
+        assertThat(Werkzeugstarter.dienstFehlerkategorie("Werkzeugeingabe fehlt")).isEqualTo("EINGABE_FEHLT");
+        assertThat(Werkzeugstarter.dienstFehlerkategorie("Nicht freigegebener Werkzeugaufruf")).isEqualTo("AUFRUF");
+        assertThat(Werkzeugstarter.dienstFehlerkategorie("quelle-1.pdf: vertraulicher Inhalt"))
+                .isEqualTo("UNBEKANNT");
+    }
+
     private Werkzeugstarter direkt() {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "/usr/bin:/bin");
         return new Werkzeugstarter(einstellungen, Clock.systemUTC());

@@ -98,6 +98,28 @@ class Werkzeugstarter {
         return "UNBEKANNT";
     }
 
+    static String dienstFehlerkategorie(String antwort) {
+        return switch (antwort.strip()) {
+            case "Ungültige Werkzeuganfrage", "Ungültiger Auftrag" -> "ANFRAGE";
+            case "Ungültige Zeitgrenze" -> "ZEITGRENZE";
+            case "Ungültiges Argument" -> "ARGUMENT";
+            case "Ungültiges Arbeitsverzeichnis" -> "ARBEITSVERZEICHNIS";
+            case "Ungültige Anfragegrösse" -> "ANFRAGEGROESSE";
+            case "Werkzeugdienst ausgelastet" -> "DIENST_AUSGELASTET";
+            case "Werkzeugeingabe fehlt" -> "EINGABE_FEHLT";
+            case "Nicht freigegebener Dateiname" -> "DATEINAME";
+            case "Nicht freigegebener Werkzeugaufruf" -> "AUFRUF";
+            case "Unbekannter Befehl" -> "BEFEHL";
+            case "Arbeitsverzeichnis enthält einen ungültigen Link",
+                 "Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags" -> "ARBEITSBEREICH_LINK";
+            case "Arbeitsverzeichnis überschreitet die Dateianzahl",
+                 "Arbeitsverzeichnis überschreitet die Dateigrösse",
+                 "Arbeitsverzeichnis überschreitet die Gesamtgrösse" -> "ARBEITSBEREICH_GRENZE";
+            case "Werkzeugdatei oder Anfrage nicht verfuegbar" -> "DATEI_ODER_ANFRAGE";
+            default -> "UNBEKANNT";
+        };
+    }
+
     private record Anfrage(String job, String programm, List<String> argumente, int timeout) {
     }
 
@@ -156,7 +178,8 @@ class Werkzeugstarter {
         HttpResponse<String> antwort = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()
                 .send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         if (antwort.statusCode() != 200) {
-            LOG.warnf("Werkzeug-Dienst weist %s ab (HTTP %d)", befehl.programm(), antwort.statusCode());
+            LOG.warnf("Werkzeug-Dienst weist %s ab (HTTP %d, Grund %s)", befehl.programm(), antwort.statusCode(),
+                    dienstFehlerkategorie(antwort.body()));
             throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.WERKZEUG,
                     "Werkzeugdienst hat die Anfrage abgewiesen (HTTP " + antwort.statusCode() + ": "
                             + antwort.body().replaceAll("[\\r\\n]", " ").substring(0,
