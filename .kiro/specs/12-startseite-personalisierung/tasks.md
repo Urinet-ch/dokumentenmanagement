@@ -1,6 +1,7 @@
 # Implementation Plan — 12 Startseite pro Benutzer gestalten
 
 ## Status und Arbeitsweise
+
 Aufgaben vom 06.12.2026. Fabian hat die Entscheide OE-1 bis OE-7 am selben Tag nach Empfehlung getroffen (39.1,
 design.md «Entscheide»); die Umsetzung kann beginnen. Der Start einer Aufgabe richtet sich nach ihren
 «Abhängig von»-Angaben, nicht nach der Wellengrenze.
@@ -14,6 +15,7 @@ unverändert; ein Fehlercode wird nicht neu eingeführt.
 Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Abnahme).
 
 ## Welle 39 — Entscheide und Backend
+
 - [x] 39.1 Offene Entscheide OE-1 bis OE-7 festhalten [Fabian]
   - Erledigt 06.12.2026: alle nach Empfehlung (design.md «Entscheide»).
   - Entscheide in design.md «Offene Entscheide für Fabian» mit Datum vermerken; `[offen: OE-n]` in requirements.md
@@ -58,6 +60,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Abhängig von: 39.3, Spec 06: 19.12_
 
 ## Welle 40 — Oberfläche
+
 - [x] 40.1 Katalog und Anpassung im Frontend [Frontend]
   - OpenAPI-Client neu erzeugen; Feld `element` an `Menuepunkt`; Vitest-Abgleich `MENUE` ↔ Enum.
   - `StartseiteAnpassungService` (Laden je `mandant|sub`, nur Arbeitsspeicher, Speichern, Zurücksetzen, 412 durch
@@ -95,6 +98,7 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
   - _Abhängig von: 40.3_
 
 ## Welle 41 — Hilfe, Folgeänderungen, Tests und Abnahme
+
 - [x] 41.1 Benutzeranleitung, Hilfe-Katalog und Einführung nachführen [Frontend]
   - Neuer Abschnitt `frontend/public/anleitung/startseite.md` («Startseite anpassen»), Eintrag im Hilfe-Katalog für die
     Startseite im Bearbeitungsmodus, Hinweis in `erste-schritte.md`; Einführung entfällt im Bearbeitungsmodus, Schritte
@@ -119,3 +123,12 @@ Rollen: **[Backend]**, **[Frontend]**, **[QA]**, **[Fabian]** (Entscheide und Ab
     zurücksetzen; installierte App auf dem iPhone und Browser am Computer, hell und dunkel.
   - _Anforderungen: 10.4_
   - _Abhängig von: 41.3_
+
+## Welle 42 — Icon-Knöpfe
+
+- [x] 42.1 Icon-Knöpfe statt Textzeilen im Bearbeitungsmodus [Frontend] [QA]
+  - Favorit, Reihenfolge und Sichtbarkeit als textlose Icon-Knöpfe mit unveränderten zugänglichen Namen und passenden
+    Tooltips; kompakte Karten bei 360 px, Symbole und Bedienflächen barrierefrei geprüft. Upload-Reihenfolgeknöpfe
+    vereinheitlicht.
+  - _Anforderungen: 4.2, 9.3_
+  - _Abhängig von: 40.3, 40.4_

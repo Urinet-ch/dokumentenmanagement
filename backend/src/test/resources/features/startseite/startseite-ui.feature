@@ -47,7 +47,8 @@ Funktionalität: Persönliche Startseite im Browser
     Wenn ich die Startseite anpasse
     Dann ist «Kontakte» im Bearbeitungsmodus eine Karte ohne Link und der Favorit-Knopf ist nicht gedrückt
     Wenn ich «Kontakte als Favorit» per Tastatur wähle
-    Dann ist der Favorit-Knopf für «Kontakte» gedrückt und die Adresse unverändert
+    Dann haben die Kachelaktionen nur Icons mit zugänglichem Namen und Tooltip
+    Und ist der Favorit-Knopf für «Kontakte» gedrückt und die Adresse unverändert
 
   @req-2.3 @req-2.5
   Szenario: Abgewählte Favoriten erscheinen wieder in ihren Gruppen
@@ -122,10 +123,10 @@ Funktionalität: Persönliche Startseite im Browser
     Angenommen die persönliche Startseiten-API ist bereit
     Und ich bin als «inhaber» im Mandanten «urinet» angemeldet
     Dann sind Favoriten und Gruppen als Überschriften und Listen ausgezeichnet
-    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Dann ist die Startseite bei 360, 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
     Wenn ich die Startseite anpasse
-    Dann ist die Startseite bei 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
+    Dann ist die Startseite bei 360, 375 und 1280 Pixeln in hell und dunkel ohne Sichtbefund
     Und hat die aktuelle Seite keine kritischen oder schweren axe-Befunde
 
   @req-4.5
