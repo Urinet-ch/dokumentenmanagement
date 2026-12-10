@@ -4,6 +4,8 @@ Dieser Bericht wird nach dem manuellen Probelauf durch Fabian ausgefüllt. Er
 enthält keine echten Belege, keine Betriebsadressen und keine Zugangsdaten.
 Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 `tools/probelauf/` ausserhalb des Repositorys erzeugt.
+Die Schritt-für-Schritt-Anleitung steht in
+`docs/betrieb/probelauf-synthetisch.md`.
 
 ## Ablauf
 
@@ -52,6 +54,7 @@ Der Probestapel und die 100-Seiten-Speicherprobe werden mit
 | Vergleichswerkzeug | Gate Probelauf erfüllt |  |  |
 | Sichtprüfung Art und Ordnerhinweis (7 Dokumente) | gemäss `erwartung.json` |  |  |
 | 100-Seiten-Speicherprobe | innerhalb des API-Speicherbudgets |  |  |
+| Scanzeit für 50 physische Blätter | manuell gemessen |  |  |
 | Gate Probelauf | erfüllt / nicht erfüllt |  |  |
 | Datum |  |  |  |
 | Testmandant (Kennung) | synthetischer Testmandant |  |  |
