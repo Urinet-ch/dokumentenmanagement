@@ -211,7 +211,7 @@ class VerarbeitungResilienzTest {
 
     @Test
     @DisplayName("SR-B5-02: E-Mail-Absenderkontingent normalisiert Gross-/Kleinschreibung und Leerzeichen")
-    void emailAbsenderkontingentIstGrossUndKleinschreibungsunabhaengig() throws Exception {
+    void emailAbsenderkontingentNormalisiertGrossKleinschreibungUndLeerzeichen() throws Exception {
         AtomicInteger umwandlungen = new AtomicInteger();
         OcrPort begrenzt = grenzOcr(umwandlungen);
         List<String> quellenarten = List.of("SCAN", "UPLOAD", "GENERATOR");
