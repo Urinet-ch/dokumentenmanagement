@@ -23,8 +23,10 @@ müssen lokal verfügbar sein. Vor dem Lauf den Nur-Lese-Ref `pr-897` aktualisie
 und benötigt etwa 15–30 Minuten, abhängig von Cache und Docker-Leistung.
 
 Der Lauf zeigt Exit-Codes, OOM-Status, Startdauer und die höchste `docker stats`-Stichprobe pro Dienst. Die
-Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben dabei unverändert; gemessen wird insbesondere,
-ob die API unter dem Restore-Anmelde- und Prüflauf mit `MaxDirectMemorySize=16m` durchläuft. Der lokale Lauf belegt
+Produktionslimits, CPU- und JVM-Optionen sowie `depends_on` bleiben für den aktuellen Stand unverändert. Im
+historischen Vergleich verwendet Keycloak das aktuelle Speicherbudget, da der damalige Metaspace-Wert beim Anmelden
+zum OOM führte; die übrigen historischen Limits bleiben erhalten. Gemessen wird insbesondere, ob die aktuelle API
+unter dem Restore-Anmelde- und Prüflauf mit `MaxDirectMemorySize=16m` durchläuft. Der lokale Lauf belegt
 weder die Leistung noch das Egress-Verhalten der VPS, ersetzt keine Prüfung mit echten Sicherungsartefakten und
 misst Spitzen nur im Takt der `docker stats`-Abfrage. Wegwerf-Secrets werden zur Laufzeit erzeugt und nach dem Lauf
 entfernt. Er ist ein Vorabtest mit vollständig synthetischen Daten.
