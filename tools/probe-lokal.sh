@@ -108,7 +108,8 @@ mkdir -p "$fixture_root/secrets" "$fixture_root/sammlung" "$temp/logs" "$temp/me
 archive_source="$temp/pr-897"
 mkdir -p "$archive_source"
 git -C "$repo_root" archive --format=tar "$pr_ref" backend deploy/probe/compose.yml docs/manifest-schluessel.pub.pem \
-  deploy/infomaniak/sftp tools/drive_import tools/wissen_paket \
+  deploy/infomaniak/sftp deploy/infomaniak/keycloak deploy/keycloak/realm-export.json \
+  tools/drive_import tools/wissen_paket \
   | tar -xf - -C "$archive_source"
 main_compose_file="$repo_root/deploy/probe/compose.yml"
 export ARCHIV_PROBE_LOCAL_ROOT=$fixture_root
@@ -120,13 +121,14 @@ export ARCHIV_PROBE_API_IMAGE="archiv:probe-api-$lauf"
 export ARCHIV_PROBE_KEYCLOAK_IMAGE="archiv:probe-kc-$lauf"
 export ARCHIV_PROBE_DB_IMAGE="archiv:probe-db-$lauf"
 alt_image="archiv:probe-alt-$lauf"
-for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image"; do
+alt_kc_image="archiv:probe-alt-kc-$lauf"
+for image in "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image"; do
   if docker image inspect "$image" >/dev/null 2>&1; then
     printf 'Image-Tag ist bereits belegt und bleibt unverändert: %s\n' "$image" >&2
     exit 2
   fi
 done
-printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" \
+printf '%s\n' "$ARCHIV_PROBE_API_IMAGE" "$ARCHIV_PROBE_KEYCLOAK_IMAGE" "$ARCHIV_PROBE_DB_IMAGE" "$alt_image" "$alt_kc_image" \
   > "$temp/eigene-images"
 export ARCHIV_RESTORE_PROBE_API_IMAGE=$ARCHIV_PROBE_API_IMAGE
 export ARCHIV_RESTORE_PROBE_KEYCLOAK_IMAGE=$ARCHIV_PROBE_KEYCLOAK_IMAGE
@@ -569,7 +571,10 @@ mvn -ntp -f "$archive_source/backend/pom.xml" -Dquarkus.http.test-port=0 \
   }
 docker build --quiet --tag "$alt_image" --file "$archive_source/backend/src/main/docker/Dockerfile.jvm" \
   "$archive_source/backend" >/dev/null
+docker build --quiet --tag "$alt_kc_image" --file "$archive_source/deploy/infomaniak/keycloak/Dockerfile" \
+  "$archive_source/deploy" >/dev/null
 export ARCHIV_PROBE_API_IMAGE=$alt_image
+export ARCHIV_PROBE_KEYCLOAK_IMAGE=$alt_kc_image
 
 if run_probe pr-897 "archiv-probe-lokal-$lauf-pr897" "$archive_source/deploy/probe/compose.yml"; then
   pr_status=0
