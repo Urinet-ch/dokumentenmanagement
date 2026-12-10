@@ -42,7 +42,8 @@ public interface MailEingangRegister {
 
     /**
      * Übernimmt eine Nachricht aus der Quarantäne über Gmail und aktualisiert Herkunft, Absender und Betreff;
-     * Absenderprüfungsdaten bleiben unverändert.
+     * Absenderprüfungsdaten bleiben unverändert und beziehen sich weiterhin auf den ursprünglichen Empfang im
+     * E-Mail-Eingang, nicht auf die aktualisierten Gmail-Angaben.
      *
      * @return {@code false}, wenn sie nicht (mehr) in der Quarantäne steht
      */
