@@ -390,11 +390,10 @@ class RealmExportKeycloakTest {
                 .post(ExportKeycloak.basisUrl + REALM + "/users").then().statusCode(201);
         String id = adminGet(REALM + "/users?exact=true&username={name}", name).path("[0].id");
         try {
-            given().auth().oauth2(admin).contentType(ContentType.JSON)
-                    .body(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD", "CONFIGURE_TOTP"))
-                    .queryParam("lifespan", 86400)
-                    .put(ExportKeycloak.basisUrl + REALM + "/users/{id}/execute-actions-email", id)
-                    .then().statusCode(204);
+            keycloakAdminAdapter().zugangErneuern("urinet", id,
+                    Set.of(IdentitaetsDienst.ErforderlicheAktion.VERIFY_EMAIL,
+                            IdentitaetsDienst.ErforderlicheAktion.UPDATE_PASSWORD,
+                            IdentitaetsDienst.ErforderlicheAktion.CONFIGURE_TOTP), java.time.Duration.ofDays(1));
             List<String> ids = given().queryParam("query", "to:einladung@example.invalid")
                     .get(ExportKeycloak.mailpitUrl + "/api/v1/search")
                     .then().statusCode(200).extract().jsonPath().getList("messages.ID");
@@ -405,7 +404,15 @@ class RealmExportKeycloakTest {
                     .isEqualTo("UriNet Archiv: Zugang einrichten oder aktualisieren");
             assertThat(mail.jsonPath().getString("Text"))
                     .contains("Einmal-Link", "1 Tag", "angezeigten Schritte", "wenden Sie sich an die Verwaltung");
-            assertThat(mail.jsonPath().getString("HTML")).contains("Zugang einrichten oder aktualisieren", "1 Tag");
+            String html = mail.jsonPath().getString("HTML");
+            assertThat(html).contains("Zugang einrichten oder aktualisieren", "1 Tag");
+            Matcher link = Pattern.compile("href=\"([^\"]*/login-actions/action-token\\?[^\"]+)\"")
+                    .matcher(html);
+            assertThat(link.find()).as("Einladungslink im HTML der E-Mail").isTrue();
+            URI aktionsLink = URI.create(link.group(1).replace("&amp;", "&"));
+            URI einloesbareUrl = URI.create(ExportKeycloak.basisUrl)
+                    .resolve(aktionsLink.getRawPath() + "?" + aktionsLink.getRawQuery());
+            given().get(einloesbareUrl.toString()).then().statusCode(200);
             given().auth().oauth2(admin).contentType(ContentType.JSON)
                     .body(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD", "CONFIGURE_TOTP"))
                     .queryParam("lifespan", 5400)
