@@ -33,10 +33,10 @@ services:
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # api 1024m (23.11.2026, VPS auf 4 GB erweitert): Heap von 112m auf 384m (der Deploy am 22.11.2026 kam nicht gesund;
-    # Heap 112m war für die gewachsene Anwendung zu knapp, ExitOnOutOfMemoryError), Metaspace 192m und Codecache 32m bleiben
-    mem_limit: 1024m
-    cpus: 0.6
+    # Stufe-A-Budget: API 640m / 0.5 CPU und Werkzeugdienst 384m / 0.1 CPU zusammen mit unveränderten Limits.
+    # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
+    mem_limit: 640m
+    cpus: 0.5
     init: true
     environment:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
@@ -383,8 +383,8 @@ services:
         target: /work
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    mem_limit: 640m
-    cpus: 0.6
+    mem_limit: 384m
+    cpus: 0.1
     pids_limit: 64
     init: true
     networks:

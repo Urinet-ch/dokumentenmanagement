@@ -66,8 +66,10 @@ def workspace(job):
         if entry.is_file():
             file_size = entry.stat().st_size
             size += file_size
-            if file_size > MAX_FILE_BYTES or size > MAX_BYTES:
+            if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
+            if size > MAX_BYTES:
+                raise ValueError("Arbeitsverzeichnis überschreitet die Grenze")
     return directory
 
 
@@ -219,44 +221,46 @@ def run(payload):
     marker = directory / ".werkzeug-lauf"
     marker.write_text(program, encoding="ascii")
     try:
-        with tempfile.TemporaryFile(dir="/tmp") as output:
-            command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", "--fsize=104857600",
-                       "--nofile=64", "--nproc=32", "--"] + command
-            process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
-                                       stdout=output, stderr=subprocess.STDOUT,
-                                       env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-                                            "LANG": "C.UTF-8", "HOME": "/tmp", "TMPDIR": "/tmp",
-                                            "OMP_THREAD_LIMIT": "1"},
-                                       close_fds=True, start_new_session=True)
-            deadline = time.monotonic() + timeout
-            try:
-                while True:
-                    rest = deadline - time.monotonic()
-                    if rest <= 0:
-                        code = process.poll()
-                        if code is None:
-                            try:
-                                os.killpg(process.pid, signal.SIGKILL)
-                            except ProcessLookupError:
-                                pass
-                            process.wait()
-                            code = 124
-                        break
-                    try:
-                        code = process.wait(timeout=min(0.1, rest))
-                        break
-                    except subprocess.TimeoutExpired:
-                        workspace(job)
-            except BaseException:
+        with tempfile.TemporaryDirectory(prefix=".werkzeug-") as temporaer:
+            temporaer = pathlib.Path(temporaer)
+            with tempfile.TemporaryFile(dir="/tmp") as output:
+                command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", "--fsize=104857600",
+                           "--nofile=64", "--nproc=32", "--"] + command
+                process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
+                                           stdout=output, stderr=subprocess.STDOUT,
+                                           env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+                                                "LANG": "C.UTF-8", "HOME": str(temporaer),
+                                                "TMPDIR": "/tmp", "OMP_THREAD_LIMIT": "1"},
+                                           close_fds=True, start_new_session=True)
+                deadline = time.monotonic() + timeout
                 try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
-                raise
-            output_length = output.tell()
-            output.seek(max(0, output_length - MAX_OUTPUT))
-            result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
+                    while True:
+                        rest = deadline - time.monotonic()
+                        if rest <= 0:
+                            code = process.poll()
+                            if code is None:
+                                try:
+                                    os.killpg(process.pid, signal.SIGKILL)
+                                except ProcessLookupError:
+                                    pass
+                                process.wait()
+                                code = 124
+                            break
+                        try:
+                            code = process.wait(timeout=min(0.1, rest))
+                            break
+                        except subprocess.TimeoutExpired:
+                            workspace(job)
+                except BaseException:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait()
+                    raise
+                output_length = output.tell()
+                output.seek(max(0, output_length - MAX_OUTPUT))
+                result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT
         workspace(job)
         return result
     finally:

@@ -77,7 +77,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 1024m
-    cpus: 0.2
+    cpus: 0.1
     init: true
     command:
       - sh

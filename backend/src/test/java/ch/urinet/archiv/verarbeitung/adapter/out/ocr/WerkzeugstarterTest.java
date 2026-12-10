@@ -121,6 +121,15 @@ class WerkzeugstarterTest {
         assertThat(ergebnis.ausgabe()).contains("kaputt");
     }
 
+    @Test
+    void fehlerdiagnoseGibtNurFreigegebeneKategorienAus() {
+        assertThat(Werkzeugstarter.fehlerkategorie("Permission denied: quelle-1.pdf")).isEqualTo("RECHTE");
+        assertThat(Werkzeugstarter.fehlerkategorie("No space left on device")).isEqualTo("PLATZ");
+        assertThat(Werkzeugstarter.fehlerkategorie("Cannot allocate memory")).isEqualTo("SPEICHER");
+        assertThat(Werkzeugstarter.fehlerkategorie("No such file or directory")).isEqualTo("PFAD");
+        assertThat(Werkzeugstarter.fehlerkategorie("Sensitive OCR output")).isEqualTo("UNBEKANNT");
+    }
+
     private Werkzeugstarter direkt() {
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, BASIS, Optional.empty(), "/usr/bin:/bin");
         return new Werkzeugstarter(einstellungen, Clock.systemUTC());

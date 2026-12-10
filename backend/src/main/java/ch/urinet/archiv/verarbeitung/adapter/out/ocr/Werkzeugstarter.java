@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
@@ -61,6 +62,24 @@ class Werkzeugstarter {
         boolean erfolgreich() {
             return exitCode == 0;
         }
+    }
+
+    static String fehlerkategorie(String ausgabe) {
+        String text = ausgabe.toLowerCase(Locale.ROOT);
+        if (text.contains("permission denied") || text.contains("read-only file system")) {
+            return "RECHTE";
+        }
+        if (text.contains("no space left on device") || text.contains("disk quota exceeded")) {
+            return "PLATZ";
+        }
+        if (text.contains("cannot allocate memory") || text.contains("out of memory")
+                || text.contains("memoryerror")) {
+            return "SPEICHER";
+        }
+        if (text.contains("no such file or directory") || text.contains("command not found")) {
+            return "PFAD";
+        }
+        return "UNBEKANNT";
     }
 
     private record Anfrage(String job, String programm, List<String> argumente, int timeout) {
