@@ -138,12 +138,16 @@ Mandantenkennungen eintragen.
 
 ## 6. Scanzeit für 50 Blatt messen
 
-Mit synthetischen Testseiten im Profil «Archiv Stapel» 50 physische Blätter
-duplex scannen. Die Zeitmessung beim Start des Scanauftrags beginnen und
-stoppen, sobald der Scanner den Auftrag abgeschlossen und die Datei
-vollständig übertragen hat. Messung und Gerät nicht mit echten Dokumenten
-testen. Ergebnis in Minuten und Sekunden in der Abnahmetabelle notieren; keine
-Hochrechnung anstelle der Messung verwenden.
+`speicherprobe-100-seiten.pdf` enthält 100 synthetische Seiten. Diese Datei
+beidseitig und ohne Skalierung drucken; das ergibt 50 physische Blätter. Ohne
+Trennblätter im Profil «Archiv Stapel» scannen. Dies ist ein eigener Messlauf,
+nicht der 20-Blatt-Abnahmestapel.
+
+Die Zeitmessung beim Start des Scanauftrags beginnen und stoppen, sobald der
+Scanner den Auftrag abgeschlossen und die Datei vollständig übertragen hat.
+Messung und Gerät nicht mit echten Dokumenten testen. Ergebnis in Minuten und
+Sekunden in der Abnahmetabelle notieren; keine Hochrechnung anstelle der
+Messung verwenden.
 
 ## 7. Abnahmebericht ausfüllen
 
