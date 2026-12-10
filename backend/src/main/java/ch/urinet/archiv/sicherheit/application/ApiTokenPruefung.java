@@ -63,24 +63,20 @@ public class ApiTokenPruefung {
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, testGrenzen(uhr), Duration.ofMinutes(5), cacheSignierer);
+                     PruefCacheSignierer cacheSignierer, SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, uhr, sperre, testGrenzen(uhr), Duration.ofMinutes(5), cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     Duration cacheDauer, PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, testGrenzen(uhr), cacheDauer, cacheSignierer);
+                     Duration cacheDauer, PruefCacheSignierer cacheSignierer,
+                     SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, uhr, sperre, testGrenzen(uhr), cacheDauer, cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     ApiTokenPruefGrenzen pruefGrenzen, PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, pruefGrenzen, Duration.ofMinutes(5), cacheSignierer);
-    }
-
-    ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,
-                     ApiTokenPruefGrenzen pruefGrenzen, Duration cacheDauer, PruefCacheSignierer cacheSignierer) {
-        this(register, hasher, uhr, sperre, pruefGrenzen, cacheDauer, cacheSignierer,
-                new SchluesselEreignisProtokoll(e -> { }));
+                     ApiTokenPruefGrenzen pruefGrenzen, PruefCacheSignierer cacheSignierer,
+                     SchluesselEreignisProtokoll ereignisse) {
+        this(register, hasher, uhr, sperre, pruefGrenzen, Duration.ofMinutes(5), cacheSignierer, ereignisse);
     }
 
     ApiTokenPruefung(ApiClientRegister register, GeheimnisHasher hasher, Clock uhr, HashSperre sperre,

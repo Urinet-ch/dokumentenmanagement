@@ -47,11 +47,6 @@ public class WebseitenSchluesselVerwaltung {
         this.ereignisse = ereignisse;
     }
 
-    public WebseitenSchluesselVerwaltung(ApiClientRegister register, ApiTokenVerwaltung tokenVerwaltung,
-            GeheimnisHasher hasher, MandantVerzeichnis mandanten, HashSperre sperre) {
-        this(register, tokenVerwaltung, hasher, mandanten, sperre, new SchluesselEreignisProtokoll(e -> { }));
-    }
-
     public record Erstellt(ApiClient client, ApiToken token) {
     }
 

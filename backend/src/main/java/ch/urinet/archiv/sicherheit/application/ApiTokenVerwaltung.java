@@ -51,18 +51,6 @@ public class ApiTokenVerwaltung {
         this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC(), ereignisse);
     }
 
-    public ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
-                              HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis) {
-        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, Clock.systemUTC(),
-                new SchluesselEreignisProtokoll(e -> { }));
-    }
-
-    ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
-                       HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr) {
-        this(register, hasher, verzeichnis, sperre, benutzerVerzeichnis, uhr,
-                new SchluesselEreignisProtokoll(e -> { }));
-    }
-
     ApiTokenVerwaltung(ApiClientRegister register, GeheimnisHasher hasher, MandantVerzeichnis verzeichnis,
                        HashSperre sperre, BenutzerVerzeichnisPflege benutzerVerzeichnis, Clock uhr,
                        SchluesselEreignisProtokoll ereignisse) {
