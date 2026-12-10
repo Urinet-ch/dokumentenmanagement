@@ -274,11 +274,12 @@ start_minio() {
   chmod 600 "$curl_config"
   for bucket in urinet-archiv-p-urinet urinet-archiv-p-vhf-gsk; do
     if ! http=$(curl --config "$curl_config" --silent --output /dev/null --write-out '%{http_code}' \
-      --max-time 10 --request PUT "http://127.0.0.1:$port/$bucket"); then
+      --max-time 10 --request PUT --header 'x-amz-bucket-object-lock-enabled: true' \
+      "http://127.0.0.1:$port/$bucket"); then
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (keine HTTP-Antwort).\n' >&2
       return 3
     fi
-    if [[ $http != 200 && $http != 409 ]]; then
+    if [[ $http != 200 ]]; then
       printf 'MinIO-Bucket konnte nicht vorbereitet werden (HTTP %s).\n' "$http" >&2
       return 3
     fi
