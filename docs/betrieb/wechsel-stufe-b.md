@@ -61,12 +61,13 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
 2. **Fabian / Infra – PR #757 und den Deploy-Stand prüfen.** Nur lesen:
 
    ```sh
-   gh pr view 757 -R Urinet-ch/dokumentenmanagement --json state,isDraft,headRefName,baseRefName,mergeStateStatus
+   gh pr view 757 -R Urinet-ch/dokumentenmanagement --json state,isDraft,headRefName,baseRefName,mergeStateStatus,statusCheckRollup
    ```
 
-   **Erwartet, bevor es weitergeht:** PR gemergt, Ziel-Branch `main`, aktueller Stand grün und in `main` geprüft.
-   Am Stand dieses Dokuments ist #757 Draft; darum kein Merge, kein Deploy und kein Wechsel. Den Diff danach nochmals
-   gegen die aktuelle Compose-Datei und die dazugehörige Infra-Konfiguration abgleichen. Der PR-Diff ändert
+   **Vor dem Wartungsfenster:** den aktuellen Draft-/Head- und CI-Stand prüfen; #757 bleibt bis zum Wechsel Draft.
+   Den PR erst im Wartungsfenster unmittelbar vor dem Deploy in Schritt 9 mergen. Ein früherer Merge könnte dazu
+   führen, dass ein anderer Deploy Stufe B vor der Bereinigung ausrollt. Den Diff nach dem Merge nochmals gegen die
+   aktuelle Compose-Datei und die dazugehörige Infra-Konfiguration abgleichen. Der PR-Diff ändert
    `deploy/probe/compose.yml`; die Gate-Kopie muss für Stufe A beziehungsweise B separat abgestimmt werden.
 
 3. **Fabian – synthetischen Probelauf und Schreibstopp bestätigen.** Den Probelauf nach Spec 09, 29.10, mit dem
@@ -126,7 +127,8 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    Bypass-Header. Anschliessend vollständig nachprüfen, dass weder Buckets noch Versionen oder Löschmarken
    übrigbleiben. Archiv- und Keycloak-Datenbanken nach dem in #757 freizugebenden Leerstartweg leer neu bereitstellen;
    Test- und Scan-Eingangsdaten gezielt prüfen und entfernen. Stufe-A-Volumes erst nach eindeutigem Zielabgleich
-   entfernen. Produktive Datenbanken, Test-/Probe-Buckets mit anderem Zweck und produktive oder Probe-Schlüssel
+   entfernen. Das Testschlüsselpaar des Sicherungsfunktionstests nach Req 16.19 verwerfen; produktive und
+   Probe-Schlüssel nicht anfassen. Produktive Datenbanken und Test-/Probe-Buckets mit anderem Zweck ebenfalls
    nicht anfassen.
 
    **Erwartet:** nur die bestätigten Stufe-A-Testdaten sind verworfen; Zugangsdaten und Daten-/Manifest-Schlüssel
@@ -134,15 +136,8 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    Auflistung ist unvollständig, Sperre aktiv, ein Ziel nicht eindeutig identifiziert oder eine nichtsynthetische
    Datei gefunden wird. Nicht umgehen, nicht verkürzen und nicht mit einem Bypass fortfahren.
 
-8. **Fabian – sauberen Bestand prüfen.** Realm und Mandant erst nach dem Leerstart gemäss freigegebenem Ablauf
-   anlegen. `tools/wechsel_pruefen.py` mit dem freigegebenen produktiven Sollbestand ausführen und zusätzlich
-   Inventar, Rollen, Berechtigungszuweisungen, Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch
-   widerrufene und abgelaufene Testschlüssel sowie deaktivierte oder nicht zugeordnete Benutzer zählen.
-   **Erwartet:** nur der explizit freigegebene Sollbestand ist vorhanden; keine Testkonten, Test-API-Tokens,
-   Test-Webseiten-Schlüssel oder Testdaten. **Abbruch:** Abweichung, unvollständige Prüfung oder unklarer Eintrag.
-
-9. **Fabian / Infra – produktive Ablage bereitstellen.** Den im gemergten 31.2-Stand und im Betriebsverfahren
-   bezeichneten produktiven Bucket anlegen. Vor jeder App-Nutzung Versionierung, Object Lock und die Bucket Policy
+8. **Fabian / Infra – produktive Ablage bereitstellen.** Den produktiven Bucket gemäss 31.7 und 5.4 anlegen. Vor
+   jeder App-Nutzung Versionierung, Object Lock und die Bucket Policy
    mit Deny auf `s3:BypassGovernanceRetention` am richtigen Projekt und Bucket nachweisen. Nur das erwartete leere
    Ziel freigeben. Ein konkret geprüfter Infomaniak-Klickweg oder ein freigegebener Provisionierungsbefehl fehlt
    derzeit in dieser Anleitung: diesen Weg samt Bestätigung des tatsächlich ausgewählten Buckets vor dem
@@ -152,20 +147,32 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
    Versionierung oder Deny-Policy fehlen; Ziel ist nicht eindeutig leer oder nicht dem richtigen Mandanten
    zugeordnet. Produktive Sperren niemals verkürzen.
 
-10. **Fabian – geprüften Stufe-B-Stand deployen.** Nur wenn #757 gemergt ist, sein CI-Nachweis am aktuellen
-    `main`-Head grün ist, das Deploy-Bundle Stufe B enthält und sämtliche Vorbedingungen erfüllt sind, in GitHub:
-    **Repository → Actions → Infomaniak Deploy → Run workflow → Branch `main` → Run workflow**. Kein manuelles
-    `docker compose up`, kein Deploy aus dem Draft-Branch und kein echter Beleg als Funktionstest.
+9. **Fabian – #757 mergen und den geprüften Stufe-B-Stand deployen.** Im Wartungsfenster den aktuellen PR-Head und
+   seinen grünen CI-Nachweis prüfen, dann #757 unmittelbar vor dem Deploy mergen. Wenn das Deploy-Bundle Stufe B
+   enthält und sämtliche Vorbedingungen erfüllt sind, in GitHub:
+   **Repository → Actions → Infomaniak Deploy → Run workflow → Branch `main` → Run workflow**. Kein manuelles
+   `docker compose up`, kein Deploy aus dem Draft-Branch und kein echter Beleg als Funktionstest.
 
-    **Erwartet:** derselbe Workflow-Run weist den grünen CI-Nachweis, Budget- und Secret-Prüfungen, erfolgreiches
-    Deploy, gesunde Container, öffentliche Health-Prüfung, keine Speicherabbrüche und gesunde andere Apps aus.
-    Tatsächlich muss die freigegebene Compose-Datei `ARCHIV_STUFE: B`, den produktiven Bucket-Präfix, keine
-    Höchstfristen und `manifest/` mit COMPLIANCE verwenden; API und Worker bleiben zusammen. Ein Workflow-Erfolg
-    allein belegt weder produktiven Bucket-Object-Lock noch Zeitstempel, Backup oder VPS-Netztrennung.
-    **Abbruch:** irgendein fehlgeschlagener Job, ein unerwarteter Stufe-A-Wert, Health-Fehler, Speicherabbruch,
-    kranke andere App oder abweichende Netz-/Secret-Prüfung. Bei Rollback gilt
-    [Deploy und Rollback](./deploy-rollback.md): Images werden zurückgesetzt, Compose-Datei, Migrationen,
-    Datenbanken, Volumes und Object-Storage nicht. Kein echter Beleg vor erneuter Prüfung und Freigabe.
+   **Erwartet:** derselbe Workflow-Run weist den grünen CI-Nachweis, Budget- und Secret-Prüfungen, erfolgreiches
+   Deploy, gesunde Container, öffentliche Health-Prüfung, keine Speicherabbrüche und gesunde andere Apps aus.
+   Tatsächlich muss die freigegebene Compose-Datei `ARCHIV_STUFE: B`, den produktiven Bucket-Präfix, keine
+   Höchstfristen und `manifest/` mit COMPLIANCE verwenden; API und Worker bleiben zusammen. Ein Workflow-Erfolg
+   allein belegt weder produktiven Bucket-Object-Lock noch Zeitstempel, Backup oder VPS-Netztrennung.
+   **Abbruch:** irgendein fehlgeschlagener Job, ein unerwarteter Stufe-A-Wert, Health-Fehler, Speicherabbruch,
+   kranke andere App oder abweichende Netz-/Secret-Prüfung. Bei Rollback gilt
+   [Deploy und Rollback](./deploy-rollback.md): Images werden zurückgesetzt, Compose-Datei, Migrationen,
+   Datenbanken, Volumes und Object-Storage nicht. Kein echter Beleg vor erneuter Prüfung und Freigabe.
+
+10. **Fabian – produktiven Realm und Mandant einrichten und Bestand prüfen.** Den produktiven Realm mit TOTP
+    einrichten und Mandant `urinet` im Wegwerf-Container anlegen; den freigegebenen Ablauf aus 31.2 verwenden.
+    Anmeldungen, Mandantenzuordnung und Rollen prüfen; keine Testkonten oder Testschlüssel übernehmen. Netz- und
+    Portprüfung nach 16.28 sowie Geheimniszuordnung nach 16.29 dokumentieren.
+
+    `tools/wechsel_pruefen.py` mit dem freigegebenen produktiven Sollbestand ausführen und zusätzlich Inventar,
+    Rollen, Berechtigungszuweisungen, Buckets und Schlüssel gegen die Vorher-Aufstellung prüfen. Auch widerrufene
+    und abgelaufene Testschlüssel sowie deaktivierte oder nicht zugeordnete Benutzer zählen.
+    **Erwartet:** nur der explizit freigegebene Sollbestand ist vorhanden; keine Testkonten, Test-API-Tokens,
+    Test-Webseiten-Schlüssel oder Testdaten. **Abbruch:** Abweichung, unvollständige Prüfung oder unklarer Eintrag.
 
 11. **Infra – Probe-Gate für B vorbereiten.** Vor dem nächsten Sicherungs-/Probe-Lauf die exakt freigegebene
     `deploy/probe/compose.yml` aus dem gemergten Stand in die vom Gate verwendete Kopie übernehmen, den freigegebenen
@@ -199,6 +206,63 @@ einen erfolgreichen lokalen Test oder einen grünen PR-Check in einen Betriebsna
     Priorität 1. **Erwartet:** alle Checklistenpunkte belegt und ein dokumentiertes Go. Bei No-go bleiben Eingänge
     für echte Belege geschlossen; Fabian entscheidet über Stichtag und Massnahmen. Der erste echte Beleg ist nicht
     Teil dieses Wechseldrehbuchs.
+
+## Lesende Bestandsprüfung
+
+`tools/wechsel_pruefen.py` vergleicht den **gesamten** Inhalt von `public.mandant` und `public.api_client` sowie
+Realm-IDs, Benutzer-IDs mit Mandantenattribut und sämtliche Realm- und Client-Rollen-IDs der Keycloak-Datenbank mit
+einem vom Betrieb freigegebenen Sollbestand. Auch inaktive Mandanten, deaktivierte Benutzer sowie widerrufene und
+abgelaufene Clients zählen. Es prüft keine Dokumente oder Buckets: deren vollständiger Nachweis bleibt Schritt 5–7.
+Es prüft weder Rollenzuweisungen noch den Zweck eines zugelassenen Kontos oder Schlüssels. Fabian prüft deshalb
+Sollbestand und tatsächliche Berechtigungen gegen das Inventar; eine unerwartet zugewiesene Rolle darf nicht
+freigegeben werden. Ein leeres Ergebnis oder ein erlaubter Eintrag allein beweist keine Testfreiheit.
+
+**Fabian und Infra:** Im Wartungsfenster alle Schreibzugriffe auf beide Datenbanken und Keycloak unterbinden und bis
+zum Entscheid unterbunden halten. Die beiden Transaktionen sind einzeln konsistente Snapshots, aber kein gemeinsamer
+Snapshot; bei gleichzeitigen Änderungen ist das Ergebnis ungültig. Ausserdem müssen Datenbanken und Keycloak dem
+richtigen Ziel und Realm zugeordnet sein; eine falsche, aber passende Datenbank erkennt das Werkzeug nicht.
+Externe Benutzerföderation verhindert den Nachweis und führt zum Abbruch. Auch andere externe Identitätsquellen,
+die nicht in der Keycloak-Datenbank erscheinen, sind gesondert vollständig zu prüfen.
+
+Den Sollbestand ausserhalb des Repos erstellen und freigeben. Er enthält nur IDs und Mandanten-Codes, keine Namen
+oder Geheimnisse; Benutzer-IDs können personenbezogen sein und sind geschützt zu behandeln. Alle vorhandenen
+produktiv erwarteten Benutzer inklusive Dienstkonten, alle erwarteten Realm- und Client-Rollen inklusive
+Keycloak-Standardrollen, **alle** Realms und alle erwarteten Clients aufführen;
+leere Listen sind zulässig, ausser bei `realms` und `mandanten`. Auch Benutzer ohne Mandant müssen ausdrücklich mit
+`"mandanten": []` aufgeführt werden. Ein Benutzer darf höchstens einen Mandanten haben. IDs nicht aus einem ungeprüften
+Istbestand pauschal übernehmen. Beispiel für das Format (Platzhalter, kein gültiger betrieblicher Sollbestand):
+
+```json
+{
+  "realms": ["<realm-id>"],
+  "mandanten": ["<mandant-code>"],
+  "benutzer": [{"id": "<benutzer-id>", "realm": "<realm-id>", "mandanten": []}],
+  "rollen": ["<rollen-id>"],
+  "clients": [{"id": "<client-id>", "mandant": "<mandant-code>", "scope": "generator"}]
+}
+```
+
+Zugriff mit zwei vom Betrieb bereitgestellten PostgreSQL-Service-Einträgen für die Archiv- und die Keycloak-Datenbank
+und dedizierten Rollen mit ausschliesslich `SELECT` auf den benötigten Tabellen sowie `USAGE` auf `public`.
+`psql` und Python 3 sind erforderlich. Service-Konfiguration ohne Passwörter ausserhalb des Repos bereitstellen.
+Passwörter ausschliesslich in einer geschützten PostgreSQL-Passwortdatei unter `/run/secrets/` bereitstellen;
+`PGPASSFILE` darf nur deren Pfad enthalten, nie das Passwort selbst. Keine Zugangsdaten in Umgebungsvariablen oder
+Kommandoargumenten. Keine superuser- oder schreibberechtigte Rolle verwenden. Abgefragt werden
+`mandant`, `api_client` beziehungsweise `realm`, `user_entity`, `user_attribute`, `keycloak_role`, `component` und
+`user_federation_provider` im Schema `public`. Fehlende Rechte oder Tabellen führen zum Abbruch.
+
+```sh
+python3 tools/wechsel_pruefen.py \
+  --archiv-service <archiv-leseservice> --keycloak-service <keycloak-leseservice> \
+  --soll <pfad-zum-freigegebenen-sollbestand>
+```
+
+Exit `0`: beide Bestände entsprechen dem Soll; Exit `1`: Abweichung; Exit `2`: Prüfung oder Eingabe unvollständig.
+Auch bei Exit `0` sind die manuellen Prüfungen und das Go/No-go erforderlich. Das Werkzeug startet weder Quarkus
+noch Migrationen und verwendet `REPEATABLE READ READ ONLY` für jede Datenbank; es lehnt aktive Zeilensicherheit
+und fremde Tabellenarten ab. Ergebnis, Zeitpunkt, Soll-Freigabe und Vollständigkeit des Inventars protokollieren,
+ohne Soll-Datei oder personenbezogene Daten ins Repo zu stellen. Bei jedem Fehler oder späterer Änderung erneut
+prüfen.
 
 ## Abbruch und Rückweg
 
