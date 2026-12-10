@@ -39,7 +39,8 @@ jedem weiteren Deploy- oder Rollback-Versuch die Logs des Migrationscontainers
 sichern:
 
 ```sh
-docker logs <migrationscontainer-id>
+docker ps -a --filter label=com.docker.compose.service=migration
+docker logs <migrationscontainer-id> > <sicherer-pfad>/migration.log 2>&1
 ```
 
 Ein weiterer Lauf kann den Container ersetzen und damit diese Diagnose
