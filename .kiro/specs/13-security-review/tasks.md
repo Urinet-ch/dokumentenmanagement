@@ -169,7 +169,7 @@ Reihenfolge: 43.1, 43.3, 43.5, 43.8 zuerst (Kernbereiche mit Zweitlesung), danac
   - _Anforderungen: 5.2, 5.4_
   - _Abhängig von: 42.2_
 
-- [ ] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
+- [x] 44.3 Prüfliste Betrieb erstellen [Review] [Infra]
   - `docs/sicherheit/pruefliste-betrieb.md` aus den Punkten von 43.10 und 43.12 und aus Spec 01, 16.28 bis 16.31; ohne
     Betriebswerte.
   - _Anforderungen: 6.2_
@@ -259,12 +259,14 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.14_
 
 - [ ] 46.40 SR-B8-04 Aufbewahrung des Zugriffsprotokolls beim Mandantenabbau (`hoch`) [Backend]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
   - Betroffen: Spec 01, Req 10.9, 10.10; Spec 03, Req 8.2, 8.3; `tech.md`, Regel 4. Prüfbereich B8, ASVS V16.
   - Ändert voraussichtlich Spec 03, Req 8.2 → im PR unter «Offen für Fabian» (7.7).
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
   - _Abhängig von: 43.8_
 
 - [ ] 46.41 SR-B8-01 Rechte der Datenbank-Eigentümerrolle im Laufzeitbetrieb (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`; Sichtkontrolle durch Fabian am selben Tag.
   - Stufe im Abgleich der Lesungen (43.14) von `mittel` auf `hoch` angehoben; senken kann nur Fabian.
   - Betroffen: Spec 01, Req 1.7, 10.3. Prüfbereich B8, ASVS V13, V16.
   - _Anforderungen: 7.3, 7.4, 7.5, 7.7_
@@ -283,6 +285,7 @@ der den Befund nachstellt, Behebung, Nachprüfung durch den anderen Agenten (44.
   - _Abhängig von: 43.8_
 
 - [ ] 46.60 SR-B2-01 Laufzeit und Widerruf von Tokens des PWA-Clients (`hoch`) [Backend] [Infra]
+  - Nachprüfung 10.12.2026 (7.5): bestanden, Stand `75cf0a3a4`.
   - Betroffen: Spec 06, Req 4.9; Spec 01, Req 2.1. Prüfbereich B2, ASVS V7, V10.
   - Realm-Export und Nachrüstung für Stufe A; Nachweis gegen echtes Keycloak (`ExportKeycloak`).
   - _Anforderungen: 7.3, 7.4, 7.5_

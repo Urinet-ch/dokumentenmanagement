@@ -22,7 +22,7 @@ final class ZombieSonde {
     public static void main(String[] args) throws Exception {
         Path lauf = Files.createTempDirectory("lauf-");
         var einstellungen = new OcrEinstellungen(Duration.ofMinutes(1), 1, lauf.getParent(), Optional.empty(),
-                "docker", "/usr/bin:/bin");
+                "/usr/bin:/bin");
         try {
             new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
                     Befehl.von("sh", "-c", "sleep 60 & sleep 60 & wait"), lauf, Instant.now().plusSeconds(2));
