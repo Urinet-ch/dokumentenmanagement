@@ -14,10 +14,10 @@ services:
       - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # Entscheid Fabian 05.12.2026: Probe-Anteil 2048 MiB, damit Speicher als Ursache ausscheidet (CPU unverändert).
+    # Probe-Anteil 2048 MiB; CPU-Budget pro Startphase entspricht dem API-Anteil der Stufe A.
     # Vorher 320m bei Xmx64m (höchste Stichprobe 241.2 MiB).
     mem_limit: 384m
-    cpus: 0.1
+    cpus: 0.05
     init: true
     environment:
       QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://db:5432/archiv
@@ -77,7 +77,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 1024m
-    cpus: 0.1
+    cpus: 0.05
     init: true
     command:
       - sh
@@ -408,7 +408,7 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
     mem_limit: 512m
-    cpus: 0.1
+    cpus: 0.05
     init: true
     command:
       - sh
