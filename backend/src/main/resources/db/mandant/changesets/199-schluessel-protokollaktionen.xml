@@ -21,6 +21,7 @@
                     'SCHLUESSEL_ANLEGEN', 'SCHLUESSEL_AENDERN', 'SCHLUESSEL_WIDERRUF',
                     'SCHLUESSEL_ROTATION', 'SCHLUESSEL_PRUEFUNG_FEHLGESCHLAGEN'));
         </sql>
+        <!-- Die alte Constraint würde protokollierte Schlüsselereignisse nach dem Rollback ausschliessen. -->
         <rollback/>
     </changeSet>
 </databaseChangeLog>

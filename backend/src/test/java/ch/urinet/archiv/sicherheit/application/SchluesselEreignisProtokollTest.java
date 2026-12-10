@@ -1,6 +1,6 @@
 package ch.urinet.archiv.sicherheit.application;
 
-import ch.urinet.archiv.protokoll.application.ZugriffProtokoll;
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.protokoll.domain.ProtokollAktion;
 import ch.urinet.archiv.protokoll.domain.ZugriffEintrag;
 import ch.urinet.archiv.sicherheit.domain.ApiClient;
@@ -30,8 +30,9 @@ class SchluesselEreignisProtokollTest {
     void fehlpruefungenWerdenJeSchluesselUndGrundGedrosselt() {
         StellbareUhr uhr = new StellbareUhr();
         List<ZugriffEintrag> eintraege = new ArrayList<>();
-        SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(eintraege::add,
-                new SchluesselEreignisSchreiber(eintraege::add), uhr);
+        InMemoryZugriffProtokoll protokollAdapter = new InMemoryZugriffProtokoll(eintraege::add);
+        SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(
+                protokollAdapter, new SchluesselEreignisSchreiber(protokollAdapter), uhr);
 
         protokoll.pruefungFehlgeschlagen(CLIENT, SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG);
         protokoll.pruefungFehlgeschlagen(CLIENT, SchluesselEreignisProtokoll.Pruefgrund.GEHEIMNIS_UNGUELTIG);
@@ -55,9 +56,9 @@ class SchluesselEreignisProtokollTest {
 
     @Test
     void fehlerBeimProtokollierenLaesstDieAblehnungUnberuehrt() {
-        ZugriffProtokoll nichtVerfuegbar = eintrag -> {
+        InMemoryZugriffProtokoll nichtVerfuegbar = new InMemoryZugriffProtokoll(eintrag -> {
             throw new IllegalStateException("Fehlerinhalt darf nicht nach aussen gelangen");
-        };
+        });
         SchluesselEreignisProtokoll protokoll = new SchluesselEreignisProtokoll(nichtVerfuegbar,
                 new SchluesselEreignisSchreiber(nichtVerfuegbar), new StellbareUhr());
 
