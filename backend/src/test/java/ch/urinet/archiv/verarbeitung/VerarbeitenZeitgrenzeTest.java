@@ -18,8 +18,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.HexFormat;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -71,12 +70,9 @@ class VerarbeitenZeitgrenzeTest {
     @DisplayName("SR-B5-02: Wiederholungsverhalten")
     void zeitueberschreitungInOcrMyPdfBeendetAutomatischeWiederholung() throws Exception {
         hilfe.vorbereiten();
-        List<Quelle> dateien = new ArrayList<>();
-        for (int nr = 1; nr <= SEITEN; nr++) {
-            dateien.add(new Quelle(DateiRolle.ORIGINAL, nr, "jpg", "image/jpeg", OcrTestdateien.jpeg(seite(4,
-                    "Langer Testbeleg Seite " + nr, "Zeile mit Text fuer die Texterkennung", "Noch eine Zeile Text",
-                    HexFormat.of().formatHex(VerarbeitungTestHilfe.zufall(4))))));
-        }
+        byte[] pdf = OcrTestdateien.bildPdf(Collections.nCopies(SEITEN, seite(4,
+                "Langer Testbeleg", "Zeile mit Text fuer die Texterkennung", "Noch eine Zeile Text")));
+        List<Quelle> dateien = List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf", "application/pdf", pdf));
         UUID id = hilfe.anlegen("urinet", "SCAN", dateien);
         long auftrag = hilfe.einreihen("urinet", id);
         Set<Path> verzeichnisseVorher = verzeichnisse();

@@ -1,5 +1,6 @@
 package ch.urinet.archiv.sicherheit.application;
 
+import ch.urinet.archiv.protokoll.InMemoryZugriffProtokoll;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnis;
 import ch.urinet.archiv.protokoll.application.BenutzerVerzeichnisPflege;
@@ -35,7 +36,7 @@ class WebseitenSchluesselVerwaltungTest {
     private final HashSperre sperre = new HashSperre(1, Duration.ZERO);
     private final List<ZugriffEintrag> protokolliert = new ArrayList<>();
     private final SchluesselEreignisProtokoll ereignisProtokoll =
-            new SchluesselEreignisProtokoll(protokolliert::add);
+            new SchluesselEreignisProtokoll(new InMemoryZugriffProtokoll(protokolliert::add));
     private final WebseitenSchluesselVerwaltung verwaltung = new WebseitenSchluesselVerwaltung(register,
             new ApiTokenVerwaltung(register, new Hasher(), code -> Optional.of("m_" + code.wert()), sperre,
                     new BenutzerVerzeichnisPflege(new LeeresVerzeichnis()), Clock.systemUTC(), ereignisProtokoll),

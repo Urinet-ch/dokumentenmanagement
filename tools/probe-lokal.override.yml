@@ -3,6 +3,8 @@ services:
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
       QUARKUS_S3_AWS_REGION: us-east-1
+    secrets:
+      - archiv_api_token_pepper
   restore:
     environment:
       QUARKUS_S3_ENDPOINT_OVERRIDE: http://minio:9000
@@ -17,6 +19,8 @@ services:
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
+    secrets:
+      - archiv_api_token_pepper
   restore-db:
     volumes:
       - type: bind
@@ -35,10 +39,14 @@ services:
         source: ${ARCHIV_PROBE_LOCAL_ROOT:?}/sammlung
         target: /run/restore
         read_only: true
+    secrets:
+      - archiv_api_token_pepper
 
 secrets:
   archiv_db_app:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_api_token_pepper
   archiv_db_owner:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/archiv_db_owner
   s3_probe_zugang_id:
@@ -57,3 +65,5 @@ secrets:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_db
   keycloak_admin:
     file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/keycloak_admin
+  namenssperre_salz:
+    file: ${ARCHIV_PROBE_LOCAL_ROOT:?}/secrets/namenssperre_salz

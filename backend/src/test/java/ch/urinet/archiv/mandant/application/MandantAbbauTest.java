@@ -161,13 +161,13 @@ class MandantAbbauTest {
     }
 
     @Test
-    void schlussmanifestNachExportstartMachtDenFertigenExportNichtVeraltet() {
+    void dokumentaenderungWaerendDesExportlaufsMachtDenExportVeraltet() {
         Testaufbau t = new Testaufbau(START);
         t.letzteAenderung = Optional.of(START.plusSeconds(1));
         t.fertigAm = START.plusSeconds(2);
 
-        assertThat(t.abbau().ausfuehren(CODE, EXPORT_ID, false, false, null).zustand())
-                .isEqualTo(MandantAbbau.Zustand.TROCKENLAUF);
+        assertThatThrownBy(() -> t.abbau().ausfuehren(CODE, EXPORT_ID, false, false, null))
+                .isInstanceOf(MandantFehler.class).hasMessageContaining("geändert");
     }
 
     @Test
@@ -380,7 +380,8 @@ class MandantAbbauTest {
                 @Override
                 public Optional<Vollexport> laden(UUID id) {
                     return Optional.of(new Vollexport(id, exportStatus, Optional.of("exporte/x.zip"), Optional.of("v1"),
-                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(fertigAm)));
+                            Optional.of("abc"), Optional.of(1L), Optional.of(anzahl), START, Optional.of(START),
+                            Optional.of(fertigAm), Optional.empty()));
                 }
 
                 @Override
@@ -394,7 +395,7 @@ class MandantAbbauTest {
                 }
 
                 @Override
-                public boolean fertig(UUID id, AbgelegteDatei zip, int anzahlDokumente) {
+                public boolean fertig(UUID id, Instant exportzeit, AbgelegteDatei zip, int anzahlDokumente) {
                     throw new UnsupportedOperationException();
                 }
 

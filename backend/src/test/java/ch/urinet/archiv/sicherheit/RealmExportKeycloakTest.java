@@ -379,7 +379,7 @@ class RealmExportKeycloakTest {
 
     @Test
     @Order(2)
-    void einladungOhnePasswortErreichtMailpit() {
+    void einladungOhnePasswortErreichtMailpit() throws Exception {
         assertThat(adminGet(REALM).jsonPath().getString("emailTheme")).isEqualTo("urinet-archiv");
         assertThat(adminGet(REALM).jsonPath().getString("loginTheme")).isEqualTo("urinet-archiv");
         String name = "einladung-test";
@@ -412,7 +412,47 @@ class RealmExportKeycloakTest {
             URI aktionsLink = URI.create(link.group(1).replace("&amp;", "&"));
             URI einloesbareUrl = URI.create(ExportKeycloak.basisUrl)
                     .resolve(aktionsLink.getRawPath() + "?" + aktionsLink.getRawQuery());
-            given().get(einloesbareUrl.toString()).then().statusCode(200);
+            PwaBrowser browser = new PwaBrowser(pwaRueckruf());
+            HttpResponse<String> bestaetigung = browser.senden(HttpRequest.newBuilder(einloesbareUrl).GET());
+            assertThat(bestaetigung.statusCode()).isEqualTo(200);
+            Matcher fortfahren = Pattern.compile("href=\"([^\"]*/login-actions/action-token\\?[^\"]+)\"")
+                    .matcher(bestaetigung.body());
+            assertThat(fortfahren.find()).as("Bestätigung des Einladungslinks").isTrue();
+            URI fortfahrenUrl = bestaetigung.uri().resolve(fortfahren.group(1).replace("&amp;", "&"));
+            HttpResponse<String> einrichtung = browser.senden(HttpRequest.newBuilder(fortfahrenUrl).GET());
+            String passwort = "Einrichtung-Probe-1";
+            String totpSecret = null;
+            boolean passwortGesetzt = false;
+            for (int schritt = 0; schritt < 10; schritt++) {
+                if (einrichtung.statusCode() >= 300 && einrichtung.statusCode() < 400) {
+                    URI ziel = einrichtung.uri().resolve(einrichtung.headers().firstValue("location").orElseThrow());
+                    einrichtung = browser.senden(HttpRequest.newBuilder(ziel).GET());
+                } else if (einrichtung.body().contains("name=\"password-new\"")) {
+                    einrichtung = browser.absenden(einrichtung, "password-new",
+                            Map.of("password-new", passwort, "password-confirm", passwort));
+                    passwortGesetzt = true;
+                } else if (einrichtung.body().contains("name=\"totpSecret\"")) {
+                    Matcher secret = Pattern.compile("name=\"totpSecret\"\\s+value=\"([^\"]+)\"")
+                            .matcher(einrichtung.body());
+                    assertThat(secret.find()).as("TOTP-Secret im Einrichtungsformular").isTrue();
+                    totpSecret = secret.group(1);
+                    einrichtung = browser.absenden(einrichtung, "totp",
+                            Map.of("totpSecret", totpSecret, "totp",
+                                    Testanmeldung.totp(totpSecret, System.currentTimeMillis() / 1000),
+                                    "userLabel", "Probe"));
+                } else {
+                    break;
+                }
+            }
+            assertThat(einrichtung.statusCode()).isEqualTo(200);
+            assertThat(passwortGesetzt).as("Passwort eingerichtet").isTrue();
+            assertThat(totpSecret).as("TOTP eingerichtet").isNotNull();
+            assertThat(adminGet(REALM + "/users/{id}", id).jsonPath().getBoolean("emailVerified")).isTrue();
+            assertThat(adminGet(REALM + "/users/{id}/credentials", id).jsonPath().<String>getList("type"))
+                    .contains("password", "otp");
+            aufNeuenTotpWarten();
+            assertThat(Testanmeldung.anmelden(realmUrl(), "probe-mit-audience", name, passwort, totpSecret)
+                    .statusCode()).isEqualTo(200);
             given().auth().oauth2(admin).contentType(ContentType.JSON)
                     .body(List.of("VERIFY_EMAIL", "UPDATE_PASSWORD", "CONFIGURE_TOTP"))
                     .queryParam("lifespan", 5400)

@@ -89,6 +89,7 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
+      - archiv_api_token_pepper
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - infomaniak_ai_token
@@ -96,6 +97,7 @@ services:
       - keycloak_db
       - keycloak_admin
       - keycloak_verwaltung_secret
+      - namenssperre_salz
     depends_on:
       db:
         condition: service_healthy
@@ -294,10 +296,12 @@ services:
     secrets:
       - archiv_db_app
       - archiv_db_owner
+      - archiv_api_token_pepper
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - archiv_manifest_key
       - infomaniak_ai_token
+      - namenssperre_salz
     depends_on:
       db:
         condition: service_healthy
@@ -359,6 +363,7 @@ services:
         -Xss512k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
+      - archiv_api_token_pepper
       - keycloak_admin
     volumes:
       - type: bind
@@ -411,6 +416,7 @@ services:
         -Xss256k -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError
     secrets:
       - archiv_db_app
+      - archiv_api_token_pepper
       - s3_app_zugang_id
       - s3_app_zugang_geheimnis
       - archiv_manifest_public_key
@@ -433,6 +439,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_db_owner
   archiv_db_app:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_db_app
+  archiv_api_token_pepper:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/archiv_api_token_pepper
   s3_app_zugang_id:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/s3_app_zugang_id
   s3_app_zugang_geheimnis:
@@ -449,6 +457,8 @@ secrets:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_admin
   keycloak_verwaltung_secret:
     file: ${ARCHIV_RESTORE_TMP:?}/secrets/keycloak_verwaltung_secret
+  namenssperre_salz:
+    file: ${ARCHIV_RESTORE_TMP:?}/secrets/namenssperre_salz
 # Docker veröffentlicht auf einem Netz mit «internal: true» keine Ports. Darum hängen nur PostgreSQL und MinIO, die die
 # Maven-Phasen vom Host aus brauchen, zusätzlich an «hostzugang» (Ports nur an 127.0.0.1). Keycloak und APIs bleiben
 # allein im internen Netz; ihre HTTP-Prüfungen laufen aus Containern des Stacks.

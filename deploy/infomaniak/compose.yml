@@ -53,6 +53,7 @@ services:
       - s3_app_zugang_geheimnis
       - infomaniak_ai_token
       - archiv_manifest_key
+      - namenssperre_salz
     networks:
       intern: {}
     depends_on:

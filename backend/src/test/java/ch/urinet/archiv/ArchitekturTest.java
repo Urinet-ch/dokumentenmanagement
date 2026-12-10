@@ -93,16 +93,20 @@ class ArchitekturTest {
             "(?i)\\s*(?:only\\s+)?(?:\"[^\"]+\"|[a-z_][\\w$]*)(?:\\s*\\.\\s*(?:\"[^\"]+\"|[a-z_][\\w$]*))*");
     private static final Map<String, SqlAusnahme> ERLAUBTE_SQL_AUSNAHMEN = Map.ofEntries(
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/KennzahlSql.java#FELD:VON",
-                    sqlAusnahme("SQL-Fragmente laufen über Panache-EntityManager mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahme("Der Fragmentbau übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"d\")", "dokument", "dokument_finanz")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/SuchFilter.java#bedingungen",
-                    sqlAusnahme("Der Filter wird in Panache-Abfragen mit SCHEMA-Mandantentrennung ausgeführt.",
+                    sqlAusnahme("Der Suchfilter übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"d\")", "dokument_klassifikation")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/SuchFilter.java#familie",
-                    sqlAusnahme("Der Filter wird in Panache-Abfragen mit SCHEMA-Mandantentrennung ausgeführt.",
+                    sqlAusnahme("Die Familienbedingung übernimmt das Sichtprädikat aus VertraulichkeitFilter.sql; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "VertraulichkeitFilter.sql(regel, \"n\")", "dokument_beziehung", "dokument")),
             Map.entry("src/main/java/ch/urinet/archiv/dokument/adapter/out/persistence/VertraulichkeitFilter.java#erfassung",
-                    sqlAusnahme("Das Sichtprädikat läuft in Panache-Abfragen mit SCHEMA-Mandantentrennung.",
+                    sqlAusnahme("Das Erfassungsprädikat baut auf SichtregelSql.dokument auf; "
+                                    + "die SCHEMA-Konfiguration wird separat geprüft.",
                             "SichtregelSql.dokument(regel, alias)", "webseite_referenz")),
             Map.entry("src/main/java/ch/urinet/archiv/konfiguration/adapter/out/persistence/EinstellungenBestandMigration.java#uebernehmen",
                     sqlAusnahme("Liquibase führt diese Übernahme im zuvor geprüften Mandantenschema aus.",
@@ -303,7 +307,8 @@ class ArchitekturTest {
 
     static SqlPruefung jdbcPruefung(String datei, String quelltext, Set<String> mandantentabellen,
                                    Map<String, SqlAusnahme> ausnahmen) {
-        String ohneOrmNativeQueries = ORM_NATIVE_QUERY.matcher(quelltext).replaceAll("");
+        String ohneJavaKommentare = javaKommentareEntfernen(quelltext);
+        String ohneOrmNativeQueries = ORM_NATIVE_QUERY.matcher(ohneJavaKommentare).replaceAll("");
         Set<String> verstoesse = new HashSet<>();
         Set<String> verwendeteAusnahmen = new HashSet<>();
         for (SqlBaustein baustein : sqlBausteine(ohneOrmNativeQueries)) {
@@ -315,13 +320,74 @@ class ArchitekturTest {
             String schluessel = datei + "#" + scope;
             SqlAusnahme ausnahme = ausnahmen.get(schluessel);
             if (ausnahme != null && ausnahme.tabellen().containsAll(tabellen)
-                    && quelltext.contains(ausnahme.quellnachweis())) {
+                    && quellnachweisImMethodenrumpf(ohneOrmNativeQueries, ausnahme.quellnachweis())) {
                 verwendeteAusnahmen.add(schluessel);
             } else {
                 verstoesse.add(datei + "#" + scope + ": " + tabellen);
             }
         }
         return new SqlPruefung(List.copyOf(verstoesse), Set.copyOf(verwendeteAusnahmen));
+    }
+
+    private static String javaKommentareEntfernen(String quelltext) {
+        char[] zeichen = quelltext.toCharArray();
+        for (int i = 0; i < zeichen.length;) {
+            if (quelltext.startsWith("\"\"\"", i)) {
+                i += 3;
+                while (i < zeichen.length) {
+                    if (zeichen[i] == '\\') {
+                        i = Math.min(i + 2, zeichen.length);
+                    } else if (quelltext.startsWith("\"\"\"", i)) {
+                        i += 3;
+                        break;
+                    } else {
+                        i++;
+                    }
+                }
+            } else if (zeichen[i] == '"' || zeichen[i] == '\'') {
+                char begrenzer = zeichen[i++];
+                while (i < zeichen.length) {
+                    if (zeichen[i] == '\\') {
+                        i = Math.min(i + 2, zeichen.length);
+                    } else if (zeichen[i++] == begrenzer) {
+                        break;
+                    }
+                }
+            } else if (zeichen[i] == '/' && i + 1 < zeichen.length && zeichen[i + 1] == '/') {
+                int ende = i + 2;
+                while (ende < zeichen.length && zeichen[ende] != '\n' && zeichen[ende] != '\r') {
+                    ende++;
+                }
+                java.util.Arrays.fill(zeichen, i, ende, ' ');
+                i = ende;
+            } else if (zeichen[i] == '/' && i + 1 < zeichen.length && zeichen[i + 1] == '*') {
+                int ende = i + 2;
+                while (ende + 1 < zeichen.length && !(zeichen[ende] == '*' && zeichen[ende + 1] == '/')) {
+                    ende++;
+                }
+                ende = Math.min(ende + 2, zeichen.length);
+                for (int j = i; j < ende; j++) {
+                    if (zeichen[j] != '\n' && zeichen[j] != '\r') {
+                        zeichen[j] = ' ';
+                    }
+                }
+                i = ende;
+            } else {
+                i++;
+            }
+        }
+        return new String(zeichen);
+    }
+
+    private static boolean quellnachweisImMethodenrumpf(String quelltext, String quellnachweis) {
+        Matcher methoden = JAVA_METHODE.matcher(quelltext);
+        while (methoden.find()) {
+            int ende = klammerEnde(quelltext, methoden.end() - 1);
+            if (quelltext.substring(methoden.end(), ende - 1).contains(quellnachweis)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<SqlBaustein> sqlBausteine(String quelltext) {

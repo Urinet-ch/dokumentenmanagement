@@ -210,7 +210,7 @@ class VerarbeitungResilienzTest {
     }
 
     @Test
-    @DisplayName("SR-B5-02: E-Mail-Absenderkontingent hasht unabhängig von Gross-/Kleinschreibung")
+    @DisplayName("SR-B5-02: E-Mail-Absenderkontingent normalisiert Gross-/Kleinschreibung und Leerzeichen")
     void emailAbsenderkontingentIstGrossUndKleinschreibungsunabhaengig() throws Exception {
         AtomicInteger umwandlungen = new AtomicInteger();
         OcrPort begrenzt = grenzOcr(umwandlungen);
