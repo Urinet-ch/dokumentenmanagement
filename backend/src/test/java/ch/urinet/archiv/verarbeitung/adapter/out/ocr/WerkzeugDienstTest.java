@@ -140,6 +140,35 @@ class WerkzeugDienstTest {
     }
 
     @Test
+    void verschwindendeZwischendateiBrichtDiePruefungNichtAb() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                wurzel = pathlib.Path(sys.argv[2]).resolve()
+                dienst.ROOT = wurzel
+                (wurzel / 'auftrag').mkdir()
+                (wurzel / 'auftrag' / 'zwischen.tmp').write_text('synthetisch')
+                echt = pathlib.Path.is_file
+                def loeschen_nach_pruefung(pfad, *args, **kwargs):
+                    ergebnis = echt(pfad, *args, **kwargs)
+                    if pfad.name == 'zwischen.tmp':
+                        pfad.unlink()
+                    return ergebnis
+                pathlib.Path.is_file = loeschen_nach_pruefung
+                dienst.workspace('auftrag')
+                """;
+        Path wurzel = Files.createDirectory(arbeit.resolve("fluechtig"));
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), wurzel.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
     void dienstBegrenztArbeitsbereich() throws Exception {
         Path ausserhalb = Files.writeString(arbeit.resolve("synthetische-datei.txt"), "synthetisch");
         Files.createSymbolicLink(job.resolve("synthetischer-link"), ausserhalb);
@@ -192,6 +221,38 @@ class WerkzeugDienstTest {
                 with patch.object(pathlib.Path, 'stat', stat):
                     dienst.workspace('lauf-test')
                 assert besucht == {nach_stat, vor_stat}
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
+    }
+
+    @Test
+    void arbeitsbereichUeberspringtVerschwindendenLink() throws Exception {
+        String script = """
+                import importlib.util, pathlib, sys
+                from unittest.mock import patch
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                dienst.ROOT = pathlib.Path(sys.argv[2]).resolve()
+                job = dienst.ROOT / 'lauf-test'
+                job.mkdir()
+                link = job / 'vergaenglicher-link'
+                link.symlink_to(job / 'ziel')
+                original = pathlib.Path.resolve
+                def resolve(path, *args, **kwargs):
+                    if path == link:
+                        path.unlink()
+                        raise FileNotFoundError(2, 'No such file or directory', str(path))
+                    return original(path, *args, **kwargs)
+                with patch.object(pathlib.Path, 'resolve', resolve):
+                    assert dienst.workspace('lauf-test') == job
+                assert not link.exists()
                 """;
         Process prozess = new ProcessBuilder("python3", "-c", script,
                 Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
