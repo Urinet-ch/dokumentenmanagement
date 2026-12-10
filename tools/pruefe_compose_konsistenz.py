@@ -162,9 +162,9 @@ def pruefe_compose(compose):
                 str(eintrag.get("source")) if isinstance(eintrag, dict) else str(eintrag)
                 for eintrag in dienst.get("secrets", [])
             }
-            if not {"archiv_db_owner", "namenssperre_salz"} <= secret_namen:
+            if not {"archiv_db_owner", "namenssperre_salz", "archiv_api_token_pepper"} <= secret_namen:
                 melde("MIGRATION_SECRETS", f"{ort}.secrets",
-                      "Migration benötigt Eigentümer- und Namenssperre-Secrets.")
+                      "Migration und Kommandos benötigen Eigentümer-, Namenssperre- und Token-Pepper-Secrets.")
         health = dienst.get("healthcheck") or {}
         test = health.get("test") or []
         healthcheck_fehlt = (
@@ -182,8 +182,8 @@ def pruefe_compose(compose):
         dienstnetze = set(dienst.get("networks") or [])
         if "intern" not in dienstnetze or not dienstnetze <= set(netze):
             melde("DIENST_NETZ", ort, "Internes oder deklariertes Netz fehlt.")
-        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp"}) or "web" in dienstnetze:
-            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak und SFTP müssen mit web-archiv verbunden sein.")
+        if ("web-archiv" in dienstnetze) != (name in {"api", "kc", "sftp", "migration"}) or "web" in dienstnetze:
+            melde("WEB_ZUGRIFF", ort, "Nur API, Keycloak, SFTP und Migration müssen mit web-archiv verbunden sein.")
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
@@ -199,6 +199,8 @@ def pruefe_compose(compose):
         dienstlabels = dienst.get("labels") or {}
         if isinstance(dienstlabels, list):
             dienstlabels = dict(e.split("=", 1) if "=" in e else (e, "") for e in dienstlabels)
+        if name == "migration" and any(label.startswith("traefik.") for label in dienstlabels):
+            melde("MIGRATION_TRAEFIK", ort, "Migration und Kommandos dürfen keine Traefik-Labels tragen.")
         if name in {"api", "kc", "sftp"} and dienstlabels.get("traefik.docker.network") != "web-archiv":
             melde("NETZ_TRAEFIK", ort, "Traefik muss web-archiv verwenden.")
         definiert = {
