@@ -2107,8 +2107,14 @@ Umsetzung der Architekturregeln (Aufgabe 1.6, `ArchitekturTest`, Req 16.13):
   unter `adapter.out`.
 - Felder und Methoden mit Betragsnamen (`betrag`, `summe`, `preis`, `total`, `mwst`, `saldo`) sind nie `double` oder
   `float`; kein Aufruf von `System.getenv` und von `bypassGovernanceRetention`; JPA-Entitäten auf `public` nur für
-  `auftrag`, dazu `mandant` im Fachbereich `mandant` und `api_client` im Fachbereich `sicherheit`. Zugriffe per
-  JDBC-SQL erkennt ArchUnit nicht, sie bleiben Sache des Reviews.
+  `auftrag`, dazu `mandant` im Fachbereich `mandant` und `api_client` im Fachbereich `sicherheit`. `ArchitekturTest`
+  prüft SQL aus JDBC-Aufrufen und SQL-Bausteinen gegen die Mandantentabellen aus Liquibase: unqualifizierte
+  Mandantentabellen sind Verstösse; jede konfigurierte Ausnahme verlangt zusätzlich einen passenden Quellnachweis
+  (z. B. `setSchema`, `search_path` oder den geprüften ORM-/Liquibase-Aufruf). Einfache Komma-Listen werden auch bei
+  qualifizierter oder fachfremder erster Tabelle geprüft. Die textbasierte Erkennung erfasst keine Tabellennamen, die
+  erst über `append`, `formatted` oder `String.join` entstehen, und kein `truncate <tabelle>` ohne `table`; solche
+  Fälle bleiben im Review zu prüfen. `JdbcQuellenRegisterTest` führt die Sichtregel mit Jahresfreigabe gegen die
+  Datenbank aus.
 
 ### Umsetzung (QA-Leistungsbasis, 26.11.2026)
 
