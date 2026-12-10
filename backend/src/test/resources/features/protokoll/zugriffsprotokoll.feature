@@ -22,12 +22,12 @@ Funktionalität: Zugriffsprotokoll (Grundlage aus Aufgabe 1.6)
       | treuhaender-urinet | TREUHAENDER | ANZEIGEN | NORMAL   | 203.0.113.7 |       |            |
 
   @req-10.2
-  Szenario: Eine ungültige IP im Header X-Real-Ip wird nicht übernommen
-    Wenn «inhaber-urinet» das Probe-Dokument «NORMAL» über die IP «203.0.113.7, 198.51.100.1» liest
+  Szenario: Ein konfigurierter Peer kann die protokollierte Quelladresse setzen
+    Wenn «inhaber-urinet» das Probe-Dokument «NORMAL» über die IP «203.0.113.17» liest
     Dann antwortet das Archiv mit Status 200 und liefert das Probe-Dokument «NORMAL»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion   | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | ANZEIGEN | NORMAL   |    |       |            |
+      | inhaber-urinet | INHABER | ANZEIGEN | NORMAL   | 203.0.113.17 |       |            |
 
   @req-10.3
   Szenario: Einträge im Zugriffsprotokoll lassen sich weder ändern noch löschen
@@ -43,7 +43,7 @@ Funktionalität: Zugriffsprotokoll (Grundlage aus Aufgabe 1.6)
     Dann antwortet das Archiv mit Status <status> und Fehlercode «<fehlercode>»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer   | rolle   | aktion     | dokument   | ip | grund   | fehlercode   |
-      | <benutzer> | <rolle> | VERWEIGERT | <dokument> |    | <grund> | <fehlercode> |
+      | <benutzer> | <rolle> | VERWEIGERT | <dokument> | 127.0.0.1 | <grund> | <fehlercode> |
 
     Beispiele:
       | benutzer           | anfrage                                      | status | fehlercode     | rolle       | dokument | grund | fall                      |
@@ -59,7 +59,7 @@ Funktionalität: Zugriffsprotokoll (Grundlage aus Aufgabe 1.6)
     Dann antwortet das Archiv mit Status 404 und Fehlercode «NICHT_GEFUNDEN»
     Und das Zugriffsprotokoll von «vhf-gsk» hat genau einen neuen Eintrag:
       | benutzer        | rolle   | aktion     | dokument | ip | grund | fehlercode     |
-      | inhaber-vhf-gsk | INHABER | VERWEIGERT | NORMAL   |    | A2    | NICHT_GEFUNDEN |
+      | inhaber-vhf-gsk | INHABER | VERWEIGERT | NORMAL   | 127.0.0.1 | A2    | NICHT_GEFUNDEN |
     Und das Zugriffsprotokoll von «urinet» hat keinen neuen Eintrag
 
   @req-10.7
@@ -83,7 +83,7 @@ Funktionalität: Zugriffsprotokoll (Grundlage aus Aufgabe 1.6)
     Und im Schema von «urinet» gibt es die Dokumentart «PROBE_PROTOKOLL_OK»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion  | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | AENDERN | NORMAL   |    |       |            |
+      | inhaber-urinet | INHABER | AENDERN | NORMAL   | 127.0.0.1 |       |            |
 
   @req-10.7
   Szenariogrundriss: Eine Verweigerung wird nie auf dem Event-Loop protokolliert
@@ -105,4 +105,4 @@ Funktionalität: Zugriffsprotokoll (Grundlage aus Aufgabe 1.6)
     Dann antwortet das Archiv mit Status 200 und liefert das Probe-Dokument «NORMAL»
     Und das Zugriffsprotokoll von «urinet» hat genau einen neuen Eintrag:
       | benutzer       | rolle   | aktion   | dokument | ip | grund | fehlercode |
-      | inhaber-urinet | INHABER | ANZEIGEN | NORMAL   |    |       |            |
+      | inhaber-urinet | INHABER | ANZEIGEN | NORMAL   | 127.0.0.1 |       |            |

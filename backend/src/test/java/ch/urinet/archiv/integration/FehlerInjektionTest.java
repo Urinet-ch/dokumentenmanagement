@@ -531,13 +531,33 @@ class FehlerInjektionTest {
                 }
 
                 @Override
+                public Erstellt erstellen(String mandant, String name, String scope, Optional<LocalDate> gueltigBis,
+                                          Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
                 public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }
 
                 @Override
+                public void gueltigBisSetzen(MandantCode mandant, String id, LocalDate datum,
+                                             Optional<String> erfasstVon) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
                 public void gueltigBisEntfernen(MandantCode mandant, String id) {
+                    getroffen.incrementAndGet();
+                    throw fehler(ausfall);
+                }
+
+                @Override
+                public void gueltigBisEntfernen(MandantCode mandant, String id, Optional<String> erfasstVon) {
                     getroffen.incrementAndGet();
                     throw fehler(ausfall);
                 }

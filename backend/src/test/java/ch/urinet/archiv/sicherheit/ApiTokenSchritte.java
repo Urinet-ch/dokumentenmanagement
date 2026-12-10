@@ -5,6 +5,7 @@ import ch.urinet.archiv.dokument.Testdateien;
 import ch.urinet.archiv.dokument.Testdokumente;
 import ch.urinet.archiv.gemeinsam.LogMitschnitt;
 import ch.urinet.archiv.gemeinsam.Testanmeldung;
+import ch.urinet.archiv.mandant.application.MandantDatenbank;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import ch.urinet.archiv.sicherheit.adapter.in.kommando.TokenKommando;
 import ch.urinet.archiv.sicherheit.application.ApiTokenPruefGrenzenTeststeuerung;
@@ -76,6 +77,9 @@ public class ApiTokenSchritte {
     Instance<AgroalDataSource> datenbank;
 
     @Inject
+    MandantDatenbank mandantDatenbank;
+
+    @Inject
     TokenKommando kommando;
 
     @Inject
@@ -138,6 +142,7 @@ public class ApiTokenSchritte {
         ausfuehren("insert into public.mandant (code, name, schema_name, bucket, aktiv) values (?, ?, ?, ?, true) "
                 + "on conflict (code) do update set aktiv = true", code, code, new MandantCode(code).schema(),
                 "urinet-archiv-" + code);
+        mandantDatenbank.schemaAnlegen(new MandantCode(code).schema());
     }
 
     @Angenommen("der Mandant «{word}» wird deaktiviert")
@@ -422,6 +427,16 @@ public class ApiTokenSchritte {
                 }
             }
         }
+    }
+
+    @Dann("das Zugriffsprotokoll von «{word}» hat für das Token «{word}» genau einen Eintrag «{word}» mit Schlüssel-ID ohne Geheimnis")
+    public void schluesselereignis(String mandant, String name, String aktion) throws SQLException {
+        ApiToken token = ApiToken.lesen(tokens.get(name)).orElseThrow();
+        List<Map<String, String>> eintraege = abfragen("select aktion, details from " + schema(mandant)
+                + ".zugriff_protokoll where aktion = ? and details ->> 'tokenId' = ?", aktion, token.id());
+        assertThat(eintraege).singleElement().satisfies(e -> {
+            assertThat(e.get("details")).contains(token.id()).doesNotContain(token.geheimnis(), token.text());
+        });
     }
 
     @Dann("kein Logeintrag enthält das Geheimnis eines Tokens")

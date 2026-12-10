@@ -108,7 +108,8 @@ public class ApiTokenResource {
     public Response erstellen(ApiTokenNeuDto neu) {
         MandantCode mandant = mandant();
         ApiTokenVerwaltung.Erstellt erstellt = verwaltung.erstellen(mandant.wert(), neu == null ? null : neu.name(),
-                neu == null ? null : neu.scope(), Optional.ofNullable(neu == null ? null : neu.gueltigBis()));
+                neu == null ? null : neu.scope(), Optional.ofNullable(neu == null ? null : neu.gueltigBis()),
+                Optional.of(identitaet.getPrincipal().getName()));
         ApiClient client = erstellt.client();
         return Response.status(Response.Status.CREATED)
                 .header("Cache-Control", "no-store")
@@ -132,7 +133,8 @@ public class ApiTokenResource {
         if (ablauf == null || ablauf.gueltigBis() == null) {
             throw new FachFehler(Fehlercode.PFLICHTFELD_FEHLT);
         }
-        verwaltung.gueltigBisSetzen(mandant(), tokenId, ablauf.gueltigBis());
+        verwaltung.gueltigBisSetzen(mandant(), tokenId, ablauf.gueltigBis(),
+                Optional.of(identitaet.getPrincipal().getName()));
     }
 
     @DELETE
@@ -144,7 +146,7 @@ public class ApiTokenResource {
     @APIResponse(responseCode = "204", description = "Ablaufdatum entfernt")
     public void gueltigBisEntfernen(
             @PathParam("tokenId") @Parameter(description = "ID des API-Tokens") String tokenId) {
-        verwaltung.gueltigBisEntfernen(mandant(), tokenId);
+        verwaltung.gueltigBisEntfernen(mandant(), tokenId, Optional.of(identitaet.getPrincipal().getName()));
     }
 
     @DELETE

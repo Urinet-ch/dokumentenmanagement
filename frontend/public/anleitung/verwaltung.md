@@ -54,6 +54,9 @@ andere Gerätedaten sehen Sie nicht. In der Liste filtern Sie nach «Mit Passkey
 «Reaktivieren» beenden alle Sitzungen, widerrufen die PWA-Einwilligung und entfernen alle bisherigen Anmeldewege: Passwort,
 Einmalcode, Passkeys und die Google-Verknüpfung. Danach erhält die Person eine neue Einladung und richtet den Zugang neu ein. Das Zugriffsprotokoll
 nennt nur die Zahl der entfernten Passkeys.
+Schlägt ein Teilschritt von «Zugang zurücksetzen» fehl, bleibt das Konto gesperrt. Entsperren Sie das Konto zuerst und führen Sie
+«Zugang zurücksetzen» danach erneut aus. Bereits versandte, noch gültige Einladungslinks werden dabei nicht widerrufen und bleiben
+bis zu ihrem Ablauf gültig.
 
 Sperren, Deaktivieren und Rollenänderungen verlangen eine Bestätigung vor dem Ausführen. Beim Löschen zeigt das Archiv
 zuerst die Zahl der zugehörigen Dokumente und Protokolleinträge. Sie müssen den Benutzernamen exakt eingeben und einen

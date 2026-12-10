@@ -192,6 +192,53 @@ class VerarbeitungResilienzTest {
     }
 
     @Test
+    @DisplayName("SR-B5-02: Grenzfehler einer Quelle sperren andere Quellenart nicht")
+    void grenzfehlerEinerQuelleBegrenzenAndereQuellenartNicht() throws Exception {
+        AtomicInteger umwandlungen = new AtomicInteger();
+        OcrPort begrenzt = grenzOcr(umwandlungen);
+        for (int versuch = 0; versuch < 3; versuch++) {
+            grenzfehler(dokument("SCAN", "scan-" + versuch + "@example.invalid"), begrenzt);
+        }
+
+        UUID andereQuelle = dokument("UPLOAD", "upload@example.invalid");
+        long auftrag = hilfe.einreihen(MANDANT, andereQuelle);
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(hilfe.dokument(MANDANT, andereQuelle)).containsEntry("status", "FEHLER");
+        assertThat(umwandlungen).hasValue(4);
+    }
+
+    @Test
+    @DisplayName("SR-B5-02: E-Mail-Absenderkontingent hasht unabhängig von Gross-/Kleinschreibung")
+    void emailAbsenderkontingentIstGrossUndKleinschreibungsunabhaengig() throws Exception {
+        AtomicInteger umwandlungen = new AtomicInteger();
+        OcrPort begrenzt = grenzOcr(umwandlungen);
+        List<String> quellenarten = List.of("SCAN", "UPLOAD", "GENERATOR");
+        List<String> absender = List.of("Archiv-Test@example.invalid", "archiv-test@EXAMPLE.invalid",
+                " ARCHIV-TEST@example.invalid ");
+        for (int i = 0; i < quellenarten.size(); i++) {
+            grenzfehler(dokument(quellenarten.get(i), absender.get(i)), begrenzt);
+        }
+
+        UUID andererAbsender = dokument("DRIVE", "anderer@example.invalid");
+        long andererAuftrag = hilfe.einreihen(MANDANT, andererAbsender);
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+        assertThat(auftraege.zeile(andererAuftrag).status()).isEqualTo("FEHLER");
+        assertThat(hilfe.dokument(MANDANT, andererAbsender)).containsEntry("status", "FEHLER");
+
+        UUID gleicherAbsenderAndereSchreibung = dokument("WEBSEITE", "ARCHIV-TEST@example.invalid");
+        long gleicherAuftrag = hilfe.einreihen(MANDANT, gleicherAbsenderAndereSchreibung);
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+
+        assertThat(auftraege.zeile(gleicherAuftrag).status()).isEqualTo("FERTIG");
+        assertThat(hilfe.dokument(MANDANT, gleicherAbsenderAndereSchreibung))
+                .containsEntry("status", "EINGANGSKORB")
+                .containsEntry("pdfa_fehlt", true);
+        assertThat(umwandlungen).hasValue(4);
+    }
+
+    @Test
     @DisplayName("SR-B5-02: Verarbeitungsprüfung")
     void beschaedigtesPdfEndetNachWiederholungenMitFehlerOhneDateiinhalt() throws Exception {
         String inhalt = "Synthetischer PDF-Inhalt der ungueltig ist";
@@ -419,6 +466,49 @@ class VerarbeitungResilienzTest {
     private UUID dokument() throws Exception {
         return hilfe.anlegen(MANDANT, "SCAN", List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
                 "application/pdf", OcrTestdateien.textPdf("Synthetischer Resilienztest"))));
+    }
+
+    private UUID dokument(String quelle, String absender) throws Exception {
+        UUID id = hilfe.anlegen(MANDANT, quelle, List.of(new Quelle(DateiRolle.ORIGINAL, 1, "pdf",
+                "application/pdf", OcrTestdateien.textPdf("Synthetischer Resilienztest"))));
+        try (Connection verbindung = datenquelle.get().getConnection();
+             PreparedStatement mail = verbindung.prepareStatement(
+                     "insert into m_urinet.mail_eingang (message_id, absender, status, dokument_ids) "
+                             + "values (?, ?, 'ERFASST', ?)")) {
+            mail.setString(1, UUID.randomUUID() + "@example.invalid");
+            mail.setString(2, absender);
+            mail.setArray(3, verbindung.createArrayOf("uuid", new UUID[]{id}));
+            mail.executeUpdate();
+        }
+        return id;
+    }
+
+    private void grenzfehler(UUID id, OcrPort begrenzt) throws Exception {
+        long auftrag = hilfe.einreihen(MANDANT, id);
+        starten(worker(ablage, begrenzt)).get(30, TimeUnit.SECONDS);
+        assertThat(auftraege.zeile(auftrag).status()).isEqualTo("FEHLER");
+        assertThat(hilfe.dokument(MANDANT, id)).containsEntry("status", "FEHLER");
+    }
+
+    private static OcrPort grenzOcr(AtomicInteger umwandlungen) {
+        return new OcrPort() {
+            @Override
+            public <T> T verarbeiten(OcrEingabe eingabe, Verwertung<T> verwertung) {
+                umwandlungen.incrementAndGet();
+                throw new OcrFehlgeschlagen(OcrFehlgeschlagen.Art.RESSOURCEN_GRENZE,
+                        "Synthetische Verarbeitungsgrenze");
+            }
+
+            @Override
+            public String layoutText(Path pdf, Duration zeitgrenze) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public <T> T seitenbilder(Path pdf, Render render, Seitenverwertung<T> verwertung) {
+                throw new UnsupportedOperationException();
+            }
+        };
     }
 
     private List<String> original(UUID id) {
