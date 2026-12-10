@@ -35,6 +35,10 @@ Abgeleitet aus den Taskdateien und dem Bericht `docs/sicherheit/review-2026-12.m
 Massgeblich ist die Go/No-go-Checkliste `docs/betrieb/start-echtbelege.md`; diese Übersicht ersetzt
 sie nicht. Richtwert für den ersten echten Beleg: 31.12.2026, Stichtag der Umstellung 01.01.2027.
 
+Stand 10.12.2026: Der Deploy mit Commit `5c2a6028f` war erfolgreich; der Rollout zu SR-B8-01 ist damit
+erfolgt, Nachprüfung und Abnahme bleiben offen. Nach diesem Deploy gemergte PRs sind noch nicht ausgerollt.
+Vor dem nächsten Deploy steht der Golden-Lauf zum Erfassungsprompt v7 (PR #953) aus.
+
 ### A. Vor dem ersten echten Beleg (Spec 01, 31.8 Go/No-go)
 
 Ohne Go/No-go kommt kein echter Beleg ins Archiv; Fabian entscheidet bei No-go über Stichtag und Massnahmen.
@@ -62,8 +66,8 @@ Berichts durch Fabian. Dazu gehören Angriffs-Tests (44.2), Bericht (44.5) und N
 | SR-B5-01 | offen (Umbau läuft) | 46.20 |
 | SR-B6-01 | nachgeprüft | 46.100 |
 | SR-B6-02 | nachgeprüft | 46.101 |
-| SR-B8-01 | in Arbeit (PR #1110 gemergt, Nachprüfung und Rollout offen) | 46.41 |
-| SR-B8-04 | in Arbeit (PR #1121 gemergt, Rest in PR #1130) | 46.40 |
+| SR-B8-01 | in Arbeit (Deploy 10.12.2026 erfolgreich; Nachprüfung offen) | 46.41 |
+| SR-B8-04 | in Arbeit (Folgearbeit PR #1140 gemergt; Abschluss offen) | 46.40 |
 
 Ein Befund gilt erst mit Nachprüfung als erledigt; ein gemergter Teil genügt nicht. Die Befunde der Stufe
 `mittel` (Aufgaben 46.21, 46.23, 46.42, 46.43, 46.61, 46.80, 46.121–46.123, 46.140, 46.141) müssen nachgeprüft
