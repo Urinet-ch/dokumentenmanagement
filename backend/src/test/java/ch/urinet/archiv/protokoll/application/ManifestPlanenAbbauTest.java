@@ -91,8 +91,8 @@ class ManifestPlanenAbbauTest {
             }
 
             @Override
-            public boolean fertig(java.util.UUID id, ch.urinet.archiv.ablage.domain.AbgelegteDatei zip,
-                                  int anzahlDokumente) {
+            public boolean fertig(java.util.UUID id, Instant exportzeit,
+                                  ch.urinet.archiv.ablage.domain.AbgelegteDatei zip, int anzahlDokumente) {
                 throw new UnsupportedOperationException();
             }
 

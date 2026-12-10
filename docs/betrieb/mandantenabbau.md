@@ -6,6 +6,11 @@ Damit hat jede exportierte Zeile ein Blatt in `protokoll_blatt.jsonl`. Ein Expor
 wenn danach Dokumente geändert wurden. Vor einer Deaktivierung deshalb immer einen aktuellen Export erstellen und
 prüfen.
 
+Ist für denselben Tag bereits ein Schlussmanifest erstellt und sind seither neue Protokollzeilen hinzugekommen,
+scheitert ein weiterer Vollexport mit «bereits festgehalten». Den Export nach Beginn des Folgetags
+(Europe/Zurich) erneut anfordern und vor dem Abbau auf Aktualität prüfen. Diese Einschränkung gilt bis zum
+Entscheid zu Req 15.6.
+
 ## Ablauf
 
 1. Vollexport anfordern: `archiv mandant export <code>`. Warten, bis der Auftrag fertig ist, und die Export-ID

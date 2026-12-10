@@ -426,20 +426,22 @@ class MandantVollexportDbTest {
     void statusWechseltNurEinmalVonOffenZuFertigOderFehler() throws Exception {
         UUID fertig = UUID.randomUUID();
         UUID fehler = UUID.randomUUID();
+        Instant exportzeit = Instant.parse("2026-12-09T12:34:56.123456Z");
         var zip = new AbgelegteDatei("exporte/" + fertig + ".zip", "v1", "a".repeat(64), 12, Optional.empty());
 
         boolean[] ergebnisse = THREADS.submit(() -> kontext.mit(A, () -> new boolean[]{
                 repository.anlegen(fertig), repository.anlegen(fertig),
-                repository.fertig(fertig, zip, 7), repository.fertig(fertig, zip, 8),
+                repository.fertig(fertig, exportzeit, zip, 7), repository.fertig(fertig, exportzeit, zip, 8),
                 repository.anlegen(fehler), repository.fehler(fehler, UUID.randomUUID(),
                         MandantVollexportRepository.Fehlerart.KONFIGURATION_ZU_GROSS),
-                repository.fertig(fehler, zip, 1)})).get();
+                repository.fertig(fehler, exportzeit, zip, 1)})).get();
 
         assertThat(ergebnisse).containsExactly(true, false, true, false, true, true, false);
         var geladen = THREADS.submit(() -> kontext.mit(A, () -> repository.laden(fertig))).get().orElseThrow();
         assertThat(geladen.status()).isEqualTo(MandantVollexportRepository.Status.FERTIG);
         assertThat(geladen.anzahl()).contains(7);
         assertThat(geladen.sha256()).contains("a".repeat(64));
+        assertThat(geladen.exportzeit()).contains(exportzeit);
         var fehlerstatus = THREADS.submit(() -> kontext.mit(A, () -> repository.laden(fehler))).get().orElseThrow();
         assertThat(fehlerstatus.status()).isEqualTo(MandantVollexportRepository.Status.FEHLER);
         assertThat(fehlerstatus.fehlerart()).contains(MandantVollexportRepository.Fehlerart.KONFIGURATION_ZU_GROSS);

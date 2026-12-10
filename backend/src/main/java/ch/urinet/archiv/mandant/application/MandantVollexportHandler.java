@@ -16,6 +16,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.jboss.logging.Logger;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
@@ -26,6 +27,7 @@ import java.util.UUID;
 public class MandantVollexportHandler implements AuftragHandler {
 
     private static final Logger LOG = Logger.getLogger(MandantVollexportHandler.class);
+    static final Duration MANIFEST_NACHLAUF = Duration.ofSeconds(1);
 
     private final MandantVollexport speichern;
     private final MandantVollexportRepository repository;
@@ -77,6 +79,7 @@ public class MandantVollexportHandler implements AuftragHandler {
         MandantCode mandant = auftrag.mandant();
         Instant exportzeit = Instant.now().truncatedTo(ChronoUnit.MICROS);
         if (!repository.protokollzeilenManifestiertBis(exportzeit)) {
+            Thread.sleep(MANIFEST_NACHLAUF);
             manifestSchliessen.schliessen(auftrag, exportzeit);
         }
         if (!repository.protokollzeilenManifestiertBis(exportzeit)) {
@@ -99,7 +102,7 @@ public class MandantVollexportHandler implements AuftragHandler {
             }
             return;
         }
-        if (speichern.fertig(auftrag, id, zip, anzahl)) {
+        if (speichern.fertig(auftrag, id, exportzeit, zip, anzahl)) {
             LOG.infof("Mandanten-Vollexport %s fertig: dokumente=%d groesse=%d", id, anzahl, zip.groesse());
         } else {
             LOG.infof("Mandanten-Vollexport %s wurde bereits abgeschlossen", id);
