@@ -33,7 +33,7 @@ USER 10001
 ENTRYPOINT ["tini", "-s", "--"]
 
 # Dauerhafter Werkzeug-Dienst ohne Anwendung. Build aus dem Repo-Hauptverzeichnis:
-# docker build --target werkzeuge -t archiv-werkzeuge:current -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
+# docker build --target werkzeuge -t archiv:werkzeuge-current -f backend/src/main/docker/Dockerfile.jvm backend/src/main/docker
 FROM basis AS werkzeuge
 USER root
 RUN set -eu; \

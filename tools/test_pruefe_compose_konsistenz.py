@@ -34,8 +34,9 @@ def modell():
     api, db, kc, sftp, werkzeuge = (
         dienst(True), dienst(False), dienst(True), dienst(False), dienst(False),
     )
-    werkzeuge["image"] = "${ARCHIV_WERKZEUGE_IMAGE:?Freigegebenes Image mit SHA-256-Digest einsetzen}"
+    werkzeuge["image"] = "archiv:werkzeuge-current"
     werkzeuge["networks"] = {"werkzeuge": {}}
+    api["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "198.51.100.0/28"
     sftp["image"] = "archiv:sftp-current"
     sftp["networks"] = {"intern": {}, "web-archiv": {}}
     sftp["labels"] = {
@@ -237,7 +238,7 @@ class ComposePruefungTest(unittest.TestCase):
         self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
         self.assertIn("deploy/infomaniak/sftp/Dockerfile", pruefung.DOCKERFILES)
 
-    def test_werkzeugdienst_nutzt_nur_dediziertes_internes_netz_und_digest_image(self):
+    def test_werkzeugdienst_nutzt_nur_dediziertes_internes_netz_und_freigegebenes_image(self):
         daten = modell()
         self.assertEqual([], pruefung.pruefe_compose(daten))
         daten["services"]["werkzeuge"]["networks"] = {"werkzeuge": {}, "intern": {}}
@@ -245,6 +246,17 @@ class ComposePruefungTest(unittest.TestCase):
         daten = modell()
         daten["services"]["werkzeuge"]["image"] = "archiv-werkzeuge:current"
         self.assertIn("IMAGE_DIGEST", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+    def test_api_netzkonfiguration_wird_geprueft(self):
+        daten = modell()
+        daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = (
+            "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
+        )
+        self.assertNotIn("PROXY_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
+
+        daten["services"]["api"]["environment"]["ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE"] = "10.0.0.0/8"
+
+        self.assertIn("PROXY_NETZ", {b["code"] for b in pruefung.pruefe_compose(daten)})
 
     def test_klartext_und_defaultwerte_werden_ohne_wert_gemeldet(self):
         daten = modell()

@@ -2,6 +2,7 @@ package ch.urinet.archiv.verarbeitung.adapter.out.ocr;
 
 import ch.urinet.archiv.ki.adapter.out.bild.PpmLeser;
 import ch.urinet.archiv.verarbeitung.application.OcrPort.Render;
+import ch.urinet.archiv.verarbeitung.domain.OcrFehlgeschlagen;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.Color;
+import java.awt.Graphics2D;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,11 +19,13 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Aufrufe der Werkzeuge für die Modelleingabe (Review PR #93, M1 und M3) ohne Docker: ein Starter, der nur die
@@ -72,6 +76,62 @@ class OcrMyPdfAdapterRenderTest {
         assertThat(starter.befehle).filteredOn(b -> b.programm().equals("pdftoppm")).singleElement()
                 .satisfies(b -> assertThat(b.argumente()).doesNotContain("-gray").containsSubsequence("-r", "300")
                         .doesNotContain("-png", "-tiff", "-jpeg"));
+    }
+
+    @Test
+    void mehrseitigerFarbscanDurchlaeuftOcrUndRendern() throws Exception {
+        Path root = arbeit.resolve("ocr");
+        Files.createDirectories(root);
+        Path job = Files.createTempDirectory(root, "lauf-");
+        Path eingang = job.resolve("quelle-1.pdf");
+        Files.write(eingang, OcrTestdateien.bildPdf(Collections.nCopies(12, farbigeSeite())));
+
+        try (WerkzeugTestDienst dienst = WerkzeugTestDienst.starten(root)) {
+            OcrEinstellungen einstellungen = new OcrEinstellungen(Duration.ofMinutes(8), 1, root,
+                    Optional.of(dienst.adresse()), "/usr/bin:/bin");
+            Werkzeugstarter starter = new Werkzeugstarter(einstellungen, Clock.systemUTC());
+            Werkzeugstarter.Lauf ocr = starter.ausfuehren(Befehl.von("ocrmypdf", "--output-type", "pdfa-2",
+                    "--rotate-pages", "--deskew", "--max-image-mpixels", "8.75", "-l", "deu+eng", "--jobs", "1",
+                    eingang.toString(), job.resolve("pdfa.pdf").toString()), job, Instant.now().plus(Duration.ofMinutes(8)));
+            assertThat(ocr.exitCode()).as(ocr.ausgabe()).isZero();
+
+            long gerenderteBytes = 0;
+            for (int seite = 1; seite <= 12; seite++) {
+                Werkzeugstarter.Lauf render = starter.ausfuehren(Befehl.von("pdftoppm", "-q", "-r", "300", "-f",
+                        Integer.toString(seite), "-l", Integer.toString(seite), job.resolve("pdfa.pdf").toString(),
+                        "seite"), job, Instant.now().plus(Duration.ofMinutes(2)));
+                assertThat(render.exitCode()).as("Seite %d: %s", seite, render.ausgabe()).isZero();
+                Path bild = job.resolve(String.format("seite-%02d.ppm", seite));
+                assertThat(bild).exists();
+                gerenderteBytes += Files.size(bild);
+            }
+            assertThat(gerenderteBytes).isGreaterThan(100L * 1024 * 1024);
+        }
+    }
+
+    @Test
+    void dateiVerarbeitungBleibtImAuftrag() throws Exception {
+        Path pdf = arbeit.resolve("eingabe.pdf");
+        Path fremd = arbeit.resolve("synthetische-datei.txt");
+        Files.writeString(fremd, "synthetisch");
+        Files.writeString(pdf, "%PDF-1.7");
+        Fake starter = new Fake(info(1, A4_BREITE, A4_HOEHE)) {
+            @Override
+            Lauf ausfuehren(Befehl befehl, Path laufverzeichnis, Instant frist) {
+                if (befehl.programm().equals("pdftotext")) {
+                    try {
+                        Files.createSymbolicLink(Path.of(befehl.argumente().getLast()), fremd);
+                        return new Lauf(0, "");
+                    } catch (Exception e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+                return super.ausfuehren(befehl, laufverzeichnis, frist);
+            }
+        };
+
+        assertThatThrownBy(() -> adapter(starter).layoutText(pdf, Duration.ofSeconds(30)))
+                .isInstanceOf(OcrFehlgeschlagen.class);
     }
 
     @Test
@@ -223,6 +283,17 @@ class OcrMyPdfAdapterRenderTest {
         }
     }
 
+    private static java.awt.image.BufferedImage farbigeSeite() {
+        var bild = OcrTestdateien.seite(0, "Synthetische Seite");
+        Graphics2D grafik = bild.createGraphics();
+        grafik.setColor(new Color(210, 45, 45));
+        grafik.fillRect(100, 400, 180, 90);
+        grafik.setColor(new Color(40, 90, 210));
+        grafik.fillRect(340, 400, 180, 90);
+        grafik.dispose();
+        return bild;
+    }
+
     /** Rendert farbig mit den echten Werkzeugen und gibt die Köpfe der PPM-Seiten zurück. */
     private List<PpmLeser.Kopf> echteSeiten(Path pdf) throws Exception {
         Path root = Path.of("target/ocr-arbeit/render").toAbsolutePath();
@@ -241,7 +312,7 @@ class OcrMyPdfAdapterRenderTest {
     }
 
     /** Hält Befehle fest; {@code pdfinfo} liefert die Seiteninfo, {@code pdftoppm}/{@code pdftotext} eine Datei. */
-    private final class Fake extends Werkzeugstarter {
+    private class Fake extends Werkzeugstarter {
 
         final List<Befehl> befehle = new ArrayList<>();
         private final String pdfinfo;

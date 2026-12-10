@@ -104,11 +104,66 @@ class WerkzeugDienstTest {
         Path grosseDatei = job.resolve("gross.pdf");
         try (var datei = Files.newByteChannel(grosseDatei, java.util.Set.of(
                 java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
-            datei.position(50L * 1024 * 1024);
+            datei.position(100L * 1024 * 1024);
             datei.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
         }
         assertThatThrownBy(() -> starter.ausfuehren(Befehl.von("pdfinfo", grosseDatei.toString()), job,
                 Instant.now().plusSeconds(10))).isInstanceOf(OcrFehlgeschlagen.class);
+    }
+
+    @Test
+    void dienstBegrenztArbeitsbereich() throws Exception {
+        Path ausserhalb = Files.writeString(arbeit.resolve("synthetische-datei.txt"), "synthetisch");
+        Files.createSymbolicLink(job.resolve("synthetischer-link"), ausserhalb);
+        assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
+                Befehl.von("pdfinfo", job.resolve("fremd.pdf").toString()), job, Instant.now().plusSeconds(10)))
+                .hasMessageContaining("Link ausserhalb des Auftrags");
+        Files.delete(job.resolve("synthetischer-link"));
+
+        for (int i = 0; i < 11; i++) {
+            Path datei = job.resolve("gross-" + i + ".dat");
+            try (var kanal = Files.newByteChannel(datei, java.util.Set.of(
+                    java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE))) {
+                kanal.position(100L * 1024 * 1024 - 1);
+                kanal.write(java.nio.ByteBuffer.wrap(new byte[]{0}));
+            }
+        }
+
+        assertThatThrownBy(() -> new Werkzeugstarter(einstellungen, Clock.systemUTC()).ausfuehren(
+                Befehl.von("pdfinfo", job.resolve("fremd.pdf").toString()), job, Instant.now().plusSeconds(10)))
+                .isInstanceOf(OcrFehlgeschlagen.class);
+    }
+
+    @Test
+    void prozessendeWirdVollstaendigDurchgesetzt() throws Exception {
+        org.junit.jupiter.api.Assumptions.assumeTrue(System.getProperty("os.name").toLowerCase().contains("linux"));
+        String script = """
+                import importlib.util, os, pathlib, sys
+                spec = importlib.util.spec_from_file_location('dienst', sys.argv[1])
+                dienst = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(dienst)
+                root = pathlib.Path(sys.argv[2])
+                dienst.ROOT = root
+                (root / 'lauf-test').mkdir()
+                code = "import os,time; os.setsid(); time.sleep(60)"
+                dienst.checked_args = lambda program, args, directory: [sys.executable, '-c',
+                    "import subprocess,sys; p=subprocess.Popen([sys.executable,'-c',sys.argv[1]]); print(p.pid,flush=True)",
+                    code]
+                _, ausgabe, _ = dienst.run({'job':'lauf-test','programm':'pdfinfo','argumente':[],'timeout':10})
+                pid = int(ausgabe.strip())
+                try:
+                    os.kill(pid, 0)
+                    raise SystemExit(3)
+                except ProcessLookupError:
+                    pass
+                """;
+        Process prozess = new ProcessBuilder("python3", "-c", script,
+                Path.of("src/main/docker/werkzeug-dienst.py").toAbsolutePath().toString(), arbeit.toString())
+                .redirectErrorStream(true).start();
+        assertThat(prozess.waitFor(15, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        String ausgabe = new String(prozess.getInputStream().readAllBytes(),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(prozess.exitValue()).as(ausgabe).isZero();
     }
 
     @Test

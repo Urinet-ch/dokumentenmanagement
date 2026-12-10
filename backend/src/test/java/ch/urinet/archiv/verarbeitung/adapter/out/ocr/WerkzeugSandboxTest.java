@@ -18,7 +18,7 @@ class WerkzeugSandboxTest {
         int start = compose.indexOf("\n  werkzeuge:\n    image:");
         String dienst = compose.substring(start, compose.indexOf("\nnetworks:", start));
 
-        assertThat(dienst).contains("image: ${ARCHIV_WERKZEUGE_IMAGE:?", "read_only: true",
+        assertThat(dienst).contains("image: archiv:werkzeuge-current", "read_only: true",
                 "user: \"10001:10001\"", "cap_drop: [ALL]", "no-new-privileges",
                 "mem_limit: 384m", "cpus: 0.5", "pids_limit: 64", "source: ocr_arbeit", "target: /work");
         assertThat(dienst).doesNotContain("ports:", "docker.sock", "secrets:");
@@ -34,7 +34,7 @@ class WerkzeugSandboxTest {
 
         assertThat(quelle).contains("PROGRAMS =", "\"ocrmypdf\"", "\"pruefe-bild\"",
                 "program not in PROGRAMS", "MAX_REQUEST = 65536", "MAX_FILES = 2048",
-                "MAX_BYTES = 100 * 1024 * 1024", "MAX_FILE_BYTES = 50 * 1024 * 1024",
+                "MAX_BYTES = 1024 * 1024 * 1024", "MAX_FILE_BYTES = 100 * 1024 * 1024",
                 "MAX_SECONDS = 480", "--as=536870912", "--fsize=104857600",
                 "candidate.is_symlink()", "Nicht freigegebener Werkzeugaufruf", "MAX_OUTPUT = 1024 * 1024");
         assertThat(quelle).doesNotContain("\"sh\"", "\"bash\"", "\"python3\"");

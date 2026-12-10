@@ -256,10 +256,11 @@ Verweise «MF-nn» zeigen auf Abschnitt 7.
 - **I** Werkzeug liest lokale Dateien (XXE, eingebettete Verweise) (MF-17).
 - **D** Dekompressions- und ZIP-Bomben, riesige Bilder, Endlosschleifen in Parsern (MF-17, MF-19).
 - **E** Codeausführung im Worker mit Zugriff auf Secret-Dateien und Datenbank (MF-17).
-- Vorhanden: `Werkzeugstarter` führt Dateiwerkzeuge in einem netzlosen Container mit schreibgeschütztem Root-Dateisystem
-  und nur dem Lauf-Unterverzeichnis als beschreibbarem Mount aus; die Worker-Startprüfung verlangt einen erfolgreichen
-  Container- und Arbeitsverzeichnis-Test. Grenzen für Wissenspakete (`archiv.wissen.import.*`), CSV höchstens 5 MiB,
-  Uploads und OCR im Volume `archiv_arbeit`, `/tmp` als kleines tmpfs.
+- Vorhanden: `Werkzeugstarter` ruft einen dauerhaften, unprivilegierten Werkzeug-Dienst ohne Docker-Zugang der App auf.
+  Der Dienst hat ein schreibgeschütztes Root-Dateisystem, keine Secrets, nur ein internes Netz ohne Ausgang und erhält
+  pro Auftrag ein eigenes Unterverzeichnis im Arbeitsvolume. Die Worker-Startprüfung verlangt einen erreichbaren
+  Dienst. Grenzen für Wissenspakete (`archiv.wissen.import.*`), CSV höchstens 5 MiB, Uploads und OCR im Volume
+  `archiv_arbeit`, `/tmp` als kleines tmpfs.
 
 ### G8 Dokumenttext → Sprachmodell → Wirkung
 - **S** Dokumenttext gibt sich als Systemanweisung aus (MF-25).

@@ -1,11 +1,13 @@
 #!/usr/bin/python3
 import http.server
+import ctypes
 import json
 import os
 import pathlib
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -14,8 +16,8 @@ ROOT = pathlib.Path(os.environ.get("WERKZEUG_ROOT", "/work")).resolve()
 PORT = int(os.environ.get("WERKZEUG_PORT", "8090"))
 MAX_REQUEST = 65536
 MAX_FILES = 2048
-MAX_BYTES = 100 * 1024 * 1024
-MAX_FILE_BYTES = 50 * 1024 * 1024
+MAX_BYTES = 1024 * 1024 * 1024
+MAX_FILE_BYTES = 100 * 1024 * 1024
 MAX_OUTPUT = 1024 * 1024
 MAX_SECONDS = 480
 PROGRAMS = {
@@ -30,6 +32,58 @@ HEIC_IMAGE = re.compile(r"heic-[1-9][0-9]{0,2}(?:-[1-9][0-9]{0,2})?\.jpg\Z")
 PIXEL_LIMIT = 25
 PAGE_LIMIT = 500
 LOCK = threading.BoundedSemaphore(1)
+
+
+def subreaper():
+    if sys.platform == "linux":
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(36, 1, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "Werkzeugprozess-Abschluss nicht verfügbar")
+
+
+def nachfahren(parent):
+    kinder = {}
+    for eintrag in pathlib.Path("/proc").iterdir():
+        if not eintrag.name.isdecimal():
+            continue
+        try:
+            status = (eintrag / "stat").read_text()
+            felder = status[status.rfind(")") + 2:].split()
+            kinder.setdefault(int(felder[1]), []).append(int(eintrag.name))
+        except (OSError, ValueError, IndexError):
+            continue
+    ergebnis = []
+    stapel = [parent]
+    while stapel:
+        for kind in kinder.get(stapel.pop(), []):
+            ergebnis.append(kind)
+            stapel.append(kind)
+    return ergebnis
+
+
+def beende_nachfahren():
+    if sys.platform != "linux":
+        return
+    frist = time.monotonic() + 2
+    while True:
+        laufend = nachfahren(os.getpid())
+        if not laufend:
+            return
+        for pid in laufend:
+            try:
+                os.kill(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        while True:
+            try:
+                pid, _ = os.waitpid(-1, os.WNOHANG)
+            except ChildProcessError:
+                break
+            if pid == 0:
+                break
+        if time.monotonic() >= frist:
+            raise RuntimeError("Werkzeugprozesse konnten nicht beendet werden")
+        time.sleep(0.01)
 
 
 def timeout_diagnose(process, program):
@@ -76,15 +130,22 @@ def workspace(job):
     size = 0
     for entry in directory.rglob("*"):
         count += 1
-        if count > MAX_FILES or entry.is_symlink():
-            raise ValueError("Arbeitsverzeichnis überschreitet die Grenze")
+        if count > MAX_FILES:
+            raise ValueError("Arbeitsverzeichnis überschreitet die Dateianzahl")
+        if entry.is_symlink():
+            try:
+                ziel = entry.resolve()
+            except (OSError, RuntimeError):
+                raise ValueError("Arbeitsverzeichnis enthält einen ungültigen Link") from None
+            if not ziel.is_relative_to(directory) or (ziel.exists() and not ziel.is_file()):
+                raise ValueError("Arbeitsverzeichnis enthält einen Link ausserhalb des Auftrags")
         if entry.is_file():
             file_size = entry.stat().st_size
             size += file_size
             if file_size > MAX_FILE_BYTES:
                 raise ValueError("Arbeitsverzeichnis überschreitet die Dateigrösse")
             if size > MAX_BYTES:
-                raise ValueError("Arbeitsverzeichnis überschreitet die Grenze")
+                raise ValueError("Arbeitsverzeichnis überschreitet die Gesamtgrösse")
     return directory
 
 
@@ -97,7 +158,7 @@ def checked_args(program, args, directory):
     def source(pattern, value):
         name = named(pattern, value)
         path = directory / name
-        if not path.is_file() or path.is_symlink():
+        if path.is_symlink() or path.resolve(strict=True).parent != directory or not path.is_file():
             raise ValueError("Werkzeugeingabe fehlt")
         return name
 
@@ -234,19 +295,22 @@ def run(payload):
     directory = workspace(job)
     command = checked_args(program, args, directory)
     marker = directory / ".werkzeug-lauf"
-    marker.write_text(program, encoding="ascii")
+    marker_fd = os.open(marker, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600)
     try:
-        with tempfile.TemporaryDirectory(prefix=".werkzeug-") as temporaer:
+        with os.fdopen(marker_fd, "w", encoding="ascii") as marker_datei:
+            marker_datei.write(program)
+        with tempfile.TemporaryDirectory(prefix=".werkzeug-", dir=directory) as temporaer:
             temporaer = pathlib.Path(temporaer)
-            with tempfile.TemporaryFile(dir="/tmp") as output:
+            with tempfile.TemporaryFile(dir=temporaer) as output:
                 # Die PID-Grenze gilt pro Container; RLIMIT_NPROC zählt auch fremde Threads derselben Host-UID.
                 command = ["/usr/bin/prlimit", "--as=536870912", "--cpu=480", "--fsize=104857600",
                            "--nofile=64", "--"] + command
+                subreaper()
                 process = subprocess.Popen(command, cwd=directory, stdin=subprocess.DEVNULL,
                                            stdout=output, stderr=subprocess.STDOUT,
                                            env={"PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
                                                 "LANG": "C.UTF-8", "HOME": str(temporaer),
-                                                "TMPDIR": "/tmp", "OMP_THREAD_LIMIT": "1"},
+                                                "TMPDIR": str(temporaer), "OMP_THREAD_LIMIT": "1"},
                                            close_fds=True, start_new_session=True)
                 deadline = time.monotonic() + timeout
                 try:
@@ -275,6 +339,14 @@ def run(payload):
                         pass
                     process.wait()
                     raise
+                finally:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    if process.poll() is None:
+                        process.wait()
+                    beende_nachfahren()
                 output_length = output.tell()
                 output.seek(max(0, output_length - MAX_OUTPUT))
                 result = code, output.read(MAX_OUTPUT).decode("utf-8", "replace"), output_length > MAX_OUTPUT

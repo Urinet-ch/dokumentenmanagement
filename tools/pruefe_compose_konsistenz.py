@@ -2,6 +2,7 @@
 """Statische Prüfung der Deploy-Vorlagen; startet keine Dienste."""
 
 import argparse
+import ipaddress
 import json
 import re
 import subprocess
@@ -25,7 +26,9 @@ EIGENE_IMAGES = {
     "db": "archiv:db-current",
     "kc": "archiv:kc-current",
     "sftp": "archiv:sftp-current",
+    "werkzeuge": "archiv:werkzeuge-current",
 }
+PROXY_NETZ_REFERENZ = "${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}"
 PROBE_BUDGET_MIB = 2048
 PROBE_BUDGET_CPUS = Decimal("0.2")
 PROBE_PHASEN = (
@@ -48,6 +51,19 @@ def positiv(wert):
 def limit(wert):
     treffer = re.fullmatch(r"(\d+(?:\.\d+)?)(?:[kmg](?:b)?)?", str(wert), re.IGNORECASE)
     return bool(treffer and positiv(treffer.group(1)))
+
+
+def proxy_netze_begrenzt(wert):
+    if not isinstance(wert, str) or not wert.strip():
+        return False
+    try:
+        netze = [ipaddress.ip_network(netz.strip(), strict=True) for netz in wert.split(",")]
+    except ValueError:
+        return False
+    return bool(netze) and all(
+        (netz.version == 4 and netz.prefixlen >= 24) or (netz.version == 6 and netz.prefixlen >= 64)
+        for netz in netze
+    )
 
 
 def speicher_bytes(wert):
@@ -187,15 +203,15 @@ def pruefe_compose(compose):
         if dienst.get("ports"):
             melde("PORTS", ort, "Direkt veröffentlichte Ports sind nicht vorgesehen.")
         image = str(dienst.get("image", ""))
-        werkzeug_image = (
-            name == "werkzeuge"
-            and re.fullmatch(r"\$\{ARCHIV_WERKZEUGE_IMAGE:\?[^}]+}", image)
-        )
-        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name) and not werkzeug_image:
+        if not DIGEST.fullmatch(image) and image != EIGENE_IMAGES.get(name):
             melde("IMAGE_DIGEST", ort, "Dienstimage ist nicht mit SHA-256-Digest gepinnt.")
         umgebung = dienst.get("environment") or {}
         if isinstance(umgebung, list):
             umgebung = dict(e.split("=", 1) if "=" in e else (e, "") for e in umgebung)
+        proxy_netze = umgebung.get("ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE")
+        if name == "api" and proxy_netze != PROXY_NETZ_REFERENZ and not proxy_netze_begrenzt(proxy_netze):
+            melde("PROXY_NETZ", f"{ort}.environment.ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE",
+                  "Vertrauensnetz fehlt oder ist zu weit gefasst.")
         for schluessel, wert in umgebung.items():
             if GEHEIMNIS.search(schluessel) and not wert_ist_referenz(wert):
                 melde("KLARTEXT", f"{ort}.environment.{schluessel}", "Möglicher Klartextwert.")
