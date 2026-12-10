@@ -11,6 +11,7 @@ import ch.urinet.archiv.integration.domain.mail.MailHerkunft;
 import ch.urinet.archiv.integration.domain.mail.MailStatus;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.DmarcErgebnis;
 import ch.urinet.archiv.integration.domain.mail.Absenderpruefung.Grund;
+import ch.urinet.archiv.integration.domain.mail.Zulassungsliste;
 import ch.urinet.archiv.mandant.domain.MandantCode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -120,6 +121,26 @@ class MailErfassenGmailTest {
     }
 
     @Test
+    void messageIdAusGmailImportVerhindertAuchDoppelteErfassungImPostfach() {
+        TestRegister register = new TestRegister();
+        register.eintraege.put(MESSAGE_ID, MailStatus.ERFASST);
+        MailErfassen erfassen = new MailErfassen(register, null, null, null);
+
+        PostfachPort.Ziel ziel = erfassen.erfassen(MANDANT, nachricht(), Zulassungsliste.aus(List.of()));
+
+        assertThat(ziel).isEqualTo(PostfachPort.Ziel.ARCHIVIERT);
+        assertThat(register.herkunft).isEmpty();
+        assertThat(register.dokumente).isEmpty();
+        assertThat(register.eintraege).containsOnlyKeys(MESSAGE_ID);
+
+        PostfachPort.Ziel anderesZiel = erfassen.erfassen(MANDANT, nachricht("<other@example.invalid>"),
+                Zulassungsliste.aus(List.of()));
+
+        assertThat(anderesZiel).isEqualTo(PostfachPort.Ziel.QUARANTAENE);
+        assertThat(register.eintraege).containsOnlyKeys(MESSAGE_ID, "<other@example.invalid>");
+    }
+
+    @Test
     void unterstuetzteAnhaengeWerdenGetrenntErfasstUndKleineBilderUebersprungen() throws IOException {
         TestRegister register = new TestRegister();
         TestDokumente dokumente = new TestDokumente();
@@ -180,7 +201,11 @@ class MailErfassenGmailTest {
     }
 
     private static PostfachPort.Nachricht nachricht() {
-        return new PostfachPort.Nachricht(MESSAGE_ID, Optional.empty(), Optional.empty(), Optional.empty(),
+        return nachricht(MESSAGE_ID);
+    }
+
+    private static PostfachPort.Nachricht nachricht(String messageId) {
+        return new PostfachPort.Nachricht(messageId, Optional.empty(), Optional.empty(), Optional.empty(),
                 Path.of("synthetische-nachricht.eml"), List.of(), "");
     }
 
