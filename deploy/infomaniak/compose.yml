@@ -5,8 +5,9 @@
 # Secrets nur als Dateien unter /run/secrets (tech.md Regel 7), je Dienst nur die eigenen. Der einmalige Migrationslauf
 # nutzt das API-Limit; der Betriebsweg muss den bisherigen API-Container vor der Migration anhalten, danach warten neue
 # API/Worker auf den erfolgreichen Abschluss.
-# Speicherbudget Stufe A (tech.md, Req 16.18): mit SFTP höchstens 2144 MiB und 1.6 CPU (E11, entschieden am 28.11.2026).
-# Aktuelle Limits: api 1024m / 0.6 CPU, db 256m / 0.3 CPU, kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU.
+# Speicherbudget Stufe A: höchstens 2144 MiB und 1.7 CPU (Entscheid Fabian 10.12.2026, SR-B5-01).
+# API und Migration 640m / 0.2 CPU, Werkzeugdienst 384m / 0.5 CPU, db 256m / 0.3 CPU,
+# kc 768m / 0.6 CPU, sftp 96m / 0.1 CPU; API und Migration laufen nicht gleichzeitig.
 # Historisch: bis 21.11.2026 galten 1000 MiB / 0.75 CPU; danach 1150 MiB / 0.75 CPU.
 # Die erste Messung (Spitzen unter Last: api 309, db 66, kc 358 MiB) und der OOM der API bei der ersten Verarbeitung
 # am 13.11.2026 begründeten die früheren Erhöhungen. Der Deploy-Workflow prüft die aktuellen Grenzen vor dem Bundle.
@@ -25,8 +26,8 @@ services:
       - /var/lib/archiv/arbeit:size=16m,uid=10001,gid=10001,mode=0700
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    mem_limit: 1024m
-    cpus: 0.6
+    mem_limit: 640m
+    cpus: 0.2
     init: true
     command:
       - java
@@ -74,14 +75,17 @@ services:
         source: arbeit
         target: /var/lib/archiv/arbeit
       - type: volume
+        source: ocr_arbeit
+        target: /var/lib/archiv/arbeit/ocr
+      - type: volume
         source: eingang
         target: /srv/eingang
     cap_drop: [ALL]
     security_opt: [no-new-privileges]
-    # api 1024m (23.11.2026, VPS auf 4 GB erweitert): Heap von 112m auf 384m (der Deploy am 22.11.2026 kam nicht gesund;
-    # Heap 112m war für die gewachsene Anwendung zu knapp, ExitOnOutOfMemoryError), Metaspace 192m und Codecache 32m bleiben
-    mem_limit: 1024m
-    cpus: 0.6
+    # Stufe-A-Budget: API 640m / 0.2 CPU und Werkzeugdienst 384m / 0.5 CPU.
+    # Die JVM-Höchstwerte für Heap, Metaspace und Codecache liegen bei zusammen 608 MiB.
+    mem_limit: 640m
+    cpus: 0.2
     init: true
     environment:
       # Keine Geheimnisse: nur Adressen und Stufenwerte
@@ -112,10 +116,8 @@ services:
       # Domain des Mandanten VHF/GSK für das Branding (Aufgabe 10.3, Vorschlag 17.11.2026): dieselbe Variable soll später
       # der Router des Hosts lesen (vorerst keiner, siehe Labels unten); Standard ist der Platzhalter-Name
       ARCHIV_BRANDING_VHF_GSK_DOMAIN: ${ARCHIV_HOST_VHF_GSK:-archiv-vhf-gsk.apps.urinet.ch}
-      # Quelladresse für Prüfgrenze und Absenderprüfung (Review PR #258): X-Real-Ip von Traefik gilt nur, wenn der Peer in
-      # diesem Netz liegt. Standard: der Adressbereich der Docker-Bridge-Netze (kein Betriebsdetail); ein engeres Netz
-      # kommt über ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE in der .env des Bundles
-      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:-172.16.0.0/12}
+      # Quelladresse für Prüfgrenze und Absenderprüfung (Review PR #258): nur das enge Traefik-Netz ist vertrauenswürdig.
+      ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE: ${ARCHIV_VERTRAUENSWUERDIGE_PROXY_NETZE:?Proxy-Netz muss gesetzt sein}
       QUARKUS_DATASOURCE_JDBC_MAX_SIZE: "8"
       # Metaspace 192m (15.11.2026, Messung im PR fix/metaspace-messung): schon im Leerlauf 111 MiB committed, nach dem
       # ersten Jahresexport samt Mailversand 118 MiB (Plateau, danach rund 25 KiB je Export); mit 112m beendet sich die
@@ -141,6 +143,7 @@ services:
       - keycloak_verwaltung_secret
     networks:
       intern: {}
+      werkzeuge: {}
       web-archiv: {}
     depends_on:
       db:
@@ -154,6 +157,8 @@ services:
         condition: service_healthy
       # SFTP legt die gemeinsame Volume-Wurzel vor dem API-Start mit uid 10001 an.
       sftp:
+        condition: service_healthy
+      werkzeuge:
         condition: service_healthy
     healthcheck:
       # Readiness: Datenbank (Agroal, DatenbankBereitschaft), Mandanten-Schemas migriert (SchemaBereitschaftCheck) und
@@ -415,9 +420,39 @@ services:
       traefik.http.routers.archiv-auth.service: archiv-auth
       traefik.http.routers.archiv-auth.middlewares: archiv-auth-sts,archiv-auth-drossel
 
+  werkzeuge:
+    image: ${ARCHIV_WERKZEUGE_IMAGE:-archiv:werkzeuge-current}
+    restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - type: volume
+        source: ocr_arbeit
+        target: /work
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges]
+    mem_limit: 384m
+    cpus: 0.5
+    pids_limit: 64
+    init: true
+    networks:
+      werkzeuge: {}
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/health', timeout=2).read()"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
 networks:
   intern:
     name: archiv_intern
+    driver: bridge
+    internal: true
+  werkzeuge:
+    name: archiv_werkzeuge
     driver: bridge
     internal: true
   # Wird im Infra-Repo angelegt und nur von Traefik und dem Archiv verwendet.
@@ -430,6 +465,8 @@ volumes:
   # Arbeitsverzeichnis der API (flüchtig): Docker übernimmt beim ersten Anlegen Besitzer 10001 aus dem Image
   arbeit:
     name: archiv_arbeit
+  ocr_arbeit:
+    name: archiv_ocr_arbeit
   # Scan-Eingang (flüchtig): Dateien dort sind noch nicht vom Worker übernommen und werden nicht gesichert.
   eingang:
     name: archiv_eingang
