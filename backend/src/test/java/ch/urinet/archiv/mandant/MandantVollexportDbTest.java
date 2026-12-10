@@ -217,13 +217,14 @@ class MandantVollexportDbTest {
                 try (PreparedStatement einfuegen = verbindung.prepareStatement("""
                         insert into m_urinet.manifest
                             (datum, bis, sha256, anzahl, protokolle, s3_schluessel, s3_version, sig_sha256,
-                             sig_s3_version)
-                        values (?, ?, ?, 1, '{}'::jsonb, 'manifest/synthetic', 'v1', ?, 'v1')
+                             sig_s3_version, erstellt)
+                        values (?, ?, ?, 1, '{}'::jsonb, 'manifest/synthetic', 'v1', ?, 'v1', ?)
                         """)) {
                     einfuegen.setObject(1, manifestDatum);
                     einfuegen.setTimestamp(2, Timestamp.from(protokollZeit));
                     einfuegen.setString(3, "a".repeat(64));
                     einfuegen.setString(4, "b".repeat(64));
+                    einfuegen.setTimestamp(5, Timestamp.from(protokollZeit.plusSeconds(1)));
                     einfuegen.executeUpdate();
                 }
                 try (PreparedStatement einfuegen = verbindung.prepareStatement("""
@@ -270,6 +271,30 @@ class MandantVollexportDbTest {
                     .noneSatisfy(zeile -> assertThat(zeile.json()).contains(kennung));
             assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
                     .contains(protokollZeit);
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("""
+                         insert into m_urinet.zugriff_protokoll (zeit, benutzer, aktion, details)
+                         values (?, ?, 'ANZEIGEN', '{}'::jsonb)
+                         """)) {
+                einfuegen.setTimestamp(1, Timestamp.from(protokollZeit.plusSeconds(2)));
+                einfuegen.setString(2, kennung);
+                einfuegen.executeUpdate();
+            }
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit.plusSeconds(2));
+            try (Connection verbindung = datenbank.getConnection();
+                 PreparedStatement einfuegen = verbindung.prepareStatement("""
+                         insert into m_urinet.benutzer_verzeichnis
+                             (zeit, benutzer, name, rolle, gueltig_von, anlass, erfasst_von)
+                         values (?, ?, 'Synthetic User', 'INHABER', ?, 'AKTION', 'test')
+                         """)) {
+                einfuegen.setTimestamp(1, Timestamp.from(protokollZeit.plusSeconds(3)));
+                einfuegen.setString(2, kennung);
+                einfuegen.setTimestamp(3, Timestamp.from(protokollZeit.plusSeconds(3)));
+                einfuegen.executeUpdate();
+            }
+            assertThat(THREADS.submit(() -> kontext.mit(A, repository::bestand)).get().letzteAenderung())
+                    .contains(protokollZeit.plusSeconds(3));
         } finally {
             try (Connection verbindung = datenbank.getConnection()) {
                 verbindung.setAutoCommit(false);
