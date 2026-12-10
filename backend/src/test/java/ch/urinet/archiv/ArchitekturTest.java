@@ -83,7 +83,7 @@ class ArchitekturTest {
     private static final Pattern JAVA_METHODE = Pattern.compile(
             "(?m)^[\\t ]*(?:(?:public|protected|private|static|final|synchronized|abstract|default|native|strictfp)"
                     + "\\s+)*(?!(?:class|record|interface|enum)\\s)(?:<[^>\\n]+>\\s*)?"
-                   + "(?:[\\w.$<>?,\\[\\]@]+\\s+)+([\\w$]+)\\s*\\(([^;{}]*)\\)"
+                    + "(?:[\\w.$<>?,\\[\\]@]+\\s+)+([\\w$]+)\\s*\\(([^;{}]*)\\)"
                     + "\\s*(?:throws\\s+[\\w.$, \\t\\r\\n]+?)?\\{");
     private static final Pattern JAVA_FELD = Pattern.compile(
             "(?m)^[\\t ]*(?:(?:public|protected|private|static|final|transient|volatile)\\s+)*"
@@ -206,7 +206,7 @@ class ArchitekturTest {
                             "dokument_klassifikation", "dokument")));
 
     private static SqlAusnahme sqlAusnahme(String begruendung, String quellnachweis, String... tabellen) {
-        return new SqlAusnahme(Set.of(tabellen), begruendung, quellnachweis, null);
+        return new SqlAusnahme(Set.of(tabellen), begruendung, quellnachweis);
     }
 
     private static SqlAusnahme sqlAusnahmeInMethode(String nachweismethode, String begruendung, String quellnachweis,
@@ -412,20 +412,34 @@ class ArchitekturTest {
 
     private static boolean quellnachweisImMethodenrumpf(String quelltext, String quellnachweis, String scope,
                                                           String nachweismethode, int sqlPosition) {
+        boolean eindeutigerMethodenname = nachweismethode != null
+                && !nachweismethode.contains("(")
+                && methodenMitNamen(quelltext, nachweismethode) == 1;
         Matcher methoden = JAVA_METHODE.matcher(quelltext);
         while (methoden.find()) {
             int ende = klammerEnde(quelltext, methoden.end() - 1);
             boolean gleicheMethode = nachweismethode == null
                     ? sqlPosition >= methoden.start() && sqlPosition < ende && methoden.group(1).equals(scope)
-                    : nachweismethode.equals(methoden.group(1))
-                            || nachweismethode.equals(methoden.group(1) + "("
-                                    + methoden.group(2).replaceAll("\\s+", " ").strip() + ")");
+                    : nachweismethode.equals(methoden.group(1) + "("
+                            + methoden.group(2).replaceAll("\\s+", " ").strip() + ")")
+                            || eindeutigerMethodenname && nachweismethode.equals(methoden.group(1));
             if (gleicheMethode
                     && quelltext.substring(methoden.end(), ende - 1).contains(quellnachweis)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private static int methodenMitNamen(String quelltext, String name) {
+        int anzahl = 0;
+        Matcher methoden = JAVA_METHODE.matcher(quelltext);
+        while (methoden.find()) {
+            if (methoden.group(1).equals(name)) {
+                anzahl++;
+            }
+        }
+        return anzahl;
     }
 
     private static List<SqlBaustein> sqlBausteine(String quelltext) {
