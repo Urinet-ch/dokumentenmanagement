@@ -15,11 +15,13 @@ Entscheid zu Req 15.6.
 
 Auf der VPS laufen die folgenden `archiv`-Kommandos im kurzlebigen Dienst `migration`, nicht mit `docker exec` in der
 API. Der Betriebsweg und das Wartungsfenster stehen im README unter «Admin-Kommandos auf der VPS».
+Zwischen dem Einreihen und dem fertigen Export muss der API-/Worker-Dienst wieder laufen.
 
 1. Vollexport anfordern: `archiv mandant export <code>`. Warten, bis der Auftrag fertig ist, und die Export-ID
    notieren.
-2. ZIP herunterladen: `archiv mandant export <code> --download <exportId>`. Der Download ist sieben Tage verfügbar.
-   ZIP und Prüfsummen prüfen und dem Kunden zustellen, bevor der Abbau beginnt.
+2. Download-Adresse anfordern: `archiv mandant export <code> --download <exportId>`. Die ausgegebene vorsignierte
+   Adresse ist einen Tag gültig; das ZIP ist sieben Tage verfügbar. ZIP über die Adresse herunterladen, zusammen mit
+   den Prüfsummen prüfen und dem Kunden zustellen, bevor der Abbau beginnt.
 3. Abbau zuerst trocken prüfen:
    `archiv mandant abbauen <code> --nach-export <exportId> --dry-run`
 4. Nach erfolgreicher Prüfung den Mandanten deaktivieren:
