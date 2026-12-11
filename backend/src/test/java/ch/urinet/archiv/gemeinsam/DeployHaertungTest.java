@@ -233,7 +233,7 @@ class DeployHaertungTest {
 
     @Test
     void speicherbudgetDerStufeA() throws IOException {
-        long budgetMib = 2144;
+        long budgetMib = 2400;
         BigDecimal budgetCpus = new BigDecimal("1.7");
         Map<String, Map<String, Object>> alleDienste = dienste();
         long gemeinsameBytes = 0;

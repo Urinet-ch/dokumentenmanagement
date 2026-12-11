@@ -53,7 +53,7 @@ inclusion: always
 ## Plattform und Betrieb (nicht verhandelbar)
 
 **Stufe A, Entscheid Fabian 10.12.2026 (SR-B5-01):** Das Gesamtbudget beträgt einschliesslich `sftp` neu
-2144 MiB / 1.7 CPU statt 2144 MiB / 1.6 CPU. API und Migration erhalten je 768 MiB / 0.2 CPU (11.12.2026 nach Messung 31.3, vorher 640 MiB; Keycloak dafür 640 statt 768 MiB) und laufen
+2144 MiB / 1.7 CPU statt 2144 MiB / 1.6 CPU. API und Migration erhalten je 1024 MiB / 0.2 CPU, Keycloak 640 MiB; Gesamtbudget neu 2400 MiB, auch für Stufe B (Entscheid Fabian 11.12.2026 nach Messung 31.3) und laufen
 nacheinander; der getrennte Werkzeug-Dienst erhält 384 MiB / 0.5 CPU. Das Budget der Stufe B bleibt unverändert.
 Der Deploy-Workflow prüft noch 1.6 CPU und muss vor dem Rollout separat angepasst werden.
 
