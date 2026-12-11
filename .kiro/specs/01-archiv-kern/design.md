@@ -1,5 +1,10 @@
 # Design Document
 
+### Umsetzung (Partneranlage im Eingangskorb, 11.12.2026)
+- Die Karte nutzt die bestehende Partnerauswahl `GET /kontakte?q=` und `POST /kontakte` mit Recht A12. Das Formular verlangt Name und Typ, prüft vor der Anlage ähnliche aktive Kontakte und erlaubt deren Auswahl. Ändert sich der Name, ist eine neue Suche nötig; bei Suchfehler wird nicht angelegt.
+- Der Kontakt wird sofort gespeichert, seine ID aber nur im Kartenentwurf gehalten und erst mit der Dokumentbestätigung gesendet. Ein verworfener Entwurf löscht den Kontakt nicht. Nach einem nicht eindeutig beantworteten Speichern wird erneut gesucht, um eine doppelte Anlage zu vermeiden.
+- Nachweis: `eingangskorb-karte.spec.ts` und Browser-Szenario `@req-8.14`.
+
 ### Umsetzung (Dokument im Eingangskorb ansehen, 11.12.2026)
 
 Die Karte öffnet über Vorschaubild oder Schaltfläche einen tastaturbedienbaren Dialog;
