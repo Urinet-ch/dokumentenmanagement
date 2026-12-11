@@ -165,6 +165,11 @@ export async function archivAttrappe(welt, ziel = welt.seite) {
       return json(route, 200, []);
     }
     if (url.pathname === '/api/v1/kontakte') {
+      if (anfrage.method() === 'POST') {
+        const kontakt = { ...anfrage.postDataJSON(), id: `k-${archiv.kontakte.length + 1}` };
+        archiv.kontakte.push(kontakt);
+        return json(route, 201, kontakt);
+      }
       const q = (url.searchParams.get('q') ?? '').toLowerCase();
       return json(
         route,
