@@ -286,9 +286,17 @@ Then(/^sehe ich den Upload-Fortschritt für «(.+)» als «(.+)»$/, async funct
 
 Then('passt die Fortschrittsanzeige bei 375 px ohne horizontales Scrollen', async function () {
   await this.seite.setViewportSize({ width: 375, height: 812 });
+  const menue = this.seite.locator('button[aria-controls="hauptnavigation"]');
+  await menue.waitFor();
+  if ((await menue.getAttribute('aria-expanded')) === 'true') {
+    await menue.click();
+  }
   await this.seite.waitForFunction(() => {
     const navigation = document.querySelector('mat-sidenav');
-    return navigation && !navigation.classList.contains('mat-drawer-animating');
+    const inhalt = document.querySelector('mat-sidenav-content');
+    return navigation && inhalt && !navigation.classList.contains('mat-drawer-animating')
+      && !navigation.classList.contains('mat-drawer-opened')
+      && getComputedStyle(inhalt).marginLeft === '0px';
   });
   const ueberlauf = await this.seite.evaluate(() =>
     [document.documentElement, document.querySelector('mat-sidenav-content')].some(
