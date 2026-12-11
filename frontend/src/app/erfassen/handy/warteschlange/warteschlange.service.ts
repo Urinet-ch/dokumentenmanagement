@@ -51,6 +51,7 @@ export class WarteschlangeService {
   private loeschung: Promise<void> | null = null;
   private bereinigungLauf: Promise<void> = Promise.resolve();
   private nochmal = false;
+  private unzugeordnetEntscheidLaeuft = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   /** Frühester nächster Versuch je Eintrag nach einem Fehlversuch (nur im Arbeitsspeicher). */
   private readonly nichtVor = new Map<string, number>();
@@ -216,6 +217,10 @@ export class WarteschlangeService {
     if (!frage || !inhaber) {
       return 0;
     }
+    if (this.unzugeordnetEntscheidLaeuft) {
+      throw new Error('Der Entscheid über Aufnahmen ohne Zuordnung läuft bereits.');
+    }
+    this.unzugeordnetEntscheidLaeuft = true;
     const ausgewaehlt = new Set(ids ?? frage.ids);
     let uebernommen = 0;
     try {
@@ -226,7 +231,11 @@ export class WarteschlangeService {
         }
       }
     } finally {
-      await this.neuLaden();
+      try {
+        await this.neuLaden();
+      } finally {
+        this.unzugeordnetEntscheidLaeuft = false;
+      }
     }
     if (uebernommen > 0) {
       void this.verarbeiten();
@@ -240,6 +249,10 @@ export class WarteschlangeService {
     if (!frage) {
       return 0;
     }
+    if (this.unzugeordnetEntscheidLaeuft) {
+      throw new Error('Der Entscheid über Aufnahmen ohne Zuordnung läuft bereits.');
+    }
+    this.unzugeordnetEntscheidLaeuft = true;
     const ausgewaehlt = new Set(ids ?? frage.ids);
     let geloescht = 0;
     try {
@@ -250,7 +263,11 @@ export class WarteschlangeService {
         }
       }
     } finally {
-      await this.neuLaden();
+      try {
+        await this.neuLaden();
+      } finally {
+        this.unzugeordnetEntscheidLaeuft = false;
+      }
     }
     return geloescht;
   }

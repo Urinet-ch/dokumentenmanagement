@@ -171,6 +171,25 @@ describe('WarteschlangeService (Req 4.4–4.6, 4.8)', () => {
     expect(speicher.inhalt.size).toBe(0);
   });
 
+  it('lässt eine Ablehnung nicht gleichzeitig mit einer laufenden Übernahme zu', async () => {
+    await schlange.hinzufuegen([seite()], new Date());
+    anmeldung.als('u1');
+    await ruhig();
+
+    let freigeben!: () => void;
+    const warten = new Promise<void>((resolve) => (freigeben = resolve));
+    const speichern = speicher.speichern.bind(speicher);
+    vi.spyOn(speicher, 'speichern').mockImplementationOnce(async (eintrag) => {
+      await warten;
+      await speichern(eintrag);
+    });
+    const uebernahme = schlange.unzugeordnetUebernehmen();
+    await expect(schlange.unzugeordnetAblehnen()).rejects.toThrow('läuft bereits');
+    freigeben();
+    expect(await uebernahme).toBe(1);
+    expect([...speicher.inhalt.values()][0]).toMatchObject({ benutzer: 'u1', mandant: 'urinet' });
+  });
+
   it('löscht Dubletten wie übertragene Einträge', async () => {
     anmeldung.als('u1');
     upload.antworten.push({ art: 'angenommen', ergebnisse: [{ datei: 'x', status: 'DUBLETTE', vorhandenId: 'v' }] });

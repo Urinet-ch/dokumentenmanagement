@@ -82,6 +82,7 @@ export class HandyErfassung {
   protected readonly loeschenFuer = signal<string | null>(null);
   /** Die zweite Bestätigung zur Frage nach Aufnahmen anderer Inhaber ist offen (Req 4.10). */
   protected readonly fremdeBestaetigen = signal(false);
+  protected readonly unzugeordnetEntscheidLaeuft = signal(false);
   protected readonly zeitpunkte = (iso: string[]) => iso.map((z) => aufnahmeZeit(new Date(z))).join(', ');
   /** Die Erfassung wird gespeichert: Aufnehmen, Dateiwahl, Zuschnitt, Verwerfen und Abschliessen sind gesperrt. */
   protected readonly speichert = signal(false);
@@ -151,22 +152,28 @@ export class HandyErfassung {
   }
 
   protected async unzugeordnetUebernehmen(ids: string[]): Promise<void> {
+    this.unzugeordnetEntscheidLaeuft.set(true);
     try {
       this.meldung.set(
         (await this.warteschlange.unzugeordnetUebernehmen(ids)) > 0 ? this.texte.unzugeordnetUebernommen : null,
       );
     } catch {
       this.meldung.set(this.texte.unzugeordnetFehler);
+    } finally {
+      this.unzugeordnetEntscheidLaeuft.set(false);
     }
   }
 
   protected async unzugeordnetAblehnen(ids: string[]): Promise<void> {
+    this.unzugeordnetEntscheidLaeuft.set(true);
     try {
       this.meldung.set(
         (await this.warteschlange.unzugeordnetAblehnen(ids)) > 0 ? this.texte.unzugeordnetAbgelehnt : null,
       );
     } catch {
       this.meldung.set(this.texte.loeschenFehler);
+    } finally {
+      this.unzugeordnetEntscheidLaeuft.set(false);
     }
   }
 

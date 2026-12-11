@@ -52,6 +52,7 @@
         mat-flat-button
         type="button"
         data-test="unzugeordnet-uebernehmen"
+        [disabled]="unzugeordnetEntscheidLaeuft()"
         (click)="unzugeordnetUebernehmen(frage.ids)"
       >
         {{ texte.unzugeordnetUebernehmen }}
@@ -60,6 +61,7 @@
         mat-stroked-button
         type="button"
         data-test="unzugeordnet-ablehnen"
+        [disabled]="unzugeordnetEntscheidLaeuft()"
         (click)="unzugeordnetAblehnen(frage.ids)"
       >
         {{ texte.unzugeordnetAblehnen }}
